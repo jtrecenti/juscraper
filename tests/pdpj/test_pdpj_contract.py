@@ -128,8 +128,10 @@ def test_cpopg_processo_nao_encontrado():
         status=200,
         content_type="application/json",
     )
-    df = _mk_scraper().cpopg("00000000000000000000")
+    with pytest.warns(UserWarning, match="processo 0000000-00.0000.0.00.0000: nao_encontrado"):
+        df = _mk_scraper().cpopg("00000000000000000000")
     assert len(df) == 1
+    assert df.iloc[0]["motivo_falha"] == "nao_encontrado"
     assert df.iloc[0]["status_consulta"] == "Nao encontrado"
     assert df.iloc[0]["detalhes"] is None
 

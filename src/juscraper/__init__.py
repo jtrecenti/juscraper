@@ -395,7 +395,7 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
         paginas: Páginas 1-based de cada tribunal; ``None`` baixa todas. A
             página tem tamanho diferente em cada portal.
         data_julgamento_inicio: Início do período de julgamento. O TJBA, o
-            TJGO, o TJMT e o TJRJ não têm o filtro.
+            TJGO, o TJMT, o TJPI e o TJRJ não têm o filtro.
         data_julgamento_fim: Fim do período de julgamento.
         data_publicacao_inicio: Início do período de publicação; o TJSP e
             outros não têm o filtro.
@@ -410,9 +410,10 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             ``processo``, ``data_julgamento``, ``data_publicacao``, ``classe``,
             ``assunto``, ``orgao_julgador``, ``relator`` e ``ementa``, presentes mesmo quando
             nenhum tribunal as traz; seguem as demais colunas de cada tribunal,
-            vazias nas linhas dos outros. No TJRS, ``nome_tribunal``, como
-            no ``cjsg`` do TJRS, separa o Tribunal de Justiça, as Turmas
-            Recursais e o antigo Tribunal de Alçada.
+            vazias nas linhas dos outros. ``instancia`` diz de quem é a decisão,
+            ``"segundo_grau"`` ou ``"turma_recursal"``, em todos menos o STM e o
+            TSE, que não têm turma recursal; sai vazia quando não é de nenhuma
+            das duas ou o portal não diz, como em toda linha do TJPB.
 
     Raises:
         ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem
@@ -475,8 +476,9 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             página tem tamanho diferente em cada portal.
         data_julgamento_inicio: Início do período. Cada portal o aplica à
             data que tem: a da sentença no TJTO e no eproc do TJSP, a da
-            juntada no TJES, a da publicação no TJMG e a do campo "Data" da
-            busca no eSAJ.
+            juntada no TJES, a da publicação no TJMG e a da disponibilização
+            no eSAJ, cujos avisos citam ``data_disponibilizacao_*``, o nome
+            do filtro no ``cjpg`` dele.
         data_julgamento_fim: Fim do período.
         retomada: Pasta da coleta retomável. Cada tribunal grava na subpasta
             com a sigla dele (``<retomada>/tjsp``).
@@ -491,11 +493,7 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             dá a data da sentença, só ``data_disponibilizacao``, e o TJES, só
             ``dt_juntada``, e o TJMG, só ``data_publicacao``: neles,
             ``data_julgamento`` fica vazia. No TJMG, ``inteiro_teor`` também: o
-            texto sai com o ``baixar_sentencas`` dele. O
-            ``cjpg`` do TJTO traz por padrão os acórdãos das turmas recursais,
-            com o texto em ``ementa`` e ``inteiro_teor`` vazio; as sentenças
-            dele vêm só com ``tipo_documento="sentencas"``, no ``cjpg`` do
-            TJTO.
+            texto sai com o ``baixar_sentencas`` dele.
 
     Raises:
         ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem

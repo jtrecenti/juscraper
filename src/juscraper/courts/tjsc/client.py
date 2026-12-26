@@ -85,7 +85,9 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
                 ``ementa``, e ``classe`` sai sem o código do portal (``ApCiv -
                 Apelação`` vira ``Apelação``). ``data_julgamento`` sai vazia
                 quando o portal grava 01/01/1900 no lugar da que falta.
-                ``tipo_documento`` traz o tipo como o portal o escreve, e
+                ``tipo_documento`` traz o tipo como o portal o escreve;
+                ``instancia``, tirada dele, é ``"segundo_grau"``,
+                ``"turma_recursal"`` ou, nos documentos do primeiro grau, vazia; e
                 ``id_jurisprudencia``, o código que :meth:`baixar_acordaos`
                 recebe. ``relator`` traz, nos documentos do primeiro grau, o
                 magistrado que os assina. Nos acórdãos, ``decisao`` é só o parágrafo do

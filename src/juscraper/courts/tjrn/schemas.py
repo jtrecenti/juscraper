@@ -15,6 +15,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.cjsg import Instancia
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRNScraper``.
 Sistema = Literal["", "PJE", "SAJ"]
@@ -67,12 +68,15 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
         description="``Decisão`` são as monocráticas, dos dois graus; ``Acórdão``, as colegiadas, do 2º; "
         "``Sentença``, as do 1º. Vazio busca todas.",
     )
+    # Fora do ``InstanciasMixin``: em 26/12/2026, "dano moral" tinha 7.749 decisoes no SAJ (as 10
+    # primeiras, do Tribunal), e com ``TJ`` ou ``TR`` nenhuma delas vinha.
     # Valores do seletor "Jurisdicoes" do portal (``field-jurisdicao.js``). Os
     # nomes por extenso fazem o portal responder 502/503.
     jurisdicoes: Jurisdicoes | None = Field(
         default=None,
-        description="``TJ`` (órgãos do Tribunal) ou ``TR`` (Turmas Recursais e de Uniformização), só do 2º grau. "
-        "Vazio busca todas.",
+        description="``TJ`` (órgãos do Tribunal) ou ``TR`` (Turmas Recursais e de Uniformização), só do 2º grau e só "
+        "do PJe: ``TJ`` deixa de fora as decisões do Tribunal no SAJ, que o portal não marca. Vazio busca todas; "
+        "para separar as duas sem perder o SAJ, use a coluna ``instancia``.",
     )
     # Valores dos radios ``radioGrau`` do portal. Outro valor da 0 resultados.
     grau: Grau | None = Field(default=None, description="Vazio busca os dois.")
@@ -154,6 +158,7 @@ class OutputCJSGTJRN(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 
     classe: str | None = None
     colegiado: str | None = None
+    instancia: Instancia | None = None
     tipo_decisao: str | None = None
     data_hora_julgamento: datetime | None = None
     data_hora_publicacao: datetime | None = None

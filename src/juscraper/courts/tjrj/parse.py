@@ -9,6 +9,9 @@ from juscraper.common.datas import FUSO_DE_BRASILIA
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import sem_repetidos
+from juscraper.schemas.cjsg import Instancia
+
+from .schemas import ORIGEM_DA_INSTANCIA
 
 _DATE_RE = re.compile(r"/Date\((-?\d+)\)/")
 
@@ -26,12 +29,16 @@ def _parse_aspnet_date(raw: object) -> date | None:
     return datetime.fromtimestamp(millis / 1000, tz=timezone.utc).astimezone(FUSO_DE_BRASILIA).date()
 
 
+# A chave que o download acrescenta ao ``d`` de cada página: a resposta do portal não diz a competência buscada.
+CAMPO_COMPETENCIA = "Competencia"
+
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
-    "cod_documento", "processo", "numero_antigo", "classe", "tipo_documento",
+    "cod_documento", "processo", "numero_antigo", "competencia", "classe", "tipo_documento",
     "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa",
-    "arq_ged", "segredo_justica", "decisoes",
+    "arq_ged", "segredo_justica", "instancia", "decisoes",
 ]
+_INSTANCIA_DA_ORIGEM: dict[str, Instancia] = {origem: instancia for instancia, origem in ORIGEM_DA_INSTANCIA.items()}
 
 
 def _texto(doc: dict) -> str | None:
@@ -96,6 +103,7 @@ def _linha(doc: dict) -> dict[str, Any]:
         "orgao_julgador": doc.get("NomeOrgJulg"),
         "relator": doc.get("NomeMagRel"),
         "segredo_justica": doc.get("IndSegJust"),
+        "instancia": _INSTANCIA_DA_ORIGEM.get(str(doc.get("CodOrig"))),
         "decisoes": decisoes,
     }
 
@@ -111,5 +119,8 @@ def sem_processos_repetidos(tabela: pd.DataFrame) -> pd.DataFrame:
 
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
     """O DataFrame do ``cjsg``, uma linha por processo de cada página JSON; os repetidos entre elas ficam."""
-    rows = [_linha(doc) for page in raw_pages if page for doc in page.get("DocumentosConsulta") or []]
+    rows = [
+        _linha(doc) | {"competencia": page.get(CAMPO_COMPETENCIA)}
+        for page in raw_pages if page for doc in page.get("DocumentosConsulta") or []
+    ]
     return pd.DataFrame(rows, columns=_COLUNAS)

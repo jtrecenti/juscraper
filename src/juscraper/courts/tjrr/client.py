@@ -54,9 +54,10 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
                 ``None`` vai até o fim da mais longa.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJRR) de :class:`InputCJSGTJRR`.
 
-        ``relator`` e ``classe`` seguem a regra dos [filtros pelo nome da
-        opção](../api-conventions.md#filtros-pelo-nome-da-opcao), nas opções
-        do formulário; o portal tem um intervalo de datas só.
+        ``relator``, ``classe`` e ``orgao_julgador`` seguem a regra dos
+        [filtros pelo nome da opção](../api-conventions.md#filtros-pelo-nome-da-opcao),
+        nas opções do formulário; ``orgao_julgador`` aceita também o código. O
+        portal tem um intervalo de datas só.
 
         Com ``diretorio``, o PDF do inteiro teor de cada decisão monocrática
         é baixado durante a busca para ``<diretorio>/inteiro_teor/``. O
@@ -69,8 +70,8 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
 
         Raises:
             TypeError: Filtro desconhecido.
-            ValueError: ``relator`` ou ``classe`` fora do formulário, ou ``classe``
-                que casa com mais de uma opção.
+            ValueError: ``relator``, ``classe`` ou ``orgao_julgador`` fora do
+                formulário, ou ``classe`` que casa com mais de uma opção.
             PaginaInesperadaError: O servidor não confirma os relatores, a busca
                 não volta a página de resultados, ou, além da página 1, a tabela
                 ou o paginador faltam, a sessão JSF expirou ou a página vem
@@ -92,7 +93,9 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
                 ``diretorio``, saem também ``caminho_inteiro_teor``, o PDF
                 da monocrática (``None`` nos acórdãos, no segredo de justiça
                 e na falha), e ``motivo_falha``; a falha não interrompe a
-                busca e sai num ``UserWarning`` ao fim.
+                busca e sai num ``UserWarning`` ao fim. ``instancia``, do nome
+                do órgão, diz de quem é a decisão: ``"segundo_grau"`` ou
+                ``"turma_recursal"``.
 
         Examples: Exemplo
             >>> import juscraper as jus

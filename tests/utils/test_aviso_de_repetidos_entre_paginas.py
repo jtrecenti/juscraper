@@ -60,6 +60,14 @@ def test_paginas_explicitas_nao_avisam():
     assert _avisos(INSTAVEL, pedidas=[1, 2, 3]) == []
 
 
+def test_aviso_que_vira_erro_leva_todas_as_paginas_e_diz_a_causa():
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(ColetaParcialError, match=r"todas as 3 página\(s\) vieram.*repetem o de outra") as erro:
+            _baixar(INSTAVEL)
+    assert erro.value.resultado["id"].tolist() == [1, 2, 3, 2, 5, 6]
+
+
 def test_retomada_conta_as_paginas_da_sessao_anterior(tmp_path):
     identidade = {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}}
     primeira = Retomada(tmp_path / "coleta", identidade, None)

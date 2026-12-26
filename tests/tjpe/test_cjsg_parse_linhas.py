@@ -37,6 +37,7 @@ def test_acordao_fisico_com_ementa():
         "assunto": "Indenização por Dano Moral",
         "relator": "Márcio Fernando de Aguiar Silva",
         "orgao_julgador": "1ª Câmara Regional de Caruaru - 2ª Turma",
+        "instancia": "segundo_grau",
         "data_julgamento": datetime.date(2016, 3, 10),
         "data_publicacao": datetime.date(2016, 4, 4),
         # A API grava a data sem a hora nesta decisão.
@@ -69,6 +70,7 @@ def test_acordao_eletronico_sem_as_marcas_da_busca():
         "assunto": "Direito de Imagem",
         "relator": "ABELARDO TADEU DA SILVA SANTOS",
         "orgao_julgador": "3º Gabinete da 2ª Turma Recursal do I Colégio Recursal da Capital",
+        "instancia": "turma_recursal",
         "data_julgamento": datetime.date(2016, 3, 10),
         "data_publicacao": datetime.date(2016, 3, 10),
         "data_hora_julgamento": datetime.datetime.fromisoformat("2016-03-10T16:16:26.717000"),
@@ -95,6 +97,7 @@ def test_monocratica_traz_o_texto_em_decisao():
         "assunto": "Perdas e Danos",
         "relator": "ALBERTO NOGUEIRA VIRGINIO",
         "orgao_julgador": "Gabinete da 1ª  Vice Presidência Segundo Grau",
+        "instancia": "segundo_grau",
         "data_julgamento": datetime.date(2025, 3, 10),
         "data_publicacao": datetime.date(2025, 3, 10),
         "data_hora_julgamento": datetime.datetime.fromisoformat("2025-03-10T14:57:23.881000"),

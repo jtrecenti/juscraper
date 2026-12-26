@@ -25,9 +25,9 @@ _EMENTA_USUCAPIAO = (
 )
 
 _COLUNAS = [
-    "cod_documento", "processo", "numero_antigo", "classe", "tipo_documento",
+    "cod_documento", "processo", "numero_antigo", "competencia", "classe", "tipo_documento",
     "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa",
-    "arq_ged", "segredo_justica", "decisoes",
+    "arq_ged", "segredo_justica", "instancia", "decisoes",
 ]
 
 
@@ -61,6 +61,7 @@ def test_linhas_inteiras_da_pagina_unica(variante):
 
     assert list(df.columns) == _COLUNAS
     comum = {
+        "competencia": None,  # quem a põe na página é o download
         "classe": "APELAÇÃO",
         "tipo_documento": "Acórdão",
         "orgao_julgador": "DECIMA QUINTA CAMARA DE DIREITO PRIVADO (ANTIGA 20ª CÂMARA CÍVEL)",
@@ -70,6 +71,7 @@ def test_linhas_inteiras_da_pagina_unica(variante):
         "data_publicacao": dt.date(2022, 6, 24),
         "ementa": _EMENTA_USUCAPIAO,
         "segredo_justica": False,
+        "instancia": "segundo_grau",
     }
     assert df.drop(columns="decisoes").to_dict("records") == [
         {
@@ -101,9 +103,11 @@ def test_linha_inteira_da_primeira_pagina_pelo_metodo_publico():
         "cod_documento": 5424661,
         "processo": "0102877-76.2024.8.19.0000",
         "numero_antigo": "2024002151230",
+        "competencia": None,
         "classe": "AGRAVO DE INSTRUMENTO",
         "arq_ged": "00045E578F122AC9E2ECEEB690FB226B5F50C51819294406",
         "segredo_justica": False,
+        "instancia": "segundo_grau",
         "tipo_documento": "Decisão monocrática",
         "orgao_julgador": "PRIMEIRA CAMARA DE DIREITO PRIVADO (ANTIGA 8ª CÂMARA CÍVEL)",
         "relator": "Des(a). AUGUSTO ALVES MOREIRA JUNIOR",
@@ -190,6 +194,7 @@ def test_documento_sem_numero_cnj_nem_texto_sem_formatacao_usa_os_campos_de_rese
             "processo": "0257396-79.2019.8.19.0001",
             "numero_antigo": "2021.001.33883",
             "arq_ged": "00041513928E430A13C831D318CEACC632F0C5120A2B4722",
+            "competencia": None,
             "classe": None,
             "tipo_documento": "Acórdão",
             "orgao_julgador": None,
@@ -198,6 +203,7 @@ def test_documento_sem_numero_cnj_nem_texto_sem_formatacao_usa_os_campos_de_rese
             "data_publicacao": dt.date(2022, 6, 24),
             "ementa": _EMENTA_USUCAPIAO,
             "segredo_justica": False,
+            "instancia": "segundo_grau",
             "decisoes": [],
         }
     ]

@@ -236,7 +236,8 @@ def baixar_paginas_pedidas(
     ``lista`` lê a lista mutável dos itens de uma página. Na pasta, as páginas da passada ``k`` ficam numeradas
     depois das da anterior (``k * n_pags + pagina``); a retomada continua da passada em curso.
 
-    Sem ``repasse``, a busca inteira que traz o mesmo item em duas páginas emite um ``UserWarning``.
+    Sem ``repasse``, a busca inteira que traz o mesmo item em duas páginas emite um ``UserWarning``,
+    na sessão que baixa a última página: a pasta já completa volta sem ele.
     """
     pagina_1, retomada, teto = opcoes.pagina_1, opcoes.retomada, opcoes.teto
     if isinstance(contagem, Contagem) and pagina_1 is None:

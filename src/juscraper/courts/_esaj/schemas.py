@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from datetime import date
 from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, ValidationInfo, model_validator
 
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj
@@ -38,6 +38,7 @@ from ...schemas import (
 )
 from ...schemas.cjsg import Instancia, InstanciasMixin, OutputCJPGBase, OutputCJSGBase, exigir_algum_criterio
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
+from ...schemas.types import REGRA_DA_DATA, DataConvertida
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
 TipoDecisao = Literal["acordao", "monocratica"]
@@ -50,10 +51,11 @@ Na medição de #1089, uma de três perdeu decisões.
 """
 
 TENTATIVAS_NO_ZERO = 5
-"""Consultas à busca que volta sem resultados, contando a primeira, por padrão (``tentativas_no_zero``).
+"""Máximo de consultas à busca que volta sem resultados, contando a primeira, por padrão (``tentativas_no_zero``).
 
-Como no pacote ``tjsp``, de José de Jesus Filho, que repete a busca vazia
-até cinco vezes, com pausas crescentes de 30 s.
+O número e as pausas crescentes de 30 s são do pacote ``tjsp``, de José de
+Jesus Filho. As consultas depois da segunda só saem enquanto o zero vem
+demorado (:data:`ZERO_DEMORADO`), a marca do zero falso medido (#1468).
 """
 
 PAUSA_ANTES_DE_CONFIRMAR_ZERO = 10.0
@@ -125,20 +127,8 @@ class InputCJSGEsajBase(  # pylint: disable=too-many-ancestors
     @model_validator(mode="after")
     def _ler_nome_antigo(self) -> Self:
         nome, desligar = self.NOME_ANTIGO
-        valor = getattr(self, nome)
-        if valor is None:
-            return self
-        if novos := {"segundo_grau", "turmas_recursais"} & self.model_fields_set:
-            raise ValueError(
-                f"{nome} é o nome antigo de segundo_grau e turmas_recursais e não combina com "
-                f"{' e '.join(sorted(novos))}: tire {nome} da chamada."
-            )
-        setattr(self, desligar[valor], False)
-        avisar(
-            f"{nome}={valor!r} está deprecado e sai na 0.9.0: use {desligar[valor]}=False, que faz a mesma busca. Sem "
-            "nenhum dos dois, o cjsg traz as decisões do tribunal e as das turmas recursais.",
-            DeprecationWarning,
-        )
+        if (valor := getattr(self, nome)) is not None:
+            self.ler_nome_antigo(nome, valor, desligar[valor])
         return self
 
 
@@ -165,7 +155,7 @@ class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublica
     instancia: Instancia | None = None
     # Rótulos do HTML de resultado: "Classe/Assunto:" e "Comarca:"; "Relator(a):" sai em ``relator``.
     classe_assunto: str | None = None
-    # O ``classe_assunto`` separado, quando ele tem uma barra só (#12); algumas páginas do TJSP e do
+    # O ``classe_assunto`` separado, pela lista de classes do portal (#12, #1466); algumas páginas do TJSP e do
     # TJMS trazem o rótulo "Classe:" sozinho, em vez de "Classe/Assunto:", e só ``classe``.
     classe: str | None = None
     assunto: str | None = None
@@ -178,12 +168,26 @@ class OutputCJSGEsaj(OutputCJSGEsajBase):
     """Colunas de :meth:`EsajSearchScraper.cjsg` no TJAC, TJAL, TJAM, TJCE e TJMS."""
 
 
+DataDoCjpg = Annotated[
+    DataConvertida,
+    Field(
+        description="Data da disponibilização da sentença (a coluna ``data_disponibilizacao``), que pode vir dias "
+        f"depois da data em que ela foi dada. {REGRA_DA_DATA}"
+    ),
+]
+"""O filtro de data do ``cjpg`` do eSAJ: o campo "Data" da busca, que é o da disponibilização (#1469)."""
+
+
 class InputCJPGEsaj(
-    SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
+    SearchBase, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
 ):
     """Filtros de :meth:`EsajCjpgScraper.cjpg` (TJSP e TJMS)."""
 
+    FILTRO_DE_DATA: ClassVar[str] = "data_disponibilizacao"
+
     pesquisa: str = ""  # o eSAJ busca só pelos filtros, sem termo
+    data_disponibilizacao_inicio: DataDoCjpg = None
+    data_disponibilizacao_fim: DataDoCjpg = None
     classe: IdFiltro = Field(
         default=None, description='A coluna ``id`` de ``listar_classes(grau="1")``; com lista, as de qualquer uma.'
     )
@@ -222,12 +226,20 @@ class InputCJPGEsaj(
             ge=1,
             le=10,
             exclude=True,
-            description="Consultas à busca que volta sem resultados, contando a primeira, com pausas "
+            description="Máximo de consultas à busca que volta sem resultados, contando a primeira. A segunda "
+            f"confirma o zero; as seguintes só saem enquanto ele demora {ZERO_DEMORADO:g} s ou mais, com pausas "
             f"crescentes ({PAUSA_ANTES_DE_CONFIRMAR_ZERO:g} s, depois {PAUSA_DO_ZERO:g}, {2 * PAUSA_DO_ZERO:g}, "
-            f"{3 * PAUSA_DO_ZERO:g} s); se o último zero demora {ZERO_DEMORADO:g} s ou mais (o tempo estourado do "
-            "portal), emite ``UserWarning``. ``1`` desliga a confirmação do zero.",
+            f"{3 * PAUSA_DO_ZERO:g} s), depois de um aviso (``BuscaVaziaRepetidaWarning``); se o último zero ainda "
+            "é demorado (o tempo estourado do portal), emite ``UserWarning``. ``1`` desliga a confirmação do zero.",
         ),
     ] = TENTATIVAS_NO_ZERO
+    # Lista, e não ``bool``: as janelas da busca dividida são cópias rasas (``model_copy``) e a dividem.
+    _buscas_vazias: list[bool] = PrivateAttr(default_factory=list)
+
+    def primeira_busca_vazia(self) -> bool:
+        """``True`` só na primeira vez em cada chamada pública, com uma janela ou várias."""
+        self._buscas_vazias.append(True)
+        return len(self._buscas_vazias) == 1
 
     @model_validator(mode="after")
     def _max_passadas_sem_efeito(self, info: ValidationInfo) -> InputCJPGEsaj:
@@ -268,8 +280,8 @@ class InputCJPGEsaj(
             relator=self.relator,
             # O download manda só os dígitos (``clean_cnj``): sem eles, o campo vai vazio.
             id_processo=clean_cnj(self.id_processo) if self.id_processo else None,
-            data_julgamento_inicio=self.data_julgamento_inicio,
-            data_julgamento_fim=self.data_julgamento_fim,
+            data_disponibilizacao_inicio=self.data_disponibilizacao_inicio,
+            data_disponibilizacao_fim=self.data_disponibilizacao_fim,
         )
 
 
@@ -354,6 +366,8 @@ class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
 
 
 class OutputCPOPGEsaj(SaidaAberta):
-    """Colunas de :meth:`EsajCpopgScraper.cpopg`: o número, em ``basicos``; as demais estão no ``Returns`` dele."""
+    """Colunas de :meth:`EsajCpopgScraper.cpopg`: as que identificam o processo; as demais estão no ``Returns`` dele."""
 
+    id_cnj: str | None = None
+    cd_processo: str | None = None
     processo: str | None  # None na linha entrada_invalida da célula vazia

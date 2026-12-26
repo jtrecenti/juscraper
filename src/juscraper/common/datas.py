@@ -13,17 +13,19 @@ import re
 import sys
 from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta, timezone
 from typing import TypeVar, cast
 from zoneinfo import ZoneInfo
 
-# As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
+# As datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
 # as tira de lá com ``pop_datas_canonicas`` depois de lê-las.
 DATE_CANONICAL: tuple[str, ...] = (
     "data_julgamento_inicio",
     "data_julgamento_fim",
     "data_publicacao_inicio",
     "data_publicacao_fim",
+    "data_disponibilizacao_inicio",
+    "data_disponibilizacao_fim",
 )
 
 # Date input formats accepted by ``coerce_brazilian_date``, tried in order: separator
@@ -108,21 +110,21 @@ FORMATO_DATA_BR = "%d/%m/%Y"
 """Formato ``strftime`` de ``DD/MM/AAAA``: o que os portais exibem e o que os backends eSAJ esperam."""
 
 _DATA_BR_RE = re.compile(
-    r"(?P<dia>\d{2})/(?P<mes>\d{2})/(?P<ano>\d{4})"
-    r"(?:\s+(?P<hora>\d{2}):(?P<minuto>\d{2})(?::(?P<segundo>\d{2}))?)?",
+    r"(?P<dia>\d{2})/(?P<mes>\d{2})/(?P<ano>\d{4})\s+(?P<hora>\d{2}):(?P<minuto>\d{2})(?::(?P<segundo>\d{2}))?",
     re.ASCII,  # ``\d`` só de 0 a 9: "２４/０９/２０２５" fica de fora
 )
 
 
 def _data_br_sem_hora(texto: str) -> date | None:
-    if len(texto) == 10 and texto[2] == "/" and texto[5] == "/" and texto.isascii():
-        dia_s, mes_s, ano_s = texto[0:2], texto[3:5], texto[6:10]
-        if dia_s.isdigit() and mes_s.isdigit() and ano_s.isdigit():
-            try:
-                return date(int(ano_s), int(mes_s), int(dia_s))
-            except ValueError:
-                return None
-    return None
+    if len(texto) != 10 or texto[2] != "/" or texto[5] != "/" or not texto.isascii():
+        return None
+    dia_s, mes_s, ano_s = texto[0:2], texto[3:5], texto[6:10]
+    if not (dia_s.isdigit() and mes_s.isdigit() and ano_s.isdigit()):
+        return None
+    try:
+        return date(int(ano_s), int(mes_s), int(dia_s))
+    except ValueError:
+        return None
 
 
 def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
@@ -154,31 +156,7 @@ def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
         return _data_br_sem_hora(texto)
     if not com_hora:
         return None
-    lido = _data_e_hora_br(texto)
-    return None if lido is None else lido[0]
-
-
-def _data_e_hora_br(valor: object) -> tuple[date, time | None] | None:
-    """A data e a hora (``None`` sem hora) de ``DD/MM/AAAA[ HH:MM[:SS]]`` estrito; ``None`` fora do formato."""
-    achado = _DATA_BR_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
-    if achado is None:
-        return None
-    try:
-        dia = date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
-        if achado["hora"] is None:
-            return dia, None
-        return dia, time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
-    except ValueError:
-        return None
-
-
-def _com_datetime(lido: tuple[date, time | None] | None) -> tuple[date | None, datetime | None]:
-    """A data e, com a hora, a data com a hora; ``(None, None)`` fora do formato."""
-    if lido is None:
-        return None, None
-    dia, hora = lido
-    # Hora local do portal, sem fuso, como as demais datas lidas dos tribunais.
-    return dia, None if hora is None else datetime.combine(dia, hora)
+    return ler_data_e_hora_br(texto)[0]
 
 
 def ler_data_e_hora_br(valor: object) -> tuple[date | None, datetime | None]:
@@ -194,7 +172,20 @@ def ler_data_e_hora_br(valor: object) -> tuple[date | None, datetime | None]:
         >>> ler_data_e_hora_br("24/09/2025")
         (datetime.date(2025, 9, 24), None)
     """
-    return _com_datetime(_data_e_hora_br(valor))
+    if not isinstance(valor, str):
+        return None, None
+    texto = valor.strip()
+    if len(texto) == 10:
+        return _data_br_sem_hora(texto), None
+    achado = _DATA_BR_RE.fullmatch(texto)
+    if achado is None:
+        return None, None
+    try:
+        dia = date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+        hora = time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0))
+    except ValueError:
+        return None, None
+    return dia, datetime.combine(dia, hora)
 
 
 def ler_data_hora_br(valor: object) -> datetime | None:
@@ -211,13 +202,24 @@ def ler_data_hora_br(valor: object) -> datetime | None:
     return ler_data_e_hora_br(valor)[1]
 
 
-_DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.ASCII)
 _DATA_E_HORA_ISO_RE = re.compile(
     r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})"
-    r"(?:[T ](?P<hora>[01]\d|2[0-3]):(?P<minuto>[0-5]\d)(?::(?P<segundo>[0-5]\d)(?:\.(?P<fracao>\d+))?)?"
-    r"(?P<fuso>Z|[+-]\d{2}:?\d{2})?)?",
+    r"[T ](?P<hora>[01]\d|2[0-3]):(?P<minuto>[0-5]\d)(?::(?P<segundo>[0-5]\d)(?:\.(?P<fracao>\d+))?)?"
+    r"(?P<fuso>Z|[+-]\d{2}:?\d{2})?",
     re.ASCII,
 )
+
+
+def _data_iso_sem_hora(texto: str) -> date | None:
+    if len(texto) != 10 or texto[4] != "-" or texto[7] != "-" or not texto.isascii():
+        return None
+    ano_s, mes_s, dia_s = texto[0:4], texto[5:7], texto[8:10]
+    if not (ano_s.isdigit() and mes_s.isdigit() and dia_s.isdigit()):
+        return None
+    try:
+        return date(int(ano_s), int(mes_s), int(dia_s))
+    except ValueError:
+        return None
 
 
 def ler_data_iso(valor: object, *, com_hora: bool = False) -> date | None:
@@ -246,13 +248,9 @@ def ler_data_iso(valor: object, *, com_hora: bool = False) -> date | None:
     """
     if com_hora:
         return ler_data_e_hora_iso(valor)[0]
-    achado = _DATA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
-    if achado is None:
+    if not isinstance(valor, str):
         return None
-    try:
-        return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
-    except ValueError:
-        return None
+    return _data_iso_sem_hora(valor.strip())
 
 
 # O horário de Brasília, com o horário de verão de cada ano (até 2019): a hora com fuso
@@ -260,29 +258,38 @@ def ler_data_iso(valor: object, *, com_hora: bool = False) -> date | None:
 FUSO_DE_BRASILIA = ZoneInfo("America/Sao_Paulo")
 
 
-def _data_e_hora_iso(valor: object) -> tuple[date, time | None] | None:
-    """A data e a hora de ``AAAA-MM-DD[THH:MM[:SS[.fff]][fuso]]`` estrito, como em :func:`ler_data_e_hora_iso`."""
-    achado = _DATA_E_HORA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
-    if achado is None:
+@functools.cache
+def _tzinfo_do_fuso(fuso: str) -> timezone | None:
+    """O ``timezone`` de ``Z``, ``±HH:MM`` ou ``±HHMM``; ``None`` fora do relógio (``+24:00``, ``+03:75``)."""
+    if fuso == "Z":
+        return UTC
+    sinal = 1 if fuso[0] == "+" else -1
+    horas = int(fuso[1:3])
+    minutos = int(fuso[-2:])
+    if horas > 23 or minutos > 59:
         return None
+    return timezone(timedelta(hours=sinal * horas, minutes=sinal * minutos))
+
+
+def _instante_iso(achado: re.Match[str]) -> tuple[date | None, datetime | None]:
+    """O dia e o instante (em Brasília se houver fuso) dos grupos casados pela regex ISO."""
+    ano, mes, dia_s, hora, minuto, segundo, fracao_s, fuso = achado.groups()
+    tz = None if fuso is None else _tzinfo_do_fuso(fuso)
     try:
-        dia = date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+        ano_n, mes_n, dia_n = int(ano), int(mes), int(dia_s)
+        fracao = int(fracao_s[:6].ljust(6, "0")) if fracao_s else 0
+        if fuso is not None and tz is None:
+            return date(ano_n, mes_n, dia_n), None
+        instante = datetime(ano_n, mes_n, dia_n, int(hora), int(minuto), int(segundo or 0), fracao, tzinfo=tz)
     except ValueError:
-        return None
-    if achado["hora"] is None:
-        return dia, None
-    fracao = int((achado["fracao"] or "0")[:6].ljust(6, "0"))
-    hora = time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0), fracao)
-    return (dia, hora) if achado["fuso"] is None else _no_horario_de_brasilia(dia, hora, achado["fuso"])
-
-
-def _no_horario_de_brasilia(dia: date, hora: time, fuso: str) -> tuple[date, time | None]:
-    """A data e a hora escritas com ``fuso``, no horário de Brasília; com o fuso ou o instante fora, só a data."""
-    try:  # o fuso fora do relógio (+24:00, +03:75), ou o instante em Brasília fora de 0001 a 9999
-        local = datetime.combine(dia, hora, datetime.strptime(fuso, "%z").tzinfo).astimezone(FUSO_DE_BRASILIA)
+        return None, None
+    if tz is None:
+        return instante.date(), instante
+    try:  # o instante em Brasília pode cair fora de 0001 a 9999
+        local = instante.astimezone(FUSO_DE_BRASILIA)
     except (ValueError, OverflowError):
-        return dia, None
-    return local.date(), local.time()
+        return instante.date(), None
+    return local.date(), local.replace(tzinfo=None)
 
 
 def ler_data_e_hora_iso(valor: object) -> tuple[date | None, datetime | None]:
@@ -301,7 +308,15 @@ def ler_data_e_hora_iso(valor: object) -> tuple[date | None, datetime | None]:
         >>> ler_data_e_hora_iso("2026-11-20T01:30:40Z")
         (datetime.date(2026, 11, 19), datetime.datetime(2026, 11, 19, 22, 30, 40))
     """
-    return _com_datetime(_data_e_hora_iso(valor))
+    if not isinstance(valor, str):
+        return None, None
+    texto = valor.strip()
+    if len(texto) == 10:
+        return _data_iso_sem_hora(texto), None
+    achado = _DATA_E_HORA_ISO_RE.fullmatch(texto)
+    if achado is None:
+        return None, None
+    return _instante_iso(achado)
 
 
 def e_data_ausente(valor: object, marcador: date) -> bool:
@@ -450,7 +465,8 @@ def validate_intervalo_datas(
         )
 
     if opcoes.max_anos is not None and dt_fim >= _limite_exclusivo_janela(dt_inicio, opcoes.max_anos):
-        dica = " ou use cjsg()/cjpg() com auto_chunk=True (default)" if opcoes.rotulo == "data_julgamento" else ""
+        divide = opcoes.rotulo in ("data_julgamento", "data_disponibilizacao")
+        dica = " ou use cjsg()/cjpg() com auto_chunk=True (default)" if divide else ""
         raise ValueError(
             f"{opcoes.origem} aceita no máximo {opcoes.max_anos} ano(s) entre '{opcoes.rotulo}_inicio' e "
             f"'{opcoes.rotulo}_fim', com o fim "

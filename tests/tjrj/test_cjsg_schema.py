@@ -24,8 +24,10 @@ def test_tjrj_competencia_e_origem_batem_com_os_seletores_do_ejuris():
     inicial = load_sample("tjrj", "cjsg/post_initial.html")
     turma_recursal = load_sample("tjrj", "cjsg/postback_origem_turma_recursal.html")
     campos = InputCJSGTJRJ.model_fields
-    assert set(get_args(campos["origem"].annotation)) == opcoes(inicial, "cmbOrigem")
-    # ``competencia`` e ``Literal[...] | None``: ``None`` usa o padrao do form.
+    literal_origem, nenhum = get_args(campos["origem"].annotation)
+    assert nenhum is type(None)
+    assert set(get_args(literal_origem)) == opcoes(inicial, "cmbOrigem")
+    # ``competencia`` e ``Literal[...] | None``: ``None`` busca todas.
     literal_competencia, nenhum = get_args(campos["competencia"].annotation)
     assert nenhum is type(None)
     assert set(get_args(literal_competencia)) == (

@@ -21,7 +21,7 @@ from tests.tjsc._cjsg_contract import _add_page
 
 COLUNAS = [
     "processo", "classe", "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa", "uf",
-    "decisao", "id_jurisprudencia", "tipo_documento",
+    "decisao", "id_jurisprudencia", "tipo_documento", "instancia",
 ]
 
 
@@ -46,6 +46,7 @@ def test_cjsg_parse_linha_inteira_do_sample():
         "uf": "SC",
         "id_jurisprudencia": "311794489839833339396464485527",
         "tipo_documento": "Acórdãos das Turmas Recursais",
+        "instancia": "turma_recursal",
     }
     # A ementa guarda os parágrafos do portal (``white-space: pre-line``).
     assert ementa.startswith("DIREITO CIVIL. RECURSO INOMINADO. RESPONSABILIDADE CIVIL. ATAQUE DE CÃO. DANOS M")

@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, Field, model_validator
 
+from ...common.avisos import avisar
 from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import (
     AutoChunkMixin,
@@ -24,7 +25,7 @@ from ...schemas import (
     TabelaDeEntrada,
     UmaDataSoMixin,
 )
-from ...schemas.cjsg import exigir_algum_criterio, informado
+from ...schemas.cjsg import Instancia, exigir_algum_criterio, informado
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from .acervos import ACERVOS
@@ -119,6 +120,14 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
         return self
 
     def _conferir_acordaos(self) -> None:
+        # As turmas têm só a data de publicação, exigem termo, não filtram classe nem assunto e repetem documentos:
+        # a mesma busca não serve às duas, e somá-las sem dizer misturaria recortes diferentes.
+        if "base" not in self.model_fields_set:
+            avisar(
+                "TJMG cjsg: a busca traz só os acórdãos do tribunal. As turmas recursais ficam em outras duas buscas "
+                'do portal, com filtros próprios: base="turmas_recursais" (quase tudo até 2022) e '
+                'base="turmas_recursais_pje". No cjsg do TJMG, base="acordaos" busca só no tribunal, sem este aviso.'
+            )
         if informado(self.comarca) or self.modo_busca != "todas":
             raise ValueError("comarca e modo_busca não existem na busca de acórdãos; veja base=.")
         # Sondagem de 30/11/2026: sem palavras, o captcha valida e a busca volta
@@ -173,6 +182,7 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     inteiro_teor: str | None = None
     tipo_documento: str | None = None
     base: str | None = None
+    instancia: Instancia | None = None
 
 
 class InputCJPGTJMG(SearchBase, UmaDataSoMixin, RetomadaMixin):

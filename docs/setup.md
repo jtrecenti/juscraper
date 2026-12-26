@@ -67,7 +67,7 @@ uv add 'juscraper[navegador,captcha]'
 
 | Extra | O que instala | Quem precisa |
 |-------|---------------|--------------|
-| `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). Também o `auth_govbr()` do JusBR e do PDPJ (ver abaixo), o `cjsg` do TSE e o `cpopg` do TJMS, que usam o navegador já instalado no computador (ver [TSE](#tse) e [TJMS](#tjms)). |
+| `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](#tse), [TJGO](#tjgo) e [TJMS](#tjms)). |
 | `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
 | `captcha` | txtcaptcha | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico) e `cpopg` e `vinculos` do TRF6. |
 
@@ -107,15 +107,11 @@ Num ambiente virtual sem projeto, basta
 ## Login no JusBR e no PDPJ
 
 O JusBR e o PDPJ usam a mesma chave de acesso: um *token* JWT (uma credencial
-temporária, em forma de texto longo) emitido pelo login único do PJe. Com o
-extra `navegador`, `auth_govbr()` abre o Google Chrome, o Chromium ou o
-Microsoft Edge instalado no computador, com um perfil temporário, no portal de
-serviços do PDPJ. Você entra com a sua conta gov.br, o token é capturado e a
-janela fecha sozinha:
-
-```bash
-uv add 'juscraper[navegador]'
-```
+temporária, em forma de texto longo) emitido pelo login único do PJe. Sem
+precisar de nenhum extra opcional, `auth_govbr()` abre o Google Chrome, o
+Chromium ou o Microsoft Edge instalado no computador, com um perfil temporário,
+no portal de serviços do PDPJ. Você entra com a sua conta gov.br, o token é
+capturado e a janela fecha sozinha:
 
 ```python
 import juscraper as jus
@@ -247,8 +243,10 @@ Antes de contar com ele, considere que:
 - **O juscraper não resolve CAPTCHA interativo.** Quando o portal mostra a
   caixa de clique, o quebra-cabeça ou o desafio de imagens, a coleta para.
   Nenhum serviço pago de resolução de CAPTCHA entra no pacote.
-- **Não traz dependência nova.** O navegador é o Chrome da máquina, ligado
-  pelo Playwright do extra `navegador`, o mesmo do `auth_govbr()`.
+- **Não precisa de extra.** O navegador é o Chrome da máquina, e o juscraper
+  fala direto com a porta de depuração dele. Em 26 de dezembro de 2026, sem o
+  Playwright instalado, o token gerado assim valeu na busca do TSE, do TJGO e
+  do TJMS, também com a janela minimizada.
 - **A janela fica aberta entre as chamadas.** O raspador abre o Chrome no
   primeiro token e o usa nas chamadas seguintes, porque abri-lo muitas vezes
   seguidas bloqueia o endereço IP (ver [TJGO](#tjgo)). A janela fecha com
@@ -302,12 +300,8 @@ feito fora do navegador (ver [CAPTCHA num Chrome comum](#captcha-num-chrome-comu
 Por isso o `cjsg` do TJGO abre o Chrome da máquina (ou o Chromium, ou o Edge)
 numa janela com perfil temporário, só para gerar os tokens, e a deixa aberta
 para as chamadas seguintes (ver [CAPTCHA num Chrome comum](#captcha-num-chrome-comum));
-as páginas vêm por pedidos HTTP comuns. Ele precisa do extra
-`navegador` e de um computador com tela:
-
-```console
-$ pip install "juscraper[navegador]"
-```
+as páginas vêm por pedidos HTTP comuns. Ele precisa de um desses navegadores
+instalado e de um computador com tela:
 
 ```python
 import juscraper as jus
@@ -375,11 +369,7 @@ Por isso o `cpopg` do TJMS abre o Chrome da máquina (ou o Chromium, ou o
 Edge) numa janela com perfil temporário, só para gerar os tokens, e a deixa
 aberta para as chamadas seguintes (ver [CAPTCHA num Chrome comum](#captcha-num-chrome-comum));
 os processos e os documentos vêm por pedidos HTTP comuns. Ele
-precisa do extra `navegador` e de um computador com tela:
-
-```console
-$ pip install "juscraper[navegador]"
-```
+precisa de um desses navegadores instalado e de um computador com tela:
 
 ```python
 import juscraper as jus
@@ -417,12 +407,8 @@ feito fora do navegador (ver [CAPTCHA num Chrome comum](#captcha-num-chrome-comu
 Por isso o `cjsg` abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
 janela com perfil temporário, só para gerar os tokens, e a deixa aberta para as
 chamadas seguintes (ver [CAPTCHA num Chrome comum](#captcha-num-chrome-comum));
-as páginas vêm por pedidos HTTP comuns. Ele precisa do extra `navegador` e de
-um computador com tela:
-
-```console
-$ pip install "juscraper[navegador]"
-```
+as páginas vêm por pedidos HTTP comuns. Ele precisa de um desses navegadores
+instalado e de um computador com tela:
 
 ```python
 import juscraper as jus

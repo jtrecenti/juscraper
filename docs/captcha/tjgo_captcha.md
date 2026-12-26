@@ -204,7 +204,7 @@ gera um na recusa, no mesmo ritmo da busca (um token a cada 3 s, no máximo).
 - **Tipo:** Cloudflare Turnstile (num navegador controlado por automação,
   pede o clique de uma pessoa; num Chrome comum, emite o token sem clique)
 - **Backend confere o token:** sim, desde 2026-11-12
-- **Decisão:** suportado com o extra `navegador`, num computador com tela; o
+- **Decisão:** suportado com o Chrome instalado, num computador com tela; o
   `baixar_acordaos` só precisa dos dois para o arquivo que a sessão não listou.
   `TJGOScraper.cjsg` levanta `TokenDoCaptchaError` se o Chrome não der o token
   e `TurnstileRecusadoError` se o Projudi recusar 3 tokens seguidos na mesma

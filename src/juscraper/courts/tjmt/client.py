@@ -12,7 +12,7 @@ from juscraper.courts._cjsg import CjsgDownloadScraper, ConstrutorMixin, sem_cpo
 from juscraper.utils.pagination import PastaDeRetomada, Retomada, tabela_da_retomada
 
 from .download import PRODUCTION_API_URL, baixar_cjsg, montar_busca
-from .parse import cjsg_tabela
+from .parse import cjsg_tabela, com_instancia
 from .schemas import InputCJSGTJMT
 
 
@@ -55,7 +55,7 @@ class TJMTScraper(ConstrutorMixin, CjsgDownloadScraper[InputCJSGTJMT]):
                 "a tabela não depende do tipo, que a API traz em cada documento. Retire o argumento.",
                 DeprecationWarning,
             )
-        return tabela_da_retomada(resultados_brutos, cjsg_tabela, tribunal="TJMT", metodo="cjsg")
+        return com_instancia(tabela_da_retomada(resultados_brutos, cjsg_tabela, tribunal="TJMT", metodo="cjsg"))
 
     def cjsg(
         self,
@@ -99,7 +99,8 @@ class TJMTScraper(ConstrutorMixin, CjsgDownloadScraper[InputCJSGTJMT]):
             publicação com um lado só.
 
         Returns:
-            Uma linha por documento, com as datas em ``datetime.date``, vazias
+            Uma linha por documento, com ``instancia`` (``"segundo_grau"`` ou
+                ``"turma_recursal"``) e as datas em ``datetime.date``, vazias
                 quando a API grava 01/01/0001 no lugar da que falta. ``id`` vem
                 ``0`` nas decisões monocráticas antigas (``origem="Proteus"``); para
                 deduplicar, use ``uuid``. ``inteiro_teor`` traz o texto inteiro, sem

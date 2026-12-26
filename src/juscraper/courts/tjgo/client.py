@@ -95,8 +95,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         Chrome da máquina numa janela com perfil temporário, só para gerar
         os tokens; a janela fica aberta para as chamadas seguintes e fecha
         com :meth:`close`, na saída do ``with`` ou no fim do processo. As
-        páginas vêm por pedidos HTTP comuns. Precisa do extra ``juscraper[navegador]`` e de um computador
-        com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
+        páginas vêm por pedidos HTTP comuns. Precisa do Chrome, do Chromium ou
+        do Edge instalado e de um computador com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
         a caixa "Confirme que é humano" na janela, a coleta para.
 
         O formulário filtra só pela data de publicação (``data_publicacao_*``);
@@ -108,7 +108,18 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         período até 21/03/2021 e o que começa em 28/10/2022 em buscas
         separadas. Fora dele, as páginas também trazem um pouco menos
         decisões que o tamanho pedido, e a tabela fica menor que o total do
-        portal, sem aviso.
+        portal: na coleta completa (``paginas=None``), um
+        :class:`~juscraper.courts.tjgo.exceptions.DecisoesNaoListadasWarning`
+        diz as linhas trazidas e o total.
+
+        O portal só entrega os 10.000 primeiros resultados de uma busca (200
+        páginas de 50). A coleta completa para neles, com ``UserWarning``:
+        divida a busca por ``data_publicacao_*`` para trazer os demais.
+
+        Há meses quase sem decisões no portal: em 26/12/2026, "recurso"
+        publicado em 2024 contava 3.645 em abril, 70 em março e nenhuma em
+        junho. A tabela sai pequena ou vazia, sem aviso: numa série por mês,
+        compare com um termo muito comum antes de ler uma queda.
 
         Args:
             pesquisa: Termo de busca livre; aspas duplas buscam a frase exata.
@@ -117,10 +128,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
 
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_julgamento_*``.
+            ValueError: Página além dos 10.000 primeiros resultados; nada é pedido.
             ValidationError: Filtro inválido, inclusive código que os seletores
-                do formulário não oferecem para ``id_instancia``, ``id_area`` e
+                do formulário não oferecem para a instância, ``id_area`` e
                 ``id_serventia_subtipo``, ou combinação deles que o formulário não monta.
-            ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
             TokenDoCaptchaError: O Chrome não deu o token (pediu o clique de
                 uma pessoa, a janela foi fechada, ou não há navegador
                 instalado); fica em :mod:`juscraper.core.token_no_navegador`.
@@ -138,7 +149,9 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 hífen; sem número reconhecível, sai ``None``, com
                 ``UserWarning``. ``ementa`` e ``texto`` trazem o mesmo
                 texto, a ementa que a página mostra; ``data_julgamento`` vem
-                do "Julgado em" da página; ``id_arquivo`` é o do inteiro
+                do "Julgado em" da página; ``instancia``, do nome do órgão,
+                diz de quem é a decisão (``"segundo_grau"`` ou
+                ``"turma_recursal"``); ``id_arquivo`` é o do inteiro
                 teor, que :meth:`baixar_acordaos` baixa em PDF.
 
         Examples: Exemplo
@@ -156,8 +169,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         O raspador que fez a busca baixa sem token os arquivos que ela
         listou, e o Chrome não abre. O arquivo que ele não listou (a tabela
         salva de outro dia, ou de outro raspador) pede um token do Cloudflare
-        Turnstile só para ele, como o :meth:`cjsg`: precisa do extra
-        ``juscraper[navegador]`` e de um computador com tela. O PDF que já
+        Turnstile só para ele, como o :meth:`cjsg`: precisa do Chrome
+        instalado e de um computador com tela. O PDF que já
         está no destino volta sem pedido.
 
         Args:
@@ -172,7 +185,6 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 gravado. ``ArquivoIndisponivelError``, a subclasse, quando ele
                 diz que o arquivo não está disponível ou está bloqueado, como
                 ao id que não conhece.
-            ExtraAusenteError: O arquivo pede token, e falta o Playwright.
             TokenDoCaptchaError: O arquivo pede token, e o Chrome não o deu.
             TurnstileRecusadoError: O Projudi recusou todos os tokens.
 
@@ -223,7 +235,6 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         Raises:
             pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
                 ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
-            ExtraAusenteError: Um arquivo pede token, e falta o Playwright.
             PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
 
         Returns:

@@ -21,7 +21,7 @@ validador de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``
 """
 from __future__ import annotations
 
-from typing import Any, ClassVar, Literal, Self
+from typing import Annotated, Any, ClassVar, Literal, Self
 
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
@@ -29,8 +29,10 @@ from ...common.cnj import clean_cnj
 from ...schemas import SaidaAberta
 from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.lote import OutputBaixarAcordaosBase
+from ...schemas.types import REGRA_DA_DATA, DataConvertida
 from .._esaj.schemas import (
     ConsultaPorCnjEsaj,
+    DataDoCjpg,
     InputCJPGEsaj,
     InputCJSGEsajBase,
     OutputBaixarSentencasEsaj,
@@ -105,8 +107,12 @@ class _FonteDaBusca(BaseModel):
     def _usados(self, nomes: tuple[str, ...]) -> list[str]:
         return [nome for nome in nomes if getattr(self, nome, None) is not None]
 
+    def _conferir_datas(self) -> None:
+        """A recusa da data que a fonte não filtra; no ``cjsg``, as duas filtram a do julgamento."""
+
     @model_validator(mode="after")
     def _filtros_da_fonte(self) -> Self:
+        self._conferir_datas()
         do_eproc = self._usados(self.FILTROS_SO_DO_EPROC)
         if do_eproc and self.fonte != "eproc":
             raise ValueError(
@@ -171,6 +177,22 @@ class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
     """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`."""
 
 
+DataDoCjpgTJSP = Annotated[
+    DataDoCjpg,
+    Field(
+        description="Só do eSAJ: a data da disponibilização da sentença (a coluna ``data_disponibilizacao``), que "
+        f"pode vir dias depois da data em que ela foi dada. {REGRA_DA_DATA}"
+    ),
+]
+JulgamentoNoEproc = Annotated[
+    DataConvertida,
+    Field(
+        description="Só do eproc: a data do julgamento. Com ``fonte=\"esaj\"``, é o nome antigo de "
+        f"``data_disponibilizacao_*`` e sai na 0.9.0. {REGRA_DA_DATA}"
+    ),
+]
+
+
 # pylint: disable-next=too-many-ancestors  # filtros por mixins, das duas fontes
 class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
     """Filtros de :meth:`TJSPScraper.cjpg`: os do eSAJ e os do eproc."""
@@ -180,10 +202,28 @@ class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDa
     FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = (*CAMPOS_DOS_FILTROS["cjpg"], "tipo_decisao")
     NUMERO_NO_EPROC: ClassVar[str] = "id_processo"
 
+    data_disponibilizacao_inicio: DataDoCjpgTJSP = None
+    data_disponibilizacao_fim: DataDoCjpgTJSP = None
+    data_julgamento_inicio: JulgamentoNoEproc = None
+    data_julgamento_fim: JulgamentoNoEproc = None
     id_processo: str | None = Field(
         default=None,
         description="Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em ``txtProcesso``.",
     )
+
+    def _conferir_datas(self) -> None:
+        """Cada fonte filtra a sua data: a do julgamento no eproc, a da disponibilização no eSAJ (#1469)."""
+        no_esaj = self._usados(("data_disponibilizacao_inicio", "data_disponibilizacao_fim"))
+        no_eproc = self._usados(("data_julgamento_inicio", "data_julgamento_fim"))
+        if self.fonte == "eproc" and no_esaj:
+            raise ValueError("o eproc não filtra pela disponibilização: com fonte='eproc', use data_julgamento_*.")
+        if self.fonte == "esaj" and no_eproc:
+            raise ValueError("o eSAJ não filtra pelo julgamento: com fonte='esaj', use data_disponibilizacao_*.")
+        if self.fonte == "ambos" and bool(no_esaj) != bool(no_eproc):
+            raise ValueError(
+                "com fonte='ambos', o período vai às duas fontes, cada uma com a sua data: passe "
+                "data_disponibilizacao_* (eSAJ) e data_julgamento_* (eproc)."
+            )
 
     def _exigir_criterio(self) -> None:
         """A recusa do portal do eSAJ sem campo; só no eproc, a de :class:`_FonteDaBusca`."""
@@ -206,6 +246,8 @@ class InputCPOSGTJSP(ConsultaPorCnjEsaj):
 
 
 class OutputCPOSGTJSP(SaidaAberta):
-    """Colunas de :meth:`TJSPScraper.cposg`: o número do processo; as demais estão no ``Returns`` dele."""
+    """Colunas de :meth:`TJSPScraper.cposg`: as que identificam o processo; as demais estão no ``Returns`` dele."""
 
+    id_cnj: str | None = None
+    cd_processo: str | None = None
     processo: str | None  # None na linha entrada_invalida da célula vazia

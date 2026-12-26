@@ -196,7 +196,7 @@ def _tabela_modal_stm(pedido: PedidoDeModal, html: str) -> pd.DataFrame:
 def _cjsg_tjpr(paginas: list[str]) -> pd.DataFrame:
     """O ``cjsg_parse`` público do TJPR, com a ementa completa das linhas truncadas servida pelo sample."""
     add_ementa_completa()
-    return jus.scraper("tjpr").cjsg_parse(paginas)
+    return jus.scraper("tjpr", sleep_time=0).cjsg_parse(paginas)
 
 
 @dataclass(frozen=True)
@@ -405,6 +405,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "pagina_intranet.html": f"página da intranet no lugar dos resultados, {PARSER_LEVANTA}",
             "ementa_completa*.html": "texto completo de uma ementa, lido por get_ementa_completa",
             "ementas_das_selecionadas.html": "ementas completas de várias decisões, lidas por completar_pagina",
+            "selecionadas_do_inteiro_teor.html": "ementas e textos de várias decisões, lidos por completar_pagina",
             "inteiro_teor_completo.html": "texto das decisões selecionadas, lido por ler_textos",
             "decisao_*.html": "página de uma decisão, de onde baixar_acordao lê o link do arquivo",
         },

@@ -38,7 +38,7 @@ RDO_CAMPO = {"ementa": "E", "inteiro_teor": "I"}
 
 
 def build_cjsg_form_body(inp: InputCJSGTJSC, page: int = 1) -> dict:
-    """Monta o corpo do formulário da busca; o filtro ausente vai vazio, e ``tipo_documento`` não vai.
+    """Monta o corpo do formulário da busca; o filtro ausente vai vazio, e a lista de tipos não vai.
 
     Args:
         inp: Entrada validada, com as datas já em ``DD/MM/AAAA``. A data de
@@ -56,8 +56,8 @@ def build_cjsg_form_body(inp: InputCJSGTJSC, page: int = 1) -> dict:
         "hdnPaginaAtual": str(page),
         "selTamanhoPagina": str(RESULTS_PER_PAGE),
     }
-    if inp.tipo_documento:
-        corpo["selTipoDocumento[]"] = [TIPOS_DOCUMENTO[tipo] for tipo in inp.tipo_documento]
+    if inp.tipos:
+        corpo["selTipoDocumento[]"] = [TIPOS_DOCUMENTO[tipo] for tipo in inp.tipos]
     return corpo
 
 

@@ -37,6 +37,31 @@ Se a sua conexão for lenta e a página não chegar a tempo, aumente o prazo com
 
 Se um portal deixar de aceitar o tamanho da tabela, a busca para com um erro, e não com resultados a menos: o raspador confere se a primeira página veio cheia e se o total bate. Nesse caso, [abra uma issue](https://github.com/jtrecenti/juscraper/issues).
 
+## Coletas grandes no eproc do TJSP
+
+O buscador do eproc do TJSP entrega até 100 decisões por pedido, da mais recente para a mais antiga. Quando a busca passa de 100, o `cjpg` e o `cjsg` com `fonte="eproc"` guardam os dias que vieram inteiros e pedem só o resto. Numa coleta real de 2.919 sentenças, de setembro de 2025 a janeiro de 2026, refeita em simulação, isso dá 35 pedidos; antes, em que a resposta acima de 100 era descartada e o período cortado, eram 67. O ganho é grande até umas 40 decisões por dia e quase some a partir de 150, porque aí cada dia precisa ser dividido por órgão, classe ou assunto.
+
+O firewall do portal recusa pedidos (HTTP 403) de dois jeitos: uma recusa isolada, que passa em minutos, e um bloqueio do endereço de internet (IP), que dura horas. O juscraper espera 5 minutos e repete o pedido uma vez. Se for recusado de novo, a coleta para: com `ColetaParcialError`, que diz a causa e traz em `.resultado` o que já foi baixado, ou com `BotChallengeBlockedError`, se nada tiver sido. O que se mediu até agora, sempre de uma conexão residencial:
+
+| Data | Ritmo | O que aconteceu |
+| --- | --- | --- |
+| 23/12/2026 | cerca de 1 pedido por segundo | recusas isoladas desde os primeiros segundos; uns 6 minutos depois, todos os pedidos recusados, ainda 5 horas mais tarde |
+| 26/12/2026 | 1 a cada 20 segundos | duas recusas isoladas, que passaram em uns 5 minutos; depois de cerca de 90 pedidos em pouco mais de meia hora, bloqueio de pelo menos uma hora e meia |
+
+Não se sabe qual é o limite, nem se ele conta a velocidade ou a quantidade de pedidos. O intervalo mínimo do juscraper, de 3 segundos, é um piso, e não um ritmo seguro. Numa coleta que passe de umas 100 respostas (de 4 a 8 mil decisões):
+
+- restrinja a busca antes, com os filtros pelo nome (`assunto_eproc`, `classe_eproc`), e veja o tamanho dela com `count_only=True`;
+- faça uma chamada só com o período inteiro, em vez de uma por mês: o raspador divide melhor;
+- use `retomada=` e um `sleep_time` alto, como 60;
+- se o portal bloquear, deixe para o dia seguinte e repita a mesma chamada: ela continua de onde parou.
+
+```python
+tjsp = jus.scraper("tjsp", sleep_time=60)
+df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de Título",
+               data_julgamento_inicio="01/09/2025", data_julgamento_fim="30/11/2026",
+               retomada="coleta_protesto")
+```
+
 ## O que só vem se você pedir
 
 Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.
@@ -60,8 +85,8 @@ Nestes tribunais, tentamos e não deu, ou não compensa:
 Estes foram estudados em 25/12/2026 e continuam, porque tirá-los poria o resultado em risco ou renderia muito pouco:
 
 - **A primeira página pedida de novo no `cjsg` dos tribunais do eSAJ (TJAC, TJAM e TJMS).** A resposta da busca já traz a primeira página, e o raspador a pede outra vez. Aproveitá-la pouparia um pedido por busca. No TJAL, a resposta da busca deixou de trazer decisões; no TJMS, o total de decisões monocráticas nela é outro (38.264, contra 38.161 na página).
-- **A busca sem resultados repetida no `cjpg` do TJSP e do TJMS.** O portal às vezes responde zero a uma busca que tem decisões, e por isso o zero só é aceito depois de até cinco consultas ([#1089](https://github.com/jtrecenti/juscraper/issues/1089)).
+- **A busca sem resultados repetida no `cjpg` do TJSP e do TJMS.** O portal às vezes responde zero a uma busca que tem decisões, e por isso o zero é confirmado com uma segunda consulta, 10 segundos depois, com um aviso antes da pausa. As seguintes, até cinco no total, só saem enquanto a resposta vazia demora 25 segundos ou mais, a marca do zero falso medido ([#1089](https://github.com/jtrecenti/juscraper/issues/1089)).
 - **O CAPTCHA de cada processo no TRF6.** O portal não aceita o segundo processo com o CAPTCHA do primeiro.
-- **As datas em que a divisão de uma busca grande começa, no Falcão (1900) e no ComunicaCNJ (2000), e o limite de oito partes na divisão das buscas do eproc do TJSP.** Em simulações, mudá-los pouparia cerca de 10% dos pedidos, ou menos.
+- **As datas em que a divisão de uma busca grande começa, no Falcão (1900) e no ComunicaCNJ (2000), e o limite de oito partes no corte por data das buscas do eproc do TJSP.** Em simulações, mudá-los pouparia cerca de 10% dos pedidos, ou menos.
 - **Um pedido por chamada em alguns portais:** o código da sessão do CAPTCHA no TJMS, o código de segurança do formulário no TJPB, a página inicial no TJPR e a lista de acórdãos do processo que o `baixar_acordaos` do TRF3 às vezes repete.
 - **A segunda rodada do STM nos processos que não vieram na primeira.** Só repete o que faltou.

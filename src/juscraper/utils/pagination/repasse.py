@@ -144,8 +144,8 @@ class PassadasPelasPaginas(Generic[_Pagina]):
             avisar(
                 f"{self.conferencia.tribunal}: {repetidos} de {self._n_chaves} {self.conferencia.itens} d{self.onde} "
                 "repetem o de outra página. O portal pode ter mudado a ordem entre um pedido e outro, e outros tantos "
-                "podem ter ficado de fora, mesmo com o número de linhas igual ao total. Para conferir, repita a busca "
-                "e junte as duas tabelas sem as repetidas, ou divida-a em períodos menores."
+                "podem ter ficado de fora, mesmo que o número de linhas baixadas bata com o total. Para conferir, "
+                "repita a busca e junte as duas tabelas sem as repetidas, ou divida-a em períodos menores."
             )
 
     def _avisar_o_que_faltou(self, feitas: int, total: int, aviso: type[Warning]) -> None:
@@ -223,7 +223,12 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         return lidos
 
     def mensagem_da_falha(self, n_baixadas: int, exc: Exception) -> str:
-        """O texto da coleta parcial quando a falha é numa passada extra: a primeira passada está inteira."""
+        """O texto da coleta parcial quando a falha vem depois da primeira passada, que está inteira."""
+        if self.repasse is None:  # o aviso dos repetidos, que o filtro de avisos de quem usa fez virar erro
+            return (
+                f"todas as {n_baixadas} página(s) vieram e estão, já lidas, no atributo .resultado do erro; "
+                f"o que parou a busca foi um aviso ({descrever_erro(exc)})"
+            )
         if self.em_curso is None:  # o aviso do que faltou, que o filtro de avisos de quem usa fez virar erro
             parada = "as passadas pelas páginas acabaram"
         else:

@@ -30,10 +30,10 @@ Na lista explícita, o filtro que algum tribunal não tem, ou a chamada que o sc
 ```python
 df = jus.cjsg("todos", "dano moral", data_julgamento_inicio="01/01/2025", paginas=1)
 # UserWarning: jus.cjsg('todos'): ficam de fora os tribunais sem o filtro:
-# data_julgamento_inicio (TJBA, TJMT, TJRJ, TJGO).
+# data_julgamento_inicio (TJBA, TJMT, TJPI, TJRJ, TJGO).
 ```
 
-Com `"todos"`, o `cjsg` do TJGO e o do TSE abrem o Chrome da máquina, como na lista explícita, mas só no fim da busca (ver [Tribunais que abrem o Chrome](#tribunais-que-abrem-o-chrome)). Sem o extra `navegador` ou sem tela, os dois falham, e a falha sai no `ColetaParcialError` do fim, com os outros coletados. Uma busca sem `paginas` em todos os tribunais baixa todas as páginas de cada um e pode levar horas: comece com `paginas=1` e use `retomada=`.
+Com `"todos"`, o `cjsg` do TJGO e o do TSE abrem o Chrome da máquina, como na lista explícita, mas só no fim da busca (ver [Tribunais que abrem o Chrome](#tribunais-que-abrem-o-chrome)). Sem o Chrome (ou o Chromium, ou o Edge) instalado ou sem tela, os dois falham, e a falha sai no `ColetaParcialError` do fim, com os outros coletados. Uma busca sem `paginas` em todos os tribunais baixa todas as páginas de cada um e pode levar horas: comece com `paginas=1` e use `retomada=`.
 
 ## O que vem na tabela
 
@@ -55,7 +55,15 @@ Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz um
 
 Mesmo nome não quer dizer mesmo valor. A classe sai "Apelação Cível" num tribunal, "APELAÇÃO CÍVEL" em outro e "AC - Apelação Cível" num terceiro, e a `ementa` de alguns portais traz a decisão inteira (o do TJBA, nas Turmas Recursais, por exemplo). Confira os valores antes de comparar tribunais.
 
-No TJRS, a sigla cobre três origens, que a coluna `nome_tribunal`, a mesma do `cjsg` do TJRS, separa: "Tribunal de Justiça do RS", "Turmas Recursais" e "Tribunal de Alçada do RS", o tribunal extinto em 1998. Numa busca por "dano" sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre `nome_tribunal == "Tribunal de Justiça do RS"`.
+Quase toda busca mistura as decisões do tribunal com as das turmas recursais dos juizados. A coluna `instancia` diz de quem é cada uma, com os mesmos valores em todo tribunal estadual e no TRF3: `"segundo_grau"` ou `"turma_recursal"`. Para tirar as das turmas:
+
+```python
+df = df[df["instancia"] != "turma_recursal"]
+```
+
+A coluna sai vazia quando a decisão não é de nenhuma das duas ou o portal não diz de quem ela é, e o filtro acima mantém essas linhas; `df["instancia"] == "segundo_grau"` as perde. O caso maior é o TJPB, em que ela sai vazia em toda linha (ver [Convenções da API](api-conventions.md)). O STM e o TSE não têm turma recursal nem a coluna.
+
+No TJRS, a sigla cobre três origens, que a coluna `nome_tribunal`, a mesma do `cjsg` do TJRS, separa: "Tribunal de Justiça do RS" (`instancia` `"segundo_grau"`), "Turmas Recursais" (`"turma_recursal"`) e "Tribunal de Alçada do RS", o tribunal extinto em 1998, com `instancia` vazia. Numa busca por "dano" sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre `instancia == "segundo_grau"`.
 
 ## Os parâmetros
 
@@ -81,7 +89,7 @@ df = pd.concat([tjsp.assign(tribunal="TJSP"), tjpe.assign(tribunal="TJPE")], ign
 
 Antes de ir a qualquer portal, `jus.cjsg` confere a chamada em todos os tribunais da lista e, se algum a recusa, levanta `ValueError` sem ter feito pedido nenhum:
 
-- o filtro que algum tribunal não tem. Não têm data de julgamento o TJBA, o TJGO, o TJMT e o TJRJ; não têm data de publicação o TJES, o TJPB, o TJPE, o TJPI, o TJRJ, o TJRN, o TJRO, o TJSP e o TJTO. A mensagem diz quais tribunais da lista não têm o filtro, e nenhum filtro é ignorado em silêncio;
+- o filtro que algum tribunal não tem. Não têm data de julgamento o TJBA, o TJGO, o TJMT, o TJPI e o TJRJ; não têm data de publicação o TJES, o TJPB, o TJPE, o TJRJ, o TJRN, o TJRO, o TJSP e o TJTO. A mensagem diz quais tribunais da lista não têm o filtro, e nenhum filtro é ignorado em silêncio;
 - o termo de busca que o portal exige (o TJPI, o TJRJ e o TSE, por exemplo, recusam a busca sem termo);
 - o formato e a ordem das datas;
 - as demais regras do schema de cada tribunal.
@@ -124,33 +132,33 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJAM | Como TJAC | 10 | Como TJAC |
 | TJMS | Como TJAC | 100 | Como TJAC |
 | TJSP | Só acórdãos, do 2º grau e do Colégio Recursal, só do eSAJ (`tipo_decisao`, `segundo_grau`, `turmas_recursais`, `fonte`) | 20 | No acórdão e na ementa, até 120 caracteres |
-| TJBA | Acórdãos do 2º grau e das turmas recursais, inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com `tipo_acordaos=False`; sem ele, com `tipo_decisoes_monocraticas=False` | 250 | Sem regra documentada |
-| TJDFT | Acórdãos e monocráticas | 40 | Na ementa, com sinônimos |
-| TJES | Só acórdãos do PJe de 2º grau (`core`) | 250 | Busca do Solr; `busca_exata` põe aspas |
-| TJGO | Todas as instâncias do seletor, com as turmas recursais | 50 | Aspas buscam a frase exata |
-| TJMG | Só acórdãos de 2º grau; as monocráticas, a Vice-Presidência e as turmas recursais, com `base` no `cjsg` do TJMG | 50 | Na ementa |
+| TJBA | Acórdãos do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`), inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com `tipo_acordaos=False`; sem ele, com `tipo_decisoes_monocraticas=False` | 250 | Sem regra documentada |
+| TJDFT | Acórdãos e monocráticas, também das turmas recursais; com `data_julgamento_*`, só acórdãos | 40 | Na ementa, com sinônimos |
+| TJES | Só acórdãos do PJe, do 2º grau e das turmas recursais (`core`, `segundo_grau`, `turmas_recursais`) | 250 | Busca do Solr; `busca_exata` põe aspas |
+| TJGO | Todas as instâncias do seletor, com as turmas recursais (`segundo_grau`, `turmas_recursais`) | 50 | Aspas buscam a frase exata |
+| TJMG | Só acórdãos de 2º grau, com um aviso de que as turmas recursais ficam de fora; elas, as monocráticas e a Vice-Presidência, com `base` no `cjsg` do TJMG | 50 | Na ementa |
 | TJMT | Só acórdãos | 10 | No documento, sem sinônimos |
-| TJPA | Acórdãos e monocráticas do TJPA, sem turmas recursais | 100 | Palavras soltas: qualquer uma delas; `E` exige todas |
-| TJPB | Só acórdãos, das turmas recursais, do Pleno e das câmaras; `ementa` cortada em 500 caracteres | 10 | Na ementa |
-| TJPE | Só acórdãos | 100 | `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres |
-| TJPI | Acórdãos, decisões terminativas, súmulas e teses | 25 | Sem regra documentada |
-| TJPR | Acórdãos e monocráticas, sem os precedentes da Corte IDH | até 50 | Sem regra documentada |
-| TJRJ | Acórdãos e monocráticas de 2ª instância, **só do ano corrente** (`ano_inicio`, `ano_fim`) | 10 | Sem regra documentada |
+| TJPA | Acórdãos e monocráticas, do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`) | 100 | Palavras soltas: qualquer uma delas; `E` exige todas |
+| TJPB | Só acórdãos, das turmas recursais, do Pleno e das câmaras, sem dizer de quem é cada um; `ementa` cortada em 500 caracteres | 10 | Na ementa |
+| TJPE | Só acórdãos, do 2º grau e das turmas recursais | 100 | `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres |
+| TJPI | Acórdãos, decisões terminativas, súmulas e teses, também das turmas recursais | 25 | Sem regra documentada |
+| TJPR | Acórdãos e monocráticas, também das turmas recursais, sem os precedentes da Corte IDH; com termo de busca, ficam de fora as monocráticas sem ementa (`buscar_em="inteiro_teor"`, no `cjsg` do TJPR, as traz) | até 50 | Na ementa |
+| TJRJ | Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, `turmas_recursais`), de todas as competências (`competencia`) e de todos os anos (`ano_inicio`, `ano_fim`); `paginas` vale para cada instância e competência | 10 | Sem regra documentada |
 | TJRN | Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos | 10 | Na ementa; ignora "e" e "ou" minúsculos |
-| TJRO | Ementas e acórdãos de 2º grau, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia | 100 | `termo_exato` põe aspas |
-| TJRR | Acórdãos e monocráticas | até 20 | Na ementa |
-| TJRS | Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em `nome_tribunal` | 10 | Na ementa; aspas sem fechar dão erro do portal |
-| TJSC | Todos os tipos, inclusive das turmas recursais; na ementa, na prática, acórdãos | 100 | Na ementa |
-| TJTO | Só acórdãos de 2º grau | 100 | Sem regra documentada |
-| TRF3 | Só acórdãos do TRF3, sem as turmas recursais | 50 | Operadores do portal; "e" entre as palavras |
+| TJRO | Ementas e acórdãos de 2º grau e das turmas recursais, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia | 100 | `termo_exato` põe aspas |
+| TJRR | Acórdãos e monocráticas, também da Turma Recursal | até 20 | Na ementa |
+| TJRS | Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em `instancia` e em `nome_tribunal` | 10 | Na ementa; aspas sem fechar dão erro do portal |
+| TJSC | Todos os tipos, inclusive das turmas recursais (`segundo_grau`, `turmas_recursais`); na ementa, na prática, acórdãos | 100 | Na ementa |
+| TJTO | Só acórdãos, do 2º grau e das turmas recursais (`tipo_documento`, `segundo_grau`, `turmas_recursais`) | 100 | Sem regra documentada |
+| TRF3 | Só acórdãos, do TRF3 e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma busca para cada | 50 | Operadores do portal; "e" entre as palavras |
 | TSE | Só o TSE, sem os TREs: acórdãos e resoluções | 250 | `AND`, `OR`, `NOT` e aspas, na ementa |
 | STM | Sem filtro de tipo | 200 | `E`, `OU`, `NÃO`, aspas, `*` e `?`; com data, a expressão exata |
 
-Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, outro ano no TJRJ), use o `cjsg` dele com o filtro próprio, descrito na página do tribunal e em [Filtros](filtros.md), e junte a tabela com `pd.concat`.
+Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, só alguns anos no TJRJ), use o `cjsg` dele com o filtro próprio, descrito na página do tribunal e em [Filtros](filtros.md), e junte a tabela com `pd.concat`.
 
 ### Tribunais que abrem o Chrome
 
-O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do extra `navegador` e de tela (ver [Instalação](setup.md)). `jus.cjsg` fecha o Chrome quando termina a vez de cada um. Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.
+O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do Chrome (ou do Chromium, ou do Edge) instalado e de tela (ver [Instalação](setup.md)). `jus.cjsg` fecha o Chrome quando termina a vez de cada um. Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.
 
 ## Sentenças: `jus.cjpg`
 
@@ -185,13 +193,13 @@ Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da dispo
 
 | Tribunal | O que a busca traz por padrão | Decisões por página | A que data `data_julgamento_*` se aplica |
 | --- | --- | --- | --- |
-| TJSP | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP | 10 | Ao campo "Data" da busca do eSAJ |
-| TJMS | Sentenças do eSAJ | 10 | Ao campo "Data" da busca do eSAJ |
+| TJSP | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP | 10 | À disponibilização, o `data_disponibilizacao_*` do `cjpg` dele |
+| TJMS | Sentenças do eSAJ | 10 | À disponibilização, o `data_disponibilizacao_*` do `cjpg` dele |
 | TJES | Decisões do PJe de 1º grau (core `pje1g`) | 250 | À juntada (`dt_juntada`) |
 | TJMG | Sentenças, quase só antigas (71.112 de "dano moral" publicadas em 2016 e 3 em 2025), sem o texto | 50 | À data da publicação |
-| TJTO | Acórdãos das turmas recursais (`tipo_documento="acordaos"`); as sentenças só com `tipo_documento="sentencas"` no `cjpg` do TJTO | 100 | À data do julgamento |
+| TJTO | Sentenças; as decisões do juiz fora da sentença, como as liminares, só com `tipo_documento="decisoes"` no `cjpg` do TJTO | 100 | À data do julgamento |
 
-O padrão do TJTO é o do portal: sem `tipo_documento`, o `cjpg` traz os acórdãos das turmas recursais, com o texto em `ementa`, e não sentenças. Para as sentenças do TJTO, chame `jus.scraper("tjto").cjpg(..., tipo_documento="sentencas")` e junte a tabela com `pd.concat`.
+O portal do TJTO guarda as turmas recursais junto do 1º grau. O `cjpg` tira da tabela as poucas decisões delas que vêm com as sentenças, e por isso uma página pode ter menos de 100 linhas; elas saem no `cjsg` do TJTO, com `segundo_grau=False`.
 
 O TJMG não mostra o texto da sentença na busca: baixe o arquivo de cada linha com `jus.scraper("tjmg").baixar_sentencas(tabela)`. O portal dele pede captcha (extra `captcha`, ver [Instalação](setup.md)) e exige `pesquisa`.
 

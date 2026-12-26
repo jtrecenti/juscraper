@@ -11,6 +11,7 @@ sem elas como a do eSAJ.
 from __future__ import annotations
 
 import contextlib
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from functools import partial
@@ -22,7 +23,7 @@ from juscraper.common.sob_demanda import pd
 from ....common.avisos import avisar
 from ....common.datas import ler_data_usuario
 from ....core.download import baixar_arquivo
-from ....core.exceptions import ColetaParcialError, PastaRecusadaError
+from ....core.exceptions import BotChallengeBlockedError, ColetaParcialError, PastaRecusadaError
 from ....utils.divisao.coleta import hoje
 from ....utils.pagination import (
     baixar_com_retomada,
@@ -43,6 +44,7 @@ from ..duas_consultas import somar_a_segunda, subpasta
 from ..exceptions import DecisoesNoEprocWarning
 from .acordao import URL_DO_DOCUMENTO, conteudo_do_documento, id_da_linha
 from .busca import (
+    ESPERA_DEPOIS_DA_RECUSA,
     INTERVALO_MINIMO_DO_EPROC,
     ORIGEM_COLEGIO_RECURSAL,
     ORIGEM_PRIMEIRO_GRAU,
@@ -70,6 +72,8 @@ if TYPE_CHECKING:
 
     from ....utils.pagination import Retomada
     from ..schemas import InputCJPGTJSP, InputCJSGTJSP
+
+logger = logging.getLogger("juscraper.tjsp.eproc")
 
 
 class ChamadaPublica(NamedTuple):
@@ -112,9 +116,24 @@ class EprocTJSPMixin(EsajSearchScraper):
     """O eproc do TJSP: a busca, para o ``fonte`` do ``cjpg`` e do ``cjsg``, e o inteiro teor do acórdão."""
 
     def _resposta_do_eproc(self, metodo: str, url: str, **kwargs: Any) -> requests.Response:
-        """Um pedido a ``sleep_time`` do anterior, ou ao mínimo do eproc, que bloqueia quem corre."""
-        with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, INTERVALO_MINIMO_DO_EPROC)):
-            return self._request_with_retry(metodo, url, perfil="eproc", on_response=conferir_bloqueio, **kwargs)
+        """Um pedido a ``sleep_time`` do anterior, ou ao mínimo do eproc; o que o firewall recusa se repete uma vez.
+
+        O firewall ora recusa um pedido isolado, ora bloqueia o IP por horas. A repetição, depois de
+        :data:`~.busca.ESPERA_DEPOIS_DA_RECUSA`, separa os dois; a segunda recusa seguida levanta.
+        """
+        intervalo = self.intervalo_entre_pedidos
+        pedir = partial(self._request_with_retry, metodo, url, perfil="eproc", on_response=conferir_bloqueio, **kwargs)
+        with intervalo.pedido(max(self.sleep_time, INTERVALO_MINIMO_DO_EPROC)):
+            try:
+                return pedir()
+            except BotChallengeBlockedError:
+                logger.warning(
+                    "%s eproc: o firewall do portal recusou o pedido (HTTP 403). O juscraper espera %.0f minutos e "
+                    "repete uma vez; se for recusado de novo, a coleta para.", TRIBUNAL, ESPERA_DEPOIS_DA_RECUSA / 60,
+                )
+            intervalo.marcar_pedido()
+            with intervalo.pedido(ESPERA_DEPOIS_DA_RECUSA):  # dentro do outro: nenhuma thread pede durante a espera
+                return pedir()
 
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
         """O ``POST`` da busca."""
@@ -145,7 +164,7 @@ class EprocTJSPMixin(EsajSearchScraper):
                 dígitos; antes do pedido. Subclasse de ``ValueError``.
             PaginaInesperadaError: O portal respondeu com outra página, como a
                 de erro, que ele dá ao id que não conhece; nada é gravado.
-            BotChallengeBlockedError: O portal bloqueou o IP.
+            BotChallengeBlockedError: O portal recusou o pedido duas vezes, com 5 minutos entre elas.
 
         Returns:
             Caminho do HTML gravado.
@@ -275,7 +294,7 @@ class EprocTJSPMixin(EsajSearchScraper):
             ValueError: Quando ``grau`` não é ``"1"`` nem ``"2"``, quando
                 falta o termo, o número e a data, ou quando um filtro pelo
                 nome não existe na busca.
-            BotChallengeBlockedError: Quando o portal bloqueia o IP.
+            BotChallengeBlockedError: Quando o portal recusa o pedido duas vezes, com 5 minutos entre elas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -451,10 +470,15 @@ class EprocTJSPMixin(EsajSearchScraper):
         ``retomada`` passa à subpasta ``esaj``, e ``fins_abertos`` vai só com
         ela. ``auto_chunk`` volta ao default, como na busca só do eSAJ, que o
         tira antes do schema: a identidade da subpasta não muda com ele, e a
-        divisão segue o da chamada (:meth:`_buscar_por_fonte`).
+        divisão segue o da chamada (:meth:`_buscar_por_fonte`). No ``cjpg``, a
+        data do julgamento, que só o eproc filtra, fica fora dela.
         """
+        so_do_eproc = (
+            {} if inp.FILTRO_DE_DATA == "data_julgamento"
+            else {"data_julgamento_inicio": None, "data_julgamento_fim": None}
+        )
         entrada = inp.model_copy(
-            update={"retomada": subpasta(inp.retomada, "esaj"), "fonte": "esaj", "auto_chunk": True},
+            update={"retomada": subpasta(inp.retomada, "esaj"), "fonte": "esaj", "auto_chunk": True, **so_do_eproc},
         )
         entrada.registrar_fins_abertos(inp.fins_abertos if inp.retomada is not None else {})
         return entrada
@@ -543,9 +567,12 @@ def fins_da_chamada(retomada: str | Path | None) -> dict[str, str]:
     da ``eproc`` (a pasta começada com ``fonte="eproc"``). Lido de cada
     subpasta para a sua fonte, a parte do eSAJ e a do eproc podiam cobrir
     intervalos diferentes: a sessão seguinte que só achasse o fim numa delas
-    completaria a outra com a data de hoje.
+    completaria a outra com a data de hoje. No ``cjpg``, o filtro de cada fonte
+    tem o seu nome, e o fim que a pasta guarda com um só vale para os dois.
     """
-    return fins_abertos_da_pasta(subpasta(retomada, "esaj")) or fins_abertos_da_pasta(subpasta(retomada, "eproc"))
+    fins = fins_abertos_da_pasta(subpasta(retomada, "esaj")) or fins_abertos_da_pasta(subpasta(retomada, "eproc"))
+    fim = next(iter(fins.values()), None)
+    return {"data_disponibilizacao_fim": fim, "data_julgamento_fim": fim, **fins} if fim else {}
 
 
 def _ler_resposta(arquivo: Path) -> pd.DataFrame:

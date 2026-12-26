@@ -295,8 +295,9 @@ def test_cjpg_junta_com_as_colunas_comuns_das_sentencas(mocker):
     assert df["tribunal"].tolist() == ["TJSP", "TJES"]
     assert df["inteiro_teor"].tolist() == ["SENTENÇA ..."] * 2
     assert df["data_julgamento"].tolist() == [pd.NaT] * 2
-    for mock in mocks.values():
-        assert mock.call_args.kwargs == {"paginas": 1, "data_julgamento_inicio": "01/01/2025"}
+    # O período vai à data que cada portal filtra: no eSAJ, a da disponibilização (#1469).
+    assert mocks["tjsp"].call_args.kwargs == {"paginas": 1, "data_disponibilizacao_inicio": "01/01/2025"}
+    assert mocks["tjes"].call_args.kwargs == {"paginas": 1, "data_julgamento_inicio": "01/01/2025"}
 
 
 @pytest.mark.parametrize(
@@ -378,11 +379,11 @@ def test_todos_nao_cria_o_raspador_que_nao_vai_buscar(mocker):
 def test_todos_deixa_de_fora_com_aviso_o_tribunal_sem_o_filtro(mocker):
     siglas = _com_o_metodo("cjsg")
     mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in siglas})
-    sem_o_filtro = ["tjba", "tjmt", "tjrj", "tjgo"]
+    sem_o_filtro = ["tjba", "tjmt", "tjpi", "tjrj", "tjgo"]
 
     aviso = (
         r"jus\.cjsg\('todos'\): ficam de fora os tribunais sem o filtro: "
-        r"data_julgamento_inicio \(TJBA, TJMT, TJRJ, TJGO\)\.$"
+        r"data_julgamento_inicio \(TJBA, TJMT, TJPI, TJRJ, TJGO\)\.$"
     )
     with pytest.warns(UserWarning, match=aviso):
         df = jus.cjsg("todos", "dano", data_julgamento_inicio="01/01/2025")

@@ -16,7 +16,13 @@ from ...common.datas import e_data_ausente, ler_data_br
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from .._esaj.cpopg_parse import arquivos_candidatos, nenhum_arquivo_lido, pasta_do_grau, split_incident_header
-from .._esaj.falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, numero_da_chave
+from .._esaj.falhas_processo import (
+    arquivos_e_falhas,
+    avisar_falhas_de_processo,
+    cnj_da_pasta,
+    codigo_do_arquivo,
+    numero_da_chave,
+)
 from .._esaj.parse import DATA_AUSENTE
 from .._esaj.secoes import julgamentos_do_processo, linhas_do_historico_de_classes
 
@@ -34,6 +40,7 @@ _FIELD_MAPPING = (
 
 _OUTPUT_COLUMNS = (
     'id_cnj',
+    'cd_processo',
     'id_original',
     'processo',
     'status',
@@ -136,10 +143,11 @@ def _linhas(arquivos: Iterable[Path], sem_arquivo: dict[str, str]) -> tuple[list
             erro = "não é a página de um processo"
         # ``id_cnj`` é o número pedido, o da pasta: o cabeçalho do incidente pode não trazer o CNJ.
         pedido = cnj_da_pasta(arq)
+        identidade = {'id_cnj': pedido, 'cd_processo': codigo_do_arquivo(arq)}
         if linhas:
-            dados.extend({**linha, 'id_cnj': pedido} for linha in linhas)
+            dados.extend({**linha, **identidade} for linha in linhas)
             continue
-        dados.append({'id_cnj': pedido, 'processo': pedido, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA})
+        dados.append({**identidade, 'processo': pedido, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA})
         falhas.append(f"{arq}: {MOTIVO_RESPOSTA_INESPERADA} ({erro})")
     dados.extend(
         {'id_cnj': numero_da_chave(cnj), 'processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo}

@@ -28,9 +28,10 @@ RESULTS_PER_PAGE = 25
 def build_cjsg_params(inp: InputCJSGTJPI, page: int = 1) -> dict:
     """Monta a query string da busca do TJPI.
 
-    As datas de julgamento vão em ``data_min``/``data_max``, o filtro de data
-    do BFF, em ``AAAA-MM-DD``, o ``BACKEND_DATE_FORMAT`` de ``InputCJSGTJPI``:
-    seguem como ``apply_input_pipeline_search`` as deixou.
+    As datas de publicação vão em ``data_min``/``data_max``, o campo que o
+    formulário chama só de "Data" (#1454), em ``AAAA-MM-DD``, o
+    ``BACKEND_DATE_FORMAT`` de ``InputCJSGTJPI``: seguem como
+    ``apply_input_pipeline_search`` as deixou.
 
     Args:
         inp: Filtros validados da busca; os vazios ficam fora da query.
@@ -48,10 +49,10 @@ def build_cjsg_params(inp: InputCJSGTJPI, page: int = 1) -> dict:
         params["classe"] = inp.classe
     if inp.orgao:
         params["orgao"] = inp.orgao
-    if inp.data_julgamento_inicio:
-        params["data_min"] = inp.data_julgamento_inicio
-    if inp.data_julgamento_fim:
-        params["data_max"] = inp.data_julgamento_fim
+    if inp.data_publicacao_inicio:
+        params["data_min"] = inp.data_publicacao_inicio
+    if inp.data_publicacao_fim:
+        params["data_max"] = inp.data_publicacao_fim
     return params
 
 

@@ -18,11 +18,6 @@ codigo = "BLE001"
 criterio = "`jus.cjsg` e `jus.cjpg`: a falha de um tribunal, qualquer que seja, não descarta os outros; todas sobem juntas no `ColetaParcialError` do fim."
 
 [[aceito]]
-arquivo = "src/juscraper/aggregators/_pdpj_sso/login.py"
-codigo = "PLC0415"
-criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso, para o pacote importar sem ele."
-
-[[aceito]]
 arquivo = "src/juscraper/aggregators/datajud/schemas.py"
 codigo = "TRY004"
 criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."
@@ -86,11 +81,6 @@ criterio = "`baixar_cpopg`: o raspador, a entrada e a pasta, mais as opções s�
 arquivo = "src/juscraper/courts/tjto/client.py"
 codigo = "PLR0913"
 criterio = "Método público: os filtros nomeados são a assinatura da API."
-
-[[aceito]]
-arquivo = "src/juscraper/core/token_no_navegador.py"
-codigo = "PLC0415"
-criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso, para o pacote importar sem ele."
 
 [[aceito]]
 arquivo = "src/juscraper/schemas/types.py"

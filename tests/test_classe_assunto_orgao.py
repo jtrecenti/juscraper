@@ -5,7 +5,7 @@ Quem junta tabelas de tribunais e agregadores compara a classe, o assunto e o
 :data:`~tests.schemas._output_columns.LEITURAS` passam pelo parser público, e a
 tabela que traz a informação com outro nome (:data:`SINONIMOS`) tem de trazer
 também a coluna canônica. Onde a fonte dá só um texto que não se separa sem
-adivinhar (o ``classe_assunto`` do eSAJ com duas barras ou mais), a coluna
+adivinhar (o ``classe_assunto`` do eSAJ em que a lista de classes não resolve), a coluna
 canônica existe e fica vazia na linha.
 """
 from __future__ import annotations
@@ -47,8 +47,8 @@ def test_quem_traz_o_sinonimo_traz_a_coluna_canonica(tribunal, endpoint):
 
 
 @pytest.mark.parametrize("tribunal", ["tjac", "tjal", "tjam", "tjce", "tjms", "tjsp"])
-def test_classe_assunto_do_esaj_se_separa_so_com_uma_barra(tribunal):
-    """``classe`` e ``assunto`` reconstroem o texto quando ele tem uma barra; com duas ou mais, ficam vazios."""
+def test_classe_assunto_do_esaj_se_separa_em_toda_linha(tribunal):
+    """``classe`` e ``assunto`` reconstroem o texto, e a classe não leva pedaço do assunto (#1466)."""
     tabela = pd.concat(
         [
             tabela
@@ -58,9 +58,8 @@ def test_classe_assunto_do_esaj_se_separa_so_com_uma_barra(tribunal):
         ignore_index=True,
     )
     com_texto = tabela[tabela["classe_assunto"].notna()]
-    uma_barra = com_texto["classe_assunto"].str.count(" / ") == 1
 
-    assert uma_barra.any()
-    separados = com_texto[uma_barra]
-    assert (separados["classe"] + " / " + separados["assunto"]).tolist() == separados["classe_assunto"].tolist()
-    assert com_texto.loc[~uma_barra, ["classe", "assunto"]].isna().all().all()
+    assert (com_texto["classe"] + " / " + com_texto["assunto"]).tolist() == com_texto["classe_assunto"].tolist()
+    # Nenhum sample traz classe com barra; as que existem estão em ``tests/_esaj/test_classes.py``.
+    assert not com_texto["classe"].str.contains(" / ").any()
+    assert com_texto["classe_assunto"].str.count(" / ").max() > 1

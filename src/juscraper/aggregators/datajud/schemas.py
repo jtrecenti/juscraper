@@ -28,7 +28,8 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
-from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS, alias_do_cnj
+from .mappings import TRIBUNAL_TO_ALIAS, alias_do_cnj
+from .movimentos import TIPOS_MOVIMENTACAO
 
 #: As categorias de ``tipos_movimentacao``, pelo nome (``"transito_julgado"`` também como ``"transito julgado"``).
 _CATEGORIAS = Opcoes(
@@ -38,6 +39,17 @@ _CATEGORIAS = Opcoes(
     onde="nas categorias mapeadas",
     dica="Para códigos TPU fora delas, use movimentos_codigo (lista de inteiros).",
 )
+
+
+#: O que cada categoria cobre, para a descrição do filtro; a lista curta sai de ``TIPOS_MOVIMENTACAO``.
+_CODIGOS_DA_CATEGORIA = {
+    "decisao": "o ramo 3, Decisão, da TPU, sem os despachos",
+    "sentenca": "os códigos de ``julgamento`` que registram sentença, sem recursos nem embargos de declaração",
+    "julgamento": "o ramo 193, Julgamento: sentenças e acórdãos, com e sem resolução do mérito",
+    "tutela": "tutela provisória e liminar, concedidas, negadas, revogadas, ratificadas ou prejudicadas: "
+    + ", ".join(map(str, TIPOS_MOVIMENTACAO["tutela"])),
+    "transito_julgado": ", ".join(map(str, TIPOS_MOVIMENTACAO["transito_julgado"])),
+}
 
 
 def _coerce_to_str_list(v: object) -> object:
@@ -110,9 +122,12 @@ class _InputFiltrosDataJud(EntradaEstrita):
     tipos_movimentacao: NomeOuLista = Field(
         default=None,
         description=f"Categorias de movimentação, {PELO_NOME_DA_OPCAO}: "
-        + ", ".join(f"``{nome}``" for nome in TIPOS_MOVIMENTACAO)
-        + ". Cada uma vira os códigos TPU dela, somados aos de ``movimentos_codigo``; para códigos fora das "
-        "categorias, use ``movimentos_codigo``.",
+        + "; ".join(f"``{nome}`` ({_CODIGOS_DA_CATEGORIA[nome]})" for nome in TIPOS_MOVIMENTACAO)
+        + ". O processo entra se tiver ao menos um dos códigos, somados aos de ``movimentos_codigo``, que aceita "
+        "qualquer outro, como o despacho (11009) e o mero expediente (11010). Os tribunais usam os códigos de "
+        "sentença também nas ações originárias, como o habeas corpus; a coluna ``grau`` de ``listar_processos`` as "
+        "separa. A lista inteira, com o nome de cada "
+        "código na TPU do CNJ, está em ``juscraper.aggregators.datajud.movimentos``.",
     )
     movimentos_codigo: Annotated[
         list[int] | None,
@@ -251,7 +266,9 @@ class InputListarProcessosDataJud(_InputFiltrosDataJud, PaginasMixin, RetomadaMi
 
     mostrar_movs: bool = Field(
         default=False,
-        description="Inclui ``movimentos`` e ``movimentacoes`` em cada processo; sem eles, a paginação é mais leve.",
+        description="Inclui ``movimentos`` e ``movimentacoes`` em cada processo; sem eles, a paginação é mais leve. "
+        "``tipos_movimentacao`` e ``movimentos_codigo`` escolhem os processos, mas não mostram as movimentações: para "
+        "ver a que casou com o filtro, e a data dela, use ``mostrar_movs=True``.",
     )
     # Limites do parametro ``size`` da API publica do DataJud
     # (datajud-wiki.cnj.jus.br/api-publica/exemplos/exemplo3/): a doc

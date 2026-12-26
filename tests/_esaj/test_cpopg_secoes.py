@@ -24,8 +24,8 @@ pytestmark = SEM_MOVIMENTACOES
 
 
 def _linhas(tabela: pd.DataFrame) -> list[dict]:
-    """As linhas sem ``file_path``, com ``None`` no lugar do vazio do pandas."""
-    return linhas_com_none(tabela.drop(columns='file_path'))
+    """As linhas sem o arquivo e o que sai do caminho dele, com ``None`` no lugar do vazio do pandas."""
+    return linhas_com_none(tabela.drop(columns=['file_path', 'id_cnj', 'cd_processo']))
 
 
 def test_acao_penal_traz_os_quatro_blocos():
@@ -155,10 +155,12 @@ def test_familia_sem_incidentes_nem_delegacia(sigla):
     resultado = ler(sigla, 'search.html')
 
     assert resultado['incidentes'].empty
-    assert list(resultado['incidentes'].columns) == ['file_path', 'data', 'classe', 'id_incidente', 'cd_incidente']
+    assert list(resultado['incidentes'].columns) == [
+        'file_path', 'id_cnj', 'cd_processo', 'data', 'classe', 'id_incidente', 'cd_incidente',
+    ]
     assert resultado['delegacia'].empty
     assert list(resultado['delegacia'].columns) == [
-        'file_path', 'documento', 'numero', 'distrito_policial', 'municipio',
+        'file_path', 'id_cnj', 'cd_processo', 'documento', 'numero', 'distrito_policial', 'municipio',
     ]
     assert resultado['historico_classes'].empty
 

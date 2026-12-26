@@ -25,7 +25,9 @@ def ids_pedidos(request) -> list[str]:
 def trechos_da_lista() -> dict[str, str]:
     """O começo das ementas cortadas nos samples da busca, pelo id, sem o destaque do termo."""
     trechos = {}
-    for nome in ("results_normal_page_01", "results_normal_page_02", "single_page", "results_sem_termo"):
+    for nome in (
+        "results_normal_page_01", "results_normal_page_02", "single_page", "results_sem_termo", "busca_no_inteiro_teor"
+    ):
         for id_, trecho in re.findall(
             r'<div id="ementa(\d+)">((?:(?!</div>).)*)\.\.\.</div>', load_sample("tjpr", f"cjsg/{nome}.html"), re.DOTALL
         ):

@@ -1,11 +1,11 @@
-"""O Chrome da máquina aberto como processo comum, para o Playwright se ligar a ele por CDP.
+"""O Chrome da máquina aberto como processo comum, ligado pela porta de depuração (CDP).
 
 Os portais que recusam o navegador lançado pelo ``launch()`` do Playwright,
 marcado como automatizado, aceitam o Chrome instalado aberto como processo
-comum, com perfil temporário: o captcha do gov.br (``auth_govbr()``) e o
-hCaptcha da busca do TSE. O Playwright só se liga a ele pela porta de
-depuração (CDP). Aqui ficam a procura do executável, a abertura, a ligação do
-Playwright e o encerramento; o que cada fonte faz na página fica com ela.
+comum, com perfil temporário: o captcha do gov.br (``auth_govbr()``) e os
+CAPTCHAs de TSE, TJGO e TJMS. Aqui ficam a procura do executável, a abertura e
+o encerramento; a conversa com a página fica em :mod:`juscraper.core.cdp`, e o
+que cada fonte faz nela, com a fonte.
 """
 from __future__ import annotations
 
@@ -13,18 +13,10 @@ import os
 import shutil
 import subprocess  # nosec B404  # o Popen do navegador (ver abrir_navegador)
 import sys
-import tempfile
 import threading
 import time
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from types import ModuleType
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:  # pragma: no cover - só o verificador de tipos lê este bloco
-    # Só para anotar: o Playwright é dependência opcional, importada por quem chama.
-    from playwright.sync_api import BrowserContext, Page
 
 # Prazo para o navegador recem-aberto publicar a porta de depuracao.
 ESPERA_PELA_PORTA = 30.0
@@ -61,8 +53,7 @@ class SessaoDoNavegador:
         """Pede ao worker que pare e fecha o navegador, sem esperar por ele."""
         self.cancelar.set()
         # So ``terminate``, sem esperar: quem cancela quer o controle de volta ja.
-        # Com o navegador fechado, a chamada do Playwright em que o worker estiver
-        # falha e o worker termina.
+        # Com o navegador fechado, a conexão CDP cai, e o worker termina.
         if self.processo is not None and self.processo.poll() is None:
             self.processo.terminate()
 
@@ -192,35 +183,3 @@ def encerrar_navegador(processo: subprocess.Popen[bytes]) -> None:
     except subprocess.TimeoutExpired:
         processo.kill()
         processo.wait()
-
-
-@contextmanager
-def contexto_por_cdp(
-    sync_api: ModuleType, executavel: str, *, prefixo: str, sessao: SessaoDoNavegador
-) -> Iterator[BrowserContext]:
-    """Abre o navegador num perfil temporário e entrega o contexto do Playwright ligado a ele por CDP.
-
-    Na saída, desliga o Playwright, encerra o navegador e apaga o perfil, nessa ordem.
-
-    Args:
-        sync_api: O ``playwright.sync_api`` que quem chama importou (extra opcional ``navegador``).
-        executavel: O de :func:`localizar_navegador`.
-        prefixo: Prefixo da pasta do perfil temporário.
-        sessao: Recebe o processo, para o cancelamento de quem chama fechá-lo.
-    """
-    # ``ignore_cleanup_errors``: no Windows, processos filhos do navegador podem
-    # segurar arquivos do perfil por um instante, e o erro da limpeza trocaria o
-    # resultado já obtido por uma exceção.
-    with tempfile.TemporaryDirectory(prefix=prefixo, ignore_cleanup_errors=True) as diretorio:
-        processo, porta = abrir_navegador(executavel, Path(diretorio), sessao)
-        try:
-            with sync_api.sync_playwright() as pw:
-                contexto: BrowserContext = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{porta}").contexts[0]
-                yield contexto
-        finally:
-            encerrar_navegador(processo)
-
-
-def primeira_pagina(contexto: BrowserContext) -> Page:
-    """A aba que o navegador abriu com ``about:blank`` ou, sem ela, uma nova."""
-    return contexto.pages[0] if contexto.pages else contexto.new_page()

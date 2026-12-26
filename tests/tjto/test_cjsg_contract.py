@@ -9,21 +9,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from tests._helpers import corpo_enviado
 from tests.tjto._cjsg_contract import _add_post
-
-
-@responses.activate
-def test_cjsg_uses_instancia_2(mocker):
-    """The cjsg shortcut must always send ``tip_criterio_inst='2'``."""
-    mocker.patch("time.sleep")
-    _add_post("dano moral", start=0, sample_path="cjsg/results_normal_page_01.html")
-
-    jus.scraper("tjto").cjsg("dano moral", paginas=1)
-
-    body = corpo_enviado(responses.calls[0].request)
-    assert "tip_criterio_inst=2" in body
-
 
 # --- Conferência de cada resposta ---
 

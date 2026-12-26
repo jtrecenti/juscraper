@@ -42,6 +42,23 @@ def test_retomada_grava_a_pasta_que_o_cjsg_parse_le(tmp_path, mocker):
 
 
 @responses.activate
+def test_pasta_da_0_7_0_sai_com_os_valores_novos_de_instancia(tmp_path, mocker):
+    """A pasta antiga guarda "Segunda" e "Recursal"; a coleta que continua nela não mistura os dois vocabulários."""
+    _add_page("dano moral", 1, "cjsg/janela_publicacao.json", tamanho_pagina=20)
+    tjmt = jus.scraper("tjmt")
+    com_os_da_api = mocker.patch("juscraper.courts.tjmt.parse._instancia", side_effect=lambda da_api, _orgao: da_api)
+    pasta = tjmt.cjsg_download("dano moral", paginas=1, tamanho_pagina=20, retomada=tmp_path)
+    assert com_os_da_api.called
+    mocker.stopall()
+
+    tabela = tjmt.cjsg_parse(pasta)
+
+    nova = tjmt.cjsg_parse([json.loads(load_sample("tjmt", "cjsg/janela_publicacao.json"))])
+    pd.testing.assert_frame_equal(tabela, nova)
+    assert "turma_recursal" in set(tabela["instancia"])
+
+
+@responses.activate
 def test_pagina_alem_do_teto_e_recusada_antes_da_requisicao():
     """A API entrega só os 10.000 primeiros: com 10 por página, a página 1.001 é recusada antes do pedido."""
     with pytest.raises(ValueError, match="foi pedida a página 1001"):

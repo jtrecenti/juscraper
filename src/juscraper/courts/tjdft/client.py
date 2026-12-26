@@ -52,6 +52,10 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
         no horário de Brasília: a publicação das 21:00 às 23:59 de Brasília entra
         na janela do dia seguinte e sai com o dia em que foi publicada.
 
+        ``data_julgamento_*`` traz só acórdãos: a API não preenche a data de
+        julgamento das decisões monocráticas, e o filtro as deixa de fora. Para
+        ter os dois tipos num período, use só ``data_publicacao_*``.
+
         Raises:
             TypeError: ``pesquisa`` ausente, ou filtro desconhecido.
             ValueError: Data inválida, ou início posterior ao fim.
@@ -62,6 +66,9 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
                 dentro do total sem ``registros``, vazia ou com os de outra.
 
         Avisos:
+            ``MonocraticasSemDataDeJulgamentoWarning``: Busca com
+            ``data_julgamento_*``, que deixa de fora as monocráticas (subclasse
+            de ``UserWarning``, em ``juscraper.courts.tjdft.exceptions``).
             ``UserWarning``: Intervalo de datas com uma ponta só.
 
         Returns:
@@ -79,7 +86,10 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
                 marca com ``possuiInteiroTeor=False``.
                 No acórdão, ``ementa`` é a ementa, e ``decisao``, só a linha do
                 resultado ("NEGAR PROVIMENTO. UNÂNIME."); na monocrática, ``ementa``
-                repete o texto inteiro, numa linha só.
+                repete o texto inteiro, numa linha só. ``instancia``, do nome do
+                órgão, diz de quem é a decisão: ``"segundo_grau"`` ou
+                ``"turma_recursal"``. O ``turmaRecursal`` da API falta nas
+                monocráticas e vem falso nas Turmas Recursais Reunidas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -87,8 +97,8 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
             >>> df = tjdft.cjsg(
             ...     "lucros cessantes",
             ...     paginas=1,
-            ...     data_julgamento_inicio="01/01/2024",
-            ...     data_julgamento_fim="31/03/2024",
+            ...     data_publicacao_inicio="01/01/2024",
+            ...     data_publicacao_fim="31/03/2024",
             ... )
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

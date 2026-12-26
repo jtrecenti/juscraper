@@ -27,6 +27,7 @@ import juscraper as jus
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from juscraper.schemas.mixins import MENSAGEM_UMA_DATA_SO
 from tests._helpers import assert_unknown_kwarg_raises, params_enviados, trocar, url_enviada
+from tests.trf3._cjsg_contract import filtros_da_base
 from tests.trf3._cjsg_mock import TAMANHO_DOS_SAMPLES, add_page, add_search, sample
 from tests.trf3._cjsg_mock import corpo_busca as _body
 
@@ -101,7 +102,7 @@ def test_cjsg_filtros_so_de_acordaos_sozinhos_sao_criterio(mocker, filtro, valor
     mocker.patch("time.sleep")
     add_search(_body(**campo), "no_results.html")
 
-    jus.scraper("trf3").cjsg(paginas=1, **{filtro: valor}, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    jus.scraper("trf3").cjsg(paginas=1, **{filtro: valor}, tamanho_pagina=TAMANHO_DOS_SAMPLES, turmas_recursais=False)
 
 
 @pytest.mark.parametrize(
@@ -119,7 +120,7 @@ def test_cjsg_filtros_so_de_acordaos_recusados_nas_outras_bases(filtro, valor, b
     "Pesquisa Incorreta".
     """
     with pytest.raises(ValueError, match=filtro):
-        jus.scraper("trf3").cjsg("medicamento", paginas=1, base=base, **{filtro: valor})
+        jus.scraper("trf3").cjsg("medicamento", paginas=1, **filtros_da_base(base), **{filtro: valor})
 
     assert len(responses.calls) == 0
 
@@ -153,7 +154,9 @@ def test_cjsg_sistema_interamericano_por_nome_vira_id_da_opcao(mocker, nome, tem
     mocker.patch("time.sleep")
     add_search(_body(tema=tema), "no_results.html")
 
-    jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano=nome, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    jus.scraper("trf3").cjsg(
+        paginas=1, sistema_interamericano=nome, tamanho_pagina=TAMANHO_DOS_SAMPLES, turmas_recursais=False
+    )
 
 
 _OPCAO_HERZOG = '<option value="3" >CORTE  IDH - CASO HERZOG E OUTROS VS. BRASIL </option>'
@@ -178,7 +181,7 @@ def test_cjsg_sistema_interamericano_nome_completo_contido_em_outra_opcao(mocker
 
     df = jus.scraper("trf3").cjsg(
         paginas=1, sistema_interamericano="CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL",
-        tamanho_pagina=TAMANHO_DOS_SAMPLES,
+        tamanho_pagina=TAMANHO_DOS_SAMPLES, turmas_recursais=False,
     )
 
     assert df.empty
@@ -207,7 +210,7 @@ def test_cjsg_sistema_interamericano_nome_sem_opcao_unica_levanta_sem_buscar(moc
     add_search(_body(), "no_results.html")
 
     with pytest.raises(ValueError, match=mensagem) as exc_info:
-        jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano=nome)
+        jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano=nome, turmas_recursais=False)
 
     for candidata in candidatas:
         assert candidata in str(exc_info.value)
@@ -231,7 +234,7 @@ def test_cjsg_sistema_interamericano_nome_sem_dropdown_levanta(mocker):
     add_search(_body(), "no_results.html", aba="no_results.html")
 
     with pytest.raises(RuntimeError, match="Passe o ID"):
-        jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano="Gomes Lund")
+        jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano="Gomes Lund", turmas_recursais=False)
 
     assert len(responses.calls) == 1
 
@@ -248,7 +251,7 @@ def test_cjsg_data_publicacao_usa_data_tipo_zero(mocker):
     jus.scraper("trf3").cjsg(
         "medicamento", paginas=1,
         data_publicacao_inicio="01/01/2026", data_publicacao_fim="30/06/2026",
-        tamanho_pagina=TAMANHO_DOS_SAMPLES,
+        tamanho_pagina=TAMANHO_DOS_SAMPLES, turmas_recursais=False,
     )
 
 
@@ -267,7 +270,9 @@ def test_cjsg_base_escolhe_aba_e_caixas(mocker, base, indice, caixas):
     body = _body(txtPesquisaLivre="medicamento", hdnMagistrado="((FULANO)).rel.", **caixas)
     add_search(body, "no_results.html", base=base)
 
-    jus.scraper("trf3").cjsg("medicamento", paginas=1, base=base, relator="FULANO", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    jus.scraper("trf3").cjsg(
+        "medicamento", paginas=1, relator="FULANO", tamanho_pagina=TAMANHO_DOS_SAMPLES, **filtros_da_base(base)
+    )
 
     assert url_enviada(responses.calls[0].request).endswith(f"/jurisprudencia/home/index/{indice}")
 
@@ -286,7 +291,7 @@ def test_cjsg_datas_de_julgamento_e_publicacao_juntas_levanta():
 def test_cjsg_monocraticas_recusam_filtros_sem_campo(filtro, base):
     filtros: dict[str, Any] = {filtro: "x"}
     with pytest.raises(ValueError, match=filtro):
-        jus.scraper("trf3").cjsg("medicamento", base=base, **filtros)
+        jus.scraper("trf3").cjsg("medicamento", **filtros_da_base(base), **filtros)
 
 
 @pytest.mark.parametrize(
@@ -316,14 +321,14 @@ def test_cjsg_filtro_so_com_espacos_nao_conta_como_criterio(filtro, valor):
 @pytest.mark.parametrize("base", ["monocraticas", "monocraticas_turmas_recursais"])
 def test_cjsg_monocraticas_nao_recusam_filtro_so_com_espacos(filtro, base):
     """A whitespace-only filter counts as absent, so the monocráticas do not refuse it."""
-    InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "})
+    InputCJSGTRF3.model_validate({"pesquisa": "medicamento", **filtros_da_base(base), filtro: "   "})
 
 
 @pytest.mark.parametrize("filtro", ["numero_classe", "legislacao"])
 @pytest.mark.parametrize("base", BASES_SEM_ACORDAOS)
 def test_cjsg_outras_bases_nao_recusam_filtro_de_acordaos_so_com_espacos(filtro, base):
     """A whitespace-only acórdãos filter counts as absent, so the other bases do not refuse it."""
-    InputCJSGTRF3.model_validate({"pesquisa": "medicamento", "base": base, filtro: "   "})
+    InputCJSGTRF3.model_validate({"pesquisa": "medicamento", **filtros_da_base(base), filtro: "   "})
 
 
 @pytest.mark.parametrize("valor", [0, -3, True])
@@ -403,7 +408,11 @@ def test_cjsg_orgao_manda_o_par_da_opcao_do_dropdown(mocker, base, orgao, rotulo
     )
 
     jus.scraper("trf3").cjsg(
-        "medicamento", paginas=1, base=base, orgao_julgador=orgao, tamanho_pagina=TAMANHO_DOS_SAMPLES
+        "medicamento",
+        paginas=1,
+        base=filtros_da_base(base)["base"],
+        orgao_julgador=orgao,
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
 
 
@@ -482,7 +491,9 @@ def test_cjsg_so_datas_sem_pesquisa_e_criterio_valido(mocker, datas, data_tipo):
     mocker.patch("time.sleep")
     add_search(_body(data_inicial="01/01/2026", data_final="30/06/2026", data_tipo=data_tipo), "no_results.html")
 
-    df = jus.scraper("trf3").cjsg(paginas=1, **datas, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    df = jus.scraper("trf3").cjsg(
+        paginas=1, **datas, tamanho_pagina=TAMANHO_DOS_SAMPLES, turmas_recursais=False
+    )
 
     assert df.empty
     assert len(responses.calls) == 3
@@ -503,7 +514,9 @@ def test_cjsg_tamanho_pagina_chega_ao_payload_e_a_conta_de_paginas(mocker):
     for pagina in range(2, 13):
         add_page(pagina, "results_normal_page_02.html", distinta=True)
 
-    brutos = jus.scraper("trf3").cjsg_download("medicamento", tamanho_pagina=50, paginas=None)
+    brutos = jus.scraper("trf3").cjsg_download(
+        "medicamento", tamanho_pagina=50, paginas=None, turmas_recursais=False
+    )
 
     assert len(brutos) == 12
     pedidas = [

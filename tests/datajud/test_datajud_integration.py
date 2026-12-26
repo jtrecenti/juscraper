@@ -30,7 +30,7 @@ import requests
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
-from juscraper.aggregators.datajud.mappings import TIPOS_MOVIMENTACAO
+from juscraper.aggregators.datajud.movimentos import TIPOS_MOVIMENTACAO
 from juscraper.core.exceptions import ColetaParcialError
 
 pytestmark = pytest.mark.integration
@@ -98,7 +98,7 @@ def test_filtro_classe(scraper: DatajudScraper, total: int):
 
     assert 0 < n < total
     assert len(df) > 0
-    assert {c["codigo"] for c in df["classe"]} == {198}
+    assert set(df["classe_codigo"]) == {198}
 
 
 def test_filtro_assunto(scraper: DatajudScraper, total: int):
@@ -136,13 +136,13 @@ def test_filtro_tipos_movimentacao(scraper: DatajudScraper, total: int):
 
 def test_filtro_orgao_julgador_traz_so_o_orgao(scraper: DatajudScraper, processos: pd.DataFrame, total: int):
     """O nome do órgão vai como expressão: com ``match``, qualquer palavra do nome casava (17/12/2026)."""
-    nome = next(o["nome"] for o in processos["orgaoJulgador"] if len(o["nome"].split()) >= 3)
+    nome = next(o for o in processos["orgao_julgador"] if len(o.split()) >= 3)
     n = _contagem(scraper.contar_processos(orgao_julgador=nome, **FILTRO))
     df = scraper.listar_processos(paginas=1, tamanho_pagina=10, orgao_julgador=nome, **FILTRO)
 
     assert 0 < n < total
     assert len(df) > 0
-    assert all(nome.lower() in o["nome"].lower() for o in df["orgaoJulgador"])
+    assert all(nome.lower() in o.lower() for o in df["orgao_julgador"])
 
 
 def test_busca_pelo_numero_infere_o_indice(scraper: DatajudScraper, processos: pd.DataFrame):

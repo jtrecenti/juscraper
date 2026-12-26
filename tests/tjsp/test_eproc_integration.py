@@ -13,6 +13,7 @@ import pytest
 
 from juscraper.common.texto import html_para_texto
 from juscraper.courts.tjsp.client import TJSPScraper
+from tests._helpers import datas_da_fonte
 
 pytestmark = pytest.mark.integration
 
@@ -60,9 +61,10 @@ def test_cjpg_no_primeiro_grau(tjsp: TJSPScraper):
 
 
 def test_ambos_soma_as_duas_fontes(tjsp: TJSPScraper):
-    no_esaj = tjsp.cjpg("usucapião", count_only=True, **DIA)
+    no_esaj = tjsp.cjpg("usucapião", count_only=True, **datas_da_fonte("cjpg", "esaj", DIA))
     no_eproc = tjsp.cjpg("usucapião", fonte="eproc", count_only=True, **DIA)
-    assert tjsp.cjpg("usucapião", fonte="ambos", count_only=True, **DIA) == no_esaj + no_eproc
+    datas = datas_da_fonte("cjpg", "ambos", DIA)
+    assert tjsp.cjpg("usucapião", fonte="ambos", count_only=True, **datas) == no_esaj + no_eproc
 
 
 def test_cjsg_download_e_parse_do_eproc(tjsp: TJSPScraper, tmp_path):

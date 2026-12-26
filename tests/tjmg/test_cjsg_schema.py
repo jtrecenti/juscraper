@@ -1,6 +1,8 @@
 """Regras do schema ``InputCJSGTJMG`` que valem so para o TJMG."""
 from __future__ import annotations
 
+import warnings
+
 import pytest
 from pydantic import ValidationError
 
@@ -41,3 +43,13 @@ def test_tjmg_nome_em_branco_vale_como_filtro_ausente():
     assert (inp.relator, inp.classe, inp.assunto) == (None, None, None)
     with pytest.raises(ValidationError, match="informe ao menos um de"):
         InputCJSGTJMG.model_validate({"pesquisa": "", "relator": ""})
+
+
+def test_tjmg_sem_base_avisa_que_as_turmas_recursais_ficam_de_fora():
+    """As turmas ficam em buscas com outros filtros; quem escolhe a base já sabe disso, e não recebe o aviso (#1457)."""
+    with pytest.warns(UserWarning, match='só os acórdãos do tribunal. .*base="turmas_recursais".*base="acordaos"'):
+        InputCJSGTJMG(pesquisa="dano moral")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        InputCJSGTJMG(pesquisa="dano moral", base="acordaos")
+        InputCJSGTJMG(pesquisa="dano moral", base="turmas_recursais_pje")

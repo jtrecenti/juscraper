@@ -103,7 +103,6 @@ class RecaptchaDoCpopg:
                 fechada, navegador ausente ou que não abriu); é bloqueio
                 anti-bot e encerra o lote.
             BotChallengeBlockedError: O portal bloqueou o IP na página do formulário.
-            ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
             requests.RequestException: O pedido do ``uuidCaptcha`` falhou.
             PaginaInesperadaError: A resposta não trouxe o ``uuidCaptcha``.
         """

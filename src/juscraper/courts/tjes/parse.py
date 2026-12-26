@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Final
 
+from juscraper.common.avisos import avisar
 from juscraper.common.cnj import CNJ_FORMATADO_RE, format_cnj
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import normalizar_texto
@@ -12,6 +13,9 @@ from juscraper.core.tabelas import (
     coerce_iso_date_columns,
     colunas_na_ordem,
 )
+from juscraper.schemas.cjsg import instancia_do_orgao
+
+from .exceptions import DecisoesRepetidasWarning
 
 DEFAULT_CORE: Final = "pje2g"
 CJPG_CORE: Final = "pje1g"
@@ -38,9 +42,10 @@ _MAIN_FIELDS = [
 ]
 
 # Ordem das colunas: as principais primeiro, com o número antigo (logo depois de ``processo``,
-# o primeiro de ``_MAIN_FIELDS``), a hora da juntada e as datas dos cores legados.
+# o primeiro de ``_MAIN_FIELDS``), a instância (depois do órgão), a hora da juntada e as datas dos cores legados.
 _ORDEM_COLUNAS = [
-    "processo", "numero_antigo", *_MAIN_FIELDS[1:], "data_hora_juntada", "data_julgamento", "data_publicacao",
+    "processo", "numero_antigo", *_MAIN_FIELDS[1:4], "instancia", *_MAIN_FIELDS[4:],
+    "data_hora_juntada", "data_julgamento", "data_publicacao",
 ]
 
 _EXTRA_FIELDS = [
@@ -186,10 +191,12 @@ def _processo_do_legado(numero: object) -> dict[str, object]:
 
 
 def _colunas_do_core(core: str) -> dict[str, None]:
-    """As colunas das páginas do ``core``, sem ordem: as dos campos e, no ``legado``, ``numero_antigo``."""
+    """As colunas das páginas do ``core``, sem ordem: as dos campos e as que o parse monta."""
     colunas = dict.fromkeys(_campos_do_core(core).values())
     if core == "legado":
         colunas["numero_antigo"] = None
+    if core != CJPG_CORE:
+        colunas["instancia"] = None
     return colunas
 
 
@@ -220,6 +227,9 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
                 linha["processo"] = _cnj_sem_zeros_a_esquerda(linha["processo"])
             elif core == "legado":
                 linha |= _processo_do_legado(linha["processo"])
+            if core != CJPG_CORE:
+                # Os cores legados não têm ``jurisdicao``, e o nome do órgão deles diz a turma.
+                linha["instancia"] = instancia_do_orgao(linha.get("jurisdicao") or linha["orgao_julgador"])
             linhas.append(linha)
     df = pd.DataFrame(linhas, columns=list(colunas or _colunas_do_core(core_sem_pagina)))
     df = colunas_na_ordem(df, _ORDEM_COLUNAS)
@@ -233,3 +243,40 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
 def cjpg_parse(resultados_brutos: list) -> pd.DataFrame:
     """Como :func:`cjsg_parse`, com as colunas do ``pje1g`` na lista sem página."""
     return cjsg_parse(resultados_brutos, core_sem_pagina=CJPG_CORE)
+
+
+# O que identifica a decisão nos cores do PJe: o processo, o documento assinado (``id_bin``) e o texto. Medido em
+# 26/12/2026, em dias inteiros de juntada: no ``pje1g``, 84 linhas de 21/12 eram 65 sentenças, e as 1.500 primeiras de
+# 1.654 de 10/12, 1.091; no ``pje2g_mono``, 216 de 10/12 eram 197; no ``pje2g``, as 451 de 10/12 eram 451. Em todas, o
+# mesmo processo com o mesmo ``id_bin`` tinha o mesmo texto; o texto entra na chave para a linha que fugir disso ficar.
+# As cópias só diferem em ``id``, na versão do índice, na juntada (milésimos de segundo ou, no ``pje2g_mono``, até 13
+# dias) e na localização, que uma delas costuma trazer vazia. Os cores legados não têm ``id_bin``, e neles a linha de
+# mesmo processo e texto traz outra data ou outro recurso: ficam como vêm.
+COLUNAS_DA_DECISAO = ["processo", "id_bin", "ementa", "acordao", "inteiro_teor"]
+
+
+def conferir_copias(tabela: pd.DataFrame, metodo: str, *, tirar: bool) -> pd.DataFrame:
+    """Avisa das cópias da mesma decisão (:data:`COLUNAS_DA_DECISAO`) e, com ``tirar``, deixa uma linha de cada.
+
+    Fica a que traz ``localizacao``; sem ela, ou com ela nas duas, a primeira. A linha sem ``id_bin`` nunca é cópia.
+    """
+    if "id_bin" not in tabela:
+        return tabela
+    # A linha com a localização vai na frente, para o ``duplicated`` marcar a outra.
+    com_localizacao_antes = tabela["localizacao"].isna().sort_values(kind="stable").index
+    chaves = tabela.loc[com_localizacao_antes, COLUNAS_DA_DECISAO]
+    copia = (chaves.duplicated() & chaves["id_bin"].notna()).sort_index()
+    if not copia.any():
+        return tabela
+    destino = (
+        "e saíram da tabela, que traz uma linha de cada decisão"
+        if tirar
+        else "e continuam na tabela: as linhas de mesmo processo e mesmo id_bin são uma decisão só. "
+        f"O {metodo} com paginas=None já as tira"
+    )
+    avisar(
+        f"TJES {metodo}: {int(copia.sum())} de {len(tabela)} linha(s) são cópias de outra: o portal guarda a decisão "
+        f"em dobro, com o mesmo processo e documento e outro id. As cópias contam no total do portal {destino}.",
+        DecisoesRepetidasWarning,
+    )
+    return tabela[~copia].reset_index(drop=True) if tirar else tabela

@@ -375,7 +375,7 @@ def test_cjsg_usa_o_tls_do_chrome_com_o_extra_e_fecha_a_sessao(curl_falso):
     da lista de resultados; o que importa é por onde a requisição saiu.
     """
     with pytest.raises(RuntimeError, match="não é a lista de resultados"):
-        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1, turmas_recursais=False)
 
     [sessao] = curl_falso.sessoes
     assert sessao.impersonate == "chrome"
@@ -393,7 +393,9 @@ def test_cjsg_sem_o_extra_segue_com_requests(extra_ausente):
     extra_ausente("curl_cffi.requests")
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "no_results.html")
 
-    df = jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+    df = jus.scraper("trf3", sleep_time=0).cjsg(
+        "medicamento", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, turmas_recursais=False
+    )
 
     assert df.empty
     assert len(responses.calls) == 3
@@ -407,7 +409,9 @@ def test_cjsg_com_o_extra_quebrado_avisa_e_segue_com_requests(monkeypatch):
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "no_results.html")
 
     with pytest.warns(UserWarning, match=rf"curl_cffi está instalado, mas não carrega .*{DEPENDENCIA_QUEBRADA}"):
-        df = jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
+        df = jus.scraper("trf3", sleep_time=0).cjsg(
+            "medicamento", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, turmas_recursais=False
+        )
 
     assert df.empty
     assert len(responses.calls) == 3
@@ -426,7 +430,7 @@ def test_cjsg_sem_o_extra_timeout_no_primeiro_pedido_manda_instalar_o_extra(extr
     responses.get(INDEX_URL.format(indice=0), body=requests.ReadTimeout("read timed out"))
 
     with pytest.raises(requests.ReadTimeout) as info:
-        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1, turmas_recursais=False)
 
     assert info.value.__notes__ == [NOTA_SEM_TLS]
     assert "pip install 'juscraper[tls]'" in NOTA_SEM_TLS
@@ -443,7 +447,7 @@ def test_cjsg_sem_o_extra_timeout_no_post_da_busca_tambem_traz_a_nota(extra_ause
     responses.post(SEARCH_URL, body=requests.ReadTimeout("read timed out"))
 
     with pytest.raises(requests.ReadTimeout) as info:
-        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1, turmas_recursais=False)
 
     assert info.value.__notes__ == [NOTA_SEM_TLS]
     assert [chamada.request.method for chamada in responses.calls] == ["GET"] + ["POST"] * 4
@@ -458,7 +462,7 @@ def test_cjsg_sem_o_extra_queda_de_conexao_sobe_sem_a_nota(extra_ausente, mocker
     responses.get(INDEX_URL.format(indice=0), body=requests.ConnectionError("Name or service not known"))
 
     with pytest.raises(requests.ConnectionError) as info:
-        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1, turmas_recursais=False)
 
     assert not notas_do_erro(info.value)
 
@@ -470,6 +474,6 @@ def test_cjsg_com_o_extra_timeout_sobe_sem_a_nota(curl_falso, mocker):
     curl_falso.erro = _CurlTimeout("operation timed out", conectou=True)
 
     with pytest.raises(requests.ReadTimeout) as info:
-        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)
+        jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1, turmas_recursais=False)
 
     assert not notas_do_erro(info.value)

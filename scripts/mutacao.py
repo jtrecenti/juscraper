@@ -63,6 +63,7 @@ TESTES_COMUNS_TRIBUNAIS = [
     "tests/test_auto_chunk_contract.py",
     "tests/test_busca_sem_criterio.py",
     "tests/test_campo_de_texto_cru.py",
+    "tests/test_instancia_do_cjsg.py",
     "tests/test_juncao_dos_samples.py",
     "tests/test_cjsg_raspador_base.py",
     "tests/test_cjsg_samples_contract.py",

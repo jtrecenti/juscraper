@@ -5,6 +5,7 @@ import re
 from collections.abc import Callable
 from dataclasses import replace
 
+from juscraper.common.avisos import avisar
 from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
@@ -17,9 +18,11 @@ from juscraper.utils.pagination import (
     contagem_pelos_resultados,
     exigir_pagina,
     extract_count_with_cascade,
+    recusar_alem_do_teto,
 )
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 
+from .exceptions import DecisoesNaoListadasWarning
 from .parse import cjsg_parse, mensagem_do_portal, n_resultados, resultados_da_pagina
 from .schemas import InputCJSGTJGO
 from .turnstile import SEARCH_URL, recusou
@@ -27,6 +30,11 @@ from .turnstile import SEARCH_URL, recusou
 # A página do Projudi é ISO-8859-1, e o servidor lê o corpo da busca nessa
 # codificação: "usucapião" em UTF-8 vira a busca por "usucapiÃ£o" (23/12/2026).
 CODIFICACAO = "iso-8859-1"
+
+# O portal entrega só os 10.000 primeiros resultados de uma busca, com qualquer tamanho de página. Em 25 e 26/12/2026,
+# em "recurso" publicado em 2024 (15.776), a última página inteira dentro deles veio cheia (a 200ª de 50, a 333ª de 30 e
+# a 1.000ª de 10), e a seguinte, sem decisões e sem o total, mesmo a 334ª de 30, que só em parte passaria deles.
+MAX_RESULTS = 10_000
 
 _RESPOSTA_DA_BUSCA = PaginaEsperada(
     "TJGO",
@@ -66,7 +74,7 @@ def build_cjsg_payload(inp: InputCJSGTJGO, page: int, token: str) -> dict[str, b
         "PosicaoPaginaAtual": str(page - 1),
         "Viewstate": "",
         "Texto": inp.pesquisa or "",
-        "Id_Instancia": inp.id_instancia,
+        "Id_Instancia": inp.codigo_da_instancia,
         "Id_Area": inp.id_area,
         "Id_ServentiaSubTipo": inp.id_serventia_subtipo,
         "Serventia": "",
@@ -151,6 +159,23 @@ class _BuscaNoProjudi:
         )
 
 
+def _avisar_das_nao_listadas(total: int | None, n_linhas: int) -> None:
+    """Avisa que a coleta completa trouxe menos linhas que o ``total`` do portal."""
+    if not total or n_linhas >= total:
+        return
+    # O laço também avisa do teto, mas não quando a pasta de ``retomada`` já está completa.
+    teto = (
+        " e só entrega os 10.000 primeiros resultados de uma busca: para os demais, divida-a por data_publicacao_*"
+        if total > MAX_RESULTS
+        else ""
+    )
+    avisar(
+        f"TJGO: a busca trouxe {n_linhas} de {total} decisões que o portal conta. "
+        f"O Projudi conta decisões que não lista{teto}.",
+        DecisoesNaoListadasWarning,
+    )
+
+
 def cjsg_download(
     inp: InputCJSGTJGO,
     *,
@@ -173,6 +198,9 @@ def cjsg_download(
             as tabelas ficam na pasta.
 
     Raises:
+        ValueError: Uma página pedida passa dos 10.000 primeiros resultados
+            (:data:`MAX_RESULTS`), que são os que o portal entrega; antes do
+            primeiro pedido. Com todas as páginas, a busca para neles, com aviso.
         TurnstileRecusadoError: O Projudi recusou o token em todas as
             tentativas de uma página.
         PaginaInesperadaError: Uma resposta não é a página da busca; a página
@@ -181,10 +209,26 @@ def cjsg_download(
             (:func:`_exigir_lista`) ou repete outra. Com o aviso do portal (``mensagemErro``) no lugar da busca, sai a
             subclasse ``BuscaRecusadaError``.
     """
-    if coleta_completa(retomada, inp.paginas_normalizadas, None):
-        # Com a pasta completa, nem o Chrome abre: o token só é gerado no primeiro pedido.
-        return []
+    teto = MAX_RESULTS // inp.tamanho_pagina
+    recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="TJGO")
+    # Com a pasta completa, nem o Chrome abre: o token só é gerado no primeiro pedido.
+    completa = coleta_completa(retomada, inp.paginas_normalizadas, teto)
     busca = _BuscaNoProjudi(inp, request_fn, gerar_token)
+    paginas = [] if completa else _baixar_paginas(inp, busca, sleep_time, retomada, teto)
+    if inp.paginas_normalizadas is None:
+        if retomada is None:
+            total, linhas = _extract_total(paginas[0]), [n_resultados(html) for html in paginas]
+        else:
+            total, linhas = retomada.total(), [gravada.n_itens for gravada in retomada.gravadas().values()]
+        # O ``None``, da página que não é a da busca, já levantou em ``busca.pagina``.
+        _avisar_das_nao_listadas(total, sum(filter(None, linhas)))
+    return paginas
+
+
+def _baixar_paginas(
+    inp: InputCJSGTJGO, busca: _BuscaNoProjudi, sleep_time: float, retomada: Retomada | None, teto: int
+) -> list[str]:
+    """As páginas pedidas, até a do ``teto``; com ``retomada``, vão para a pasta, e a lista volta vazia."""
     # A busca abre na página 1, que traz o total; ela vai ao laço comum em
     # ``pagina_1``, e as demais saem de ``busca.pagina``.
     first = busca.pagina(1)
@@ -212,6 +256,7 @@ def cjsg_download(
             tribunal="TJGO",
             ler_parcial=cjsg_parse,
             sleep_time=sleep_time,
+            teto=teto,
             pagina_1=first,
             itens_da_pagina=resultados_da_pagina,
             retomada=retomada,

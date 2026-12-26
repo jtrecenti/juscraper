@@ -4,13 +4,16 @@ from __future__ import annotations
 from pydantic import Field, StrictBool, field_validator
 
 from ...schemas import (
+    BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    NoneUsaOPadrao,
     OutputCJSGBase,
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.cjsg import Instancia
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 
@@ -29,6 +32,11 @@ def exigir_bool_incluir_corte_idh(valor: object) -> None:
 class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
     """Filtros de :meth:`TJPRScraper.cjsg`."""
 
+    buscar_em: NoneUsaOPadrao[BuscarEm] = Field(
+        default="ementa",
+        description="``inteiro_teor`` procura no texto da decisão e na ementa, e é o que acha as monocráticas sem "
+        "ementa; ``None`` usa o padrão.",
+    )
     # Não vai na requisição: está no schema para entrar na identidade da pasta de ``retomada``.
     incluir_corte_idh: StrictBool = Field(
         default=False,
@@ -53,6 +61,7 @@ class OutputCJSGTJPR(OutputCJSGBase, OutputRelatoriaMixin):
 
     # Opcional só por causa das linhas da Corte IDH, que não têm processo.
     processo: str | None = None  # type: ignore[assignment]
+    instancia: Instancia | None = None
     id_documento: str | None = None
     tipo_decisao: str | None = None
     url_documento: str | None = None
