@@ -175,6 +175,8 @@ class OpcoesDoLaco(Generic[_Pagina]):
         mensagem_parcial: O texto da ``ColetaParcialError`` no lugar do comum (páginas baixadas, total, erro).
         itens_da_pagina: Lê ``(n_itens, chaves)`` de uma página, ou ``None`` para a que não é de resultados;
             confere itens e repetição dentro do total.
+        aceita_vazia: Com ``itens_da_pagina``, diz se a página (número e conteúdo) sem item dentro do total é aceita,
+            no portal que conta itens que não lista (a última página do TJGO). ``None`` recusa toda página assim.
         itens: O nome do que a busca lista, nas mensagens da conferência.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio.
         intervalo: O :class:`IntervaloEntrePedidos` de quem já pediu antes do laço; ``None`` abre um novo.
@@ -199,6 +201,7 @@ class OpcoesDoLaco(Generic[_Pagina]):
     pagina_1: _Pagina | None = None
     mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None
     itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None = None
+    aceita_vazia: Callable[[int, _Pagina], bool] | None = None
     itens: str = "resultados"
     retomada: Retomada | None = None
     intervalo: IntervaloEntrePedidos | None = None
@@ -235,6 +238,9 @@ def baixar_paginas_pedidas(
     menos itens distintos que o total, pede as páginas de novo, até ``passadas`` vezes, guardando só os que faltam.
     ``lista`` lê a lista mutável dos itens de uma página. Na pasta, as páginas da passada ``k`` ficam numeradas
     depois das da anterior (``k * n_pags + pagina``); a retomada continua da passada em curso.
+
+    Sem ``repasse``, a busca inteira que traz o mesmo item em duas páginas emite um ``UserWarning``,
+    na sessão que baixa a última página: a pasta já completa volta sem ele.
     """
     pagina_1, retomada, teto = opcoes.pagina_1, opcoes.retomada, opcoes.teto
     if isinstance(contagem, Contagem) and pagina_1 is None:
@@ -301,18 +307,20 @@ class _Laco(Generic[_Pagina]):
             validas = self._validas_ate_o_fim(self.fim, aberta)
         if retomada is not None:
             retomada.ordenar(validas)
+        repasse, avisa_repetidos = self._repasse_ou_aviso(lida, n_pags)
         self.passadas = PassadasPelasPaginas(
             pedir=self.pedir,
             conferencia=ConferenciaDePaginas(
                 opcoes.tribunal, n_pags, lida.n_resultados, opcoes.itens, lida.resultados_por_pagina
             ),
             itens_da_pagina=opcoes.itens_da_pagina,
+            aceita_vazia=opcoes.aceita_vazia,
             ler=opcoes.ler_parcial,
             baixadas=self.baixadas,
             retomada=retomada,
             gravadas=gravadas,
-            # O repasse só vale na busca inteira, sem corte no teto, e com o total que o portal informa.
-            repasse=self.repasse if lida.n_resultados and n_pags == lida.n_pags else None,
+            repasse=repasse,
+            avisa_repetidos=avisa_repetidos,
             fim=self.fim,
         )
         if inicial not in validas and opcoes.pagina_1 is not None:
@@ -324,6 +332,14 @@ class _Laco(Generic[_Pagina]):
             if self.baixadas and inicial in validas:  # a que abriu a busca foi conferida antes, e volta ao lugar dela
                 antes = self.passadas.feitas.intersection(validas[:validas.index(inicial)])
                 self.baixadas.insert(len(antes), self.baixadas.pop(0))
+
+    def _repasse_ou_aviso(self, lida: Contagem, n_pags: int) -> tuple[Repasse | None, bool]:
+        """O repasse, que só vale na busca inteira, sem corte no teto e com total, e se cabe avisar dos repetidos.
+
+        Com ``fim``, não cabe: a chave é a da janela de decisões que a página leu, e não a da linha (TJRJ).
+        """
+        repasse = self.repasse if lida.n_resultados and n_pags == lida.n_pags else None
+        return repasse, self.paginas is None and repasse is None and self.fim is None
 
     def _recusar_as_garantidas_alem_do_teto(self, lida: Contagem) -> None:
         """Com ``ha_mais``, só é recusada a página além do ``teto`` que o total diz existir."""

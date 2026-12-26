@@ -104,13 +104,14 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
 
         O portal conta decisões que não lista. Em 25/12/2026, faltavam quase
         todas as publicadas de 22/03/2021 a 27/10/2022, e a busca que chega a
-        uma página sem nenhuma levanta ``PaginaInesperadaError``: colete o
-        período até 21/03/2021 e o que começa em 28/10/2022 em buscas
-        separadas. Fora dele, as páginas também trazem um pouco menos
-        decisões que o tamanho pedido, e a tabela fica menor que o total do
-        portal: na coleta completa (``paginas=None``), um
+        uma página sem nenhuma, antes da última, levanta
+        ``PaginaInesperadaError``: colete o período até 21/03/2021 e o que
+        começa em 28/10/2022 em buscas separadas. Fora dele, as páginas
+        também trazem um pouco menos decisões que o tamanho pedido, e a
+        tabela fica menor que o total do portal: na coleta completa (``paginas=None``), um
         :class:`~juscraper.courts.tjgo.exceptions.DecisoesNaoListadasWarning`
-        diz as linhas trazidas e o total.
+        diz as linhas trazidas e o total. Com ``paginas``, o aviso só sai
+        quando a última página da busca é pedida e vem sem nenhuma.
 
         O portal só entrega os 10.000 primeiros resultados de uma busca (200
         páginas de 50). A coleta completa para neles, com ``UserWarning``:
@@ -139,9 +140,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 tentativas de uma página; fica em :mod:`juscraper.courts.tjgo.download`.
             PaginaInesperadaError: A página 1 traz resultados sem o total, uma
                 resposta não é a página da busca, ou uma página dentro do total
-                vem sem resultados ou repete outra. Com outra página pedida já
-                baixada, vem dentro do ``ColetaParcialError``. Com o aviso do
-                portal no lugar da busca, sai a subclasse ``BuscaRecusadaError``.
+                vem sem resultados (menos a última, que sai com o aviso) ou
+                repete outra. Com outra página pedida já baixada, vem dentro do
+                ``ColetaParcialError``. Com o aviso do portal no lugar da
+                busca, sai a subclasse ``BuscaRecusadaError``.
 
         Returns:
             Uma linha por decisão. ``processo`` sai no formato CNJ, também nas

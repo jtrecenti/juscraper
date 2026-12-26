@@ -16,8 +16,8 @@ class NomesConferidos:
     """O que cada filtro pelo nome manda ao portal.
 
     Attributes:
-        nomes: O filtro e os nomes dele, como o portal os escreve. É um só, salvo na lista incompleta: o nome
-            digitado de outro jeito vai junto dos que estão nela, porque pode ser outra grafia, que ela não traz.
+        nomes: O filtro e os nomes dele, como o portal os escreve. É um só onde o portal aceita um; onde aceita
+            vários, vão as grafias da lista e, se ela é incompleta, também o nome digitado, que pode ser outra.
         avisos: Os nomes que não estão numa lista incompleta, com o aviso da busca que der zero.
     """
 
@@ -57,12 +57,20 @@ def ler_lista(
     return opcoes
 
 
-def conferir_nomes(valores: Mapping[str, str | None], opcoes_de: Callable[[str], Opcoes[str]]) -> NomesConferidos:
+def conferir_nomes(
+    valores: Mapping[str, str | None], opcoes_de: Callable[[str], Opcoes[str]], *, varios: bool
+) -> NomesConferidos:
     """Leva cada filtro de ``valores`` ao nome da lista de ``opcoes_de(filtro)``, que só é lida se ele veio.
 
+    Args:
+        valores: O nome digitado em cada filtro; ``None`` ou em branco fica de fora.
+        opcoes_de: A lista de opções do filtro.
+        varios: O portal aceita vários nomes por filtro: as opções que só diferem por acento, caixa ou espaço vão
+            juntas, salvo quando o nome é exatamente o de uma.
+
     Raises:
-        ValueError: O nome fora de uma lista completa, com os mais parecidos, ou que casa com mais de uma opção
-            dela e não é exatamente o nome de uma.
+        ValueError: O nome fora de uma lista completa, com os mais parecidos, ou, sem ``varios``, que casa com mais
+            de uma opção e não é exatamente o nome de uma.
     """
     nomes: dict[str, list[str]] = {}
     avisos = []
@@ -70,10 +78,10 @@ def conferir_nomes(valores: Mapping[str, str | None], opcoes_de: Callable[[str],
         if not valor or not valor.strip():
             continue
         opcoes = opcoes_de(filtro)
+        da_lista = opcoes.grafias(valor) if varios else []
         if opcoes.completa:
-            nomes[filtro] = [opcoes.valor(valor)]
+            nomes[filtro] = da_lista or [opcoes.valor(valor)]
             continue
-        da_lista = opcoes.grafias(valor)
         nomes[filtro] = list(dict.fromkeys((valor, *da_lista)))
         if not da_lista:
             avisos.append(opcoes.aviso_de_busca_vazia(valor))

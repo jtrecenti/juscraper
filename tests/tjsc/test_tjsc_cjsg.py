@@ -1,18 +1,23 @@
 """Integration tests for the TJSC scraper.
 
 Os filtros conferidos na auditoria de 17/12/2026 (#1127) vão pelo ``cjsg_download``, que dá o total ("N
-documentos encontrados" da página crua, lido por ``_contagem``, o mesmo que a paginação usa) e a página 1 no
+documentos encontrados" da página crua, lido por ``_total``, o mesmo que a paginação usa) e a página 1 no
 mesmo pedido, contra o da página 1 crua de ``TERMO`` (fixture ``brutos``): 815.783 em 18/12/2026.
 """
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
 
 from juscraper.courts.tjsc.client import TJSCScraper
-from juscraper.courts.tjsc.download import _contagem
+from juscraper.courts.tjsc.download import LIMITE_DA_JANELA, _Pagina, _total
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
+
+
+def _contagem(html: str) -> int | None:
+    return _total(_Pagina.ler(html))
 
 
 @pytest.mark.integration
@@ -44,7 +49,15 @@ class TestCJSGTJSC(CJSGComum):
         tipo = "Decisões Monocráticas do Tribunal de Justiça"
         df = scraper.cjsg(TERMO, paginas=1, buscar_em="inteiro_teor", tipo_documento=tipo)
         assert set(df["tipo_documento"]) == {tipo}
-        assert len(df) == 10
+        assert len(df) == 100
+
+    def test_periodo_dividido_sai_inteiro_e_sem_repetidas(self, scraper: TJSCScraper) -> None:
+        """A busca acima do limite se divide por data, e as janelas somam o total: 719 documentos em 26/12/2026."""
+        periodo: dict[str, Any] = {"data_julgamento_inicio": "2025-03-10", "data_julgamento_fim": "2025-03-21"}
+        total = total_da_pagina_1(_contagem, scraper.cjsg_download("dano moral", paginas=1, **periodo))
+        ids = scraper.cjsg("dano moral", **periodo)["id_jurisprudencia"]
+        assert ids.is_unique
+        assert len(ids) == total > LIMITE_DA_JANELA
 
     def test_uma_instancia_por_vez(self, scraper: TJSCScraper, brutos: list) -> None:
         """As turmas numa busca e o tribunal na outra; a das duas traz também os documentos do primeiro grau."""

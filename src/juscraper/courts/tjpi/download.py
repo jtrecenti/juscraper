@@ -223,6 +223,7 @@ def cjsg_download_manager(
         nomes = conferir_nomes(
             {filtro: getattr(inp, filtro) for filtro in FILTROS_PELO_NOME},
             lambda filtro: ler_lista(lidas, "formulário", filtro, lambda: _ler_catalogo(request_fn)),
+            varios=False,
         ).nomes
         # O filtro em branco fica fora de ``nomes``, e da busca.
         return inp.model_copy(update={f: nomes[f][0] if f in nomes else None for f in FILTROS_PELO_NOME})

@@ -27,6 +27,7 @@ Quando o tribunal aceita mais de um tamanho de página, o padrão é o maior que
 | TJMG `cjsg` | 50 | 221 KB em 9,5 s (10 acórdãos levam 9,2 s); nas monocráticas, até 1,1 MB em 4 s | `tamanho_pagina`: 10, 20 ou 50 (o máximo do portal) |
 | TJMG `cjpg` | 50 | 90 KB em 20 s | `tamanho_pagina`: 10, 20 ou 50 (o máximo do portal) |
 | TJRO `cjsg` | 100 | 4,5 MB em 11,6 s | não |
+| TJSC `cjsg` | 100 | 5,5 MB em 3,4 s, no inteiro teor (26/12/2026) | não |
 | TJTO `cjsg` e `cjpg` | 100 | 1,9 MB em 3,8 s | não |
 | TRF1 e TRF3 `cpopg` e `cposg` (partes, movimentações e documentos) | 100 | 18 kB em 0,2 s, com 55 movimentações (26/12/2026) | não |
 | TRF3 `cjsg` | 50 | 2,7 MB em 1,1 s | `tamanho_pagina`: 10, 30 ou 50 (o máximo do formulário) |
@@ -35,6 +36,12 @@ Quando o tribunal aceita mais de um tamanho de página, o padrão é o maior que
 Se a sua conexão for lenta e a página não chegar a tempo, aumente o prazo com `politica` (por exemplo, `jus.scraper("tjes", politica={"cjsg": {"timeout": 180}})`) ou, onde dá, peça páginas menores.
 
 Se um portal deixar de aceitar o tamanho da tabela, a busca para com um erro, e não com resultados a menos: o raspador confere se a primeira página veio cheia e se o total bate. Nesse caso, [abra uma issue](https://github.com/jtrecenti/juscraper/issues).
+
+## Quando uma decisão troca de página
+
+No TJBA, no TSE e no TJSC, a ordem dos resultados muda entre um pedido e outro: uma página repete uma decisão de outra e deixa uma terceira de fora. A coleta completa compara as decisões distintas com o total do portal e, se faltam, pede as páginas de novo, só até completar o total.
+
+No TJBA, que entrega até 10.000 resultados por busca, e no TJSC, a busca grande é dividida por data, e só o período em que falta decisão é pedido de novo. O TJSC não tem esse limite de resultados, e a divisão existe só para poupar pedidos. Dividir também custa, porque cada período tem a sua última página incompleta e é preciso contar os períodos: por isso ela só começa acima de 500 decisões. Numa simulação com as 234 mil decisões de "dano moral" (26/12/2026), a coleta inteira sai com cerca de 4.700 pedidos; repetindo a busca toda a cada falta, seriam 11.700. Entre 500 e 1.000 decisões, sem data inicial, a divisão pode custar mais do que poupa: uns 4 pedidos a mais quando elas se espalham por décadas, e de 8 a 13 quando são todas dos últimos anos. Informar `data_julgamento_inicio` evita isso. As decisões sem data de julgamento não entram em período nenhum: elas vêm das últimas páginas da busca, que, se faltar uma decisão ali, são repetidas em bloco.
 
 ## Coletas grandes no eproc do TJSP
 
@@ -74,7 +81,6 @@ Nestes tribunais, tentamos e não deu, ou não compensa:
 | TJPB e TJRN | 10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026) |
 | TJPI | 25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026) |
 | TJRR | 10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026) |
-| TJSC | 10 | o portal manda sempre 10 (30/11/2026) |
 | TJPR | 50 | o portal manda sempre 50 |
 | TJPE | 100 | com 500, o portal responde com erro (HTTP 500) |
 | TJPA | 100 | com 500, a página leva 48 segundos (22/12/2026) |

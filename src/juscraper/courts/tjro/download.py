@@ -168,7 +168,7 @@ def _conferir_filtros(inp: InputCJSGTJRO, request_fn: RequestFn, catalogos: Cata
     """Leva os filtros pelo nome ao que está nas listas do formulário e confere o ID de ``orgao_julgador``.
 
     Raises:
-        ValueError: O nome ou o ID fora de uma lista completa, ou o nome que casa com mais de uma opção.
+        ValueError: O nome ou o ID fora de uma lista completa.
     """
     def _ler(filtro: str) -> Opcoes[str]:
         return ler_lista(catalogos, "agregacoes", filtro, lambda: _ler_catalogo(request_fn))
@@ -176,7 +176,8 @@ def _conferir_filtros(inp: InputCJSGTJRO, request_fn: RequestFn, catalogos: Cata
     if _e_id("orgao_julgador", inp.orgao_julgador):
         _ler(_IDS_DO_ORGAO).valor(str(inp.orgao_julgador))
     informados = {filtro: valor for filtro in CAMPOS_PELO_NOME if (valor := getattr(inp, filtro)) is not None}
-    conferidos = conferir_nomes({f: str(valor) for f, valor in informados.items() if not _e_id(f, valor)}, _ler)
+    pelo_nome = {f: str(valor) for f, valor in informados.items() if not _e_id(f, valor)}
+    conferidos = conferir_nomes(pelo_nome, _ler, varios=True)
     if not (classes := conferidos.nomes.get("classe")):
         return conferidos
     # A classe digitada vai junto das da lista, que não tem todas, e no índice todas estão em maiúsculas.
@@ -278,8 +279,7 @@ def cjsg_download_manager(
         catalogos: As listas de opções já lidas pela instância do raspador; com ``None``, são lidas nesta busca.
 
     Raises:
-        ValueError: Filtro fora da lista do formulário ou que casa com mais de uma opção, quando ela é completa,
-            antes da busca.
+        ValueError: Filtro fora da lista do formulário, quando ela é completa, antes da busca.
         BotChallengeBlockedError: A "Página Bloqueada" ou o desafio do F5
             (``DesafioF5Error``) no lugar do JSON; sem nova tentativa.
         PaginaInesperadaError: Primeira página (da busca ou da janela) sem

@@ -82,7 +82,7 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.
             ValueError: Nome fora da lista do formulário, quando ela é completa,
-                ou que casa com mais de uma opção, antes da busca.
+                antes da busca.
             ValidationError: Filtro inválido, ``core`` fora dos de 2º grau,
                 ``ordenacao`` de outro core ou filtro que o core não tem, que o
                 Solr trataria como busca no texto.
@@ -195,7 +195,7 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``,
                 ``core`` e ``jurisdicao``.
             ValueError: Nome fora da lista do formulário, quando ela é completa,
-                ou que casa com mais de uma opção, antes da busca.
+                antes da busca.
             ValidationError: Filtro inválido.
             PaginaInesperadaError: Primeira página sem ``total``, ou página
                 dentro do total sem ``docs``, vazia ou com os de outra.

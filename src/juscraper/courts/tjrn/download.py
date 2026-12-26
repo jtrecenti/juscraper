@@ -2,6 +2,7 @@
 
 import functools
 from collections.abc import Mapping
+from dataclasses import replace
 
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.corpo_json import exigir_json
@@ -42,6 +43,23 @@ def _ler_catalogo(request_fn: RequestFn, filtro: str) -> Opcoes[str]:
         onde=f"na lista do formulário ({CATALOGOS_URL[filtro]})",
         completa=False,
     )
+
+
+#: As palavras que o SAJ deixa em minúsculas no nome da classe.
+_LIGACOES = frozenset({"a", "ao", "com", "contra", "da", "das", "de", "do", "dos", "e", "em", "na", "no", "ou", "para"})
+
+
+def _com_a_classe_do_saj(nomes: Mapping[str, list[str]]) -> Mapping[str, list[str]]:
+    """Junta à ``classe`` digitada de outro jeito que o da lista a grafia do SAJ, que a lista não traz.
+
+    A lista tem ``APELAÇÃO CÍVEL``, do PJe, e o SAJ grava ``Apelação Cível``: sem ela, ``"apelação cível"`` deixava
+    de fora mais da metade das decisões, sem aviso. O nome que não existe não muda o resultado.
+    """
+    classes = nomes.get("classe", [])
+    do_saj = [
+        " ".join(p if p in _LIGACOES else p.capitalize() for p in nome.lower().split()) for nome in classes[1:]
+    ]
+    return {**nomes, "classe": list(dict.fromkeys([*classes, *do_saj]))} if do_saj else nomes
 
 
 def _lista_de_nomes(nomes: list[str] | None) -> list[str] | str:
@@ -121,10 +139,12 @@ def cjsg_download_manager(
     def _conferido() -> NomesConferidos:
         # Lida no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
         lidas = catalogos or CatalogosLidos()
-        return conferir_nomes(
+        conferidos = conferir_nomes(
             {filtro: getattr(inp, filtro) for filtro in CATALOGOS_URL},
             lambda filtro: ler_lista(lidas, filtro, filtro, lambda: {filtro: _ler_catalogo(request_fn, filtro)}),
+            varios=True,
         )
+        return replace(conferidos, nomes=_com_a_classe_do_saj(conferidos.nomes))
 
     def _get_page(pagina_1based: int) -> dict:
         payload = build_cjsg_payload(inp, pagina_1based, _conferido().nomes)

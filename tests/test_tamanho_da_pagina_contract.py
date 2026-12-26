@@ -24,6 +24,7 @@ from juscraper.courts.tjes.download import BASE_URL as TJES_BASE
 from juscraper.courts.tjgo.download import build_cjsg_payload as build_payload_tjgo
 from juscraper.courts.tjgo.schemas import InputCJSGTJGO
 from juscraper.courts.tjro.download import BASE_URL as TJRO_URL
+from juscraper.courts.tjsc.download import SEARCH_URL as TJSC_URL
 from juscraper.courts.tjto.download import BASE_URL as TJTO_URL
 from juscraper.courts.trf3.cjsg_download import build_cjsg_payload
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
@@ -81,11 +82,12 @@ def test_tamanho_e_inicio_da_pagina_3(tribunal, metodo, url, campos, tamanho):
         ("tjdft", "cjsg", TJDFT_URL, "tamanho", 40),
         ("tjes", "cjpg", TJES_URL, "per_page", 250),
         ("tjes", "cjsg", TJES_URL, "per_page", 250),
+        ("tjsc", "cjsg", TJSC_URL, "selTamanhoPagina", 100),
     ],
 )
 @responses.activate
-def test_tamanho_padrao_de_quem_deixa_escolher(tribunal, metodo, url, campo, tamanho):
-    """Sem o parâmetro, vai o maior tamanho medido; nestes portais a página vai pelo número, e não pelo início."""
+def test_tamanho_padrao_na_pagina_pelo_numero(tribunal, metodo, url, campo, tamanho):
+    """Vai o maior tamanho medido; nestes portais a página vai pelo número, e não pelo início."""
     responses.add(responses.GET, url, status=404)
     responses.add(responses.POST, url, status=404)
 
@@ -133,6 +135,7 @@ def test_tjro_baixa_250_decisoes_em_3_pedidos():
         ("stm", "listar_sessoes", 100),
         ("tjpa", "cjsg", 25),
         ("tjro", "cjsg", 10),
+        ("tjsc", "cjsg", 10),
         ("tjto", "cjpg", 20),
         ("tjto", "cjsg", 20),
     ],

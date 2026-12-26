@@ -133,7 +133,9 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
         default=None, description=f"Nome, como na coluna ``orgao_julgador``, {PELO_NOME_DA_OPCAO}. {_LISTA_CORTADA}"
     )
     classe: str | None = Field(
-        default=None, description=f"Nome, como na coluna ``classe``, {PELO_NOME_DA_OPCAO}. {_LISTA_CORTADA}"
+        default=None,
+        description=f"Nome, como na coluna ``classe``, {PELO_NOME_DA_OPCAO}. {_LISTA_CORTADA} "
+        "No core ``turma_recursal_legado`` do ``cjsg``, o portal não publica a lista: a classe vai como foi escrita.",
     )
     assunto: str | None = Field(
         default=None, description=f"Nome de um assunto, {PELO_NOME_DA_OPCAO}. {_LISTA_CORTADA}"

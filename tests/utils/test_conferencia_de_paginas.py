@@ -291,6 +291,23 @@ def test_baixar_paginas_pedidas_pagina_vazia_dentro_do_total_levanta():
     assert "dentro do total de 3 páginas" in str(erro.value.__cause__)
 
 
+def test_baixar_paginas_pedidas_aceita_vazia_so_dispensa_a_pagina_que_ela_reconhece():
+    """A opção vê o número e o conteúdo da página sem item; as outras conferências continuam."""
+    def ultima(pagina, conteudo):
+        return pagina == 3 and conteudo["ids"] == []
+
+    buscar, contar, itens, _ = _portal({1: ["a"], 2: ["b"], 3: []}, 3)
+    assert len(_baixar(buscar, contar, itens_da_pagina=itens, aceita_vazia=ultima)) == 3
+
+    reprovadas: list[dict[int, list[str] | None]] = [
+        {1: ["a"], 2: [], 3: ["c"]}, {1: ["a"], 2: ["b"], 3: None}, {1: ["a"], 2: ["b"], 3: ["a"]},
+    ]
+    for reprovada in reprovadas:
+        buscar, contar, itens, _ = _portal(reprovada, 3)
+        with pytest.raises(ColetaParcialError):
+            _baixar(buscar, contar, itens_da_pagina=itens, aceita_vazia=ultima)
+
+
 def test_baixar_paginas_pedidas_primeira_vazia_com_varias_paginas_levanta():
     """A contagem diz 3 páginas, e a primeira veio sem itens: a lista não é a desta busca."""
     buscar, contar, itens, _ = _portal({1: [], 2: ["b"]}, 3)

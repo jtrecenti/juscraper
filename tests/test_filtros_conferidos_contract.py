@@ -75,7 +75,7 @@ _STM_PROCESSOS = Busca("stm", URL_DO_STM, "processos/no_results.html", params_en
 #: Busca, filtro, nome digitado em outra caixa, sem acento ou com espaço a mais, campo do pedido e o que ele leva.
 _CASOS = [
     # As listas do TJRN não têm todos os nomes do SAJ: o nome digitado vai junto.
-    (_TJRN, "classe", "deposito", "id_classe_judicial", ["deposito", "DEPÓSITO"]),
+    (_TJRN, "classe", "deposito", "id_classe_judicial", ["deposito", "DEPÓSITO", "Depósito"]),
     (_TJRN, "orgao_julgador", "6ª vara criminal da comarca de natal", "id_orgao_julgador",
      ["6ª vara criminal da comarca de natal", "6ª Vara Criminal da Comarca de Natal"]),
     (_TJRN, "relator", "Damiana  Maria da Silva", "id_relator", ["Damiana  Maria da Silva", "DAMIANA MARIA DA SILVA"]),
@@ -258,15 +258,44 @@ def test_as_listas_do_mesmo_pedido_servem_ao_outro_filtro():
 
 @responses.activate
 def test_grafias_do_mesmo_nome_na_lista_completa():
-    """O ``pje2g`` guarda a classe em duas grafias: a exata vale, e a outra levanta com as duas."""
+    """O ``pje2g`` guarda a classe em duas grafias: a exata vai só, e a outra leva as duas."""
     _TJES.registrar()
 
-    with pytest.raises(ValueError, match=r"casa com mais de uma opção.*RECURSO INOMINADO CÍVEL.*Recurso Inominado"):
-        _TJES.fazer(classe="recurso inominado civel")
+    _TJES.fazer(classe="recurso inominado civel")
     _TJES.fazer(classe="Recurso Inominado Cível")
 
-    [pedido] = buscas_feitas()
-    assert params_enviados(pedido)["q"] == _clausula("classe_judicial", "Recurso Inominado Cível")
+    as_duas, exata = (params_enviados(pedido)["q"] for pedido in buscas_feitas())
+    assert as_duas in {
+        _clausula("classe_judicial", *grafias)
+        for grafias in (
+            ("RECURSO INOMINADO CÍVEL", "Recurso Inominado Cível"),
+            ("Recurso Inominado Cível", "RECURSO INOMINADO CÍVEL"),
+        )
+    }
+    assert exata == _clausula("classe_judicial", "Recurso Inominado Cível")
+
+
+@responses.activate
+def test_classe_do_tjrn_leva_tambem_a_grafia_do_saj():
+    """A lista só tem a do PJe: sem a do SAJ, a classe em minúsculas perdia mais da metade das decisões, sem aviso."""
+    _TJRN.registrar()
+
+    _TJRN.fazer(classe="agravo de instrumento")
+    _TJRN.fazer(classe="AGRAVO DE INSTRUMENTO")
+
+    digitada, exata = (corpo_json_enviado(p)["jurisprudencia"]["id_classe_judicial"] for p in buscas_feitas())
+    assert digitada == ["agravo de instrumento", "AGRAVO DE INSTRUMENTO", "Agravo de Instrumento"]
+    assert exata == ["AGRAVO DE INSTRUMENTO"]
+
+
+@responses.activate
+def test_termo_invalido_do_stm_levanta_antes_de_pedir_o_menu():
+    with pytest.raises(ValueError, match="aspas"):
+        _STM.fazer(
+            pesquisa='a "b" c', data_julgamento_inicio="2024-01-01", data_julgamento_fim="2024-12-31", classe="apelacao"
+        )
+
+    assert not responses.calls
 
 
 @responses.activate
@@ -294,10 +323,10 @@ def test_lista_incompleta_com_grafias_repetidas_manda_todas():
     """O nome digitado pode ser a terceira grafia, válida, que a lista não traz: a ambiguidade não o recusa."""
     opcoes = opcoes_do_portal(["JOÃO SÁ", "JOAO SA"], rotulo="X", filtro="relator", onde="na lista", completa=False)
 
-    assert conferir_nomes({"relator": "João Sá"}, lambda _: opcoes).nomes == {
+    assert conferir_nomes({"relator": "João Sá"}, lambda _: opcoes, varios=True).nomes == {
         "relator": ["João Sá", "JOÃO SÁ", "JOAO SA"]
     }
-    assert conferir_nomes({"relator": "JOAO SA"}, lambda _: opcoes).nomes == {"relator": ["JOAO SA"]}
+    assert conferir_nomes({"relator": "JOAO SA"}, lambda _: opcoes, varios=True).nomes == {"relator": ["JOAO SA"]}
 
 
 def test_grafias_de_lista_sem_o_nome():
@@ -305,16 +334,16 @@ def test_grafias_de_lista_sem_o_nome():
 
 
 @responses.activate
-def test_relator_do_tjro_em_duas_grafias_levanta_em_vez_de_trazer_uma():
+def test_relator_do_tjro_em_duas_grafias_leva_as_duas():
     """A lista tem ``ALVARO`` e ``ÁLVARO KALIX FERRO``: em minúsculas, o nome não passa por grafia exata de uma."""
     _TJRO.registrar()
 
-    with pytest.raises(ValueError, match=r"casa com mais de uma opção.*ALVARO KALIX FERRO.*ÁLVARO KALIX FERRO"):
-        _TJRO.fazer(relator="álvaro kalix ferro")
+    _TJRO.fazer(relator="álvaro kalix ferro")
     _TJRO.fazer(relator="ÁLVARO KALIX FERRO")
 
-    [pedido] = buscas_feitas()
-    assert corpo_json_enviado(pedido)["fields"]["ds_nome.raw"] == "ÁLVARO KALIX FERRO"
+    as_duas, exata = (corpo_json_enviado(pedido)["fields"]["ds_nome.raw"] for pedido in buscas_feitas())
+    assert sorted(as_duas) == ["ALVARO KALIX FERRO", "ÁLVARO KALIX FERRO"]
+    assert exata == "ÁLVARO KALIX FERRO"
 
 
 def test_pasta_antiga_do_tjro_continua_a_mesma_busca():
@@ -362,7 +391,7 @@ def test_nome_do_stm_guardado_tambem_com_espaco_vai_sem_ele_e_avisa(digitado):
     assert params_enviados(pedido)["fq_ministro_relator_acordao"] == "CELSO LUIZ NAZARETH"
 
 
-@pytest.mark.filterwarnings("ignore:STM. o portal guarda:UserWarning")
+@pytest.mark.filterwarnings("error:STM. o portal guarda:UserWarning")
 @responses.activate
 def test_nome_do_stm_com_o_espaco_da_lista_traz_os_documentos_dele():
     _STM.registrar()

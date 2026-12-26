@@ -281,9 +281,10 @@ def conferir_filtros(
     def _ler(filtro: str) -> Opcoes[str]:
         return ler_lista(lidas, aba.perfil, filtro, lambda: _ler_catalogo(request_fn, aba))
 
-    nomes = conferir_nomes({filtro: filtros.get(filtro) for filtro in aba.campos}, _ler).nomes
+    nomes = conferir_nomes({filtro: filtros.get(filtro) for filtro in aba.campos}, _ler, varios=False).nomes
     for filtro, [nome] in nomes.items():
-        if outros := _ler(filtro).com_outro_espaco(nome):
+        # Quem escreveu o nome com o espaço já sabe do outro.
+        if nome == " ".join(nome.split()) and (outros := _ler(filtro).com_outro_espaco(nome)):
             avisar(
                 f"STM: o portal guarda {filtro} {nome!r} também como {outros}, com outro espaço, e aceita um nome por "
                 "busca: os documentos desses nomes ficaram de fora. Para trazê-los, repita a busca com cada um."
@@ -383,6 +384,7 @@ def cjsg_download_manager(
     # O menu é lido no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
     request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
     catalogos: CatalogosLidos | None = busca.pop("catalogos", None)
+    build_cjsg_params(pesquisa, **busca)  # o termo que não cabe na consulta levanta antes de pedir o menu
     aba = Aba("cjsg", build_cjsg_params("*"), FILTROS_DO_CJSG)
     conferido = functools.cache(lambda: busca | conferir_filtros(busca, aba, request_fn, catalogos))
     return baixar_paginas_pedidas(

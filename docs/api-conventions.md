@@ -251,7 +251,8 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Tod
 - O filtro que aceita vários nomes aceita também um nome solto:
   `relator="Fulano"` vale `relator=["Fulano"]`.
 - No filtro que aceita vários nomes, as opções que só diferem por acento,
-  maiúsculas ou espaços vão juntas. No que aceita um só (a `classe` do
+  maiúsculas ou espaços vão juntas. No TJES, no TJRN e no TJRO, o nome escrito
+  exatamente como uma delas leva só ela. No que aceita um só (a `classe` do
   TJRR, o `relator` do TJPE, a `classe` do TJPA), elas levantam
   `ValueError`, salvo quando o nome vem escrito exatamente como uma delas
   (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
@@ -267,12 +268,14 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Tod
   erro com essas opções.
 - Algumas listas de opções não têm todos os nomes que o portal conhece: as do
   TJRN não trazem a maior parte dos nomes do SAJ, o sistema antigo; no TJES,
-  a lista de cada filtro para nos 100 nomes com mais decisões; no TJRO, a de classes para nas 300
+  a lista de cada filtro para nos 100 nomes com mais decisões, e o core
+  `turma_recursal_legado` não tem a das classes; no TJRO, a de classes para nas 300
   com mais documentos. Nelas, o nome desconhecido não levanta erro: vai ao portal como foi
   escrito, e um `UserWarning` com os nomes mais parecidos sai se a busca não
   trouxer nada. O nome que está na lista com outra grafia vai nas duas: no TJRN,
   `classe="Apelação Cível"` traz as decisões do SAJ, que grava a classe
-  assim, e as do PJe, que grava `APELAÇÃO CÍVEL`. Escrito como na lista, vai só ele.
+  assim, e as do PJe, que grava `APELAÇÃO CÍVEL`. `"apelacao civel"` também traz as
+  duas. Escrito como na lista (`"APELAÇÃO CÍVEL"`), vai só ele.
 - No STM, o portal aceita um nome por busca e guarda alguns relatores do acórdão também
   com espaço sobrando. Vai o nome sem ele, e um `UserWarning` diz quais ficaram de fora:
   para trazê-los, repita a busca com cada um, com o espaço.
@@ -3271,7 +3274,7 @@ Os padrões:
 | Máximo de tentativas | `3` (contando a primeira) | `max_retries=` por chamada |
 | Espera entre tentativas (backoff) | `base_backoff ** attempt` → `2s` e depois `4s` (as esperas ficam entre as tentativas 1→2 e 2→3; a 3ª falha levanta `RetryExhaustedError` sem esperar, e por isso a espera padrão de `8s`, de `2 ** 3`, só aparece com `max_retries >= 4`); cada espera tem o teto de `max_backoff` (300 s) | `base_backoff` e `max_backoff` em `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
 | Conexão mantida aberta (keep-alive) fechada pelo servidor | Um `GET` ou `HEAD` que falha porque o servidor fechou a conexão reaproveitada no momento em que o pedido saía (`requests.ConnectionError` envolvendo `RemoteDisconnected`, `ConnectionResetError` ou `BrokenPipeError`) é repetido uma vez, na hora, sem espera e sem gastar uma tentativa; uma segunda falha seguida segue a linha abaixo. `POST` nunca é repetido | não configurável |
-| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS e TRF3 (os dois), JusBR e PDPJ (só tempo esgotado) e TJSC (só conexão) |
+| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca do TJSC (os dois), JusBR e PDPJ (só tempo esgotado) |
 | Prazo do pedido | `timeout` limita cada leitura do socket, como no `requests`. O pedido inteiro (conexão, cabeçalhos, corpo e redirecionamentos) também é limitado ao tempo de conexão mais quatro tempos de leitura (`timeout=30` dá 150 s), estendido enquanto a resposta continua chegando a 32 KB/s ou mais; assim, downloads grandes não são cortados. Um servidor que manda a resposta poucos bytes por vez não prende mais o pedido sem fim: passado o prazo, ele levanta `juscraper.core.exceptions.PrazoTotalEsgotadoError`, um `requests.Timeout`, tratado como qualquer tempo esgotado (`retry_on_timeout`, motivo de falha `timeout`). Perfis sem `timeout` declarado usam 60 s | `timeout` em `politica=` (o prazo o acompanha); `timeout=None` desliga os dois |
 | `Retry-After` (segundos) | Respeitado quando presente, com teto de `max_retry_after` (300 s); `inf` e `nan` voltam à espera padrão | `max_retry_after` em `politica=`, nos raspadores com perfis HTTP |
 | `Retry-After` (data HTTP) | Ignorado: volta à espera padrão (#201) | não se aplica |

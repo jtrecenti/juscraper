@@ -183,8 +183,7 @@ class Opcoes(Generic[_V]):
     def grafias(self, nome: str) -> list[_V]:
         """Os valores de toda opção que casa com ``nome``, ou só o da que o escreve exatamente assim; vazia sem nenhuma.
 
-        Para a lista que não é ``completa`` e o portal que aceita vários nomes: a ambiguidade não recusa ``nome``,
-        que pode ser uma grafia válida que a lista não traz.
+        Para o portal que aceita vários nomes: a ambiguidade não recusa ``nome``.
         """
         candidatas = self._candidatas(nome)
         return [op.valor for op in candidatas if op.nome == nome] or [op.valor for op in candidatas]

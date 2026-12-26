@@ -163,8 +163,7 @@ def cjsg_download(
         catalogos: As listas de opções já lidas pela instância do raspador; com ``None``, são lidas nesta busca.
 
     Raises:
-        ValueError: Nome fora da lista de opções do portal ou que casa com mais de uma, quando ela é completa,
-            antes da busca.
+        ValueError: Nome fora da lista de opções do portal, quando ela é completa, antes da busca.
 
     Returns:
         As respostas JSON, uma por página.
@@ -184,7 +183,9 @@ def cjsg_download(
             return ler_lista(lidas, core, filtro, lambda: _ler_catalogo(request_fn, core))
 
         return conferir_nomes(
-            {f: getattr(inp, f) for f in CAMPOS_POR_CORE[core] if f != "jurisdicao_da_instancia"}, _opcoes_de
+            {f: getattr(inp, f) for f in CAMPOS_POR_CORE[core] if f != "jurisdicao_da_instancia"},
+            _opcoes_de,
+            varios=True,
         )
 
     def _get_page(pagina: int) -> dict:
