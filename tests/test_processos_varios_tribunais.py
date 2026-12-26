@@ -22,11 +22,14 @@ from juscraper.common.cnj import TRIBUNAL_DO_SEGMENTO, format_cnj
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.utils.consulta_padrao import COLUNAS_MOVIMENTACOES, COLUNAS_PARTES, COLUNAS_PROCESSOS
 from juscraper.utils.processos_em_varios import rotear
-from tests._helpers import classe_da_sigla
+from tests._helpers import classe_da_sigla, falsificar_metodo
 
 COM_A_CONSULTA = {
     "cpopg": {"TJAC", "TJAL", "TJAM", "TJCE", "TJMS", "TJSP", "TJPE", "TRF5", "TRF1", "TRF3", "TRF6"},
     "cposg": {"TJSP", "TJMG", "TRF1", "TRF3"},
+    "vinculos": {
+        "TJAC", "TJAL", "TJAM", "TJCE", "TJMS", "TJSP", "TJMG", "TJPE", "TRF1", "TRF3", "TRF5", "TRF6",
+    },
 }
 
 TJSP = "1000149-71.2024.8.26.0346"
@@ -88,25 +91,6 @@ def _pje(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
     )
 
 
-def _efeito(resposta: object) -> object:
-    """O ``side_effect`` do método falso: a exceção, ou a função chamada com os números, sem o ``self``."""
-    if isinstance(resposta, Exception) or not callable(resposta):
-        return resposta
-
-    def efeito(_self: object, cnjs: list[str], **kwargs: object) -> object:
-        return resposta(cnjs, **kwargs)
-
-    return efeito
-
-
-def _falsificar(mocker, metodo: str, respostas: dict[str, object]) -> dict[str, Any]:
-    """Troca o ``metodo`` de cada sigla pela função (ou exceção) e devolve os mocks, pela sigla."""
-    return {
-        sigla: mocker.patch.object(classe_da_sigla(sigla), metodo, autospec=True, side_effect=_efeito(resposta))
-        for sigla, resposta in respostas.items()
-    }
-
-
 def _tabelas(erro: pytest.ExceptionInfo[ColetaParcialError]) -> dict[str, pd.DataFrame]:
     """O ``.resultado`` do erro de ``jus.cpopg``, que é o dicionário de tabelas."""
     return cast("dict[str, pd.DataFrame]", erro.value.resultado)
@@ -117,7 +101,7 @@ def _cnj(sigla_e_codigo: tuple[str, str]) -> str:
     return f"0000001-00.2024.{segmento}.{tribunal}.0001"
 
 
-@pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
+@pytest.mark.parametrize("metodo", list(COM_A_CONSULTA))
 def test_cada_raspador_com_a_consulta_recebe_os_numeros_do_tribunal_dele(metodo):
     roteamento = rotear(jus.scraper, metodo, [_cnj(chave) for chave in TRIBUNAL_DO_SEGMENTO])
 
@@ -128,7 +112,7 @@ def test_cada_raspador_com_a_consulta_recebe_os_numeros_do_tribunal_dele(metodo)
     assert sem == set(TRIBUNAL_DO_SEGMENTO.values()) - COM_A_CONSULTA[metodo]
 
 
-@pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
+@pytest.mark.parametrize("metodo", list(COM_A_CONSULTA))
 def test_todo_raspador_que_consulta_entra_no_roteamento(metodo):
     # Um raspador novo com ``cpopg``/``cposg`` precisa do tribunal em TRIBUNAL_DO_SEGMENTO e de PADRAO_DA_CONSULTA.
     for sigla in _SCRAPERS:
@@ -138,7 +122,8 @@ def test_todo_raspador_que_consulta_entra_no_roteamento(metodo):
         if sigla in {"jusbr", "pdpj"}:  # nacionais, com login: fora do roteamento
             continue
         assert sigla.upper() in COM_A_CONSULTA[metodo], sigla
-        assert metodo in getattr(classe_da_sigla(sigla), "PADRAO_DA_CONSULTA", {}), sigla
+        if metodo != "vinculos":  # já dá a mesma tabela em todos
+            assert metodo in getattr(classe_da_sigla(sigla), "PADRAO_DA_CONSULTA", {}), sigla
 
 
 def test_padrao_da_consulta_so_lista_metodo_que_consulta():
@@ -150,7 +135,7 @@ def test_padrao_da_consulta_so_lista_metodo_que_consulta():
 
 
 def test_numeros_misturados_um_tribunal_por_vez_e_todo_numero_em_processos(mocker):
-    mocks = _falsificar(mocker, "cpopg", {"tjsp": _esaj, "trf5": _pje})
+    mocks = falsificar_metodo(mocker, "cpopg", {"tjsp": _esaj, "trf5": _pje})
     pedidos: list[Any] = [TJSP, TRF5, "abc", TRT2, TJSP_2.replace("-", "").replace(".", ""), TJRS, None, TJSP]
 
     with pytest.warns(UserWarning, match=r"jus.cpopg\(\): números sem pedido: 2 inválido.*TRT2.*TJRS"):
@@ -177,7 +162,7 @@ def test_numeros_misturados_um_tribunal_por_vez_e_todo_numero_em_processos(mocke
 
 
 def test_partes_e_movimentacoes_juntas_na_ordem_dos_pedidos(mocker):
-    _falsificar(mocker, "cpopg", {"tjsp": _esaj, "trf5": _pje})
+    falsificar_metodo(mocker, "cpopg", {"tjsp": _esaj, "trf5": _pje})
 
     res = jus.cpopg([TRF5, TJSP])
 
@@ -209,7 +194,7 @@ def test_processo_que_a_consulta_nao_mostra_sai_nao_encontrado(mocker):
         saida.loc[:, saida.columns != "id_cnj"] = None
         return saida
 
-    _falsificar(mocker, "cpopg", {"trf5": sem_o_processo})
+    falsificar_metodo(mocker, "cpopg", {"trf5": sem_o_processo})
 
     res = jus.cpopg(TRF5)
 
@@ -234,7 +219,7 @@ def test_tribunal_cujo_metodo_so_levanta_fica_sem_consulta_sem_pedido():
 
 
 def test_falha_de_um_tribunal_nao_descarta_os_outros(mocker):
-    _falsificar(mocker, "cpopg", {"tjsp": requests.ConnectionError("caiu"), "trf5": _pje})
+    falsificar_metodo(mocker, "cpopg", {"tjsp": requests.ConnectionError("caiu"), "trf5": _pje})
 
     with pytest.raises(ColetaParcialError, match=r"jus.cpopg\(\): falhou TJSP") as erro:
         jus.cpopg([TJSP, TRF5])
@@ -248,7 +233,7 @@ def test_falha_de_um_tribunal_nao_descarta_os_outros(mocker):
 
 
 def test_sem_nenhum_tribunal_que_deu_certo_o_resultado_traz_os_numeros(mocker):
-    _falsificar(mocker, "cpopg", {"tjsp": requests.ConnectionError("caiu")})
+    falsificar_metodo(mocker, "cpopg", {"tjsp": requests.ConnectionError("caiu")})
 
     with pytest.raises(ColetaParcialError, match=r"nenhum tribunal deu dados a \.resultado") as erro:
         jus.cpopg(TJSP)
@@ -257,7 +242,7 @@ def test_sem_nenhum_tribunal_que_deu_certo_o_resultado_traz_os_numeros(mocker):
 
 
 def test_item_que_nem_texto_e_sai_entrada_invalida_sem_derrubar_a_juncao(mocker):
-    _falsificar(mocker, "cpopg", {"tjsp": _esaj})
+    falsificar_metodo(mocker, "cpopg", {"tjsp": _esaj})
     pedidos: list[Any] = [TJSP, ["não", "é", "número"]]
 
     with pytest.warns(UserWarning, match="1 inválido"):
@@ -270,7 +255,7 @@ def test_item_que_nem_texto_e_sai_entrada_invalida_sem_derrubar_a_juncao(mocker)
 
 def test_parcial_do_tribunal_que_parou_no_meio_entra_no_resultado(mocker):
     parcial = ColetaParcialError("parou", resultado=_esaj(["10001497120248260346"])["basicos"], falhas=[])
-    _falsificar(mocker, "cpopg", {"tjsp": parcial})
+    falsificar_metodo(mocker, "cpopg", {"tjsp": parcial})
 
     with pytest.raises(ColetaParcialError) as erro:
         jus.cpopg([TJSP, TJSP_2])
@@ -284,7 +269,7 @@ def test_parcial_do_tribunal_que_parou_no_meio_entra_no_resultado(mocker):
 
 
 def test_retomada_e_diretorio_numa_subpasta_por_tribunal(mocker, tmp_path: Path):
-    mocks = _falsificar(mocker, "cpopg", {"tjsp": _esaj, "trf1": _pje})
+    mocks = falsificar_metodo(mocker, "cpopg", {"tjsp": _esaj, "trf1": _pje})
 
     jus.cpopg([TJSP, TRF1], retomada=tmp_path / "coleta", download_pecas=True, diretorio=tmp_path / "pecas")
 
@@ -297,7 +282,7 @@ def test_retomada_e_diretorio_numa_subpasta_por_tribunal(mocker, tmp_path: Path)
 
 
 def test_sem_retomada_nada_alem_dos_numeros(mocker):
-    mocks = _falsificar(mocker, "cposg", {"tjsp": lambda cnjs, **_: _pje(cnjs)})
+    mocks = falsificar_metodo(mocker, "cposg", {"tjsp": lambda cnjs, **_: _pje(cnjs)})
 
     jus.cposg(TJSP)
 
@@ -305,7 +290,7 @@ def test_sem_retomada_nada_alem_dos_numeros(mocker):
 
 
 def test_parametro_que_algum_tribunal_nao_tem_recusado_antes_de_qualquer_pedido(mocker):
-    mocks = _falsificar(mocker, "cpopg", {"tjsp": _esaj, "trf6": _pje})
+    mocks = falsificar_metodo(mocker, "cpopg", {"tjsp": _esaj, "trf6": _pje})
 
     fechados = mocker.patch("juscraper.utils.processos_em_varios.fechar")
 
@@ -330,7 +315,7 @@ def test_processos_que_nao_e_numero_nem_colecao(processos):
 
 
 def test_coluna_de_dataframe_serve_de_lista(mocker):
-    mocks = _falsificar(mocker, "cpopg", {"tjsp": _esaj})
+    mocks = falsificar_metodo(mocker, "cpopg", {"tjsp": _esaj})
 
     res = jus.cpopg(pd.DataFrame({"cnj": [TJSP, TJSP_2]})["cnj"])
 
