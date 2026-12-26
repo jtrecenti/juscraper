@@ -34,11 +34,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 10)
+(100, 10)
 ```
 
 ```myst-ansi
-Baixando páginas TJMG: 100%|██████████| 2/2 [00:12<00:00,  6.17s/it]
+Baixando páginas TJMG: 100%|██████████| 2/2 [00:17<00:00,  8.52s/it]
 ```
 
 ## Colunas disponíveis
@@ -155,5 +155,5 @@ df_raw.head(3)
 ```
 
 ```myst-ansi
-<class 'list'> 1 chars in page 1: 59190
+<class 'list'> 1 chars in page 1: 286539
 ```

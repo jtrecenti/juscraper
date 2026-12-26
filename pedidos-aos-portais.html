@@ -524,6 +524,16 @@
 <td><p>0,6 MB em 1 s</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code>, até 50 (o máximo do formulário)</p></td>
 </tr>
+<tr class="row-even"><td><p>TJMG <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td class="text-right"><p>50</p></td>
+<td><p>221 KB em 9,5 s (10 acórdãos levam 9,2 s); nas monocráticas, até 1,1 MB em 4 s</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code>: 10, 20 ou 50 (o máximo do portal)</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMG <code class="docutils literal notranslate"><span class="pre">cjpg</span></code></p></td>
+<td class="text-right"><p>50</p></td>
+<td><p>90 KB em 20 s</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code>: 10, 20 ou 50 (o máximo do portal)</p></td>
+</tr>
 <tr class="row-even"><td><p>TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
 <td class="text-right"><p>100</p></td>
 <td><p>4,5 MB em 11,6 s</p></td>
@@ -571,35 +581,39 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>TJPB e TJRN</p></td>
+<tr class="row-even"><td><p>TJMG, só as turmas recursais</p></td>
+<td class="text-right"><p>10</p></td>
+<td><p>o portal repete documentos entre as páginas, e a de 50 recupera menos deles (25/12/2026)</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPB e TJRN</p></td>
 <td class="text-right"><p>10</p></td>
 <td><p>o portal ignora o tamanho pedido e manda 10 (25/12/2026)</p></td>
 </tr>
-<tr class="row-odd"><td><p>TJPI</p></td>
+<tr class="row-even"><td><p>TJPI</p></td>
 <td class="text-right"><p>25</p></td>
 <td><p>o portal ignora o tamanho pedido e manda 25 (25/12/2026)</p></td>
 </tr>
-<tr class="row-even"><td><p>TJRR</p></td>
+<tr class="row-odd"><td><p>TJRR</p></td>
 <td class="text-right"><p>10</p></td>
 <td><p>o portal responde com erro quando se pedem 50 ou 100 (25/12/2026)</p></td>
 </tr>
-<tr class="row-odd"><td><p>TJSC</p></td>
+<tr class="row-even"><td><p>TJSC</p></td>
 <td class="text-right"><p>10</p></td>
 <td><p>o portal manda sempre 10 (30/11/2026)</p></td>
 </tr>
-<tr class="row-even"><td><p>TJPR</p></td>
+<tr class="row-odd"><td><p>TJPR</p></td>
 <td class="text-right"><p>50</p></td>
 <td><p>o portal manda sempre 50</p></td>
 </tr>
-<tr class="row-odd"><td><p>TJPE</p></td>
+<tr class="row-even"><td><p>TJPE</p></td>
 <td class="text-right"><p>100</p></td>
 <td><p>com 500, o portal responde com erro (HTTP 500)</p></td>
 </tr>
-<tr class="row-even"><td><p>TJPA</p></td>
+<tr class="row-odd"><td><p>TJPA</p></td>
 <td class="text-right"><p>100</p></td>
 <td><p>com 500, a página leva 48 segundos (22/12/2026)</p></td>
 </tr>
-<tr class="row-odd"><td><p>TJRS</p></td>
+<tr class="row-even"><td><p>TJRS</p></td>
 <td class="text-right"><p>10</p></td>
 <td><p>10 decisões, com o texto completo, já chegam a 13,9 MB (25/12/2026)</p></td>
 </tr>
