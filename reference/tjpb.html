@@ -468,7 +468,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjpb.client.TJPBScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjpb.client.</span></span><span class="sig-name descname"><span class="pre">TJPBScraper</span></span><a class="headerlink" href="#juscraper.courts.tjpb.client.TJPBScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorComPastaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgDownloadScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjpb.schemas.InputCJSGTJPB" title="juscraper.courts.tjpb.schemas.InputCJSGTJPB"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPB</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorComPastaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgComCatalogos</span></code>[<a class="reference internal" href="#juscraper.courts.tjpb.schemas.InputCJSGTJPB" title="juscraper.courts.tjpb.schemas.InputCJSGTJPB"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPB</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça da Paraíba (TJPB).</p>
 <p>Usa a busca de jurisprudência do PJe em <code class="docutils literal notranslate"><span class="pre">pje-jurisprudencia.tjpb.jus.br</span></code>,
 na mesma plataforma desenvolvida pelo TJRN (Laravel e Elasticsearch).</p>
@@ -564,7 +564,9 @@ sozinho passa do teto vem até o teto.</p>
 </dd>
 <dt class="field-even">Avisos<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
-<li><p><strong>``UserWarning``</strong> – Busca acima de 10.000 resultados, na primeira divisão</p></li>
+<li><p><strong>``UserWarning``</strong> – <code class="docutils literal notranslate"><span class="pre">id_classe</span></code>, <code class="docutils literal notranslate"><span class="pre">id_orgao_julgador</span></code> ou <code class="docutils literal notranslate"><span class="pre">id_relator</span></code></p></li>
+<li><p><strong>fora da lista do portal, que custa um pedido na primeira busca que</strong></p></li>
+<li><p><strong>usa o órgão ou o relator; busca acima de 10.000 resultados, na primeira divisão</strong></p></li>
 <li><p><strong>por data ou, com ``auto_chunk=False``, ao parar no teto; e busca sem</strong></p></li>
 <li><p><strong>``pesquisa`` e com data que pede mais de 100 requisições para trazer</strong></p></li>
 <li><p><strong>``data_documento``.</strong></p></li>
@@ -839,19 +841,19 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjpb.schemas.InputCJSGTJPB.id_classe">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjpb.schemas.InputCJSGTJPB.id_classe" title="Link para esta definição">¶</a></dt>
-<dd><p>ID interno da classe judicial no PJe.</p>
+<dd><p>Id interno da classe no PJe, o campo <code class="docutils literal notranslate"><span class="pre">id_classe_judicial</span></code> de <a class="reference external" href="https://pje-jurisprudencia.tjpb.jus.br/api/pje/classes/list">https://pje-jurisprudencia.tjpb.jus.br/api/pje/classes/list</a>. Não é o código do CNJ, que a lista traz entre parênteses: a Apelação Cível (198) é <code class="docutils literal notranslate"><span class="pre">50</span></code>. O nome levanta erro, e o id fora da lista, aviso.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjpb.schemas.InputCJSGTJPB.id_orgao_julgador">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjpb.schemas.InputCJSGTJPB.id_orgao_julgador" title="Link para esta definição">¶</a></dt>
-<dd><p>ID interno do órgão julgador no PJe.</p>
+<dd><p>Id interno do órgão julgador no PJe, o campo <code class="docutils literal notranslate"><span class="pre">id_orgao_julgador_colegiado</span></code> de <a class="reference external" href="https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list">https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list</a>. O nome levanta erro, e o id fora da lista, aviso.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjpb.schemas.InputCJSGTJPB.id_relator">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjpb.schemas.InputCJSGTJPB.id_relator" title="Link para esta definição">¶</a></dt>
-<dd><p>ID interno do relator no PJe.</p>
+<dd><p>Id interno do relator no PJe, o campo <code class="docutils literal notranslate"><span class="pre">id_relator</span></code> de <a class="reference external" href="https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list">https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list</a>. O nome levanta erro, e o id fora da lista, aviso.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">

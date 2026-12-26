@@ -337,7 +337,7 @@ Filtros de `TJGOScraper.cjsg()`.
 Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=False`, e `0`, o padrão.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f7e96cc0ae0>
+  - **func** = <function \_id_como_texto at 0x7f9bc8ac8b80>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
@@ -345,7 +345,7 @@ Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=
 `0` todas, `1` cível, `2` criminal. Com `segundo_grau=False`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f7e96cc0ae0>
+  - **func** = <function \_id_como_texto at 0x7f9bc8ac8b80>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
@@ -353,7 +353,7 @@ Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=
 Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f7e96cc0ae0>
+  - **func** = <function \_id_como_texto at 0x7f9bc8ac8b80>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -366,7 +366,7 @@ Itens por página (`qtdeItensPagina`), até 50, o máximo do formulário.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f7e96cc0cc0>
+  - **func** = <function \_reject_bool at 0x7f9bc8ac8d60>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *property* codigo_da_instancia *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*

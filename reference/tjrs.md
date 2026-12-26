@@ -4,7 +4,7 @@ Referência completa do raspador do TJRS. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjrs.client.TJRSScraper
 
-Base: `ConstrutorMixin`, `CjsgScraper`[[`InputCJSGTJRS`](#juscraper.courts.tjrs.schemas.InputCJSGTJRS)]
+Base: `ConstrutorMixin`, `CjsgComCatalogos`[[`InputCJSGTJRS`](#juscraper.courts.tjrs.schemas.InputCJSGTJRS)], `CjsgScraper`[[`InputCJSGTJRS`](#juscraper.courts.tjrs.schemas.InputCJSGTJRS)]
 
 Raspador do Tribunal de Justiça do Rio Grande do Sul.
 
@@ -56,13 +56,20 @@ Pesquisa jurisprudência do TJRS.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `pesquisa` ausente, ou só filtros desconhecidos.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida, ou início depois do fim.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Nome de `classe`, `orgao_julgador` ou `relator`
+        fora da lista do portal, ou que vale para mais de um código;
+        ou `tipo_processo` que só a lista distingue pelo acento e
+        não vem escrito como numa das opções.
+  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Lista do portal sem opções, lida antes da
+        busca com um desses nomes ou com `tipo_processo`.
   * **ValidationError** – Os demais erros de validação.
   * **TJRSBuscaError** – O portal responde com erro do Solr, como em
         `pesquisa` com aspas sem fechar.
   * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Página que falha depois da primeira;
         `.resultado` traz as anteriores, e a mensagem, as que faltam.
 * **Avisos:**
-  * **\`\`UserWarning\`\`** – Intervalo de datas só com o início ou só com o fim.
+  * **\`\`UserWarning\`\`** – Intervalo de datas só com o início ou só com o fim;
+  * **e \`\`tipo_processo\`\` fora da lista do portal.**
   * **\`\`SemInteiroTeorDoEprocWarning\`\`** – Busca com
   * **\`\`buscar_em=”inteiro_teor”\`\` cujo período chega a março de 2019 ou**
   * **não tem fim** – o portal não procura no texto das decisões do eproc.
@@ -198,25 +205,23 @@ envia sem conversão; em ISO, a busca volta vazia (#496).
 
 #### *field* classe *: [int](https://docs.python.org/3/builtins/functions.html#int) | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Códigos do portal, não nomes: o backend monta `cod_classe_cnj:<valor>`,
-`cod_assunto_cnj`, `cod_org_julg` e `cod_relator`/`cod_redator`.
-Com um nome, o Solr recusa a consulta e a busca volta vazia, sem erro.
-
-Código do portal, como na coluna `cod_classe_cnj`; `460` é Recurso Inominado. Um nome levanta erro.
+Código do portal, como na coluna `cod_classe_cnj`, ou nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal não traz todas as classes: `Recurso Inominado`, por exemplo, só vai pelo código, `460`. O nome que vale para mais de uma, como `Apelação`, levanta erro com os códigos. O código não é conferido: com um que não existe, a busca volta vazia.
 
 #### *field* assunto *: [int](https://docs.python.org/3/builtins/functions.html#int) | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Código do portal, como na coluna `cod_assunto_cnj`.
+Código do portal, como na coluna `cod_assunto_cnj`. Um nome levanta erro; com um código que não existe, a busca volta vazia.
 
 #### *field* orgao_julgador *: [int](https://docs.python.org/3/builtins/functions.html#int) | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Código do portal, como na coluna `cod_org_julg`.
+Código do portal, como na coluna `cod_org_julg`, ou nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). O código não é conferido: com um que não existe, a busca volta vazia.
 
 #### *field* relator *: [int](https://docs.python.org/3/builtins/functions.html#int) | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Código do portal, como na coluna `cod_relator`; casa com o relator ou com o redator do acórdão.
+Código do portal, como na coluna `cod_relator`, ou nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao); casa com o relator ou com o redator do acórdão. O código não é conferido: com um que não existe, a busca volta vazia.
 
 #### *field* tipo_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome, como na coluna `tipo_processo`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). O que não está na lista do portal vai como veio, com aviso, porque ela não traz todos.
 
 #### *field* secao *: Literal['civel', 'crime'] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

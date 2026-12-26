@@ -4,7 +4,7 @@ Referência completa do raspador do TJPA. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpa.client.TJPAScraper
 
-Base: `CjsgScraper`[[`InputCJSGTJPA`](#juscraper.courts.tjpa.schemas.InputCJSGTJPA)]
+Base: `ConstrutorMixin`, `CjsgComCatalogos`[[`InputCJSGTJPA`](#juscraper.courts.tjpa.schemas.InputCJSGTJPA)], `CjsgScraper`[[`InputCJSGTJPA`](#juscraper.courts.tjpa.schemas.InputCJSGTJPA)]
 
 Raspador do Tribunal de Justiça do Estado do Pará.
 
@@ -35,18 +35,6 @@ Consulta processual de segundo grau não implementada.
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJPA`](#juscraper.courts.tjpa.schemas.InputCJSGTJPA)
-
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
-
-Cria o raspador.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da primeira.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP
-    (`RequestPolicy`), como
-    `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -123,6 +111,19 @@ depois de hoje fica fora de toda janela, sem aviso.
 >>> df = tjpa.cjsg("dano moral", paginas=1,
 ...                data_julgamento_inicio="2024-01-01")
 ```
+
+#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira. Default 1.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -203,7 +204,7 @@ Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas n
 Deprecado, sai na 0.9.0: `tribunal de justiça do estado do pará` é `turmas_recursais=False`, e `turmas recursais dos juizados especiais`, `segundo_grau=False`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f7e96cc0b80>
+  - **func** = <function \_sem_item_vazio at 0x7f9bc8ac8c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tipo *: NomeOuLista* *= None*
@@ -211,7 +212,7 @@ Deprecado, sai na 0.9.0: `tribunal de justiça do estado do pará` é `turmas_re
 `acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f7e96cc0b80>
+  - **func** = <function \_sem_item_vazio at 0x7f9bc8ac8c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* sort_order *: Literal['asc', 'desc']* *= 'desc'*

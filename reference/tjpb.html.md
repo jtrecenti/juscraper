@@ -4,7 +4,7 @@ Referência completa do raspador do TJPB. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpb.client.TJPBScraper
 
-Base: `ConstrutorComPastaMixin`, `CjsgDownloadScraper`[[`InputCJSGTJPB`](#juscraper.courts.tjpb.schemas.InputCJSGTJPB)]
+Base: `ConstrutorComPastaMixin`, `CjsgComCatalogos`[[`InputCJSGTJPB`](#juscraper.courts.tjpb.schemas.InputCJSGTJPB)]
 
 Raspador do Tribunal de Justiça da Paraíba (TJPB).
 
@@ -77,7 +77,9 @@ sozinho passa do teto vem até o teto.
         ou o intervalo que faltam.
   * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O Cloudflare do portal desafiou o pedido.
 * **Avisos:**
-  * **\`\`UserWarning\`\`** – Busca acima de 10.000 resultados, na primeira divisão
+  * **\`\`UserWarning\`\`** – `id_classe`, `id_orgao_julgador` ou `id_relator`
+  * **fora da lista do portal, que custa um pedido na primeira busca que**
+  * **usa o órgão ou o relator; busca acima de 10.000 resultados, na primeira divisão**
   * **por data ou, com \`\`auto_chunk=False\`\`, ao parar no teto; e busca sem**
   * **\`\`pesquisa\`\` e com data que pede mais de 100 requisições para trazer**
   * **\`\`data_documento\`\`.**
@@ -288,15 +290,15 @@ Número CNJ do processo.
 
 #### *field* id_classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-ID interno da classe judicial no PJe.
+Id interno da classe no PJe, o campo `id_classe_judicial` de [https://pje-jurisprudencia.tjpb.jus.br/api/pje/classes/list](https://pje-jurisprudencia.tjpb.jus.br/api/pje/classes/list). Não é o código do CNJ, que a lista traz entre parênteses: a Apelação Cível (198) é `50`. O nome levanta erro, e o id fora da lista, aviso.
 
 #### *field* id_orgao_julgador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-ID interno do órgão julgador no PJe.
+Id interno do órgão julgador no PJe, o campo `id_orgao_julgador_colegiado` de [https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list](https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list). O nome levanta erro, e o id fora da lista, aviso.
 
 #### *field* id_relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-ID interno do relator no PJe.
+Id interno do relator no PJe, o campo `id_relator` de [https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list](https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list). O nome levanta erro, e o id fora da lista, aviso.
 
 #### *field* id_origem *: IdOrigem* *= '8,2'*
 

@@ -4,7 +4,7 @@ Referência completa do raspador do TJBA. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjba.client.TJBAScraper
 
-Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTJBA`](#juscraper.courts.tjba.schemas.InputCJSGTJBA)]
+Base: `ConstrutorComPastaMixin`, `CjsgComCatalogos`[[`InputCJSGTJBA`](#juscraper.courts.tjba.schemas.InputCJSGTJBA)], `CjsgScraper`[[`InputCJSGTJBA`](#juscraper.courts.tjba.schemas.InputCJSGTJBA)]
 
 Raspador do Tribunal de Justiça do Estado da Bahia.
 
@@ -23,21 +23,6 @@ Consulta processual de segundo grau não implementada.
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJBA`](#juscraper.courts.tjba.schemas.InputCJSGTJBA)
-
-#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
-
-Cria o raspador.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira e entre dois inteiros teores. Default 1.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjba.client.TJBAScraper.baixar_acordaos). `None` usa um
-    diretório temporário.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador (ver
-    `RequestPolicy`), por exemplo
-    `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg_parse(resultados_brutos)
 
@@ -108,20 +93,21 @@ por data de publicação, da mais recente para a mais antiga, a partir de
 porque o portal segue indexando. O dia que sozinho passa do teto vem até
 10.000 resultados, com `UserWarning`.
 
-`relatores` é conferido na lista de relatores do portal, lida na
-primeira busca que a usa e guardada na instância do raspador, sem
-validade: para a lista nova, crie outro raspador.
+`relatores`, `orgaos` e `classe` são conferidos nas listas do
+portal, cada uma lida na primeira busca que a usa e guardada na
+instância do raspador, sem validade: para a lista nova, crie outro
+raspador.
 
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além do teto de 10.000 resultados, antes da
-        requisição; nome de `relatores` fora da lista de relatores do
+        requisição; `relatores`, `orgaos` ou `classe` fora da lista do
         portal, antes da busca; ou erro na resposta da API GraphQL.
   * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta sem JSON (corpo vazio ou HTML)
         depois das tentativas do perfil `"cjsg"`, ou JSON que não é objeto.
-  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Lista de relatores do portal que não vem,
-        lida antes da busca com `relatores`; primeira página sem
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Lista do portal que não vem, lida antes da
+        busca com `relatores`, `orgaos` ou `classe`; primeira página sem
         `itemCount`; ou página dentro do total vazia ou com as
         decisões de outra.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, também na
@@ -246,6 +232,21 @@ o download; para só as outras, passe
 >>> df = tjba.baixar_acordaos(df, diretorio="tjba", retomada="tjba_acordaos")
 ```
 
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira e entre dois inteiros teores. Default 1.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de `baixar_acordaos`. `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
+
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
 Baixa os resultados brutos da pesquisa de jurisprudência.
@@ -318,12 +319,12 @@ Filtros de `TJBAScraper.cjsg()`.
 
 Número do processo ou do recurso.
 
-#### *field* orgaos *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
+#### *field* orgaos *: \_IdOuNome* *= None*
 
-Ids de órgão julgador, como na coluna `orgao_julgador_id`.
+Id do órgão julgador, como na coluna `orgao_julgador_id`, ou nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como na coluna `orgao_julgador`; um ou vários, conferidos na lista do portal antes da busca. O nome que o portal repete no 2º grau e nas turmas recursais leva os dois.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f7e96cc0b80>
+  - **func** = <function \_sem_item_vazio at 0x7f9bc8ac8c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -331,15 +332,15 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f7e96cc0b80>
+  - **func** = <function \_sem_item_vazio at 0x7f9bc8ac8c20>
   - **json_schema_input_type** = PydanticUndefined
 
-#### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
+#### *field* classe *: \_IdOuNome* *= None*
 
-Ids de classe, como na coluna `classe_id`.
+Id da classe, como na coluna `classe_id`, ou nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como na coluna `classe`; uma ou várias, conferidas na lista do portal antes da busca. `Apelação` leva a cível (198) e a criminal (417), que têm o mesmo nome.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f7e96cc0b80>
+  - **func** = <function \_sem_item_vazio at 0x7f9bc8ac8c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tipo_acordaos *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -358,7 +359,7 @@ Decisões por página. O padrão poupa pedidos ao portal; para uma amostra peque
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f7e96cc0cc0>
+  - **func** = <function \_reject_bool at 0x7f9bc8ac8d60>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

@@ -590,7 +590,8 @@ páginas que o total dividido por 10.</p></li>
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido, inclusive <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> e
     <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>.</p></li>
-<li><p><strong>ValidationError</strong> – Filtro inválido, <code class="docutils literal notranslate"><span class="pre">ano_inicio</span></code> depois de
+<li><p><strong>ValidationError</strong> – Filtro inválido, o nome no lugar do código em
+    <code class="docutils literal notranslate"><span class="pre">magistrado_codigo</span></code> ou <code class="docutils literal notranslate"><span class="pre">orgao_codigo</span></code>, <code class="docutils literal notranslate"><span class="pre">ano_inicio</span></code> depois de
     <code class="docutils literal notranslate"><span class="pre">ano_fim</span></code> (o portal devolveria zero documentos), ou
     <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> vazia, que o formulário não deixa buscar.</p></li>
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – <code class="docutils literal notranslate"><span class="pre">ano_inicio</span></code>, <code class="docutils literal notranslate"><span class="pre">ano_fim</span></code> ou <code class="docutils literal notranslate"><span class="pre">competencia</span></code> que o
@@ -845,7 +846,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _int_vira_texto at 0x7f5014599440&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _int_vira_texto at 0x7f66636aa200&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]</p></li>
 </ul>
 </dd>
@@ -859,7 +860,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _int_vira_texto at 0x7f5014599440&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _int_vira_texto at 0x7f66636aa200&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5], NoneType]</p></li>
 </ul>
 </dd>
@@ -881,13 +882,13 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputCJSGTJRJ.magistrado_codigo">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">magistrado_codigo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.magistrado_codigo" title="Link para esta definição">¶</a></dt>
-<dd><p>IDs internos do magistrado no formulário, separados por <code class="docutils literal notranslate"><span class="pre">;</span></code>; com vírgula, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+<dd><p>Códigos do magistrado, separados por <code class="docutils literal notranslate"><span class="pre">;</span></code>: o <code class="docutils literal notranslate"><span class="pre">value</span></code> da opção no combo <code class="docutils literal notranslate"><span class="pre">cmbMagistrado</span></code> do [formulário](<a class="reference external" href="https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx">https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx</a>). O nome e a vírgula levantam <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>; o código que não existe dá zero decisões, com aviso quando a busca inteira vem vazia.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjrj.schemas.InputCJSGTJRJ.orgao_codigo">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_codigo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrj.schemas.InputCJSGTJRJ.orgao_codigo" title="Link para esta definição">¶</a></dt>
-<dd><p>IDs internos do órgão julgador, separados por <code class="docutils literal notranslate"><span class="pre">;</span></code>, como <code class="docutils literal notranslate"><span class="pre">magistrado_codigo</span></code>.</p>
+<dd><p>Códigos do órgão julgador, separados por <code class="docutils literal notranslate"><span class="pre">;</span></code>, como <code class="docutils literal notranslate"><span class="pre">magistrado_codigo</span></code>: o <code class="docutils literal notranslate"><span class="pre">value</span></code> da opção no combo <code class="docutils literal notranslate"><span class="pre">cmbOrgaoJulgador</span></code>, que muda com a origem e a competência escolhidas no formulário (as câmaras criminais só aparecem na criminal).</p>
 </dd></dl>
 
 <dl class="py property">

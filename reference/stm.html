@@ -1239,13 +1239,13 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputCJSGSTM.classe">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputCJSGSTM.classe" title="Link para esta definição">¶</a></dt>
-<dd><p>Como <code class="docutils literal notranslate"><span class="pre">APELAÇÃO</span></code>.</p>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">APELAÇÃO</span></code>: com a grafia da coluna <code class="docutils literal notranslate"><span class="pre">classe</span></code>, porque outra dá zero decisões, sem erro.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputCJSGSTM.relator">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputCJSGSTM.relator" title="Link para esta definição">¶</a></dt>
-<dd><p>Como <code class="docutils literal notranslate"><span class="pre">CARLOS</span> <span class="pre">VUYK</span> <span class="pre">DE</span> <span class="pre">AQUINO</span></code>.</p>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">CARLOS</span> <span class="pre">VUYK</span> <span class="pre">DE</span> <span class="pre">AQUINO</span></code>, com a grafia da coluna <code class="docutils literal notranslate"><span class="pre">relator</span></code>, como em <code class="docutils literal notranslate"><span class="pre">classe</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -1322,8 +1322,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _acordao at 0x7f5014152160&gt;</p></li>
-<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7f5014152200&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _acordao at 0x7f666324ede0&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7f666324ee80&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1433,7 +1433,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7f5014151d00&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7f666324e980&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1503,7 +1503,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7f5014151d00&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7f666324e980&gt;</p></li>
 </ul>
 </dd>
 </dl>

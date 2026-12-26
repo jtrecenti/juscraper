@@ -95,7 +95,8 @@ amplo em todos os anos leva horas ou dias: restrinja os anos ou use
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_julgamento_*` e
         `data_publicacao_*`.
-  * **ValidationError** – Filtro inválido, `ano_inicio` depois de
+  * **ValidationError** – Filtro inválido, o nome no lugar do código em
+        `magistrado_codigo` ou `orgao_codigo`, `ano_inicio` depois de
         `ano_fim` (o portal devolveria zero documentos), ou
         `pesquisa` vazia, que o formulário não deixa buscar.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `ano_inicio`, `ano_fim` ou `competencia` que o
@@ -303,7 +304,7 @@ Primeiro ano de julgamento, o único filtro de data do portal. Sem valor, o mais
 `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de fora, com aviso). Sem valor, todas as da origem, uma busca para cada; o Conselho da Magistratura não tem competência.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f7e95fac9a0>
+  - **func** = <function \_int_vira_texto at 0x7f9bc7db5a80>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]
 
 #### *field* origem *: Annotated[Origem | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt | [None](https://docs.python.org/3/builtins/constants.html#None))]* *= None*
@@ -311,7 +312,7 @@ Primeiro ano de julgamento, o único filtro de data do portal. Sem valor, o mais
 Uma origem só do formulário, no lugar de `segundo_grau` e `turmas_recursais`: `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7f7e95fac9a0>
+  - **func** = <function \_int_vira_texto at 0x7f9bc7db5a80>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5], NoneType]
 
 #### *field* tipo_acordao *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -324,11 +325,11 @@ Inclui as decisões monocráticas. `False` com `tipo_acordao=False` levanta `Val
 
 #### *field* magistrado_codigo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-IDs internos do magistrado no formulário, separados por `;`; com vírgula, levanta `ValidationError`.
+Códigos do magistrado, separados por `;`: o `value` da opção no combo `cmbMagistrado` do [formulário]([https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx](https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx)). O nome e a vírgula levantam `ValidationError`; o código que não existe dá zero decisões, com aviso quando a busca inteira vem vazia.
 
 #### *field* orgao_codigo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-IDs internos do órgão julgador, separados por `;`, como `magistrado_codigo`.
+Códigos do órgão julgador, separados por `;`, como `magistrado_codigo`: o `value` da opção no combo `cmbOrgaoJulgador`, que muda com a origem e a competência escolhidas no formulário (as câmaras criminais só aparecem na criminal).
 
 #### *property* origens *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['1', '2', '3', '4', '5']]*
 

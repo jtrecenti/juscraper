@@ -90,8 +90,8 @@ Filtros de `InputCJSGSTM`, passados por `**kwargs`.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `buscar_em` (`Literal["ementa", "inteiro_teor", "numero"]`, padrão `'ementa'`). `inteiro_teor` inclui a ementa; `numero` busca o número do processo, completo ou parcial.
-* `classe` (`str | None`, padrão `None`). Como `APELAÇÃO`.
-* `relator` (`str | None`, padrão `None`). Como `CARLOS VUYK DE AQUINO`.
+* `classe` (`str | None`, padrão `None`). Como `APELAÇÃO`: com a grafia da coluna `classe`, porque outra dá zero decisões, sem erro.
+* `relator` (`str | None`, padrão `None`). Como `CARLOS VUYK DE AQUINO`, com a grafia da coluna `relator`, como em `classe`.
 * `relator_acordao` (`str | None`, padrão `None`).
 * `revisor` (`str | None`, padrão `None`).
 * `assunto` (`str | None`, padrão `None`). Como `PECULATO`.
@@ -172,9 +172,9 @@ Filtros de `InputCJSGTJBA`, passados por `**kwargs`.
 * `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
 * `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
 * `numero_recurso` (`str | None`, padrão `None`). Número do processo ou do recurso.
-* `orgaos` (`list | None`, padrão `None`). Ids de órgão julgador, como na coluna `orgao_julgador_id`.
+* `orgaos` (`int | str | list[int | str] | None`, padrão `None`). Id do órgão julgador, como na coluna `orgao_julgador_id`, ou nome, [pelo nome da opção](api-conventions.md#id1), como na coluna `orgao_julgador`; um ou vários, conferidos na lista do portal antes da busca. O nome que o portal repete no 2º grau e nas turmas recursais leva os dois.
 * `relatores` (`str | list[str] | None`, padrão `None`). Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#id1) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
-* `classe` (`list | None`, padrão `None`). Ids de classe, como na coluna `classe_id`.
+* `classe` (`int | str | list[int | str] | None`, padrão `None`). Id da classe, como na coluna `classe_id`, ou nome, [pelo nome da opção](api-conventions.md#id1), como na coluna `classe`; uma ou várias, conferidas na lista do portal antes da busca. `Apelação` leva a cível (198) e a criminal (417), que têm o mesmo nome.
 * `tipo_acordaos` (`bool`, padrão `True`). `False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
 * `tipo_decisoes_monocraticas` (`bool`, padrão `True`). `False` traz só o que o portal rotula de `ACORDAO`. Tira também as decisões do SAJ (Câmaras, publicadas de 2012 a junho de 2022), rotuladas de monocráticas mesmo sendo acórdãos, com `AcordaosDoSajForaWarning` quando o período as alcança. Com `tipo_acordaos=False`, levanta `ValidationError`. Na busca com termo, `True` não traz as monocráticas do PJe: para tê-las, `tipo_acordaos=False`.
 * `ordenado_por` (`Literal["dataPublicacao", "relevancia"]`, padrão `'dataPublicacao'`).
@@ -356,9 +356,9 @@ Filtros de `InputCJSGTJPB`, passados por `**kwargs`.
 * `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `numero_processo` (`str | None`, padrão `None`). Número CNJ do processo.
-* `id_classe` (`str | None`, padrão `None`). ID interno da classe judicial no PJe.
-* `id_orgao_julgador` (`str | None`, padrão `None`). ID interno do órgão julgador no PJe.
-* `id_relator` (`str | None`, padrão `None`). ID interno do relator no PJe.
+* `id_classe` (`int | str | None`, padrão `None`). Id interno da classe no PJe, o campo `id_classe_judicial` de https://pje-jurisprudencia.tjpb.jus.br/api/pje/classes/list. Não é o código do CNJ, que a lista traz entre parênteses: a Apelação Cível (198) é `50`. O nome levanta erro, e o id fora da lista, aviso.
+* `id_orgao_julgador` (`int | str | None`, padrão `None`). Id interno do órgão julgador no PJe, o campo `id_orgao_julgador_colegiado` de https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list. O nome levanta erro, e o id fora da lista, aviso.
+* `id_relator` (`int | str | None`, padrão `None`). Id interno do relator no PJe, o campo `id_relator` de https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list. O nome levanta erro, e o id fora da lista, aviso.
 * `id_origem` (`Literal["8", "2", "8,2"]`, padrão `'8,2'`). `8` turmas recursais, `2` Tribunal Pleno e câmaras, `8,2` as duas. O índice quase não marca a origem das turmas (13 decisões com `8` em 17/12/2026): para elas, use `id_orgao_julgador`.
 * `decisoes` (`bool`, padrão `False`). Só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal).
 
@@ -426,8 +426,8 @@ Filtros de `InputCJSGTJRJ`, passados por `**kwargs`.
 * `origem` (`Literal["1", "2", "3", "4", "5"] | Literal[1, 2, 3, 4, 5] | None`, padrão `None`). Uma origem só do formulário, no lugar de `segundo_grau` e `turmas_recursais`: `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 * `tipo_acordao` (`bool`, padrão `True`). Inclui os acórdãos. `False` com `tipo_monocratica=False` levanta `ValidationError`.
 * `tipo_monocratica` (`bool`, padrão `True`). Inclui as decisões monocráticas. `False` com `tipo_acordao=False` levanta `ValidationError`.
-* `magistrado_codigo` (`str | None`, padrão `None`). IDs internos do magistrado no formulário, separados por `;`; com vírgula, levanta `ValidationError`.
-* `orgao_codigo` (`str | None`, padrão `None`). IDs internos do órgão julgador, separados por `;`, como `magistrado_codigo`.
+* `magistrado_codigo` (`str | None`, padrão `None`). Códigos do magistrado, separados por `;`: o `value` da opção no combo `cmbMagistrado` do [formulário](https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx). O nome e a vírgula levantam `ValidationError`; o código que não existe dá zero decisões, com aviso quando a busca inteira vem vazia.
+* `orgao_codigo` (`str | None`, padrão `None`). Códigos do órgão julgador, separados por `;`, como `magistrado_codigo`: o `value` da opção no combo `cmbOrgaoJulgador`, que muda com a origem e a competência escolhidas no formulário (as câmaras criminais só aparecem na criminal).
 
 <a id="inputcjsgtjrn"></a>
 
@@ -491,11 +491,11 @@ Filtros de `InputCJSGTJRS`, passados por `**kwargs`.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` procura no texto completo, que inclui a ementa, mas o portal não acha assim as decisões do eproc: de 2020 em diante, faltam cada vez mais, e quase todas as de 2024 para cá (ver [Condutas dos sistemas](condutas-dos-sistemas.md)); `None` usa o padrão.
-* `classe` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_classe_cnj`; `460` é Recurso Inominado. Um nome levanta erro.
-* `assunto` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_assunto_cnj`.
-* `orgao_julgador` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_org_julg`.
-* `relator` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_relator`; casa com o relator ou com o redator do acórdão.
-* `tipo_processo` (`str | None`, padrão `None`).
+* `classe` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_classe_cnj`, ou nome, [pelo nome da opção](api-conventions.md#id1). A lista do portal não traz todas as classes: `Recurso Inominado`, por exemplo, só vai pelo código, `460`. O nome que vale para mais de uma, como `Apelação`, levanta erro com os códigos. O código não é conferido: com um que não existe, a busca volta vazia.
+* `assunto` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_assunto_cnj`. Um nome levanta erro; com um código que não existe, a busca volta vazia.
+* `orgao_julgador` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_org_julg`, ou nome, [pelo nome da opção](api-conventions.md#id1). O código não é conferido: com um que não existe, a busca volta vazia.
+* `relator` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_relator`, ou nome, [pelo nome da opção](api-conventions.md#id1); casa com o relator ou com o redator do acórdão. O código não é conferido: com um que não existe, a busca volta vazia.
+* `tipo_processo` (`str | None`, padrão `None`). Nome, como na coluna `tipo_processo`, [pelo nome da opção](api-conventions.md#id1). O que não está na lista do portal vai como veio, com aviso, porque ela não traz todos.
 * `secao` (`str | None`, padrão `None`). Caixa e acento não importam (`Cível` vale); sem valor, as duas.
 
 <a id="inputcjsgtjsc"></a>
