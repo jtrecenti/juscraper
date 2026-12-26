@@ -150,21 +150,15 @@ TRF3 cpopg: 100%|██████████| 1/1 [00:12<00:00, 12.44s/it]
 
 ## Busca de jurisprudência (`cjsg`)
 
-`cjsg` busca no portal de jurisprudência do TRF3, em [web.trf3.jus.br/jurisprudencia](https://web.trf3.jus.br/jurisprudencia/), um sistema separado do PJe. O argumento `base` escolhe um dos quatro conjuntos de resultados que o portal mantém separados:
+`cjsg` busca no portal de jurisprudência do TRF3, em [web.trf3.jus.br/jurisprudencia](https://web.trf3.jus.br/jurisprudencia/), um sistema separado do PJe. Ele traz as decisões do TRF3 e as das turmas recursais dos juizados especiais federais (JEF), e a coluna `instancia` diz de quem é cada uma: `"segundo_grau"` ou `"turma_recursal"`. Para buscar só numa das duas, passe `turmas_recursais=False` ou `segundo_grau=False`. O argumento `base` escolhe entre os acórdãos (`"acordaos"`, o padrão) e as decisões de um só juiz (`"monocraticas"`).
 
-| `base`                            | Conteúdo                                                            |
-|-----------------------------------|---------------------------------------------------------------------|
-| `"acordaos"` (padrão)             | acórdãos do TRF3                                                    |
-| `"turmas_recursais"`              | acórdãos das turmas recursais dos juizados especiais federais (JEF) |
-| `"monocraticas"`                  | decisões monocráticas (de um só juiz) do TRF3                       |
-| `"monocraticas_turmas_recursais"` | decisões monocráticas das turmas recursais                          |
-
-Cada chamada abre uma sessão própria no portal e lê a lista de resultados, que já traz a ementa e o texto completo (`inteiro_teor`) de quase todos os documentos recentes. Em quase todos os acórdãos julgados até 2016, e em parte dos de 2017 a 2023, o portal só manda o parágrafo do resultado: ele sai em `decisao`, `inteiro_teor` fica vazio, e `baixar_acordaos` baixa o documento completo. O custo é de três pedidos fixos (abrir a aba, o POST da busca e o GET do redirecionamento, que é a página 1), mais um por página adicional, com `sleep_time` entre as páginas.
+O portal guarda cada instância numa aba, e buscar nas duas custa duas buscas: primeiro a do TRF3, depois a das turmas. `paginas` vale para cada uma. Cada busca abre uma sessão própria no portal e lê a lista de resultados, que já traz a ementa e o texto completo (`inteiro_teor`) de quase todos os documentos recentes. Em quase todos os acórdãos julgados até 2016, e em parte dos de 2017 a 2023, o portal só manda o parágrafo do resultado: ele sai em `decisao`, `inteiro_teor` fica vazio, e `baixar_acordaos` baixa o documento completo. O custo de cada busca é de três pedidos fixos (abrir a aba, o POST da busca e o GET do redirecionamento, que é a página 1), mais um por página adicional, com `sleep_time` entre as páginas.
 
 ```ipython3
 df_cjsg = trf3.cjsg(
     "medicamento",
     paginas=range(1, 3),
+    turmas_recursais=False,
     data_julgamento_inicio="2026-01-01",
     data_julgamento_fim="2026-06-30",
 )
@@ -173,21 +167,21 @@ df_cjsg[["processo", "classe", "orgao_julgador", "relator", "data_julgamento", "
 ```
 
 ```myst-ansi
-(100, 13)
+(100, 14)
 ```
 
 ```myst-ansi
-Baixando CJSG TRF3: 100%|██████████| 2/2 [00:01<00:00,  1.46it/s]
+Baixando páginas TRF3: 100%|██████████| 2/2 [00:02<00:00,  1.37s/it]
 ```
 
-### As outras bases
+### Turmas recursais e decisões monocráticas
 
-Nas bases monocráticas, `ementa` traz o texto da decisão (não há ementa) e `orgao_julgador` fica vazio; `data_julgamento` é a data da decisão.
+Nas monocráticas, `ementa` traz o texto da decisão (não há ementa) e `orgao_julgador` fica vazio; `data_julgamento` é a data da decisão.
 
-Em parte dos acórdãos mais antigos das turmas recursais (`turmas_recursais`), `ementa` vem nula, porque o portal envia um bloco de ementa vazio; `inteiro_teor` ainda traz o texto completo. Na medição, todas as ementas de 2013 e 2014 estavam vazias, e algumas de 2011.
+Em parte dos acórdãos mais antigos das turmas recursais, `ementa` vem nula, porque o portal envia um bloco de ementa vazio; `inteiro_teor` ainda traz o texto completo. Na medição, todas as ementas de 2013 e 2014 estavam vazias, e algumas de 2011.
 
 ```ipython3
-for base in ["turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"]:
+for base in ["acordaos", "monocraticas"]:
     df_base = trf3.cjsg(
         "medicamento",
         base=base,
@@ -195,13 +189,12 @@ for base in ["turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"
         data_julgamento_inicio="2026-01-01",
         data_julgamento_fim="2026-06-30",
     )
-    print(base, df_base.shape, df_base["relator"].iloc[0])
+    print(base, df_base["instancia"].value_counts().to_dict())
 ```
 
 ```myst-ansi
-turmas_recursais (50, 13) Juíza Federal MAIRA FELIPE LOURENCO
-monocraticas (50, 13) Desembargadora Federal GISELLE DE AMARO E FRANCA
-monocraticas_turmas_recursais (50, 13) Juíza Federal LIN PEI JENG
+acordaos {'segundo_grau': 50, 'turma_recursal': 50}
+monocraticas {'segundo_grau': 50, 'turma_recursal': 50}
 ```
 
 ### Filtros
@@ -217,6 +210,7 @@ df_filtrado = trf3.cjsg(
     "medicamento",
     relator="NERY JUNIOR",
     classe="AI - AGRAVO DE INSTRUMENTO",
+    turmas_recursais=False,
     data_publicacao_inicio="2026-01-01",
     data_publicacao_fim="2026-06-30",
     paginas=1,

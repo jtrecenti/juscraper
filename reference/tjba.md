@@ -137,8 +137,10 @@ validade: para a lista nova, crie outro raspador.
   * **monocráticas. Subclasse de \`\`UserWarning\`\`, em**
   * **\`\`juscraper.courts.tjba.exceptions\`\`.**
 * **Retorna:**
-  Uma linha por decisão. `inteiro_teor` traz o texto inteiro, um
-  : parágrafo por linha, onde a API o entrega: nas decisões do
+  Uma linha por decisão. `instancia` diz de quem ela é,
+  : `"segundo_grau"` (as Câmaras) ou `"turma_recursal"`.
+    `inteiro_teor` traz o texto inteiro, um
+    parágrafo por linha, onde a API o entrega: nas decisões do
     Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas
     monocráticas do PJe. Nos acórdãos do PJe, das Câmaras e das
     Turmas, sai `None`, porque a API só traz o cabeçalho, a ementa
@@ -306,7 +308,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjba.schemas.InputCJSGTJBA
 
-Base: `SearchBase`, `DataPublicacaoMixin`, `AutoChunkMixin`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `DataPublicacaoMixin`, `AutoChunkMixin`, `RetomadaMixin`
 
 Filtros de `TJBAScraper.cjsg()`.
 
@@ -321,7 +323,7 @@ Número do processo ou do recurso.
 Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f088fea89a0>
+  - **func** = <function \_sem_item_vazio at 0x7f29fa8b4a40>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -329,7 +331,7 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f088fea89a0>
+  - **func** = <function \_sem_item_vazio at 0x7f29fa8b4a40>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -337,16 +339,8 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f088fea89a0>
+  - **func** = <function \_sem_item_vazio at 0x7f29fa8b4a40>
   - **json_schema_input_type** = PydanticUndefined
-
-#### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
-
-`False` deixa de fora as Câmaras. Com `turmas_recursais=False`, levanta `ValidationError`.
-
-#### *field* turmas_recursais *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
-
-`False` deixa de fora as Turmas Recursais. Com `segundo_grau=False`, levanta `ValidationError`.
 
 #### *field* tipo_acordaos *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
@@ -364,7 +358,7 @@ Decisões por página. O padrão poupa pedidos ao portal; para uma amostra peque
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f088fea8ae0>
+  - **func** = <function \_reject_bool at 0x7f29fa8b4b80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

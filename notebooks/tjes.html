@@ -521,10 +521,10 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(500, 25)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(500, 26)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJES: 100%|██████████| 2/2 [00:04&lt;00:00,  2.18s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJES: 100%|██████████| 2/2 [00:02&lt;00:00,  1.40s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -549,12 +549,12 @@
       <th>ementa</th>
       <th>relator</th>
       <th>orgao_julgador</th>
+      <th>instancia</th>
       <th>classe</th>
       <th>classe_judicial_sigla</th>
       <th>assunto</th>
       <th>jurisdicao</th>
       <th>competencia</th>
-      <th>dt_juntada</th>
       <th>...</th>
       <th>localizacao</th>
       <th>cargo_julgador</th>
@@ -575,12 +575,12 @@
       <td>\nDIREITO CIVIL E DO CONSUMIDOR. APELAÇÃO CÍVE...</td>
       <td>ROBSON LUIZ ALBANEZ</td>
       <td>4ª Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>APELAÇÃO CÍVEL</td>
       <td>ApCiv</td>
       <td>Responsabilidade Civil</td>
       <td>Tribunal de Justiça</td>
       <td>Cível Isolada</td>
-      <td>2026-05-15</td>
       <td>...</td>
       <td>Gabinete Des. ROBSON LUIZ ALBANEZ</td>
       <td>Desembargador(a)</td>
@@ -599,12 +599,12 @@
       <td>\nVoto servindo como ementa.\n</td>
       <td>GRACIENE PEREIRA PINTO</td>
       <td>Turma Recursal - 4ª Turma</td>
+      <td>turma_recursal</td>
       <td>Recurso Inominado Cível</td>
       <td>RecInoCiv</td>
       <td>Indenização por Dano Moral</td>
       <td>Turma Recursal</td>
       <td>Turmas Recursais</td>
-      <td>2020-03-12</td>
       <td>...</td>
       <td>4ª TURMA RECURSAL GABINETE 3</td>
       <td>Juiz Membro</td>
@@ -623,12 +623,12 @@
       <td>\nVoto servindo como ementa.\n</td>
       <td>MARCELO MATTAR COUTINHO</td>
       <td>Turma Recursal - 4ª Turma</td>
+      <td>turma_recursal</td>
       <td>Recurso Inominado Cível</td>
       <td>RecInoCiv</td>
       <td>Fornecimento de Energia Elétrica</td>
       <td>Turma Recursal</td>
       <td>Turmas Recursais</td>
-      <td>2020-06-16</td>
       <td>...</td>
       <td>4ª TURMA RECURSAL GABINETE 1</td>
       <td>Juiz Membro</td>
@@ -643,7 +643,7 @@
     </tr>
   </tbody>
 </table>
-<p>3 rows × 25 columns</p>
+<p>3 rows × 26 columns</p>
 </div></div></div>
 </div>
 <div class="cell docutils container">
@@ -658,6 +658,7 @@
  'ementa',
  'relator',
  'orgao_julgador',
+ 'instancia',
  'classe',
  'classe_judicial_sigla',
  'assunto',
@@ -709,7 +710,7 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 </section>
 <section id="filtros">
 <h2>Filtros<a class="headerlink" href="#filtros" title="Link para este cabeçalho">¶</a></h2>
-<p>Filtros disponíveis: <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">jurisdicao</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code>, <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> / <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code>, <code class="docutils literal notranslate"><span class="pre">busca_exata</span></code> e <code class="docutils literal notranslate"><span class="pre">ordenacao</span></code>.</p>
+<p>Filtros disponíveis: <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code>, <code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code> e <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code> (<code class="docutils literal notranslate"><span class="pre">False</span></code> deixa um dos dois de fora; a coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem é cada decisão), <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> / <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code>, <code class="docutils literal notranslate"><span class="pre">busca_exata</span></code> e <code class="docutils literal notranslate"><span class="pre">ordenacao</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Filter by date range and relator</span>
@@ -727,7 +728,7 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(250, 25)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(250, 26)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -812,6 +813,10 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Monocratic results: 250 rows
 </pre></div>
 </div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_88974/339429940.py:2: DecisoesRepetidasWarning: TJES cjsg: 40 de 250 linha(s) são cópias de outra: o portal guarda a decisão em dobro, com o mesmo processo e documento e outro id. As cópias contam no total do portal e continuam na tabela: as linhas de mesmo processo e mesmo id_bin são uma decisão só. O cjsg com paginas=None já as tira.
+  dados_mono = tjes.cjsg('dano moral', core='pje2g_mono', paginas=1)
+</pre></div>
+</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -875,6 +880,10 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>First instance results: 250 rows
+</pre></div>
+</div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_88974/4161427718.py:2: DecisoesRepetidasWarning: TJES cjpg: 5 de 250 linha(s) são cópias de outra: o portal guarda a decisão em dobro, com o mesmo processo e documento e outro id. As cópias contam no total do portal e continuam na tabela: as linhas de mesmo processo e mesmo id_bin são uma decisão só. O cjpg com paginas=None já as tira.
+  dados_1g = tjes.cjpg('dano moral', paginas=1)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -998,12 +1007,12 @@ Docs in this page: 250
       <th>ementa</th>
       <th>relator</th>
       <th>orgao_julgador</th>
+      <th>instancia</th>
       <th>classe</th>
       <th>classe_judicial_sigla</th>
       <th>assunto</th>
       <th>jurisdicao</th>
       <th>competencia</th>
-      <th>dt_juntada</th>
       <th>...</th>
       <th>localizacao</th>
       <th>cargo_julgador</th>
@@ -1024,12 +1033,12 @@ Docs in this page: 250
       <td>\nAPELAÇÃO CÍVEL N. 5001413-86.2024.8.08.0045 ...</td>
       <td>RAPHAEL AMERICANO CAMARA</td>
       <td>2ª Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>APELAÇÃO CÍVEL</td>
       <td>ApCiv</td>
       <td>Inventário e Partilha</td>
       <td>Tribunal de Justiça</td>
       <td>Cível Isolada</td>
-      <td>2026-09-04</td>
       <td>...</td>
       <td>Gabinete Des. RAPHAEL AMERICANO CÂMARA</td>
       <td>Desembargador(a)</td>
@@ -1048,12 +1057,12 @@ Docs in this page: 250
       <td>\nEmenta: DIREITO DAS SUCESSÕES. AGRAVO DE INS...</td>
       <td>ARTHUR JOSE NEIVA DE ALMEIDA</td>
       <td>4ª Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>AGRAVO DE INSTRUMENTO</td>
       <td>AI</td>
       <td>Inventário e Partilha</td>
       <td>Tribunal de Justiça</td>
       <td>Cível Isolada</td>
-      <td>2025-06-13</td>
       <td>...</td>
       <td>016 - Gabinete Des. ARTHUR JOSÉ NEIVA DE ALMEIDA</td>
       <td>Desembargador(a)</td>
@@ -1072,12 +1081,12 @@ Docs in this page: 250
       <td>\nDIREITO PROCESSUAL CIVIL. AGRAVO DE INSTRUME...</td>
       <td>JOSE PAULO CALMON NOGUEIRA DA GAMA</td>
       <td>2ª Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>AGRAVO DE INSTRUMENTO</td>
       <td>AI</td>
       <td>Promessa de Compra e Venda</td>
       <td>Tribunal de Justiça</td>
       <td>Cível Isolada</td>
-      <td>2023-08-24</td>
       <td>...</td>
       <td>005 - Gabinete Des. JOSÉ PAULO CALMON NOGUEIRA...</td>
       <td>Desembargador(a)</td>
@@ -1092,7 +1101,7 @@ Docs in this page: 250
     </tr>
   </tbody>
 </table>
-<p>3 rows × 25 columns</p>
+<p>3 rows × 26 columns</p>
 </div></div></div>
 </div>
 </section>

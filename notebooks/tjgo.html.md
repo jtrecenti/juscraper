@@ -53,7 +53,7 @@ EMENTA: JUIZADO ESPECIAL CÍVEL. RECURSO INOMINADO. DIREITO DO CONSUMIDOR. CONTR
 
 Os filtros são argumentos nomeados e reproduzem os seletores do formulário:
 
-- `id_instancia`: `0` todas, `15` o Tribunal, `151` a Turma de Uniformização e as Turmas Recursais;
+- `segundo_grau` e `turmas_recursais`: os dois vêm por padrão, e `False` deixa um deles de fora; a coluna `instancia` diz de quem é cada decisão;
 - `id_area`: `0` todas, `1` cível, `2` criminal;
 - `id_serventia_subtipo`: o órgão (`14` Câmaras Cíveis, `20` Câmaras Criminais);
 - `numero_processo`, `data_publicacao_inicio` e `data_publicacao_fim`.
@@ -61,7 +61,7 @@ Os filtros são argumentos nomeados e reproduzem os seletores do formulário:
 A combinação que o formulário não monta (a área cível nas Turmas Recursais, por exemplo) levanta `ValidationError` antes de abrir o Chrome. A data da página é a do julgamento, mas o formulário filtra pela data de publicação.
 
 ```ipython3
-df_criminal = tjgo.cjsg("dano moral", paginas=1, id_instancia=15, id_area=2)
+df_criminal = tjgo.cjsg("dano moral", paginas=1, turmas_recursais=False, id_area=2)
 df_criminal["orgao_julgador"].value_counts()
 ```
 

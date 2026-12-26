@@ -62,10 +62,13 @@ apelido de [`InputCJSGTRF3`](#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3)
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência no portal do TRF3 (`web.trf3.jus.br/jurisprudencia`).
+Pesquisa jurisprudência do TRF3 e das Turmas Recursais dos JEFs (`web.trf3.jus.br/jurisprudencia`).
 
-A lista resumida já traz a ementa e o `inteiro_teor`; a busca custa
-três requisições e mais uma por página. Nos acórdãos que não saíram do
+O portal guarda as Turmas Recursais numa aba à parte: a pesquisa faz
+uma busca no TRF3 e outra nelas, nessa ordem, e `turmas_recursais=False`
+ou `segundo_grau=False` tira uma das duas. A lista resumida já traz a
+ementa e o `inteiro_teor`; cada busca custa três requisições e mais
+uma por página. Nos acórdãos que não saíram do
 PJe (quase todos até 2016 e parte dos de 2017 a 2023), o portal só
 manda o parágrafo do resultado (“decide a Egrégia Turma…”), sem o
 relatório e o voto: ele sai em `decisao`, e `inteiro_teor` fica
@@ -78,7 +81,8 @@ resposta até o timeout.
     portal (operador padrão `e`). Pode ficar vazio quando outro
     critério for informado.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa
-    todas. Páginas além do total são ignoradas sem requisição.
+    todas. Valem para cada busca: `paginas=1` traz a primeira
+    de cada instância. Páginas além do total são ignoradas sem requisição.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtrf3) de
     `InputCJSGTRF3`. Nas monocráticas, `data_julgamento_*`
     é a data da decisão.
@@ -104,7 +108,8 @@ resposta até o timeout.
     `data_julgamento`, `data_publicacao`, `meio_publicacao`,
     `ementa` (nas monocráticas, o texto da decisão), `decisao`
     (o resultado do julgamento, só nos acórdãos sem o texto
-    inteiro na busca; nos mais antigos, também pode faltar), `base`,
+    inteiro na busca; nos mais antigos, também pode faltar), `base`
+    (a do portal), `instancia` (`"segundo_grau"` ou `"turma_recursal"`),
     `url_inteiro_teor` (vazio nas monocráticas; nos acórdãos, a
     página que lista os acórdãos do processo) e `inteiro_teor`
     (nas monocráticas, a decisão inteira, com o cabeçalho). Parte dos acórdãos antigos das Turmas
@@ -119,7 +124,7 @@ resposta até o timeout.
 >>> import juscraper as jus
 >>> trf3 = jus.scraper("trf3")
 >>> df = trf3.cjsg(
-...     "medicamento", base="turmas_recursais", paginas=range(1, 3),
+...     "medicamento", segundo_grau=False, paginas=range(1, 3),
 ...     data_julgamento_inicio="2026-01-01", data_julgamento_fim="2026-06-30",
 ... )
 ```
@@ -517,7 +522,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f088fb30680>
+  - **item** = <function \_sem_celula_vazia at 0x7f29fa53c7c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -575,7 +580,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 ### *pydantic model* juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3
 
-Base: `SearchBase`, `UmaDataSoMixin`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `UmaDataSoMixin`, `RetomadaMixin`
 
 Filtros de `TRF3Scraper.cjsg()`.
 
@@ -583,7 +588,7 @@ Filtros de `TRF3Scraper.cjsg()`.
 
 #### *field* base *: BaseCJSGTRF3* *= 'acordaos'*
 
-`acordaos` (acórdãos do TRF3), `turmas_recursais` (acórdãos das Turmas Recursais dos JEFs), `monocraticas` (decisões monocráticas do TRF3) ou `monocraticas_turmas_recursais` (decisões monocráticas das Turmas Recursais).
+`acordaos` ou `monocraticas`, do TRF3 e das Turmas Recursais dos JEFs. Deprecados, saem na 0.9.0: `turmas_recursais` e `monocraticas_turmas_recursais`, as mesmas duas com `segundo_grau=False`.
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -599,7 +604,7 @@ Classe como no formulário, com a sigla (`AI - AGRAVO DE INSTRUMENTO`).
 
 #### *field* orgao_julgador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Rótulo da opção (`3ª Turma`) ou nome indexado (`TERCEIRA TURMA`), sem diferença de acento, caixa e espaços; o valor da coluna `orgao_julgador` do resultado também serve. A busca manda o rótulo e o nome indexado, como o navegador, e traz os documentos gravados com qualquer dos dois. Rótulo de mais de uma opção (`5ª Turma` nos acórdãos) levanta `ValueError`; texto que não casa com nenhuma opção vai como está. Não existe nas bases de monocráticas.
+Rótulo da opção (`3ª Turma`) ou nome indexado (`TERCEIRA TURMA`), sem diferença de acento, caixa e espaços; o valor da coluna `orgao_julgador` do resultado também serve. A busca manda o rótulo e o nome indexado, como o navegador, e traz os documentos gravados com qualquer dos dois. O nome diz a instância, e a busca só vai a ela. Rótulo de mais de uma opção (`5ª Turma` nos acórdãos) levanta `ValueError`; texto que não casa com nenhuma opção vai como está. Não existe nas bases de monocráticas.
 
 #### *field* ementa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -611,21 +616,32 @@ Texto pesquisado na indexação (“Objeto do Processo” nas Turmas Recursais).
 
 #### *field* numero_classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 1708075`, nos acórdãos antigos). Só na base `acordaos`.
+Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 1708075`, nos acórdãos antigos). Só nos acórdãos do TRF3.
 
-#### *field* sistema_interamericano *: Annotated[InteiroPositivo | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_id_numerico_como_int, json_schema_input_type=InteiroPositivo | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)), AfterValidator(\_caso_com_letra_ou_numero), Field(description='Caso da Corte IDH no campo "Sistema Interamericano": o ID da opção (texto só de dígitos também vale) ou um trecho do nome (\`\`Gomes Lund\`\`), que tem de casar com uma só opção, senão \`\`ValueError\`\` com as opções. Nome sem letra nem dígito levanta \`\`ValidationError\`\` antes de qualquer pedido. Só na base \`\`acordaos\`\`.')]* *= None*
+#### *field* sistema_interamericano *: Annotated[InteiroPositivo | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_id_numerico_como_int, json_schema_input_type=InteiroPositivo | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)), AfterValidator(\_caso_com_letra_ou_numero), Field(description='Caso da Corte IDH no campo "Sistema Interamericano": o ID da opção (texto só de dígitos também vale) ou um trecho do nome (\`\`Gomes Lund\`\`), que tem de casar com uma só opção, senão \`\`ValueError\`\` com as opções. Nome sem letra nem dígito levanta \`\`ValidationError\`\` antes de qualquer pedido. Só nos acórdãos do TRF3.')]* *= None*
 
-Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
+Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só nos acórdãos do TRF3.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7f088f22f6a0>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f088fea8ae0>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7f29f9c43ba0>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f29fa8b4b80>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Texto pesquisado nas referências legislativas (`LEI-8080`, `LEI PELÉ FED LEI 9615 1998`). Só na base `acordaos`.
+Texto pesquisado nas referências legislativas (`LEI-8080`, `LEI PELÉ FED LEI 9615 1998`). Só nos acórdãos do TRF3.
 
 #### *field* tamanho_pagina *: Literal[10, 30, 50]* *= 50*
+
+#### *property* base_do_portal *: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['acordaos', 'turmas_recursais', 'monocraticas', 'monocraticas_turmas_recursais']*
+
+A base do portal da busca de uma instância só; com as duas ligadas, a do TRF3.
+
+#### *property* por_instancia *: [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Self](https://docs.python.org/3/library/typing.html#typing.Self)]*
+
+o portal tem uma aba para cada.
+
+* **Type:**
+  A mesma pesquisa em cada instância ligada
 
 #### model_post_init(context, `/`)
 

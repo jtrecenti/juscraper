@@ -556,7 +556,9 @@ passa, mas só algumas monocráticas do SAJ, de 2008, têm ementa.</p>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">relator</span></code> é o <code class="docutils literal notranslate"><span class="pre">magistrado</span></code> do portal (o juiz,</dt><dd><p>na sentença); no 2º grau do SAJ, em que esse campo quase nunca é o
+<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem ela é</dt><dd><p>(<code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code> ou, no 1º grau, vazia).
+<code class="docutils literal notranslate"><span class="pre">relator</span></code> é o <code class="docutils literal notranslate"><span class="pre">magistrado</span></code> do portal (o juiz,
+na sentença); no 2º grau do SAJ, em que esse campo quase nunca é o
 relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
 como o texto o traz (<code class="docutils literal notranslate"><span class="pre">Des.</span> <span class="pre">Joao</span> <span class="pre">Reboucas</span></code>,
 <code class="docutils literal notranslate"><span class="pre">Desembargador</span> <span class="pre">João</span> <span class="pre">Rebouças</span></code>), ou <code class="docutils literal notranslate"><span class="pre">None</span></code> sem ele. <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>
@@ -745,7 +747,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjrn.schemas.InputCJSGTJRN.jurisdicoes">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">jurisdicoes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Jurisdicoes</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrn.schemas.InputCJSGTJRN.jurisdicoes" title="Link para esta definição">¶</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">TJ</span></code> (órgãos do Tribunal) ou <code class="docutils literal notranslate"><span class="pre">TR</span></code> (Turmas Recursais e de Uniformização), só do 2º grau. Vazio busca todas.</p>
+<dd><p><code class="docutils literal notranslate"><span class="pre">TJ</span></code> (órgãos do Tribunal) ou <code class="docutils literal notranslate"><span class="pre">TR</span></code> (Turmas Recursais e de Uniformização), só do 2º grau e só do PJe: <code class="docutils literal notranslate"><span class="pre">TJ</span></code> deixa de fora as decisões do Tribunal no SAJ, que o portal não marca. Vazio busca todas; para separar as duas sem perder o SAJ, use a coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">

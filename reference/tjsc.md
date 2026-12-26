@@ -68,7 +68,9 @@ Busca jurisprudência no TJSC.
   : `ementa`, e `classe` sai sem o código do portal (`ApCiv -
     Apelação` vira `Apelação`). `data_julgamento` sai vazia
     quando o portal grava 01/01/1900 no lugar da que falta.
-    `tipo_documento` traz o tipo como o portal o escreve, e
+    `tipo_documento` traz o tipo como o portal o escreve;
+    `instancia`, tirada dele, é `"segundo_grau"`,
+    `"turma_recursal"` ou, nos documentos do primeiro grau, vazia; e
     `id_jurisprudencia`, o código que [`baixar_acordaos()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos)
     recebe. `relator` traz, nos documentos do primeiro grau, o
     magistrado que os assina. Nos acórdãos, `decisao` é só o parágrafo do
@@ -261,7 +263,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjsc.schemas.InputCJSGTJSC
 
-Base: `SearchBase`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `RetomadaMixin`
 
 Filtros de `TJSCScraper.cjsg()`.
 
@@ -275,11 +277,15 @@ Filtros de `TJSCScraper.cjsg()`.
 
 #### *field* tipo_documento *: NomeOuLista* *= None*
 
-Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
+Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos os das instâncias pedidas; não combina com `segundo_grau` nem `turmas_recursais`. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f088fea89a0>
+  - **func** = <function \_sem_item_vazio at 0x7f29fa8b4a40>
   - **json_schema_input_type** = PydanticUndefined
+
+#### *property* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*
+
+Os tipos que a busca pede ao portal; vazio, todos, com os do primeiro grau.
 
 #### model_post_init(context, `/`)
 

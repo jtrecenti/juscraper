@@ -103,7 +103,7 @@ divida a busca por `data_publicacao_*` para trazer os demais.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_julgamento_*`.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além dos 10.000 primeiros resultados; nada é pedido.
   * **ValidationError** – Filtro inválido, inclusive código que os seletores
-        do formulário não oferecem para `id_instancia`, `id_area` e
+        do formulário não oferecem para a instância, `id_area` e
         `id_serventia_subtipo`, ou combinação deles que o formulário não monta.
   * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – Sem o Playwright (extra `juscraper[navegador]`).
   * **TokenDoCaptchaError** – O Chrome não deu o token (pediu o clique de
@@ -122,7 +122,9 @@ divida a busca por `data_publicacao_*` para trazer os demais.
     hífen; sem número reconhecível, sai `None`, com
     `UserWarning`. `ementa` e `texto` trazem o mesmo
     texto, a ementa que a página mostra; `data_julgamento` vem
-    do “Julgado em” da página; `id_arquivo` é o do inteiro
+    do “Julgado em” da página; `instancia`, do nome do órgão,
+    diz de quem é a decisão (`"segundo_grau"` ou
+    `"turma_recursal"`); `id_arquivo` é o do inteiro
     teor, que [`baixar_acordaos()`](#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) baixa em PDF.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -324,32 +326,32 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjgo.schemas.InputCJSGTJGO
 
-Base: `SearchBase`, `DataPublicacaoMixin`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `DataPublicacaoMixin`, `RetomadaMixin`
 
 Filtros de `TJGOScraper.cjsg()`.
 
-#### *field* id_instancia *: Annotated[Literal['0', '15', '151'], \_CODIGO]* *= '0'*
+#### *field* id_instancia *: Annotated[Literal['0', '15', '151'] | [None](https://docs.python.org/3/builtins/constants.html#None), \_CODIGO]* *= None*
 
-Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.
+Deprecado, sai na 0.9.0: `15` é `turmas_recursais=False`, `151`, `segundo_grau=False`, e `0`, o padrão.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f088fea8900>
+  - **func** = <function \_id_como_texto at 0x7f29fa8b49a0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
 
-`0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
+`0` todas, `1` cível, `2` criminal. Com `segundo_grau=False`, só `0`, como no formulário.
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f088fea8900>
+  - **func** = <function \_id_como_texto at 0x7f29fa8b49a0>
   - **json_schema_input_type** = int | str
 
 #### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
 
-Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com `id_instancia` `0` e `151` (23/12/2026).
+Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f088fea8900>
+  - **func** = <function \_id_como_texto at 0x7f29fa8b49a0>
   - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -362,8 +364,12 @@ Itens por página (`qtdeItensPagina`), até 50, o máximo do formulário.
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f088fea8ae0>
+  - **func** = <function \_reject_bool at 0x7f29fa8b4b80>
   - **json_schema_input_type** = PydanticUndefined
+
+#### *property* codigo_da_instancia *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+O valor do seletor “Instância”; `"0"`, o das duas, traz também o pouco do 1º grau que o portal tem.
 
 #### model_post_init(context, `/`)
 

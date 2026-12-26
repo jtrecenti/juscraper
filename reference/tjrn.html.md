@@ -68,8 +68,10 @@ passa, mas só algumas monocráticas do SAJ, de 2008, têm ementa.
         atende, ou id no lugar do nome em `classe`,
         `orgao_julgador`, `relator` ou `colegiado`.
 * **Retorna:**
-  Uma linha por decisão. `relator` é o `magistrado` do portal (o juiz,
-  : na sentença); no 2º grau do SAJ, em que esse campo quase nunca é o
+  Uma linha por decisão. `instancia` diz de quem ela é
+  : (`"segundo_grau"`, `"turma_recursal"` ou, no 1º grau, vazia).
+    `relator` é o `magistrado` do portal (o juiz,
+    na sentença); no 2º grau do SAJ, em que esse campo quase nunca é o
     relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
     como o texto o traz (`Des. Joao Reboucas`,
     `Desembargador João Rebouças`), ou `None` sem ele. `tipo_decisao`
@@ -207,7 +209,7 @@ Vazio busca todos.
 
 #### *field* jurisdicoes *: Jurisdicoes | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-`TJ` (órgãos do Tribunal) ou `TR` (Turmas Recursais e de Uniformização), só do 2º grau. Vazio busca todas.
+`TJ` (órgãos do Tribunal) ou `TR` (Turmas Recursais e de Uniformização), só do 2º grau e só do PJe: `TJ` deixa de fora as decisões do Tribunal no SAJ, que o portal não marca. Vazio busca todas; para separar as duas sem perder o SAJ, use a coluna `instancia`.
 
 #### *field* grau *: Grau | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

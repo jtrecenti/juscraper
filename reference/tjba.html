@@ -636,7 +636,9 @@ validade: para a lista nova, crie outro raspador.</p>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro, um</dt><dd><p>parágrafo por linha, onde a API o entrega: nas decisões do
+<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem ela é,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> (as Câmaras) ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>.
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro, um
+parágrafo por linha, onde a API o entrega: nas decisões do
 Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas
 monocráticas do PJe. Nos acórdãos do PJe, das Câmaras e das
 Turmas, sai <code class="docutils literal notranslate"><span class="pre">None</span></code>, porque a API só traz o cabeçalho, a ementa
@@ -849,7 +851,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjba.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJSGTJBA</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">AutoChunkMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">InstanciasMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">AutoChunkMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJBAScraper.cjsg()</span></code>.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.BACKEND_DATE_FORMAT">
@@ -869,7 +871,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0e499dcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd49a0b8cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -883,7 +885,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0e499dcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd49a0b8cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -897,23 +899,11 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0e499dcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd49a0b8cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
 </dl>
-</dd></dl>
-
-<dl class="py attribute pydantic_field">
-<dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.segundo_grau">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">segundo_grau</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.segundo_grau" title="Link para esta definição">¶</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as Câmaras. Com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
-</dd></dl>
-
-<dl class="py attribute pydantic_field">
-<dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.turmas_recursais">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">turmas_recursais</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.turmas_recursais" title="Link para esta definição">¶</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> deixa de fora as Turmas Recursais. Com <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>, levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -941,7 +931,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f0e499dccc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fd49a0b8d60&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1077,8 +1067,6 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.orgaos"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.orgaos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.relatores"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.relatores</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.classe"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.classe</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.segundo_grau"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.segundo_grau</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.turmas_recursais"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.turmas_recursais</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.tipo_acordaos"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.tipo_acordaos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.tipo_decisoes_monocraticas"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.tipo_decisoes_monocraticas</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.ordenado_por"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJBA.ordenado_por</span></code></a></li>

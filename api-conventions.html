@@ -1404,6 +1404,70 @@ o portal guarda junto do 1º grau. O padrão agora são as sentenças:</p>
 <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code>. As do TJPA e do TJTO não continuam, porque o tamanho
 da página também mudou.</p>
 </section>
+<section id="trf3-tjgo-tjes-tjmg-e-tjmt-as-turmas-recursais-nos-demais-tribunais-depois-da-0-7-0">
+<h3>TRF3, TJGO, TJES, TJMG e TJMT: as turmas recursais nos demais tribunais (depois da 0.7.0)<a class="headerlink" href="#trf3-tjgo-tjes-tjmg-e-tjmt-as-turmas-recursais-nos-demais-tribunais-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TRF3 também passa a trazer as decisões das turmas recursais, com
+os mesmos <code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code> e <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code> e a mesma coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> do
+eSAJ (ver acima). O TJGO, o TJES e o TJSC já as traziam: neles, a busca sem
+parâmetros não muda, e os dois nomes novos escolhem uma instância só.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Quero</p></th>
+<th class="head"><p>TRF3, antes</p></th>
+<th class="head"><p>TJGO, antes</p></th>
+<th class="head"><p>TJES, antes</p></th>
+<th class="head"><p>Agora</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Só o 2º grau</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, o padrão</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">id_instancia=15</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">jurisdicao=&quot;Tribunal</span> <span class="pre">de</span> <span class="pre">Justiça&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Só as turmas recursais</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">base=&quot;turmas_recursais&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">id_instancia=151</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">jurisdicao=&quot;Turma</span> <span class="pre">Recursal&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>As duas</p></td>
+<td><p>duas buscas e <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, o padrão</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, o padrão</p></td>
+<td><p>o padrão</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes: só o TRF3</span>
+<span class="n">trf3</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"medicamento"</span><span class="p">)</span>
+<span class="c1"># Depois: a mesma busca</span>
+<span class="n">trf3</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"medicamento"</span><span class="p">,</span> <span class="n">turmas_recursais</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+<span class="c1"># Antes: as monocráticas das Turmas Recursais</span>
+<span class="n">trf3</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"medicamento"</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="s2">"monocraticas_turmas_recursais"</span><span class="p">)</span>
+<span class="c1"># Depois</span>
+<span class="n">trf3</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"medicamento"</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="s2">"monocraticas"</span><span class="p">,</span> <span class="n">segundo_grau</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>TRF3.</strong> Cada instância é uma busca do portal: <code class="docutils literal notranslate"><span class="pre">paginas=1</span></code> traz a primeira
+página de cada uma, e as duas custam o dobro dos pedidos. A pasta de
+<code class="docutils literal notranslate"><span class="pre">retomada</span></code> começada na 0.7.0 continua com <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code> e
+<code class="docutils literal notranslate"><span class="pre">tamanho_pagina=10</span></code>, o tamanho de página de antes.</p></li>
+<li><p><strong>Nomes antigos.</strong> <code class="docutils literal notranslate"><span class="pre">id_instancia</span></code>, <code class="docutils literal notranslate"><span class="pre">jurisdicao</span></code> e as duas <code class="docutils literal notranslate"><span class="pre">base</span></code> das turmas
+continuam a fazer a mesma busca, com <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>, e saem na 0.9.0.</p></li>
+<li><p><strong>TJMG.</strong> As turmas ficam em buscas do portal com outros filtros, e a busca
+sem <code class="docutils literal notranslate"><span class="pre">base</span></code> avisa que elas ficam de fora. Passe <code class="docutils literal notranslate"><span class="pre">base=&quot;acordaos&quot;</span></code> para buscar
+só no tribunal sem o aviso, ou <code class="docutils literal notranslate"><span class="pre">base=&quot;turmas_recursais&quot;</span></code> e
+<code class="docutils literal notranslate"><span class="pre">base=&quot;turmas_recursais_pje&quot;</span></code> para buscá-las.</p></li>
+<li><p><strong>TJMT.</strong> A coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> traz <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code> no
+lugar de <code class="docutils literal notranslate"><span class="pre">&quot;Segunda&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;Recursal&quot;</span></code>.</p></li>
+</ul>
+</section>
 <section id="tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">
 <h3>TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)<a class="headerlink" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">TJMTScraper.cjsg_parse(brutos,</span> <span class="pre">tipo_consulta=...)</span></code> nunca mudou a tabela: a
@@ -2361,7 +2425,7 @@ seguinte, porque filtra (ver <a class="reference internal" href="#tjba-cjsg">TJB
 </tr>
 <tr class="row-odd"><td><p>TJES <code class="docutils literal notranslate"><span class="pre">cjpg</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">jurisdicao</span></code></p></td>
-<td><p>retirar: o core <code class="docutils literal notranslate"><span class="pre">pje1g</span></code> não tem o campo; no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, continua nos cores <code class="docutils literal notranslate"><span class="pre">pje2g</span></code> e <code class="docutils literal notranslate"><span class="pre">pje2g_mono</span></code></p></td>
+<td><p>retirar: o core <code class="docutils literal notranslate"><span class="pre">pje1g</span></code> não tem o campo; no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, é o nome antigo de <code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code> e <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -4137,6 +4201,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#hora-com-fuso-o-dia-e-a-hora-de-brasilia-depois-da-0-7-0">Hora com fuso: o dia e a hora de Brasília (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#esaj-cjsg-as-turmas-recursais-vem-no-padrao-depois-da-0-7-0">eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: as turmas recursais vêm no padrão (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjpa-tjrj-e-tjto-turmas-recursais-no-cjsg-sentencas-no-cjpg-depois-da-0-7-0">TJPA, TJRJ e TJTO: turmas recursais no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, sentenças no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#trf3-tjgo-tjes-tjmg-e-tjmt-as-turmas-recursais-nos-demais-tribunais-depois-da-0-7-0">TRF3, TJGO, TJES, TJMG e TJMT: as turmas recursais nos demais tribunais (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#o-numero-do-processo-em-processo-no-formato-cnj-em-todo-lugar-depois-da-0-7-0">O número do processo em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ, em todo lugar (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#classe-assunto-e-orgao-julgador-em-classe-assunto-e-orgao-julgador-depois-da-0-7-0">Classe, assunto e órgão julgador em <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (depois da 0.7.0)</a></li>

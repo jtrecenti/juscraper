@@ -30,11 +30,11 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(500, 25)
+(500, 26)
 ```
 
 ```myst-ansi
-Baixando páginas TJES: 100%|██████████| 2/2 [00:04<00:00,  2.18s/it]
+Baixando páginas TJES: 100%|██████████| 2/2 [00:02<00:00,  1.40s/it]
 ```
 
 ```ipython3
@@ -64,7 +64,7 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 
 ## Filtros
 
-Filtros disponíveis: `relator`, `orgao_julgador`, `classe`, `jurisdicao`, `assunto`, `data_julgamento_inicio` / `data_julgamento_fim`, `busca_exata` e `ordenacao`.
+Filtros disponíveis: `relator`, `orgao_julgador`, `classe`, `assunto`, `segundo_grau` e `turmas_recursais` (`False` deixa um dos dois de fora; a coluna `instancia` diz de quem é cada decisão), `data_julgamento_inicio` / `data_julgamento_fim`, `busca_exata` e `ordenacao`.
 
 ```ipython3
 # Filter by date range and relator
@@ -81,7 +81,7 @@ dados_filtrados[['processo', 'relator', 'classe', 'dt_juntada']].head(5)
 ```
 
 ```myst-ansi
-(250, 25)
+(250, 26)
 ```
 
 ## Outras bases (cores)
@@ -100,6 +100,11 @@ dados_mono[['processo', 'relator', 'classe']].head(3)
 Monocratic results: 250 rows
 ```
 
+```myst-ansi
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_88974/339429940.py:2: DecisoesRepetidasWarning: TJES cjsg: 40 de 250 linha(s) são cópias de outra: o portal guarda a decisão em dobro, com o mesmo processo e documento e outro id. As cópias contam no total do portal e continuam na tabela: as linhas de mesmo processo e mesmo id_bin são uma decisão só. O cjsg com paginas=None já as tira.
+  dados_mono = tjes.cjsg('dano moral', core='pje2g_mono', paginas=1)
+```
+
 ## Primeiro grau (`cjpg`)
 
 Use `cjpg()` para buscar decisões de primeiro grau (core `pje1g`). Ele aceita os mesmos filtros de `cjsg`, menos `core`.
@@ -116,6 +121,11 @@ dados_1g[['processo', 'relator', 'classe', 'dt_juntada']].head(5)
 
 ```myst-ansi
 First instance results: 250 rows
+```
+
+```myst-ansi
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_88974/4161427718.py:2: DecisoesRepetidasWarning: TJES cjpg: 5 de 250 linha(s) são cópias de outra: o portal guarda a decisão em dobro, com o mesmo processo e documento e outro id. As cópias contam no total do portal e continuam na tabela: as linhas de mesmo processo e mesmo id_bin são uma decisão só. O cjpg com paginas=None já as tira.
+  dados_1g = tjes.cjpg('dano moral', paginas=1)
 ```
 
 ## Baixar e ler em etapas separadas

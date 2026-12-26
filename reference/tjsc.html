@@ -559,7 +559,9 @@ repete sozinho nessa queda (#440); o perfil liga a nova tentativa.</p>
 <dt>Uma linha por decisão. O item só com a <code class="docutils literal notranslate"><span class="pre">decisao</span></code> a repete em</dt><dd><p><code class="docutils literal notranslate"><span class="pre">ementa</span></code>, e <code class="docutils literal notranslate"><span class="pre">classe</span></code> sai sem o código do portal (<code class="docutils literal notranslate"><span class="pre">ApCiv</span> <span class="pre">-</span>
 <span class="pre">Apelação</span></code> vira <code class="docutils literal notranslate"><span class="pre">Apelação</span></code>). <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> sai vazia
 quando o portal grava 01/01/1900 no lugar da que falta.
-<code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> traz o tipo como o portal o escreve, e
+<code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> traz o tipo como o portal o escreve;
+<code class="docutils literal notranslate"><span class="pre">instancia</span></code>, tirada dele, é <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code> ou, nos documentos do primeiro grau, vazia; e
 <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, o código que <a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos" title="juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>
 recebe. <code class="docutils literal notranslate"><span class="pre">relator</span></code> traz, nos documentos do primeiro grau, o
 magistrado que os assina. Nos acórdãos, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> é só o parágrafo do
@@ -807,7 +809,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputCJSGTJSC">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjsc.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJSGTJSC</span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputCJSGTJSC" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataJulgamentoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">InstanciasMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataJulgamentoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJSCScraper.cjsg()</span></code>.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputCJSGTJSC.BACKEND_DATE_FORMAT">
@@ -828,15 +830,21 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputCJSGTJSC.tipo_documento">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tipo_documento</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NomeOuLista</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputCJSGTJSC.tipo_documento" title="Link para esta definição">¶</a></dt>
-<dd><p>Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>.</p>
+<dd><p>Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos os das instâncias pedidas; não combina com <code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code> nem <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0e499dcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd49a0b8cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputCJSGTJSC.tipos">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tipos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputCJSGTJSC.tipos" title="Link para esta definição">¶</a></dt>
+<dd><p>Os tipos que a busca pede ao portal; vazio, todos, com os do primeiro grau.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -968,6 +976,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputCJSGTJSC.buscar_em"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSC.buscar_em</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputCJSGTJSC.processo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSC.processo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputCJSGTJSC.tipo_documento"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSC.tipo_documento</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputCJSGTJSC.tipos"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSC.tipos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputCJSGTJSC.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJSC.model_post_init()</span></code></a></li>
 </ul>
 </li>

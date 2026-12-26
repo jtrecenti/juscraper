@@ -641,8 +641,9 @@ sistema interno do TJMG. <code class="docutils literal notranslate"><span class=
 traz a <code class="docutils literal notranslate"><span class="pre">ementa</span></code>. Nas outras bases, as colunas são <code class="docutils literal notranslate"><span class="pre">processo</span></code>,
 <code class="docutils literal notranslate"><span class="pre">processo_interno</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> (só nas
 monocráticas), <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> (vazia),
-<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">base</span></code>. As
-monocráticas e a Vice-Presidência trazem a decisão inteira em
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">base</span></code>. <code class="docutils literal notranslate"><span class="pre">instancia</span></code>
+é <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code> nas bases das turmas e <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> nas
+demais. As monocráticas e a Vice-Presidência trazem a decisão inteira em
 <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; as turmas recursais só dão o arquivo, que
 <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos" title="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a> baixa, numa linha por arquivo: até 2018,
 parte dos processos tem o voto e a ata em arquivos separados
@@ -1252,7 +1253,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7f0e48ce4c20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7fd4993d54e0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1283,7 +1284,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0e499dcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd49a0b8cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1297,7 +1298,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0e499dcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd49a0b8cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1311,7 +1312,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0e499dcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd49a0b8cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1325,7 +1326,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0e499dcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd49a0b8cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1401,7 +1402,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7f0e48ce4c20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7fd4993d54e0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1414,7 +1415,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7f0e48ce4c20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7fd4993d54e0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1427,7 +1428,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7f0e48ce4c20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_branco at 0x7fd4993d54e0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1497,7 +1498,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f0e499dfec0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fd49a0bbf60&gt;</p></li>
 <li><p><strong>digitos</strong> = (17, 20)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1539,7 +1540,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f0e499dfec0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fd49a0bbf60&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>

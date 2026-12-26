@@ -124,11 +124,11 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJAM | Como TJAC | 10 | Como TJAC |
 | TJMS | Como TJAC | 100 | Como TJAC |
 | TJSP | Só acórdãos, do 2º grau e do Colégio Recursal, só do eSAJ (`tipo_decisao`, `segundo_grau`, `turmas_recursais`, `fonte`) | 20 | No acórdão e na ementa, até 120 caracteres |
-| TJBA | Acórdãos do 2º grau e das turmas recursais, inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com `tipo_acordaos=False`; sem ele, com `tipo_decisoes_monocraticas=False` | 250 | Sem regra documentada |
+| TJBA | Acórdãos do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`), inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com `tipo_acordaos=False`; sem ele, com `tipo_decisoes_monocraticas=False` | 250 | Sem regra documentada |
 | TJDFT | Acórdãos e monocráticas; com `data_julgamento_*`, só acórdãos | 40 | Na ementa, com sinônimos |
-| TJES | Só acórdãos do PJe de 2º grau (`core`) | 250 | Busca do Solr; `busca_exata` põe aspas |
-| TJGO | Todas as instâncias do seletor, com as turmas recursais | 50 | Aspas buscam a frase exata |
-| TJMG | Só acórdãos de 2º grau; as monocráticas, a Vice-Presidência e as turmas recursais, com `base` no `cjsg` do TJMG | 50 | Na ementa |
+| TJES | Só acórdãos do PJe, do 2º grau e das turmas recursais (`core`, `segundo_grau`, `turmas_recursais`) | 250 | Busca do Solr; `busca_exata` põe aspas |
+| TJGO | Todas as instâncias do seletor, com as turmas recursais (`segundo_grau`, `turmas_recursais`) | 50 | Aspas buscam a frase exata |
+| TJMG | Só acórdãos de 2º grau, com um aviso de que as turmas recursais ficam de fora; elas, as monocráticas e a Vice-Presidência, com `base` no `cjsg` do TJMG | 50 | Na ementa |
 | TJMT | Só acórdãos | 10 | No documento, sem sinônimos |
 | TJPA | Acórdãos e monocráticas, do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`) | 100 | Palavras soltas: qualquer uma delas; `E` exige todas |
 | TJPB | Só acórdãos, das turmas recursais, do Pleno e das câmaras; `ementa` cortada em 500 caracteres | 10 | Na ementa |
@@ -140,9 +140,9 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJRO | Ementas e acórdãos de 2º grau, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia | 100 | `termo_exato` põe aspas |
 | TJRR | Acórdãos e monocráticas | até 20 | Na ementa |
 | TJRS | Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em `nome_tribunal` | 10 | Na ementa; aspas sem fechar dão erro do portal |
-| TJSC | Todos os tipos, inclusive das turmas recursais; na ementa, na prática, acórdãos | 10 | Na ementa |
+| TJSC | Todos os tipos, inclusive das turmas recursais (`segundo_grau`, `turmas_recursais`); na ementa, na prática, acórdãos | 10 | Na ementa |
 | TJTO | Só acórdãos, do 2º grau e das turmas recursais (`tipo_documento`, `segundo_grau`, `turmas_recursais`) | 100 | Sem regra documentada |
-| TRF3 | Só acórdãos do TRF3, sem as turmas recursais | 50 | Operadores do portal; "e" entre as palavras |
+| TRF3 | Só acórdãos, do TRF3 e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma busca para cada | 50 | Operadores do portal; "e" entre as palavras |
 | TSE | Só o TSE, sem os TREs: acórdãos e resoluções | 250 | `AND`, `OR`, `NOT` e aspas, na ementa |
 | STM | Sem filtro de tipo | 200 | `E`, `OU`, `NÃO`, aspas, `*` e `?`; com data, a expressão exata |
 

@@ -21,11 +21,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 15)
+(20, 16)
 ```
 
 ```myst-ansi
-Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.11it/s]
+Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.32it/s]
 ```
 
 ## Colunas disponíveis
@@ -39,7 +39,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 15)
+(10, 16)
 ```
 
 ## Ver uma ementa
@@ -70,7 +70,7 @@ Filtros disponíveis: `numero_processo`, `classe`, `orgao_julgador`, `relator`, 
 
 - `sistema`: `"PJE"` ou `"SAJ"` (com maiúsculas e minúsculas exatas).
 - `decisoes`: `"Decisão"` (de um só juiz, em primeiro e segundo grau), `"Acórdão"` (colegiada, só no segundo grau) ou `"Sentença"` (só no primeiro grau). O portal não devolve nada para um tipo fora da sua instância; por isso, `"Sentença"` com `grau="2"`, `jurisdicoes="TJ"` ou `"TR"`, e `"Acórdão"` com `grau="1"`, levantam `ValidationError`.
-- `jurisdicoes`: `"TJ"` (Tribunal de Justiça) ou `"TR"` (Turmas Recursais). Os dois só cobrem decisões de segundo grau; por isso, combinar qualquer um deles com `grau="1"` ou `decisoes="Sentença"` levanta `ValidationError` (o portal não devolve nada nesse caso).
+- `jurisdicoes`: `"TJ"` (Tribunal de Justiça) ou `"TR"` (Turmas Recursais). Os dois só cobrem decisões de segundo grau; por isso, combinar qualquer um deles com `grau="1"` ou `decisoes="Sentença"` levanta `ValidationError` (o portal não devolve nada nesse caso). `"TJ"` também deixa de fora as decisões do Tribunal que vieram do SAJ, que o portal não marca: para separar as instâncias sem perdê-las, use a coluna `instancia` da tabela.
 - `grau`: `"1"` ou `"2"`, como texto.
 
 Por padrão, `pesquisa` procura na ementa (o resumo da decisão), e só os acórdãos têm ementa. Com um termo na ementa, `decisoes="Sentença"`, `grau="1"` e `decisoes="Decisão"` com `jurisdicoes="TJ"`, `"TR"` ou `sistema="PJE"` levantam `ValidationError`, porque o portal não devolve nada para eles: procure o termo com `buscar_em="inteiro_teor"` (veja abaixo) ou deixe `pesquisa` vazia e filtre por data de julgamento. `decisoes="Decisão"` sem esses filtros continua aceito, mas só algumas poucas decisões monocráticas antigas do SAJ (de 2008) têm ementa. O portal ignora preposições e as conjunções “e” e “ou” em minúsculas; assim, um termo feito só delas (`"a"`, `"de"`) conta como busca vazia.
@@ -88,7 +88,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(10, 15)
+(10, 16)
 ```
 
 ## Busca no inteiro teor
@@ -103,5 +103,5 @@ df_sentencas[['processo', 'classe', 'orgao_julgador', 'data_julgamento']].head(3
 ```
 
 ```myst-ansi
-(10, 15)
+(10, 16)
 ```

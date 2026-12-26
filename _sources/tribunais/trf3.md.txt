@@ -48,7 +48,7 @@ flowchart LR
 | --- | --- |
 | {py:meth}`cpopg <juscraper.courts.trf3.client.TRF3Scraper.cpopg>` | Consulta processos de 1º grau na consulta pública do PJe. |
 | {py:meth}`cposg <juscraper.courts.trf3.client.TRF3Scraper.cposg>` | Consulta processos de 2º grau na consulta pública do PJe. |
-| {py:meth}`cjsg <juscraper.courts.trf3.client.TRF3Scraper.cjsg>` | Pesquisa jurisprudência no portal do TRF3 (`web.trf3.jus.br/jurisprudencia`). |
+| {py:meth}`cjsg <juscraper.courts.trf3.client.TRF3Scraper.cjsg>` | Pesquisa jurisprudência do TRF3 e das Turmas Recursais dos JEFs (`web.trf3.jus.br/jurisprudencia`). |
 | {py:meth}`baixar_acordao <juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao>` | Baixa o inteiro teor de um acórdão, pelo processo e pela data de publicação. |
 | {py:meth}`baixar_acordaos <juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos>` | Baixa o inteiro teor de cada acórdão da busca, em HTML ou PDF; ver `baixar_acordao`. |
 | {py:meth}`vinculos <juscraper.courts.trf3.client.TRF3Scraper.vinculos>` | Lista os processos ligados a cada número: o recurso com o mesmo número e o processo principal. |

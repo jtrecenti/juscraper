@@ -516,6 +516,7 @@
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
     <span class="s1">'dano moral presumido'</span><span class="p">,</span>
+    <span class="n">base</span><span class="o">=</span><span class="s1">'acordaos'</span><span class="p">,</span>
     <span class="n">paginas</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span>
     <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s1">'2025-01-01'</span><span class="p">,</span>
     <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s1">'2025-03-31'</span><span class="p">,</span>
@@ -718,6 +719,7 @@
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df_pub</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
     <span class="s1">'dano moral presumido'</span><span class="p">,</span>
+    <span class="n">base</span><span class="o">=</span><span class="s1">'acordaos'</span><span class="p">,</span>
     <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s1">'2025-01-01'</span><span class="p">,</span>
     <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s1">'2025-01-31'</span><span class="p">,</span>
@@ -788,7 +790,7 @@
 </section>
 <section id="monocraticas-vice-presidencia-e-turmas-recursais">
 <h2>Monocráticas, Vice-Presidência e turmas recursais<a class="headerlink" href="#monocraticas-vice-presidencia-e-turmas-recursais" title="Link para este cabeçalho">¶</a></h2>
-<p>Sem <code class="docutils literal notranslate"><span class="pre">base</span></code>, o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> busca os acórdãos. As outras buscas do portal são <code class="docutils literal notranslate"><span class="pre">&quot;monocraticas&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;vice_presidencia&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;turmas_recursais&quot;</span></code> (o sistema antigo) e <code class="docutils literal notranslate"><span class="pre">&quot;turmas_recursais_pje&quot;</span></code>. Nelas, a data que o portal filtra é a da publicação. As monocráticas e a Vice-Presidência já trazem a decisão inteira na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>.</p>
+<p>Sem <code class="docutils literal notranslate"><span class="pre">base</span></code>, o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> busca os acórdãos do tribunal, como com <code class="docutils literal notranslate"><span class="pre">base=&quot;acordaos&quot;</span></code>, e avisa que as turmas recursais ficam de fora. As outras buscas do portal são <code class="docutils literal notranslate"><span class="pre">&quot;monocraticas&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;vice_presidencia&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;turmas_recursais&quot;</span></code> (o sistema antigo) e <code class="docutils literal notranslate"><span class="pre">&quot;turmas_recursais_pje&quot;</span></code>. Nelas, a data que o portal filtra é a da publicação. As monocráticas e a Vice-Presidência já trazem a decisão inteira na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">mono</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
@@ -982,6 +984,7 @@
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">raw</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg_download</span><span class="p">(</span>
     <span class="s1">'dano moral presumido'</span><span class="p">,</span>
+    <span class="n">base</span><span class="o">=</span><span class="s1">'acordaos'</span><span class="p">,</span>
     <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
     <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s1">'2025-01-01'</span><span class="p">,</span>
     <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s1">'2025-03-31'</span><span class="p">,</span>

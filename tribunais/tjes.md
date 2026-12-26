@@ -14,10 +14,10 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                                            |
-|-----------------------------------------------------------------------------------------------------|------------------------------------------------------|
-| [`cjsg`](../reference/tjes.md#juscraper.courts.tjes.client.TJESScraper.cjsg) | Busca jurisprudência de 2º grau do TJES.             |
-| [`cjpg`](../reference/tjes.md#juscraper.courts.tjes.client.TJESScraper.cjpg) | Busca sentenças de 1º grau do TJES, no core `pje1g`. |
+| Método                                                                                              | O que faz                                                       |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
+| [`cjsg`](../reference/tjes.md#juscraper.courts.tjes.client.TJESScraper.cjsg) | Busca jurisprudência do 2º grau e das turmas recursais no TJES. |
+| [`cjpg`](../reference/tjes.md#juscraper.courts.tjes.client.TJESScraper.cjpg) | Busca sentenças de 1º grau do TJES, no core `pje1g`.            |
 
 ## O site que o juscraper consulta
 

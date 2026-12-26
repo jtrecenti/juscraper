@@ -90,8 +90,9 @@ fim. O dia que sozinho passa do teto vem até o teto.
   * **por data ou, com \`\`auto_chunk=False\`\`, ao parar no teto; e intervalo de**
   * **publicação com um lado só.**
 * **Retorna:**
-  Uma linha por documento, com as datas em `datetime.date`, vazias
-  : quando a API grava 01/01/0001 no lugar da que falta. `id` vem
+  Uma linha por documento, com `instancia` (`"segundo_grau"` ou
+  : `"turma_recursal"`) e as datas em `datetime.date`, vazias
+    quando a API grava 01/01/0001 no lugar da que falta. `id` vem
     `0` nas decisões monocráticas antigas (`origem="Proteus"`); para
     deduplicar, use `uuid`. `inteiro_teor` traz o texto inteiro, sem
     HTML e com um parágrafo por linha: nos acórdãos, com o relatório e o
@@ -200,7 +201,7 @@ Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVAD
 Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f088fea89a0>
+  - **func** = <function \_sem_item_vazio at 0x7f29fa8b4a40>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* thesaurus *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -212,7 +213,7 @@ Amplia a busca com sinônimos.
 * **Constraints:**
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f088fea8ae0>
+  - **func** = <function \_reject_bool at 0x7f29fa8b4b80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

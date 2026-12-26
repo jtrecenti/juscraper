@@ -22,7 +22,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-(250, 12)
+(250, 13)
 ```
 
 ## Colunas disponíveis
@@ -57,7 +57,7 @@ df_filtrado.head(3)
 ```
 
 ```myst-ansi
-(250, 12)
+(250, 13)
 ```
 
 ## Filtro por tipo de decisão
@@ -81,7 +81,7 @@ df_acordaos['tipo_decisao'].value_counts()
 ```
 
 ```myst-ansi
-(250, 12)
+(250, 13)
 ```
 
 ## Inteiro teor

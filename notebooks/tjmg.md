@@ -25,6 +25,7 @@ Baixa duas páginas de resultados, para conferir que a paginação funciona. O T
 ```ipython3
 df = tjmg.cjsg(
     'dano moral presumido',
+    base='acordaos',
     paginas=range(1, 3),
     data_julgamento_inicio='2025-01-01',
     data_julgamento_fim='2025-03-31',
@@ -86,6 +87,7 @@ O raspador aceita outros parâmetros:
 ```ipython3
 df_pub = tjmg.cjsg(
     'dano moral presumido',
+    base='acordaos',
     paginas=1,
     data_publicacao_inicio='2025-01-01',
     data_publicacao_fim='2025-01-31',
@@ -95,7 +97,7 @@ df_pub[['processo', 'relator', 'data_publicacao']].head()
 
 ## Monocráticas, Vice-Presidência e turmas recursais
 
-Sem `base`, o `cjsg` busca os acórdãos. As outras buscas do portal são `"monocraticas"`, `"vice_presidencia"`, `"turmas_recursais"` (o sistema antigo) e `"turmas_recursais_pje"`. Nelas, a data que o portal filtra é a da publicação. As monocráticas e a Vice-Presidência já trazem a decisão inteira na coluna `inteiro_teor`.
+Sem `base`, o `cjsg` busca os acórdãos do tribunal, como com `base="acordaos"`, e avisa que as turmas recursais ficam de fora. As outras buscas do portal são `"monocraticas"`, `"vice_presidencia"`, `"turmas_recursais"` (o sistema antigo) e `"turmas_recursais_pje"`. Nelas, a data que o portal filtra é a da publicação. As monocráticas e a Vice-Presidência já trazem a decisão inteira na coluna `inteiro_teor`.
 
 ```ipython3
 mono = tjmg.cjsg(
@@ -145,6 +147,7 @@ sentencas[['processo', 'relator', 'data_publicacao', 'tipo_documento', 'motivo_f
 ```ipython3
 raw = tjmg.cjsg_download(
     'dano moral presumido',
+    base='acordaos',
     paginas=1,
     data_julgamento_inicio='2025-01-01',
     data_julgamento_fim='2025-03-31',

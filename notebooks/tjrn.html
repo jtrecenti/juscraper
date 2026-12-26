@@ -500,10 +500,10 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 15)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 16)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRN: 100%|██████████| 2/2 [00:01&lt;00:00,  1.11it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRN: 100%|██████████| 2/2 [00:01&lt;00:00,  1.32it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -528,6 +528,7 @@
       <th>classe</th>
       <th>orgao_julgador</th>
       <th>colegiado</th>
+      <th>instancia</th>
       <th>relator</th>
       <th>tipo_decisao</th>
       <th>data_julgamento</th>
@@ -548,6 +549,7 @@
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
       <td>2026-12-18</td>
@@ -566,6 +568,7 @@
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
       <td>2026-12-18</td>
@@ -584,6 +587,7 @@
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
       <td>2026-12-18</td>
@@ -614,7 +618,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 15)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 16)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -639,6 +643,7 @@
       <th>classe</th>
       <th>orgao_julgador</th>
       <th>colegiado</th>
+      <th>instancia</th>
       <th>relator</th>
       <th>tipo_decisao</th>
       <th>data_julgamento</th>
@@ -659,6 +664,7 @@
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
       <td>2026-12-18</td>
@@ -677,6 +683,7 @@
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
       <td>2026-12-18</td>
@@ -695,6 +702,7 @@
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
       <td>2026-12-18</td>
@@ -788,7 +796,7 @@
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">sistema</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;PJE&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;SAJ&quot;</span></code> (com maiúsculas e minúsculas exatas).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">decisoes</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;Decisão&quot;</span></code> (de um só juiz, em primeiro e segundo grau), <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code> (colegiada, só no segundo grau) ou <code class="docutils literal notranslate"><span class="pre">&quot;Sentença&quot;</span></code> (só no primeiro grau). O portal não devolve nada para um tipo fora da sua instância; por isso, <code class="docutils literal notranslate"><span class="pre">&quot;Sentença&quot;</span></code> com <code class="docutils literal notranslate"><span class="pre">grau=&quot;2&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">jurisdicoes=&quot;TJ&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;TR&quot;</span></code>, e <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code> com <code class="docutils literal notranslate"><span class="pre">grau=&quot;1&quot;</span></code>, levantam <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">jurisdicoes</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;TJ&quot;</span></code> (Tribunal de Justiça) ou <code class="docutils literal notranslate"><span class="pre">&quot;TR&quot;</span></code> (Turmas Recursais). Os dois só cobrem decisões de segundo grau; por isso, combinar qualquer um deles com <code class="docutils literal notranslate"><span class="pre">grau=&quot;1&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">decisoes=&quot;Sentença&quot;</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> (o portal não devolve nada nesse caso).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">jurisdicoes</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;TJ&quot;</span></code> (Tribunal de Justiça) ou <code class="docutils literal notranslate"><span class="pre">&quot;TR&quot;</span></code> (Turmas Recursais). Os dois só cobrem decisões de segundo grau; por isso, combinar qualquer um deles com <code class="docutils literal notranslate"><span class="pre">grau=&quot;1&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">decisoes=&quot;Sentença&quot;</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> (o portal não devolve nada nesse caso). <code class="docutils literal notranslate"><span class="pre">&quot;TJ&quot;</span></code> também deixa de fora as decisões do Tribunal que vieram do SAJ, que o portal não marca: para separar as instâncias sem perdê-las, use a coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> da tabela.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">grau</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;2&quot;</span></code>, como texto.</p></li>
 </ul>
 <p>Por padrão, <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> procura na ementa (o resumo da decisão), e só os acórdãos têm ementa. Com um termo na ementa, <code class="docutils literal notranslate"><span class="pre">decisoes=&quot;Sentença&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">grau=&quot;1&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">decisoes=&quot;Decisão&quot;</span></code> com <code class="docutils literal notranslate"><span class="pre">jurisdicoes=&quot;TJ&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;TR&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">sistema=&quot;PJE&quot;</span></code> levantam <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>, porque o portal não devolve nada para eles: procure o termo com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code> (veja abaixo) ou deixe <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> vazia e filtre por data de julgamento. <code class="docutils literal notranslate"><span class="pre">decisoes=&quot;Decisão&quot;</span></code> sem esses filtros continua aceito, mas só algumas poucas decisões monocráticas antigas do SAJ (de 2008) têm ementa. O portal ignora preposições e as conjunções “e” e “ou” em minúsculas; assim, um termo feito só delas (<code class="docutils literal notranslate"><span class="pre">&quot;a&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;de&quot;</span></code>) conta como busca vazia.</p>
@@ -807,7 +815,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 15)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 16)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -832,6 +840,7 @@
       <th>classe</th>
       <th>orgao_julgador</th>
       <th>colegiado</th>
+      <th>instancia</th>
       <th>relator</th>
       <th>tipo_decisao</th>
       <th>data_julgamento</th>
@@ -852,6 +861,7 @@
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Des. Claudio Santos na Câmara Cível</td>
       <td>Primeira Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>CLAUDIO MANOEL DE AMORIM SANTOS</td>
       <td>Acórdão</td>
       <td>2024-06-28</td>
@@ -870,6 +880,7 @@
       <td>CONFLITO DE COMPETÊNCIA CÍVEL</td>
       <td>Gab. Des. Lourdes de Azevedo no Pleno</td>
       <td>Tribunal Pleno</td>
+      <td>segundo_grau</td>
       <td>MARIA DE LOURDES MEDEIROS DE AZEVEDO</td>
       <td>Acórdão</td>
       <td>2024-06-28</td>
@@ -888,6 +899,7 @@
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Des. Claudio Santos na Câmara Cível</td>
       <td>Primeira Câmara Cível</td>
+      <td>segundo_grau</td>
       <td>CLAUDIO MANOEL DE AMORIM SANTOS</td>
       <td>Acórdão</td>
       <td>2024-06-28</td>
@@ -918,7 +930,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 15)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 16)
 </pre></div>
 </div>
 <div class="output text_html"><div>

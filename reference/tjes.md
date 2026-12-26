@@ -56,7 +56,7 @@ As cópias ficam na tabela, como o portal as entrega; [`cjsg()`](#juscraper.cour
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência de 2º grau do TJES.
+Busca jurisprudência do 2º grau e das turmas recursais no TJES.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
@@ -86,8 +86,9 @@ aviso. Os cores legados não têm `id_bin` e saem como vêm.
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Primeira página sem `total`, ou página
         dentro do total sem `docs`, vazia ou com os de outra.
 * **Retorna:**
-  Uma linha por decisão, salvo as cópias acima. O texto sai em
-  : `ementa` e `acordao` no `pje2g` e em `inteiro_teor` no `pje2g_mono`. `dt_juntada`
+  Uma linha por decisão, salvo as cópias acima. `instancia` diz de quem ela é,
+  : `"segundo_grau"` ou `"turma_recursal"`. O texto sai em `ementa` e `acordao` no
+    `pje2g` e em `inteiro_teor` no `pje2g_mono`. `dt_juntada`
     é a juntada do documento, distinta de `data_julgamento`, e
     `data_hora_juntada`, a juntada com a hora de Brasília; nos
     cores legados, a data vem só em `data_julgamento` (e em
@@ -247,19 +248,25 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjes.schemas.InputCJSGTJES
 
-Base: `_InputFiltrosTJES`
+Base: `_InputFiltrosTJES`, `InstanciasMixin`
 
-Filtros de `TJESScraper.cjsg()`.
+Filtros de `TJESScraper.cjsg()`; `segundo_grau` e `turmas_recursais` são dos cores do PJe.
 
 #### *field* core *: CoreCJSG* *= 'pje2g'*
 
-`pje2g` traz os acórdãos e `pje2g_mono`, as decisões monocráticas; `legado` e `turma_recursal_legado`, as bases antigas do Tribunal e da Turma Recursal. Filtros de cada core: `relator`, `orgao_julgador`, `classe`, `assunto` e `jurisdicao` no `pje2g` e no `pje2g_mono`; `relator` e `orgao_julgador` no `legado`; `relator`, `orgao_julgador` e `classe` no `turma_recursal_legado`.
+`pje2g` traz os acórdãos e `pje2g_mono`, as decisões monocráticas; `legado` e `turma_recursal_legado`, as bases antigas do Tribunal e da Turma Recursal. Filtros de cada core: `relator`, `orgao_julgador`, `classe` e `assunto` no `pje2g` e no `pje2g_mono`; `relator` e `orgao_julgador` no `legado`; `relator`, `orgao_julgador` e `classe` no `turma_recursal_legado`.
 
-#### *field* jurisdicao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+#### *field* jurisdicao *: Jurisdicao | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Deprecado, sai na 0.9.0: `Tribunal de Justiça` é `turmas_recursais=False`, e `Turma Recursal`, `segundo_grau=False`.
 
 #### *field* ordenacao *: OrdenacaoCJSG | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Sem valor, por relevância. Por core, em `asc` ou `desc`: `dt_juntada` e `nr_processo` no `pje2g` e no `pje2g_mono`; `data_julgamento`, `data_publicacao` e `numero_processo_legado` no `legado`; `data_julgamento` e `num_processo` no `turma_recursal_legado`.
+
+#### *property* jurisdicao_da_instancia *: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['Tribunal de Justiça', 'Turma Recursal'] | [None](https://docs.python.org/3/builtins/constants.html#None)*
+
+O valor que a busca manda ao Solr; `None` busca nas duas.
 
 #### model_post_init(context, `/`)
 

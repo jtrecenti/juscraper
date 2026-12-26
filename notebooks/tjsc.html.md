@@ -21,11 +21,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 9)
+(20, 12)
 ```
 
 ```myst-ansi
-Baixando páginas TJSC: 100%|██████████| 2/2 [00:01<00:00,  1.27it/s]
+Baixando páginas TJSC: 100%|██████████| 2/2 [00:01<00:00,  1.60it/s]
 ```
 
 ## Colunas disponíveis
@@ -39,11 +39,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 9)
-```
-
-```myst-ansi
-Baixando páginas TJSC: 100%|██████████| 1/1 [00:00<00:00, 4905.62it/s]
+(10, 12)
 ```
 
 ## Ver uma ementa
@@ -54,7 +50,9 @@ if 'ementa' in df.columns and len(df) > 0:
 ```
 
 ```myst-ansi
-DIREITO PROCESSUAL CIVIL E DIREITO CIVIL. AGRAVO INTERNO EM APELAÇÃO CÍVEL. AÇÃO DE INEXISTÊNCIA DE RELAÇÃO JURÍDICA C/C INEXISTÊNCIA DE DÉBITO C/C TUTELA DE URGÊNCIA E INDENIZAÇÃO POR DANOS MORAIS. EMPRÉSTIMO PESSOAL DIGITAL. CONTRATO DECLARADO INEXISTENTE POR AUSÊNCIA DE REQUISITOS FORMAIS. DECISÃ
+DIREITO CIVIL E DO CONSUMIDOR. APELAÇÃO. AÇÃO DECLARATÓRIA E CONDENATÓRIA. ALEGADA FALHA NA PRESTAÇÃO DE SERVIÇO EDUCACIONAL. AUSÊNCIA DE COMPROVAÇÃO DE BLOQUEIO INDEVIDO E DE PREJUÍZO EXTRAPATRIMONIAL. HONORÁRIOS RECURSAIS FIXADOS. RECURSO CONHECIDO E NÃO PROVIDO.
+I. CASO EM EXAME
+1. Apelação inter
 ```
 
 ## Filtros
@@ -73,11 +71,11 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(10, 9)
+(10, 12)
 ```
 
 ```myst-ansi
-Baixando páginas TJSC: 100%|██████████| 1/1 [00:00<00:00, 4076.10it/s]
+ConnectionError em POST https://eprocwebcon.tjsc.jus.br/consulta1g/externo_controlador.php?acao=jurisprudencia@jurisprudencia/listar_resultados (tentativa 1/3). Aguardando 2.00s.
 ```
 
 ### Filtro por data de julgamento
@@ -98,10 +96,6 @@ df_datas[['processo', 'orgao_julgador', 'data_julgamento']].head(3)
 ```
 
 ```myst-ansi
-(10, 9)
+(10, 12)
 2025-03-13 2025-03-13
-```
-
-```myst-ansi
-Baixando páginas TJSC: 100%|██████████| 1/1 [00:00<00:00, 1139.14it/s]
 ```

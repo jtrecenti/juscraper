@@ -589,7 +589,8 @@ fim. O dia que sozinho passa do teto vem até o teto.</p>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por documento, com as datas em <code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>, vazias</dt><dd><p>quando a API grava 01/01/0001 no lugar da que falta. <code class="docutils literal notranslate"><span class="pre">id</span></code> vem
+<dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">instancia</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>) e as datas em <code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>, vazias
+quando a API grava 01/01/0001 no lugar da que falta. <code class="docutils literal notranslate"><span class="pre">id</span></code> vem
 <code class="docutils literal notranslate"><span class="pre">0</span></code> nas decisões monocráticas antigas (<code class="docutils literal notranslate"><span class="pre">origem=&quot;Proteus&quot;</span></code>); para
 deduplicar, use <code class="docutils literal notranslate"><span class="pre">uuid</span></code>. <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro, sem
 HTML e com um parágrafo por linha: nos acórdãos, com o relatório e o
@@ -739,7 +740,7 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0e499dcc20&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd49a0b8cc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -760,7 +761,7 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 10000</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f0e499dccc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fd49a0b8d60&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

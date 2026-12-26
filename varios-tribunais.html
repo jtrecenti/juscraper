@@ -626,7 +626,7 @@
 <td><p>No acórdão e na ementa, até 120 caracteres</p></td>
 </tr>
 <tr class="row-even"><td><p>TJBA</p></td>
-<td><p>Acórdãos do 2º grau e das turmas recursais, inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code>; sem ele, com <code class="docutils literal notranslate"><span class="pre">tipo_decisoes_monocraticas=False</span></code></p></td>
+<td><p>Acórdãos do 2º grau e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>), inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code>; sem ele, com <code class="docutils literal notranslate"><span class="pre">tipo_decisoes_monocraticas=False</span></code></p></td>
 <td><p>250</p></td>
 <td><p>Sem regra documentada</p></td>
 </tr>
@@ -636,17 +636,17 @@
 <td><p>Na ementa, com sinônimos</p></td>
 </tr>
 <tr class="row-even"><td><p>TJES</p></td>
-<td><p>Só acórdãos do PJe de 2º grau (<code class="docutils literal notranslate"><span class="pre">core</span></code>)</p></td>
+<td><p>Só acórdãos do PJe, do 2º grau e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">core</span></code>, <code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>)</p></td>
 <td><p>250</p></td>
 <td><p>Busca do Solr; <code class="docutils literal notranslate"><span class="pre">busca_exata</span></code> põe aspas</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJGO</p></td>
-<td><p>Todas as instâncias do seletor, com as turmas recursais</p></td>
+<td><p>Todas as instâncias do seletor, com as turmas recursais (<code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>)</p></td>
 <td><p>50</p></td>
 <td><p>Aspas buscam a frase exata</p></td>
 </tr>
 <tr class="row-even"><td><p>TJMG</p></td>
-<td><p>Só acórdãos de 2º grau; as monocráticas, a Vice-Presidência e as turmas recursais, com <code class="docutils literal notranslate"><span class="pre">base</span></code> no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJMG</p></td>
+<td><p>Só acórdãos de 2º grau, com um aviso de que as turmas recursais ficam de fora; elas, as monocráticas e a Vice-Presidência, com <code class="docutils literal notranslate"><span class="pre">base</span></code> no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJMG</p></td>
 <td><p>50</p></td>
 <td><p>Na ementa</p></td>
 </tr>
@@ -706,7 +706,7 @@
 <td><p>Na ementa; aspas sem fechar dão erro do portal</p></td>
 </tr>
 <tr class="row-even"><td><p>TJSC</p></td>
-<td><p>Todos os tipos, inclusive das turmas recursais; na ementa, na prática, acórdãos</p></td>
+<td><p>Todos os tipos, inclusive das turmas recursais (<code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>); na ementa, na prática, acórdãos</p></td>
 <td><p>10</p></td>
 <td><p>Na ementa</p></td>
 </tr>
@@ -716,7 +716,7 @@
 <td><p>Sem regra documentada</p></td>
 </tr>
 <tr class="row-even"><td><p>TRF3</p></td>
-<td><p>Só acórdãos do TRF3, sem as turmas recursais</p></td>
+<td><p>Só acórdãos, do TRF3 e das turmas recursais (<code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>), uma busca para cada</p></td>
 <td><p>50</p></td>
 <td><p>Operadores do portal; “e” entre as palavras</p></td>
 </tr>

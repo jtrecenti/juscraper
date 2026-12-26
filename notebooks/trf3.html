@@ -815,36 +815,14 @@ polo_passivo
 </section>
 <section id="busca-de-jurisprudencia-cjsg">
 <h2>Busca de jurisprudência (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>)<a class="headerlink" href="#busca-de-jurisprudencia-cjsg" title="Link para este cabeçalho">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> busca no portal de jurisprudência do TRF3, em <a class="reference external" href="https://web.trf3.jus.br/jurisprudencia/">web.trf3.jus.br/jurisprudencia</a>, um sistema separado do PJe. O argumento <code class="docutils literal notranslate"><span class="pre">base</span></code> escolhe um dos quatro conjuntos de resultados que o portal mantém separados:</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">base</span></code></p></th>
-<th class="head"><p>Conteúdo</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;acordaos&quot;</span></code> (padrão)</p></td>
-<td><p>acórdãos do TRF3</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;turmas_recursais&quot;</span></code></p></td>
-<td><p>acórdãos das turmas recursais dos juizados especiais federais (JEF)</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;monocraticas&quot;</span></code></p></td>
-<td><p>decisões monocráticas (de um só juiz) do TRF3</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;monocraticas_turmas_recursais&quot;</span></code></p></td>
-<td><p>decisões monocráticas das turmas recursais</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>Cada chamada abre uma sessão própria no portal e lê a lista de resultados, que já traz a ementa e o texto completo (<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>) de quase todos os documentos recentes. Em quase todos os acórdãos julgados até 2016, e em parte dos de 2017 a 2023, o portal só manda o parágrafo do resultado: ele sai em <code class="docutils literal notranslate"><span class="pre">decisao</span></code>, <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> fica vazio, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> baixa o documento completo. O custo é de três pedidos fixos (abrir a aba, o POST da busca e o GET do redirecionamento, que é a página 1), mais um por página adicional, com <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> entre as páginas.</p>
+<p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> busca no portal de jurisprudência do TRF3, em <a class="reference external" href="https://web.trf3.jus.br/jurisprudencia/">web.trf3.jus.br/jurisprudencia</a>, um sistema separado do PJe. Ele traz as decisões do TRF3 e as das turmas recursais dos juizados especiais federais (JEF), e a coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem é cada uma: <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>. Para buscar só numa das duas, passe <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code> ou <code class="docutils literal notranslate"><span class="pre">segundo_grau=False</span></code>. O argumento <code class="docutils literal notranslate"><span class="pre">base</span></code> escolhe entre os acórdãos (<code class="docutils literal notranslate"><span class="pre">&quot;acordaos&quot;</span></code>, o padrão) e as decisões de um só juiz (<code class="docutils literal notranslate"><span class="pre">&quot;monocraticas&quot;</span></code>).</p>
+<p>O portal guarda cada instância numa aba, e buscar nas duas custa duas buscas: primeiro a do TRF3, depois a das turmas. <code class="docutils literal notranslate"><span class="pre">paginas</span></code> vale para cada uma. Cada busca abre uma sessão própria no portal e lê a lista de resultados, que já traz a ementa e o texto completo (<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>) de quase todos os documentos recentes. Em quase todos os acórdãos julgados até 2016, e em parte dos de 2017 a 2023, o portal só manda o parágrafo do resultado: ele sai em <code class="docutils literal notranslate"><span class="pre">decisao</span></code>, <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> fica vazio, e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> baixa o documento completo. O custo de cada busca é de três pedidos fixos (abrir a aba, o POST da busca e o GET do redirecionamento, que é a página 1), mais um por página adicional, com <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> entre as páginas.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df_cjsg</span> <span class="o">=</span> <span class="n">trf3</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
     <span class="s2">"medicamento"</span><span class="p">,</span>
     <span class="n">paginas</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span>
+    <span class="n">turmas_recursais</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2026-01-01"</span><span class="p">,</span>
     <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"2026-06-30"</span><span class="p">,</span>
 <span class="p">)</span>
@@ -854,10 +832,10 @@ polo_passivo
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 13)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 14)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TRF3: 100%|██████████| 2/2 [00:01&lt;00:00,  1.46it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TRF3: 100%|██████████| 2/2 [00:02&lt;00:00,  1.37s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -936,13 +914,13 @@ polo_passivo
 </table>
 </div></div></div>
 </div>
-<section id="as-outras-bases">
-<h3>As outras bases<a class="headerlink" href="#as-outras-bases" title="Link para este cabeçalho">¶</a></h3>
-<p>Nas bases monocráticas, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> traz o texto da decisão (não há ementa) e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> fica vazio; <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> é a data da decisão.</p>
-<p>Em parte dos acórdãos mais antigos das turmas recursais (<code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code>), <code class="docutils literal notranslate"><span class="pre">ementa</span></code> vem nula, porque o portal envia um bloco de ementa vazio; <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> ainda traz o texto completo. Na medição, todas as ementas de 2013 e 2014 estavam vazias, e algumas de 2011.</p>
+<section id="turmas-recursais-e-decisoes-monocraticas">
+<h3>Turmas recursais e decisões monocráticas<a class="headerlink" href="#turmas-recursais-e-decisoes-monocraticas" title="Link para este cabeçalho">¶</a></h3>
+<p>Nas monocráticas, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> traz o texto da decisão (não há ementa) e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> fica vazio; <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> é a data da decisão.</p>
+<p>Em parte dos acórdãos mais antigos das turmas recursais, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> vem nula, porque o portal envia um bloco de ementa vazio; <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> ainda traz o texto completo. Na medição, todas as ementas de 2013 e 2014 estavam vazias, e algumas de 2011.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">for</span> <span class="n">base</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"turmas_recursais"</span><span class="p">,</span> <span class="s2">"monocraticas"</span><span class="p">,</span> <span class="s2">"monocraticas_turmas_recursais"</span><span class="p">]:</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">for</span> <span class="n">base</span> <span class="ow">in</span> <span class="p">[</span><span class="s2">"acordaos"</span><span class="p">,</span> <span class="s2">"monocraticas"</span><span class="p">]:</span>
     <span class="n">df_base</span> <span class="o">=</span> <span class="n">trf3</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
         <span class="s2">"medicamento"</span><span class="p">,</span>
         <span class="n">base</span><span class="o">=</span><span class="n">base</span><span class="p">,</span>
@@ -950,14 +928,13 @@ polo_passivo
         <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2026-01-01"</span><span class="p">,</span>
         <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"2026-06-30"</span><span class="p">,</span>
     <span class="p">)</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">df_base</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">df_base</span><span class="p">[</span><span class="s2">"relator"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">df_base</span><span class="p">[</span><span class="s2">"instancia"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>turmas_recursais (50, 13) Juíza Federal MAIRA FELIPE LOURENCO
-monocraticas (50, 13) Desembargadora Federal GISELLE DE AMARO E FRANCA
-monocraticas_turmas_recursais (50, 13) Juíza Federal LIN PEI JENG
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>acordaos {'segundo_grau': 50, 'turma_recursal': 50}
+monocraticas {'segundo_grau': 50, 'turma_recursal': 50}
 </pre></div>
 </div>
 </div>
@@ -974,6 +951,7 @@ monocraticas_turmas_recursais (50, 13) Juíza Federal LIN PEI JENG
     <span class="s2">"medicamento"</span><span class="p">,</span>
     <span class="n">relator</span><span class="o">=</span><span class="s2">"NERY JUNIOR"</span><span class="p">,</span>
     <span class="n">classe</span><span class="o">=</span><span class="s2">"AI - AGRAVO DE INSTRUMENTO"</span><span class="p">,</span>
+    <span class="n">turmas_recursais</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
     <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"2026-01-01"</span><span class="p">,</span>
     <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"2026-06-30"</span><span class="p">,</span>
     <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -1091,7 +1069,7 @@ monocraticas_turmas_recursais (50, 13) Juíza Federal LIN PEI JENG
 <li><a class="reference internal" href="#download-das-pecas">Download das peças</a></li>
 <li><a class="reference internal" href="#download-separado-da-leitura">Download separado da leitura</a></li>
 <li><a class="reference internal" href="#busca-de-jurisprudencia-cjsg">Busca de jurisprudência (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>)</a><ul>
-<li><a class="reference internal" href="#as-outras-bases">As outras bases</a></li>
+<li><a class="reference internal" href="#turmas-recursais-e-decisoes-monocraticas">Turmas recursais e decisões monocráticas</a></li>
 <li><a class="reference internal" href="#filtros">Filtros</a></li>
 </ul>
 </li>
