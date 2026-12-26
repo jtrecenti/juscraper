@@ -5,6 +5,8 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from ...common.cnj import clean_cnj
+from ...common.opcoes import Opcoes
+from ...utils.catalogo import opcoes_do_portal
 
 if TYPE_CHECKING:
     from .schemas import InputListarComunicacoesComunicaCNJ
@@ -12,6 +14,11 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 BASE_URL = "https://comunicaapi.pje.jus.br/api/v1/comunicacao"
+
+#: As instituições que mandam comunicações, por estado: a lista da caixa "Tribunal" do site. Medido em 26/12/2026:
+#: tem 93 siglas, e as 57 que apareceram em 1.000 comunicações estão nela. A API responde zero, sem erro, à sigla em
+#: outra caixa ("tjsp") e HTTP 500 ("O sistema está muito ocupado") à que não está na lista, como "STF" e "TRE-PB".
+TRIBUNAIS_URL = f"{BASE_URL}/tribunal"
 
 DEFAULT_HEADERS: dict[str, str] = {
     "Accept": "application/json, text/plain, */*",
@@ -24,6 +31,13 @@ DEFAULT_HEADERS: dict[str, str] = {
         "Gecko/20100101 Firefox/139.0"
     ),
 }
+
+
+def ler_siglas(estados: list[dict[str, Any]]) -> dict[str, Opcoes[str]]:
+    """As siglas da resposta de :data:`TRIBUNAIS_URL`, sem repetir as das instituições que servem a vários estados."""
+    siglas = [str(inst.get("sigla") or "") for estado in estados for inst in estado.get("instituicoes") or []]
+    opcoes = opcoes_do_portal(siglas, rotulo="ComunicaCNJ", filtro="sigla_tribunal", onde="na lista do site")
+    return {"sigla_tribunal": opcoes}
 
 
 def build_listar_comunicacoes_params(inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> dict[str, Any]:

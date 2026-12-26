@@ -12,7 +12,11 @@ import requests
 from juscraper.common.sob_demanda import np, pd
 
 from ...common.datas import converter_intervalo_usuario, ler_data_iso
+from ...common.opcoes import CatalogosLidos, Opcoes
+from ...core.corpo_json import exigir_json
 from ...core.http import HTTPScraper, RequestPolicy
+from ...core.intervalo import IntervaloEntrePedidos
+from ...utils.catalogo import ler_lista
 from ...utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     Contagem,
@@ -26,7 +30,7 @@ from ...utils.pagination import (
 )
 from ...utils.pagination.laco import OpcoesDoLaco
 from ...utils.params import normalize_paginas, validar_entrada
-from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
+from .download import BASE_URL, DEFAULT_HEADERS, TRIBUNAIS_URL, build_listar_comunicacoes_params, ler_siglas
 from .parse import RESPOSTA, ler_resposta, tabela_de_comunicacoes
 from .schemas import InputListarComunicacoesComunicaCNJ
 
@@ -77,6 +81,7 @@ class ComunicaCNJScraper(HTTPScraper):
                 ``{"listagem": {"timeout": 90, "max_retries": 5}}``.
         """
         super().__init__("ComunicaCNJ", sleep_time=sleep_time, politica=politica)
+        self._catalogos = CatalogosLidos()
         logger.info("ComunicaCNJScraper initialized.")
 
     def _configure_session(self, session: requests.Session) -> None:
@@ -104,6 +109,9 @@ class ComunicaCNJScraper(HTTPScraper):
         Com ``retomada``, cada página vai para a pasta, e repetir a chamada com
         os mesmos parâmetros e a mesma pasta baixa só as que faltam.
 
+        ``sigla_tribunal`` é conferida na lista de siglas do site, sem diferença de
+        caixa, num pedido a mais na primeira busca que a usa.
+
         Args:
             pesquisa: Termo livre buscado no texto da comunicação; dispensável
                 com ``numero_processo``.
@@ -122,7 +130,8 @@ class ComunicaCNJScraper(HTTPScraper):
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido, ou busca sem ``pesquisa`` e sem
                 ``numero_processo``.
-            ValueError: Data ilegível ou início depois do fim.
+            ValueError: Data ilegível, início depois do fim ou ``sigla_tribunal``
+                que não está na lista do site.
             PaginaInesperadaError: Resposta sem a lista ``items`` ou sem a
                 contagem, ou página dentro do total vazia ou repetida. Herda de
                 ``ValueError``.
@@ -166,9 +175,22 @@ class ComunicaCNJScraper(HTTPScraper):
 
     def _buscar(self, inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> object:
         """A página 1-based da busca de ``inp``, conferida antes da leitura."""
+        intervalo = IntervaloEntrePedidos()  # a pausa entre páginas é do laço; esta só separa a lista de siglas
+        if inp.sigla_tribunal is not None:
+            inp = inp.model_copy(update={"sigla_tribunal": self._siglas(intervalo).valor(inp.sigla_tribunal)})
         params = build_listar_comunicacoes_params(inp, pagina)
-        resp = self._request_with_retry("GET", BASE_URL, params=params, perfil="listagem")
+        with intervalo.pedido(self.sleep_time):
+            resp = self._request_with_retry("GET", BASE_URL, params=params, perfil="listagem")
         return exigir_pagina(ler_resposta(resp), _LISTA, pagina=pagina, url=resp.url)
+
+    def _siglas(self, intervalo: IntervaloEntrePedidos) -> Opcoes[str]:
+        """As siglas do site, pedidas só na primeira página da primeira busca com ``sigla_tribunal``."""
+        def ler() -> dict[str, Opcoes[str]]:
+            resp = self._request_with_retry("GET", TRIBUNAIS_URL, perfil="listagem")
+            intervalo.marcar_pedido()
+            return ler_siglas(exigir_json(resp, list))
+
+        return ler_lista(self._catalogos, "tribunais", "sigla_tribunal", ler)
 
     def _busca_com_teto(self, inp: InputListarComunicacoesComunicaCNJ) -> BuscaComTeto[object]:
         """A busca de ``inp`` com o teto e a divisão por data de disponibilização (``auto_chunk``)."""

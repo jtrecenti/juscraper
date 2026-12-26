@@ -1,8 +1,9 @@
 """Os filtros pelo nome conferidos nas listas de opções que o portal publica, antes da busca."""
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import chain
 
 from juscraper.common.avisos import avisar
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
@@ -57,13 +58,24 @@ def ler_lista(
     return opcoes
 
 
+def _conferir_filtro(digitados: list[str], opcoes: Opcoes[str], *, varios: bool) -> tuple[list[str], list[str]]:
+    """O que os nomes de um filtro mandam ao portal e, na lista incompleta, os que não estão nela."""
+    da_lista = {nome: opcoes.grafias(nome) if varios else [] for nome in digitados}
+    fora = [nome for nome, grafias in da_lista.items() if not grafias]
+    if opcoes.completa:
+        # Com ``varios``, levanta com todos os que faltam numa mensagem só.
+        restantes = opcoes.valores(fora) if varios else [opcoes.valor(nome) for nome in fora]
+        return list(dict.fromkeys(chain(*da_lista.values(), restantes))), []
+    return list(dict.fromkeys(chain(*((nome, *grafias) for nome, grafias in da_lista.items())))), fora
+
+
 def conferir_nomes(
-    valores: Mapping[str, str | None], opcoes_de: Callable[[str], Opcoes[str]], *, varios: bool
+    valores: Mapping[str, str | Sequence[str] | None], opcoes_de: Callable[[str], Opcoes[str]], *, varios: bool
 ) -> NomesConferidos:
     """Leva cada filtro de ``valores`` ao nome da lista de ``opcoes_de(filtro)``, que só é lida se ele veio.
 
     Args:
-        valores: O nome digitado em cada filtro; ``None`` ou em branco fica de fora.
+        valores: O nome digitado em cada filtro, ou os nomes, com ``varios``; ``None`` ou em branco fica de fora.
         opcoes_de: A lista de opções do filtro.
         varios: O portal aceita vários nomes por filtro: as opções que só diferem por acento, caixa ou espaço vão
             juntas, salvo quando o nome é exatamente o de uma.
@@ -73,16 +85,10 @@ def conferir_nomes(
             de uma opção e não é exatamente o nome de uma.
     """
     nomes: dict[str, list[str]] = {}
-    avisos = []
+    avisos: list[str] = []
     for filtro, valor in valores.items():
-        if not valor or not valor.strip():
-            continue
-        opcoes = opcoes_de(filtro)
-        da_lista = opcoes.grafias(valor) if varios else []
-        if opcoes.completa:
-            nomes[filtro] = da_lista or [opcoes.valor(valor)]
-            continue
-        nomes[filtro] = list(dict.fromkeys((valor, *da_lista)))
-        if not da_lista:
-            avisos.append(opcoes.aviso_de_busca_vazia(valor))
+        digitados = [nome for nome in ([valor] if isinstance(valor, str) else valor or ()) if nome.strip()]
+        if digitados:
+            nomes[filtro], fora = _conferir_filtro(digitados, opcoes := opcoes_de(filtro), varios=varios)
+            avisos += map(opcoes.aviso_de_busca_vazia, fora)
     return NomesConferidos(nomes, tuple(avisos))

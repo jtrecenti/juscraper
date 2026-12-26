@@ -7,6 +7,8 @@ from __future__ import annotations
 import responses
 from responses.matchers import query_param_matcher
 
+from juscraper.aggregators.comunica_cnj.download import TRIBUNAIS_URL as URL_DO_COMUNICA
+from juscraper.aggregators.falcao.download import FILTROS_URL as URL_DO_FALCAO
 from juscraper.courts.stm.download import BASE_URL as URL_DO_STM
 from juscraper.courts.stm.download import build_cjsg_params, params_do_catalogo
 from juscraper.courts.stm.listar_processos_download import build_processos_params
@@ -58,7 +60,25 @@ def _stm() -> None:
         )
 
 
-_REGISTRAR = {"tjrn": _tjrn, "tjes": _tjes, "tjro": _tjro, "tjpi": _tjpi, "stm": _stm}
+def _falcao() -> None:
+    for colecao in ("acordaos", "recursorevista"):
+        responses.add(
+            responses.GET, URL_DO_FALCAO, body=load_sample("falcao", f"pesquisa/opcoes_{colecao}.json"),
+            content_type=_JSON, match=[query_param_matcher({"colecao": colecao}, strict_match=False)],
+        )
+
+
+def _comunica_cnj() -> None:
+    responses.add(
+        responses.GET, URL_DO_COMUNICA, body=load_sample("comunica_cnj", "listar_comunicacoes/opcoes.json"),
+        content_type=_JSON,
+    )
+
+
+_REGISTRAR = {
+    "falcao": _falcao, "comunica_cnj": _comunica_cnj,
+    "tjrn": _tjrn, "tjes": _tjes, "tjro": _tjro, "tjpi": _tjpi, "stm": _stm,
+}
 
 
 def registrar_listas(tribunal: str) -> None:
@@ -72,7 +92,8 @@ def e_lista(url: str | None) -> bool:
     return (
         url in URLS_DO_TJRN.values()
         or "/facets?" in url
-        or url == URL_DO_TJRO
+        or url in (URL_DO_TJRO, URL_DO_COMUNICA)
+        or url.startswith(URL_DO_FALCAO)
         or f"q={TERMO_DO_CATALOGO}" in url
         or (url.startswith(URL_DO_STM) and url.endswith("rows=1"))
     )

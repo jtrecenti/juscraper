@@ -87,3 +87,14 @@ def test_so_o_limite_inferior_e_aceito(scraper: ComunicaCNJScraper):
 
     assert len(df) > 0
     assert (df["data_disponibilizacao"].astype(str) >= DIA).all()
+
+
+def test_sigla_em_minusculas_traz_o_tribunal(scraper: ComunicaCNJScraper):
+    """A API responde zero a ``trf3``; a lista de siglas do site a leva a ``TRF3``."""
+    df = scraper.listar_comunicacoes(
+        "resolucao", paginas=1, sigla_tribunal="trf3", itens_por_pagina=5,
+        data_disponibilizacao_inicio="2026-11-03", data_disponibilizacao_fim="2026-11-03",
+    )
+
+    assert len(df) == 5
+    assert set(df["siglaTribunal"]) == {"TRF3"}

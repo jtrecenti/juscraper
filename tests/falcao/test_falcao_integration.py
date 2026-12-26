@@ -253,3 +253,16 @@ class TestFalcaoIntegration:
 
     def test_paginacao_tamanho_10(self, acordaos_dano_moral):
         assert len(acordaos_dano_moral) == 10
+
+
+def test_nome_em_outra_caixa_e_sem_acento_traz_o_mesmo_total(scraper, tmp_path):
+    """O backend dá zero ao relator sem acento e à classe em minúsculas: a lista do site os leva à grafia dela."""
+    dia = {"data_juntada_inicio": "2024-03-04", "data_juntada_fim": "2024-03-04"}
+    exato, digitado = (
+        _total(scraper.listar_decisoes_download("dano moral", paginas=1, diretorio=tmp_path, **dia, **filtros))
+        for filtros in (
+            {"relator": "Emerson José Alves Lage", "classe": "ROT"},
+            {"relator": "emerson jose alves lage", "classe": "rot"},
+        )
+    )
+    assert 0 < exato == digitado

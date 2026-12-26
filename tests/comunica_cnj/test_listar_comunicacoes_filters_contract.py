@@ -29,6 +29,7 @@ import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
 from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
+from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.fixtures.capture.comunica_cnj import build_params as _params
 
 
@@ -222,11 +223,12 @@ def test_numero_processo_e_pesquisa_juntos(mocker):
 def test_sigla_tribunal_vai_como_siglaTribunal(mocker):
     """Conferido ao vivo em 22/12/2026: ``siglaTribunal=TRT2`` só traz itens do TRT2."""
     mocker.patch("time.sleep")
+    registrar_listas("comunica_cnj")
     _mock_pagina_unica({"itensPorPagina": 1000, "pagina": 1, "texto": "liminar", "siglaTribunal": "TRT2"})
 
     jus.scraper("comunica_cnj").listar_comunicacoes("liminar", sigla_tribunal=" TRT2 ")
 
-    assert len(responses.calls) >= 1
+    assert len(buscas_feitas()) >= 1
 
 
 def test_sigla_tribunal_nao_dispensa_pesquisa_nem_numero():
