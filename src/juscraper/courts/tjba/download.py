@@ -128,7 +128,7 @@ def _post_graphql(request_fn: RequestFn, payload: dict) -> dict:
     return data
 
 
-def _ler_lista(request_fn: RequestFn, consulta: str, campo: str, filtro: str, nome: str) -> list[dict]:
+def _ler_lista(request_fn: RequestFn, filtro: str, consulta: str, campo: str, nome: str) -> list[dict]:
     """Os itens de uma lista de opções do portal que trazem o texto ``campo``, o nome de cada uma.
 
     Raises:
@@ -151,7 +151,7 @@ def _ler_lista(request_fn: RequestFn, consulta: str, campo: str, filtro: str, no
 
 def _ler_relatores(request_fn: RequestFn) -> Opcoes[str]:
     """A lista de relatores do portal, com o nome como a lista o escreve em cada opção (ver :func:`_ler_lista`)."""
-    lista = _ler_lista(request_fn, RELATORES_QUERY, "nome", "relatores", "findAllRelatores")
+    lista = _ler_lista(request_fn, "relatores", RELATORES_QUERY, "nome", "findAllRelatores")
     return Opcoes(
         [Opcao(nome, nome) for nome in dict.fromkeys(relator["nome"] for relator in lista)],
         rotulo="TJBA cjsg",
@@ -163,7 +163,7 @@ def _ler_relatores(request_fn: RequestFn) -> Opcoes[str]:
 
 def _ler_ids(request_fn: RequestFn, filtro: str, consulta: str, campo: str, nome: str) -> Opcoes[int]:
     """A lista de ``filtro`` do portal, com o id de cada opção, que também vale como entrada."""
-    lista = _ler_lista(request_fn, consulta, campo, filtro, nome)
+    lista = _ler_lista(request_fn, filtro, consulta, campo, nome)
     return Opcoes(
         [Opcao(item[campo], int(item["id"]), apelidos=(str(item["id"]),)) for item in lista],
         rotulo="TJBA cjsg",

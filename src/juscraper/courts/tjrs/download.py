@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from juscraper.common.avisos import avisar
 from juscraper.common.datas import ler_data_usuario
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
+from juscraper.common.texto import e_codigo
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
@@ -14,7 +15,7 @@ from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_
 from ...utils.pagination.laco import OpcoesDoLaco
 from .exceptions import SemInteiroTeorDoEprocWarning
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
-from .schemas import InputCJSGTJRS, e_codigo
+from .schemas import InputCJSGTJRS
 
 # ``TJRSBuscaError`` mora em ``parse``; este módulo é o caminho documentado dele.
 __all__ = [
@@ -112,8 +113,8 @@ LISTAS: dict[str, tuple[tuple[str, str], ...]] = {
 }
 
 
-def _ler_lista(request_fn: RequestFn, filtro: str) -> Opcoes[str]:
-    """As opções de ``filtro`` no formulário: o valor é o código ou, no tipo de processo, o próprio nome.
+def _ler_lista(request_fn: RequestFn, filtro: str, campo: str = "id") -> Opcoes[str]:
+    """As opções de ``filtro`` no formulário; ``campo`` é o que vai à busca, o código ou o próprio nome (``label``).
 
     Raises:
         PaginaInesperadaError: Uma resposta que não traz opção nenhuma.
@@ -130,14 +131,14 @@ def _ler_lista(request_fn: RequestFn, filtro: str) -> Opcoes[str]:
                 tribunal="TJRS",
                 etapa=f"lista de {filtro}",
             )
-        opcoes += [Opcao(item["label"], item["label" if filtro == "tipo_processo" else "id"]) for item in itens]
+        opcoes += [Opcao(item["label"], item[campo]) for item in itens]
     return Opcoes(
         opcoes,
         rotulo="TJRS cjsg",
         filtro=filtro,
         onde="na lista do formulário",
         dica="A lista do portal não traz todos os nomes: o código, das colunas cod_* do cjsg, também vale.",
-        com_valor=filtro != "tipo_processo",
+        com_valor=campo == "id",
     )
 
 
@@ -156,20 +157,19 @@ def conferir_opcoes(inp: InputCJSGTJRS, request_fn: RequestFn, catalogos: Catalo
         PaginaInesperadaError: Uma lista que veio sem opções.
     """
     da_lista: dict[str, str] = {}
-    for filtro in LISTAS:
+    for filtro in ("classe", "orgao_julgador", "relator"):
         valor = getattr(inp, filtro)
-        if not valor or (filtro != "tipo_processo" and e_codigo(valor)):
-            continue
-        opcoes = catalogos.ler(filtro, functools.partial(_ler_lista, request_fn, filtro))
-        if filtro != "tipo_processo":
-            da_lista[filtro] = opcoes.valor(valor)
-        elif (tipo := opcoes.procurar(valor)) is not None:
-            da_lista[filtro] = tipo
+        if valor and not e_codigo(valor):
+            da_lista[filtro] = catalogos.ler(filtro, functools.partial(_ler_lista, request_fn, filtro)).valor(valor)
+    if inp.tipo_processo:
+        tipos = catalogos.ler("tipo_processo", lambda: _ler_lista(request_fn, "tipo_processo", "label"))
+        if (tipo := tipos.procurar(inp.tipo_processo)) is not None:
+            da_lista["tipo_processo"] = tipo
         else:
             avisar(
-                f"TJRS: tipo_processo {valor!r} não está na lista do formulário. A busca segue com ele, porque a lista "
-                "não traz todos, mas o portal devolve zero decisões, sem erro, para o tipo que não existe ou que não "
-                "está escrito como na coluna tipo_processo."
+                f"TJRS: tipo_processo {inp.tipo_processo!r} não está na lista do formulário. A busca segue com ele, "
+                "porque a lista não traz todos, mas o portal devolve zero decisões, sem erro, para o tipo que "
+                "não existe ou que não está escrito como na coluna tipo_processo."
             )
     return inp.model_copy(update=da_lista)
 

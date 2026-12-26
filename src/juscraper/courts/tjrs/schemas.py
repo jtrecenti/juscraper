@@ -1,12 +1,13 @@
 """Schemas do ``cjsg`` do TJRS."""
 from __future__ import annotations
 
+from numbers import Integral
 from typing import ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO
-from ...common.texto import chave_de_comparacao
+from ...common.texto import chave_de_comparacao, e_codigo
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
@@ -19,11 +20,6 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import Instancia
-
-
-def e_codigo(valor: str) -> bool:
-    """Se ``valor`` é um código do portal, só de dígitos, e não um nome."""
-    return valor.isascii() and valor.isdigit()
 
 
 class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
@@ -80,8 +76,8 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     @classmethod
     def _codigo_ou_nome(cls, valor: object, info: ValidationInfo) -> object:
         # ``""`` é sem filtro; código em ``int`` ou string de dígitos vai como texto, e o nome, ao download.
-        if isinstance(valor, int) and not isinstance(valor, bool):
-            return str(valor)
+        if not isinstance(valor, bool) and isinstance(valor, Integral):  # ``numpy.int64`` de uma coluna também
+            return str(int(valor))
         if isinstance(valor, str):
             valor = valor.strip()
             if not valor:

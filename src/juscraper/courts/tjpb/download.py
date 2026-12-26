@@ -9,8 +9,8 @@ from juscraper.common.avisos import avisar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
-from juscraper.core.exceptions import InvalidJSONResponseError, PaginaInesperadaError, RetryExhaustedError
-from juscraper.core.failures import descrever_erro
+from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
+from juscraper.core.failures import descrever_erro, falha_vira_linha
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.divisao import (
@@ -90,10 +90,6 @@ def _ler_ids(pedir: Callable[[str], requests.Response], filtro: str) -> Opcoes[s
     return Opcoes(opcoes, rotulo="TJPB cjsg", filtro=filtro, onde=f"na lista do portal ({url})")
 
 
-#: O que a leitura de uma lista levanta quando o portal falha ou muda o formato.
-_FALHAS_DA_LISTA = (InvalidJSONResponseError, PaginaInesperadaError, RetryExhaustedError, requests.RequestException)
-
-
 def avisar_de_id_fora_da_lista(
     inp: InputCJSGTJPB, pedir: Callable[[str], requests.Response], catalogos: CatalogosLidos
 ) -> None:
@@ -116,7 +112,9 @@ def avisar_de_id_fora_da_lista(
             continue
         try:
             opcoes = catalogos.ler(filtro, functools.partial(_ler_ids, pedir, filtro))
-        except _FALHAS_DA_LISTA as erro:
+        except Exception as erro:
+            if not falha_vira_linha(erro):
+                raise
             avisar(
                 f"TJPB: a lista de {filtro} do portal não pôde ser lida ({descrever_erro(erro)}), e a busca segue sem "
                 f"conferir o id {id_!r}. O portal devolve zero decisões, sem erro, para o id que não existe."

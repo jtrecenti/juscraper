@@ -1,6 +1,7 @@
 """Schemas do ``cjsg`` do TJBA, na API GraphQL."""
 from __future__ import annotations
 
+from numbers import Integral
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import BeforeValidator, Field, StrictInt, field_validator, model_validator
@@ -26,7 +27,11 @@ OrdenadoPor = Literal["dataPublicacao", "relevancia"]
 
 
 def _solto_vira_lista(valor: object) -> object:
-    return [valor] if isinstance(valor, (int, str)) else valor
+    itens = [valor] if isinstance(valor, (Integral, str)) else valor
+    if not isinstance(itens, list):
+        return itens
+    # O id tirado de uma coluna vem em ``numpy.int64``, que o ``StrictInt`` recusa.
+    return [int(i) if not isinstance(i, bool) and isinstance(i, Integral) else i for i in itens]
 
 
 # O id ou o nome, solto ou em lista. Fica como o usuário o deu, e a pasta de ``retomada`` começada com os ids continua:

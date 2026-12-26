@@ -84,7 +84,8 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 # O formulário é adiado: a coleta que a pasta já tem inteira não o abre.
                 coleta = ColetaDoCjsg(inp, origem, formulario, self._request_with_retry, self.sleep_time)
-                coletas.append(coleta)
+                if inp.magistrado_codigo or inp.orgao_codigo:  # cada uma prende o HTML do formulário
+                    coletas.append(coleta)
                 return coleta.baixar(da_busca)
 
         try:

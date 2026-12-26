@@ -8,6 +8,7 @@ from pydantic import BeforeValidator, Field, ValidationInfo, field_serializer, f
 
 from ...common.avisos import avisar
 from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
+from ...common.texto import e_codigo
 from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -136,7 +137,7 @@ class InputCJSGTJRJ(SearchBase, InstanciasMixin, RetomadaMixin):
             raise ValueError(f'separe os codigos com ";", como o formulario do portal, e nao com virgula: {value!r}')
         # O nome no lugar do codigo da HTTP 500 em toda tentativa; o espaco em volta do codigo nao atrapalha
         # (26/12/2026).
-        if fora := [codigo for codigo in codigos_de(value) if not (codigo.isascii() and codigo.isdigit())]:
+        if fora := [codigo for codigo in codigos_de(value) if not e_codigo(codigo)]:
             raise ValueError(
                 f"o TJRJ filtra pelo codigo, e nao pelo nome (recebido {fora}): use o value da opcao no combo "
                 f"{COMBO_DO_CODIGO[info.field_name or '']} do formulario, {FORM_URL}"

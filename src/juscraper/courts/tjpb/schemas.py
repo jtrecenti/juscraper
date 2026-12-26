@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 from datetime import date
+from numbers import Integral
 from typing import ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
 
+from ...common.texto import e_codigo
 from ...schemas import (
     AutoChunkMixin,
     DataJulgamentoMixin,
@@ -73,12 +75,12 @@ class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     def _exigir_id(cls, valor: object, info: ValidationInfo) -> object:
         # Com o nome, ou com espaço em volta do id, a API responde HTTP 500 (26/12/2026). ``""`` é sem filtro, e fica
         # como veio, para a pasta de ``retomada`` continuar a mesma.
-        if isinstance(valor, int) and not isinstance(valor, bool):
-            return str(valor)
+        if not isinstance(valor, bool) and isinstance(valor, Integral):  # ``numpy.int64`` de uma coluna também
+            return str(int(valor))
         if not isinstance(valor, str):
             return valor
         valor = valor.strip()
-        if valor and not (valor.isascii() and valor.isdigit()):
+        if valor and not e_codigo(valor):
             raise ValueError(
                 f"o TJPB filtra pelo id interno do PJe, e não pelo nome (recebido {valor!r}); o id é "
                 f"{_onde_esta_o_id(info.field_name or '')}"

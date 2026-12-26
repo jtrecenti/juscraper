@@ -508,7 +508,8 @@ class ColetaDoCjsg:
     request_fn: RequestFn
     sleep_time: float
     _entre_pedidos: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
-    _veio_vazia: bool = False
+    veio_vazia: bool = False
+    """Se a origem, baixada inteira nesta chamada, não trouxe decisão; a parte lida da pasta conta como trazida."""
     _totais: dict[str, int] = field(default_factory=dict)
     """O maior total das buscas abertas em cada competência: a inteira e, se ela é dividida, as de cada ano."""
 
@@ -522,16 +523,11 @@ class ColetaDoCjsg:
         baixar = self._baixar_inteira if self.inp.paginas_normalizadas is None else self._baixar_paginas
         competencias = {_NOME_DA_COMPETENCIA.get(c, c): c for c in self._competencias(retomada)}
         paginas = _em_sequencia(competencias, baixar, retomada)
-        self._veio_vazia = all(self._totais.get(competencia) == 0 for competencia in competencias.values())
+        self.veio_vazia = all(self._totais.get(competencia) == 0 for competencia in competencias.values())
         return paginas
 
-    def codigos_desconhecidos(self, filtro: str) -> set[str] | None:
-        """Os códigos de ``filtro`` fora do formulário, se a origem não trouxe nada; ``None`` se trouxe.
-
-        Também é ``None`` quando alguma competência veio da pasta da retomada, sem abrir a busca.
-        """
-        if not self._veio_vazia:
-            return None
+    def codigos_desconhecidos(self, filtro: str) -> set[str]:
+        """Os códigos de ``filtro`` fora do formulário da origem."""
         return set(codigos_de(getattr(self.inp, filtro))) - set(
             extract_select_options(self._formulario.html, COMBO_DO_CODIGO[filtro])
         )
@@ -694,9 +690,10 @@ def avisar_de_codigo_sem_decisao(coletas: Sequence[ColetaDoCjsg]) -> None:
     aberto é a da cível, e as 16 opções próprias da criminal só vêm num postback a mais. Em 690 decisões de "recurso"
     de vários anos, os 8 órgãos fora da lista eram todos câmaras criminais, e nenhum magistrado estava fora dela.
     """
+    if not all(coleta.veio_vazia for coleta in coletas):
+        return
     for filtro, combo in COMBO_DO_CODIGO.items():
-        por_origem = [coleta.codigos_desconhecidos(filtro) for coleta in coletas]
-        if fora := set.intersection(set(por_origem[0] or ()), *(codigos or () for codigos in por_origem)):
+        if fora := set.intersection(*(coleta.codigos_desconhecidos(filtro) for coleta in coletas)):
             avisar(
                 f"TJRJ: a busca não trouxe decisão, e {filtro} {', '.join(sorted(fora))} não está no combo "
                 f"{combo} do formulário aberto ({FORM_URL}). O portal devolve zero, sem erro, para o "

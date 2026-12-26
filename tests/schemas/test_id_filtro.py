@@ -19,6 +19,9 @@ from pydantic import TypeAdapter, ValidationError
 
 import juscraper.schemas
 from juscraper.courts._esaj.schemas import InputCJPGEsaj, InputCJSGEsajPuro
+from juscraper.courts.tjba.schemas import InputCJSGTJBA
+from juscraper.courts.tjpb.schemas import InputCJSGTJPB
+from juscraper.courts.tjrs.schemas import InputCJSGTJRS
 from juscraper.courts.tjsp.schemas import InputCJSGTJSP
 from juscraper.schemas import IdFiltro
 
@@ -198,3 +201,16 @@ class TestIdDoEsaj:
     @pytest.mark.parametrize("valor", ["417", "0-434", "1-1-1", "14876-12181,31745", "", None])
     def test_aceita_a_forma_das_listas(self, valor):
         assert InputCJSGEsajPuro.model_validate({"pesquisa": "x", "relator": valor}).relator == (valor or None)
+
+
+@pytest.mark.parametrize(
+    ("entrada", "campo", "esperado"),
+    [
+        (InputCJSGTJBA, "classe", [198]),
+        (InputCJSGTJPB, "id_classe", "198"),
+        (InputCJSGTJRS, "classe", "198"),
+    ],
+)
+def test_id_tirado_de_uma_coluna_vale(entrada, campo, esperado):
+    """O id de ``df["classe_id"].iloc[0]`` é ``numpy.int64``, que não é ``int``."""
+    assert getattr(entrada(pesquisa="x", **{campo: np.int64(198)}), campo) == esperado
