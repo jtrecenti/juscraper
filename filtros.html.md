@@ -201,12 +201,12 @@ Filtros de `InputCJSGTJDFT`, passados por `**kwargs`.
 Filtros de `InputCJPGTJES`, passados por `**kwargs`.
 
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
-* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `busca_exata` (`bool`, padrão `False`). Põe o termo entre aspas, como a “Busca Exata” do portal.
 * `relator` (`str | None`, padrão `None`). Nome exato, em maiúsculas, como na coluna `relator`.
 * `orgao_julgador` (`str | None`, padrão `None`).
 * `classe` (`str | None`, padrão `None`).
 * `assunto` (`str | None`, padrão `None`).
+* `data_juntada_inicio`, `data_juntada_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `comarca` (`str | None`, padrão `None`). Com acento, como na coluna `comarca`: `Vitória`.
 * `ordenacao` (`Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc"] | None`, padrão `None`). Sem valor, por relevância.
 
@@ -218,8 +218,8 @@ Filtros de `InputCJSGTJES`, passados por `**kwargs`.
 
 * `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
 * `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
-* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 * `busca_exata` (`bool`, padrão `False`). Põe o termo entre aspas, como a “Busca Exata” do portal.
 * `relator` (`str | None`, padrão `None`). Nome exato, em maiúsculas, como na coluna `relator`.
 * `orgao_julgador` (`str | None`, padrão `None`).
@@ -254,7 +254,6 @@ Filtros de `InputCJPGTJMG`, passados por `**kwargs`.
 
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
-* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `modo_busca` (`Literal["todas", "qualquer", "frase"]`, padrão `'todas'`). `todas` as palavras, `qualquer` uma delas ou a `frase` exata.
 * `tamanho_pagina` (`Literal[10, 20, 50]`, padrão `50`). Sentenças por página. O padrão, o máximo do portal, poupa pedidos e captchas; para uma amostra pequena, use `10` com `paginas=1`.
 * `comarca` (`str | None`, padrão `None`). Nome como no formulário, como `Uberlândia`.

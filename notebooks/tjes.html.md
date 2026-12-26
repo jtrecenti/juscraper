@@ -107,7 +107,7 @@ Monocratic results: 250 rows
 
 ## Primeiro grau (`cjpg`)
 
-Use `cjpg()` para buscar decisões de primeiro grau (core `pje1g`). Ele aceita os mesmos filtros de `cjsg`, menos `core`.
+Use `cjpg()` para buscar decisões de primeiro grau (core `pje1g`). Ele aceita os mesmos filtros de `cjsg`, menos `core`, `segundo_grau` e `turmas_recursais`, e mais `comarca`; a data é a da juntada, em `data_juntada_inicio` / `data_juntada_fim`.
 
 Observação: `cjsg()` **não** aceita `core="pje1g"`; para o primeiro grau, use `cjpg()`.
 

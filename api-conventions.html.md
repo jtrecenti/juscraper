@@ -335,6 +335,8 @@ juntos levanta `ValidationError`.
 | `data_publicacao_fim`          | Data final do filtro de publicação                                             |
 | `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS) |
 | `data_disponibilizacao_fim`    | Data final do filtro de disponibilização                                       |
+| `data_juntada_inicio`          | Data inicial do filtro de juntada (`cjpg` do TJES e Falcão)                    |
+| `data_juntada_fim`             | Data final do filtro de juntada                                                |
 
 O `listar_processos` do DataJud filtra pela data de ajuizamento: use
 `data_ajuizamento_inicio` / `data_ajuizamento_fim`.
@@ -356,6 +358,8 @@ incluem as duas pontas e cobrem dias inteiros:
 - No `cjpg` do eSAJ (TJSP e TJMS), o filtro é `data_disponibilizacao_*`: a data
   em que a sentença foi disponibilizada, que pode vir dias depois da data em
   que ela foi dada. No eproc do TJSP, é `data_julgamento_*`.
+- No `cjpg` do TJES, o filtro é `data_juntada_*`: a data em que o documento foi
+  juntado ao processo.
 - No PDPJ, `data_atualizacao_*` e `data_primeiro_ajuizamento_*` são data e
   hora (`yyyy-MM-dd'T'HH:mm:ss.SSS`) enviadas como foram escritas. Para
   cobrir um dia inteiro, escreva a hora final por extenso.
@@ -725,8 +729,8 @@ No eproc do TJSP, o filtro é mesmo o da data do julgamento: com
 as duas datas, uma para cada fonte; `data_julgamento_*` sozinho ainda vale para
 as duas, com o aviso.
 
-`jus.cjpg` não muda: `data_julgamento_*` é nele o período da busca, que cada
-portal aplica à data que filtra (ver
+Em `jus.cjpg`, o período é `data_inicio` e `data_fim`, que cada portal aplica
+à data que filtra (ver
 [Buscar em vários tribunais](varios-tribunais.html.md)).
 
 A pasta de `retomada` começada com o nome antigo continua com o novo.
@@ -812,6 +816,27 @@ trf3.cjsg("medicamento", base="monocraticas", segundo_grau=False)
 - **TJPB.** A busca também já trazia as turmas, mas o portal não diz de quem é
   cada decisão, e a coluna sai vazia. Para uma turma ou câmara só, use
   `id_orgao_julgador`.
+
+### TJES `cjpg`: de `data_julgamento_*` para `data_juntada_*` (depois da 0.7.0)
+
+O portal do TJES só filtra as sentenças pela data em que foram juntadas ao
+processo, a da coluna `dt_juntada`, e o juscraper oferecia esse filtro com o
+nome de data de julgamento. A busca é a mesma; só o nome mudou:
+
+| Antes                    | Agora                 |
+|--------------------------|-----------------------|
+| `data_julgamento_inicio` | `data_juntada_inicio` |
+| `data_julgamento_fim`    | `data_juntada_fim`    |
+```python
+# Antes
+tjes.cjpg("dano moral", data_julgamento_inicio="01/03/2024", data_julgamento_fim="31/03/2024")
+
+# Depois: a mesma busca
+tjes.cjpg("dano moral", data_juntada_inicio="01/03/2024", data_juntada_fim="31/03/2024")
+```
+
+O nome antigo continua valendo, com `DeprecationWarning`, e sai na 0.9.0. A
+pasta de `retomada` começada com ele continua com o novo. O `cjsg` não muda.
 
 ### TJPI `cjsg`: de `data_julgamento_*` para `data_publicacao_*` (depois da 0.7.0)
 

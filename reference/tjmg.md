@@ -285,8 +285,7 @@ tem quase só sentenças antigas: “dano moral” traz 71.112 publicadas em
     sentença; o acento não faz diferença.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcjpgtjmg) de `InputCJPGTJMG`.
-    O portal só filtra a data de publicação: `data_julgamento_*`
-    vale como `data_publicacao_*`, e as duas juntas são recusadas.
+    O portal só filtra a data de publicação, `data_publicacao_*`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -617,7 +616,7 @@ Fora dos acórdãos: `todas` as palavras, `qualquer` uma delas (não no PJe) ou 
 Só nas turmas recursais: nome como no formulário, como `Uberlândia`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f7a27546480>
+  - **func** = <function \_sem_branco at 0x7fcaaaf4e7a0>
 
 #### *field* pesquisar_por *: Literal['ementa', 'acordao']* *= 'ementa'*
 
@@ -636,7 +635,7 @@ Decisões por página. O padrão, o máximo do portal, poupa pedidos e captchas;
 Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um. Nas turmas recursais, um só, da `comarca` informada; as outras bases não o têm.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f7a28388c20>
+  - **func** = <function \_sem_item_vazio at 0x7fcaabd90c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: NomeOuLista* *= None*
@@ -644,7 +643,7 @@ Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer
 Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele. Fora dos acórdãos, um só, e o nome com mais de uma opção é recusado.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f7a28388c20>
+  - **func** = <function \_sem_item_vazio at 0x7fcaabd90c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: NomeOuLista* *= None*
@@ -652,7 +651,7 @@ Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `New
 Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f7a28388c20>
+  - **func** = <function \_sem_item_vazio at 0x7fcaabd90c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* assunto *: NomeOuLista* *= None*
@@ -660,7 +659,7 @@ Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 Caminho como no formulário, como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f7a28388c20>
+  - **func** = <function \_sem_item_vazio at 0x7fcaabd90c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -695,9 +694,16 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 ### *pydantic model* juscraper.courts.tjmg.schemas.InputCJPGTJMG
 
-Base: `SearchBase`, `UmaDataSoMixin`, `RetomadaMixin`
+Base: `SearchBase`, `DataPublicacaoMixin`, `RetomadaMixin`
 
-Filtros de `TJMGScraper.cjpg()`; as duas datas filtram a publicação, a única que o portal filtra.
+Filtros de `TJMGScraper.cjpg()`; a data é a da publicação, a única que o portal filtra.
+
+#### FILTRO_DE_DATA *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'data_publicacao'*
+
+o que divide a coleta do eSAJ e o que `jus.cjpg` preenche.
+
+* **Type:**
+  O par de datas do período da busca, sem sufixo
 
 #### *field* modo_busca *: ModoBusca* *= 'todas'*
 
@@ -712,21 +718,21 @@ Sentenças por página. O padrão, o máximo do portal, poupa pedidos e captchas
 Nome como no formulário, como `Uberlândia`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f7a27546480>
+  - **func** = <function \_sem_branco at 0x7fcaaaf4e7a0>
 
 #### *field* orgao_julgador *: UmNome* *= None*
 
 Nome da vara como no formulário, depois de escolhida a `comarca`, que ele exige.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f7a27546480>
+  - **func** = <function \_sem_branco at 0x7fcaaaf4e7a0>
 
 #### *field* relator *: UmNome* *= None*
 
 Nome do juiz como no formulário ou na coluna `relator`.
 
 * **Constraints:**
-  - **func** = <function \_sem_branco at 0x7f7a27546480>
+  - **func** = <function \_sem_branco at 0x7fcaaaf4e7a0>
 
 #### model_post_init(context, `/`)
 
@@ -772,7 +778,7 @@ Filtros de `TJMGScraper.cposg()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f7a28014ae0>
+  - **item** = <function \_sem_celula_vazia at 0x7fcaaba1cae0>
   - **digitos** = (17, 20)
   - **na_lista** = False
 
@@ -800,7 +806,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f7a28014ae0>
+  - **item** = <function \_sem_celula_vazia at 0x7fcaaba1cae0>
   - **digitos** = (20,)
   - **na_lista** = False
 

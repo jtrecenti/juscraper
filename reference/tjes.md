@@ -156,9 +156,11 @@ Busca sentenças de 1º grau do TJES, no core `pje1g`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-O TJES aplica o intervalo de `data_julgamento_*` a `dt_juntada`, com
-o dia em UTC; `dt_juntada` e `data_hora_juntada` saem no horário de
-Brasília, como em [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg).
+O portal só filtra pela data da juntada, a da coluna `dt_juntada`:
+`data_juntada_*`, com o dia em UTC; `dt_juntada` e
+`data_hora_juntada` saem no horário de Brasília, como em [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg).
+`data_julgamento_*`, o nome antigo do mesmo filtro, faz a mesma busca,
+com `DeprecationWarning`, e sai na 0.9.0.
 
 O portal guarda em dobro muitas sentenças, com o mesmo processo,
 `id_bin` e texto e outro `id`, e o total dele conta as duas: em
@@ -173,6 +175,7 @@ o aviso.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_publicacao_*`,
         `core` e `jurisdicao`.
   * **ValidationError** – Filtro inválido.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `data_julgamento_*`, o nome antigo, junto de `data_juntada_*`.
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Primeira página sem `total`, ou página
         dentro do total sem `docs`, vazia ou com os de outra.
 * **Retorna:**
@@ -192,7 +195,7 @@ o aviso.
 ```pycon
 >>> import juscraper as jus
 >>> tjes = jus.scraper("tjes")
->>> df = tjes.cjpg("dano moral", paginas=1, busca_exata=True)
+>>> df = tjes.cjpg("dano moral", paginas=1, data_juntada_inicio="2024-01-01")
 ```
 
 #### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
@@ -248,7 +251,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjes.schemas.InputCJSGTJES
 
-Base: `_InputFiltrosTJES`, `InstanciasMixin`
+Base: `_InputFiltrosTJES`, `DataJulgamentoMixin`, `InstanciasMixin`
 
 Filtros de `TJESScraper.cjsg()`; `segundo_grau` e `turmas_recursais` são dos cores do PJe.
 
@@ -284,7 +287,30 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 Base: `_InputFiltrosTJES`
 
-Filtros de `TJESScraper.cjpg()`.
+Filtros de `TJESScraper.cjpg()`; a data é a da juntada, a única que o portal filtra.
+
+#### FILTRO_DE_DATA *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= 'data_juntada'*
+
+o que divide a coleta do eSAJ e o que `jus.cjpg` preenche.
+
+* **Type:**
+  O par de datas do período da busca, sem sufixo
+
+#### *field* data_juntada_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fcaabd90fe0>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_juntada_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7fcaabd90fe0>
+  - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* comarca *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

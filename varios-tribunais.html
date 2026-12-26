@@ -750,12 +750,12 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span>
     <span class="p">[</span><span class="s2">"tjsp"</span><span class="p">,</span> <span class="s2">"tjes"</span><span class="p">,</span> <span class="s2">"tjto"</span><span class="p">],</span>
     <span class="s2">"dano moral"</span><span class="p">,</span>
-    <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/01/2025"</span><span class="p">,</span>
-    <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/01/2025"</span><span class="p">,</span>
+    <span class="n">data_inicio</span><span class="o">=</span><span class="s2">"01/01/2025"</span><span class="p">,</span>
+    <span class="n">data_fim</span><span class="o">=</span><span class="s2">"31/01/2025"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
-<p>Aceita <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code>, <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code> e <code class="docutils literal notranslate"><span class="pre">retomada</span></code>. Só o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJMG tem filtro de data de publicação, e por isso ele não está aqui. Os filtros próprios de cada portal (<code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">vara</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> com os ids do eSAJ, <code class="docutils literal notranslate"><span class="pre">comarca</span></code> no TJES e no TJMG, <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> no TJTO, <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> no TJSP) ficam no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> de cada tribunal, cuja tabela se junta às outras com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>.</p>
+<p>Aceita <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, <code class="docutils literal notranslate"><span class="pre">data_inicio</span></code>, <code class="docutils literal notranslate"><span class="pre">data_fim</span></code> e <code class="docutils literal notranslate"><span class="pre">retomada</span></code>. O período tem nome neutro porque cada portal filtra uma data diferente (ver a tabela abaixo). Os filtros próprios de cada portal (<code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">vara</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> com os ids do eSAJ, <code class="docutils literal notranslate"><span class="pre">comarca</span></code> no TJES e no TJMG, <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> no TJTO, <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> no TJSP) ficam no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> de cada tribunal, cuja tabela se junta às outras com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>.</p>
 <p>Abrem a tabela, nesta ordem:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -795,14 +795,14 @@
 </tbody>
 </table>
 </div>
-<p>Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da disponibilização, em <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code>, que pode vir dias depois: numa sentença de 17/04/2026 do TJSP, a disponibilização é de 21/04/2026. O TJES só dá a da juntada do documento ao processo, em <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>. Nos dois, <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> fica vazia, e a data que o portal dá vem na coluna com o próprio nome, depois das comuns. O TJMG só dá a da publicação, em <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>. Pelo mesmo motivo, o filtro <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> vale para datas diferentes em cada portal:</p>
+<p>Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da disponibilização, em <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code>, que pode vir dias depois: numa sentença de 17/04/2026 do TJSP, a disponibilização é de 21/04/2026. O TJES só dá a da juntada do documento ao processo, em <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>. Nos dois, <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> fica vazia, e a data que o portal dá vem na coluna com o próprio nome, depois das comuns. O TJMG só dá a da publicação, em <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>. Pelo mesmo motivo, <code class="docutils literal notranslate"><span class="pre">data_inicio</span></code> e <code class="docutils literal notranslate"><span class="pre">data_fim</span></code> valem para datas diferentes em cada portal:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Tribunal</p></th>
 <th class="head"><p>O que a busca traz por padrão</p></th>
 <th class="head"><p>Decisões por página</p></th>
-<th class="head"><p>A que data <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> se aplica</p></th>
+<th class="head"><p>A que data <code class="docutils literal notranslate"><span class="pre">data_inicio</span></code> e <code class="docutils literal notranslate"><span class="pre">data_fim</span></code> se aplicam</p></th>
 </tr>
 </thead>
 <tbody>
@@ -819,12 +819,12 @@
 <tr class="row-even"><td><p>TJES</p></td>
 <td><p>Decisões do PJe de 1º grau (core <code class="docutils literal notranslate"><span class="pre">pje1g</span></code>)</p></td>
 <td><p>250</p></td>
-<td><p>À juntada (<code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>)</p></td>
+<td><p>À juntada, o <code class="docutils literal notranslate"><span class="pre">data_juntada_*</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> dele</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJMG</p></td>
 <td><p>Sentenças, quase só antigas (71.112 de “dano moral” publicadas em 2016 e 3 em 2025), sem o texto</p></td>
 <td><p>50</p></td>
-<td><p>À data da publicação</p></td>
+<td><p>À publicação, o <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> dele</p></td>
 </tr>
 <tr class="row-even"><td><p>TJTO</p></td>
 <td><p>Sentenças; as decisões do juiz fora da sentença, como as liminares, só com <code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;decisoes&quot;</span></code> no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO</p></td>
