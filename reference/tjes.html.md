@@ -40,6 +40,20 @@ apelido de [`InputCJSGTJES`](#juscraper.courts.tjes.schemas.InputCJSGTJES)
 
 apelido de [`InputCJPGTJES`](#juscraper.courts.tjes.schemas.InputCJPGTJES)
 
+#### cjsg_parse(resultados_brutos)
+
+Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjes.client.TJESScraper.cjsg_download) em tabela e avisa das cópias da mesma decisão.
+
+As cópias ficam na tabela, como o portal as entrega; [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg) as tira na coleta completa.
+
+* **Parâmetros:**
+  **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cjsg_download()`](#juscraper.courts.tjes.client.TJESScraper.cjsg_download) ou
+  pasta de `retomada`, cujas tabelas são juntadas.
+* **Retorna:**
+  Uma linha por resultado do portal, com as colunas descritas em [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
 Busca jurisprudência de 2º grau do TJES.
@@ -56,6 +70,14 @@ o dia em UTC, e `dt_juntada` sai no dia de Brasília: a juntada das 21:00
 às 23:59 de Brasília entra na janela do dia seguinte. Para o 1º grau, use
 [`cjpg()`](#juscraper.courts.tjes.client.TJESScraper.cjpg).
 
+O portal guarda em dobro parte das monocráticas (`pje2g_mono`), com o
+mesmo processo, `id_bin` e texto, outro `id` e, às vezes, outra
+`dt_juntada`. A coleta completa (`paginas=None`) deixa uma linha de
+cada, a que traz `localizacao`; com `paginas`, as cópias ficam. Nos
+dois casos, um `DecisoesRepetidasWarning`
+diz quantas são. A tabela do `ColetaParcialError` as traz, sem o
+aviso. Os cores legados não têm `id_bin` e saem como vêm.
+
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_publicacao_*`.
   * **ValidationError** – Filtro inválido, `core` fora dos de 2º grau,
@@ -64,8 +86,8 @@ o dia em UTC, e `dt_juntada` sai no dia de Brasília: a juntada das 21:00
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Primeira página sem `total`, ou página
         dentro do total sem `docs`, vazia ou com os de outra.
 * **Retorna:**
-  Uma linha por decisão. O texto sai em `ementa` e `acordao` no
-  : `pje2g` e em `inteiro_teor` no `pje2g_mono`. `dt_juntada`
+  Uma linha por decisão, salvo as cópias acima. O texto sai em
+  : `ementa` e `acordao` no `pje2g` e em `inteiro_teor` no `pje2g_mono`. `dt_juntada`
     é a juntada do documento, distinta de `data_julgamento`, e
     `data_hora_juntada`, a juntada com a hora de Brasília; nos
     cores legados, a data vem só em `data_julgamento` (e em
@@ -111,13 +133,13 @@ Baixa as respostas JSON de [`cjpg()`](#juscraper.courts.tjes.client.TJESScraper.
 
 #### cjpg_parse(resultados_brutos)
 
-Lê as respostas de [`cjpg_download()`](#juscraper.courts.tjes.client.TJESScraper.cjpg_download).
+Lê as respostas de [`cjpg_download()`](#juscraper.courts.tjes.client.TJESScraper.cjpg_download) e avisa das cópias da mesma sentença, que ficam na tabela.
 
 * **Parâmetros:**
   **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Respostas de [`cjpg_download()`](#juscraper.courts.tjes.client.TJESScraper.cjpg_download), ou a pasta de
   `retomada`.
 * **Retorna:**
-  O DataFrame de [`cjpg()`](#juscraper.courts.tjes.client.TJESScraper.cjpg).
+  O DataFrame de [`cjpg()`](#juscraper.courts.tjes.client.TJESScraper.cjpg), com as cópias.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -137,6 +159,15 @@ O TJES aplica o intervalo de `data_julgamento_*` a `dt_juntada`, com
 o dia em UTC; `dt_juntada` e `data_hora_juntada` saem no horário de
 Brasília, como em [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg).
 
+O portal guarda em dobro muitas sentenças, com o mesmo processo,
+`id_bin` e texto e outro `id`, e o total dele conta as duas: em
+dezembro de 2026, perto de um quarto das linhas eram cópias. A coleta
+completa (`paginas=None`) deixa uma linha de cada, a que traz
+`localizacao`; com `paginas`, as cópias ficam. Nos dois casos, um
+`DecisoesRepetidasWarning` diz
+quantas são. A tabela do `ColetaParcialError` traz as cópias, sem
+o aviso.
+
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_publicacao_*`,
         `core` e `jurisdicao`.
@@ -144,7 +175,7 @@ Brasília, como em [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg).
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Primeira página sem `total`, ou página
         dentro do total sem `docs`, vazia ou com os de outra.
 * **Retorna:**
-  Uma linha por sentença, com o texto em `inteiro_teor`, a comarca
+  Uma linha por sentença, salvo as cópias acima, com o texto em `inteiro_teor`, a comarca
   : em `comarca` e `id_comarca` e as colunas de nome sem o espaço
     nas pontas que o índice guarda em parte dos nomes.
 * **Parâmetros:**
@@ -202,18 +233,6 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjes.client.TJESScr
 >>> tjba = jus.scraper("tjba")
 >>> paginas = tjba.cjsg_download("dano moral", paginas=1)
 ```
-
-#### cjsg_parse(resultados_brutos)
-
-Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjes.client.TJESScraper.cjsg_download) em tabela.
-
-* **Parâmetros:**
-  **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cjsg_download()`](#juscraper.courts.tjes.client.TJESScraper.cjsg_download) ou
-  pasta de `retomada`, cujas tabelas são juntadas.
-* **Retorna:**
-  Uma linha por decisão, com as colunas descritas em [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg).
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 

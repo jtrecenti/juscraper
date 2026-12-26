@@ -523,6 +523,25 @@
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper.cjsg_parse">
+<span class="sig-name descname"><span class="pre">cjsg_parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">resultados_brutos</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_parse" title="Link para esta definição">¶</a></dt>
+<dd><p>Converte os resultados de <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_download" title="juscraper.courts.tjes.client.TJESScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a> em tabela e avisa das cópias da mesma decisão.</p>
+<p>As cópias ficam na tabela, como o portal as entrega; <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg" title="juscraper.courts.tjes.client.TJESScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a> as tira na coleta completa.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>resultados_brutos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/os.html#os.PathLike" title="(em Python v3.15)"><em>PathLike</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Lista devolvida por <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_download" title="juscraper.courts.tjes.client.TJESScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a> ou
+pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, cujas tabelas são juntadas.</p>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p>Uma linha por resultado do portal, com as colunas descritas em <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg" title="juscraper.courts.tjes.client.TJESScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjes.client.TJESScraper.cjsg" title="Link para esta definição">¶</a></dt>
 <dd><p>Busca jurisprudência de 2º grau do TJES.</p>
@@ -542,6 +561,13 @@
 o dia em UTC, e <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code> sai no dia de Brasília: a juntada das 21:00
 às 23:59 de Brasília entra na janela do dia seguinte. Para o 1º grau, use
 <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg" title="juscraper.courts.tjes.client.TJESScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>.</p>
+<p>O portal guarda em dobro parte das monocráticas (<code class="docutils literal notranslate"><span class="pre">pje2g_mono</span></code>), com o
+mesmo processo, <code class="docutils literal notranslate"><span class="pre">id_bin</span></code> e texto, outro <code class="docutils literal notranslate"><span class="pre">id</span></code> e, às vezes, outra
+<code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>. A coleta completa (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) deixa uma linha de
+cada, a que traz <code class="docutils literal notranslate"><span class="pre">localizacao</span></code>; com <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, as cópias ficam. Nos
+dois casos, um <code class="xref py py-class docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code>
+diz quantas são. A tabela do <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code> as traz, sem o
+aviso. Os cores legados não têm <code class="docutils literal notranslate"><span class="pre">id_bin</span></code> e saem como vêm.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -555,7 +581,7 @@ o dia em UTC, e <code class="docutils literal notranslate"><span class="pre">dt_
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por decisão. O texto sai em <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">acordao</span></code> no</dt><dd><p><code class="docutils literal notranslate"><span class="pre">pje2g</span></code> e em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> no <code class="docutils literal notranslate"><span class="pre">pje2g_mono</span></code>. <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>
+<dt>Uma linha por decisão, salvo as cópias acima. O texto sai em</dt><dd><p><code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">acordao</span></code> no <code class="docutils literal notranslate"><span class="pre">pje2g</span></code> e em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> no <code class="docutils literal notranslate"><span class="pre">pje2g_mono</span></code>. <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>
 é a juntada do documento, distinta de <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, e
 <code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code>, a juntada com a hora de Brasília; nos
 cores legados, a data vem só em <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> (e em
@@ -621,14 +647,14 @@ espaço nas pontas que o índice guarda em parte dos nomes.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper.cjpg_parse">
 <span class="sig-name descname"><span class="pre">cjpg_parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">resultados_brutos</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjes.client.TJESScraper.cjpg_parse" title="Link para esta definição">¶</a></dt>
-<dd><p>Lê as respostas de <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg_download" title="juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg_download()</span></code></a>.</p>
+<dd><p>Lê as respostas de <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg_download" title="juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg_download()</span></code></a> e avisa das cópias da mesma sentença, que ficam na tabela.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>resultados_brutos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/os.html#os.PathLike" title="(em Python v3.15)"><em>PathLike</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Respostas de <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg_download" title="juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg_download()</span></code></a>, ou a pasta de
 <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
-<dd class="field-even"><p>O DataFrame de <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg" title="juscraper.courts.tjes.client.TJESScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>.</p>
+<dd class="field-even"><p>O DataFrame de <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg" title="juscraper.courts.tjes.client.TJESScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>, com as cópias.</p>
 </dd>
 <dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
 <dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
@@ -656,6 +682,14 @@ espaço nas pontas que o índice guarda em parte dos nomes.</p>
 <p>O TJES aplica o intervalo de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> a <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>, com
 o dia em UTC; <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code> e <code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code> saem no horário de
 Brasília, como em <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg" title="juscraper.courts.tjes.client.TJESScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p>
+<p>O portal guarda em dobro muitas sentenças, com o mesmo processo,
+<code class="docutils literal notranslate"><span class="pre">id_bin</span></code> e texto e outro <code class="docutils literal notranslate"><span class="pre">id</span></code>, e o total dele conta as duas: em
+dezembro de 2026, perto de um quarto das linhas eram cópias. A coleta
+completa (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) deixa uma linha de cada, a que traz
+<code class="docutils literal notranslate"><span class="pre">localizacao</span></code>; com <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, as cópias ficam. Nos dois casos, um
+<code class="xref py py-class docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code> diz
+quantas são. A tabela do <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code> traz as cópias, sem
+o aviso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -668,7 +702,7 @@ Brasília, como em <a class="reference internal" href="#juscraper.courts.tjes.cl
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por sentença, com o texto em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, a comarca</dt><dd><p>em <code class="docutils literal notranslate"><span class="pre">comarca</span></code> e <code class="docutils literal notranslate"><span class="pre">id_comarca</span></code> e as colunas de nome sem o espaço
+<dt>Uma linha por sentença, salvo as cópias acima, com o texto em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, a comarca</dt><dd><p>em <code class="docutils literal notranslate"><span class="pre">comarca</span></code> e <code class="docutils literal notranslate"><span class="pre">id_comarca</span></code> e as colunas de nome sem o espaço
 nas pontas que o índice guarda em parte dos nomes.</p>
 </dd>
 </dl>
@@ -750,24 +784,6 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <span class="gp">&gt;&gt;&gt; </span><span class="n">paginas</span> <span class="o">=</span> <span class="n">tjba</span><span class="o">.</span><span class="n">cjsg_download</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 </pre></div>
 </div>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper.cjsg_parse">
-<span class="sig-name descname"><span class="pre">cjsg_parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">resultados_brutos</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_parse" title="Link para esta definição">¶</a></dt>
-<dd><p>Converte os resultados de <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_download" title="juscraper.courts.tjes.client.TJESScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a> em tabela.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>resultados_brutos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/os.html#os.PathLike" title="(em Python v3.15)"><em>PathLike</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Lista devolvida por <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_download" title="juscraper.courts.tjes.client.TJESScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a> ou
-pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, cujas tabelas são juntadas.</p>
-</dd>
-<dt class="field-even">Retorna<span class="colon">:</span></dt>
-<dd class="field-even"><p>Uma linha por decisão, com as colunas descritas em <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg" title="juscraper.courts.tjes.client.TJESScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p>
-</dd>
-<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py property">
@@ -929,13 +945,13 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cposg"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cposg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJESScraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.INPUT_CJPG"><code class="docutils literal notranslate"><span class="pre">TJESScraper.INPUT_CJPG</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjpg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg_parse"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjpg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjpg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJESScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjsg_download()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TJESScraper.intervalo_entre_pedidos</span></code></a></li>
 </ul>
 </li>

@@ -368,11 +368,22 @@ No TJBA, em 16/12/2026, três coletas de "dano moral" publicadas em 14/03/2024 (
 
 As decisões do PJe, o sistema atual, quase nunca vêm em dobro. É um dia por ano: a tabela mostra que o caso é comum de 2015 a 2023, e não a proporção exata de cada ano.
 
-**Por que passa despercebido.** As duas cópias não vêm juntas: entre elas há dezenas ou centenas de outras decisões do mesmo dia. Com 10 por página, caem quase sempre em páginas diferentes (em 150 linhas de 14/03/2018, só um par veio na mesma página), e parecem a troca de ordem da seção anterior.
+A busca do TJES faz o mesmo com as sentenças e com as decisões monocráticas do 2º grau do PJe. As duas linhas têm o mesmo processo, o mesmo documento e o mesmo texto; mudam o código da linha, a hora da juntada (em milésimos de segundo ou, em algumas monocráticas, em dias) e a localização no tribunal, que uma delas costuma trazer vazia. Decisões juntadas em cada dia, medidas em 26/12/2026:
 
-**O efeito na pesquisa.** A contagem do portal quase dobra nesses anos e volta ao normal depois: um gráfico de decisões por ano mostra uma queda que não houve. Em junho de 2016, os 6.044 resultados das Câmaras são 3.015 decisões. Quem calcula proporções dá peso dois às decisões repetidas.
+| Base do TJES | Dia da juntada | Linhas | Decisões |
+| --- | --- | ---: | ---: |
+| Sentenças | 21/12/2026 | 84 | 65 |
+| Sentenças (as 1.500 primeiras de 1.654) | 10/12/2026 | 1.500 | 1.091 |
+| Monocráticas do 2º grau | 10/12/2026 | 216 | 197 |
+| Acórdãos | 10/12/2026 | 451 | 451 |
 
-*Fonte:* sondagens de 25/12/2026, a partir do [#1411](https://github.com/jtrecenti/juscraper/pull/1411). A coleta completa do juscraper (`paginas=None`) já tira as cópias; com `paginas=`, elas ficam na tabela, e o aviso conta à parte as que vieram na mesma página. Quando o dia inteiro cabe numa página (`tamanho_pagina`), todas são reconhecidas, e a coleta não precisa repetir as páginas.
+Nas duas bases antigas do TJES, não há o código do documento, e as linhas de mesmo processo e mesmo texto trazem outra data ou outro recurso: não dá para dizer que são cópias.
+
+**Por que passa despercebido.** As duas cópias não vêm juntas: no TJBA, entre elas há dezenas ou centenas de outras decisões do mesmo dia. Com 10 por página, caem quase sempre em páginas diferentes (em 150 linhas de 14/03/2018, só um par veio na mesma página), e parecem a troca de ordem da seção anterior.
+
+**O efeito na pesquisa.** A contagem do portal quase dobra nesses anos e volta ao normal depois: um gráfico de decisões por ano mostra uma queda que não houve. Em junho de 2016, os 6.044 resultados das Câmaras são 3.015 decisões. Quem calcula proporções dá peso dois às decisões repetidas. No TJES, perto de um quarto das linhas de sentença são cópias.
+
+*Fonte:* sondagens de 25/12/2026, a partir do [#1411](https://github.com/jtrecenti/juscraper/pull/1411). A coleta completa do juscraper (`paginas=None`) já tira as cópias; com `paginas=`, elas ficam na tabela, e o aviso conta à parte as que vieram na mesma página. Quando o dia inteiro cabe numa página (`tamanho_pagina`), todas são reconhecidas, e a coleta não precisa repetir as páginas. No TJES, medição da [#1459](https://github.com/jtrecenti/juscraper/issues/1459): a coleta completa deixa uma linha de cada decisão, e com `paginas=` as cópias ficam; nos dois casos, um aviso diz quantas são.
 
 ### Página que se repete
 

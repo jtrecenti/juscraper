@@ -881,9 +881,44 @@
 </table>
 </div>
 <p>As decisões do PJe, o sistema atual, quase nunca vêm em dobro. É um dia por ano: a tabela mostra que o caso é comum de 2015 a 2023, e não a proporção exata de cada ano.</p>
-<p><strong>Por que passa despercebido.</strong> As duas cópias não vêm juntas: entre elas há dezenas ou centenas de outras decisões do mesmo dia. Com 10 por página, caem quase sempre em páginas diferentes (em 150 linhas de 14/03/2018, só um par veio na mesma página), e parecem a troca de ordem da seção anterior.</p>
-<p><strong>O efeito na pesquisa.</strong> A contagem do portal quase dobra nesses anos e volta ao normal depois: um gráfico de decisões por ano mostra uma queda que não houve. Em junho de 2016, os 6.044 resultados das Câmaras são 3.015 decisões. Quem calcula proporções dá peso dois às decisões repetidas.</p>
-<p><em>Fonte:</em> sondagens de 25/12/2026, a partir do <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1411">#1411</a>. A coleta completa do juscraper (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) já tira as cópias; com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code>, elas ficam na tabela, e o aviso conta à parte as que vieram na mesma página. Quando o dia inteiro cabe numa página (<code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code>), todas são reconhecidas, e a coleta não precisa repetir as páginas.</p>
+<p>A busca do TJES faz o mesmo com as sentenças e com as decisões monocráticas do 2º grau do PJe. As duas linhas têm o mesmo processo, o mesmo documento e o mesmo texto; mudam o código da linha, a hora da juntada (em milésimos de segundo ou, em algumas monocráticas, em dias) e a localização no tribunal, que uma delas costuma trazer vazia. Decisões juntadas em cada dia, medidas em 26/12/2026:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Base do TJES</p></th>
+<th class="head"><p>Dia da juntada</p></th>
+<th class="head text-right"><p>Linhas</p></th>
+<th class="head text-right"><p>Decisões</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Sentenças</p></td>
+<td><p>21/12/2026</p></td>
+<td class="text-right"><p>84</p></td>
+<td class="text-right"><p>65</p></td>
+</tr>
+<tr class="row-odd"><td><p>Sentenças (as 1.500 primeiras de 1.654)</p></td>
+<td><p>10/12/2026</p></td>
+<td class="text-right"><p>1.500</p></td>
+<td class="text-right"><p>1.091</p></td>
+</tr>
+<tr class="row-even"><td><p>Monocráticas do 2º grau</p></td>
+<td><p>10/12/2026</p></td>
+<td class="text-right"><p>216</p></td>
+<td class="text-right"><p>197</p></td>
+</tr>
+<tr class="row-odd"><td><p>Acórdãos</p></td>
+<td><p>10/12/2026</p></td>
+<td class="text-right"><p>451</p></td>
+<td class="text-right"><p>451</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Nas duas bases antigas do TJES, não há o código do documento, e as linhas de mesmo processo e mesmo texto trazem outra data ou outro recurso: não dá para dizer que são cópias.</p>
+<p><strong>Por que passa despercebido.</strong> As duas cópias não vêm juntas: no TJBA, entre elas há dezenas ou centenas de outras decisões do mesmo dia. Com 10 por página, caem quase sempre em páginas diferentes (em 150 linhas de 14/03/2018, só um par veio na mesma página), e parecem a troca de ordem da seção anterior.</p>
+<p><strong>O efeito na pesquisa.</strong> A contagem do portal quase dobra nesses anos e volta ao normal depois: um gráfico de decisões por ano mostra uma queda que não houve. Em junho de 2016, os 6.044 resultados das Câmaras são 3.015 decisões. Quem calcula proporções dá peso dois às decisões repetidas. No TJES, perto de um quarto das linhas de sentença são cópias.</p>
+<p><em>Fonte:</em> sondagens de 25/12/2026, a partir do <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1411">#1411</a>. A coleta completa do juscraper (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) já tira as cópias; com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code>, elas ficam na tabela, e o aviso conta à parte as que vieram na mesma página. Quando o dia inteiro cabe numa página (<code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code>), todas são reconhecidas, e a coleta não precisa repetir as páginas. No TJES, medição da <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1459">#1459</a>: a coleta completa deixa uma linha de cada decisão, e com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code> as cópias ficam; nos dois casos, um aviso diz quantas são.</p>
 </section>
 <section id="pagina-que-se-repete">
 <h3>Página que se repete<a class="headerlink" href="#pagina-que-se-repete" title="Link para este cabeçalho">¶</a></h3>
