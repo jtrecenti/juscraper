@@ -696,7 +696,8 @@ mostra o número do principal, e a busca por esse campo lista os
 derivados do número pedido. Só o 1º grau é consultado: a apelação e o
 agravo de instrumento não aparecem. Nada é inferido por partes ou
 assunto. São os pedidos do <a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.cpopg" title="juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a> sem as páginas extras das
-tabelas, e mais um por número.</p>
+tabelas, e mais um por número; com muitos derivados, até mais 30, com a
+busca dividida por data de autuação.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -737,9 +738,10 @@ vazia. As falhas saem também num <code class="docutils literal notranslate"><sp
 </p>
 </dd>
 <dt class="field-even">Avisos<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>``UserWarning``</strong> – a busca não mostrou todos os derivados. Ela para em
-30 processos, sem paginador, e às vezes conta mais do que
-mostra. O número sai com os derivados mostrados e mais uma
+<dd class="field-even"><p><strong>``UserWarning``</strong> – a busca não mostrou todos os derivados, nem
+dividida por data de autuação. Cada página mostra até 30
+processos no TJPE e um no TRF5, e a data não separa os
+autuados no mesmo dia. O número sai com os derivados mostrados e mais uma
 linha <code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>, sem <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>.</p>
 </dd>
 <dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
@@ -774,7 +776,7 @@ linha <code class="docutils literal notranslate"><span class="pre">nao_informado
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f8e280422a0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f611ff2e2a0&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>

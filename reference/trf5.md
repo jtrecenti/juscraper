@@ -173,7 +173,8 @@ mostra o número do principal, e a busca por esse campo lista os
 derivados do número pedido. Só o 1º grau é consultado: a apelação e o
 agravo de instrumento não aparecem. Nada é inferido por partes ou
 assunto. São os pedidos do [`cpopg()`](#juscraper.courts.trf5.client.TRF5Scraper.cpopg) sem as páginas extras das
-tabelas, e mais um por número.
+tabelas, e mais um por número; com muitos derivados, até mais 30, com a
+busca dividida por data de autuação.
 
 * **Parâmetros:**
   * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, com ou sem máscara.
@@ -204,9 +205,10 @@ tabelas, e mais um por número.
     `id_vinculado` é o código do derivado no PJe, e `data` sai
     vazia. As falhas saem também num `UserWarning`.
 * **Avisos:**
-  **\`\`UserWarning\`\`** – a busca não mostrou todos os derivados. Ela para em
-  30 processos, sem paginador, e às vezes conta mais do que
-  mostra. O número sai com os derivados mostrados e mais uma
+  **\`\`UserWarning\`\`** – a busca não mostrou todos os derivados, nem
+  dividida por data de autuação. Cada página mostra até 30
+  processos no TJPE e um no TRF5, e a data não separa os
+  autuados no mesmo dia. O número sai com os derivados mostrados e mais uma
   linha `nao_informado`, sem `motivo_falha`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -236,7 +238,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fec665344a0>
+  - **item** = <function \_sem_celula_vazia at 0x7f80865344a0>
   - **digitos** = (20,)
   - **na_lista** = False
 

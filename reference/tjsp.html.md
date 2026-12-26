@@ -405,48 +405,6 @@ A pasta com as subpastas `esaj` e `eproc` (de `fonte="eproc"` ou
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### cposg(id_cnj, `*`, retomada=None)
-
-Consulta processos de segundo grau pelo número CNJ.
-
-Baixa numa pasta nova de [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path)
-(`cposg_composto/<data>_<sufixo>`) e, ao terminar, apaga só ela: o
-que um `cposg_download` anterior ou o usuário deixou ali não é lido
-nem apagado.
-
-* **Parâmetros:**
-  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, como no [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg).
-  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável, como no [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg).
-* **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `id_cnj` não é texto nem coleção, ou é a
-        tabela inteira, um dicionário ou `bytes`.
-  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Quando `retomada` guarda outra busca, está
-        corrompida, tem arquivos alheios ou é usada por outra
-        execução, antes de qualquer pedido. Subclasse de `ValueError`.
-  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando a coleta para com
-        processo gravado; `.resultado` traz a tabela da pasta.
-* **Retorna:**
-  Uma linha por processo pedido, e só por ele, com o número em
-  : `processo` (`None` na célula vazia) e o pedido em `id_cnj`
-    (o mesmo, salvo no incidente cujo cabeçalho não traz o
-    número), os dados do processo
-    (`data` em `date` nas listas `movimentacoes` e
-    `decisoes`) e `motivo_falha`: `None` no processo
-    lido; no que falhou, os motivos do [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg), em que
-    `nao_encontrado` quer dizer que a consulta de 2º grau não
-    mostra o número. As falhas saem num único `UserWarning`. Com
-    `retomada`, a tabela da pasta, na ordem de `id_cnj`.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjsp = jus.scraper("tjsp")
->>> df = tjsp.cposg("0000000-00.0000.0.00.0000")
-```
-
 #### baixar_acordao(cd_acordao, cd_foro, diretorio=None)
 
 Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.
@@ -884,30 +842,47 @@ se lê sem aviso, que sai no download.
 * **Tipo de retorno:**
   [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)]
 
-#### cposg_download(id_cnj, `*`, diretorio=None, retomada=None)
+#### cposg(id_cnj, `*`, retomada=None)
 
-Baixa as páginas HTML do CPOSG.
+Consulta processos de segundo grau pelo número CNJ.
+
+Baixa numa pasta nova de [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path)
+(`cposg_composto/<data>_<sufixo>`) e, ao terminar, apaga só ela: o
+que um `cposg_download` anterior ou o usuário deixou ali não é lido
+nem apagado.
 
 * **Parâmetros:**
   * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, como no [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg).
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta desta chamada, no lugar de [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
-    Não combina com `retomada`.
-  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Como no [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg); cada processo vai para a pasta
-    com as linhas do [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg), e não em HTML.
-* **Retorna:**
-  `{CNJ formatado: motivo_falha}` dos processos que ficaram sem
-  : arquivo, com os motivos de [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg); vazio quando todos
-    foram baixados. As falhas também saem num `UserWarning` e
-    ficam gravadas na pasta, e [`cposg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse) as devolve no
-    DataFrame. Com `retomada`, a pasta dela, que
-    [`cposg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse) lê.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável, como no [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg).
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `id_cnj` não é texto nem coleção, ou é a
         tabela inteira, um dicionário ou `bytes`.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `diretorio` e `retomada` vêm juntos, antes de
-        qualquer pedido.
+  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Quando `retomada` guarda outra busca, está
+        corrompida, tem arquivos alheios ou é usada por outra
+        execução, antes de qualquer pedido. Subclasse de `ValueError`.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando a coleta para com
+        processo gravado; `.resultado` traz a tabela da pasta.
+* **Retorna:**
+  Uma linha por processo pedido, e só por ele, com o número em
+  : `processo` (`None` na célula vazia) e o pedido em `id_cnj`
+    (o mesmo, salvo no incidente cujo cabeçalho não traz o
+    número), os dados do processo
+    (`data` em `date` nas listas `movimentacoes` e
+    `decisoes`) e `motivo_falha`: `None` no processo
+    lido; no que falhou, os motivos do [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg), em que
+    `nao_encontrado` quer dizer que a consulta de 2º grau não
+    mostra o número. As falhas saem num único `UserWarning`. Com
+    `retomada`, a tabela da pasta, na ordem de `id_cnj`.
 * **Tipo de retorno:**
-  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsp = jus.scraper("tjsp")
+>>> df = tjsp.cposg("0000000-00.0000.0.00.0000")
+```
 
 #### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -1138,6 +1113,31 @@ a raiz das páginas do `cpopg`.
 * **Type:**
   `BASE_URL` mais `CPOPG_PATH`
 
+#### cposg_download(id_cnj, `*`, diretorio=None, retomada=None)
+
+Baixa as páginas HTML do CPOSG.
+
+* **Parâmetros:**
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, como no [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta desta chamada, no lugar de [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
+    Não combina com `retomada`.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Como no [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg); cada processo vai para a pasta
+    com as linhas do [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg), e não em HTML.
+* **Retorna:**
+  `{CNJ formatado: motivo_falha}` dos processos que ficaram sem
+  : arquivo, com os motivos de [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg); vazio quando todos
+    foram baixados. As falhas também saem num `UserWarning` e
+    ficam gravadas na pasta, e [`cposg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse) as devolve no
+    DataFrame. Com `retomada`, a pasta dela, que
+    [`cposg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse) lê.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `id_cnj` não é texto nem coleção, ou é a
+        tabela inteira, um dicionário ou `bytes`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `diretorio` e `retomada` vêm juntos, antes de
+        qualquer pedido.
+* **Tipo de retorno:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
 #### cposg_parse(path)
 
 Lê os arquivos HTML baixados por [`cposg_download()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_download).
@@ -1186,9 +1186,10 @@ número pedido é o do agravo. As movimentações não são baixadas.
   * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Quando `retomada` guarda outra busca, está
         corrompida, tem arquivos alheios ou é usada por outra
         execução. Subclasse de `ValueError`.
-  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando a coleta para com
-        processo gravado, ou quando a consulta de 2º grau para depois
-        da de 1º; `.resultado` traz as linhas dos dois graus já lidas.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando o lote de um grau para
+        com números sem consulta, ou, com ou sem ela, quando a segunda
+        consulta para por um erro inesperado; `.resultado` traz as
+        linhas dos dois graus já lidas.
 * **Retorna:**
   Uma linha por vínculo em cada `fonte`, na ordem de `processos`;
   : a consulta sem vínculo sai numa linha só, e todo número pedido
@@ -1343,7 +1344,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fec665344a0>
+  - **item** = <function \_sem_celula_vazia at 0x7f80865344a0>
   - **digitos** = (20,)
   - **na_lista** = False
 

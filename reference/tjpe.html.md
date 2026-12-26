@@ -228,8 +228,8 @@ ficam no 2º grau, não aparecem.
         números sem consulta; `.resultado` traz a tabela da pasta.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O WAF desafiou e o Playwright não está instalado.
 * **Avisos:**
-  **\`\`UserWarning\`\`** – a busca não mostrou todos os derivados. Ela para em
-  30 processos, sem paginador; o número sai também com uma linha
+  **\`\`UserWarning\`\`** – a busca não mostrou todos os derivados, nem
+  dividida por data de autuação; o número sai também com uma linha
   `nao_informado`, sem `motivo_falha`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -343,7 +343,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fec665344a0>
+  - **item** = <function \_sem_celula_vazia at 0x7f80865344a0>
   - **digitos** = (20,)
   - **na_lista** = False
 
