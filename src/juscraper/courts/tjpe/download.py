@@ -305,7 +305,8 @@ def cjsg_download(
 
     Args:
         inp: Filtros validados da busca.
-        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        request_fn: HTTP callable que aplica retry + ``raise_for_status``, já com a
+            pausa entre os pedidos (``CjsgComCatalogos``).
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.

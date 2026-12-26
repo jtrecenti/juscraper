@@ -255,7 +255,8 @@ def cjsg_download_manager(
 
     Args:
         inp: Filtros validados da busca, repassados a :func:`build_cjsg_payload`.
-        request_fn: Função HTTP com retry e ``raise_for_status``.
+        request_fn: Função HTTP com retry e ``raise_for_status``, já com a
+            pausa entre os pedidos (``CjsgComCatalogos``).
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
