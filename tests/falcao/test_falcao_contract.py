@@ -34,6 +34,7 @@ from tests._helpers import (
     query_param_subset_matcher,
     urls_enviadas,
 )
+from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.falcao._falcao_contract import (
     _ENVELOPE_DE_ERRO,
     AVISO_DE_ORDEM,
@@ -246,13 +247,13 @@ def test_coleta_falhada_nao_entra_no_parse_do_download_path(tmp_path, raiz_tempo
 
 @responses.activate
 def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
+    registrar_listas("falcao")
     _register(
         "acordaos",
         tribunais="TST,TRT3",
         nomeRelator="DULCE MARIA SOLER GOMES RIJO",
         orgaoJulgador="1ª Turma,2ª Turma",
         classeProcesso="ROT",
-        faseProcessual="EX",
         prioridade="Acidente de Trabalho",
         temEmenta="S",
         pesquisaSomenteNasEmentas="false",
@@ -271,7 +272,6 @@ def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
         relator="DULCE MARIA SOLER GOMES RIJO",
         orgao_julgador=["1ª Turma", "2ª Turma"],
         classe=["ROT"],
-        fase_processual="EX",
         prioridade=["Acidente de Trabalho"],
         tem_ementa=True,
         somente_ementa=False,
@@ -279,6 +279,13 @@ def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
         data_juntada_inicio="01/01/2024",  # BR e ISO, ambas convertidas para ISO
         data_juntada_fim="2024-06-30",
     )
+    assert len(buscas_feitas()) == 1
+
+
+@responses.activate
+def test_fase_processual_vai_pela_sigla(falcao):
+    _register("sentencas", faseProcessual="EX,LIQ")
+    falcao.listar_decisoes("dano moral", paginas=1, colecao="sentencas", fase_processual=["Execução", "liq"])
     assert len(responses.calls) == 1
 
 
@@ -829,5 +836,7 @@ def test_corpo_que_nao_e_json_sem_expect_json_levanta_com_pagina_e_url():
 
 @responses.activate
 def test_lista_de_relatores_e_tribunal_unico(falcao):
-    _register(nomeRelator="A,B", tribunais="TST")
-    falcao.listar_decisoes("dano moral", paginas=1, relator=["A", "B"], tribunais="TST")
+    registrar_listas("falcao")
+    relatores = ["Emerson José Alves Lage", "JOSÉ BARBOSA FILHO"]
+    _register(nomeRelator=",".join(relatores), tribunais="TST")
+    falcao.listar_decisoes("dano moral", paginas=1, relator=relatores, tribunais="TST")

@@ -276,12 +276,22 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Tod
   `classe="Apelação Cível"` traz as decisões do SAJ, que grava a classe
   assim, e as do PJe, que grava `APELAÇÃO CÍVEL`. `"apelacao civel"` também traz as
   duas. Escrito como na lista (`"APELAÇÃO CÍVEL"`), vai só ele.
+- No Falcão, a lista dos relatores só tem os que assinam mais documentos, a de
+  prioridades para em 30 nomes e, em `sentencas` e `decisoesmonocraticas`, outras também
+  estão cortadas: vale a mesma regra, com o nome fora da lista enviado como veio e o aviso se a
+  busca não trouxer nada. As listas são as da `colecao`, lidas num pedido só. `classe` vai pela sigla (`ROT`).
+- Onde os valores são um conjunto fechado, a conferência não faz pedido, e o valor errado levanta
+  `ValidationError`: `tribunais` e `fase_processual` do Falcão (`"CO"` ou `"Conhecimento"`) e, no PDPJ,
+  `polo_parte`, `instancia`, `segmento_justica`, `fase`, `situacao_atual`, `tipo_operacao` e `campo_ordenacao`.
+- O Falcão ignora o filtro que a coleção não tem e devolve a busca inteira, sem erro. O juscraper o recusa com
+  `ValidationError`: `fase_processual` só vale em `sentencas`; `tem_ementa=True` e `somente_ementa=True`, só em
+  `acordaos`; `classe` e `prioridade`, em todas menos `precedentes`.
 - No STM, o portal aceita um nome por busca e guarda alguns relatores do acórdão também
   com espaço sobrando. Vai o nome sem ele, e um `UserWarning` diz quais ficaram de fora:
   para trazê-los, repita a busca com cada um, com o espaço.
 - A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
   listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
-  TJPA, o menu "Filtrar por" do STM) é lida na
+  TJPA, o menu "Filtrar por" do STM, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
   primeira busca que a usa e fica guardada no raspador, sem prazo de
   validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
@@ -353,10 +363,8 @@ filtro e copie o nome da coluna correspondente.
 | TJMT | `relator`, `orgao_julgador`, `classe` | não medido: o portal e a API estavam em manutenção em 26/12/2026 (HTTP 503) |
 | TJPA | `assunto` | o catálogo do portal só traz os 250 primeiros em ordem alfabética |
 | TRF3 | `relator`, `classe` | o portal procura as palavras do nome, e um nome parcial também vale |
-| Falcão | `tribunais`, `relator`, `orgao_julgador`, `classe`, `fase_processual`, `prioridade` | não medido |
 | DataJud | `orgao_julgador` | a API procura a expressão no nome do órgão |
-| ComunicaCNJ | `sigla_tribunal` | não medido |
-| PDPJ | os filtros de texto que não são id, número nem nome de pessoa | não medido |
+| PDPJ | `situacao_parte`, `tribunal` | a especificação pública da API só traz exemplos, e a API exige login: o que ela responde ao valor errado não foi medido |
 
 ### Filtros de data
 

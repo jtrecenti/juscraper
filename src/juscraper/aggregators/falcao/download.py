@@ -10,15 +10,19 @@ import json
 import logging
 import secrets
 import string
+from collections.abc import Iterable, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import requests
 
+from ...common.opcoes import Opcoes
 from ...core.corpo_json import corpo_json_objeto
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
-from .schemas import DATA_INICIO_PISO
+from ...utils.catalogo import opcoes_do_portal
+from .schemas import DATA_INICIO_PISO, em_csv
 
 if TYPE_CHECKING:
     from .schemas import InputListarDecisoesFalcao
@@ -27,6 +31,8 @@ logger = logging.getLogger(__name__)
 
 BASE_URL = "https://jurisprudencia.jt.jus.br/jurisprudencia-nacional-backend/api"
 SEARCH_URL = f"{BASE_URL}/no-auth/pesquisa"
+#: As listas de opções que o site mostra ao lado da busca, com as contagens de cada nome.
+FILTROS_URL = f"{SEARCH_URL}/filtros"
 
 _SITE_ORIGIN = "https://jurisprudencia.jt.jus.br"
 
@@ -156,6 +162,53 @@ def _verificar_400(resp: requests.Response, pagina: int | None) -> None:
         raise BuscaRecusadaPeloBackendError(str(mensagem), response=resp, pagina=pagina)
 
 
+#: Filtro conferido -> o nome da lista dele em :data:`FILTROS_URL`.
+LISTAS: dict[str, str] = {
+    "relator": "nome_relator",
+    "orgao_julgador": "orgao_julgador",
+    "classe": "ds_classe_judicial_sigla",
+    "prioridade": "prioridade",
+}
+# A lista de prioridades para em 30 nomes, e as contagens não mostram o corte, porque um documento tem várias. Em
+# 26/12/2026, a de ``acordaos`` não trazia "Puérpera", que tinha 2 acórdãos.
+_MAXIMO_DE_PRIORIDADES = 30
+
+
+def params_das_listas(colecao: str, *, session_id: str) -> dict[str, str]:
+    """A querystring de :data:`FILTROS_URL`: sem termo, as listas são as da coleção inteira."""
+    return {"texto": "", "colecao": colecao, "sessionId": session_id}
+
+
+def _contagem_dos_itens(itens: Iterable[Mapping[str, Any]]) -> int:
+    return sum(item["quantidade"] for item in itens)
+
+
+def ler_listas(dados: Mapping[str, Any], colecao: str) -> dict[str, Opcoes[str]]:
+    """As listas de opções de :data:`LISTAS` na resposta de :data:`FILTROS_URL`.
+
+    A lista é completa quando as contagens dela somam os documentos da coleção. Medido em 26/12/2026: a de classes
+    e a de órgãos são, em ``acordaos`` e ``recursorevista``; a de relatores para nos que têm mais documentos em
+    todas as coleções; e, em ``decisoesmonocraticas``, nenhuma traz os nomes do TST.
+    """
+    listas = {lista["nomeDoFiltro"]: lista["valoresFiltro"] or [] for lista in dados.get("filtrosDisponiveis") or []}
+    total = _contagem_dos_itens(item for item in listas.get("colecao", []) if item["valor"] == colecao)
+    dica_da_classe = "A classe vai pela sigla, a da coluna ``classe_sigla``."
+
+    def _opcoes(filtro: str) -> Opcoes[str]:
+        itens = listas.get(LISTAS[filtro], [])
+        cortada = filtro == "prioridade" and len(itens) >= _MAXIMO_DE_PRIORIDADES
+        opcoes = opcoes_do_portal(
+            [str(item["valor"]) for item in itens],
+            rotulo="Falcao",
+            filtro=filtro,
+            onde=f"na lista do site para {colecao}",
+            completa=0 < total <= _contagem_dos_itens(itens) and not cortada,
+        )
+        return replace(opcoes, dica=f"{opcoes.dica} {dica_da_classe}") if filtro == "classe" else opcoes
+
+    return {filtro: _opcoes(filtro) for filtro in LISTAS}
+
+
 def _csv_ordenado(valor: str) -> str:
     """Os valores do CSV em ordem: a mesma lista em outra ordem é a mesma busca."""
     return ",".join(sorted(valor.split(",")))
@@ -167,7 +220,7 @@ def filtros_ordenados(inp: InputListarDecisoesFalcao) -> dict[str, str | None]:
     A mesma lista em outra ordem é a mesma busca; a requisição segue a ordem passada.
     """
     return {
-        nome: None if valor is None else _csv_ordenado(_as_csv(valor))
+        nome: None if valor is None else _csv_ordenado(em_csv(valor))
         for nome in _FILTROS_CSV
         for valor in [getattr(inp, nome)]
     }
@@ -189,17 +242,13 @@ def apagar_paginas(diretorio: Path, colecao: str) -> None:
         arquivo.unlink()
 
 
-def _as_csv(valor: str | list[str]) -> str:
-    """Serializa um filtro (str ou list[str]) para o CSV que o backend espera."""
-    if isinstance(valor, (list, tuple)):
-        return ",".join(str(v) for v in valor)
-    return str(valor)
-
-
-def build_pesquisa_params(inp: InputListarDecisoesFalcao, *, session_id: str, pagina: int) -> dict[str, Any]:
+def build_pesquisa_params(
+    inp: InputListarDecisoesFalcao, *, session_id: str, pagina: int, nomes: Mapping[str, list[str]] | None = None
+) -> dict[str, Any]:
     """Monta a querystring do ``/no-auth/pesquisa``, com ``pagina`` (1-based) no ``page`` 0-based do backend.
 
-    Filtro ``None`` não vai; os multivalorados vão em CSV, com o nome do backend (``_FILTROS_CSV``).
+    Filtro ``None`` não vai; os multivalorados vão em CSV, com o nome do backend (``_FILTROS_CSV``). ``nomes`` traz
+    os de :data:`LISTAS` como o site os escreve; sem ele, vão os de ``inp``.
     """
     params: dict[str, Any] = {
         "texto": inp.pesquisa,
@@ -210,9 +259,9 @@ def build_pesquisa_params(inp: InputListarDecisoesFalcao, *, session_id: str, pa
     }
 
     for nome, chave in _FILTROS_CSV.items():
-        valor = getattr(inp, nome)
+        valor = (nomes or {}).get(nome, getattr(inp, nome))
         if valor is not None:
-            params[chave] = _as_csv(valor)
+            params[chave] = em_csv(valor)
 
     # ``temEmenta`` é a faceta ``possui_ementa``, de valores ``S``/``N``; com
     # ``true``, o backend devolvia 0 documentos. A busca só nas ementas manda

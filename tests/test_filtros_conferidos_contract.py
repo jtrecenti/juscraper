@@ -1,4 +1,4 @@
-"""Os filtros pelo nome, conferidos na lista de opções do portal antes da busca (``juscraper.utils.catalogo``).
+"""Os filtros pelo nome, conferidos na lista de opções do portal antes da busca, nos tribunais e agregadores.
 
 As listas são as dos portais (samples de 26/12/2026 e anteriores). A regra está em "Filtros pelo nome da opção",
 em ``docs/api-conventions.md``.
@@ -18,10 +18,11 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper import _SCRAPERS
+from juscraper.aggregators.comunica_cnj.download import BASE_URL as URL_DO_COMUNICA
+from juscraper.aggregators.falcao.download import SEARCH_URL as URL_DO_FALCAO
 from juscraper.common.identidade import identidade_da_busca
 from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.courts._cjsg import CjsgComCatalogos
 from juscraper.courts.stm.download import BASE_URL as URL_DO_STM
 from juscraper.courts.tjba.download import GRAPHQL_URL as URL_DO_TJBA
 from juscraper.courts.tjes.download import BASE_URL as URL_DO_TJES
@@ -83,6 +84,14 @@ _TJRO = Busca(
 )
 _STM = Busca("stm", URL_DO_STM, "cjsg/no_results.html", params_enviados, argumentos={"pesquisa": "dano moral"})
 _STM_PROCESSOS = Busca("stm", URL_DO_STM, "processos/no_results.html", params_enviados, "listar_processos")
+_FALCAO = Busca(
+    "falcao", URL_DO_FALCAO, "pesquisa/acordaos_vazio.json", params_enviados, "listar_decisoes",
+    argumentos={"pesquisa": "dano moral"},
+)
+_COMUNICA = Busca(
+    "comunica_cnj", URL_DO_COMUNICA, "listar_comunicacoes/no_results.json", params_enviados, "listar_comunicacoes",
+    argumentos={"pesquisa": "liminar"},
+)
 _TJBA = Busca(
     "tjba", URL_DO_TJBA, "cjsg/no_results.json", lambda r: corpo_json_enviado(r)["variables"]["decisaoFilter"],
     verbo=responses.POST, argumentos={"pesquisa": "dano moral"},
@@ -142,6 +151,14 @@ _CASOS = [
     (_STM_PROCESSOS, "assunto", '"lavagem" ou ocultacao de bens', "fq_assunto_pesquisa",
      '\\"LAVAGEM\\" OU OCULTAÇÃO DE BENS'),
     (_STM_PROCESSOS, "situacao", "aguardando  baixa", "fq_situacao", "AGUARDANDO BAIXA"),
+    (_FALCAO, "classe", "rot", "classeProcesso", "ROT"),
+    (_FALCAO, "orgao_julgador", "orgao especial", "orgaoJulgador", "Orgao Especial,Órgão Especial"),
+    # As listas de relatores e de prioridades do Falcão estão cortadas: o nome digitado vai junto.
+    (_FALCAO, "relator", "Alexandre Teixeira de Freitas Bastos Cunha", "nomeRelator",
+     "Alexandre Teixeira de Freitas Bastos Cunha,ALEXANDRE TEIXEIRA DE FREITAS BASTOS CUNHA"),
+    (_FALCAO, "prioridade", "assedio moral ou sexual", "prioridade",
+     "assedio moral ou sexual,Assédio Moral ou Sexual"),
+    (_COMUNICA, "sigla_tribunal", "tre-sp", "siglaTribunal", "TRE-SP"),
     (_TJBA, "relatores", "Vera  Lúcia Freire de Carvalho", "relatores", ["VERA LUCIA FREIRE DE CARVALHO"]),
     (_TJPA, "relator", "ezilda pastana mutran", "relator", "EZILDA PASTANA MUTRAN"),
     (_TJPE, "relator", "EURICO  BRANDAO DE BARROS CORREIA", "relator.equals", "Eurico Brandão de Barros Correia"),
@@ -168,7 +185,9 @@ def test_o_nome_vai_como_o_portal_o_escreve(busca, filtro, digitado, campo, espe
 
 _COMPLETAS = [
     (busca, filtro) for busca, filtro, _, _, esperado in _CASOS
-    if not isinstance(esperado, list) and (busca, filtro) not in ((_TJES, "relator"), (_TJES, "assunto"))
+    if not isinstance(esperado, list) and (busca, filtro) not in (
+        (_TJES, "relator"), (_TJES, "assunto"), (_FALCAO, "relator"), (_FALCAO, "prioridade")
+    )
 ] + [(_TJRO, "tipo"), (_TJBA, "relatores"), (_TJBA, "orgaos"), (_TJBA, "classe"), (_TJPE, "classe")]
 
 
@@ -188,6 +207,7 @@ _INCOMPLETAS = [
     (_TJES, "relator", "PAULO ABIGUENEM"),
     (_TJES_1G, "classe", "PROCEDIMENTO COMUM CIVIL"),
     (_TJRO, "classe", "APELACAO CIVIL"),
+    (_FALCAO, "relator", "ALEXANDRE TEIXEIRA DE FREITAS"),
 ]
 
 
@@ -240,6 +260,8 @@ _UM_POR_TRIBUNAL = [
     (_TJRO, {"relator": "JOSE TORRES FERREIRA"}),
     (_STM, {"classe": "APELAÇÃO"}),
     (_STM_PROCESSOS, {"classe": "ACORDO DE NÃO PERSECUÇÃO PENAL"}),
+    (_FALCAO, {"classe": "ROT"}),
+    (_COMUNICA, {"sigla_tribunal": "TJSP"}),
     (_TJBA, {"relatores": "VERA LUCIA FREIRE DE CARVALHO"}),
     (_TJPA, {"relator": "EZILDA PASTANA MUTRAN"}),
     (_TJPE, {"relator": "Eurico Brandão de Barros Correia"}),
@@ -488,6 +510,84 @@ def test_a_lista_e_a_busca_respeitam_a_pausa(busca, filtros, pausas):
 
 
 def test_todo_raspador_que_guarda_listas_tem_a_pausa_conferida():
-    com_listas = {sigla for sigla in _SCRAPERS if isinstance(jus.scraper(sigla), CjsgComCatalogos)}
+    com_listas = {sigla for sigla in _SCRAPERS if hasattr(jus.scraper(sigla), "_catalogos")}
 
     assert com_listas == {busca.tribunal for busca, _ in _COM_PAUSA}
+
+
+@responses.activate
+def test_varios_nomes_do_falcao_sao_conferidos_num_erro_so():
+    _FALCAO.registrar()
+
+    with pytest.raises(ValueError, match=r"classe \['Recurso Ordinário', 'XPTO'\] não estão.*pela sigla"):
+        _FALCAO.fazer(classe=["rot", "Recurso Ordinário", "XPTO"])
+    _FALCAO.fazer(classe="rot, ap")
+
+    [pedido] = buscas_feitas()
+    assert params_enviados(pedido)["classeProcesso"] == "ROT,AP"
+
+
+@responses.activate
+def test_nome_errado_entre_varios_do_falcao_avisa_mesmo_com_resultado():
+    """O total não mostra a falta: as decisões que vêm são as dos outros nomes."""
+    registrar_listas("falcao")
+    responses.add(responses.GET, URL_DO_FALCAO, body=load_sample("falcao", "pesquisa/acordaos_normal.json"))
+    existe = "ALEXANDRE TEIXEIRA DE FREITAS BASTOS CUNHA"
+
+    with pytest.warns(UserWarning, match="relator 'ALEXANDRE TEIXEIRA' não está.*só tem os dos outros nomes"):
+        jus.scraper("falcao", sleep_time=0).listar_decisoes_download(
+            "x", paginas=1, tamanho_pagina=5, relator=[existe, "ALEXANDRE TEIXEIRA"]
+        )
+
+    [pedido] = buscas_feitas()
+    assert params_enviados(pedido)["nomeRelator"] == f"{existe},ALEXANDRE TEIXEIRA"
+
+
+@pytest.mark.parametrize(
+    ("busca", "filtros"), [(_FALCAO, {"classe": "XPTO"}), (_COMUNICA, {"sigla_tribunal": "XPTO"})], ids=_id
+)
+@responses.activate
+def test_nome_recusado_nao_deixa_pasta_de_retomada(busca, filtros, tmp_path):
+    busca.registrar()
+
+    with pytest.raises(ValueError, match="'XPTO' não está"):
+        busca.fazer(**filtros, retomada=tmp_path / "pasta")
+
+    assert not (tmp_path / "pasta").exists()
+
+
+@responses.activate
+def test_nome_recusado_do_falcao_nao_deixa_pasta(tmp_path):
+    _FALCAO.registrar()
+
+    with pytest.raises(ValueError, match="'XPTO' não está"):
+        jus.scraper("falcao", sleep_time=0).listar_decisoes_download("x", diretorio=tmp_path / "saida", classe="XPTO")
+
+    assert not (tmp_path / "saida").exists()
+
+
+@pytest.mark.parametrize("busca_inteira", [False, True], ids=["pagina-1", "todas"])
+@responses.activate
+def test_zero_do_falcao_com_nome_fora_da_lista_avisa_uma_vez(busca_inteira, tmp_path):
+    """Na coleta de todas as páginas, com a pasta de ``retomada``, o zero vem da busca dividida por data."""
+    _FALCAO.registrar()
+    argumentos = {"paginas": None, "retomada": tmp_path} if busca_inteira else {}
+
+    with pytest.warns(UserWarning, match="a busca não trouxe nada, e prioridade 'Puérpera'") as avisos:
+        _FALCAO.fazer(prioridade="Puérpera", **argumentos)
+
+    assert len(avisos) == 1
+
+
+@responses.activate
+def test_cada_colecao_do_falcao_tem_a_sua_lista():
+    """Em ``recursorevista`` as prioridades são 29, sem corte: a que não está na lista é recusada."""
+    raspador = jus.scraper("falcao", sleep_time=0)
+    _FALCAO.registrar()
+    _FALCAO.fazer(raspador, prioridade="Idoso")
+
+    with pytest.raises(ValueError, match="'Puérpera' não está na lista do site para recursorevista"):
+        _FALCAO.fazer(raspador, colecao="recursorevista", prioridade="Puérpera")
+
+    assert len(buscas_feitas()) == 1
+    assert len(responses.calls) == 3

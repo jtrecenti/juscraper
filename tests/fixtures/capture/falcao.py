@@ -44,6 +44,11 @@ Cenarios capturados (busca ``"dano moral"``, 5 documentos por pagina):
                               qualquer busca (ver ``FALHA_PASSAGEIRA``). Não é
                               um cenário: é gravado quando aparece no caminho
                               de outro, e o pedido é repetido.
+    opcoes_{colecao}.json   — as listas de opções dos filtros
+                              (``/no-auth/pesquisa/filtros``) sem termo, em
+                              ``acordaos`` (relatores e prioridades cortados)
+                              e em ``recursorevista`` (só relatores cortados).
+                              Gravadas como vieram.
 
 A querystring vem de
 ``juscraper.aggregators.falcao.download.build_pesquisa_params``, a mesma
@@ -66,10 +71,12 @@ import requests
 
 from juscraper.aggregators.falcao.download import (
     DEFAULT_HEADERS,
+    FILTROS_URL,
     SEARCH_URL,
     FalhaPassageiraDoBackendError,
     build_pesquisa_params,
     gerar_session_id,
+    params_das_listas,
     verificar_resposta,
 )
 from juscraper.aggregators.falcao.schemas import COLECOES, InputListarDecisoesFalcao
@@ -83,6 +90,7 @@ PESQUISA_VAZIA = "juscraper_probe_zero_hits_xyzqwe"
 TAMANHO_PAGINA = 5
 PAUSA = 3.0
 TENTATIVAS = 10
+COLECOES_DAS_LISTAS = ("acordaos", "recursorevista")
 ARQUIVO_400 = "erro_400_passageiro.json"
 
 # Os campos de inteiro teor (``textoAcordao``, ``textoSentenca``,
@@ -156,13 +164,15 @@ def _truncar(valor: Any, inteiros: frozenset[str] = frozenset()) -> Any:
     return valor
 
 
-def _pedir(session: requests.Session, params: dict[str, Any], dest: Path, *, recusa: bool = False) -> requests.Response:
+def _pedir(
+    session: requests.Session, params: dict[str, Any], dest: Path, *, recusa: bool = False, url: str = SEARCH_URL
+) -> requests.Response:
     """O pedido, repetido no 400 passageiro, cujo corpo é gravado quando aparece.
 
     Com ``recusa``, devolve a resposta que o backend recusa, e a que ele aceita é erro.
     """
     for tentativa in range(1, TENTATIVAS + 1):
-        resp = session.get(SEARCH_URL, params=params, timeout=60)
+        resp = session.get(url, params=params, timeout=60)
         try:
             verificar_resposta(resp)
         except BuscaRecusadaError:
@@ -221,13 +231,20 @@ def main() -> None:
     cenarios.append(Cenario("acordaos", PESQUISA, "erro_403_alem_de_200_documentos.json", pagina=41, recusa=True))
     cenarios.extend(_TEXTOS_INTEIROS)
     pedidos = set(sys.argv[1:])
-    if desconhecidos := pedidos - {cenario.arquivo for cenario in cenarios}:
+    listas = {f"opcoes_{colecao}.json": colecao for colecao in COLECOES_DAS_LISTAS}
+    if desconhecidos := pedidos - {cenario.arquivo for cenario in cenarios} - set(listas):
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
     cenarios = [cenario for cenario in cenarios if not pedidos or cenario.arquivo in pedidos]
     for i, cenario in enumerate(cenarios):
         if i:
             time.sleep(PAUSA)
         _capture(session, session_id, dest, cenario)
+    for arquivo, colecao in listas.items():
+        if not pedidos or arquivo in pedidos:
+            time.sleep(PAUSA)
+            resp = _pedir(session, params_das_listas(colecao, session_id=session_id), dest, url=FILTROS_URL)
+            dump(dest / arquivo, resp.content)
+            logger.info("[falcao] wrote %s", arquivo)
 
     logger.info("[falcao] all samples written to %s", dest)
 

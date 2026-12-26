@@ -8,6 +8,8 @@ import requests
 import responses
 from responses.matchers import json_params_matcher, query_param_matcher
 
+from juscraper.aggregators.comunica_cnj.download import TRIBUNAIS_URL as URL_DO_COMUNICA
+from juscraper.aggregators.falcao.download import FILTROS_URL as URL_DO_FALCAO
 from juscraper.courts.stm.download import BASE_URL as URL_DO_STM
 from juscraper.courts.stm.download import build_cjsg_params, params_do_catalogo
 from juscraper.courts.stm.listar_processos_download import build_processos_params
@@ -68,6 +70,21 @@ def _stm() -> None:
         )
 
 
+def _falcao() -> None:
+    for colecao in ("acordaos", "recursorevista"):
+        responses.add(
+            responses.GET, URL_DO_FALCAO, body=load_sample("falcao", f"pesquisa/opcoes_{colecao}.json"),
+            content_type=_JSON, match=[query_param_matcher({"colecao": colecao}, strict_match=False)],
+        )
+
+
+def _comunica_cnj() -> None:
+    responses.add(
+        responses.GET, URL_DO_COMUNICA, body=load_sample("comunica_cnj", "listar_comunicacoes/opcoes.json"),
+        content_type=_JSON,
+    )
+
+
 def _tjba() -> None:
     for filtro, (consulta, *_) in LISTAS_DO_TJBA.items():
         nome = "classes" if filtro == "classe" else filtro
@@ -93,12 +110,13 @@ def _tjpe() -> None:
 
 
 _REGISTRAR = {
+    "falcao": _falcao, "comunica_cnj": _comunica_cnj,
     "tjrn": _tjrn, "tjes": _tjes, "tjro": _tjro, "tjpi": _tjpi, "stm": _stm,
     "tjba": _tjba, "tjpa": _tjpa, "tjpb": _tjpb, "tjpe": _tjpe, "tjrs": _tjrs,
 }
 
 _URLS = {
-    *URLS_DO_TJRN.values(), URL_DO_TJRO, URL_DO_TJPA,
+    *URLS_DO_TJRN.values(), URL_DO_TJRO, URL_DO_TJPA, URL_DO_COMUNICA,
     *(url for url, *_ in LISTAS_DO_TJPE.values()), *(url for url, _ in LISTAS_DO_TJPB.values()),
 }
 
@@ -114,6 +132,7 @@ def e_lista(pedido: requests.PreparedRequest) -> bool:
     return (
         url in _URLS
         or "/facets?" in url
+        or url.startswith(URL_DO_FALCAO)
         or f"q={TERMO_DO_CATALOGO}" in url
         or (url.startswith(URL_DO_STM) and url.endswith("rows=1"))
         # O TJBA e o TJRS dão as listas no endereço da busca: quem diz é o corpo.

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from juscraper.common.sob_demanda import pd
 
-from ...common.opcoes import SEM_CONFERENCIA
+from ...common.opcoes import PELO_NOME_DA_OPCAO, SEM_CONFERENCIA, Opcao, Opcoes
 from ...schemas import (
     EntradaEstrita,
     IdCnjDoLote,
@@ -38,6 +38,141 @@ class InputCnjPdpj(RetomadaMixin):
     id_cnj: IdCnjDoLote
 
 
+# Os conjuntos fechados da especificação pública da API (``processo-api/v2/api-docs``, v2.0.2, lida em 26/12/2026):
+# o ``enum`` de cada parâmetro ou, em ``polo_parte``, ``instancia`` e ``campo_ordenacao``, os valores que a descrição
+# enumera. ``situacao_atual`` traz os nomes como estão lá ("Supenso/Sobrestado por SIRDR").
+POLOS: tuple[str, ...] = (
+    "ASSISTENTE_DESINTERESSADO_AMICUS_CURAE",
+    "ATIVO",
+    "FISCAL_LEI",
+    "NAO_VINCULADOS",
+    "OUTROS_PARTICIPANTES",
+    "PASSIVO",
+    "TERCEIRO",
+    "TESTEMUNHA_JUIZO",
+    "VITIMA",
+)
+INSTANCIAS: tuple[str, ...] = (
+    "PRIMEIRO_GRAU",
+    "SEGUNDO_GRAU",
+    "TERCEIRO_GRAU",
+    "QUARTO_GRAU",
+)
+SEGMENTOS: tuple[str, ...] = (
+    "JUSTICA_MILITAR_UNIAO",
+    "JUSTICA_MILITAR_ESTADUAL",
+    "JUSTICA_TRABALHO",
+    "JUSTICA_ELEITORAL",
+    "JUSTICA_FEDERAL",
+    "JUSTICA_ESTADUAL",
+    "SUPERIOR_TRIBUNAL_JUSTICA",
+    "SUPREMO_TRIBUNAL_FEDERAL",
+    "CONSELHO_NACIONAL_JUSTICA",
+)
+FASES: tuple[str, ...] = (
+    "CONHECIMENTO",
+    "EXECUÇÃO",
+    "INVÁLIDO",
+    "INVESTIGATÓRIA",
+    "NÃO INFORMADO",
+    "OUTRO",
+    "PRÉ-PROCESSUAL",
+)
+SITUACOES: tuple[str, ...] = (
+    "Arquivado definitivamente",
+    "Arquivado provisoriamente",
+    "Audiência conciliatória designada",
+    "Audiência não conciliatória designada",
+    "Baixado definitivamente",
+    "Concluso",
+    "Distribuição cancelada",
+    "Tramitando",
+    "Recurso interno iniciado",
+    "Remetido",
+    "Sessão do juri designada",
+    "Suspenso/sobrestado por despacho judicial",
+    "Suspenso/sobrestado por decisão judicial",
+    "Suspenso/Sobrestado por IRDR",
+    "Suspenso/sobrestado por Recurso Repetitivo",
+    "Suspenso/sobrestado por Repercussão Geral",
+    "Perícia agendada",
+    "Perícia designada",
+    "Perícia reagendada",
+    "Concluso para despacho",
+    "Concluso para decisão",
+    "Concluso para julgamento",
+    "Concluso para admissibilidade recursal",
+    "Audiência conciliatória redesignada",
+    "Audiência não conciliatória redesignada",
+    "Sessão do juri redesignada",
+    "Pendente",
+    "Suspenso/sobrestado por Ação de Controle Concentrado de Constitucionalidade",
+    "Suspenso/sobrestado por Controvérsia",
+    "Suspenso/sobrestado por Grupo de Representativos",
+    "Suspenso/sobrestado por IAC",
+    "Suspenso/sobrestado por Recurso de Revista Repetitiva",
+    "Supenso/Sobrestado por SIRDR",
+    "Remetido para outra instância",
+    "Suspenso/sobrestado por prejudicialidade de RE",
+    "Sessão Restaurativa designada",
+    "Sessão Restaurativa redesignada",
+    "Redistribuído para outro Tribunal",
+    "Denúncia/queixa recebida",
+    "Distribuído",
+    "Execução não criminal iniciada",
+    "Recebido pelo Tribunal",
+    "Fase processual iniciada",
+    "Classe evoluída para ação penal",
+    "Liquidação iniciada",
+    "Ato infracional iniciado",
+    "Classe evoluída para ato infracional",
+    "Execução não criminal",
+    "Remetido em grau de recurso",
+)
+OPERACOES: tuple[str, ...] = (
+    "Alteração de documentos",
+    "Alteração de metadados",
+    "Alteração de movimentos",
+    "Alteração de partes",
+    "Exclusão de processo",
+    "Identificação de petição inicial",
+    "Inserção de processo",
+)
+ORDENACOES: tuple[str, ...] = (
+    "dataHoraUltimoMovimento",
+    "dataHoraAtualizacao",
+    "dataHoraPrimeiroAjuizamento",
+    "dataHoraUltimoAjuizamento",
+)
+
+_CONJUNTOS: dict[str, Opcoes[str]] = {
+    filtro: Opcoes(
+        [Opcao(valor, valor) for valor in valores], rotulo="PDPJ", filtro=filtro, onde="na especificação da API"
+    )
+    for filtro, valores in {
+        "polo_parte": POLOS,
+        "instancia": INSTANCIAS,
+        "segmento_justica": SEGMENTOS,
+        "fase": FASES,
+        "situacao_atual": SITUACOES,
+        "tipo_operacao": OPERACOES,
+        "campo_ordenacao": ORDENACOES,
+    }.items()
+}
+
+
+def _na_grafia_da_api(valor: str | None, info: ValidationInfo) -> str | None:
+    """Leva o nome digitado ao valor da especificação; o texto em branco segue como veio."""
+    if not valor or not valor.strip() or info.field_name is None:
+        return valor
+    return _CONJUNTOS[info.field_name].valor(valor)
+
+
+def _um_de(valores: tuple[str, ...]) -> str:
+    """Os valores do filtro, para a descrição do campo."""
+    return "Um de " + ", ".join(f"``{valor}``" for valor in valores) + f", {PELO_NOME_DA_OPCAO}."
+
+
 _DATA_HORA = "Formato ``yyyy-MM-dd'T'HH:mm:ss.SSS``."
 
 
@@ -51,8 +186,10 @@ class _InputFiltrosPdpj(EntradaEstrita):
     cpf_cnpj_parte: str | None = Field(default=None, description="CPF ou CNPJ da parte, com ou sem formatação.")
     nome_parte: str | None = None
     outro_nome_parte: str | None = None
-    polo_parte: str | None = Field(default=None, description=f"``ATIVO`` ou ``PASSIVO``, {SEM_CONFERENCIA}.")
-    situacao_parte: str | None = Field(default=None, description=f"Situação da parte, {SEM_CONFERENCIA}.")
+    polo_parte: str | None = Field(default=None, description=_um_de(POLOS))
+    situacao_parte: str | None = Field(
+        default=None, description=f"Situação da parte, como ``ATIVO`` ou ``BAIXADO``, {SEM_CONFERENCIA}."
+    )
     nome_representante: str | None = None
     oab_representante: str | None = Field(
         default=None, description="OABs separadas por vírgula, como ``GO64656,SP12345``.",
@@ -69,12 +206,8 @@ class _InputFiltrosPdpj(EntradaEstrita):
         default=None,
         description="O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.",
     )
-    instancia: str | None = Field(
-        default=None, description=f"Por exemplo, ``PRIMEIRO_GRAU`` ou ``SEGUNDO_GRAU``, {SEM_CONFERENCIA}.",
-    )
-    segmento_justica: str | None = Field(
-        default=None, description=f"Por exemplo, ``JUSTICA_FEDERAL`` ou ``JUSTICA_ESTADUAL``, {SEM_CONFERENCIA}.",
-    )
+    instancia: str | None = Field(default=None, description=_um_de(INSTANCIAS))
+    segmento_justica: str | None = Field(default=None, description=_um_de(SEGMENTOS))
     tribunal: str | None = Field(
         default=None, description=f"Até cinco siglas separadas por vírgula, {SEM_CONFERENCIA}.",
     )
@@ -85,6 +218,8 @@ class _InputFiltrosPdpj(EntradaEstrita):
     data_atualizacao_fim: str | None = Field(default=None, description=_DATA_HORA)
     data_primeiro_ajuizamento_inicio: str | None = Field(default=None, description=_DATA_HORA)
     data_primeiro_ajuizamento_fim: str | None = Field(default=None, description=_DATA_HORA)
+    _conferir = field_validator("polo_parte", "instancia", "segmento_justica")(_na_grafia_da_api)
+
     # ``apenasFiltroIdOuNumeroProcesso`` (boolean) fica de fora: a especificação
     # pública da API (``processo-api/v2/api-docs``, Swagger v1.7.36, conferida
     # em 27/11/2026) o declara em ``GET /api/v1/processos`` e em
@@ -94,30 +229,20 @@ class _InputFiltrosPdpj(EntradaEstrita):
 class InputPesquisaPdpj(PaginasMixin, RetomadaMixin, _InputFiltrosPdpj):
     """Filtros de :meth:`PdpjScraper.pesquisa`, em ``GET /api/v1/processos``, com paginação e ordenação."""
 
-    fase: str | None = Field(
-        default=None,
-        description="``CONHECIMENTO``, ``EXECUÇÃO``, ``INVÁLIDO``, ``INVESTIGATÓRIA``, ``NÃO INFORMADO``, ``OUTRO`` "
-        f"ou ``PRÉ-PROCESSUAL``, {SEM_CONFERENCIA}.",
-    )
-    situacao_atual: str | None = Field(
-        default=None, description=f"Use os acentos e maiúsculas da API, {SEM_CONFERENCIA}. Exemplos "
-        "incluem ``Tramitando``, ``Baixado definitivamente``, ``Arquivado provisoriamente`` e ``Suspenso/sobrestado "
-        "por Recurso Repetitivo``. Consulte a lista completa na especificação.",
-    )
-    tipo_operacao: str | None = Field(
-        default=None,
-        description="``Inserção de processo``, ``Alteração de documentos``, ``Alteração de metadados``, ``Alteração "
-        "de movimentos``, ``Alteração de partes``, ``Exclusão de processo`` ou ``Identificação de "
-        f"petição inicial``, {SEM_CONFERENCIA}.",
-    )
+    fase: str | None = Field(default=None, description=_um_de(FASES))
+    situacao_atual: str | None = Field(default=None, description=_um_de(SITUACOES))
+    tipo_operacao: str | None = Field(default=None, description=_um_de(OPERACOES))
     campo_ordenacao: str | None = Field(
         default=None,
-        description="Ordem decrescente por ``dataHoraUltimoMovimento`` (padrão da API), ``dataHoraAtualizacao``, "
-        f"``dataHoraPrimeiroAjuizamento`` ou ``dataHoraUltimoAjuizamento``, {SEM_CONFERENCIA}.",
+        description=f"A data da ordem decrescente; sem ele, ``dataHoraUltimoMovimento``. {_um_de(ORDENACOES)}",
     )
     itens_por_pagina: TamanhoPagina = Field(
         default=100,
         description="A API ignora o valor enviado em ``maxElementsSize``. Use ``paginas`` para limitar a coleta.",
+    )
+
+    _conferir_da_pesquisa = field_validator("fase", "situacao_atual", "tipo_operacao", "campo_ordenacao")(
+        _na_grafia_da_api
     )
 
 

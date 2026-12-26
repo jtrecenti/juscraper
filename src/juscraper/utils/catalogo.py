@@ -1,8 +1,9 @@
 """Os filtros pelo nome conferidos nas listas de opções que o portal publica, antes da busca."""
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from itertools import chain
 from typing import TypeVar
 
 from juscraper.common.avisos import avisar
@@ -65,32 +66,50 @@ def ler_lista_avulsa(catalogos: CatalogosLidos, filtro: str, ler: Callable[[], O
     return ler_lista(catalogos, filtro, filtro, lambda: {filtro: ler()})
 
 
+def _conferir_filtro(digitados: list[str], opcoes: Opcoes[str], *, varios: bool) -> tuple[list[str], list[str]]:
+    """O que os nomes de um filtro mandam ao portal e, na lista incompleta, os que não estão nela."""
+    if opcoes.completa and not varios:
+        return [opcoes.valor(nome) for nome in digitados], []
+    da_lista = {nome: opcoes.grafias(nome) if varios else [] for nome in digitados}
+    fora = [nome for nome, grafias in da_lista.items() if not grafias]
+    if opcoes.completa:
+        opcoes.valores(fora)  # Levanta com todos os que faltam numa mensagem só.
+        return list(dict.fromkeys(chain(*da_lista.values()))), []
+    return list(dict.fromkeys(chain(*((nome, *grafias) for nome, grafias in da_lista.items())))), fora
+
+
+def _avisos_dos_de_fora(fora: list[str], opcoes: Opcoes[str], *, entre_varios: bool) -> list[str]:
+    """Os avisos guardados para a busca que der zero; o do nome pedido junto de outros sai já."""
+    if not entre_varios:
+        return [opcoes.aviso_de_busca_vazia(nome) for nome in fora]
+    for nome in fora:
+        avisar(opcoes.aviso_entre_varios(nome))
+    return []
+
+
 def conferir_nomes(
-    valores: Mapping[str, str | None], opcoes_de: Callable[[str], Opcoes[str]], *, varios: bool
+    valores: Mapping[str, str | Sequence[str] | None], opcoes_de: Callable[[str], Opcoes[str]], *, varios: bool
 ) -> NomesConferidos:
     """Leva cada filtro de ``valores`` ao nome da lista de ``opcoes_de(filtro)``, que só é lida se ele veio.
 
     Args:
-        valores: O nome digitado em cada filtro; ``None`` ou em branco fica de fora.
+        valores: O nome digitado em cada filtro, ou os nomes, com ``varios``; ``None`` ou em branco fica de fora.
         opcoes_de: A lista de opções do filtro.
         varios: O portal aceita vários nomes por filtro: as opções que só diferem por acento, caixa ou espaço vão
             juntas, salvo quando o nome é exatamente o de uma.
+
+    O nome fora de uma lista incompleta, pedido junto de outros no mesmo filtro, avisa aqui: o total da busca não
+    mostraria a falta dele.
 
     Raises:
         ValueError: O nome fora de uma lista completa, com os mais parecidos, ou, sem ``varios``, que casa com mais
             de uma opção e não é exatamente o nome de uma.
     """
     nomes: dict[str, list[str]] = {}
-    avisos = []
+    avisos: list[str] = []
     for filtro, valor in valores.items():
-        if not valor or not valor.strip():
-            continue
-        opcoes = opcoes_de(filtro)
-        da_lista = opcoes.grafias(valor) if varios else []
-        if opcoes.completa:
-            nomes[filtro] = da_lista or [opcoes.valor(valor)]
-            continue
-        nomes[filtro] = list(dict.fromkeys((valor, *da_lista)))
-        if not da_lista:
-            avisos.append(opcoes.aviso_de_busca_vazia(valor))
+        digitados = [nome for nome in ([valor] if isinstance(valor, str) else valor or ()) if nome.strip()]
+        if digitados:
+            nomes[filtro], fora = _conferir_filtro(digitados, opcoes := opcoes_de(filtro), varios=varios)
+            avisos += _avisos_dos_de_fora(fora, opcoes, entre_varios=len(digitados) > 1)
     return NomesConferidos(nomes, tuple(avisos))

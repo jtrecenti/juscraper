@@ -23,7 +23,7 @@ from typing import Annotated, ClassVar
 
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 
-from ...common.opcoes import SEM_CONFERENCIA
+from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     AutoChunkMixin,
     DataConvertida,
@@ -67,8 +67,60 @@ ORDENACOES: tuple[str, ...] = (
 TAMANHOS_PERMITIDOS: tuple[int, ...] = (5, 10)
 """Tamanhos de pagina que o backend libera para usuario nao autenticado."""
 
+TRIBUNAIS: tuple[str, ...] = ("TST", "CSJT", *(f"TRT{regiao}" for regiao in range(1, 25)), "STF", "STJ")
+"""Siglas do filtro ``tribunais``; ``STF`` e ``STJ`` só têm documentos em ``precedentes``.
+
+Medido em 26/12/2026: em ``acordaos``, ``sentencas``, ``recursorevista`` e ``precedentes``, a soma dos documentos
+de cada sigla é o total da coleção.
+"""
+
+FASES: dict[str, str] = {
+    "CO": "Conhecimento",
+    "EX": "Execução",
+    "LIQ": "Liquidação",
+    "ARQ": "Arquivado",
+    "FASE PROCESSUAL - SEM INFORMAÇÃO": "Sem informação",
+}
+"""Fases do filtro ``fase_processual``, com o nome que o site mostra: somam as 30.038.295 sentenças (26/12/2026)."""
+
+# Os dois conjuntos são fechados: o backend compara a sigla exata e responde zero, sem erro, a "trt1", "co" ou
+# "Conhecimento" (26/12/2026). ``STF`` em ``acordaos`` também dá zero, e esse zero é verdadeiro.
+_CONJUNTOS: dict[str, Opcoes[str]] = {
+    "tribunais": Opcoes(
+        [Opcao(sigla, sigla) for sigla in TRIBUNAIS],
+        rotulo="Falcao", filtro="tribunais", onde="entre as siglas do site",
+    ),
+    "fase_processual": Opcoes(
+        [Opcao(nome, sigla, apelidos=(sigla,)) for sigla, nome in FASES.items()],
+        rotulo="Falcao", filtro="fase_processual", onde="entre as fases do site", com_valor=True,
+    ),
+}
+
+_DECISOES = tuple(colecao for colecao in COLECOES if colecao != "precedentes")
+# As coleções em que o backend aplica cada filtro. Nas outras ele o ignora e devolve a busca inteira, sem erro
+# (26/12/2026: "dano moral" em 04/03/2024 trazia as mesmas 852 monocráticas com e sem a fase, e com e sem ementa).
+_SO_NAS_COLECOES: dict[str, tuple[str, ...]] = {
+    "classe": _DECISOES,
+    "prioridade": _DECISOES,
+    "fase_processual": ("sentencas",),
+    "tem_ementa": ("acordaos",),
+    "somente_ementa": ("acordaos",),
+}
+
 _LISTA_OU_CSV = "Um valor, uma lista ou valores separados por vírgula."
-_NOMES = f"O texto exato do portal, {SEM_CONFERENCIA}. {_LISTA_OU_CSV}"
+_NOMES = f"O nome como no site, {PELO_NOME_DA_OPCAO}. {_LISTA_OU_CSV}"
+
+
+def em_csv(valor: str | list[str]) -> str:
+    """Serializa um filtro (str ou list[str]) para o CSV que o backend espera."""
+    if isinstance(valor, (list, tuple)):
+        return ",".join(str(v) for v in valor)
+    return str(valor)
+
+
+def valores_do_filtro(valor: str | list[str] | None) -> list[str]:
+    """Os valores de um filtro (texto, CSV ou lista), sem o espaço em volta, que o backend também tira."""
+    return [] if valor is None else [parte.strip() for parte in em_csv(valor).split(",")]
 
 
 class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
@@ -91,24 +143,33 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
         + ", os tamanhos que o backend libera sem login.",
     )
     tribunais: FiltroCsv = Field(
-        default=None, description=f"Siglas, como ``TST`` ou ``TRT3``, {SEM_CONFERENCIA}. {_LISTA_OU_CSV}"
+        default=None,
+        description=f"Siglas, como ``TST`` ou ``TRT3``, {PELO_NOME_DA_OPCAO}; ``STF`` e ``STJ`` só têm documentos em "
+        f"``precedentes``. {_LISTA_OU_CSV}",
     )
     relator: FiltroCsv = Field(default=None, description=_NOMES)
     orgao_julgador: FiltroCsv = Field(default=None, description=_NOMES)
     classe: FiltroCsv = Field(
         default=None,
-        description="Siglas da classe, como ``ROT`` ou ``ATOrd``, as da coluna ``classe_sigla``; o nome por extenso "
-        f"não acha nada, sem erro ({SEM_CONFERENCIA}). {_LISTA_OU_CSV}",
+        description="Siglas da classe, como ``ROT`` ou ``ATOrd``, as da coluna ``classe_sigla`` "
+        f"({PELO_NOME_DA_OPCAO}), e não o nome por extenso; não vale em ``precedentes``. {_LISTA_OU_CSV}",
     )
-    fase_processual: FiltroCsv = Field(default=None, description=_NOMES)
-    prioridade: FiltroCsv = Field(default=None, description=_NOMES)
+    fase_processual: FiltroCsv = Field(
+        default=None,
+        description="Só com ``colecao=\"sentencas\"``: "
+        + ", ".join(f"``{sigla}`` ({nome})" for sigla, nome in FASES.items())
+        + f", pela sigla ou {PELO_NOME_DA_OPCAO}. {_LISTA_OU_CSV}",
+    )
+    prioridade: FiltroCsv = Field(default=None, description=f"{_NOMES} Não vale em ``precedentes``.")
     tem_ementa: bool | None = Field(
-        default=None, description="``True``, só os documentos com ementa; ``False``, só os sem ementa."
+        default=None,
+        description="``True``, só os documentos com ementa, e só com ``colecao=\"acordaos\"``; ``False``, só os sem "
+        "ementa.",
     )
     somente_ementa: bool | None = Field(
         default=None,
-        description="Busca o termo só nas ementas, e então só nos documentos com ementa; não combina com "
-        "``tem_ementa=False``.",
+        description="Busca o termo só nas ementas, e então só nos documentos com ementa; só com "
+        "``colecao=\"acordaos\"``, e não combina com ``tem_ementa=False``.",
     )
     ordenacao: str | None = Field(
         default=None,
@@ -139,15 +200,24 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
     def _sem_valor_vazio_no_csv(cls, valor: str | list[str] | None, info: ValidationInfo) -> str | list[str] | None:
         # O backend parte o filtro na vírgula: ``"TRT1,,TRT2"``, ``",TRT1"`` e o item
         # ``"TRT1,"`` da lista mandariam um valor vazio, que filtra por outra coisa.
-        if valor is None:
-            return None
-        csv = valor if isinstance(valor, str) else ",".join(valor)
-        if any(not parte.strip() for parte in csv.split(",")):
+        if not all(valores_do_filtro(valor)):
             raise ValueError(
                 f"{info.field_name} não aceita valor vazio entre vírgulas (recebeu {valor!r}); "
                 "o backend parte o filtro na vírgula. Para buscar sem o filtro, passe None."
             )
         return valor
+
+    @field_validator(*_CONJUNTOS)
+    @classmethod
+    def _na_grafia_do_site(cls, valor: str | list[str] | None, info: ValidationInfo) -> str | list[str] | None:
+        """Leva a sigla ou o nome à sigla do site; o que já está nela não muda, nem na pasta de ``retomada``."""
+        if valor is None or info.field_name is None:
+            return valor
+        digitados = valores_do_filtro(valor)
+        siglas = _CONJUNTOS[info.field_name].valores(digitados)
+        if set(digitados) == set(siglas):
+            return valor
+        return ",".join(siglas) if isinstance(valor, str) else siglas
 
     @field_validator("tamanho_pagina")
     @classmethod
@@ -180,6 +250,17 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
                 f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
                 "o início que a busca envia quando só o limite superior é informado."
             )
+        return self
+
+    @model_validator(mode="after")
+    def _filtro_que_a_colecao_tem(self) -> InputListarDecisoesFalcao:
+        # ``tem_ementa=False`` passa: onde não há ementa, a busca inteira é a resposta certa.
+        for filtro, colecoes in _SO_NAS_COLECOES.items():
+            if getattr(self, filtro) and self.colecao not in colecoes:
+                raise ValueError(
+                    f"{filtro} não vale em colecao={self.colecao!r}: o backend ignora o filtro e devolve a busca "
+                    f"inteira, sem erro. Ele só filtra em {', '.join(colecoes)}."
+                )
         return self
 
     @model_validator(mode="after")

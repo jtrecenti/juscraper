@@ -4,6 +4,7 @@ Run from repo root::
 
     python -m tests.fixtures.capture.comunica_cnj               # os quatro cenarios da listagem
     python -m tests.fixtures.capture.comunica_cnj conferencia   # so os da conferencia de paginas
+    python -m tests.fixtures.capture.comunica_cnj opcoes        # so a lista de siglas
 
 This script exercises ``ComunicaCNJScraper.listar_comunicacoes`` against
 the real CNJ public Comunicacoes Processuais API and dumps the raw JSON
@@ -25,6 +26,8 @@ Cenarios capturados:
                                     sem ``count`` nem ``items``), da pagina
                                     distante alem dos 10000 resultados da
                                     contagem (HTTP 500).
+    opcoes.json                   — as instituicoes por estado, com a sigla que
+                                    ``siglaTribunal`` filtra (``/tribunal``).
 
 A querystring e construida por
 ``juscraper.aggregators.comunica_cnj.download.build_listar_comunicacoes_params`` —
@@ -43,7 +46,12 @@ from typing import Any
 
 import requests
 
-from juscraper.aggregators.comunica_cnj.download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
+from juscraper.aggregators.comunica_cnj.download import (
+    BASE_URL,
+    DEFAULT_HEADERS,
+    TRIBUNAIS_URL,
+    build_listar_comunicacoes_params,
+)
 from juscraper.aggregators.comunica_cnj.schemas import InputListarComunicacoesComunicaCNJ
 from tests.fixtures.capture._util import dump, samples_dir_for
 
@@ -116,6 +124,14 @@ def capture_erro_api(session: requests.Session, dest: Path) -> None:
     logger.info("[comunica_cnj] wrote erro_api.json (HTTP %s)", response.status_code)
 
 
+def _capture_opcoes(session: requests.Session, dest: Path) -> None:
+    """Grava ``opcoes.json``, a lista de siglas do site, como veio."""
+    response = session.get(TRIBUNAIS_URL, timeout=60)
+    response.raise_for_status()
+    dump(dest / "opcoes.json", response.content)
+    logger.info("[comunica_cnj] wrote opcoes.json")
+
+
 def main() -> None:
     """Capture the samples from the live ComunicaCNJ API.
 
@@ -131,6 +147,9 @@ def main() -> None:
     session.headers.update(DEFAULT_HEADERS)
     if sys.argv[1:] == ["conferencia"]:
         _capture_conferencia(session, dest)
+        return
+    if sys.argv[1:] == ["opcoes"]:
+        _capture_opcoes(session, dest)
         return
 
     # 1) Multi-page (page 1): termo comum + itens_por_pagina=10.
@@ -178,6 +197,7 @@ def main() -> None:
     _capture(session, params_nr, dest, "no_results.json")
 
     _capture_conferencia(session, dest)
+    _capture_opcoes(session, dest)
 
     logger.info("[comunica_cnj] all samples written to %s", dest)
 

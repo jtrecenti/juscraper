@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
+from juscraper.aggregators.falcao.download import ler_listas
 from juscraper.aggregators.falcao.schemas import InputListarDecisoesFalcao
 
 
@@ -54,3 +55,58 @@ def test_filtro_csv_recusa_valor_vazio(campo, valor):
 @pytest.mark.parametrize("valor", ["", " ", []])
 def test_filtro_csv_em_branco_e_sem_filtro(campo, valor):
     assert getattr(InputListarDecisoesFalcao(pesquisa="x", **{campo: valor}), campo) is None
+
+
+@pytest.mark.parametrize(
+    ("digitado", "esperado"),
+    [
+        ("trt1", "TRT1"),
+        (["trt1", "TST"], ["TRT1", "TST"]),
+        # O que já está na grafia do site fica como veio: é a identidade das pastas de ``retomada`` já gravadas.
+        ("TRT2, TRT1", "TRT2, TRT1"),
+        (["TST"], ["TST"]),
+    ],
+)
+def test_tribunais_na_grafia_do_site(digitado, esperado):
+    assert InputListarDecisoesFalcao(pesquisa="x", tribunais=digitado).tribunais == esperado
+
+
+def test_tribunal_e_fase_que_nao_existem_sao_recusados():
+    with pytest.raises(ValidationError, match="tribunais 'TRT99' não está entre as siglas do site"):
+        InputListarDecisoesFalcao(pesquisa="x", tribunais="TRT99")
+    with pytest.raises(ValidationError, match="fase_processual 'Recursal' não está entre as fases do site"):
+        InputListarDecisoesFalcao(pesquisa="x", colecao="sentencas", fase_processual="Recursal")
+
+
+@pytest.mark.parametrize(
+    ("colecao", "filtros"),
+    [
+        ("acordaos", {"fase_processual": "CO"}),
+        ("precedentes", {"classe": "ROT"}),
+        ("precedentes", {"prioridade": "Idoso"}),
+        ("sentencas", {"tem_ementa": True}),
+        ("recursorevista", {"somente_ementa": True}),
+    ],
+)
+def test_filtro_que_a_colecao_ignora_e_recusado(colecao, filtros):
+    """O backend devolvia a busca inteira, como se o filtro valesse (26/12/2026)."""
+    with pytest.raises(ValidationError, match=f"não vale em colecao='{colecao}'"):
+        InputListarDecisoesFalcao(pesquisa="x", colecao=colecao, **filtros)
+
+
+def test_sem_ementa_passa_onde_nao_ha_ementa():
+    InputListarDecisoesFalcao(pesquisa="x", colecao="sentencas", tem_ementa=False, somente_ementa=False)
+
+
+def test_lista_que_nao_soma_a_colecao_nao_e_completa():
+    """Em ``decisoesmonocraticas``, as listas não têm os nomes do TST: as contagens somam 5 dos 9 milhões."""
+    def _dados(total):
+        listas = {"colecao": [("acordaos", total)], "ds_classe_judicial_sigla": [("ROT", 2), ("AP", 1)]}
+        return {"filtrosDisponiveis": [
+            {"nomeDoFiltro": nome, "valoresFiltro": [{"valor": v, "quantidade": q} for v, q in itens]}
+            for nome, itens in listas.items()
+        ]}
+
+    assert ler_listas(_dados(3), "acordaos")["classe"].completa
+    assert not ler_listas(_dados(4), "acordaos")["classe"].completa
+    assert not ler_listas(_dados(0), "acordaos")["classe"].completa
