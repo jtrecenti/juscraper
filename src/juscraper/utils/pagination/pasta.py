@@ -54,7 +54,8 @@ UNIDADES: dict[str, tuple[str, str, str]] = {
     "cursor": ("busca", "buscas", "as"),
 }
 
-_SCHEMA = """
+#: Cria as tabelas e as esvazia: a busca nova pode começar na pasta de outra que não chegou a ter progresso.
+_BANCO_VAZIO = """
 CREATE TABLE IF NOT EXISTS meta (
     chave TEXT PRIMARY KEY,
     valor TEXT NOT NULL
@@ -80,6 +81,9 @@ CREATE TABLE IF NOT EXISTS unidades (
     dados BLOB NOT NULL,
     PRIMARY KEY (parte, numero, tabela)
 );
+DELETE FROM meta;
+DELETE FROM partes;
+DELETE FROM unidades;
 """
 
 
@@ -162,7 +166,7 @@ def _ler_meta(conn: sqlite3.Connection, chave: str) -> object:
 
 
 def _meta_conferida(conn: sqlite3.Connection, pasta: Path) -> dict[str, Any]:
-    """Os metadados do banco de ``pasta``, recusando o banco corrompido e o de outro formato."""
+    """Os metadados do banco de ``pasta``, recusando o corrompido e o de outro formato, que pode ter outros campos."""
     try:
         linhas = conn.execute("SELECT chave, valor FROM meta").fetchall()
         meta = {str(chave): json.loads(valor) for chave, valor in linhas}
@@ -171,6 +175,8 @@ def _meta_conferida(conn: sqlite3.Connection, pasta: Path) -> dict[str, Any]:
         raise _corrompido(pasta / BANCO, descrever_erro(exc)) from exc
     if formato != FORMATO:
         raise PastaRecusadaError(f"A pasta {pasta} é de outro formato de retomada ({formato}).")
+    if not isinstance(meta.get("identidade"), dict) or meta.get("unidade") not in UNIDADES:
+        raise _corrompido(pasta / BANCO, "metadados inválidos.")
     return meta
 
 
@@ -212,7 +218,7 @@ class PastaAberta:
     identidade: dict[str, Any]
     unidade: str
     conn: sqlite3.Connection | None
-    trava: TravaDaPasta | None
+    trava: TravaDaPasta
 
     @property
     def tribunal(self) -> str:
@@ -237,32 +243,25 @@ class PastaAberta:
         return _ler_meta(self.db(), chave)
 
     def garantir_parte(self, chave: str) -> None:
-        """Cria a linha da parte ``chave`` em ``partes``, depois das que já apareceram."""
-        conn = self.db()
-        if conn.execute("SELECT 1 FROM partes WHERE chave = ?", (chave,)).fetchone() is not None:
-            return
-        proximo = conn.execute("SELECT COALESCE(MAX(ordem_aparicao), -1) + 1 FROM partes").fetchone()[0]
-        conn.execute("INSERT INTO partes (chave, ordem_aparicao) VALUES (?, ?)", (chave, proximo))
+        """Cria a linha da parte ``chave`` em ``partes``, depois das que já apareceram; a que existe fica igual."""
+        self.db().execute(
+            "INSERT OR IGNORE INTO partes (chave, ordem_aparicao) "
+            "SELECT ?, COALESCE(MAX(ordem_aparicao), -1) + 1 FROM partes",
+            (chave,),
+        )
 
     def n_unidades(self) -> int:
         """Quantas unidades a pasta guarda, em todas as partes."""
-        linha = self.db().execute("SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0").fetchone()
-        return int(linha[0]) if linha else 0
+        return int(self.db().execute("SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0").fetchone()[0])
 
     def fechar(self) -> None:
         """Consolida o banco (sem os arquivos do WAL) e solta a trava; idempotente."""
         conn, self.conn = self.conn, None
-        trava, self.trava = self.trava, None
-        try:
-            if conn is not None:
-                try:
-                    conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-                    conn.execute("PRAGMA journal_mode = DELETE")
-                finally:
-                    conn.close()
-        finally:
-            if trava is not None:
-                trava.close()
+        if conn is None:
+            return
+        with contextlib.closing(self.trava), contextlib.closing(conn):
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            conn.execute("PRAGMA journal_mode = DELETE")
 
 
 def _validar_pasta_aberta(pasta: Path, unidade: str) -> None:
@@ -278,12 +277,7 @@ def _validar_pasta_aberta(pasta: Path, unidade: str) -> None:
 
 
 def _inicializar_banco(estado: PastaAberta, fins_abertos: dict[str, str]) -> None:
-    conn = estado.db()
-    with conn:
-        conn.executescript(_SCHEMA)
-        conn.execute("DELETE FROM meta")
-        conn.execute("DELETE FROM partes")
-        conn.execute("DELETE FROM unidades")
+    estado.db().executescript(_BANCO_VAZIO)
     estado.gravar_meta(
         formato=FORMATO,
         identidade=estado.identidade,
@@ -296,11 +290,8 @@ def _inicializar_banco(estado: PastaAberta, fins_abertos: dict[str, str]) -> Non
 def _conferir_banco_existente(estado: PastaAberta, fins_abertos: dict[str, str]) -> None:
     conn = estado.db()
     meta = _meta_conferida(conn, estado.caminho)
-    anterior = meta.get("identidade")
-    unidade_gravada = meta.get("unidade")
-    if not isinstance(anterior, dict) or unidade_gravada not in UNIDADES:
-        raise _corrompido(estado.caminho / BANCO, "metadados inválidos.")
-    diferencas = diferencas_da_busca(atualizar_busca_gravada(anterior), estado.identidade)
+    unidade_gravada = meta["unidade"]
+    diferencas = diferencas_da_busca(atualizar_busca_gravada(meta["identidade"]), estado.identidade)
     if diferencas is not None:
         tem_progresso = estado.n_unidades() > 0 or bool(
             conn.execute("SELECT 1 FROM partes WHERE n_resultados IS NOT NULL OR n_pags IS NOT NULL LIMIT 1").fetchone()
@@ -344,23 +335,19 @@ def abrir_pasta(pasta: Path, identidade: dict[str, Any], fins_abertos: dict[str,
     """
     _validar_pasta_aberta(pasta, unidade)
     pasta.mkdir(parents=True, exist_ok=True)
-    trava = travar_pasta(pasta)
     banco = pasta / BANCO
-    existia = banco.exists()
-    conn: sqlite3.Connection | None = None
     try:
-        conn = sqlite3.connect(banco)
-        conn.execute("PRAGMA journal_mode = WAL")
-        conn.execute("PRAGMA synchronous = NORMAL")
-        estado = PastaAberta(pasta, identidade, unidade, conn, trava)
-        _abrir_ou_criar_banco(estado, existia=existia, fins_abertos=fins_abertos)
-    except BaseException as exc:
-        if conn is not None:
-            conn.close()
-        trava.close()
-        if isinstance(exc, sqlite3.DatabaseError):
-            raise _corrompido(banco, descrever_erro(exc)) from exc
-        raise
+        with contextlib.ExitStack() as ao_falhar:
+            trava = ao_falhar.enter_context(contextlib.closing(travar_pasta(pasta)))
+            existia = banco.exists()
+            conn = ao_falhar.enter_context(contextlib.closing(sqlite3.connect(banco)))
+            conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA synchronous = NORMAL")
+            estado = PastaAberta(pasta, identidade, unidade, conn, trava)
+            _abrir_ou_criar_banco(estado, existia=existia, fins_abertos=fins_abertos)
+            ao_falhar.pop_all()  # aberta: quem fecha a conexão e a trava é PastaAberta.fechar
+    except sqlite3.DatabaseError as exc:
+        raise _corrompido(banco, descrever_erro(exc)) from exc
     return estado
 
 
@@ -377,14 +364,10 @@ def _blocos_do_banco(conn: sqlite3.Connection, tabela: str | None) -> Iterator[b
     partes = conn.execute("SELECT chave, ordem FROM partes ORDER BY ordem_aparicao ASC").fetchall()
     for chave, ordem_json in partes:
         ordem: list[int] = json.loads(ordem_json) if ordem_json else []
-        if tabela is None:
-            linhas = conn.execute(
-                "SELECT numero, dados FROM unidades WHERE parte = ? AND ordem_tabela = 0", (chave,)
-            ).fetchall()
-        else:
-            linhas = conn.execute(
-                "SELECT numero, dados FROM unidades WHERE parte = ? AND tabela = ?", (chave, tabela)
-            ).fetchall()
+        linhas = conn.execute(
+            "SELECT numero, dados FROM unidades WHERE parte = ? AND (tabela = ? OR (? IS NULL AND ordem_tabela = 0))",
+            (chave, tabela, tabela),
+        ).fetchall()
         por_numero = {int(numero): bytes(dados) for numero, dados in linhas}
         for numero in _na_ordem(por_numero, ordem):
             yield por_numero[numero]
@@ -407,10 +390,7 @@ def _pasta_para_ler(caminho: PastaDeRetomada, *, tribunal: str, metodo: str) -> 
             meta = _meta_conferida(conn, pasta)
     except (OSError, sqlite3.Error) as exc:
         raise _corrompido(banco, descrever_erro(exc)) from exc
-    identidade = meta.get("identidade")
-    if not isinstance(identidade, dict):
-        raise _corrompido(banco, "identidade ausente ou inválida.")
-    gravada = (identidade.get("tribunal"), identidade.get("metodo"))
+    gravada = (meta["identidade"].get("tribunal"), meta["identidade"].get("metodo"))
     if gravada != (tribunal, metodo):
         raise PastaRecusadaError(
             f"A pasta de retomada {pasta} guarda a coleta de {gravada[0]}.{gravada[1]}, e esta leitura é a de "

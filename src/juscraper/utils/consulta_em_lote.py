@@ -33,7 +33,8 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 if TYPE_CHECKING:
     import pandas as pd
 
-    from juscraper.utils.pagination.retomada import PaginaGravada, Retomada
+    from juscraper.utils.pagination.chaves import PaginaGravada
+    from juscraper.utils.pagination.retomada import Retomada
 
 logger = logging.getLogger(__name__)
 

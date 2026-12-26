@@ -35,6 +35,7 @@ from juscraper.utils.varios_tribunais import (
     Resultado,
     com_tribunal,
     falha_parcial,
+    faltas,
     fechar,
     juntar_com_colunas,
     lido,
@@ -179,20 +180,12 @@ def _recusar_parametros_que_faltam(
     rotulo: str, metodo: Metodo, raspadores: dict[str, Any], parametros: dict[str, object]
 ) -> None:
     """``ValueError`` com os tribunais cujo ``metodo`` não tem algum dos ``parametros``, antes de qualquer pedido."""
-    faltas = []
-    for nome in parametros:
-        sem = [
-            sigla
-            for sigla, raspador in raspadores.items()
-            if nome not in inspect.signature(getattr(raspador, metodo)).parameters
-        ]
-        if sem:
-            faltas.append(f"{nome} ({', '.join(sem)})")
-    if faltas:
+    aceitos = {sigla: inspect.signature(getattr(raspador, metodo)).parameters for sigla, raspador in raspadores.items()}
+    siglas, descricao = faltas(parametros, aceitos)
+    if siglas:
         raise ValueError(
-            f"{rotulo}: parâmetro que o {metodo} de algum tribunal da lista não tem: "
-            + "; ".join(faltas)
-            + ". Tire o parâmetro ou os números desses tribunais; nenhum pedido foi feito."
+            f"{rotulo}: parâmetro que o {metodo} de algum tribunal da lista não tem: {descricao}. "
+            "Tire o parâmetro ou os números desses tribunais; nenhum pedido foi feito."
         )
 
 
