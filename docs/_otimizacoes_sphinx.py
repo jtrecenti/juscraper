@@ -387,6 +387,23 @@ class _ArvoreNavFuro:
         for no in nos:
             self._emitir(no, estado, saida)
 
+    def _emitir_li(self, no: _NoNav, estado: _EstadoNav, saida: list[str]) -> None:
+        li_classes = list(no.classes)
+        if no.no_id in estado.ancestrais and "current" not in li_classes:
+            li_classes.insert(1 if li_classes else 0, "current")
+        if no.no_id == estado.ultimo_li and "current-page" not in li_classes:
+            li_classes.append("current-page")
+        saida.append(f'<li class="{" ".join(li_classes)}">' if li_classes else "<li>")
+        self._emitir_lista(no.filhos, estado, saida)
+        saida.append("</li>")
+
+    def _emitir_a(self, no: _NoNav, estado: _EstadoNav, saida: list[str]) -> None:
+        ativo = no.no_id in estado.links_ativos
+        a_classes = ("current", *no.classes) if ativo and "current" not in no.classes else no.classes
+        href = "#" if ativo else self._href_relativo(estado.diretorio, no.href)
+        classe_attr = f' class="{" ".join(a_classes)}"' if a_classes else ""
+        saida.append(f'<a{classe_attr} href="{escape(href, quote=True)}">{no.texto}</a>')
+
     def _emitir(self, no: _NoNav, estado: _EstadoNav, saida: list[str]) -> None:
         if no.tipo == "raw":
             saida.append(no.texto)
@@ -397,20 +414,9 @@ class _ArvoreNavFuro:
             self._emitir_lista(no.filhos, estado, saida)
             saida.append("</ul>")
         elif no.tipo == "li":
-            li_classes = list(no.classes)
-            if no.no_id in estado.ancestrais and "current" not in li_classes:
-                li_classes.insert(1 if li_classes else 0, "current")
-            if no.no_id == estado.ultimo_li and "current-page" not in li_classes:
-                li_classes.append("current-page")
-            saida.append(f'<li class="{" ".join(li_classes)}">' if li_classes else "<li>")
-            self._emitir_lista(no.filhos, estado, saida)
-            saida.append("</li>")
+            self._emitir_li(no, estado, saida)
         elif no.tipo == "a":
-            ativo = no.no_id in estado.links_ativos
-            a_classes = ("current", *no.classes) if ativo and "current" not in no.classes else no.classes
-            href = "#" if ativo else self._href_relativo(estado.diretorio, no.href)
-            classe_attr = f' class="{" ".join(a_classes)}"' if a_classes else ""
-            saida.append(f'<a{classe_attr} href="{escape(href, quote=True)}">{no.texto}</a>')
+            self._emitir_a(no, estado, saida)
         elif no.tipo == "input":
             marcado = ' checked=""' if no.no_id in estado.ancestrais else ""
             saida.append(f"<input{no.attrs_antes}{marcado}{no.attrs_depois}/>")
