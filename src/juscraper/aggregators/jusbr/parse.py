@@ -66,7 +66,7 @@ def _objetos(itens: list[Any], numero_processo: str) -> list[dict[str, Any]]:
             objetos.append(item)
         else:
             logger.warning(
-                "Item na lista de documentos não é um dicionário para o processo %s. Item: %s",
+                "Item de lista dos detalhes não é um dicionário para o processo %s. Item: %s",
                 numero_processo, str(item)[:100],
             )
     return objetos
@@ -82,8 +82,9 @@ def documentos_do_detalhe(detalhes: dict[str, Any], numero_processo: str) -> lis
     """Os metadados dos documentos de todas as tramitações, a atual primeiro, com ``grau`` e sem repetir o uuid.
 
     Os detalhes gravados só têm documentos em ``tramitacaoAtual`` e em ``tramitacoes`` (as demais tramitações).
+    A peça que subiu ao 2º grau tem nele outro uuid, e as duas cópias saem: nada no metadado as liga com certeza.
     """
-    tramitacoes = _lista(detalhes, 'tramitacoes', 'tramitacoes', numero_processo)
+    tramitacoes = _objetos(_lista(detalhes, 'tramitacoes', 'tramitacoes', numero_processo), numero_processo)
     fontes = (
         ('tramitacaoAtual.documentos', detalhes.get('tramitacaoAtual')),
         *((f'tramitacoes[{i}].documentos', tramitacao) for i, tramitacao in enumerate(tramitacoes)),

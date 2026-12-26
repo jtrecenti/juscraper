@@ -567,3 +567,16 @@ def test_download_documents_limite_soma_as_tramitacoes_a_partir_da_atual():
     df = raspador_autenticado().download_documents(base, max_docs_per_process=9)
 
     assert df["grau"].tolist() == ["G2"] * 7 + ["G1"] * 2
+
+
+@responses.activate
+def test_download_documents_processo_em_duas_linhas_baixa_cada_documento_uma_vez():
+    """O ``cpopg`` com o número repetido dá duas linhas iguais, que pediam tudo duas vezes e ocupavam o limite."""
+    uuids = (UUID_TEXT_1, UUID_TEXT_4)
+    base = _base_df([_doc_meta(href_texto=_href_texto(uuid), href_binario=None) for uuid in uuids])
+    responses.add(responses.GET, re.compile(r".*/texto"), body="texto")
+
+    df = raspador_autenticado().download_documents(pd.concat([base, base]), max_docs_per_process=3)
+
+    assert len(df) == 2
+    assert len(responses.calls) == 2

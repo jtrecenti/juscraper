@@ -6,8 +6,9 @@ Só o :mod:`juscraper.aggregators.jusbr.client` as usa.
 from __future__ import annotations
 
 import logging
+from collections import defaultdict
 from collections.abc import Hashable, Mapping, Sequence
-from itertools import groupby
+from itertools import chain, groupby
 from typing import Any
 
 from juscraper.common.sob_demanda import pd
@@ -106,27 +107,15 @@ def falhas_do_download(linhas: pd.DataFrame | Sequence[Mapping[str, Any]]) -> li
     durante o laço. O documento sai como na entrada do documento consultado
     (:func:`~juscraper.core.failures.falhas_de_documentos`).
     """
-    return falhas_de_documentos(linhas, _processo_do_documento, uuid_do_documento)
-
-
-def _processo_do_documento(linha: Mapping[str, Any]) -> object:
-    """O processo do documento no aviso; na pasta de ``retomada`` gravada antes do #12, em ``numero_processo``."""
-    return texto_da_celula(linha.get('processo')) or linha.get('numero_processo')
+    return falhas_de_documentos(linhas, lambda linha: linha.get('processo'), uuid_do_documento)
 
 
 DocumentosDoProcesso = list[tuple[str, dict[str, Any]]]
 """O item do lote de ``download_documents``: o ``numeroProcesso`` e o metadado de cada documento a baixar."""
 
 
-def documentos_da_linha(
-    index: Hashable, row: pd.Series, max_docs_per_process: int | None, baixados: dict[str, int],
-) -> DocumentosDoProcesso:
-    """Os documentos que o download tira da linha, somados em ``baixados``.
-
-    A linha sem ``numeroProcesso`` ou sem ``detalhes`` não dá documento; o documento sem
-    uuid é pulado e não ocupa vaga; ``max_docs_per_process`` vale para o
-    processo, com todas as tramitações, em toda a tabela (``baixados``, pelo número limpo).
-    """
+def documentos_da_linha(index: Hashable, row: pd.Series) -> DocumentosDoProcesso:
+    """Os documentos com uuid da linha; a linha sem ``numeroProcesso`` ou sem ``detalhes`` não dá documento."""
     numero_processo = texto_da_celula(row.get('numeroProcesso'))
     if not numero_processo:
         logger.warning(
@@ -140,37 +129,39 @@ def documentos_da_linha(
             numero_processo, index, type(detalhes).__name__,
         )
         return []
-    documentos: list[dict[str, Any]] = []
+    documentos: DocumentosDoProcesso = []
     for metadado in documentos_do_detalhe(detalhes, numero_processo):
         if uuid_do_documento(metadado):
-            documentos.append(metadado)
+            documentos.append((numero_processo, metadado))
         else:
             logger.warning(
                 "Documento sem UUID extraível em hrefTexto nem hrefBinario para o processo %s. Metadados: %s",
                 numero_processo, str(metadado)[:200],
             )
-    chave = clean_cnj(numero_processo)
-    if max_docs_per_process is not None:
-        vagas = max(0, max_docs_per_process - baixados.get(chave, 0))
-        if len(documentos) > vagas:
-            logger.info("Limite de %d documentos atingido para o processo %s.", max_docs_per_process, numero_processo)
-            documentos = documentos[:vagas]
-    baixados[chave] = baixados.get(chave, 0) + len(documentos)
-    return [(numero_processo, metadado) for metadado in documentos]
+    return documentos
 
 
 def documentos_por_processo(base_df: pd.DataFrame, max_docs_per_process: int | None) -> list[DocumentosDoProcesso]:
     """Os documentos a baixar de cada processo, um item por grupo de linhas seguidas dele, com o limite aplicado.
 
     Escolhidos antes do primeiro pedido, são os mesmos no processo consultado e no que o encerramento do lote
-    deixou sem pedido, e o limite conta também os do processo que a pasta da retomada já tem.
+    deixou sem pedido, e o limite conta também os do processo que a pasta da retomada já tem. O processo que
+    aparece em mais de uma linha tem cada documento uma vez.
     """
-    baixados: dict[str, int] = {}
+    escolhidos: defaultdict[str | None, set[str | None]] = defaultdict(set)
     itens: list[DocumentosDoProcesso] = []
-    for _, grupo in groupby(base_df.iterrows(), key=lambda par: processo_da_linha(par[1])):
+    for processo, grupo in groupby(base_df.iterrows(), key=lambda par: processo_da_linha(par[1])):
+        uuids = escolhidos[processo]
         item: DocumentosDoProcesso = []
-        for index, row in grupo:
-            item += documentos_da_linha(index, row, max_docs_per_process, baixados)
+        for numero_processo, metadado in chain.from_iterable(documentos_da_linha(*par) for par in grupo):
+            uuid = uuid_do_documento(metadado)
+            if uuid in uuids:
+                continue
+            if max_docs_per_process is not None and len(uuids) >= max_docs_per_process:
+                logger.info("Limite de %d documentos atingido para o processo %s.", max_docs_per_process, processo)
+                break
+            uuids.add(uuid)
+            item.append((numero_processo, metadado))
         itens.append(item)
     return itens
 

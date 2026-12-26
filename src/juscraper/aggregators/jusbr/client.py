@@ -403,9 +403,10 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     ) -> pd.DataFrame:
         """Baixa e limpa os documentos dos processos de um DataFrame.
 
-        Vêm os documentos de todas as tramitações do processo (o 1º grau, o recurso), cada um uma vez, com a
-        sigla do grau na coluna ``grau`` (``"G1"``, ``"G2"``). Os da tramitação atual, em geral a do grau mais
-        alto, vêm primeiro.
+        Vêm os documentos de todas as tramitações do processo (o 1º grau, o recurso), com a sigla do
+        grau na coluna ``grau`` (``"G1"``, ``"G2"``). Os da tramitação atual, em geral a do grau mais alto, vêm
+        primeiro. Cada identificador sai uma vez, mas a peça do 1º grau que subiu com o recurso tem outro
+        identificador no 2º e sai nos dois; para contar peças, filtre um ``grau``.
 
         De cada documento vem o texto que a API extraiu dele. O arquivo original (em geral, o PDF)
         só vem com ``with_binary=True``, porque é um pedido a mais por documento; sem ele, a coluna

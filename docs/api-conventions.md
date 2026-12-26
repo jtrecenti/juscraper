@@ -861,7 +861,9 @@ formato antigos, e só as novas saem como acima. Colete numa pasta nova ou junte
 as colunas como acima. No `download_documents` do JusBR e do PDPJ, a pasta
 começada com a tabela de um `cpopg` ou de um `documentos` anterior é recusada
 (`PastaRecusadaError`) com a tabela coletada de novo, porque o número mudou:
-retome com a tabela salva antes ou comece numa pasta nova.
+no PDPJ, retome com a
+tabela salva antes ou comece numa pasta nova; no JusBR, a pasta da 0.7.0 é
+sempre recusada, e a coleta começa numa pasta nova.
 
 ### Classe, assunto e órgão julgador em `classe`, `assunto` e `orgao_julgador` (depois da 0.7.0)
 
