@@ -322,7 +322,8 @@ class _Laco(Generic[_Pagina]):
             self.passadas.baixar(self.faltam, {inicial: aberta})
         finally:
             if self.baixadas and inicial in validas:  # a que abriu a busca foi conferida antes, e volta ao lugar dela
-                self.baixadas.insert(validas.index(inicial), self.baixadas.pop(0))
+                antes = self.passadas.feitas.intersection(validas[:validas.index(inicial)])
+                self.baixadas.insert(len(antes), self.baixadas.pop(0))
 
     def _recusar_as_garantidas_alem_do_teto(self, lida: Contagem) -> None:
         """Com ``ha_mais``, só é recusada a página além do ``teto`` que o total diz existir."""
@@ -344,8 +345,8 @@ class _Laco(Generic[_Pagina]):
             opcoes.retomada.levantar_parcial(exc, lambda: opcoes.ler_parcial([]))
         if self.passadas is None:
             return
-        n, fim = len(self.baixadas), self.fim
-        faltando = [pagina for pagina in self.faltam if fim is None or not fim.passou(pagina)][n:]
+        n, fim, feitas = len(self.baixadas), self.fim, self.passadas.feitas
+        faltando = [p for p in self.faltam if p not in feitas and (fim is None or not fim.passou(p))]
         mensagem = opcoes.mensagem_parcial or partial(mensagem_de_coleta_parcial, opcoes.tribunal)
         texto = partial(mensagem, faltando, n, exc) if faltando else partial(self.passadas.mensagem_da_falha, n, exc)
         levantar_coleta_parcial(opcoes.ler_parcial, self.baixadas, exc, texto)

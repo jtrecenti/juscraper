@@ -80,6 +80,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         datas: O intervalo da lista, para a barra de progresso.
         fim: Onde a busca acaba, no portal cujo total não dá a última página (``ha_mais``, nas ``OpcoesDoLaco``).
         em_curso: A passada e a página do último pedido.
+        feitas: As páginas da primeira passada que estão em ``baixadas``.
     """
 
     pedir: Callable[[int], _Pagina]
@@ -96,6 +97,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
     datas: str = ""
     fim: FimDaBusca[_Pagina] | None = None
     em_curso: tuple[int, int] = (0, 0)
+    feitas: set[int] = field(default_factory=set)
 
     def __post_init__(self) -> None:
         """Conta as chaves das páginas que uma sessão anterior já gravou."""
@@ -173,6 +175,8 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         cursor = None if self.fim is None else self.fim.ler(pagina, conteudo)
         if self.retomada is None:
             self.baixadas.append(conteudo)
+            if not passada:
+                self.feitas.add(pagina)
             return
         numero = passada * (self.conferencia.n_pags or 0) + pagina
         extras = ExtrasDaUnidade(janela=self.parte, cursor=cursor)
