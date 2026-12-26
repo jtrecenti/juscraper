@@ -63,15 +63,32 @@ def test_pagina_2_igual_a_1_levanta_como_repetida() -> None:
     assert (causa.tribunal, causa.etapa, causa.pagina, causa.url) == ("TRF3", "paginação", 2, URL_PAGINA_2)
 
 
+def _com_o_contador_da_pagina_2(html: str) -> str:
+    return re.sub(
+        r'(<span class="contagem">\s*)(\d+)/591\)', lambda m: f"{m.group(1)}{int(m.group(2)) + 10}/591)", html
+    )
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_as_mesmas_decisoes_com_outro_contador_levantam() -> None:
+    """A página 2 numerada de 11 a 20, mas com as decisões da 1, não entra como nova."""
+    pagina_1 = sample("results_normal_page_01.html").decode("utf-8")
+    pagina_2 = _com_o_contador_da_pagina_2(pagina_1)
+    assert pagina_2 != pagina_1
+    add_search(corpo_busca(txtPesquisaLivre="medicamento"), "results_normal_page_01.html")
+    add_page(2, corpo=pagina_2.encode("utf-8"))
+
+    causa = _causa_na_pagina_2()
+
+    assert isinstance(causa, PaginaInesperadaError)
+    assert (causa.tribunal, causa.etapa, causa.pagina) == ("TRF3", "paginação", 2)
+
+
 @responses.activate(registry=OrderedRegistry)
 def test_outras_decisoes_dos_mesmos_processos_nao_sao_repeticao() -> None:
     """Um processo tem vários documentos na busca (``single_page.html`` traz dois do mesmo processo)."""
     pagina_1 = sample("results_normal_page_01.html").decode("utf-8")
-    pagina_2 = re.sub(
-        r'(<span class="contagem">\s*)(\d+)/591\)',
-        lambda m: f"{m.group(1)}{int(m.group(2)) + 10}/591)",
-        trocar_todas(pagina_1, "07/07/2026", "08/07/2026"),
-    )
+    pagina_2 = _com_o_contador_da_pagina_2(trocar_todas(pagina_1, "07/07/2026", "08/07/2026"))
     assert pagina_2 != pagina_1
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "results_normal_page_01.html")
     add_page(2, corpo=pagina_2.encode("utf-8"))
