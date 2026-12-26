@@ -4,10 +4,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import BeforeValidator, Field, field_serializer, field_validator, model_validator
+from pydantic import BeforeValidator, Field, ValidationInfo, field_serializer, field_validator, model_validator
 
 from ...common.avisos import avisar
 from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
+from ...common.texto import e_codigo
 from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -17,6 +18,10 @@ from ...schemas import (
 )
 from ...schemas.cjsg import Instancia, InstanciasMixin, exigir_algum_criterio, exigir_alguma_ligada
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
+
+FORM_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
+#: O combo do formulário com as opções de cada filtro por código.
+COMBO_DO_CODIGO: Mapping[str, str] = {"magistrado_codigo": "cmbMagistrado", "orgao_codigo": "cmbOrgaoJulgador"}
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
 Competencia = Literal["1", "2", "3"]
@@ -29,6 +34,11 @@ OrigemInt = Literal[1, 2, 3, 4, 5]
 ORIGEM_DA_INSTANCIA: Mapping[Instancia, Origem] = {"segundo_grau": "1", "turma_recursal": "4"}
 #: A competência que só o formulário da Turma Recursal oferece.
 _FAZENDARIA = "3"
+
+
+def codigos_de(filtro: str | None) -> list[str]:
+    """Os códigos de um filtro que os separa com ``;``."""
+    return [codigo for parte in (filtro or "").split(";") if (codigo := parte.strip())]
 
 
 def _int_vira_texto(value: object) -> object:
@@ -96,12 +106,18 @@ class InputCJSGTJRJ(SearchBase, InstanciasMixin, RetomadaMixin):
     magistrado_codigo: str | None = Field(
         default=None,
         description=(
-            "IDs internos do magistrado no formulário, separados por ``;``; com vírgula, levanta "
-            "``ValidationError``."
+            "Códigos do magistrado, separados por ``;``: o ``value`` da opção no combo ``cmbMagistrado`` do "
+            f"[formulário]({FORM_URL}). O nome e a vírgula levantam ``ValidationError``; o código que não existe dá "
+            "zero decisões, com aviso quando a busca inteira vem vazia."
         ),
     )
     orgao_codigo: str | None = Field(
-        default=None, description="IDs internos do órgão julgador, separados por ``;``, como ``magistrado_codigo``."
+        default=None,
+        description=(
+            "Códigos do órgão julgador, separados por ``;``, como ``magistrado_codigo``: o ``value`` da opção no "
+            "combo ``cmbOrgaoJulgador``, que muda com a origem e a competência escolhidas no "
+            "formulário (as câmaras criminais só aparecem na criminal)."
+        ),
     )
 
     @field_serializer("ano_inicio", "competencia", when_used="json")
@@ -113,12 +129,19 @@ class InputCJSGTJRJ(SearchBase, InstanciasMixin, RetomadaMixin):
 
     @field_validator("magistrado_codigo", "orgao_codigo")
     @classmethod
-    def _codigos_separados_por_ponto_e_virgula(cls, value: str | None) -> str | None:
+    def _codigos_separados_por_ponto_e_virgula(cls, value: str | None, info: ValidationInfo) -> str | None:
         # O JS do formulario junta os codigos escolhidos com ";" (``join(";")``)
         # e o servidor os separa do mesmo jeito; com virgula, responde HTTP 500
         # em toda tentativa (17/12/2026).
         if value is not None and "," in value:
             raise ValueError(f'separe os codigos com ";", como o formulario do portal, e nao com virgula: {value!r}')
+        # O nome no lugar do codigo da HTTP 500 em toda tentativa; o espaco em volta do codigo nao atrapalha
+        # (26/12/2026).
+        if fora := [codigo for codigo in codigos_de(value) if not e_codigo(codigo)]:
+            raise ValueError(
+                f"o TJRJ filtra pelo codigo, e nao pelo nome (recebido {fora}): use o value da opcao no combo "
+                f"{COMBO_DO_CODIGO[info.field_name or '']} do formulario, {FORM_URL}"
+            )
         return value
 
     @model_validator(mode="after")

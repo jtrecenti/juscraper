@@ -26,9 +26,10 @@ from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
 
+from .schemas import BASE_URL
+
 logger = logging.getLogger("juscraper.tjpb")
 
-BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 PERFIL_ACORDAO = "acordao"
 """Perfil HTTP do inteiro teor, declarado em ``TJPBScraper.perfis_http``."""
 

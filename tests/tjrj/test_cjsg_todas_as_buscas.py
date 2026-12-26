@@ -114,6 +114,18 @@ def test_acima_do_teto_divide_por_ano_e_avisa():
 
 
 @pytest.mark.usefixtures("teto_de_duas_paginas")
+def test_dividida_com_o_ano_mais_antigo_vazio_nao_diz_que_nao_trouxe_decisao():
+    """449, a Primeira Câmara Criminal, não está no formulário aberto; a busca tem decisões, e 2024, a última, não."""
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        _buscar(PortalFalso({CRIMINAL: {2026: 15, 2025: 15}}), ano_inicio=2024, competencia="2", orgao_codigo="449")
+
+    textos = [str(aviso.message) for aviso in avisos]
+    assert any("dividida por ano" in texto for texto in textos)
+    assert not any("não trouxe decisão" in texto for texto in textos)
+
+
+@pytest.mark.usefixtures("teto_de_duas_paginas")
 def test_ano_que_sozinho_passa_do_teto_vem_ate_ele_com_um_aviso_so():
     portal = PortalFalso({CRIMINAL: {2026: 21, 2025: 40, 2024: 5}})
 

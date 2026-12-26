@@ -19,7 +19,7 @@ from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_em_sequencia, tabela_da_retomada
 
 from .acordao import INTEIRO_TEOR_URL, LOTE_ACORDAOS, arq_ged_da_linha, conteudo_do_pdf
-from .download import ColetaDoCjsg, abrir_formulario
+from .download import ColetaDoCjsg, abrir_formulario, avisar_de_codigo_sem_decisao
 from .parse import cjsg_parse as _cjsg_parse
 from .parse import sem_processos_repetidos
 from .schemas import InputBaixarAcordaosTJRJ, InputCJSGTJRJ
@@ -77,20 +77,27 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
     def _baixar_cjsg(self, inp: InputCJSGTJRJ, retomada: Retomada | None) -> list:
         formulario = functools.cache(lambda: abrir_formulario(self._request_with_retry))
 
+        coletas: list[ColetaDoCjsg] = []
+
         def buscar(origem: str, da_busca: Retomada | None) -> list:
             # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 # O formulário é adiado: a coleta que a pasta já tem inteira não o abre.
                 coleta = ColetaDoCjsg(inp, origem, formulario, self._request_with_retry, self.sleep_time)
+                if inp.magistrado_codigo or inp.orgao_codigo:  # cada uma prende o HTML do formulário
+                    coletas.append(coleta)
                 return coleta.baixar(da_busca)
 
         try:
-            return baixar_em_sequencia(
+            paginas = baixar_em_sequencia(
                 inp.origens, buscar, _cjsg_parse, tribunal=self.tribunal_name, retomada=retomada
             )
         except ColetaParcialError as erro:
             erro.ajustar_resultado(sem_processos_repetidos)  # a pasta guarda cada página como veio
             raise
+        if len(coletas) == len(inp.origens):  # a origem que a pasta já tem inteira não passa por ``buscar``
+            avisar_de_codigo_sem_decisao(coletas)
+        return paginas
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.
@@ -138,7 +145,8 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_julgamento_*`` e
                 ``data_publicacao_*``.
-            ValidationError: Filtro inválido, ``ano_inicio`` depois de
+            ValidationError: Filtro inválido, o nome no lugar do código em
+                ``magistrado_codigo`` ou ``orgao_codigo``, ``ano_inicio`` depois de
                 ``ano_fim`` (o portal devolveria zero documentos), ou
                 ``pesquisa`` vazia, que o formulário não deixa buscar.
             ValueError: ``ano_inicio``, ``ano_fim`` ou ``competencia`` que o

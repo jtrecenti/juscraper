@@ -16,7 +16,7 @@ from juscraper.core.anti_bot import conferir_desafio_cloudflare
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgDownloadScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgComCatalogos, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, tabela_da_retomada
 
@@ -57,7 +57,7 @@ def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: obje
     return df[mask].reset_index(drop=True)
 
 
-class TJPBScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPB]):
+class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
     """Raspador do Tribunal de Justiça da Paraíba (TJPB).
 
     Usa a busca de jurisprudência do PJe em ``pje-jurisprudencia.tjpb.jus.br``,
@@ -123,7 +123,9 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPB]):
             BotChallengeBlockedError: O Cloudflare do portal desafiou o pedido.
 
         Avisos:
-            ``UserWarning``: Busca acima de 10.000 resultados, na primeira divisão
+            ``UserWarning``: ``id_classe``, ``id_orgao_julgador`` ou ``id_relator``
+            fora da lista do portal, que custa um pedido na primeira busca que
+            usa o órgão ou o relator; busca acima de 10.000 resultados, na primeira divisão
             por data ou, com ``auto_chunk=False``, ao parar no teto; e busca sem
             ``pesquisa`` e com data que pede mais de 100 requisições para trazer
             ``data_documento``.
