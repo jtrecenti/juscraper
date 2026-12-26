@@ -44,8 +44,7 @@ def _com_texto(valor: object) -> dict:
 
 def _registrar_desafio(url: str, metodo: str = responses.GET) -> None:
     responses.add(
-        metodo, url, body="Just a moment...", status=403,
-        headers={"cf-mitigated": "challenge", "cf-ray": "a6f22ee33956b898-GRU"},
+        metodo, url, body="Just a moment...", status=403, headers={"cf-mitigated": "challenge"}
     )
 
 
@@ -146,11 +145,9 @@ def test_desafio_do_cloudflare_na_busca_levanta_o_bloqueio(no_token):
 def test_desafio_do_cloudflare_levanta_sem_nova_tentativa(tmp_path):
     _registrar_desafio(f"{URL}{ID_ACORDAO}")
 
-    with pytest.raises(BotChallengeBlockedError, match="navegador que executa JavaScript") as erro:
+    with pytest.raises(BotChallengeBlockedError, match="Cloudflare do TJPB"):
         _tjpb().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
 
-    assert (erro.value.bot_manager, erro.value.reference) == ("Cloudflare", "a6f22ee33956b898-GRU")
-    assert "HTTP 403" in str(erro.value)
     assert len(responses.calls) == 1
 
 

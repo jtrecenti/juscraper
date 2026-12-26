@@ -21,7 +21,8 @@ from juscraper.core.download import (
     MARCA_DO_RECAPTCHA,
     PAGINAS_NO_LUGAR_DO_PDF,
     RespostaSemPdfError,
-    baixar_pdf,
+    baixar_arquivo,
+    baixar_com_extensao,
     gravar_arquivo,
     gravar_textos,
     mensagem_sem_pdf,
@@ -164,21 +165,26 @@ def test_pdf_ja_baixado_le_so_o_cabecalho(tmp_path):
     assert not pdf_ja_baixado(tmp_path)
 
 
-def test_baixar_pdf_volta_o_pdf_do_destino_sem_pedir(tmp_path):
-    destino = tmp_path / "inteiro_teor" / "a.pdf"
+@pytest.mark.parametrize(("nome", "conteudo"), [("a.pdf", PDF_FALSO), ("a.html", b"<p>voto</p>")])
+def test_baixar_arquivo_volta_o_do_destino_sem_pedir(tmp_path, nome, conteudo):
+    destino = tmp_path / "inteiro_teor" / nome
     destino.parent.mkdir()
-    destino.write_bytes(PDF_FALSO)
+    destino.write_bytes(conteudo)
 
     def pedir():
-        raise AssertionError("o PDF já estava no destino")
+        raise AssertionError("o arquivo já estava no destino")
 
-    assert baixar_pdf(destino, pedir) == str(destino)
-    assert destino.read_bytes() == PDF_FALSO
+    assert baixar_arquivo(destino, pedir) == str(destino)
+    assert destino.read_bytes() == conteudo
 
 
-@pytest.mark.parametrize("quebrado", [None, b"", b"<html>erro</html>"], ids=["ausente", "vazio", "html"])
-def test_baixar_pdf_pede_e_grava_quando_o_destino_nao_e_pdf(tmp_path, quebrado):
-    destino = tmp_path / "inteiro_teor" / "a.pdf"
+@pytest.mark.parametrize(
+    ("nome", "quebrado"),
+    [("a.pdf", None), ("a.pdf", b""), ("a.pdf", b"<html>erro</html>"), ("a.html", None), ("a.html", b"")],
+    ids=["pdf-ausente", "pdf-vazio", "pdf-html", "html-ausente", "html-vazio"],
+)
+def test_baixar_arquivo_pede_e_grava_quando_o_destino_nao_tem_o_arquivo(tmp_path, nome, quebrado):
+    destino = tmp_path / "inteiro_teor" / nome
     if quebrado is not None:
         destino.parent.mkdir()
         destino.write_bytes(quebrado)
@@ -188,9 +194,32 @@ def test_baixar_pdf_pede_e_grava_quando_o_destino_nao_e_pdf(tmp_path, quebrado):
         pedidos.append(destino)
         return PDF_FALSO
 
-    assert baixar_pdf(destino, pedir) == str(destino)
+    assert baixar_arquivo(destino, pedir) == str(destino)
     assert pedidos == [destino]
     assert destino.read_bytes() == PDF_FALSO
+
+
+@pytest.mark.parametrize("extensao", [".html", ".pdf"])
+def test_baixar_com_extensao_acha_o_do_destino_sem_pedir(tmp_path, extensao):
+    destino = tmp_path / f"1.2{extensao}"
+    destino.write_bytes(PDF_FALSO)
+
+    def pedir():
+        raise AssertionError("o arquivo já estava no destino")
+
+    assert baixar_com_extensao(tmp_path, "1.2", (".html", ".pdf"), pedir) == str(destino)
+
+
+def test_baixar_com_extensao_grava_com_a_extensao_da_resposta(tmp_path):
+    """O nome com pontos fica inteiro, e o arquivo quebrado de uma das extensões não conta como baixado."""
+    pasta = tmp_path / "acordaos"
+    pasta.mkdir()
+    (pasta / "1.2.pdf").write_bytes(b"<html>erro</html>")
+
+    caminho = baixar_com_extensao(pasta, "1.2", (".html", ".pdf"), lambda: (b"<p>voto</p>", ".html"))
+
+    assert caminho == str(pasta / "1.2.html")
+    assert (pasta / "1.2.html").read_bytes() == b"<p>voto</p>"
 
 
 def test_gravar_arquivo_nao_deixa_temporario_quando_a_troca_falha(tmp_path, mocker):
@@ -474,25 +503,22 @@ def test_nenhum_raspador_confere_o_pdf_por_conta_propria():
         for no in nos_da_arvore(arvore)
         if isinstance(no, ast.Constant) and isinstance(no.value, bytes) and no.value.startswith(b"%PDF")
     ]
-    assert achados == [], "use juscraper.core.download.tem_cabecalho_pdf / baixar_pdf"
+    assert achados == [], "use juscraper.core.download.tem_cabecalho_pdf"
 
 
 GRAVACOES_DE_ARQUIVO = {
-    "core/download.py": "baixar_pdf, que confere o PDF no destino antes de pedir",
+    "core/download.py": "baixar_arquivo e baixar_com_extensao, que conferem o destino antes de pedir",
     "core/pecas.py": "baixar_pecas, que confere o destino (arquivo_ja_baixado) antes de pedir a peça",
-    "courts/_esaj/acordao.py": "o destino só se conhece no meio do fluxo, e pdf_ja_baixado vem antes dos pedidos",
+    "courts/_esaj/acordao.py": (
+        "baixar_acordao_por_processo, que confere o destino (pdf_ja_baixado) e só avisa do empate entre "
+        "incidentes quando acabou de gravar"
+    ),
     "aggregators/falcao/download.py": "as páginas JSON da coleta, conferidas pela retomada do Falcão",
     "courts/_esaj/download.py": "as páginas do cjsg, em pasta nova a cada chamada (pasta_da_chamada)",
     "courts/_esaj/cjpg_download.py": "o HTML de depuração da contagem que falha, na pasta do download",
     "courts/_esaj/cjpg_passadas.py": "as páginas de todas as passadas do cjpg, na pasta nova da chamada",
     "courts/_esaj/cpopg.py": "o PDF já baixado na pasta da chamada, levado para diretorio (_mover_documentos)",
     "courts/tjsp/eproc/coleta.py": "as respostas da busca do eproc, em pasta nova a cada chamada (pasta_da_chamada)",
-    "courts/tjba/client.py": "HTML, PDF ou DOC, cuja extensão só a resposta diz; arquivo_no_destino antes do pedido",
-    "courts/tjpb/client.py": "o inteiro teor em HTML, que baixar_pdf não confere; arquivo_ja_baixado antes do pedido",
-    "courts/tjpr/client.py": "o PDF ou ZIP, cuja extensão só a resposta diz; arquivo_no_destino antes dos pedidos",
-    "courts/tjsc/client.py": "o inteiro teor em HTML, que baixar_pdf não confere; arquivo_ja_baixado antes do pedido",
-    "courts/tjto/client.py": "o inteiro teor em HTML, que baixar_pdf não confere; arquivo_ja_baixado antes do pedido",
-    "courts/trf3/client.py": "o HTML ou PDF, cuja extensão só a resposta diz; arquivo_no_destino antes dos pedidos",
     "courts/tjrr/download.py": (
         "o PDF da monocrática, com o sha256 no nome: o portal não dá código estável à decisão, e o token do PDF "
         "só sai na página da busca, por isso não há destino a conferir antes do pedido"
@@ -505,8 +531,8 @@ def test_gravar_arquivo_so_onde_o_destino_e_conferido():
 
     O download que gravasse sem conferir pediria de novo, a cada chamada e a
     cada retomada, o que já está no disco (era o caso das peças do
-    ``_pje_api`` e do ``_trf``). Documento novo passa por ``baixar_pdf`` ou
-    por ``core/pecas.py``; outro módulo entra em :data:`GRAVACOES_DE_ARQUIVO`
+    ``_pje_api`` e do ``_trf``). Documento novo passa por ``baixar_arquivo``,
+    ``baixar_com_extensao`` ou ``core/pecas.py``; outro módulo entra em :data:`GRAVACOES_DE_ARQUIVO`
     com o motivo.
     """
     chamam = achados_no_pacote(lambda arvore: [
@@ -515,5 +541,5 @@ def test_gravar_arquivo_so_onde_o_destino_e_conferido():
     achados = [
         f"{rel}:{linha}" for rel, linhas in chamam.items() if rel not in GRAVACOES_DE_ARQUIVO for linha in linhas
     ]
-    assert achados == [], "use baixar_pdf ou core.pecas.baixar_pecas, que conferem o destino antes de pedir"
+    assert achados == [], "use baixar_arquivo, baixar_com_extensao ou core.pecas.baixar_pecas"
     exigir_sem_sobra("GRAVACOES_DE_ARQUIVO", GRAVACOES_DE_ARQUIVO, chamam)

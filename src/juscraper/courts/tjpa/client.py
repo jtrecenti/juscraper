@@ -9,8 +9,9 @@ import pandas as pd
 from juscraper.common.opcoes import CatalogosLidos
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
+from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
-from .download import cjsg_download_manager
+from .download import RESULTS_PER_PAGE, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJPA
 
@@ -23,6 +24,7 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
     INPUT_CJSG = InputCJSGTJPA
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
 
     BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 

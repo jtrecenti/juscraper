@@ -7,7 +7,9 @@ The TJRJ ASPX backend exposes only year-level granularity (``cmbAnoInicio``
 silent ``warn_unsupported`` behaviour now receives a :class:`TypeError`.
 """
 import pandas as pd
+import pytest
 import responses
+from pydantic import ValidationError
 
 import juscraper as jus
 from tests._helpers import corpo_form_enviado
@@ -48,3 +50,12 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     assert busca["ctl00$ContentPlaceHolder1$chkDecMon"] == "on"
     assert busca["ctl00$ContentPlaceHolder1$cmbCompetencia"] == "2"
     assert busca["ctl00$ContentPlaceHolder1$hfCodOrgs"] == "12290"
+
+
+@responses.activate
+def test_sem_acordaos_e_sem_monocraticas_levanta_antes_da_busca():
+    """O portal ignora as duas caixas desmarcadas juntas e devolve os dois tipos (25/12/2026)."""
+    with pytest.raises(ValidationError, match="tipo_acordao e tipo_monocratica"):
+        jus.scraper("tjrj").cjsg("dano moral", paginas=1, tipo_acordao=False, tipo_monocratica=False)
+
+    assert not responses.calls

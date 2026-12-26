@@ -131,9 +131,12 @@ def test_busca_vazia_traz_as_colunas_da_busca_com_resultados(tribunal, endpoint)
     ("tribunal", "endpoint"), _casos([chave for chave in COM_BUSCA_VAZIA if LEITURAS[chave].entrada is _paginas])
 )
 def test_lista_sem_paginas_traz_as_colunas_da_pagina_vazia(tribunal, endpoint):
-    """``<endpoint>_parse([])``, sem nenhuma página, sai como a página sem resultados."""
-    vazia = next(iter(_vazias(tribunal, endpoint).values()))
-    assert list(_parser(tribunal, endpoint)([]).columns) == list(vazia.columns)
+    """``<endpoint>_parse([])``, sem nenhuma página, sai como uma página sem resultados.
+
+    O endpoint com mais de uma base (o ``cjsg`` do TJMG) tem uma página vazia de cada formato.
+    """
+    vazias = [list(vazia.columns) for vazia in _vazias(tribunal, endpoint).values()]
+    assert list(_parser(tribunal, endpoint)([]).columns) in vazias
 
 
 def _sem_linhas(resultado: object) -> bool:

@@ -32,6 +32,9 @@ from juscraper.courts._pje_api.download import (
 from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump
 
+#: Os samples têm páginas de 15 itens, o tamanho que a API usa sem ``size``: o cenário ``paginado`` tem várias.
+TAMANHO_DA_PAGINA = 15
+
 
 def nome_arquivo(cenario: str, url: str, params: dict[str, Any] | None) -> str:
     """Deriva o nome do sample a partir da rota pedida."""
@@ -48,6 +51,8 @@ def gravador(scraper: Any, cenario: str, dest: Path, logger: logging.Logger) -> 
     """``request_fn`` que delega ao retry do scraper e grava a resposta JSON."""
 
     def request_fn(method: str, url: str, **kwargs: Any) -> requests.Response:
+        if "size" in (kwargs.get("params") or {}):
+            kwargs["params"] = {**kwargs["params"], "size": TAMANHO_DA_PAGINA}
         # A captura passa pelo retry do próprio raspador, que não é público.
         resp: requests.Response = scraper._request_with_retry(method, url, **kwargs)  # noqa: SLF001 - ver acima
         nome = nome_arquivo(cenario, url, kwargs.get("params"))

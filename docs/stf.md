@@ -139,8 +139,8 @@ divide 10.000.
 
 Toda janela exige três coisas: um total exato (`relation="eq"`), o número
 esperado de linhas recebidas e documentos com identidade única `(base, id)`. O
-número do processo não identifica o documento. O raspador compara as contagens
-antes e depois de cada janela e confere o total de cada janela dividida contra
+número do processo não identifica o documento. O raspador compara o total que
+vem em cada página com o da primeira, sem pedidos só de contagem, e confere o total de cada janela dividida contra
 as filhas concluídas. Ele recusa identificadores que faltam ou se repetem,
 contagens que não batem e páginas incompletas.
 

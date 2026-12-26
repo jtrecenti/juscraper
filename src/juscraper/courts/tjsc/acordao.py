@@ -5,8 +5,7 @@ a origem do documento, e as duas devolvem HTML em ISO-8859-1 (sondas de
 24/12/2026):
 
 - ``download_inteiro_teor``, dos documentos do eproc, com id de 30 dígitos: a
-  página inteira, com um ``<article>`` por documento do julgamento (no
-  acórdão, o relatório com o voto, a ementa com o acórdão e o extrato da ata);
+  página inteira, no formato descrito em :mod:`juscraper.courts._eproc`;
 - ``tj_sc@jurisprudenciaInteiroTeor/inteiroTeor``, dos documentos dos sistemas
   anteriores e do Conselho da Magistratura, com id de 7 dígitos: um trecho de
   HTML, sem ``<html>``. O link do portal leva também o número do processo, que
@@ -24,11 +23,17 @@ import re
 
 import requests
 
-from juscraper.common.celula import texto_da_celula
 from juscraper.core.download import COLUNA_CAMINHO_ACORDAO
-from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, _RecriaSemInit
-from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.core.exceptions import BotChallengeBlockedError, _RecriaSemInit
+from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
+from juscraper.courts._eproc import (
+    ACAO_INTEIRO_TEOR,
+    e_documento_do_eproc,
+    e_id_do_eproc,
+    erro_de_id,
+    erro_sem_documento,
+)
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 
 from .download import CONTROLADOR_URL
 
@@ -37,12 +42,9 @@ logger = logging.getLogger("juscraper.tjsc")
 PERFIL_ACORDAO = "acordao"
 """Perfil HTTP do inteiro teor, declarado em ``TJSCScraper.perfis_http``."""
 
-_ID_DO_EPROC = re.compile(r"[0-9]{30}")
 _ID_ANTERIOR = re.compile(r"[0-9]{1,10}")
-_ACAO_DO_EPROC = "jurisprudencia@jurisprudencia/download_inteiro_teor"
 _ACAO_ANTERIOR = "tj_sc@jurisprudenciaInteiroTeor/inteiroTeor"
 
-_DOCUMENTO_DO_EPROC = re.compile(rb"<title>\s*Documento:")
 # O documento anterior é só o miolo do HTML, em parágrafos desde o começo (``<p align="justify">``, ou ``<p>`` em
 # acórdãos de 2006); as páginas do portal (erro, documento indisponível) são HTML completas.
 _DOCUMENTO_ANTERIOR = re.compile(rb"<p[\s>]", re.IGNORECASE)
@@ -73,23 +75,13 @@ def id_da_linha(valor: object) -> str:
         EntradaInvalidaError: Célula vazia ou fora da forma do portal, como o
             id de 30 dígitos que virou número ao voltar de um CSV.
     """
-    texto = texto_da_celula(valor)
-    if texto is None or not (_ID_DO_EPROC.fullmatch(texto) or _ID_ANTERIOR.fullmatch(texto)):
-        raise EntradaInvalidaError(
-            f"TJSC: id_jurisprudencia {valor!r} fora da forma do portal (30 dígitos, ou até 10 nos documentos "
-            "antigos). Ao ler a tabela de um CSV, use dtype={'id_jurisprudencia': str}: como número, o id perde "
-            "dígitos."
-        )
-    return texto
-
-
-def _e_do_eproc(id_jurisprudencia: str) -> bool:
-    return _ID_DO_EPROC.fullmatch(id_jurisprudencia) is not None
+    erro = erro_de_id("TJSC", valor, "30 dígitos, ou até 10 nos documentos antigos")
+    return codigo_da_celula(valor, lambda texto: e_id_do_eproc(texto) or _ID_ANTERIOR.fullmatch(texto), erro)
 
 
 def url_do_documento(id_jurisprudencia: str) -> str:
     """O endereço do inteiro teor, na rota do id."""
-    acao = _ACAO_DO_EPROC if _e_do_eproc(id_jurisprudencia) else _ACAO_ANTERIOR
+    acao = ACAO_INTEIRO_TEOR if e_id_do_eproc(id_jurisprudencia) else _ACAO_ANTERIOR
     return f"{CONTROLADOR_URL}?acao={acao}&id_jurisprudencia={id_jurisprudencia}"
 
 
@@ -103,10 +95,10 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
         PaginaInesperadaError: Outra página, como a de erro do portal.
     """
     conteudo = resposta.content
-    inicio = conteudo[:2000]
-    if _e_do_eproc(id_jurisprudencia):
-        e_o_documento = _DOCUMENTO_DO_EPROC.search(inicio) is not None
+    if e_id_do_eproc(id_jurisprudencia):
+        e_o_documento = e_documento_do_eproc(conteudo)
     else:
+        inicio = conteudo[:2000]
         e_o_documento = _PAGINA_COMPLETA.match(inicio) is None and _DOCUMENTO_ANTERIOR.search(inicio) is not None
     if e_o_documento:
         return conteudo
@@ -120,13 +112,7 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
                 "do acesso, que o raspador não resolve. Aguarde antes de tentar de novo, com sleep_time maior."
             ),
         )
-    raise PaginaInesperadaError(
-        f"TJSC: a resposta ao id_jurisprudencia {id_jurisprudencia} não é o inteiro teor. O portal responde com a "
-        'página "Falha no processamento da solicitação" ao id que não conhece.',
-        tribunal="TJSC",
-        etapa="baixar_acordao",
-        url=resposta.url,
-    )
+    raise erro_sem_documento("TJSC", "baixar_acordao", resposta, id_jurisprudencia)
 
 
 LOTE_ACORDAOS = DownloadEmLote(

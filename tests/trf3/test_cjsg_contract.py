@@ -230,7 +230,9 @@ def test_cjsg_pagina_sem_a_primeira_descarta_a_resposta_do_post(mocker):
     add_search(_semestre("medicamento"), "results_normal_page_01.html")
     add_page(2, "results_normal_page_02.html")
 
-    brutos = jus.scraper("trf3").cjsg_download("medicamento", paginas=[2], **SEMESTRE)
+    brutos = jus.scraper("trf3").cjsg_download(
+        "medicamento", paginas=[2], **SEMESTRE
+    )
 
     assert brutos == [sample("results_normal_page_02.html").decode("utf-8")]
 
@@ -347,7 +349,9 @@ def test_cjsg_download_le_a_primeira_pagina_uma_vez(mocker):
     add_search(_semestre("medicamento"), "results_normal_page_01.html")
     add_page(2, "results_normal_page_02.html")
 
-    paginas = jus.scraper("trf3").cjsg_download("medicamento", paginas=range(1, 3), **SEMESTRE)
+    paginas = jus.scraper("trf3").cjsg_download(
+        "medicamento", paginas=range(1, 3), **SEMESTRE
+    )
 
     assert len(paginas) == 2
     assert len(leituras) == 1

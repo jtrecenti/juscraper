@@ -24,7 +24,8 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
 7. **Compatibilidade.** Funciona em todos os sistemas operacionais e versões de Python suportados.
 8. **API pública.** Preserve nomes canônicos e aliases deprecados; alterar, deprecar ou remover segue a Política de deprecação.
 9. **Changelog.** Ver Changelog.
-10. **Idioma.** Commits, PRs, comentários de issue, revisões, docstrings de `src/` e arquivos de `docs/` em português. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
+10. **Menos pedidos aos portais.** Todo raspador manda, no padrão, o menor número de pedidos que ainda traga o resultado completo (ver Pedidos aos portais).
+11. **Idioma.** Commits, PRs, comentários de issue, revisões, docstrings de `src/` e arquivos de `docs/` em português. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
 
 ## Testes e CI
 
@@ -100,6 +101,21 @@ O PR que descobre, mede ou contorna comportamento de portal que entrega dado inc
 
 Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning`, `EmentaPendenteWarning`), ignorada em `filterwarnings` no `pyproject.toml`; um teste offline com sample real a captura com `pytest.warns`. Aviso de leitura quebrada ou de pedido que não deu o esperado continua `UserWarning` comum e vira erro nos testes.
 
+## Pedidos aos portais
+
+O padrão de cada método é o econômico, sem depender de o usuário ajustar. Ao escrever ou revisar uma coleta:
+
+- [ ] a página é a maior que o portal serve com folga, medida ao vivo (tempo e peso na busca de texto mais pesado, contra o timeout), com a página 2 conferida contra a 1;
+- [ ] nada que já veio é pedido de novo: lista de opções, página 1, arquivo baixado, coleta retomada, item repetido na entrada;
+- [ ] um pedido por lista no lugar de um por item, quando a resposta da lista já traz o dado;
+- [ ] a coleta para quando o total está completo, sem um último pedido só para descobrir que acabou;
+- [ ] o ritmo do portal continua valendo: menos pedidos não autoriza pedidos em paralelo nem sem pausa, e não pode custar dado perdido nem página tão pesada que falhe e seja repetida;
+- [ ] um teste conta os pedidos onde o número é o ponto (`tests/test_tamanho_da_pagina_contract.py`, para o tamanho da página). A página dos samples pode ser menor que a do raspador: o teste passa `tamanho_pagina`, ou, onde o tamanho é fixo, o fixture `paginas_dos_samples` o ajusta.
+
+O tamanho fixo de página, sem parâmetro no schema, entra na identidade da pasta de `retomada` (`_opcoes_da_pasta`), e mudá-lo pede a entrada em `CAMPOS_ACRESCENTADOS` com o tamanho antigo: a pasta começada com outro tamanho pularia itens.
+
+Os tamanhos medidos e as economias estudadas e descartadas, com o motivo, ficam em `docs/pedidos-aos-portais.md`. Antes de propor uma, confira ali; ao medir ou descartar outra, acrescente.
+
 ## Datas na saída
 
 Coluna de data é a que o juscraper nomeia `data`, `data_*` ou `dt_*`, também nas tabelas aninhadas (`movimentacoes[].data`); a de data com hora, `data_hora` ou `data_hora_*`. Cada nome tem um tipo só em toda a biblioteca, porque `date` e `datetime` não se comparam e a junção entre tribunais (#12) depende disso. Em texto, a data ordena pelo dia, e o recorte por período e a junção dão resultado errado sem erro. O PR que cria ou muda uma confere:
@@ -122,6 +138,29 @@ Limites conhecidos:
 - o PDPJ não diz o fuso da hora (`2020-04-22T19:28:49.17`): `data_hora*` sai como veio, sem conferência de que seja o horário de Brasília;
 - a coluna de data que não passou pelo conversor e não tem nenhuma data sai com `None`, e não `NaT`: a fachada reconhece a coluna de datas pelo valor (a toda em `NaT` é de datas). A `data_hora*` da tabela vazia fica em `object`, e não em `datetime64`;
 - a pasta de `retomada` gravada por uma versão anterior guarda as tabelas no tipo antigo e sem as colunas `data_hora*`.
+
+## Texto na saída
+
+O caractere invisível não aparece na tela e faz a busca por palavra falhar sem aviso: o travessão que sai como `\x96`, o espaço que sai como `\xa0`, o hífen discricionário no meio da palavra. A regra é uma só, `normalizar_texto` (`juscraper.common.texto`), e a fachada dos raspadores (`core/base.py`) a aplica a todo texto da tabela de todo método público, também nas listas e nos dicionários dentro das células, por `limpar_textos` (`juscraper.core.tabelas`). O raspador novo a recebe sem chamar nada.
+
+O que ela troca: os controles C1 (U+0080 a U+009F) pelos caracteres do windows-1252, `\r\n`, `\r`, `\f` e `\x0b` por `\n` e `\xa0` por espaço; o hífen discricionário, os caracteres de largura zero, as marcas de direção, o BOM e os demais controles saem. Nenhum caractere visível muda.
+
+O PR que cria ou muda um parser confere:
+
+- [ ] ele não limpa o texto para a saída: nada de `.replace("\xa0", " ")` nem de `normalizar_texto` na coluna. O parser só chama `normalizar_texto` quando precisa do texto limpo para o ler (rótulo, expressão regular, comparação, pontas);
+- [ ] ele traduz o C1 antes de separar ou aparar o texto: para `str.split`, `str.strip` e `str.splitlines`, o `\x85` ("…") é espaço ou fim de linha, e some. `parse_html`, `html_para_texto`, `texto_em_linhas` e `desfazer_mojibake` já traduzem; o parser que lê o JSON ou o HTML sem nenhuma delas chama `normalizar_texto` primeiro;
+- [ ] a página em ISO-8859-1 se decodifica em `latin-1`, e não em `cp1252`, que levanta nos cinco bytes sem caractere (`0x81`, `0x8D`, `0x8F`, `0x90` e `0x9D`);
+- [ ] a coluna que tem de sair como o portal a manda (HTML, RTF, base64, JSON da API) ou que guarda um caminho no disco casa com `COLUNA_CRUA`, em `juscraper.core.tabelas`, pelo nome (`*_html`, `*_rtf`, `_raw*`, `caminho_*`, `pecas`) ou por uma entrada nova, com o motivo ao lado;
+- [ ] `desfazer_mojibake`, que adivinha, só entra na fonte em que o mojibake foi medido.
+
+A guarda é `tests/test_texto_na_saida.py`: reprova o caractere invisível na saída de todos os samples de todo endpoint, e o parser que dá um texto com o controle C1 e outro com o caractere que ele representa.
+
+Limites conhecidos:
+
+- os cinco códigos C1 sem caractere no windows-1252 ficam como vieram. No SAJ do TJBA, o `\x81` aparece antes de `§` e de aspas; em 25/12/2026, nenhuma das cerca de 230 decisões baixadas o trazia, e sem amostra não se decide se ele sai;
+- os `*_download` devolvem as páginas como o portal as manda, sem limpeza;
+- a tabela que o usuário passa a um método em lote (`baixar_acordaos`) volta com o texto das colunas dela também limpo;
+- a pasta de `retomada` guarda o texto como o parser o leu. A limpeza é feita na saída e vale também para as páginas gravadas por uma versão anterior, menos o `\x85` que aquela versão já tinha lido como espaço.
 
 ## Bloqueio anti-bot
 
@@ -153,6 +192,26 @@ Limites conhecidos:
 - cada raspador tem o seu Chrome: duas instâncias abrem dois, e `jus.scraper("tjgo").cjsg(...)` repetido numa linha abre um por chamada. O intervalo entre tokens vale para todas as instâncias do processo, mas não entre processos;
 - o Chrome que o raspador deixa aberto no fim do processo é fechado sem espera, e a pasta temporária do perfil pode ficar no disco.
 - com a janela minimizada por mais de uns 10 minutos, o Chrome freia os timers da página e o token demora mais (no TJGO, em 24/12/2026, a mediana passou de 2,7 s a 5,1 s, longe da espera de 60 s). As flags `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding` e `--disable-background-timer-throttling` evitam o freio, mas não entram enquanto nenhuma coleta perder token por ele: 132 de 132 tokens saíram, com e sem elas (`docs/captcha/tjgo_captcha.md`, "Medição (2026-12-24)").
+
+## Download do inteiro teor
+
+O `baixar_acordao(s)` novo segue o do TJSC (`courts/tjsc/client.py` e `acordao.py`). Está pronto quando:
+
+- [ ] o id da linha é conferido antes do pedido e levanta `EntradaInvalidaError` ou subclasse;
+- [ ] o arquivo vai para `<diretorio ou download_path>/acordaos/<id>.<extensão>`, com o id que distingue o documento também em disco que não separa maiúsculas (o TJPB acrescenta o CRC-32);
+- [ ] o download passa por `baixar_arquivo(destino, pedir)` ou, se só a resposta diz a extensão, por `baixar_com_extensao(pasta, nome, extensoes, pedir)`, de `core/download.py`. `pedir` faz o pedido com a pausa (`self.intervalo_entre_pedidos.pedido(...)`) e só devolve conteúdo conferido: outra resposta levanta erro, e nada é gravado;
+- [ ] o documento que o portal não tem levanta uma exceção com `motivo = MOTIVO_NAO_ENCONTRADO`; a resposta que devia ser PDF e não é, uma `RespostaSemPdfError`; o bloqueio, `BotChallengeBlockedError`;
+- [ ] o lote é um `baixar_em_lote` com o `DownloadEmLote` do tribunal, e os schemas herdam `InputBaixarDoCjsgBase` e `OutputBaixarAcordaosBase` (`schemas/lote.py`);
+- [ ] o contrato offline cobre o arquivo já baixado (sem pedido), cada motivo de falha e a `retomada`, e o método entra nos registros que os gates de `tests/schemas` e `tests/core/test_download_path.py` cobram e nas listas de `retomada` de `docs/api-conventions.md`.
+
+A guarda é `tests/core/test_download.py`: módulo que chama `gravar_arquivo` direto só passa em `GRAVACOES_DE_ARQUIVO`, com o motivo.
+
+Fica de fora, de propósito:
+
+- as exceções de documento não encontrado não têm base comum: cada uma guarda o id num atributo público de nome próprio (`uuid`, `hash`, `id_documento`), e a base só pouparia a linha do `motivo`. Para pegar todas, use `ErroComMotivo` e o `motivo`;
+- `InputBaixarDoCjsgBase` serve só ao lote que recebe a tabela em `cjsg`, e `OutputBaixarAcordaosBase`, só ao que grava `caminho_acordao`. O STM, o TSE, o `baixar_sentencas` do eSAJ e o `baixar_pecas` do STF também usam `baixar_arquivo`, com pasta, entrada ou coluna próprias;
+- as peças de `download_pecas` passam por `core/pecas.py`, e não por `baixar_arquivo`: o `pedir` delas também devolve a falha pronta, que vai para `pecas_falhas`;
+- a pasta e a pausa ficam no client: a pausa muda por tribunal (o TJTO espera 120 s ou mais) e a pasta é uma linha.
 
 ## Política de deprecação
 

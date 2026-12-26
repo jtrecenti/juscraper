@@ -6,10 +6,12 @@ divisão por data e por órgão julgador.
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 
+from juscraper.common.texto import html_para_texto
 from juscraper.courts.tjsp.client import TJSPScraper
 
 pytestmark = pytest.mark.integration
@@ -93,3 +95,20 @@ def test_cjsg_filtra_pelo_nome_no_eproc(tjsp: TJSPScraper):
     assert tjsp.cjsg(fonte="eproc", classe_eproc=classe["valor"], count_only=True, **COLEGIO) == classe["n"]
     assert tjsp.cjsg(fonte="eproc", assunto_eproc=assunto["valor"], count_only=True, **COLEGIO) == assunto["n"]
     assert tjsp.cjsg(fonte="eproc", relator_eproc=relator["valor"], count_only=True, **COLEGIO) == relator["n"]
+
+
+@pytest.mark.parametrize("baixar_sg", [True, False], ids=["segundo-grau", "colegio-recursal"])
+def test_inteiro_teor_dos_acordaos_vai_do_relatorio_ao_resultado(tjsp: TJSPScraper, tmp_path, baixar_sg):
+    busca: dict[str, Any] = {**COLEGIO, "baixar_sg": baixar_sg}
+    cjsg = tjsp.cjsg(fonte="eproc", paginas=1, **busca).head(3)
+
+    lote = tjsp.baixar_acordaos(cjsg, diretorio=tmp_path)
+
+    assert len(lote) == 3
+    assert lote["motivo_falha"].isna().all()
+    for linha in lote.to_dict("records"):
+        texto = " ".join((html_para_texto(Path(linha["caminho_acordao"]).read_bytes().decode("latin-1")) or "").split())
+        assert linha["processo"] in texto
+        assert "RELATÓRIO" in texto
+        assert " ".join(linha["decisao"].split())[:80] in texto
+    assert tjsp.baixar_acordao_eproc(cjsg["id_jurisprudencia"].iloc[0], tmp_path) == lote["caminho_acordao"].iloc[0]

@@ -1,8 +1,11 @@
 """Integration tests for the TJPI scraper."""
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
 from juscraper.common.cnj import CNJ_FORMATADO
+from juscraper.common.texto import html_para_texto
 from juscraper.courts.tjpi.client import TJPIScraper
 from juscraper.courts.tjpi.download import _contagem
 from tests._cjsg_integracao import TERMO, CJSGComum
@@ -33,40 +36,36 @@ class TestCJSGTJPI(CJSGComum):
         assert all(tipo.startswith("Decisão Terminativa") for tipo in df["tipo"])
 
     # Filtros conferidos na auditoria de 17/12/2026 (#1127): o total cai em relação ao da página 1 crua de
-    # ``TERMO`` (fixture ``brutos``), lido no rótulo "de um total de N jurisprudência(s)". A página não tem
-    # coluna de relator nem de órgão, e a de classe só sai quando a decisão traz o rótulo "CLASSE:": a página 1
-    # com o filtro confere o valor no ``inteiro_teor``, onde a auditoria o achou em 25/25 linhas.
+    # ``TERMO`` (fixture ``brutos``), lido no rótulo "de um total de N jurisprudência(s)", e a página 1 com o
+    # filtro traz o valor na coluna, que vem da citação no fim do texto de cada decisão.
 
     @staticmethod
-    def _confere_no_inteiro_teor(df: pd.DataFrame, valor: str) -> None:
-        inteiro_teor = df["inteiro_teor"]
-        assert len(inteiro_teor) > 0
-        assert inteiro_teor.str.contains(valor, case=False, regex=False, na=False).all()
+    def _confere(scraper: TJPIScraper, brutos: list, coluna: str, filtro: str, valor: str) -> None:
+        com = scraper.cjsg_download(TERMO, paginas=1, **{filtro: valor})
+        assert 0 < total_da_pagina_1(_contagem, com) < total_da_pagina_1(_contagem, brutos)
+        assert set(scraper.cjsg_parse(com)[coluna].str.upper()) == {valor.upper()}
 
     def test_filtro_relator(self, scraper: TJPIScraper, brutos: list) -> None:
-        """O relator, só no ``inteiro_teor``: 14.171 de 211.360 e 25/25 linhas em 18/12/2026."""
-        relator = "AGRIMAR RODRIGUES DE ARAUJO"
-        com = scraper.cjsg_download(TERMO, paginas=1, relator=relator)
-        assert 0 < total_da_pagina_1(_contagem, com) < total_da_pagina_1(_contagem, brutos)
-        self._confere_no_inteiro_teor(scraper.cjsg_parse(com), relator)
+        """14.171 de 211.360 em 18/12/2026."""
+        self._confere(scraper, brutos, "relator", "relator", "AGRIMAR RODRIGUES DE ARAUJO")
 
     def test_filtro_classe(self, scraper: TJPIScraper, brutos: list) -> None:
-        """A classe: 20.073 de 211.360 e 25/25 linhas no ``inteiro_teor`` em 18/12/2026.
-
-        A coluna ``classe`` vem vazia na maior parte das linhas (16/25 na auditoria, 24/25 em 18/12/2026):
-        a que vier tem de ser a pedida.
-        """
-        classe = "AGRAVO DE INSTRUMENTO"
-        com = scraper.cjsg_download(TERMO, paginas=1, classe=classe)
-        assert 0 < total_da_pagina_1(_contagem, com) < total_da_pagina_1(_contagem, brutos)
-        df = scraper.cjsg_parse(com)
-        self._confere_no_inteiro_teor(df, classe)
-        if "classe" in df:
-            assert set(df["classe"].dropna().str.upper()) <= {classe}
+        """20.073 de 211.360 em 18/12/2026."""
+        self._confere(scraper, brutos, "classe", "classe", "AGRAVO DE INSTRUMENTO")
 
     def test_filtro_orgao(self, scraper: TJPIScraper, brutos: list) -> None:
-        """O órgão, só no ``inteiro_teor``: 26.065 de 211.360 e 25/25 linhas em 18/12/2026."""
-        orgao = "1ª Câmara Especializada Cível"
-        com = scraper.cjsg_download(TERMO, paginas=1, orgao=orgao)
-        assert 0 < total_da_pagina_1(_contagem, com) < total_da_pagina_1(_contagem, brutos)
-        self._confere_no_inteiro_teor(scraper.cjsg_parse(com), orgao)
+        """26.065 de 211.360 em 18/12/2026."""
+        self._confere(scraper, brutos, "orgao_julgador", "orgao", "1ª Câmara Especializada Cível")
+
+    def test_baixar_acordaos(self, scraper: TJPIScraper, tmp_path: Path) -> None:
+        """O inteiro teor de um acórdão, que a busca não traz, e o de uma decisão terminativa."""
+        acordao = scraper.cjsg(TERMO, paginas=1, tipo="Acórdão").head(1)
+        assert acordao["inteiro_teor"].isna().all()
+        caminho = scraper.baixar_acordao(acordao["id_documento"].iloc[0], diretorio=tmp_path)
+        terminativa = scraper.cjsg(TERMO, paginas=1, tipo="Decisão Terminativa").head(1)
+        baixados = scraper.baixar_acordaos(pd.concat([acordao, terminativa], ignore_index=True), diretorio=tmp_path)
+        assert baixados["motivo_falha"].isna().all()
+        assert baixados["caminho_acordao"].iloc[0] == caminho
+        texto = html_para_texto(Path(caminho).read_text(encoding="utf-8")) or ""
+        assert acordao["processo"].iloc[0] in texto
+        assert len(texto) > 2 * len(acordao["ementa"].iloc[0])

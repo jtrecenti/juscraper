@@ -323,7 +323,7 @@ def split_incident_header(text: str) -> tuple[str | None, str | None]:
     """
     match = CNJ_FORMATADO_RE.search(text)
     head = text[:match.start()] if match else text
-    classe = re.sub(r'\s*\(.*$', '', head).replace('\xa0', ' ').strip()
+    classe = re.sub(r'\s*\(.*$', '', head).strip()
     return (match.group(0) if match else None), (classe or None)
 
 

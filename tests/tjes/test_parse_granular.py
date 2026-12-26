@@ -8,6 +8,7 @@ import pytest
 
 from juscraper.common.cnj import CNJ_FORMATADO_RE, clean_cnj
 from juscraper.core.base import _texto_ausente_como_none
+from juscraper.core.tabelas import limpar_textos
 from juscraper.courts.tjes.parse import cjsg_parse
 from tests._helpers import load_sample
 
@@ -173,7 +174,7 @@ def test_ementa_da_turma_recursal_sai_sem_os_controles_do_word():
     assert "VOTO\x0bPEDIDO DE VISTA" in bruto
     assert "Página \x13 PAGE \x144\x15" in bruto
 
-    texto = "".join(cjsg_parse([pagina])["ementa"])
+    texto = "".join(limpar_textos(cjsg_parse([pagina]))["ementa"])
 
     assert "VOTO\nPEDIDO DE VISTA" in texto
     assert "Página  PAGE 4" in texto

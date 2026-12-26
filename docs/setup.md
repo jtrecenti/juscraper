@@ -69,7 +69,7 @@ uv add 'juscraper[navegador,captcha]'
 |-------|---------------|--------------|
 | `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). Também o `auth_govbr()` do JusBR e do PDPJ (ver abaixo), o `cjsg` do TSE e o `cpopg` do TJMS, que usam o navegador já instalado no computador (ver [TSE](#tse) e [TJMS](#tjms)). |
 | `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
-| `captcha` | txtcaptcha | `cjsg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico) e `cpopg` do TRF6. Ainda não instala no Python 3.15, porque o txtcaptcha depende do PyTorch. |
+| `captcha` | txtcaptcha | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico) e `cpopg` e `vinculos` do TRF6. Ainda não instala no Python 3.15, porque o txtcaptcha depende do PyTorch. |
 
 Quando um método precisa de um extra que não está instalado, ele levanta
 `ExtraAusenteError` (uma subclasse de `ImportError`) com o nome do extra que
@@ -172,8 +172,8 @@ seção seguinte explica.
 | TRF4 | consulta processual unificada | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | não testado: o portal respondia erro do servidor (HTTP 500) |
 | TJBA | `cpopg` (PJe de 1º grau) | Tencent Captcha, de arrastar a peça de um quebra-cabeça, conferido | um arrasto a cada busca | `cpopg` não implementado | o quebra-cabeça aparece; o arrasto de uma pessoa passa e vale para aquela busca só |
 | TJAC e TJAM | acórdão pelo código (`cd_acordao`) | Google reCAPTCHA v2 com a caixa "Não sou um robô" | uma validação libera 20 documentos no TJAC e 10 no TJAM | contornado: o acórdão vem pela movimentação do processo | a caixa aparece |
-| TJMG | `cjsg` e, em parte do dia, `cposg` | imagem com 5 dígitos | a cada sessão | resolvido pelo extra `captcha` | não se aplica |
-| TRF6 | `cpopg` | imagem com texto | a cada consulta | resolvido pelo extra `captcha` | não se aplica |
+| TJMG | `cjsg`, `cjpg` e, em parte do dia, `cposg` | imagem com 5 dígitos | uma leitura por busca e outra a cada 15 páginas de resultado | resolvido pelo extra `captcha` | não se aplica |
+| TRF6 | `cpopg` e `vinculos` | imagem com texto | a cada consulta | resolvido pelo extra `captcha` | não se aplica |
 | TJRJ e TRF5 | busca | Google reCAPTCHA que o servidor não confere | nada | funciona | não se aplica |
 | TJPE | `cpopg` | Google reCAPTCHA desligado no servidor | nada | funciona | não se aplica |
 

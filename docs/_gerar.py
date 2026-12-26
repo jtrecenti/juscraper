@@ -119,6 +119,7 @@ METODOS: dict[str, tuple[str, str]] = {
     "contar_processos": ("Quantos processos", "contagem"),
     "baixar_acordao": ("PDF de um acórdão", "arquivo"),
     "baixar_acordaos": ("PDFs de acórdãos", "arquivo"),
+    "baixar_acordao_eproc": ("HTML de um acórdão do eproc", "arquivo"),
     "baixar_acordao_por_processo": ("Acórdão pelo nº do processo", "arquivo"),
     "baixar_acordaos_por_processo": ("Acórdãos pelos nºs dos processos", "arquivo"),
     "baixar_sentenca": ("PDF de uma sentença", "arquivo"),

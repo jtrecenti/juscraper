@@ -43,7 +43,7 @@ def test_consulta_que_da_certo_sem_renovar_tambem_zera_a_conta() -> None:
     _buscas("one_result", "sessao_expirada", "sessao_expirada", "one_result")
 
     with pytest.warns(UserWarning, match=f"processo {CNJ_AUSENTE}: resposta_inesperada"):
-        df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ_AUSENTE, CNJ])
+        df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ_AUSENTE, CNJ_PAGINADO])
 
     assert list(df["motivo_falha"]) == [None, "resposta_inesperada", None]
     assert df.iloc[2]["processo"] == PROCESSO
@@ -106,7 +106,8 @@ def test_cpopg_parse_com_detalhe_ilegivel_avisa_citando_o_metodo(monkeypatch: py
     (aviso,) = avisos
     assert str(aviso.message) == (
         f"TRF5Scraper.cpopg_parse: 1 consulta(s) de processo falharam. Falhas: processo {CNJ_AUSENTE}: "
-        "resposta_inesperada. As linhas correspondentes saem com o conteúdo None."
+        "resposta_inesperada. As linhas correspondentes saem com o conteúdo None, ou só com a "
+        "parte que chegou antes da falha."
     )
     assert list(df["id_cnj"]) == [CNJ_AUSENTE, CNJ]
     assert df.iloc[0]["processo"] is None

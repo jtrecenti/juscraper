@@ -361,7 +361,7 @@ def test_todos_busca_em_todo_raspador_com_o_metodo_com_o_chrome_no_fim(mocker, m
 
 
 def test_todos_do_cjpg_sao_os_tribunais_com_sentencas():
-    assert _com_o_metodo("cjpg") == ["tjsp", "tjes", "tjto", "tjms"]
+    assert _com_o_metodo("cjpg") == ["tjsp", "tjes", "tjto", "tjmg", "tjms"]
 
 
 def test_todos_nao_cria_o_raspador_que_nao_vai_buscar(mocker):

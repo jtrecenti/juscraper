@@ -24,17 +24,19 @@ from juscraper.courts._esaj.schemas import InputBaixarAcordaosEsaj, InputBaixarS
 from juscraper.courts.stm.schemas import InputBaixarInteirosTeoresSTM
 from juscraper.courts.tjba.schemas import InputBaixarAcordaosTJBA
 from juscraper.courts.tjgo.schemas import InputBaixarAcordaosTJGO
-from juscraper.courts.tjmg.schemas import InputBaixarAcordaosTJMG
+from juscraper.courts.tjmg.schemas import InputBaixarAcordaosTJMG, InputBaixarSentencasTJMG
 from juscraper.courts.tjpb.schemas import InputBaixarAcordaosTJPB
+from juscraper.courts.tjpi.schemas import InputBaixarAcordaosTJPI
 from juscraper.courts.tjpr.schemas import InputBaixarAcordaosTJPR
 from juscraper.courts.tjrj.schemas import InputBaixarAcordaosTJRJ
 from juscraper.courts.tjsc.schemas import InputBaixarAcordaosTJSC
 from juscraper.courts.tjto.schemas import InputBaixarAcordaosTJTO
 from juscraper.courts.trf3.cjsg_schemas import InputBaixarAcordaosTRF3
-from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
+from juscraper.schemas.lote import InputBaixarDoCjsgBase
+from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
 
 CASOS = sorted(
-    (sigla, endpoint, lote.origem, lote.colunas)
+    (sigla, endpoint, lote.origem, (*lote.colunas, *lote.opcionais))
     for sigla, endpoint in OUTPUT_SCHEMAS
     if (lote := lote_do_endpoint(raspadores()[sigla], endpoint)) and lote.origem in ("cjsg", "cjpg")
 )
@@ -53,14 +55,17 @@ SCHEMAS = pytest.mark.parametrize(
         (InputBaixarAcordaosTJTO, "cjsg"),
         (InputBaixarAcordaosTJPR, "cjsg"),
         (InputBaixarAcordaosTJMG, "cjsg"),
+        (InputBaixarSentencasTJMG, "cjpg"),
         (InputBaixarAcordaosTRF3, "cjsg"),
         (InputBaixarAcordaosTJBA, "cjsg"),
         (InputBaixarAcordaosTJPB, "cjsg"),
+        (InputBaixarAcordaosTJPI, "cjsg"),
     ],
     ids=[
         "esaj-acordaos", "esaj-sentencas", "stm-inteiros-teores", "tjgo-acordaos", "tjrj-acordaos",
         "tjsc-acordaos", "tjto-acordaos",
-        "tjpr-acordaos", "tjmg-acordaos", "trf3-acordaos", "tjba-acordaos", "tjpb-acordaos",
+        "tjpr-acordaos", "tjmg-acordaos", "tjmg-sentencas", "trf3-acordaos", "tjba-acordaos", "tjpb-acordaos",
+        "tjpi-acordaos",
     ],
 )
 
@@ -74,7 +79,9 @@ def test_schemas_cobrem_os_casos():
             InputBaixarInteirosTeoresSTM,
             InputBaixarAcordaosTJBA,
             InputBaixarAcordaosTJMG,
+            InputBaixarSentencasTJMG,
             InputBaixarAcordaosTJPB,
+            InputBaixarAcordaosTJPI,
             InputBaixarAcordaosTJPR,
             InputBaixarAcordaosTJGO,
             InputBaixarAcordaosTJRJ,
@@ -83,6 +90,11 @@ def test_schemas_cobrem_os_casos():
             InputBaixarAcordaosTRF3,
         )
     }
+
+
+def test_schema_do_lote_sobre_o_cjsg_herda_a_base():
+    sobre_o_cjsg = [INPUT_SCHEMAS[sigla, endpoint] for sigla, endpoint, origem, _ in CASOS if origem == "cjsg"]
+    assert [entrada for entrada in sobre_o_cjsg if not issubclass(resolve(*entrada), InputBaixarDoCjsgBase)] == []
 
 
 @SCHEMAS

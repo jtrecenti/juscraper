@@ -212,6 +212,49 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPE]):
             id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
 
+    def vinculos(self, processos: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
+        """Lista os processos ligados a cada número pelo campo "Processo referência" do PJe de 1º grau.
+
+        É o fluxo do TRF5
+        (:meth:`juscraper.courts._trf.base.TRFConsultaScraper.vinculos`): o
+        detalhe do derivado leva ao principal, e a busca pelo campo, do
+        principal aos derivados. A apelação e o agravo de instrumento, que
+        ficam no 2º grau, não aparecem.
+
+        Args:
+            processos: Número CNJ ou coleção deles, com ou sem máscara.
+            retomada: Pasta da coleta retomável, como no :meth:`cpopg`.
+
+        Returns:
+            Uma linha por vínculo, com ``situacao``, ``sentido``, ``tipo``,
+                ``processo_vinculado``, ``id_vinculado``, ``classe``,
+                ``relacao`` e ``motivo_falha``, como no TRF5; todo número
+                pedido aparece. ``situacao`` nunca é ``sem_vinculo``, porque
+                parte dos derivados não preenche o campo. O número que a
+                consulta não tem sai com ``motivo_falha`` ``nao_encontrado``.
+
+        Raises:
+            TypeError: Quando ``processos`` não é texto nem coleção, ou é a
+                tabela inteira, um dicionário ou ``bytes``.
+            pydantic.ValidationError: Quando o número solto é inválido.
+            PastaRecusadaError: Quando ``retomada`` guarda outra busca.
+            ColetaParcialError: Com ``retomada``, quando a coleta para com
+                números sem consulta; ``.resultado`` traz a tabela da pasta.
+            ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
+
+        Avisos:
+            ``UserWarning``: a busca não mostrou todos os derivados. Ela para em
+                30 processos, sem paginador; o número sai também com uma linha
+                ``nao_informado``, sem ``motivo_falha``.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjpe = jus.scraper("tjpe")
+            >>> df = tjpe.vinculos("0000700-22.2024.8.17.3320")
+            >>> df[["situacao", "sentido", "processo_vinculado", "classe"]]
+        """
+        return self._consulta_publica.vinculos(processos, retomada=retomada)
+
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.
 

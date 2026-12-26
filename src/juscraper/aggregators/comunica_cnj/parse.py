@@ -6,7 +6,6 @@ from typing import Any
 import pandas as pd
 
 from ...common.cnj import format_cnj
-from ...common.texto import normalizar_texto
 from ...core.corpo_json import RespostaComJson, corpo_json
 from ...core.tabelas import coerce_iso_date_columns, tabela
 from ...utils.pagination import RespostaJson
@@ -34,15 +33,13 @@ _RENOMEAR = {"numero_processo": "processo", "nomeClasse": "classe", "nomeOrgao":
 
 
 def _comunicacao(item: dict[str, Any]) -> dict[str, Any]:
-    """O item com o ``texto`` normalizado e as chaves de :data:`_RENOMEAR` renomeadas, o número no formato CNJ.
+    """O item com as chaves de :data:`_RENOMEAR` renomeadas e o número no formato CNJ.
 
     A API manda só os 20 dígitos; o número que não tem 20 dígitos sai como veio.
     """
     linha = {_RENOMEAR.get(chave, chave): valor for chave, valor in item.items()}
     if "processo" in linha:
         linha["processo"] = format_cnj(linha["processo"], strict=False)
-    if "texto" in linha:
-        linha["texto"] = normalizar_texto(linha["texto"])
     return linha
 
 

@@ -19,7 +19,13 @@ from typing import Any
 import responses
 from responses import matchers
 
-from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, AplicacaoPJe, busca_url, recurso_url
+from juscraper.courts._pje_api.download import (
+    ITENS_POR_PAGINA,
+    RECURSOS_PAGINADOS,
+    AplicacaoPJe,
+    busca_url,
+    recurso_url,
+)
 from tests._samples import ler_sample, samples_em
 
 
@@ -87,6 +93,18 @@ def registrar_busca(app: AplicacaoPJe, pasta: Path, cenario: str, numero_process
     )
 
 
+def registrar_dados(app: AplicacaoPJe, pasta: Path, cenario: str) -> None:
+    """Registra a busca e o ``/dados`` do cenário, os dois pedidos do ``vinculos`` em cada grau."""
+    item = primeiro_resultado(pasta, cenario)
+    registrar_busca(app, pasta, cenario, item["numeroProcesso"])
+    responses.add(
+        responses.GET,
+        recurso_url(app.api_url, item["idProcesso"], "dados"),
+        json=carregar(pasta, f"{cenario}_dados.json"),
+        match=[matcher_de_origem(app, f"/processo/{item['idProcesso']}")],
+    )
+
+
 def registrar_processo(
     app: AplicacaoPJe,
     pasta: Path,
@@ -103,16 +121,9 @@ def registrar_processo(
     page_1]}``). Devolve o número de páginas registradas, para o teste
     conferir que nenhuma sobrou.
     """
-    item = primeiro_resultado(pasta, cenario)
-    id_processo = item["idProcesso"]
+    id_processo = primeiro_resultado(pasta, cenario)["idProcesso"]
     origem = matcher_de_origem(app, f"/processo/{id_processo}")
-    registrar_busca(app, pasta, cenario, item["numeroProcesso"])
-    responses.add(
-        responses.GET,
-        recurso_url(app.api_url, id_processo, "dados"),
-        json=carregar(pasta, f"{cenario}_dados.json"),
-        match=[origem],
-    )
+    registrar_dados(app, pasta, cenario)
     paginas = 0
     substituir = substituir or {}
     for recurso in RECURSOS_PAGINADOS:
@@ -138,7 +149,7 @@ def registrar_processo(
                 responses.GET,
                 url,
                 json=envelope,
-                match=[matchers.query_param_matcher({"page": str(page)}), origem],
+                match=[matchers.query_param_matcher({"page": str(page), "size": str(ITENS_POR_PAGINA)}), origem],
             )
             paginas += 1
     return paginas
