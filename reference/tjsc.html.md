@@ -39,10 +39,11 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJSC`](#juscraper.courts.tjsc.schemas.InputCJSGTJSC)
 
-#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=True, expect_json=False)}*
+#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False)}*
 
 O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o `HTTPScraper` não
-repete sozinho nessa queda (#440); o perfil liga a nova tentativa.
+repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
+2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -51,9 +52,11 @@ Busca jurisprudência no TJSC.
 O portal só ordena pela data, e as decisões do mesmo dia trocam de lugar
 entre um pedido e outro: uma página pode repetir uma decisão de outra e
 deixar de fora uma terceira. A busca inteira (`paginas=None`) tira as
-repetidas e, se faltam decisões para o total, pede todas as páginas de
-novo, até quatro vezes. Numa busca grande isso custa muitos pedidos:
-divida-a por `data_julgamento_*`, e só o período com falta se repete.
+repetidas e, se faltam decisões para o total, pede as páginas de novo, até
+completá-lo ou até quatro vezes. A busca de mais de 500 decisões é
+dividida por data de julgamento, e só o período com falta se repete; as
+decisões sem essa data, que o filtro `data_julgamento_*` não alcança,
+vêm das últimas páginas da busca sem datas.
 Com `paginas`, a tabela sai como o portal a entrega; para achar as
 repetidas, compare `id_jurisprudencia`.
 
@@ -69,10 +72,14 @@ repetidas, compare `id_jurisprudencia`.
   * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – O portal redireciona a busca (mudança de endereço).
   * [**requests.ConnectionError**](https://requests.readthedocs.io/en/latest/api/#requests.ConnectionError) – O portal derruba a conexão em todas as
         tentativas do perfil `"cjsg"` (ajustável com `politica=`).
+  * [**requests.Timeout**](https://requests.readthedocs.io/en/latest/api/#requests.Timeout) – O portal não responde em nenhuma delas.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – A coleta para depois de alguma página baixada;
+        `resultado` traz as que vieram.
 * **Avisos:**
   * **\`\`UserWarning\`\`** – Registro sem número de processo (nem link nem texto
   * **\`\`<numero>/TJSC\`\`), que sai com \`\`processo\`\` vazio; ou a busca**
-  * **inteira que, depois de repassar as páginas, ainda não soma o total.**
+  * **inteira que, depois de repassar as páginas, ainda não soma o total; ou**
+  * **a coleta dividida de mais de 100 pedidos, com a dica da \`\`retomada\`\`.**
 * **Retorna:**
   Uma linha por decisão. O item só com a `decisao` a repete em
   : `ementa`, e `classe` sai sem o código do portal (`ApCiv -
@@ -290,7 +297,7 @@ Filtros de `TJSCScraper.cjsg()`.
 Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos os das instâncias pedidas; não combina com `segundo_grau` nem `turmas_recursais`. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7fd994e9cc20>
+  - **func** = <function \_sem_item_vazio at 0x7f7a28388c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *property* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]*

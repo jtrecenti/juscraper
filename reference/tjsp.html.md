@@ -1354,7 +1354,7 @@ O campo do número do processo, que basta ao eproc como critério.
 Só do eSAJ: a data da disponibilização da sentença (a coluna `data_disponibilizacao`), que pode vir dias depois da data em que ela foi dada. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fd994e9cfe0>
+  - **func** = <function \_ja_convertida at 0x7f7a28388fe0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_disponibilizacao_fim *: DataDoCjpgTJSP* *= None*
@@ -1362,7 +1362,7 @@ Só do eSAJ: a data da disponibilização da sentença (a coluna `data_disponibi
 Só do eSAJ: a data da disponibilização da sentença (a coluna `data_disponibilizacao`), que pode vir dias depois da data em que ela foi dada. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fd994e9cfe0>
+  - **func** = <function \_ja_convertida at 0x7f7a28388fe0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_inicio *: JulgamentoNoEproc* *= None*
@@ -1370,7 +1370,7 @@ Só do eSAJ: a data da disponibilização da sentença (a coluna `data_disponibi
 Só do eproc: a data do julgamento. Com `fonte="esaj"`, é o nome antigo de `data_disponibilizacao_*` e sai na 0.9.0. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fd994e9cfe0>
+  - **func** = <function \_ja_convertida at 0x7f7a28388fe0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: JulgamentoNoEproc* *= None*
@@ -1378,7 +1378,7 @@ Só do eproc: a data do julgamento. Com `fonte="esaj"`, é o nome antigo de `dat
 Só do eproc: a data do julgamento. Com `fonte="esaj"`, é o nome antigo de `data_disponibilizacao_*` e sai na 0.9.0. Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fd994e9cfe0>
+  - **func** = <function \_ja_convertida at 0x7f7a28388fe0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -1445,7 +1445,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7fd994ef8ae0>
+  - **item** = <function \_sem_celula_vazia at 0x7f7a28014ae0>
   - **digitos** = (20,)
   - **na_lista** = False
 
