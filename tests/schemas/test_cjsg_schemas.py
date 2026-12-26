@@ -57,16 +57,16 @@ class TestInputCJSGEsajPuro:
             data_julgamento_fim="31/12/2024",
             data_publicacao_inicio="01/06/2024",
             data_publicacao_fim="30/06/2024",
-            origem="T",
+            turmas_recursais=False,
             tipo_decisao="acordao",
         )
         assert model.pesquisa == "dano moral"
-        assert model.origem == "T"
+        assert (model.segundo_grau, model.turmas_recursais) == (True, False)
 
     def test_defaults(self):
         model = InputCJSGEsajPuro(pesquisa="x")
         assert model.paginas is None
-        assert model.origem == "T"
+        assert (model.segundo_grau, model.turmas_recursais, model.origem) == (True, True, None)
         assert model.tipo_decisao == "acordao"
         assert model.numero_recurso is None
 
@@ -96,17 +96,17 @@ class TestInputCJSGTJSP:
             orgao_julgador="1ª Câmara",
             data_julgamento_inicio="01/01/2024",
             data_julgamento_fim="31/12/2024",
-            baixar_sg=False,
+            segundo_grau=False,
             tipo_decisao="monocratica",
         )
-        assert model.baixar_sg is False
+        assert (model.segundo_grau, model.turmas_recursais) == (False, True)
         assert model.tipo_decisao == "monocratica"
         assert model.numero_recurso == "1507541-25.2025.8.26.0425"
 
     def test_defaults(self):
         model = InputCJSGTJSP(pesquisa="x")
         assert model.numero_recurso is None
-        assert model.baixar_sg is True
+        assert (model.segundo_grau, model.turmas_recursais, model.baixar_sg) == (True, True, None)
         assert model.tipo_decisao == "acordao"
 
     def test_rejects_esaj_puro_fields_that_tjsp_doesnt_have(self):

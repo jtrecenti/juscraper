@@ -1,14 +1,17 @@
 """Cliente público do JusBR para a Plataforma Digital do Poder Judiciário."""
 
+from __future__ import annotations
+
 import logging
 from collections.abc import Callable, Hashable, Iterable, Mapping
 from functools import partial
 from itertools import groupby
 from typing import Any, ClassVar, Literal
 
-import pandas as pd
 import requests
 from pydantic import ValidationError
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import clean_cnj, cnj_da_entrada, cnj_formatado, numero_de_processo_valido
 from ...core.auth import validar_jwt

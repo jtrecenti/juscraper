@@ -5,8 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-import pandas as pd
-
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.exceptions import HTTPSemanticError
 from juscraper.core.tabelas import coerce_br_date_columns, tabela

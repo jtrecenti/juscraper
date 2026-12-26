@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import clean_cnj, cnj_formatado, format_cnj, split_cnj
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo, tabela_de_vinculos, tipo_da_classe

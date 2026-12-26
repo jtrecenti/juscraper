@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any, NamedTuple
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import format_cnj
 from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas

@@ -1,11 +1,11 @@
 """Raspador do Tribunal de Justiça do Espírito Santo (TJES)."""
 
+from __future__ import annotations
+
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
-
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada

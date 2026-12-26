@@ -1,13 +1,15 @@
 """Raspador do Tribunal de Justiça do Tocantins (TJTO)."""
+
+from __future__ import annotations
+
 from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 
-import numpy as np
-import pandas as pd
 import requests
 
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestPolicy

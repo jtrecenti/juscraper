@@ -7,7 +7,12 @@ Run from repo root::
 import logging
 
 from ._esaj_cpopg import capture_cpopg_partes, capture_cpopg_samples, cnj_ficticio, com_reu_preso
-from ._util import CasoDeAcordao, capture_acordao_samples, capture_cjsg_samples
+from ._util import (
+    CasoDeAcordao,
+    capture_acordao_samples,
+    capture_cjsg_duas_instancias,
+    capture_cjsg_samples,
+)
 
 # Consulta de 2º grau em ``cposg5/``: ``cposg/open.do`` serve a casca Next.js
 # do "Portal de Serviços" (sonda de 11/12/2026). Desde dezembro de 2026, a
@@ -46,6 +51,10 @@ def main() -> None:
         # O formulário do TJAL só mostra a caixa de acórdãos, mas a busca com
         # ``tipoDecisaoSelecionados=D`` responde com a aba de monocráticas.
         monocratica_query="usucapiao predio rural",
+    )
+    capture_cjsg_duas_instancias(
+        "tjal", "https://www2.tjal.jus.br/", "passagem aérea",
+        data_julgamento_inicio="10/03/2025", data_julgamento_fim="13/03/2025",
     )
     capture_cpopg()
     capture_acordao_samples("tjal", ACORDAO_CASOS)

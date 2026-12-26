@@ -29,12 +29,12 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any, TextIO
 
-import pandas as pd
-
 if sys.platform == "win32":  # pragma: no cover - Windows
     import msvcrt
 else:
     import fcntl
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.avisos import avisar, listar_com_resto
 from ...common.identidade import atualizar_busca_gravada, diferencas_da_busca

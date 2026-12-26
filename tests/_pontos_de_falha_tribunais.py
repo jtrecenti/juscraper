@@ -384,7 +384,7 @@ def _coleta_do_eproc(exc: BaseException, _request: pytest.FixtureRequest, monkey
         return "|".join(chave).encode()
 
     monkeypatch.setattr(eproc_coleta, "ler_pagina", lambda bruto, **_: paginas[tuple(bruto.decode().split("|"))])
-    coleta = ColetaNoEproc(pedir, BuscaNoEproc("3"), primeiro, segundo)
+    coleta = ColetaNoEproc(pedir, BuscaNoEproc(("3",)), primeiro, segundo)
     return sobe_ou(exc, lambda: coleta.coletar(None, eproc_ler_tabela)) or LINHA
 
 

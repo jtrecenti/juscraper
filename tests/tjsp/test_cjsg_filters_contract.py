@@ -1,15 +1,15 @@
 """Filter-propagation contract for TJSP cjsg (refs #84, #104 comment).
 
 TJSP's body shape differs from the 5 eSAJ-puros: no ``conversationId``,
-no ``dtPublicacao*``, ``origem`` derived from ``baixar_sg``. See
+no ``dtPublicacao*``, ``origensSelecionadas`` from ``segundo_grau`` and ``turmas_recursais``. See
 ``make_tjsp_cjsg_body`` in ``tests/fixtures/capture/_util.py``.
 """
 import pandas as pd
 import responses
-from responses.matchers import query_param_matcher, urlencoded_params_matcher
+from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes
+from tests._helpers import assert_unknown_kwarg_raises, corpo_form_exato_matcher, load_sample_bytes
 from tests.fixtures.capture._util import make_tjsp_cjsg_body
 
 BASE = "https://esaj.tjsp.jus.br/cjsg"
@@ -24,7 +24,6 @@ _RELATORES = ["14563", "10145"]  # ids reais, de listar_relatores() (17/12/2026)
 _JUIZ_PROLATOR = "16575"  # id real, de listar_juizes_prolatores() (17/12/2026)
 _DATA_INI = "01/01/2024"
 _DATA_FIM = "31/03/2024"
-_BAIXAR_SG = False
 _TIPO = "monocratica"
 
 
@@ -32,7 +31,7 @@ _TIPO = "monocratica"
 def test_cjsg_all_filters_land_in_post_body(tmp_path, mocker):
     mocker.patch("time.sleep")
     # `make_tjsp_cjsg_body` mirrors ``TJSPScraper._build_cjsg_body`` in production
-    # code: maps ``baixar_sg=False`` -> ``origem="R"`` and
+    # code: maps ``segundo_grau=False`` -> ``origensSelecionadas=R`` and
     # ``tipo_decisao="monocratica"`` -> ``tipoDecisaoSelecionados="D"``.
     expected_body = make_tjsp_cjsg_body(
         pesquisa="dano moral",
@@ -46,7 +45,7 @@ def test_cjsg_all_filters_land_in_post_body(tmp_path, mocker):
         juiz_prolator=(_JUIZ_PROLATOR,),
         data_inicio=_DATA_INI,
         data_fim=_DATA_FIM,
-        baixar_sg=_BAIXAR_SG,
+        origens=("R",),
         tipo_decisao=_TIPO,
     )
     responses.add(
@@ -55,7 +54,7 @@ def test_cjsg_all_filters_land_in_post_body(tmp_path, mocker):
         body=load_sample_bytes("tjsp", "cjsg/no_results.html"),
         status=200,
         content_type="text/html; charset=latin-1",
-        match=[urlencoded_params_matcher(expected_body, allow_blank=True)],
+        match=[corpo_form_exato_matcher(expected_body)],
     )
     # monocratica => tipoDeDecisao=D on GET
     responses.add(
@@ -80,7 +79,7 @@ def test_cjsg_all_filters_land_in_post_body(tmp_path, mocker):
         juiz_prolator=_JUIZ_PROLATOR,
         data_julgamento_inicio=_DATA_INI,
         data_julgamento_fim=_DATA_FIM,
-        baixar_sg=_BAIXAR_SG,
+        segundo_grau=False,
         tipo_decisao=_TIPO,
     )
     assert isinstance(df, pd.DataFrame)
@@ -115,7 +114,7 @@ def test_cjsg_classe_lista_int_vira_csv_no_body(tmp_path, mocker):
         body=load_sample_bytes("tjsp", "cjsg/no_results.html"),
         status=200,
         content_type="text/html; charset=latin-1",
-        match=[urlencoded_params_matcher(expected_body, allow_blank=True)],
+        match=[corpo_form_exato_matcher(expected_body)],
     )
     responses.add(
         responses.GET,
@@ -150,9 +149,8 @@ def test_cjsg_numero_recurso_sozinho_filtra_pelo_recurso(tmp_path, mocker):
         status=200,
         content_type="text/html; charset=latin-1",
         match=[
-            urlencoded_params_matcher(
-                make_tjsp_cjsg_body("", numero_recurso=_NUMERO_RECURSO), allow_blank=True
-            )
+            corpo_form_exato_matcher(
+                make_tjsp_cjsg_body("", numero_recurso=_NUMERO_RECURSO))
         ],
     )
     responses.add(

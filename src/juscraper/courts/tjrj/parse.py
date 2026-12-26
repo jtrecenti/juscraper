@@ -5,9 +5,8 @@ import re
 from datetime import date, datetime, timezone
 from typing import Any
 
-import pandas as pd
-
 from juscraper.common.datas import FUSO_DE_BRASILIA
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import sem_repetidos
 

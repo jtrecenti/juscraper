@@ -239,8 +239,14 @@ ENTRADAS: list[Entrada] = [
     ),
     Entrada(
         "stf", "contar_decisoes", "https://jurisprudencia.stf.jus.br/pages/search", "formulário",
-        "Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantas decisões "
-        "a busca encontra, sem baixar a lista.",
+        "Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantos acórdãos e "
+        "quantas monocráticas a busca encontra, sem baixar a lista.",
+        mesmo_que="stf-listar_decisoes",
+    ),
+    Entrada(
+        "stf", "listar_facetas", "https://jurisprudencia.stf.jus.br/pages/search", "formulário",
+        "Pesquisa de jurisprudência do STF: o método listar_facetas devolve os números que o portal "
+        "mostra ao lado dos filtros, por classe, ministro, UF e órgão.",
         mesmo_que="stf-listar_decisoes",
     ),
     Entrada(

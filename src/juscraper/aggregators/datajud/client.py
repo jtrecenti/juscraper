@@ -6,10 +6,10 @@ import logging
 from collections.abc import Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
 from tqdm.auto import tqdm
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...core.exceptions import ColetaParcialError, CredencialRecusadaError
 from ...core.failures import capturar_falha_do_item, repetir_resolve, texto_do_erro

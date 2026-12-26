@@ -43,13 +43,14 @@ from dataclasses import dataclass
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import ClassVar, cast
+from typing import Any, ClassVar, cast
 
-import pandas as pd
 import requests
 
+from juscraper.common.sob_demanda import pd
+
 from ...common.caminhos import safe_path_component
-from ...common.celula import celula_vazia
+from ...common.celula import celula_vazia, texto_da_celula
 from ...common.cnj import clean_cnj, format_cnj
 from ...common.datas import ler_data_br, ler_data_usuario
 from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
@@ -273,6 +274,21 @@ def _como_cnj(valor: object) -> str:
     return format_cnj(str(valor))
 
 
+def _sem_turma_recursal(baixar: Callable[[Any], str], *, na_consulta: bool) -> Callable[[Any], str]:
+    """``baixar`` com a linha de turma recursal (coluna ``instancia``) recusada sem pedido, se não está ``na_consulta``.
+
+    Raises:
+        EntradaInvalidaError: A decisão é de turma recursal.
+    """
+
+    def baixar_do_tribunal(linha: object) -> str:
+        if not na_consulta and texto_da_celula(getattr(linha, "instancia", None)) == "turma_recursal":
+            raise EntradaInvalidaError("decisão de turma recursal, que não está na consulta de 2º grau.")
+        return baixar(linha)
+
+    return baixar_do_tribunal
+
+
 # O que a checagem de empate entre incidentes engole: ela roda depois do PDF gravado.
 _LOTE_ACORDAO = DownloadEmLote(
     colunas=("processo", "data_julgamento"),
@@ -428,7 +444,8 @@ class EsajAcordaoScraper(EsajSearchScraper):
         é consultado, para achar o documento. O arquivo que não começa com
         ``%PDF-`` (vazio, uma página HTML) é baixado outra vez. No TJSP, a
         decisão do eproc (``fonte="eproc"`` no cjsg) não está na consulta de
-        2º grau do eSAJ: o processo sai não encontrado ou sem acórdão.
+        2º grau do eSAJ, nem a do Colégio Recursal: o processo sai não
+        encontrado ou sem acórdão. A do Colégio se baixa por ``baixar_acordaos``.
 
         Args:
             processo: Número CNJ, como na coluna ``processo`` do cjsg.
@@ -572,7 +589,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 que veio do eproc (``fonte="eproc"``) sai com
                 ``entrada_invalida``, sem pedido: o acórdão dela não está no
                 eSAJ. A conferência lê a coluna ``fonte``; sem ela, a linha
-                do eproc vai ao eSAJ.
+                do eproc vai ao eSAJ. A do Colégio Recursal
+                (``instancia="turma_recursal"``) também sai com
+                ``entrada_invalida``, sem pedido: baixe-a por
+                ``baixar_acordaos``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -583,13 +603,16 @@ class EsajAcordaoScraper(EsajSearchScraper):
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return self._baixar_lote(
             inp.cjsg,
-            lambda linha: self.baixar_acordao_por_processo(
-                linha.processo,
-                linha.data_julgamento,
-                inp.diretorio,
-                # Só a saída do cjsg traz as duas; a tabela feita à mão pode não ter.
-                data_publicacao=getattr(linha, "data_publicacao", None),
-                tipo_decisao=getattr(linha, "tipo_decisao", None),
+            _sem_turma_recursal(
+                lambda linha: self.baixar_acordao_por_processo(
+                    linha.processo,
+                    linha.data_julgamento,
+                    inp.diretorio,
+                    # Só a saída do cjsg traz as duas; a tabela feita à mão pode não ter.
+                    data_publicacao=getattr(linha, "data_publicacao", None),
+                    tipo_decisao=getattr(linha, "tipo_decisao", None),
+                ),
+                na_consulta=self.TURMAS_RECURSAIS_NO_CPOSG,
             ),
             _LOTE_ACORDAO,
             "baixar_acordaos_por_processo",

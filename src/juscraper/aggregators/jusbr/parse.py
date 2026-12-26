@@ -1,10 +1,12 @@
 """Parse das respostas da API do JusBR, cuja forma os ``fetch_*`` de :mod:`.download` já conferiram."""
 
+from __future__ import annotations
+
 import logging
 from collections.abc import Mapping
 from typing import Any
 
-import numpy as np
+from juscraper.common.sob_demanda import np
 
 from ...common.cnj import cnj_formatado
 

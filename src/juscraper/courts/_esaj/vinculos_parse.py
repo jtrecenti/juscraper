@@ -13,7 +13,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple, TypeVar
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import CNJ_FORMATADO_RE
 from ...core.failures import MOTIVO_RESPOSTA_INESPERADA

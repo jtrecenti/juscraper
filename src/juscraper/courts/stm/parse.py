@@ -3,8 +3,7 @@ from __future__ import annotations
 
 import re
 
-import pandas as pd
-
+from juscraper.common.sob_demanda import pd
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns

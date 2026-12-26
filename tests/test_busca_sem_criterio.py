@@ -30,6 +30,7 @@ _SONDAGEM = "sondagem de 30/11/2026: a busca sem termo trouxe resultados"
 ACEITA_SEM_CRITERIO: dict[tuple[str, str], str] = dict.fromkeys(
     (
         ("stf", "contar_decisoes"),
+        ("stf", "listar_facetas"),
         ("stf", "listar_decisoes"),
         ("stm", "cjsg"),
         ("tjac", "cjsg"),

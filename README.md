@@ -44,7 +44,7 @@ print(acordaos[["processo", "data_julgamento", "relator"]].head())
 acordaos.to_csv("acordaos.csv", index=False)
 ```
 
-O método `cjsg` consulta a jurisprudência de segundo grau. O `print` mostra o processo, a data de julgamento e o relator dos cinco primeiros acórdãos. O arquivo `acordaos.csv` guarda a primeira página inteira, com todas as colunas, inclusive a ementa, a comarca e o órgão julgador.
+O método `cjsg` consulta a jurisprudência de segundo grau e das turmas recursais (no TJSP, o Colégio Recursal), e a coluna `instancia` diz de qual das duas é cada decisão. Para buscar só no segundo grau, acrescente `turmas_recursais=False`. O `print` mostra o processo, a data de julgamento e o relator dos cinco primeiros acórdãos. O arquivo `acordaos.csv` guarda a primeira página inteira, com todas as colunas, inclusive a ementa, a comarca e o órgão julgador.
 
 No TJSP, a busca usa o e-SAJ por padrão. Parte das decisões mais recentes só aparece no eproc. Para pesquisar nos dois sistemas, acrescente `fonte="ambos"` à chamada de `cjsg`. Nesse caso, `paginas=1` traz a primeira página de cada sistema.
 
@@ -98,7 +98,7 @@ Passe a sigla do tribunal a `jus.scraper()`. Por exemplo, `jus.scraper("tjms").c
 
 <!-- tabela-cobertura:fim -->
 
-- No [STF](https://jtrecenti.github.io/juscraper/stf.html), use `contar_decisoes` e `listar_decisoes` para pesquisar jurisprudência, e `listar_pecas` e `baixar_pecas` para as peças dos autos (petição inicial, decisões, manifestações).
+- No [STF](https://jtrecenti.github.io/juscraper/stf.html), use `contar_decisoes` e `listar_decisoes` para pesquisar jurisprudência (os acórdãos ou, com `base="decisoes"`, as monocráticas), e `listar_pecas` e `baixar_pecas` para as peças dos autos (petição inicial, decisões, manifestações).
 - Na [Justiça Eleitoral](https://jtrecenti.github.io/juscraper/tribunais/tse.html), use `jus.scraper("tse")` para baixar o inteiro teor de decisões do TSE e dos TREs pelo código.
 - No [STM](https://jtrecenti.github.io/juscraper/tribunais/stm.html), você também pode consultar sessões de julgamento e pautas com `listar_sessoes` e `pautas`.
 

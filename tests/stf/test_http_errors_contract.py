@@ -29,7 +29,7 @@ def test_403_sem_detail_e_retentado_ate_esgotar(mocker, resposta):
     assert len(responses.calls) == 3
 
 
-@pytest.mark.parametrize("endpoint", ["listar_decisoes", "contar_decisoes"])
+@pytest.mark.parametrize("endpoint", ["listar_decisoes", "contar_decisoes", "listar_facetas"])
 @pytest.mark.parametrize("failure", ["timeout", "failed_shard"])
 @responses.activate
 def test_partial_search_response_is_rejected(mocker, endpoint, failure):
@@ -61,6 +61,6 @@ def test_partial_later_page_aborts_the_whole_collection(mocker, paginas):
     stf = jus.scraper("stf", waf_token="token-de-teste")
 
     with pytest.raises(RuntimeError, match="resposta incompleta"):
-        stf.listar_decisoes("pejotização", paginas=paginas, tamanho_pagina=5)
+        stf.listar_decisoes("pejotização", base="decisoes", paginas=paginas, tamanho_pagina=5)
 
     assert len(responses.calls) == 2

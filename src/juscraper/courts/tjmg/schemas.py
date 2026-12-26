@@ -4,7 +4,6 @@ from __future__ import annotations
 import datetime
 from typing import Annotated, Any, Literal
 
-import pandas as pd
 from pydantic import AfterValidator, ConfigDict, Field, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
@@ -22,6 +21,7 @@ from ...schemas import (
     OutputDataPublicacaoMixin,
     RetomadaMixin,
     SearchBase,
+    TabelaDeEntrada,
     UmaDataSoMixin,
 )
 from ...schemas.cjsg import exigir_algum_criterio, informado
@@ -210,7 +210,7 @@ class OutputCJPGTJMG(OutputCJPGBase, OutputDataPublicacaoMixin):
 class InputBaixarSentencasTJMG(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`TJMGScraper.baixar_sentencas`."""
 
-    cjpg: pd.DataFrame
+    cjpg: TabelaDeEntrada
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 

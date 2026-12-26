@@ -16,7 +16,7 @@ import re
 from collections.abc import Iterable
 from typing import Any, NamedTuple
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.datas import ler_data_hora_br
 from ...common.texto import desfazer_mojibake

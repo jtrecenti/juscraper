@@ -12,10 +12,10 @@ from collections.abc import Callable, Container, Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypeVar, cast
 
-import pandas as pd
 from pydantic import BaseModel
 
 from juscraper.common.avisos import avisar
+from juscraper.common.sob_demanda import pd
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError, causa_original
 from juscraper.core.failures import descrever_erro, repetir_resolve

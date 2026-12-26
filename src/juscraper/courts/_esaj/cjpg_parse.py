@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.caminhos import ler_arquivo_ou_pasta
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html

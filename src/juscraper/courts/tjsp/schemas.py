@@ -2,8 +2,8 @@
 
 A API pública do TJSP diverge da dos cinco eSAJ-puros:
 
-- ``cjsg``: usa ``baixar_sg: bool`` no lugar de ``origem: Literal["T","R"]`` e
-  não tem ``data_publicacao_*``.
+- ``cjsg``: não tem ``data_publicacao_*``, e o nome antigo de ``segundo_grau`` e
+  ``turmas_recursais`` é ``baixar_sg: bool``, em vez de ``origem: Literal["T","R"]``.
 - ``cjpg``: schemas comuns com o TJMS, em :mod:`juscraper.courts._esaj.schemas`
   (``InputCJPGEsaj``/``OutputCJPGEsaj``); ``InputCJPGTJSP`` acrescenta o
   limite de ``pesquisa``.
@@ -146,11 +146,18 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
     )
     FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = tuple(CAMPOS_DOS_FILTROS["cjsg"])
     NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
+    NOME_ANTIGO: ClassVar = ("baixar_sg", {True: "turmas_recursais", False: "segundo_grau"})
 
     numero_recurso: str | None = Field(
         default=None,
         description="Número do recurso (a coluna ``processo``), com ou sem máscara. No eproc, vai em "
         "``txtProcesso``, em que o recurso guarda o número do processo de origem.",
+    )
+    baixar_sg: bool | None = Field(
+        default=None,
+        exclude=True,
+        description="Deprecado, sai na 0.9.0: ``True`` é ``turmas_recursais=False``, e ``False``, "
+        "``segundo_grau=False``.",
     )
 
 

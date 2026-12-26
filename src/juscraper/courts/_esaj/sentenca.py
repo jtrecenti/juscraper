@@ -14,7 +14,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlencode
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...core.download import COLUNA_CAMINHO_SENTENCA, baixar_arquivo
 from ...utils.lote import DownloadEmLote, rotulo_da_linha

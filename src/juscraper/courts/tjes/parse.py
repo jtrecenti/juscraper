@@ -1,9 +1,11 @@
 """Lê as respostas da pesquisa de jurisprudência do TJES."""
+
+from __future__ import annotations
+
 from typing import Final
 
-import pandas as pd
-
 from juscraper.common.cnj import CNJ_FORMATADO_RE, format_cnj
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import normalizar_texto
 from juscraper.core.tabelas import (
     coerce_iso_date_and_datetime_columns,

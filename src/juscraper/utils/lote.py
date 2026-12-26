@@ -15,9 +15,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Generic, NamedTuple, TypeVar
 
-import pandas as pd
-
 from juscraper.common.celula import celula_vazia, texto_da_celula
+from juscraper.common.sob_demanda import pd
 from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, arquivo_ja_baixado
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,

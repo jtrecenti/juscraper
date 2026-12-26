@@ -12,10 +12,10 @@ from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, NamedTuple, cast
 
-import numpy as np
-import pandas as pd
 import requests
 from pydantic import ValidationError
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...common.celula import celula_vazia, texto_da_celula
 from ...common.cnj import clean_cnj, cnj_da_entrada, cnj_formatado, numero_de_processo_valido

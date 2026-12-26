@@ -108,7 +108,7 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 
 Todo raspador que deixa escolher o campo usa `buscar_em`: o `cjsg` do STM,
 do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
-`listar_decisoes`/`contar_decisoes` do STF.
+`listar_decisoes`/`contar_decisoes`/`listar_facetas` do STF.
 
 - O STM aceita também `"numero"` (o número do processo), que só o portal
   dele oferece.
@@ -188,8 +188,8 @@ tjsp.cjsg("dano moral", relator=ids)
 
 O mesmo nome pode aparecer em mais de uma linha da lista. No TJSP, o juiz
 que atuou no Colégio Recursal tem uma linha própria, com o sufixo
-"- Colégio Recursal" no nome. O id de uma linha vale nas duas origens do
-`cjsg` (`baixar_sg` no TJSP, `origem` nos demais).
+"- Colégio Recursal" no nome. O `cjsg` busca nas duas
+instâncias, e o id de cada linha filtra em qualquer uma delas.
 
 A `comarca` do `cjsg` do eSAJ também recebe o id interno, que vem de
 `listar_comarcas()`, com as mesmas colunas `id` e `nome`, e aceita um id ou
@@ -614,6 +614,44 @@ df["dia_em_utc"] = dia_em_utc.where(hora.notna(), df["data_publicacao"])
 Com `retomada=`, as tabelas gravadas por uma versão anterior continuam no
 tipo antigo e sem as colunas `data_hora*`. Para ter a coluna num tipo só,
 colete numa pasta nova.
+
+### eSAJ `cjsg`: as turmas recursais vêm no padrão (depois da 0.7.0)
+
+O `cjsg` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS trazia só as decisões do
+tribunal, e as das turmas recursais (o Colégio Recursal, no TJSP) ficavam de
+fora sem aviso. Agora a mesma busca traz as duas, também com `fonte="eproc"`
+ou `"ambos"` no TJSP, e a coluna `instancia` diz de quem é cada decisão:
+`"segundo_grau"` ou `"turma_recursal"`. O total, o `count_only` e o número de
+páginas crescem: no TJSP, "dano moral" julgado em 12/03/2025 passa de 1.059
+para 1.299 acórdãos.
+
+Para escolher uma instância só, use `segundo_grau` e `turmas_recursais`, ambos
+`True` por padrão. Os dois em `False` levantam `ValidationError`.
+
+| Quero | TJSP, antes | TJAC, TJAL, TJAM, TJCE e TJMS, antes | Agora |
+| --- | --- | --- | --- |
+| Só o 2º grau (o padrão antigo) | `baixar_sg=True` | `origem="T"` | `turmas_recursais=False` |
+| Só as turmas recursais | `baixar_sg=False` | `origem="R"` | `segundo_grau=False` |
+| As duas | duas buscas e `pd.concat` | duas buscas e `pd.concat` | o padrão |
+
+```python
+# Antes: só o 2º grau
+tjsp.cjsg("dano moral")
+
+# Depois: a mesma busca
+tjsp.cjsg("dano moral", turmas_recursais=False)
+```
+
+`jus.cjsg` não recebe os dois parâmetros: nele, filtre a tabela pela coluna
+`instancia`, ou chame o `cjsg` de cada tribunal.
+
+`baixar_sg` e `origem` continuam a fazer a mesma busca de antes, com
+`DeprecationWarning`, e saem na 0.9.0.
+
+A pasta de `retomada` começada na 0.7.0 guarda a busca numa instância só.
+Repetir a chamada sem dizer a instância levanta `PastaRecusadaError`, para não
+juntar duas buscas diferentes na mesma pasta: passe `turmas_recursais=False`
+para continuar a coleta ou use outra pasta para a busca nova.
 
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 
@@ -1168,6 +1206,29 @@ stf.listar_decisoes("pejotização", inteiro_teor=True, paginas=1)
 tjsc.cjsg("dano moral", buscar_em="inteiro_teor")
 stf.listar_decisoes("pejotização", buscar_em="inteiro_teor", paginas=1)
 ```
+
+### STF: acórdãos por padrão, e a contagem separada por tipo (depois da 0.7.0)
+
+`listar_decisoes` sem `base` traz os acórdãos, e não mais as monocráticas.
+`contar_decisoes` devolve um dicionário com a contagem de cada tipo e não
+recebe mais `base`. A tabela com o total e as facetas, que era o retorno dele,
+vem de `listar_facetas`.
+
+```python
+# Antes
+stf.listar_decisoes("pejotização", paginas=1)       # monocráticas
+facetas = stf.contar_decisoes("pejotização")        # tabela, só das monocráticas
+
+# Depois
+stf.listar_decisoes("pejotização", base="decisoes", paginas=1)
+facetas = stf.listar_facetas("pejotização", base="decisoes")
+stf.contar_decisoes("pejotização")
+# {'acordaos': 441, 'decisoes': 3491, 'sumulas': 0, 'informativos': 0}
+```
+
+A pasta de `retomada` começada sem `base` até a 0.7.0 guarda monocráticas. A
+mesma chamada agora pede acórdãos e é recusada com `PastaRecusadaError`, em vez
+de juntar as duas bases. Para continuá-la, passe `base="decisoes"`.
 
 ### Filtros por nome em `cjsg` e `cjsg_download`
 
@@ -2822,8 +2883,9 @@ aviso.
 
 ### STF `listar_decisoes`
 
-- **O texto dos acórdãos vem por padrão.** Com `base="acordaos"`, a coluna
-  `inteiro_teor` traz o texto inteiro. `incluir_inteiro_teor=False` o deixa de
+- **O padrão são os acórdãos.** As monocráticas vêm com `base="decisoes"`.
+  `contar_decisoes` conta as duas bases num pedido só.
+- **O texto dos acórdãos vem por padrão.** A coluna `inteiro_teor` traz o texto inteiro. `incluir_inteiro_teor=False` o deixa de
   fora, com os mesmos pedidos e respostas cerca de seis vezes menores. Quase
   todos os julgados até 2011 vêm sem ele, com `None`. O das monocráticas já vem
   em `decisao_texto`, e com `base="decisoes"` o parâmetro não muda nada (ver a

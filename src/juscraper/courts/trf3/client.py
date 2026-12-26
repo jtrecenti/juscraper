@@ -14,9 +14,9 @@ from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...core.download import baixar_com_extensao
 from ...core.http import RequestPolicy

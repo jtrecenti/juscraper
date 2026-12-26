@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import re
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import format_cnj
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html

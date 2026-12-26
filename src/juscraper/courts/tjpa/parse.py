@@ -1,8 +1,10 @@
 """Lê as respostas da pesquisa de jurisprudência do TJPA."""
+
+from __future__ import annotations
+
 from datetime import date
 
-import pandas as pd
-
+from juscraper.common.sob_demanda import pd
 from juscraper.core.tabelas import coerce_iso_date_columns, esvaziar_data_ausente
 from juscraper.utils.pagination import RespostaJson
 

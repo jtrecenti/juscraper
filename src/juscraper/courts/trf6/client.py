@@ -12,9 +12,9 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar, NamedTuple
 
-import numpy as np
-import pandas as pd
 from pydantic import ValidationError
+
+from juscraper.common.sob_demanda import np, pd
 
 from ...common.avisos import avisar
 from ...common.cnj import cnj_da_entrada, cnj_formatado, format_cnj, numero_de_processo_valido

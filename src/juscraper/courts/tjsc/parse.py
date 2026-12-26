@@ -1,11 +1,13 @@
 """Lê o HTML da pesquisa de jurisprudência do TJSC."""
+
+from __future__ import annotations
+
 from collections.abc import Iterator
 from datetime import date
 
-import pandas as pd
-
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto, sem_acento
 from juscraper.core.html import (
     HtmlElement,

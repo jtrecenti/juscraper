@@ -1,4 +1,4 @@
-"""Filter propagation, empty result and removed aliases for STF contar_decisoes."""
+"""Filter propagation, empty result and removed aliases for STF listar_facetas."""
 
 import pytest
 import responses
@@ -39,7 +39,7 @@ def stf():
 def test_todos_os_filtros_chegam_ao_corpo_e_busca_vazia_da_total_zero(stf):
     _add_no_results(PESQUISA, **{**TODOS_OS_FILTROS, **DATAS_NO_PAYLOAD})
 
-    df = stf.contar_decisoes(
+    df = stf.listar_facetas(
         PESQUISA, **{**TODOS_OS_FILTROS, "classe": ["RCL", "are"], "data_publicacao_inicio": "2024-02-01"}
     )
 
@@ -53,7 +53,7 @@ def test_todos_os_filtros_chegam_ao_corpo_e_busca_vazia_da_total_zero(stf):
 def test_sem_termo_conta_tudo_com_curinga(stf):
     _add_no_results("*", classe="Rcl")
 
-    stf.contar_decisoes(classe="Rcl")
+    stf.listar_facetas(classe="Rcl")
 
     assert len(responses.calls) == 1
 
@@ -61,7 +61,7 @@ def test_sem_termo_conta_tudo_com_curinga(stf):
 @pytest.mark.parametrize("parametro", ["tamanho_pagina", "paginas"])
 def test_paginacao_nao_e_filtro_de_contagem(stf, parametro):
     with pytest.raises(TypeError, match=f"unexpected keyword argument\\(s\\): '{parametro}'"):
-        stf.contar_decisoes(PESQUISA, **{parametro: 10})
+        stf.listar_facetas(PESQUISA, **{parametro: 10})
 
 
 @pytest.mark.parametrize("base", ["decisoes", "acordaos"])
@@ -74,7 +74,7 @@ def test_class_filter_reaches_base_and_boolean_facets(stf, base):
         content_type="application/json",
     )
 
-    stf.contar_decisoes(PESQUISA, base=base, classe="Rcl")
+    stf.listar_facetas(PESQUISA, base=base, classe="Rcl")
 
     payload = corpo_json_enviado(responses.calls[0].request)
     class_filter = {"terms": {"processo_classe_processual_unificada_classe_sigla.keyword": ["Rcl"]}}
@@ -107,11 +107,11 @@ def test_class_filter_preserves_buckets_and_unfiltered_template(base):
 @pytest.mark.parametrize("valor", ["inteiroTeor", "numero", "sim", True])
 def test_buscar_em_fora_do_portal_levanta_validation_error(stf, valor):
     with pytest.raises(ValidationError, match="buscar_em"):
-        stf.contar_decisoes(PESQUISA, buscar_em=valor)
+        stf.listar_facetas(PESQUISA, buscar_em=valor)
 
 
 def test_aliases_removidos_levantam_typeerror(stf):
     """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
     assert_unknown_kwarg_raises(
-        stf.contar_decisoes, [*ALIASES_REMOVIDOS, "inteiro_teor"], PESQUISA, rotulo="STFScraper.contar_decisoes()",
+        stf.listar_facetas, [*ALIASES_REMOVIDOS, "inteiro_teor"], PESQUISA, rotulo="STFScraper.listar_facetas()",
     )

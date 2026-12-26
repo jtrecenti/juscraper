@@ -14,8 +14,9 @@ import logging
 import re
 from urllib.parse import urljoin
 
-import numpy as np
 import requests
+
+from juscraper.common.sob_demanda import np
 
 from ...core.anti_bot import conferir_desafio_f5
 from ...core.captcha import decifrar_captcha

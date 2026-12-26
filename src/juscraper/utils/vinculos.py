@@ -14,10 +14,9 @@ from functools import partial
 from pathlib import Path
 from typing import Any, NamedTuple
 
-import pandas as pd
-
 from juscraper.common.celula import celula_vazia
 from juscraper.common.cnj import cnj_formatado, numero_de_processo_valido
+from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import chave_de_comparacao
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.core.failures import (

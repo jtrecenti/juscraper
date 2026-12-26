@@ -12,6 +12,13 @@ def test_tira_a_repetida_e_fica_a_primeira():
     assert sem_repetidos(tabela, "cd_documento").to_dict("list") == {"cd_documento": ["1", "2"], "pagina": [1, 1]}
 
 
+def test_com_tupla_so_repete_a_linha_igual_em_todas_as_colunas():
+    tabela = pd.DataFrame({"cd_acordao": ["1", "1", "1", None, None], "cd_foro": ["0", "9061", "0", "0", "0"]})
+
+    assert sem_repetidos(tabela, ("cd_acordao", "cd_foro"))["cd_foro"].tolist() == ["0", "9061", "0", "0"]
+    assert len(sem_repetidos(tabela[["cd_acordao"]], ("cd_acordao", "cd_foro"))) == 3
+
+
 def test_linha_sem_a_chave_fica():
     """Sem o identificador, nada diz que a linha repete outra (``None``, ``NaN`` e vazio)."""
     tabela = pd.DataFrame({"cd_documento": [None, None, float("nan"), "", " ", "1", "1"]})

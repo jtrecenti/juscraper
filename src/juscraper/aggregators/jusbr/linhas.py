@@ -9,7 +9,7 @@ import logging
 from collections.abc import Hashable, Mapping, Sequence
 from typing import Any
 
-import pandas as pd
+from juscraper.common.sob_demanda import pd
 
 from ...common.celula import texto_da_celula
 from ...common.cnj import clean_cnj, cnj_formatado

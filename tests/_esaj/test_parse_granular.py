@@ -49,6 +49,7 @@ ESAJ_COLUMNS = (
     "orgao_julgador",
     "data_julgamento",
     "data_publicacao",
+    "instancia",
     "tipo_decisao",
     "ementa",
 )
@@ -178,7 +179,7 @@ class TestCJSGNResults:
     """Tests do helper :func:`cjsg_n_results` (issue #92)."""
 
     def test_ementa_com_resultados_nao_vira_paginacao(self):
-        """Ementa curta com "resultados" na 1a página ("direito", baixar_sg=False, 14/11/2026)."""
+        """Ementa curta com "resultados" na 1a página ("direito", só o Colégio Recursal, 14/11/2026)."""
         html = load_sample("tjsp", "cjsg/ementa_com_resultados.html")
         assert cjsg_n_results(html) == 1178964
 
@@ -488,6 +489,7 @@ class TestCJSGParseSinglePage:
             "orgao_julgador": "8ª Câmara de Direito Privado",
             "data_julgamento": date(2026, 4, 15),
             "data_publicacao": date(2026, 4, 15),
+            "instancia": "segundo_grau",
             "tipo_decisao": "acordao",
         }
         assert df["ementa"].notna().all()
@@ -558,6 +560,7 @@ class TestCJSGParseSinglePage:
             "campo_especial",
             "data_publicacao",
             "orgao_julgador",
+            "instancia",
             "tipo_decisao",
             "ementa",
         )
@@ -572,6 +575,7 @@ class TestCJSGParseSinglePage:
             "campo_especial": "valor dinamico",
             "data_publicacao": date(2024, 2, 1),
             "orgao_julgador": "Camara Especial",
+            "instancia": "turma_recursal",
             "tipo_decisao": None,  # a página sem o input do total não diz a aba
             "ementa": "texto oculto.",
         }

@@ -1,14 +1,15 @@
 """Raspador do Tribunal de Justiça do Paraná (TJPR)."""
 
+from __future__ import annotations
+
 import os
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, ClassVar
 
-import numpy as np
-import pandas as pd
 import requests
 
+from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_com_extensao
 from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy

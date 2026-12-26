@@ -1,12 +1,16 @@
 """Leitura dos arquivos baixados da consulta de primeiro grau (CPOPG) do eSAJ."""
+
+from __future__ import annotations
+
 import re
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import TypeVar
 from urllib.parse import parse_qs, urlparse
 
-import pandas as pd
 from tqdm import tqdm
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.avisos import avisar
 from ...common.caminhos import ler_arquivo_ou_pasta

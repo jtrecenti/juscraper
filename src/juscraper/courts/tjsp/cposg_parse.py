@@ -1,10 +1,14 @@
 """Parses downloaded files from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG)."""
+
+from __future__ import annotations
+
 from collections.abc import Iterable, Iterator
 from datetime import date
 from pathlib import Path
 
-import pandas as pd
 from tqdm import tqdm
+
+from juscraper.common.sob_demanda import pd
 
 from ...common.avisos import avisar
 from ...common.caminhos import ler_arquivo_ou_pasta
