@@ -137,10 +137,12 @@ def test_cpopg_download_com_retomada_grava_na_pasta_o_que_o_cpopg_devolve(tmp_pa
     for cnj in CNJS:
         _registrar(cnj)
     trf1 = jus.scraper("trf1", sleep_time=0)
-    esperado = trf1.cpopg(CNJS)
+    with pytest.warns(UserWarning, match=f"{CNJ_SEM_RESULTADO}: nao_encontrado"):
+        esperado = trf1.cpopg(CNJS)
     responses.calls.reset()
 
-    pasta = trf1.cpopg_download(CNJS, retomada=tmp_path / "retomada")
+    with pytest.warns(UserWarning, match=rf"^TRF1Scraper\.cpopg_download: .*{CNJ_SEM_RESULTADO}: nao_encontrado"):
+        pasta = trf1.cpopg_download(CNJS, retomada=tmp_path / "retomada")
 
     assert pasta == str(tmp_path / "retomada")
     assert _buscados() == CNJS

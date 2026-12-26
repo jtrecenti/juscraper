@@ -24,6 +24,7 @@ from typing import Any, TypeAlias
 from juscraper.common.cnj import cnj_formatado
 from juscraper.common.sob_demanda import pd
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO
+from juscraper.core.pecas import sem_o_processo
 from juscraper.core.tabelas import tabela
 
 CHAVE: tuple[str, ...] = ("id_cnj", "processo", "pagina")
@@ -79,15 +80,22 @@ def com_chave(dados: pd.DataFrame) -> pd.DataFrame:
 
 
 def nao_encontrado_na_linha_so_com_numero(processos: pd.DataFrame) -> pd.DataFrame:
-    """``nao_encontrado`` na linha sem ``processo`` e sem motivo: a consulta respondeu sem o processo.
+    """``nao_encontrado`` na linha sem motivo e sem nada além do número: a consulta respondeu sem o processo.
 
-    É o processo que não existe e o que o portal não mostra (sigilo), como no eSAJ.
+    É a linha que a versão 0.7.0 gravou nas pastas de ``retomada`` do PJe e do TRF6 e a do detalhe que veio
+    sem dado nenhum; no processo ausente, o motivo já vem da consulta
+    (:func:`~juscraper.utils.consulta_em_lote.consultar_processo`).
     """
     processos = processos.copy()
     if COLUNA_MOTIVO_FALHA not in processos:
         processos[COLUNA_MOTIVO_FALHA] = None
-    vazia = processos["processo"].isna() & processos[COLUNA_MOTIVO_FALHA].isna()
-    processos[COLUNA_MOTIVO_FALHA] = processos[COLUNA_MOTIVO_FALHA].astype(object).where(~vazia, MOTIVO_NAO_ENCONTRADO)
+    dados = processos.drop(columns="pagina", errors="ignore")
+    sem_processo = processos["processo"].isna() & processos[COLUNA_MOTIVO_FALHA].isna()
+    lida = pd.Series(
+        [not (sem and sem_o_processo(dados.iloc[[i]])) for i, sem in enumerate(sem_processo)],
+        index=processos.index, dtype=bool,
+    )
+    processos[COLUNA_MOTIVO_FALHA] = processos[COLUNA_MOTIVO_FALHA].astype(object).where(lida, MOTIVO_NAO_ENCONTRADO)
     return processos
 
 
@@ -197,8 +205,7 @@ def padronizar_pje(saida: pd.DataFrame) -> Tabelas:
 
     As listas viram ``partes`` (:func:`partes_do_pje`), ``movimentacoes`` (o ``descricao`` do PJe é o
     ``movimento``) e ``documentos``; com ``download_pecas``, também ``pecas`` (o ``arquivo`` de cada peça
-    gravada) e ``pecas_falhas``. A linha só com o número, do processo que a consulta não mostra (ausente
-    ou em sigilo), sai ``nao_encontrado``.
+    gravada) e ``pecas_falhas``. A linha só com o número sai ``nao_encontrado``.
     """
     processos = nao_encontrado_na_linha_so_com_numero(com_chave(saida))
     pecas = {}

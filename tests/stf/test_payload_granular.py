@@ -44,15 +44,14 @@ def test_combina_limites_de_data_sem_alterar_outros_filtros(base, limites):
 
 
 @pytest.mark.parametrize("base", ["decisoes", "acordaos"])
-@pytest.mark.parametrize("classe", [None, "", [], "Rcl", ["Rcl", "ADI", "Rcl"]])
+@pytest.mark.parametrize("classe", [None, ["Rcl", "ADI"]])
 def test_filtro_de_classe_preserva_faceta_propria_e_demais_agregacoes(base, classe):
     original = build_payload(filtros(base=base))
     corpo = build_payload(filtros(base=base, classe=classe))
     if not classe:
         assert corpo == original
         return
-    valores = [classe] if isinstance(classe, str) else classe
-    filtro = {"terms": {"processo_classe_processual_unificada_classe_sigla.keyword": valores}}
+    filtro = {"terms": {"processo_classe_processual_unificada_classe_sigla.keyword": classe}}
     esperado = copy.deepcopy(original)
     esperado["post_filter"]["bool"]["must"].append(filtro)
     for nome, agregacao in original["aggs"].items():

@@ -109,12 +109,13 @@ def test_cpopg_missing_process_keeps_detail_columns_empty() -> None:
     _busca("search_no_results.html")
 
     scraper = jus.scraper("trf5", sleep_time=0)
-    df = scraper.cpopg(CNJ_AUSENTE)
+    with pytest.warns(UserWarning, match=rf"^TRF5Scraper\.cpopg: .*{CNJ_AUSENTE}: nao_encontrado"):
+        df = scraper.cpopg(CNJ_AUSENTE)
     assert len(df) == 1
     assert df.iloc[0]["id_cnj"] == CNJ_AUSENTE
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj", "motivo_falha"]
     _assert_detalhe_vazio(df)
-    assert df.iloc[0]["motivo_falha"] is None
+    assert df.iloc[0]["motivo_falha"] == "nao_encontrado"
 
 
 @responses.activate
@@ -275,7 +276,7 @@ def test_cpopg_renova_a_sessao_expirada_na_busca_e_o_lote_segue() -> None:
     """
     _buscas("sessao_expirada", "one_result")
 
-    df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ])
+    df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ_PAGINADO])
 
     assert list(df["motivo_falha"]) == [None, None]
     assert list(df["processo"]) == [PROCESSO] * 2
@@ -333,7 +334,7 @@ def test_cpopg_renova_a_sessao_expirada_na_pagina_2() -> None:
     assert _pedidos() == ["formulario", "busca", "detalhe", "pagina"] * 2
 
 
-CNJS = [CNJ] * 4
+CNJS = [CNJ, CNJ_PAGINADO, CNJ_AUSENTE, "0031394-13.2025.4.05.8103"]
 
 
 @responses.activate
@@ -409,14 +410,16 @@ def test_cpopg_com_retomada_interrompido_retoma_sem_pedir_de_novo(tmp_path) -> N
 
     responses.reset()
     registrar_ate_o_detalhe()
-    resultado = trf5.cpopg(cnjs, retomada=pasta)
-    assert _pedidos().count("busca") == 1
+    with pytest.warns(UserWarning, match=f"{CNJ_AUSENTE}: nao_encontrado"):
+        resultado = trf5.cpopg(cnjs, retomada=pasta)
+    assert _pedidos().count("busca") == 1  # o ausente é resposta definitiva: não é pedido de novo
 
     responses.reset()
     _formulario()
     _busca("search_no_results.html")
     _busca()
     _detalhe()
-    sem_pasta = jus.scraper("trf5", sleep_time=0).cpopg(cnjs)
+    with pytest.warns(UserWarning, match=f"{CNJ_AUSENTE}: nao_encontrado"):
+        sem_pasta = jus.scraper("trf5", sleep_time=0).cpopg(cnjs)
     pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
     assert resultado["processo"].tolist()[1] == PROCESSO

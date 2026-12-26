@@ -65,13 +65,13 @@ def _buscados() -> list[str]:
 def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
     """O ``cpopg`` no contrato compartilhado da retomada por item (``tests/test_retomada_contract.py``).
 
-    O CNJ que a busca não acha é resposta (sem motivo), e não é pedido de novo.
+    O CNJ que a busca não acha sai ``nao_encontrado``, com aviso, e não é pedido de novo.
     """
     trf1 = jus.scraper("trf1", sleep_time=0)
 
     def conferir(lida: pd.DataFrame) -> None:
         assert lida["id_cnj"].tolist() == CNJS
-        assert lida["motivo_falha"].isna().all()
+        assert lida["motivo_falha"].fillna("").tolist() == ["nao_encontrado", "", ""]
         assert lida["processo"].tolist()[1:] == [NUMEROS[CNJ_PAGINADO], NUMEROS[CNJ_NORMAL]]
         assert len(lida["movimentacoes"][1]) == 55
 
@@ -83,4 +83,5 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
         baixar=lambda cnjs, pasta: trf1.cpopg_download(cnjs, retomada=pasta),
         ler=trf1.cpopg_parse,
         conferir=conferir,
+        aviso="nao_encontrado",
     )

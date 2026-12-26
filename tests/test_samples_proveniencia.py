@@ -16,6 +16,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from tests._ast_do_pacote import RAIZ_TESTES
+from tests._samples import samples_em
 
 #: ``{"<pasta de tests/>": "<motivo>"}``: pastas com samples e sem script de captura.
 SEM_SCRIPT: dict[str, str] = {
@@ -35,8 +36,8 @@ def sem_script(raiz: Path = RAIZ_TESTES) -> list[str]:
     capture = raiz / "fixtures" / "capture"
     endpoints = {
         arquivo.relative_to(raiz).parts[:3:2]
-        for arquivo in raiz.glob("*/samples/**/*")
-        if arquivo.is_file() and not arquivo.name.startswith(".")
+        for arquivo in samples_em(raiz, "*/samples/**/*")
+        if not arquivo.name.startswith(".")
     }
     return sorted({
         pasta

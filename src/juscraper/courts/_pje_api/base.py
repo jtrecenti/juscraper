@@ -1,8 +1,9 @@
 """Base dos raspadores da consulta pública do PJe pela API JSON ``/v1`` (TRF1 e TRF3)."""
 from __future__ import annotations
 
+import contextlib
 import os
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
@@ -12,6 +13,7 @@ from pydantic import ValidationError
 
 from juscraper.common.sob_demanda import pd
 
+from ...common.avisos import avisar
 from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito
 from ...core.failures import (
@@ -19,6 +21,7 @@ from ...core.failures import (
     MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_INESPERADA,
     avisar_falhas_de_processos,
+    exemplos_do_aviso,
     linha_com_colunas,
 )
 from ...core.http import HTTPScraper
@@ -27,7 +30,7 @@ from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixa
 from ...core.tls import montar_tls_navegador
 from ...schemas import InputVinculos
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
-from ...utils.consulta_padrao import Padronizar, padronizar_pje
+from ...utils.consulta_padrao import Padronizar, nao_encontrado_na_linha_so_com_numero, padronizar_pje
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
@@ -40,6 +43,7 @@ from ...utils.vinculos import (
 )
 from .download import (
     API_HEADERS,
+    PROCESSOS_COM_O_NUMERO,
     AplicacaoPJe,
     baixar_dados_do_numero,
     baixar_documento,
@@ -58,6 +62,29 @@ _Consulta = ConsultaComPecas[dict[str, Any]]
 def _id_documento(doc: object) -> object:
     """O ``id`` de um item de ``documentos``, sem validar; ``None`` fora de dicionário."""
     return doc.get("id") if isinstance(doc, dict) else None
+
+
+@contextlib.contextmanager
+def _avisando_mesmo_numero(repetidos: dict[str, int], rotulo: str) -> Iterator[None]:
+    """Um ``UserWarning`` com os números que a busca deu a mais de um processo; no lote que para, uma nota do erro.
+
+    Com a pasta de ``retomada``, a chamada repetida não consulta o número de novo: sem a nota, o aviso se perderia.
+    """
+    def mensagem() -> str:
+        exemplos = "; ".join(exemplos_do_aviso([f"{numero}: {n} processos" for numero, n in repetidos.items()]))
+        return (
+            f"{rotulo}: a busca devolveu mais de um processo com o mesmo número ({exemplos}). Só o primeiro de "
+            "cada número foi consultado; os outros não saem no resultado."
+        )
+
+    try:
+        yield
+    except BaseException as exc:
+        if repetidos:
+            exc.add_note(mensagem())
+        raise
+    if repetidos:
+        avisar(mensagem())
 
 
 class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
@@ -136,23 +163,32 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Com ``retomada``, cada CNJ vai para a pasta como a linha de :meth:`_tabela`.
         """
-        return consultar_em_lote(
-            cnjs,
-            LoteDeItens[str, _Consulta](
-                lambda cnj: self._consultar(cnj, app, pecas_dir),
-                lambda _cnj, motivo: _Consulta(None, motivo, [], []),
-                sleep_time=self.sleep_time,
-                tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
-                motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
-                # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
-                sem_dados=sem_o_processo,
-                valido=numero_de_processo_valido,
-                # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
-                refazer=None if pecas_dir is None else partial(arquivo_sumiu, "pecas"),
-            ),
-            retomada=retomada,
-            descricao=f"{self.TRIBUNAL_NAME} {endpoint}",
-        )
+        repetidos: dict[str, int] = {}
+
+        def consultar(cnj: str) -> _Consulta:
+            consulta = self._consultar(cnj, app, pecas_dir)
+            if consulta.bruto is not None and PROCESSOS_COM_O_NUMERO in consulta.bruto:
+                repetidos[format_cnj(cnj)] = consulta.bruto[PROCESSOS_COM_O_NUMERO]
+            return consulta
+
+        with _avisando_mesmo_numero(repetidos, f"{type(self).__name__}.{endpoint}"):
+            return consultar_em_lote(
+                cnjs,
+                LoteDeItens[str, _Consulta](
+                    consultar,
+                    lambda _cnj, motivo: _Consulta(None, motivo, [], []),
+                    sleep_time=self.sleep_time,
+                    tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
+                    motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+                    # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
+                    sem_dados=sem_o_processo,
+                    valido=numero_de_processo_valido,
+                    # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
+                    refazer=None if pecas_dir is None else partial(arquivo_sumiu, "pecas"),
+                ),
+                retomada=retomada,
+                descricao=f"{self.TRIBUNAL_NAME} {endpoint}",
+            )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:
         """A consulta de um CNJ (peças só com ``pecas_dir``)."""
@@ -203,9 +239,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
     ) -> pd.DataFrame:
         """DataFrame do fluxo em duas etapas, sem ``motivo_falha``; o da pasta da retomada, com ela."""
         if isinstance(brutos, (str, os.PathLike)):
-            return tabela_da_retomada(
-                brutos, lambda _: self._tabela([], [], pecas=False), tribunal=self.TRIBUNAL_NAME, metodo=endpoint,
-            )
+            return self._ler_pasta(brutos, endpoint)
         if id_cnj_list is None:
             raise TypeError(f"{type(self).__name__}.{metodo} exige id_cnj_list com a lista de brutos")
         rows = self._linhas(brutos, id_cnj_list, [None] * len(brutos))
@@ -242,6 +276,12 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             baixar=lambda retomada: self._baixar(cnjs, app, endpoint, pecas_dir, retomada),
         ))
 
+    def _ler_pasta(self, pasta: PastaDeRetomada, endpoint: str, *, pecas: bool = False) -> pd.DataFrame:
+        """A tabela da pasta; o processo ausente que a versão 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
+        return nao_encontrado_na_linha_so_com_numero(tabela_da_retomada(
+            pasta, lambda _: self._tabela([], [], pecas=pecas), tribunal=self.TRIBUNAL_NAME, metodo=endpoint,
+        ))
+
     def _tabela(self, consultas: list[_Consulta], cnjs: list[str], *, pecas: bool) -> pd.DataFrame:
         """As linhas das ``consultas``, com ``motivo_falha`` por último e, com ``pecas``, as colunas das peças."""
         rows = self._linhas([c.bruto for c in consultas], cnjs, [c.motivo for c in consultas])
@@ -274,12 +314,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             df = self._tabela(self._baixar(cnjs, app, endpoint, pecas_dir), cnjs, pecas=download_pecas)
         else:
             pasta = self._baixar_na_pasta(inp, cnjs, app, endpoint, pecas_dir)
-            df = tabela_da_retomada(
-                pasta,
-                lambda _: self._tabela([], [], pecas=download_pecas),
-                tribunal=self.TRIBUNAL_NAME,
-                metodo=endpoint,
-            )
+            df = self._ler_pasta(pasta, endpoint, pecas=download_pecas)
         avisar_falhas_da_tabela(df, f"{type(self).__name__}.{endpoint}")
         return df
 
@@ -333,8 +368,8 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         Returns:
             Lista alinhada à entrada, com um dicionário por processo (chaves
                 ``busca``, ``dados`` e uma por recurso paginado) ou ``None``
-                para o CNJ ausente ou cuja consulta falhou; com ``retomada``,
-                a pasta.
+                para o CNJ ausente ou cuja consulta falhou, com o motivo num
+                ``UserWarning``; com ``retomada``, a pasta.
         """
         return self._download("cpopg", "cpopg_download", id_cnj, **kwargs)
 
@@ -370,6 +405,9 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
     ) -> pd.DataFrame:
         """Consulta processos de 1º grau na consulta pública do PJe.
 
+        Se a busca devolver mais de um processo com o número pedido, só o
+        primeiro é consultado, e um ``UserWarning`` ao fim diz quantos são.
+
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
             download_pecas: Baixa o PDF de cada documento do processo, logo
@@ -397,11 +435,11 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
                 em ``datetime``) e ``motivo_falha``; com ``download_pecas=True``,
                 também ``pecas`` (caminhos gravados) e ``pecas_falhas``
                 (``{"id", "motivo_falha"}`` das que faltam).
-                ``motivo_falha`` é ``None`` quando a consulta respondeu, mesmo
-                para o CNJ ausente ou em segredo de justiça (linha só com
-                ``id_cnj``). As falhas saem num ``UserWarning`` ao fim. O bloqueio
-                anti-bot e o erro ao gravar uma peça encerram o lote, sem novos
-                pedidos.
+                ``motivo_falha`` é ``None`` no processo lido; o CNJ ausente ou
+                em segredo de justiça sai numa linha só com ``id_cnj`` e
+                ``nao_encontrado``. As falhas saem num ``UserWarning`` ao fim.
+                O bloqueio anti-bot e o erro ao gravar uma peça encerram o
+                lote, sem novos pedidos.
 
         Raises:
             ExtraAusenteError: A instalação exige TLS de navegador e o extra
@@ -455,7 +493,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
         O CNJ do recurso costuma ser o do processo de origem. Se a busca
         devolver mais de um processo com o número, só o primeiro é consultado,
-        com aviso no logger ``juscraper.<sigla>``.
+        com ``UserWarning``, como em :meth:`cpopg`.
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
@@ -469,7 +507,8 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             As colunas de :meth:`cpopg`, com a turma em
                 ``orgao_julgador_colegiado`` e o gabinete do relator em
                 ``orgao_julgador``. O CNJ sem recurso no 2º grau sai
-                como linha só com ``id_cnj``, com ``motivo_falha`` ``None``.
+                como linha só com ``id_cnj``, com ``motivo_falha``
+                ``nao_encontrado``.
 
         Raises:
             ExtraAusenteError: A instalação exige TLS de navegador e o extra

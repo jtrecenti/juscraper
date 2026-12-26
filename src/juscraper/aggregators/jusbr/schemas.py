@@ -44,6 +44,11 @@ class InputDownloadDocumentsJusBR(RetomadaMixin):
 
     base_df: TabelaDeEntrada
     max_docs_per_process: int | None = Field(default=None, ge=0)
+    with_binary: bool = Field(
+        default=False,
+        description="``True`` baixa também o arquivo original de cada peça (em geral, o PDF), em bytes, na coluna "
+        "``_raw_binary_api``: um pedido a mais por documento. O texto não depende dele.",
+    )
 
     model_config = ConfigDict(
         extra="forbid",

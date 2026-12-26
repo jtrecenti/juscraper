@@ -61,6 +61,7 @@ from juscraper.courts.tjpr.inteiro_teor import (
     url_da_decisao,
 )
 from juscraper.courts.tjpr.parse import ementas_cortadas
+from tests._samples import ler_sample_texto
 
 from ._util import dump, samples_dir_for
 
@@ -102,7 +103,7 @@ def capturar_inteiro_teor() -> None:
 def capturar_ementas() -> None:
     """Capture as ementas completas das linhas cortadas do ``single_page.html`` gravado."""
     dest = samples_dir_for("tjpr", "cjsg")
-    cortadas = ementas_cortadas((dest / "single_page.html").read_text(encoding="utf-8"), incluir_corte_idh=False)
+    cortadas = ementas_cortadas(ler_sample_texto(dest / "single_page.html"), incluir_corte_idh=False)
     html = pedir_selecionadas(
         requisitar_pelo_raspador(jus.scraper("tjpr")),
         [cortada.id_registro for cortada in cortadas],
@@ -116,7 +117,7 @@ def capturar_ementas() -> None:
 def capturar_ementa_individual() -> None:
     """Capture a ementa da primeira linha cortada do ``results_normal_page_01.html`` gravado."""
     dest = samples_dir_for("tjpr", "cjsg")
-    html = (dest / "results_normal_page_01.html").read_text(encoding="utf-8")
+    html = ler_sample_texto(dest / "results_normal_page_01.html")
     pedir_pelo_raspador = requisitar_pelo_raspador(jus.scraper("tjpr"))
 
     def pedir(method: str, url: str, **kwargs):
