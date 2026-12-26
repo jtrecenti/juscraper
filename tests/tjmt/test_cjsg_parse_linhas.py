@@ -55,7 +55,8 @@ LINHA_JANELA = {
     "data_publicacao": "2025-03-14T17:03:41.299",
     "data_hora_julgamento": "2025-03-10T00:00:00",
     "data_hora_publicacao": "2025-03-14T17:03:41.299",
-    "instancia": "Segunda",
+    # A API manda "Segunda", e o órgão diz a turma.
+    "instancia": "turma_recursal",
     "origem": "PJe",
     "julgamento": "Não-Provimento",
     "uuid": "52496419-cc61-4609-a48c-c9f175930b58",
@@ -87,7 +88,8 @@ LINHA_MONOCRATICA = {
     "data_publicacao": "0001-01-01T00:00:00",
     "data_hora_julgamento": "2021-04-26T21:54:06.253",
     "data_hora_publicacao": "0001-01-01T00:00:00",
-    "instancia": "Segunda",
+    # A API manda "Segunda", e o órgão diz a turma.
+    "instancia": "turma_recursal",
     "origem": "PJe",
     "julgamento": "Desistência",
     "uuid": "8db4cc4f-4c7b-46e7-a90b-52b4db4060d2",

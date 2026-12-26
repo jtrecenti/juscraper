@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ...schemas.cjsg import Instancia
+
 
 @dataclass(frozen=True)
 class Acervo:
@@ -15,6 +17,7 @@ class Acervo:
         acao_dwr: Serviço DWR que lista os órgãos de uma comarca; ``None`` na base sem comarca.
         repete: O portal repete documentos entre as páginas e o total não é confiável.
         fim_exclusivo: A busca deixa de fora o dia final.
+        instancia: De quem são as decisões, para a coluna do ``cjsg``.
     """
 
     rota: str
@@ -23,6 +26,7 @@ class Acervo:
     acao_dwr: str | None = None
     repete: bool = False
     fim_exclusivo: bool = False
+    instancia: Instancia = "segundo_grau"
 
     @property
     def formulario(self) -> str:
@@ -35,13 +39,16 @@ SENTENCAS = "sentencas"
 ACERVOS = {
     "monocraticas": Acervo("decisaoResultado.do", rota_do_formulario="decisao.do"),
     "vice_presidencia": Acervo("decisaoVice.do"),
-    "turmas_recursais": Acervo("decisaoTurmaRecursal.do", acao_dwr="TurmaRecursalAction", repete=True),
+    "turmas_recursais": Acervo(
+        "decisaoTurmaRecursal.do", acao_dwr="TurmaRecursalAction", repete=True, instancia="turma_recursal"
+    ),
     "turmas_recursais_pje": Acervo(
         "decisaoTurmaRecursalPJe.do",
         relator="relator",
         acao_dwr="TurmaRecursalPJeAction",
         repete=True,
         fim_exclusivo=True,
+        instancia="turma_recursal",
     ),
     SENTENCAS: Acervo("sentenca.do", acao_dwr="SentencaAction"),
 }
