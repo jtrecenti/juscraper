@@ -48,12 +48,20 @@ Busca jurisprudência no TJPI.
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcjsgtjpi) de `InputCJSGTJPI`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+O portal só filtra pela data de publicação. `data_julgamento_*`, o nome
+antigo do mesmo filtro, faz a mesma busca que `data_publicacao_*`, com
+`DeprecationWarning`, e sai na 0.9.0.
+
 * **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_publicacao_*`.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido, ou `pesquisa` vazia: sem termo,
         o portal devolve só a moldura da página, também com os filtros.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – A menor página pedida não permite fixar o total de
-        páginas (casos em `juscraper.utils.pagination.resolve_total_pages()`).
+        páginas (casos em `juscraper.utils.pagination.resolve_total_pages()`),
+        ou `data_julgamento_*` junto de `data_publicacao_*`.
 * **Retorna:**
   Uma linha por decisão, com `data_publicacao`; o portal não mostra a
   : data de julgamento. Nos acórdãos, a busca só traz a ementa, que sai inteira
@@ -67,6 +75,10 @@ Busca jurisprudência no TJPI.
     rótulo “Ementa”, e sai `None` quando não há uma, como nas súmulas,
     ou quando o texto foge das formas que o parser reconhece.
     `resumo` é o trecho que a página mostra.
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -76,7 +88,34 @@ Busca jurisprudência no TJPI.
 >>> import juscraper as jus
 >>> tjpi = jus.scraper("tjpi")
 >>> df = tjpi.cjsg("dano moral", paginas=1,
-...                data_julgamento_inicio="2024-01-01")
+...                data_publicacao_inicio="2024-01-01")
+```
+
+#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
+
+Baixa o HTML das páginas de [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg).
+
+Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg); veja lá a lista completa.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
+  * **ValidationError** – Filtro inválido, ou `pesquisa` vazia.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `data_julgamento_*`, o nome antigo, junto de `data_publicacao_*`.
+* **Retorna:**
+  Um HTML por página, que [`cjsg_parse()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg_parse) lê; com `retomada`, a pasta.
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjpi = jus.scraper("tjpi")
+>>> paginas = tjpi.cjsg_download("dano moral", paginas=1)
 ```
 
 #### baixar_acordao(id_documento, diretorio=None)
@@ -176,33 +215,6 @@ Cria o raspador.
 * **Tipo de retorno:**
   None
 
-#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
-
-Baixa os resultados brutos da pesquisa de jurisprudência.
-
-Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg); veja lá a lista completa.
-
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg).
-* **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
-  * **ValidationError** – Para os demais erros do schema.
-* **Retorna:**
-  Lista de respostas do portal ou, com `retomada`, o caminho da
-  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg_parse) aceita os dois formatos.
-* **Tipo de retorno:**
-  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjba = jus.scraper("tjba")
->>> paginas = tjba.cjsg_download("dano moral", paginas=1)
-```
-
 #### cjsg_parse(resultados_brutos)
 
 Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg_download) em tabela.
@@ -250,7 +262,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjpi.schemas.InputCJSGTJPI
 
-Base: `SearchBase`, `DataJulgamentoMixin`, `RetomadaMixin`
+Base: `SearchBase`, `DataPublicacaoMixin`, `RetomadaMixin`
 
 Filtros de `TJPIScraper.cjsg()`.
 

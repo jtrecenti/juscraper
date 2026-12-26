@@ -148,7 +148,7 @@ desse tribunal.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *np.integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based de cada tribunal; `None` baixa todas. A
     página tem tamanho diferente em cada portal.
   * **data_julgamento_inicio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *date* *|* *None*) – Início do período de julgamento. O TJBA, o
-    TJGO, o TJMT e o TJRJ não têm o filtro.
+    TJGO, o TJMT, o TJPI e o TJRJ não têm o filtro.
   * **data_julgamento_fim** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *date* *|* *None*) – Fim do período de julgamento.
   * **data_publicacao_inicio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *date* *|* *None*) – Início do período de publicação; o TJSP e
     outros não têm o filtro.

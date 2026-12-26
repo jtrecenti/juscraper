@@ -1468,6 +1468,41 @@ só no tribunal sem o aviso, ou <code class="docutils literal notranslate"><span
 lugar de <code class="docutils literal notranslate"><span class="pre">&quot;Segunda&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;Recursal&quot;</span></code>.</p></li>
 </ul>
 </section>
+<section id="tjpi-cjsg-de-data-julgamento-para-data-publicacao-depois-da-0-7-0">
+<h3>TJPI <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> para <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code> (depois da 0.7.0)<a class="headerlink" href="#tjpi-cjsg-de-data-julgamento-para-data-publicacao-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>O portal do TJPI só filtra pela data de publicação, e o juscraper oferecia esse
+filtro com o nome de data de julgamento. A busca é a mesma; só o nome mudou:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Antes</p></th>
+<th class="head"><p>Agora</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_publicacao_inicio</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_publicacao_fim</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
+<span class="n">tjpi</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/03/2025"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/03/2025"</span><span class="p">)</span>
+
+<span class="c1"># Depois: a mesma busca</span>
+<span class="n">tjpi</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"01/03/2025"</span><span class="p">,</span> <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"31/03/2025"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>O nome antigo continua valendo, com <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>, e sai na 0.9.0. Se
+você usou o filtro para escolher decisões pela data do julgamento, o recorte
+foi feito pela publicação. <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> com <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> trata o TJPI como
+tribunal sem o filtro: recusa a chamada ou, com <code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code>, deixa-o de fora com um
+aviso.</p>
+<p>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> começada com o nome antigo continua com o novo.</p>
+</section>
 <section id="tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">
 <h3>TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)<a class="headerlink" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">TJMTScraper.cjsg_parse(brutos,</span> <span class="pre">tipo_consulta=...)</span></code> nunca mudou a tabela: a
@@ -4201,6 +4236,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#esaj-cjsg-as-turmas-recursais-vem-no-padrao-depois-da-0-7-0">eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: as turmas recursais vêm no padrão (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjpa-tjrj-e-tjto-turmas-recursais-no-cjsg-sentencas-no-cjpg-depois-da-0-7-0">TJPA, TJRJ e TJTO: turmas recursais no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, sentenças no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#trf3-tjgo-tjes-tjmg-e-tjmt-as-turmas-recursais-nos-demais-tribunais-depois-da-0-7-0">TRF3, TJGO, TJES, TJMG e TJMT: as turmas recursais nos demais tribunais (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#tjpi-cjsg-de-data-julgamento-para-data-publicacao-depois-da-0-7-0">TJPI <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> para <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#o-numero-do-processo-em-processo-no-formato-cnj-em-todo-lugar-depois-da-0-7-0">O número do processo em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ, em todo lugar (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#classe-assunto-e-orgao-julgador-em-classe-assunto-e-orgao-julgador-depois-da-0-7-0">Classe, assunto e órgão julgador em <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (depois da 0.7.0)</a></li>
