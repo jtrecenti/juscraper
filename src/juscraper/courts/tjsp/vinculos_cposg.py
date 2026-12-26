@@ -11,21 +11,14 @@ import re
 from pathlib import Path
 from typing import Any, NamedTuple
 
-import pandas as pd
-
 from ...common.cnj import comecou_no_tribunal, split_cnj
-from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, MOTIVO_RESPOSTA_INESPERADA
+from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.tabelas import juntar_tabelas
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo
 from .._esaj.cpopg_parse import codigo_do_link, registros_da_tabela
-from .._esaj.falhas_processo import chave_do_registro, cnjs_unicos
 from .._esaj.secoes import tabela_da_secao, texto_da_celula
 from .._esaj.vinculos_parse import RESULTADO_DA_BUSCA, cnj_do_texto, diz_que_nao_ha, ler_paginas
 from .cposg_parse import cabecalho_da_pagina, linhas_da_primeira_instancia, tabelas_de_detalhe
-
-GRAUS = ("cpopg", "cposg")
-"""As consultas do ``vinculos`` do TJSP, nos valores de ``fonte``."""
 
 _ORIGENS = "Números de 1ª Instância"
 _SUBPROCESSOS = "Subprocessos e Recursos"
@@ -59,35 +52,6 @@ class _Pagina(NamedTuple):
     classe: str | None
     principais: list[tuple[str | None, str | None]]
     origens: list[_Origem]
-
-
-def juntar_graus(processos: list, cpopg: pd.DataFrame, cposg: pd.DataFrame) -> pd.DataFrame:
-    """As linhas dos dois graus na ordem de ``processos``, as do ``cpopg`` antes das do ``cposg`` em cada número."""
-    ordem = {chave_do_registro(numero): posicao for posicao, numero in enumerate(cnjs_unicos(processos))}
-    tabela = juntar_tabelas([cpopg, cposg], cpopg)
-    return tabela.sort_values(
-        "id_cnj", key=lambda numeros: numeros.map(chave_do_registro).map(ordem), kind="stable", ignore_index=True,
-    )
-
-
-def falhas_dos_graus(tabela: pd.DataFrame) -> dict[str, str]:
-    """``{número: motivo}`` das falhas a avisar, com o grau ao lado do número quando só ele falhou assim.
-
-    O ``nao_encontrado`` num grau só fica de fora: o agravo não está no 1º grau, nem o processo sem recurso, no 2º.
-    """
-    por_numero: dict[str, dict[str, str]] = {}
-    com_motivo = tabela[tabela[COLUNA_MOTIVO_FALHA].notna()]
-    for numero, fonte, motivo in com_motivo[["id_cnj", "fonte", COLUNA_MOTIVO_FALHA]].itertuples(index=False):
-        por_numero.setdefault(chave_do_registro(numero), {})[fonte] = motivo
-    falhas = {}
-    for numero, motivos in por_numero.items():
-        if len(motivos) == len(GRAUS) and len(set(motivos.values())) == 1:
-            falhas[numero] = next(iter(motivos.values()))
-            continue
-        falhas.update({
-            f"{numero} ({fonte})": motivo for fonte, motivo in motivos.items() if motivo != MOTIVO_NAO_ENCONTRADO
-        })
-    return falhas
 
 
 def linhas_das_paginas(arquivos: list[Path], consulta: dict[str, Any]) -> list[dict[str, Any]]:

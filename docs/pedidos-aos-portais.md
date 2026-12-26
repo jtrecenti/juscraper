@@ -46,7 +46,6 @@ Nestes tribunais, tentamos e não deu, ou não compensa:
 
 | Tribunal | Página | O que acontece com uma maior |
 | --- | ---: | --- |
-| TJMG, só as turmas recursais | 10 | o portal repete documentos entre as páginas, e a de 50 recupera menos deles (25/12/2026) |
 | TJPB e TJRN | 10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026) |
 | TJPI | 25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026) |
 | TJRR | 10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026) |

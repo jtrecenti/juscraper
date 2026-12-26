@@ -50,8 +50,10 @@ def _paginas(
     """A busca, o detalhe e a busca por referência de ``numero``, conferidos com o ``vinculo`` esperado."""
     with respostas_da_sessao(scraper.session) as respostas:
         tabela = scraper.vinculos(numero)
-    paginas = [r for r in respostas if r.ok and not r.is_redirect and not descartar(r)][-3:]
     listview, detalhe = scraper.BASE_URL + LISTVIEW_PATH, scraper.BASE_URL + DETAIL_PATH
+    validas = [r for r in respostas if r.ok and not r.is_redirect and not descartar(r)]
+    # Sem o formulário, e sem as buscas da divisão por data, que vêm depois da inteira.
+    paginas = [r for r in validas if rotas([r]) != [f"GET {listview}"]][:3]
     vinculos = list(tabela[["sentido", "processo_vinculado"]].itertuples(index=False, name=None))
     if (
         rotas(paginas) != [f"POST {listview}", f"GET {detalhe}", f"POST {listview}"]

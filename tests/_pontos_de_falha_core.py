@@ -27,6 +27,7 @@ from juscraper.core.failures import Destino, destino_da_falha, notas_do_erro
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
 from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenDoCaptchaError, _Chrome
 from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
+from juscraper.schemas import InputVinculos
 from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from juscraper.utils.divisao import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.janelas import juntar_janelas
@@ -34,6 +35,7 @@ from juscraper.utils.lote import DownloadEmLote, baixar_em_lote
 from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.parcial import levantar_coleta_parcial
+from juscraper.utils.vinculos import coletar_nos_graus, tabela_de_vinculos
 from tests._amostras_de_falha import (
     ENCERRA,
     LINHA,
@@ -479,6 +481,20 @@ def _juntar_janelas(exc: BaseException, _request: pytest.FixtureRequest, _monkey
     return LINHA if len(janelas) == 3 else ENCERRA
 
 
+def _segunda_consulta_do_vinculos(
+    exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch,
+) -> str:
+    """O ``cposg`` volta com uma linha, e a consulta do ``cpopg``, a segunda, levanta ``exc``."""
+    numero = "0000001-94.2025.8.17.3320"
+
+    def coletar(_inp: InputVinculos, grau: str) -> pd.DataFrame:
+        if grau == "cpopg":
+            raise exc
+        return tabela_de_vinculos([{"id_cnj": numero, "tribunal": "X", "fonte": grau, "situacao": "nao_informado"}])
+
+    return sobe_ou(exc, lambda: coletar_nos_graus(InputVinculos(processos=[numero]), coletar)) or LINHA
+
+
 PONTOS: dict[str, Ponto] = {
     "utils/consulta_em_lote.py:consultar_processo": Ponto(esperado_no_lote, _consultar_processo),
     "utils/consulta_em_lote.py:linhas_de_processos": Ponto(esperado_so_propaga, _linhas_de_processos),
@@ -496,5 +512,6 @@ PONTOS: dict[str, Ponto] = {
     "utils/divisao/coleta.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
     "utils/divisao/entrada.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
     "utils/divisao/entrada.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),
+    "utils/vinculos.py:coletar_nos_graus": Ponto(esperado_na_pagina, _segunda_consulta_do_vinculos),
     "utils/janelas.py:_pedir_janela": Ponto(esperado_nas_janelas, _juntar_janelas),
 }
