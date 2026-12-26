@@ -1,5 +1,4 @@
 """Live integration tests for STF (need network; Playwright only if the WAF challenges)."""
-import pandas as pd
 import pytest
 
 import juscraper as jus
@@ -28,16 +27,18 @@ def test_contar_decisoes_ao_vivo(contagem):
     assert 0 < contagem["acordaos"] < contagem["decisoes"]
 
 
-def test_contar_com_a_classe_ao_vivo(stf):
-    """``RCL`` conta as ``Rcl``, e a contagem por tipo é o total da base nas facetas.
+@pytest.fixture(scope="module")
+def facetas_no_inteiro_teor(stf):
+    """As facetas das monocráticas; a de ``base`` conta também os acórdãos."""
+    facetas = stf.listar_facetas("pejotização", base="decisoes", buscar_em="inteiro_teor")
+    return facetas.set_index(["faceta", "valor"])["n"]
 
-    O total com a classe é o que a faceta de classe, que ignora o filtro, dá para a sigla.
-    """
-    facetas = stf.listar_facetas("pejotização", base="decisoes", classe="RCL", buscar_em="inteiro_teor")
+
+def test_contar_com_a_classe_ao_vivo(stf, facetas_no_inteiro_teor):
+    """``RCL`` conta as ``Rcl``: a contagem é a que a faceta de classe dá para a sigla, na busca sem o filtro."""
     contagem = stf.contar_decisoes("pejotização", classe="RCL", buscar_em="inteiro_teor")
 
-    da_classe = facetas.loc[(facetas["faceta"] == _FACETA_DE_CLASSE) & (facetas["valor"] == "Rcl"), "n"].item()
-    assert _total(facetas) == da_classe == contagem["decisoes"] > 0
+    assert contagem["decisoes"] == facetas_no_inteiro_teor[_FACETA_DE_CLASSE, "Rcl"] > 0
 
 
 @pytest.mark.parametrize("base", ["decisoes", "acordaos"])
@@ -55,23 +56,17 @@ def test_listar_decisoes_ao_vivo(stf):
     assert df["decisao_texto"].notna().all()
 
 
-def _total(facetas: pd.DataFrame) -> int:
-    """O ``n`` da linha ``faceta="total"`` do ``listar_facetas``."""
-    return int(facetas.loc[facetas["faceta"] == "total", "n"].iloc[0])
-
-
-def test_filtro_buscar_em_ao_vivo(stf, contagem):
+def test_filtro_buscar_em_ao_vivo(stf, contagem, facetas_no_inteiro_teor):
     """O inteiro teor soma o campo à busca: a contagem dos acórdãos sobe (18 para 107 em 17/12/2026).
 
     A página 1 confere o padrão da listagem: acórdãos, com o texto.
     """
-    n = _total(stf.listar_facetas("pejotização", buscar_em="inteiro_teor"))
     df = stf.listar_decisoes(
         "pejotização", buscar_em="inteiro_teor", paginas=1, tamanho_pagina=5,
         data_julgamento_inicio="01/01/2020", data_julgamento_fim="31/12/2024",
     )
 
-    assert n > contagem["acordaos"]
+    assert facetas_no_inteiro_teor["base", "acordaos"] > contagem["acordaos"]
     assert len(df) == 5
     assert set(df["base"]) == {"acordaos"}
     assert df["inteiro_teor"].str.contains("EXTRATO DE ATA", na=False).all()

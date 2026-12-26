@@ -138,21 +138,21 @@ def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
 _MAIOR_VALOR_MOSTRADO = 40
 
 
-def _opcao_mostrada(busca: dict[str, Any], campo: str) -> str | None:
-    """O valor de ``campo`` como o usuário o escreve; ``None`` se a busca não o traz ou o guarda noutra forma.
+def _mostravel(valor: object) -> bool:
+    """O número, o booleano, o ``None`` ou a palavra solta (``"decisoes"``), gravados como foram passados.
 
-    Só o número, o booleano, o ``None`` e a palavra solta (``"decisoes"``) são gravados como foram passados: a
-    data, o termo e a lista entram normalizados, e o valor deles não serviria na chamada.
+    A data, a frase e a lista entram na busca normalizadas, e o valor delas não serviria na chamada.
     """
-    valor = busca.get(campo, "")
-    palavra = isinstance(valor, str) and valor.isidentifier() and len(valor) <= _MAIOR_VALOR_MOSTRADO
-    return repr(valor) if palavra or isinstance(valor, int | None) else None
+    if isinstance(valor, str):
+        return valor.isidentifier() and len(valor) <= _MAIOR_VALOR_MOSTRADO
+    return isinstance(valor, int | None)
 
 
 def _parametro_que_difere(campo: str, gravada: dict[str, Any], atual: dict[str, Any]) -> str:
-    """O parâmetro e, quando dá para mostrar os dois valores, o que passar para continuar a pasta."""
-    na_pasta, agora = _opcao_mostrada(gravada, campo), _opcao_mostrada(atual, campo)
-    return campo if na_pasta is None or agora is None else f"{campo} ({na_pasta} na pasta, {agora} agora)"
+    """O nome do parâmetro e, quando os dois valores são mostráveis, o que passar para continuar a pasta."""
+    if campo in gravada and campo in atual and _mostravel(gravada[campo]) and _mostravel(atual[campo]):
+        return f"{campo} ({gravada[campo]!r} na pasta, {atual[campo]!r} agora)"
+    return campo
 
 
 def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:

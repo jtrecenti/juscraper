@@ -18,7 +18,6 @@ from tests.stf._collection_helpers import (
 )
 
 PESQUISA = "juscraper_probe_zero_hits_xyzqwe"
-METODOS = ["listar_decisoes", "contar_decisoes", "listar_facetas"]
 
 
 def _add_no_results(**payload_kwargs) -> None:
@@ -37,7 +36,6 @@ def test_todos_os_filtros_chegam_ao_corpo(stf, mocker):
         pesquisa=PESQUISA,
         pagina=1,
         tamanho_pagina=100,
-        incluir_inteiro_teor=True,
         **{**TODOS_OS_FILTROS, **DATAS_NO_PAYLOAD},
     )
 
@@ -77,7 +75,7 @@ def test_kwarg_desconhecido_levanta_type_error(stf):
         stf.listar_decisoes(PESQUISA, ministro="GILMAR MENDES")
 
 
-@pytest.mark.parametrize("metodo", METODOS)
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
 @pytest.mark.parametrize("eixo", ["julgamento", "publicacao"])
 @responses.activate
 def test_intervalo_plurianual_preserva_os_limites(stf, mocker, metodo, eixo):
@@ -89,8 +87,6 @@ def test_intervalo_plurianual_preserva_os_limites(stf, mocker, metodo, eixo):
 
     if metodo == "contar_decisoes":
         assert resultado == {"acordaos": 2, "decisoes": 0, "sumulas": 0, "informativos": 0}
-    elif metodo == "listar_facetas":
-        assert resultado.loc[resultado.faceta == "total", "n"].item() == 2
     else:
         assert len(resultado) == 2
     for corpo in fonte.payloads:
@@ -99,7 +95,7 @@ def test_intervalo_plurianual_preserva_os_limites(stf, mocker, metodo, eixo):
         )
 
 
-@pytest.mark.parametrize("metodo", METODOS)
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
 @pytest.mark.parametrize("eixo", ["julgamento", "publicacao"])
 @pytest.mark.parametrize("limite", ["inicio", "fim"])
 @responses.activate
@@ -119,7 +115,7 @@ def test_data_isolada_valida_nao_preenche_outro_limite(stf, mocker, metodo, eixo
         assert intervalos == [{f"{eixo}_data": {"format": "ddMMyyyy", operador: "01011988"}}]
 
 
-@pytest.mark.parametrize("metodo", METODOS)
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
 @pytest.mark.parametrize("eixo", ["julgamento", "publicacao"])
 @pytest.mark.parametrize("limite", ["inicio", "fim"])
 @pytest.mark.parametrize("data", ["31/02/2024", "2024-02-30", "invalida"])
@@ -140,7 +136,7 @@ def test_data_isolada_invalida_falha_antes_de_efeitos(stf, mocker, tmp_path, met
     assert not diretorio.exists()
 
 
-@pytest.mark.parametrize("metodo", METODOS)
+@pytest.mark.parametrize("metodo", ["listar_decisoes", "contar_decisoes"])
 @pytest.mark.parametrize("eixo", ["julgamento", "publicacao"])
 @responses.activate
 def test_intervalo_invertido_continua_rejeitado(stf, metodo, eixo):

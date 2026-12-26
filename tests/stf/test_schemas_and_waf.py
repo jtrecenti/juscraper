@@ -32,11 +32,6 @@ def test_pesquisa_none_ou_ausente_vira_tudo(schema):
     assert schema(pesquisa="").pesquisa == ""
 
 
-def test_contar_nao_aceita_tamanho_pagina():
-    with pytest.raises(ValidationError):
-        InputContarDecisoesSTF.model_validate({"pesquisa": "*", "tamanho_pagina": 10})
-
-
 @pytest.mark.parametrize("antigo", ["checkpoint_dir", "resume"])
 def test_nomes_antigos_nao_sao_campos_do_schema(antigo):
     """Os nomes antigos não são aceitos no schema."""

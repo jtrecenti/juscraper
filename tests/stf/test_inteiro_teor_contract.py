@@ -22,7 +22,6 @@ def _acordaos() -> dict[str, dict[Any, Any]]:
         pesquisa=PESQUISA_DOS_ACORDAOS,
         base="acordaos",
         tamanho_pagina=2,
-        incluir_inteiro_teor=True,
     )
     df = jus.scraper("stf").listar_decisoes(
         PESQUISA_DOS_ACORDAOS, base="acordaos", paginas=1, tamanho_pagina=2
@@ -55,11 +54,7 @@ def test_texto_do_acordao_sai_sem_caractere_de_controle():
 
 def _acordaos_ficticios(count: int, **campos: Any) -> list[dict[str, Any]]:
     """Sem ``campos``, as linhas vêm sem o campo do texto."""
-    linhas: list[dict[str, Any]] = make_rows(count)
-    for linha in linhas:
-        del linha["inteiro_teor_texto"]
-        linha.update(campos)
-    return linhas
+    return [dict(linha, **{**campos, "base": "acordaos"}) for linha in make_rows(count, base="decisoes")]
 
 
 @responses.activate

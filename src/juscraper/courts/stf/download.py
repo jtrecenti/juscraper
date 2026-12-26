@@ -31,8 +31,6 @@ Acima disso ela responde 403 "O maior registro que pode ser acessado em uma busc
 e o de numero 10000"; buscas maiores precisam ser divididas por intervalo de datas.
 """
 
-BASES = ("decisoes", "acordaos")
-
 _CAMPO_CLASSE = "processo_classe_processual_unificada_classe_sigla.keyword"
 _AGG_CLASSE = "processo_classe_processual_unificada_classe_sigla_agg"
 _PAYLOADS_DIR = Path(__file__).parent / "payloads"

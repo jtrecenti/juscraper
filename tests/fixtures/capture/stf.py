@@ -128,18 +128,13 @@ def _capture_contagem(stf: STFScraper) -> None:
 def main() -> None:
     """Captura os samples do STF."""
     stf = STFScraper()
-    if sys.argv[1:] == ["classes"]:
-        _capture_classes(stf)
-        return
-    if sys.argv[1:] == ["contagem"]:
-        _capture_contagem(stf)
-        return
-    if sys.argv[1:] == ["textos"]:
-        _capture_textos(stf)
+    partes = {
+        "pecas": _capture_pecas, "textos": _capture_textos, "classes": _capture_classes, "contagem": _capture_contagem,
+    }
+    if sys.argv[1:]:
+        partes[sys.argv[1]](stf)
         return
     _capture_pecas(stf)
-    if sys.argv[1:] == ["pecas"]:
-        return
     _capture(stf, "listar_decisoes", "results_normal_page_01.json",
              pesquisa="pejotização", base="decisoes", classe="Rcl", pagina=1, tamanho_pagina=5)
     _capture(stf, "listar_decisoes", "results_normal_page_02.json",

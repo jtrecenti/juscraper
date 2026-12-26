@@ -7,6 +7,7 @@ from juscraper.common.avisos import avisar
 from juscraper.common.texto import campo_de_texto, clean_document_text
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.tabelas import coerce_iso_date_columns, tabela
+from juscraper.utils.pagination import contagem_json
 
 # Chaves do ``_source`` renomeadas para os nomes canonicos do projeto. As demais
 # (``decisao_texto``, ``inteiro_teor_url``, ``base``, ``orgao_julgador``,
@@ -93,29 +94,24 @@ def tabela_de_decisoes(linhas: list[dict], *, com_inteiro_teor: bool = False) ->
     return df
 
 
-def _baldes(agregacoes: dict, nome: str) -> dict[str, int]:
-    """A contagem de cada valor da agregação ``nome``, que vem aninhada num filtro de mesmo nome ou solta."""
-    agg = agregacoes[nome]
-    buckets = agg.get(nome, agg)["buckets"]
-    if isinstance(buckets, dict):
-        return {valor: balde["doc_count"] for valor, balde in buckets.items()}
-    return {balde["key"]: balde["doc_count"] for balde in buckets}
-
-
 def parse_contagem(resposta: dict) -> dict[str, int]:
     """Quantos documentos há em cada base, na ordem de :data:`TIPOS`.
 
     Raises:
         PaginaInesperadaError: A resposta não traz a contagem de alguma delas.
     """
-    try:
-        por_base = _baldes(resposta["result"]["aggregations"], AGG_BASE)
-        return {tipo: por_base[tipo] for tipo in TIPOS}
-    except KeyError as exc:
-        raise PaginaInesperadaError(
-            f"STF: a resposta da busca veio sem a contagem por tipo de documento (falta {exc}).",
-            tribunal="STF", etapa="contagem",
-        ) from exc
+    contagem = {}
+    for tipo in TIPOS:
+        agregacao = ("result", "aggregations", AGG_BASE)
+        n = contagem_json(resposta, *agregacao, "buckets", tipo, "doc_count")
+        if n is None:  # com o filtro de classe, a agregação vem aninhada nele
+            n = contagem_json(resposta, *agregacao, AGG_BASE, "buckets", tipo, "doc_count")
+        if n is None:
+            raise PaginaInesperadaError(
+                f"STF: a resposta da busca veio sem a contagem do tipo {tipo!r}.", tribunal="STF", etapa="contagem"
+            )
+        contagem[tipo] = n
+    return contagem
 
 
 def parse_facetas(resposta: dict) -> list[dict]:
@@ -125,9 +121,13 @@ def parse_facetas(resposta: dict) -> list[dict]:
     e as de base e dos indicadores booleanos, como dicionário.
     """
     resultado = resposta["result"]
-    agregacoes = resultado.get("aggregations", {})
     linhas: list[dict] = [{"faceta": "total", "valor": None, "n": resultado["hits"]["total"]["value"]}]
-    for nome in agregacoes:
+    for nome, agg in resultado.get("aggregations", {}).items():
+        buckets = agg.get(nome, agg)["buckets"]
+        if isinstance(buckets, dict):
+            pares = [(chave, bucket["doc_count"]) for chave, bucket in buckets.items()]
+        else:
+            pares = [(bucket["key"], bucket["doc_count"]) for bucket in buckets]
         faceta = nome.removesuffix("_agg")
-        linhas.extend({"faceta": faceta, "valor": valor, "n": n} for valor, n in _baldes(agregacoes, nome).items())
+        linhas.extend({"faceta": faceta, "valor": valor, "n": n} for valor, n in pares)
     return linhas
