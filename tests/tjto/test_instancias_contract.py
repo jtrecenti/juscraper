@@ -86,6 +86,15 @@ def test_monocraticas_custam_uma_busca_por_instancia(mocker):
 
 
 @responses.activate
+def test_sentencas_buscam_so_as_turmas_porque_o_tribunal_nao_as_tem():
+    _portal()
+
+    jus.scraper("tjto").cjsg_download("cancelamento de voo", paginas=1, tipo_documento="sentencas")
+
+    assert _buscas() == [("", True)]
+
+
+@responses.activate
 def test_falha_nas_turmas_guarda_o_tribunal_e_a_pasta_continua_dali(mocker, tmp_path):
     mocker.patch("time.sleep")
     _portal(turmas_no_ar=False)

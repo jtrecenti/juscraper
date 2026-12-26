@@ -671,8 +671,8 @@ eSAJ (ver acima).
   página de cada uma. `origem` continua, para os Tribunais de Alçada (`"2"` e
   `"3"`) e o Conselho da Magistratura (`"5"`), e não combina com os dois
   parâmetros.
-- **TJTO.** Os acórdãos das duas instâncias vêm numa busca só; as monocráticas
-  e as sentenças, em uma busca para cada.
+- **TJTO.** Os acórdãos das duas instâncias vêm numa busca só; as
+  monocráticas, em uma busca para cada. As sentenças são só das turmas.
 
 O `cjpg` do TJTO trazia, sem `tipo_documento`, acórdãos de turma recursal, que
 o portal guarda junto do 1º grau. O padrão agora são as sentenças:

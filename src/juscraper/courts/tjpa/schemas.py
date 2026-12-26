@@ -117,9 +117,9 @@ class InputCJSGTJPA(
     @model_validator(mode="after")
     def _ler_origem(self) -> Self:
         if self.origem is not None:
-            fora = [origem for origem in ORIGENS if origem not in self.origem]
-            desligar = {ORIGENS[0]: "segundo_grau", ORIGENS[1]: "turmas_recursais"}
-            self.ler_nome_antigo("origem", self.origem, desligar[fora[0]] if len(fora) == 1 else None)
+            campos = zip(("segundo_grau", "turmas_recursais"), ORIGENS, strict=True)
+            fora = [campo for campo, origem in campos if origem not in self.origem]
+            self.ler_nome_antigo("origem", self.origem, fora[0] if len(fora) == 1 else None)
         return self
 
     @property

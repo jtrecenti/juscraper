@@ -88,9 +88,10 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
                     retomada=da_busca,
                 )
 
-        buscas = {nome: functools.partial(buscar, origem) for nome, origem in inp.origens.items()}
         try:
-            return baixar_em_sequencia(buscas, _cjsg_parse, tribunal=self.tribunal_name, retomada=retomada)
+            return baixar_em_sequencia(
+                inp.origens, buscar, _cjsg_parse, tribunal=self.tribunal_name, retomada=retomada
+            )
         except ColetaParcialError as erro:
             erro.ajustar_resultado(sem_processos_repetidos)  # a pasta guarda cada página como veio
             raise

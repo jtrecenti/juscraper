@@ -117,11 +117,13 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
     # --- cjsg (2o grau e turmas recursais) ---
 
     def _baixar_cjsg(self, inp: InputCJSGTJTO, retomada: Retomada | None) -> list:
-        buscas = {
-            nome: functools.partial(self._buscar, inp, escopo)
-            for nome, escopo in escopos_do_cjsg(inp).items()
-        }
-        return baixar_em_sequencia(buscas, cjsg_parse_manager, tribunal=self.tribunal_name, retomada=retomada)
+        return baixar_em_sequencia(
+            escopos_do_cjsg(inp),
+            functools.partial(self._buscar, inp),
+            cjsg_parse_manager,
+            tribunal=self.tribunal_name,
+            retomada=retomada,
+        )
 
     def _buscar(self, inp: InputCJSGTJTO | InputCJPGTJTO, escopo: Escopo, retomada: Retomada | None) -> list:
         # A busca inteira conta como um pedido no intervalo do raspador, que espaça
@@ -141,17 +143,18 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
         """Busca jurisprudência do 2º grau e das turmas recursais no TJTO.
 
         Os acórdãos das duas instâncias vêm na mesma busca, na ordem pedida.
-        As monocráticas (``tipo_documento="decisoes"``) e as sentenças custam
-        uma busca por instância, porque o portal guarda as turmas recursais
-        junto do 1º grau: vêm primeiro as do tribunal, e depois as das turmas.
+        As monocráticas (``tipo_documento="decisoes"``) custam uma busca por
+        instância, porque o portal guarda as turmas recursais junto do 1º
+        grau: vêm primeiro as do tribunal, e depois as das turmas. As
+        sentenças são só das turmas, porque o tribunal não as tem.
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. Com
-                duas buscas, valem para cada uma: ``paginas=1`` traz a primeira
-                de cada instância. A
-                menor página pedida sai primeiro, e o total dela descarta as
-                páginas além do fim da busca, sem pedi-las, com aviso no logger ``juscraper.tjto``.
+            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. Nas
+                monocráticas, valem para cada busca: ``paginas=1`` traz a
+                primeira de cada instância. A menor página pedida sai
+                primeiro, e o total dela descarta as páginas além do fim da
+                busca, sem pedi-las, com aviso no logger ``juscraper.tjto``.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJTO) de :class:`InputCJSGTJTO`.
 
         Raises:

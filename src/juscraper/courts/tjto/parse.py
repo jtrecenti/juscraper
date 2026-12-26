@@ -148,10 +148,10 @@ def _aba_ativa(doc: HtmlElement) -> str | None:
 
 
 def _instancia(linha: dict[str, str | None]) -> Instancia | None:
-    """Turma recursal pela competência, e 2º grau pelo link do processo no eproc; ``None`` nas demais."""
+    """Turma recursal pela competência; ``None`` nas demais do 1º grau, que o link do processo no eproc mostra."""
     if linha["competencia"] == COMPETENCIA_DAS_TURMAS:
         return "turma_recursal"
-    return "segundo_grau" if "/2G/" in (linha["processo_link"] or "") else None
+    return None if "/1G/" in (linha["processo_link"] or "") else "segundo_grau"
 
 
 def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:

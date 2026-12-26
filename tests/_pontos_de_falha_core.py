@@ -297,12 +297,23 @@ def _baixar_paginas_pedidas(
     return subiu or LINHA
 
 
+def esperado_na_sequencia(exc: BaseException) -> str:
+    """Como no laço de páginas, e a coleta parcial de uma busca vira a das duas, com as páginas da anterior."""
+    return PARCIAL if isinstance(exc, ColetaParcialError) else esperado_na_pagina(exc)
+
+
 def _baixar_em_sequencia(
     exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
 ) -> str:
     """A segunda busca levanta ``exc``, com a primeira baixada."""
     buscas = {"a": lambda _parte: [_pagina(1)], "b": levantar(exc)}
-    return sobe_ou(exc, lambda: baixar_em_sequencia(buscas, _parse, tribunal="TJXX", retomada=None)) or LINHA
+    subiu = sobe_ou(
+        exc,
+        lambda: baixar_em_sequencia(
+            buscas, lambda busca, parte: busca(parte), _parse, tribunal="TJXX", retomada=None
+        ),
+    )
+    return subiu or LINHA
 
 
 def _levantar_coleta_parcial(
@@ -518,7 +529,7 @@ PONTOS: dict[str, Ponto] = {
     "utils/pagination/parcial.py:levantar_coleta_parcial": Ponto(
         esperado_na_leitura_do_parcial, _levantar_coleta_parcial
     ),
-    "utils/pagination/sequencia.py:baixar_em_sequencia": Ponto(esperado_na_pagina, _baixar_em_sequencia),
+    "utils/pagination/sequencia.py:baixar_em_sequencia": Ponto(esperado_na_sequencia, _baixar_em_sequencia),
     "utils/pagination/laco.py:_pedir_com_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_pedir),
     "utils/pagination/laco.py:_executar_na_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_gravar),
     "utils/pagination/retomada.py:abrir_retomada": Ponto(esperado_na_retomada, _abrir_retomada),

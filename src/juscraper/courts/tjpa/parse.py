@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from juscraper.common.sob_demanda import pd
+from juscraper.common.texto import chave_de_comparacao
 from juscraper.core.tabelas import coerce_iso_date_columns, esvaziar_data_ausente
 from juscraper.utils.pagination import RespostaJson
 
@@ -43,7 +44,7 @@ DATA_AUSENTE = date(1970, 1, 1)
 RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
 
 # O portal escreve a origem com maiúsculas na resposta e sem elas no filtro.
-_INSTANCIA_DA_ORIGEM = {origem: instancia for instancia, origem in ORIGEM_DA_INSTANCIA.items()}
+_INSTANCIA_DA_ORIGEM = {chave_de_comparacao(origem): instancia for instancia, origem in ORIGEM_DA_INSTANCIA.items()}
 
 
 def _ementa(item: dict) -> str | None:
@@ -72,7 +73,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "tipo": item.get("tipo"),
                 "area": item.get("area"),
                 "origem": item.get("origem"),
-                "instancia": _INSTANCIA_DA_ORIGEM.get(str(item.get("origem")).casefold()),
+                "instancia": _INSTANCIA_DA_ORIGEM.get(chave_de_comparacao(str(item.get("origem")))),
                 "classe": _extract_nested(item.get("classe")),
                 "id_classe": _extract_nested(item.get("classe"), "codigo"),
                 "assunto": _extract_assuntos(item.get("assuntos")),

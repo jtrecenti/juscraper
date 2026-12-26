@@ -120,9 +120,16 @@ def _type_minuta(inp: InputCJSGTJTO | InputCJPGTJTO) -> str:
 
 
 def escopos_do_cjsg(inp: InputCJSGTJTO) -> dict[str, Escopo]:
-    """As buscas das instâncias pedidas: uma por instância, ou uma só nos acórdãos, que o 1º grau não tem."""
-    if len(inp.instancias) > 1 and inp.tipo_documento == "acordaos":
-        return {"todas": TODAS_AS_INSTANCIAS}
+    """As buscas das instâncias pedidas: uma por instância nas monocráticas, e uma só nos outros tipos.
+
+    O 1º grau não tem acórdãos, e o 2º não tem sentenças: em 26/12/2026, "dano moral" nele dava 70.242 acórdãos,
+    19.853 monocráticas e nenhuma sentença.
+    """
+    if len(inp.instancias) > 1:
+        if inp.tipo_documento == "acordaos":
+            return {"todas": TODAS_AS_INSTANCIAS}
+        if inp.tipo_documento == "sentencas":
+            return {"turma_recursal": ESCOPO_DA_INSTANCIA["turma_recursal"]}
     return {instancia: ESCOPO_DA_INSTANCIA[instancia] for instancia in inp.instancias}
 
 

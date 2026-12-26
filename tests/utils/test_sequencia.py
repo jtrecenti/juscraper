@@ -14,7 +14,7 @@ def _ler(paginas: list[int]) -> pd.DataFrame:
 
 
 def _baixar(buscas):
-    return baixar_em_sequencia(buscas, _ler, tribunal="TJXX", retomada=None)
+    return baixar_em_sequencia(buscas, lambda busca, parte: busca(parte), _ler, tribunal="TJXX", retomada=None)
 
 
 def _falhar(exc: Exception):
@@ -38,8 +38,10 @@ def test_uma_busca_so_deixa_a_falha_como_veio():
 
 
 def test_a_falha_antes_de_qualquer_pagina_sobe_como_veio():
-    with pytest.raises(requests.Timeout):
+    with pytest.raises(requests.Timeout) as erro:
         _baixar({"a": _falhar(requests.Timeout("fora do ar")), "b": lambda _: [1]})
+
+    assert erro.value.__notes__ == ["TJXX: a coleta parou na busca a, e não começou a busca b."]
 
 
 def test_a_falha_leva_as_paginas_anteriores_e_diz_a_busca_que_nao_comecou():
@@ -55,6 +57,15 @@ def test_o_parcial_da_segunda_busca_ganha_as_paginas_da_primeira():
     with pytest.raises(ColetaParcialError) as erro:
         _baixar({"a": lambda _: [1, 2], "b": _falhar(parcial)})
 
-    assert erro.value is parcial
+    assert erro.value.__cause__ is parcial
     assert erro.value.resultado["pagina"].tolist() == [1, 2, 3]
-    assert erro.value.__notes__ == ["TJXX: a coleta parou na busca b."]
+    assert str(erro.value) == "TJXX: a coleta parou na busca b. faltou a página 4"
+
+
+def test_a_primeira_busca_interrompida_diz_que_a_segunda_nao_comecou():
+    parcial = ColetaParcialError("faltou a página 4", resultado=_ler([3]), falhas=[])
+
+    with pytest.raises(ColetaParcialError, match=r"não começou a busca b\. faltou a página 4$") as erro:
+        _baixar({"a": _falhar(parcial), "b": lambda _: [1]})
+
+    assert erro.value.resultado["pagina"].tolist() == [3]
