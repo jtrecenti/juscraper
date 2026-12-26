@@ -475,8 +475,9 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             página tem tamanho diferente em cada portal.
         data_julgamento_inicio: Início do período. Cada portal o aplica à
             data que tem: a da sentença no TJTO e no eproc do TJSP, a da
-            juntada no TJES, a da publicação no TJMG e a do campo "Data" da
-            busca no eSAJ.
+            juntada no TJES, a da publicação no TJMG e a da disponibilização
+            no eSAJ, cujos avisos citam ``data_disponibilizacao_*``, o nome
+            do filtro no ``cjpg`` dele.
         data_julgamento_fim: Fim do período.
         retomada: Pasta da coleta retomável. Cada tribunal grava na subpasta
             com a sigla dele (``<retomada>/tjsp``).

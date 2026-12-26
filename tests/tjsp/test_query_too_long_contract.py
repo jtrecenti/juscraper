@@ -26,7 +26,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
-from tests._helpers import corpo_enviado, load_sample_bytes, url_enviada
+from tests._helpers import corpo_enviado, datas_da_fonte, load_sample_bytes, url_enviada
 
 BASE = "https://esaj.tjsp.jus.br"
 
@@ -38,7 +38,7 @@ JANELAS = {
 
 def _chamar(scraper, endpoint: str, termo_busca: str, janela: str, *, count_only: bool):
     """Chama ``cjsg``/``cjpg`` com ``pesquisa`` e a janela pedida."""
-    kwargs: dict[str, str | bool] = dict(JANELAS[janela])
+    kwargs: dict[str, str | bool] = datas_da_fonte(endpoint, "esaj", JANELAS[janela])
     if count_only:
         kwargs["count_only"] = True
     return getattr(scraper, endpoint)(pesquisa=termo_busca, **kwargs)

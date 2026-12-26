@@ -293,7 +293,7 @@ class FiltrosDoCjpgEsaj:
 
     def _conferir_lista(self, scraper: EsajCjpgScraper, filtro: str, itens: tuple[tuple[str, str], ...]) -> None:
         conferir_filtro_de_lista(
-            partial(scraper.cjpg, "", data_julgamento_inicio=self.dia, data_julgamento_fim=self.dia),
+            partial(scraper.cjpg, "", data_disponibilizacao_inicio=self.dia, data_disponibilizacao_fim=self.dia),
             filtro, itens, folga=self.folga_da_soma,
         )
 
@@ -308,7 +308,7 @@ class FiltrosDoCjpgEsaj:
 
     def test_cjpg_filtro_id_processo(self, scraper: EsajCjpgScraper) -> None:
         """``id_processo`` traz só o processo pedido, com ou sem máscara."""
-        dia = scraper.cjpg("", data_julgamento_inicio=self.dia, data_julgamento_fim=self.dia, paginas=1)
+        dia = scraper.cjpg("", data_disponibilizacao_inicio=self.dia, data_disponibilizacao_fim=self.dia, paginas=1)
         numero = sem_zero_falso(dia, f"cjpg de {self.dia}")["processo"].iloc[0]
         for pedido in (numero, clean_cnj(numero)):
             assert set(scraper.cjpg(id_processo=pedido, paginas=1)["processo"]) == {numero}
@@ -322,7 +322,7 @@ def conferir_relator_do_cjpg(
     ``relatores`` são dois pares (id de ``listar_relatores(grau="1")``, nome na coluna ``relator``).
     """
     conferir_filtro_de_lista(
-        partial(scraper.cjpg, "dano moral", data_julgamento_inicio=inicio, data_julgamento_fim=fim),
+        partial(scraper.cjpg, "dano moral", data_disponibilizacao_inicio=inicio, data_disponibilizacao_fim=fim),
         "relator",
         relatores,
     )
