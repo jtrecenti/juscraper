@@ -166,6 +166,6 @@ class TestCJSGTJRR(CJSGComum):
         assert pd.to_datetime(df["data_publicacao"]).between("2025-06-01", "2025-06-30").all()
 
     def test_filtro_orgao_julgador(self, scraper: TJRRScraper, paginas_do_semestre: int):
-        brutos = scraper.cjsg_download("", paginas=1, orgao_julgador=["CAMARA_CRIMINAL"], **_SEMESTRE)
+        brutos = scraper.cjsg_download("", paginas=1, orgao_julgador="Câmara Criminal", **_SEMESTRE)
         df = self._conferir(scraper, paginas_do_semestre, brutos)
         assert set(df["orgao_julgador"]) == {"Câmara Criminal"}

@@ -429,6 +429,8 @@ filterwarnings = [
     "ignore::juscraper.courts.tjpa.exceptions.FiltroDeDataIncompletoWarning",
     # Busca do TJRS no inteiro teor não acha as decisões do eproc, de 2019 em diante; o teste do aviso o captura.
     "ignore::juscraper.courts.tjrs.exceptions.SemInteiroTeorDoEprocWarning",
+    # Busca do TJDFT por data de julgamento deixa de fora as monocráticas; o teste do aviso o captura.
+    "ignore::juscraper.courts.tjdft.exceptions.MonocraticasSemDataDeJulgamentoWarning",
 ]
 # Prazo por teste (pytest-timeout), local e no CI. Os `integration` ficam com PRAZO_INTEGRACAO (tests/conftest.py); os
 # notebooks rodam com --timeout=0 (o prazo é o --nbmake-timeout, por célula). Teste que precisa de mais tempo de propósito
