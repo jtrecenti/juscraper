@@ -5,7 +5,8 @@ O item gravado na pasta sem falha não é pedido de novo, salvo o que o ``refaze
 :func:`~juscraper.utils.lote.arquivo_sumiu`. Sem ele, a retomada devolve o caminho de um arquivo que não existe mais,
 sem ``motivo_falha``.
 
-Todo método público com ``retomada`` cujo schema tem ``diretorio`` (a pasta dos arquivos) está numa de quatro listas:
+Todo método público com ``retomada`` cujo schema tem ``diretorio`` (a pasta dos arquivos) está numa de quatro listas
+ou só entrega a entrada ao lote comum, o que ``so_entrega_ao_lote`` confere pelo fonte. As listas:
 ``DOWNLOADS_EM_LOTE`` (``tests/_retomada_pasta_completa.py``; o arquivo apagado de cada um é conferido em
 ``tests/test_retomada_pasta_completa.py``), ``CENARIOS`` (conferido aqui: um portal simulado grava a pasta e os
 arquivos, um arquivo é apagado e a mesma chamada tem de baixá-lo de novo), ``REPRESENTADOS`` (roda o mesmo código de um
@@ -38,7 +39,7 @@ from juscraper.courts.trf3.client import APLICACAO_2G as TRF3_2G
 from tests import _pje_api
 from tests._esaj import _cpopg_familia_contract as esaj
 from tests._helpers import PDF_FALSO
-from tests._retomada_pasta_completa import DOWNLOADS_EM_LOTE, Chamada, caminhos_gravados
+from tests._retomada_pasta_completa import DOWNLOADS_EM_LOTE, Chamada, caminhos_gravados, entregues_ao_lote
 from tests.schemas._registro import INPUT_SCHEMAS, parametros_explicitos, raspadores, resolve
 from tests.tjpe import _cpopg_contract as tjpe
 from tests.tjrr import _helpers as tjrr
@@ -184,7 +185,6 @@ REPRESENTADOS: dict[tuple[str, str], tuple[str, str]] = {
         (sigla, metodo): ("tjac", metodo)
         for sigla in ("tjal", "tjam", "tjce") for metodo in ("cpopg", "cpopg_download")
     },
-    ("tjms", "baixar_acordaos"): ("tjce", "baixar_acordaos"),
     ("trf3", "cpopg"): ("trf1", "cpopg"),
     ("trf1", "cposg"): ("trf3", "cposg"),
 }
@@ -221,11 +221,13 @@ def test_todo_metodo_com_retomada_que_grava_arquivo_tem_contrato_ou_motivo():
     listados = [*DOWNLOADS_EM_LOTE, *CENARIOS, *REPRESENTADOS, *PENDENTES]
     repetidos = sorted({chave for chave in listados if listados.count(chave) > 1})
     assert not repetidos, f"Método em mais de uma lista de {Path(__file__).name}: {repetidos}"
-    faltam = sorted(set(METODOS) - set(listados))
+    sem_lista = set(METODOS) - set(listados)
+    faltam = sorted(sem_lista - entregues_ao_lote(sem_lista))
     assert not faltam, (
         "Método com retomada= que grava arquivo sem o contrato do arquivo apagado (a retomada o baixa de novo): "
         "ligue o refazer do laço de itens (arquivo_sumiu) e monte o cenário em CENARIOS (ou em "
-        "DOWNLOADS_EM_LOTE, se usa baixar_em_lote), aponte em REPRESENTADOS o método que roda o mesmo código ou "
+        "DOWNLOADS_EM_LOTE, se usa baixar_em_lote e faz mais do que entregar a entrada a ela), aponte em "
+        "REPRESENTADOS o método que roda o mesmo código ou "
         f"registre o motivo em PENDENTES. {faltam}"
     )
     fora = sorted(set(listados) - set(METODOS))
@@ -249,7 +251,7 @@ def _trocas(classe: type, familia: type) -> set[str]:
 def test_representado_roda_o_mesmo_codigo_do_representante():
     """O método sem cenário próprio e o que o representa vêm da mesma classe, e nenhum dos dois troca nada dela."""
     for (sigla, metodo), (sigla_do_rep, metodo_do_rep) in REPRESENTADOS.items():
-        assert (sigla_do_rep, metodo_do_rep) in {**CENARIOS, **DOWNLOADS_EM_LOTE}
+        assert (sigla_do_rep, metodo_do_rep) in CENARIOS
         assert metodo == metodo_do_rep
         classe, representante = raspadores()[sigla], raspadores()[sigla_do_rep]
         familia = _familia(classe, metodo)

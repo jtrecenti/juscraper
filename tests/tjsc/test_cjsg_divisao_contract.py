@@ -103,28 +103,23 @@ def test_so_a_janela_com_falta_e_pedida_de_novo():
 def test_sem_filtro_de_data_os_sem_julgamento_saem_do_fim_da_busca(tmp_path, com_pasta, mocker):
     """Os 13 fora das janelas (12 sem data e o de 01/01/1900) estão nas duas últimas páginas da busca sem datas.
 
-    Com a pasta, o limite da janela sai menor: a regra é a mesma, e ler centenas de decisões só custa tempo.
+    O limite da janela sai menor, porque ler centenas de decisões só custa tempo; o real, os outros testes conferem.
     """
-    datados = 60 if com_pasta else 600
-    if com_pasta:
-        mocker.patch("juscraper.courts.tjsc.download.LIMITE_DA_JANELA", 50)
-    portal = _ligar(_Portal([*_um_por_dia(datados), date(1900, 1, 1), *[None] * 12]))
+    mocker.patch("juscraper.courts.tjsc.download.LIMITE_DA_JANELA", 50)
+    portal = _ligar(_Portal([*_um_por_dia(60), date(1900, 1, 1), *[None] * 12]))
     tjsc = jus.scraper("tjsc")
 
     if com_pasta:
         df = tjsc.cjsg("dano moral", retomada=tmp_path)
         assert df["id_jurisprudencia"].is_unique
-        assert len(df) == datados + 13
+        assert len(df) == 73
         antes = len(portal.pedidos)
-        assert len(tjsc.cjsg("dano moral", retomada=tmp_path)) == datados + 13
+        assert len(tjsc.cjsg("dano moral", retomada=tmp_path)) == 73
         assert len(portal.pedidos) == antes
     else:
-        assert sorted(_ids(tjsc.cjsg_download("dano moral"))) == list(range(datados + 13))
+        assert sorted(_ids(tjsc.cjsg_download("dano moral"))) == list(range(73))
 
-    ultima = datados // POR_PAGINA + 2
-    assert [pedido for pedido in portal.pedidos if pedido[:2] == ("", "")] == [
-        ("", "", 1), ("", "", ultima - 1), ("", "", ultima),
-    ]
+    assert [pedido for pedido in portal.pedidos if pedido[:2] == ("", "")] == [("", "", 1), ("", "", 7), ("", "", 8)]
 
 
 @responses.activate
