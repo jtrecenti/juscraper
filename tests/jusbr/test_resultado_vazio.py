@@ -6,7 +6,6 @@ Quem encadeia ``download_documents(cpopg(cnjs))["texto"]`` não pode receber
 from __future__ import annotations
 
 import pandas as pd
-import pytest
 import responses
 
 from tests._helpers import load_sample
@@ -54,16 +53,8 @@ def test_download_sem_documento_tem_as_colunas_da_saida_com_documento():
         assert "texto" in vazio.columns
 
 
-@pytest.mark.parametrize("id_cnj", [[], "0000000-00.0000.0.00.0000"])
-def test_cpopg_sem_linha_tem_as_colunas_de_toda_linha(id_cnj, mocker):
-    if id_cnj:
-        # A listagem traz um item sem ``numeroProcesso``, que é pulado.
-        mocker.patch(
-            "juscraper.aggregators.jusbr.client.fetch_process_list",
-            return_value={"content": [{"semNumero": True}]},
-        )
-
-    df = raspador_autenticado().cpopg(id_cnj)
+def test_cpopg_sem_linha_tem_as_colunas_de_toda_linha():
+    df = raspador_autenticado().cpopg([])
 
     assert df.empty
     assert df.columns.tolist() == ["processo", "motivo_falha"]

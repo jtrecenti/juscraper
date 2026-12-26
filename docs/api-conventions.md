@@ -935,7 +935,9 @@ formato antigos, e só as novas saem como acima. Colete numa pasta nova ou junte
 as colunas como acima. No `download_documents` do JusBR e do PDPJ, a pasta
 começada com a tabela de um `cpopg` ou de um `documentos` anterior é recusada
 (`PastaRecusadaError`) com a tabela coletada de novo, porque o número mudou:
-retome com a tabela salva antes ou comece numa pasta nova.
+no PDPJ, retome com a
+tabela salva antes ou comece numa pasta nova; no JusBR, a pasta da 0.7.0 é
+sempre recusada, e a coleta começa numa pasta nova.
 
 ### Classe, assunto e órgão julgador em `classe`, `assunto` e `orgao_julgador` (depois da 0.7.0)
 
@@ -2786,6 +2788,11 @@ No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
 `nao_encontrado` é o processo que a consulta pública não devolve: o que não
 existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
 grau. O portal não diz qual dos casos é.
+
+No `cpopg` do JusBR, é o que a listagem responde com 404. No PDPJ, é o que a
+API diz não existir, menos no `existe`, em que a ausência é a resposta: a
+linha sai com `existe` `False` e sem motivo. O `download_documents` dos dois
+avisa quantas linhas da tabela do `cpopg` pulou por não terem o que baixar.
 
 No `cpopg` do eSAJ e no `cposg` do TJSP, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que

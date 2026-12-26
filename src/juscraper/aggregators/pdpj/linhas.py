@@ -13,14 +13,28 @@ from typing import Any
 from juscraper.common.sob_demanda import pd
 
 from ...common.celula import celula_vazia, texto_da_celula
-from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos, linha_com_colunas
+from ...core.failures import (
+    COLUNA_MOTIVO_FALHA,
+    MOTIVO_NAO_ENCONTRADO,
+    falhas_de_documentos,
+    linha_com_colunas,
+    nao_encontrado_pelo_status,
+)
 from ...core.tabelas import colunas_na_ordem, tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
 
+_STATUS_NAO_ENCONTRADO = "Nao encontrado"
 
-def linha_cpopg_vazia(cnj: str, status_consulta: str) -> dict[str, Any]:
+
+def linha_cpopg_vazia(cnj: str, status_consulta: str, motivo: str | None = None) -> dict[str, Any]:
     """Linha de ``cpopg`` sem tramitacao: processo ausente ou consulta que falhou."""
-    return linha_com_colunas({"processo": cnj, "status_consulta": status_consulta}, COLUNAS_PROCESSO)
+    linha = {"processo": cnj, "status_consulta": status_consulta, COLUNA_MOTIVO_FALHA: motivo}
+    return linha_com_colunas(linha, COLUNAS_PROCESSO)
+
+
+def linha_nao_encontrada(cnj: str) -> dict[str, Any]:
+    """Linha de ``cpopg`` do processo que a API respondeu com lista vazia."""
+    return linha_cpopg_vazia(cnj, _STATUS_NAO_ENCONTRADO, MOTIVO_NAO_ENCONTRADO)
 
 
 def linha_processo(cnj: str) -> dict[str, Any]:
@@ -85,6 +99,11 @@ def na_ordem_das_colunas(df: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataF
     return colunas_na_ordem(df, colunas, [COLUNA_MOTIVO_FALHA])
 
 
+def tabela_da_pasta(lida: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
+    """A tabela da pasta da retomada; o processo ausente que a 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
+    return nao_encontrado_pelo_status(na_ordem_das_colunas(lida, colunas), _STATUS_NAO_ENCONTRADO)
+
+
 def _processo_do_documento(linha: Mapping[str, Any]) -> object:
     """O processo do documento no aviso: o ``numero_processo``, senão o ``processo``, como em ``_download_document``."""
     return texto_da_celula(linha.get("numero_processo")) or linha.get("processo")
@@ -133,14 +152,19 @@ def documentos_da_base(base_df: pd.DataFrame) -> pd.DataFrame:
     rows: list[dict[str, Any]] = []
     for _, linha in base_df.iterrows():
         cnj = linha.get("processo")
-        detalhes = linha.get("detalhes") or {}
-        if not isinstance(detalhes, dict):
+        if coluna_que_falta(linha):
             continue
+        detalhes = linha["detalhes"]
         for document in _iter_documents(detalhes):
             row = _document_to_row(document, cnj, detalhes.get("numeroProcesso"))
             if row is not None:
                 rows.append(row)
     return tabela(rows, COLUNAS_DOCUMENTO)
+
+
+def coluna_que_falta(linha: Mapping[str, Any] | pd.Series) -> str | None:
+    """A coluna sem a qual :func:`documentos_da_base` pula a linha do ``cpopg``; ``None`` na linha que serve."""
+    return None if isinstance(linha.get("detalhes"), dict) else "detalhes"
 
 
 def linha_documentos(cnj: str) -> dict[str, Any]:
