@@ -3,9 +3,12 @@
 O portal entrega 100 decisões por resposta e não tem ordem estável além da
 primeira página (:mod:`.busca`), então a coleta integral parte a busca até
 cada pedaço caber numa resposta, e essa resposta é o pedaço inteiro. A busca
-de vários dias se parte por data, em até oito janelas proporcionais ao total
-(:func:`~juscraper.common.datas.partir_em`), até o dia. O dia acima de
-100 se parte pelas facetas da própria resposta, na ordem de
+de vários dias se parte por data. A resposta que não cabe já traz inteiros os
+dias mais novos, porque a ordem é da decisão mais recente para a mais antiga:
+eles ficam, e só o resto é pedido (:func:`dias_inteiros`). A resposta tomada
+por um dia só não traz nenhum inteiro, e a janela se corta em até oito partes
+proporcionais ao total (:func:`~juscraper.common.datas.partir_em`), até o dia.
+O dia acima de 100 se parte pelas facetas da própria resposta, na ordem de
 :data:`~.parse.CAMPOS_DA_DIVISAO` (órgão julgador, classe, assunto, relator):
 os valores de até 100 se juntam em lotes de até 100 (o filtro com vários
 valores devolve a soma deles), e o valor acima de 100 vira um pedaço só dele,
@@ -29,14 +32,15 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from ....common.avisos import avisar, listar_com_resto
-from ....common.datas import partir_em
+from ....common.datas import ler_data_br, partir_em
 from ....core.download import gravar_arquivo
 from ....core.exceptions import PastaRecusadaError
 from ....core.failures import descrever_erro
@@ -169,6 +173,47 @@ class Pedaco:
         return ", ".join(filter(None, [f"o pedaço {datas}", rotulo_dos_filtros(self.filtros)]))
 
 
+class DiasInteiros(NamedTuple):
+    """Os dias que a resposta acima de 100 decisões já trouxe inteiros, e o dia em que o resto acaba."""
+
+    pedaco: Pedaco
+    pagina: PaginaDoEproc
+    fim_do_resto: date
+
+
+def dias_inteiros(pedaco: Pedaco, pagina: PaginaDoEproc) -> DiasInteiros | None:
+    """Os dias do pedaço que ``pagina``, a resposta com as 100 decisões mais recentes dele, trouxe inteiros.
+
+    O dia mais antigo da resposta pode continuar além da centésima decisão, e
+    os mais novos que ele não. ``None`` quando não sobra dia inteiro ou quando
+    a resposta não vem como se espera (100 decisões distintas, com data dentro
+    do pedaço, da mais nova para a mais antiga): aí nada dela é aproveitado.
+    """
+    dias = [ler_data_br(linha.get("data_julgamento")) for linha in pagina.linhas]
+    lidos = [dia for dia in dias if dia is not None]
+    if len(lidos) != len(dias) or len(set(pagina.ids)) != RESULTADOS_POR_PAGINA or lidos != sorted(lidos, reverse=True):
+        return None
+    novo, antigo = lidos[0], lidos[-1]
+    if novo > pedaco.fim or not pedaco.inicio <= antigo < novo:
+        return None
+    linhas = [linha for linha, dia in zip(pagina.linhas, lidos, strict=True) if dia > antigo]
+    return DiasInteiros(Pedaco(antigo + timedelta(days=1), pedaco.fim), PaginaDoEproc(len(linhas), linhas), antigo)
+
+
+_RESTO_POR_PARTE = 1000
+"""Quantas decisões do resto vão numa parte só: cada resposta dela aproveita os dias inteiros e pede o que sobra.
+
+O resto maior se corta em até oito partes: a sequência de pedaços, um dentro do outro, não cresce com a busca."""
+
+
+def partir_resto(inicio: date, fim: date, total: int) -> list[Pedaco]:
+    """O que sobra depois dos dias inteiros, em uma parte ou, acima de :data:`_RESTO_POR_PARTE`, em até oito."""
+    partes = min(8, math.ceil(total / _RESTO_POR_PARTE))
+    if partes < 2 or inicio == fim:
+        return [Pedaco(inicio, fim)]
+    return [Pedaco(*datas) for datas in partir_em(inicio, fim, partes)]
+
+
 def _total_gravado(pedaco: Pedaco, parte: Retomada) -> int:
     """O total do pedaço gravado na pasta, que o grava antes de parti-lo ou concluí-lo."""
     total = parte.total()
@@ -190,7 +235,9 @@ class ColetaNoEproc:
         inicio: Primeiro dia do julgamento da busca.
         fim: Último dia do julgamento da busca.
         pasta_bruta: Sem ``retomada``, a pasta em que cada resposta de folha é
-            gravada como veio (o ``*_download``); ``None`` guarda as linhas.
+            gravada como veio (o ``*_download``); ``None`` guarda as linhas. A
+            resposta de que só os dias inteiros se aproveitam traz também parte
+            do dia seguinte, que a leitura da pasta não repete.
     """
 
     pedir: Pedir
@@ -236,7 +283,7 @@ class ColetaNoEproc:
         if parte is not None and (filhas := parte.filhas()) is not None:
             return self._coletar_filhos(
                 pedaco, parte, _total_gravado(pedaco, parte), [Pedaco.ler(filha) for filha in filhas],
-                dividido_agora=False,
+                ja_veio=None,
             )
         bruto = self.pedir(corpo_da_busca(self.busca, pedaco.periodo, dict(pedaco.filtros)))
         pagina = ler_pagina(bruto, url=URL)
@@ -250,15 +297,36 @@ class ColetaNoEproc:
                 )
         if pagina.total <= RESULTADOS_POR_PAGINA:
             return self._folha(pedaco, parte, pagina, bruto)
-        filhos = self._dividir(pedaco, pagina)
+        filhos, ja_veio = self._partir(pedaco, parte, pagina, bruto)
         if not filhos:
             self._cortados.append(f"{pedaco.rotulo} ({pagina.total} decisões)")
             return self._folha(pedaco, parte, pagina, bruto)
         total = pagina.total
         del bruto, pagina  # a resposta (até 3 MB) não fica viva durante a coleta dos filhos
+        return self._coletar_filhos(pedaco, parte, total, filhos, ja_veio=ja_veio)
+
+    def _partir(
+        self, pedaco: Pedaco, parte: Retomada | None, pagina: PaginaDoEproc, bruto: bytes
+    ) -> tuple[list[Pedaco], int]:
+        """Os pedaços que faltam pedir do que passa de 100, e quantas decisões a resposta dele já trouxe.
+
+        Os dias inteiros da resposta são guardados aqui, como a folha que
+        seriam, antes do pedido do resto: a falha dele não os perde. Sem
+        pedaço nenhum, a busca não se divide mais.
+        """
+        inteiros = dias_inteiros(pedaco, pagina)
+        if inteiros is None:
+            filhos = self._dividir(pedaco, pagina)
+            if parte is not None and filhos:
+                parte.registrar_filhas([filho.descrever() for filho in filhos])
+            return filhos, 0
+        filhos = partir_resto(pedaco.inicio, inteiros.fim_do_resto, pagina.total - inteiros.pagina.total)
+        parte_deles = None
         if parte is not None:
-            parte.registrar_filhas([filho.descrever() for filho in filhos])
-        return self._coletar_filhos(pedaco, parte, total, filhos, dividido_agora=True)
+            parte.registrar_filhas([filho.descrever() for filho in (inteiros.pedaco, *filhos)])
+            parte_deles = parte.parte(inteiros.pedaco.chave)
+            parte_deles.atualizar_total(inteiros.pagina.total)
+        return filhos, self._folha(inteiros.pedaco, parte_deles, inteiros.pagina, bruto)
 
     def _conferir_esperado(self, pedaco: Pedaco, total: int, *, contado_agora: bool) -> None:
         if pedaco == Pedaco(self.inicio, self.fim):
@@ -273,10 +341,14 @@ class ColetaNoEproc:
             self._divergentes.append(f"{pedaco.rotulo}: {pedaco.esperado} na sessão anterior, {total} agora")
 
     def _coletar_filhos(
-        self, pedaco: Pedaco, parte: Retomada | None, total: int, filhos: list[Pedaco], *, dividido_agora: bool
+        self, pedaco: Pedaco, parte: Retomada | None, total: int, filhos: list[Pedaco], *, ja_veio: int | None
     ) -> int:
-        soma = sum(
-            self._coletar(filho, None if parte is None else parte.parte(filho.chave), contado_agora=dividido_agora)
+        """Coleta os ``filhos`` e confere contra o total a soma deles com o que ``ja_veio`` na resposta do pedaço.
+
+        ``ja_veio`` é ``None`` quando o pedaço foi dividido numa sessão anterior: aí ``filhos`` tem todos.
+        """
+        soma = (ja_veio or 0) + sum(
+            self._coletar(filho, None if parte is None else parte.parte(filho.chave), contado_agora=ja_veio is not None)
             for filho in filhos
         )
         if soma != total:
