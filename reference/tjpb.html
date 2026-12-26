@@ -468,7 +468,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjpb.client.TJPBScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjpb.client.</span></span><span class="sig-name descname"><span class="pre">TJPBScraper</span></span><a class="headerlink" href="#juscraper.courts.tjpb.client.TJPBScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgDownloadScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjpb.schemas.InputCJSGTJPB" title="juscraper.courts.tjpb.schemas.InputCJSGTJPB"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPB</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorComPastaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgDownloadScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjpb.schemas.InputCJSGTJPB" title="juscraper.courts.tjpb.schemas.InputCJSGTJPB"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPB</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça da Paraíba (TJPB).</p>
 <p>Usa a busca de jurisprudência do PJe em <code class="docutils literal notranslate"><span class="pre">pje-jurisprudencia.tjpb.jus.br</span></code>,
 na mesma plataforma desenvolvida pelo TJRN (Laravel e Elasticsearch).</p>
@@ -516,28 +516,6 @@ na mesma plataforma desenvolvida pelo TJRN (Laravel e Elasticsearch).</p>
 <dt class="sig sig-object py" id="juscraper.courts.tjpb.client.TJPBScraper.INPUT_CJSG">
 <span class="sig-name descname"><span class="pre">INPUT_CJSG</span></span><a class="headerlink" href="#juscraper.courts.tjpb.client.TJPBScraper.INPUT_CJSG" title="Link para esta definição">¶</a></dt>
 <dd><p>apelido de <a class="reference internal" href="#juscraper.courts.tjpb.schemas.InputCJSGTJPB" title="juscraper.courts.tjpb.schemas.InputCJSGTJPB"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPB</span></code></a></p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjpb.client.TJPBScraper.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpb.client.TJPBScraper.__init__" title="Link para esta definição">¶</a></dt>
-<dd><p>Cria o raspador.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, antes de cada página depois da
-primeira e entre dois inteiros teores.</p></li>
-<li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta de <a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos" title="juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>. <code class="docutils literal notranslate"><span class="pre">None</span></code> usa um
-diretório temporário.</p></li>
-<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes por campo dos perfis HTTP
-(<code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>), como
-<code class="docutils literal notranslate"><span class="pre">{&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">60,</span> <span class="pre">&quot;max_retries&quot;:</span> <span class="pre">5}}</span></code>.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -737,6 +715,28 @@ com ele, sem pedido.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpb</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"tjpb"</span><span class="p">,</span> <span class="n">retomada</span><span class="o">=</span><span class="s2">"tjpb_acordaos"</span><span class="p">)</span>
 </pre></div>
 </div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjpb.client.TJPBScraper.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpb.client.TJPBScraper.__init__" title="Link para esta definição">¶</a></dt>
+<dd><p>Cria o raspador.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, antes de cada página depois da
+primeira e entre dois inteiros teores. Default 1.</p></li>
+<li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta de <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>. <code class="docutils literal notranslate"><span class="pre">None</span></code> usa um
+diretório temporário.</p></li>
+<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes por campo dos perfis HTTP do raspador, os de
+<code class="docutils literal notranslate"><span class="pre">perfis_http</span></code> (ver <code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>),
+por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">60,</span> <span class="pre">&quot;max_retries&quot;:</span> <span class="pre">5}}</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -974,11 +974,11 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.cpopg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.cposg"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.cposg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.INPUT_CJSG</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.baixar_acordao()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.baixar_acordaos()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.download_path"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.download_path</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.intervalo_entre_pedidos</span></code></a></li>

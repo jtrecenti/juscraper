@@ -4,12 +4,13 @@ Referência completa do raspador do TJPI. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpi.client.TJPIScraper
 
-Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)]
+Base: `ConstrutorComPastaMixin`, `CjsgScraper`[[`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)]
 
 Raspador do Tribunal de Justiça do Piauí (TJPI).
 
 Usa a busca do JusPI em `jurisprudencia.tjpi.jus.br`. Os resultados vêm
 em HTML montado no servidor, lido com `lxml.html`.
+Os perfis de `politica` são `"cjsg"` e `"acordao"`.
 
 #### cpopg(id_cnj)
 
@@ -38,19 +39,6 @@ Consulta processual de segundo grau não implementada.
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)
-
-#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
-
-Configura o raspador.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira e entre dois inteiros teores. Default 1.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos). `None` usa um
-    diretório temporário.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes dos perfis HTTP `cjsg` e `acordao`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -172,6 +160,21 @@ o lote.
 >>> df = tjpi.cjsg("dano moral", paginas=1, tipo="Acórdão")
 >>> df = tjpi.baixar_acordaos(df, diretorio="tjpi", retomada="tjpi_acordaos")
 ```
+
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira e entre dois inteiros teores. Default 1.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de `baixar_acordaos`. `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 

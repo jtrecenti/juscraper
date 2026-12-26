@@ -468,8 +468,10 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjto.client.TJTOScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjto.client.</span></span><span class="sig-name descname"><span class="pre">TJTOScraper</span></span><a class="headerlink" href="#juscraper.courts.tjto.client.TJTOScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjto.schemas.InputCJSGTJTO" title="juscraper.courts.tjto.schemas.InputCJSGTJTO"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJTO</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorComPastaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjto.schemas.InputCJSGTJTO" title="juscraper.courts.tjto.schemas.InputCJSGTJTO"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJTO</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça do Tocantins.</p>
+<p>Entre dois inteiros teores, a pausa é a maior entre <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> e 120 s (<a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao" title="juscraper.courts.tjto.client.TJTOScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>).
+Os perfis de <code class="docutils literal notranslate"><span class="pre">politica</span></code> são <code class="docutils literal notranslate"><span class="pre">&quot;ementa&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjto.client.TJTOScraper.cpopg">
 <span class="sig-name descname"><span class="pre">cpopg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_cnj</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjto.client.TJTOScraper.cpopg" title="Link para esta definição">¶</a></dt>
@@ -520,27 +522,6 @@
 <dt class="sig sig-object py" id="juscraper.courts.tjto.client.TJTOScraper.INPUT_CJPG">
 <span class="sig-name descname"><span class="pre">INPUT_CJPG</span></span><a class="headerlink" href="#juscraper.courts.tjto.client.TJTOScraper.INPUT_CJPG" title="Link para esta definição">¶</a></dt>
 <dd><p>apelido de <a class="reference internal" href="#juscraper.courts.tjto.schemas.InputCJPGTJTO" title="juscraper.courts.tjto.schemas.InputCJPGTJTO"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJPGTJTO</span></code></a></p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjto.client.TJTOScraper.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjto.client.TJTOScraper.__init__" title="Link para esta definição">¶</a></dt>
-<dd><p>Configura o raspador.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, antes de cada página depois da
-primeira. Default 1. Entre dois inteiros teores, vale o maior
-entre ele e 120 s (<a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao" title="juscraper.courts.tjto.client.TJTOScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>).</p></li>
-<li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta de <a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos" title="juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>. <code class="docutils literal notranslate"><span class="pre">None</span></code> usa um
-diretório temporário.</p></li>
-<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes dos perfis HTTP <code class="docutils literal notranslate"><span class="pre">ementa</span></code>, <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">acordao</span></code>.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -847,6 +828,28 @@ com ele, sem pedido.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjto.client.TJTOScraper.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjto.client.TJTOScraper.__init__" title="Link para esta definição">¶</a></dt>
+<dd><p>Cria o raspador.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, antes de cada página depois da
+primeira e entre dois inteiros teores. Default 1.</p></li>
+<li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta de <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>. <code class="docutils literal notranslate"><span class="pre">None</span></code> usa um
+diretório temporário.</p></li>
+<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes por campo dos perfis HTTP do raspador, os de
+<code class="docutils literal notranslate"><span class="pre">perfis_http</span></code> (ver <code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>),
+por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">60,</span> <span class="pre">&quot;max_retries&quot;:</span> <span class="pre">5}}</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjto.client.TJTOScraper.cjsg_download">
 <span class="sig-name descname"><span class="pre">cjsg_download</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_download" title="Link para esta definição">¶</a></dt>
 <dd><p>Baixa os resultados brutos da pesquisa de jurisprudência.</p>
@@ -1020,7 +1023,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.tjto.schemas.InputCjsgEmentaTJTO">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjto.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCjsgEmentaTJTO</span></span><a class="headerlink" href="#juscraper.courts.tjto.schemas.InputCjsgEmentaTJTO" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <a class="reference external" href="https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel" title="(em Pydantic v0.0.0)"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseModel</span></code></a></p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">EntradaEstrita</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJTOScraper.cjsg_ementa()</span></code>: o <code class="docutils literal notranslate"><span class="pre">uuid</span></code> de um resultado do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> ou do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjto.schemas.InputCjsgEmentaTJTO.uuid">
@@ -1096,7 +1099,6 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cposg"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.cposg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.INPUT_CJPG"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.INPUT_CJPG</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjpg_download"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.cjpg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjpg_parse"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.cjpg_parse()</span></code></a></li>
@@ -1104,6 +1106,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.cjsg_ementa()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.baixar_acordao()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.baixar_acordaos()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.download_path"><code class="docutils literal notranslate"><span class="pre">TJTOScraper.download_path</span></code></a></li>

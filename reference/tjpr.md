@@ -4,9 +4,15 @@ Referência completa do raspador do TJPR. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpr.client.TJPRScraper
 
-Base: `PastaDeDownloadMixin`, `CjsgDownloadScraper`[[`InputCJSGTJPR`](#juscraper.courts.tjpr.schemas.InputCJSGTJPR)]
+Base: `ConstrutorComPastaMixin`, `CjsgDownloadScraper`[[`InputCJSGTJPR`](#juscraper.courts.tjpr.schemas.InputCJSGTJPR)]
 
 Raspador do Tribunal de Justiça do Paraná.
+
+`sleep_time` é a pausa entre um pedido e outro ao portal, dois por página
+de resultados; o padrão, 1 s, trouxe 300 páginas seguidas sem bloqueio em
+24/12/2026. Os perfis de `politica` são `"cjsg"` (home e busca),
+`"inteiro_teor"` (ementas completas, texto e arquivo da decisão) e
+`"ementa"` (a ementa pedida sozinha).
 
 #### cpopg(id_cnj)
 
@@ -35,22 +41,6 @@ Consulta processual de segundo grau não implementada.
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJPR`](#juscraper.courts.tjpr.schemas.InputCJSGTJPR)
-
-#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
-
-Cria o raspador do TJPR.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, entre um pedido e outro ao
-    portal. São 2 por página de resultados. O padrão, 1 s, trouxe
-    300 páginas seguidas sem bloqueio em 24/12/2026.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos). `None` usa um
-    diretório temporário.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajuste dos perfis HTTP `"cjsg"` (home e busca),
-    `"inteiro_teor"` (ementas completas, texto e arquivo da
-    decisão) e `"ementa"` (a ementa pedida sozinha), como `{"cjsg": {"timeout": 120}}`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -263,6 +253,21 @@ de até 50 decisões.
 >>> df = tjpr.cjsg("dano moral", paginas=1)
 >>> df = tjpr.baixar_acordaos(df.head(5), diretorio="tjpr")
 ```
+
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira e entre dois inteiros teores. Default 1.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de `baixar_acordaos`. `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
 
 #### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 

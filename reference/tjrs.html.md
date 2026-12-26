@@ -4,7 +4,7 @@ Referência completa do raspador do TJRS. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjrs.client.TJRSScraper
 
-Base: `CjsgScraper`[[`InputCJSGTJRS`](#juscraper.courts.tjrs.schemas.InputCJSGTJRS)]
+Base: `ConstrutorMixin`, `CjsgScraper`[[`InputCJSGTJRS`](#juscraper.courts.tjrs.schemas.InputCJSGTJRS)]
 
 Raspador do Tribunal de Justiça do Rio Grande do Sul.
 
@@ -43,19 +43,6 @@ de conexão, e prazo de conexão curto para o portal fora do ar falhar logo.
 
 * **Type:**
   Perfil HTTP da busca de jurisprudência
-
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
-
-Cria o raspador.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo do perfil HTTP `"cjsg"` (ver
-    `RequestPolicy`), por exemplo
-    `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -125,6 +112,19 @@ Pesquisa jurisprudência do TJRS.
 ...     data_julgamento_fim="31/03/2016",
 ... )
 ```
+
+#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira. Default 1.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 

@@ -979,21 +979,6 @@ uma pasta temporária é criada no primeiro uso.</p>
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tse.schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarInteirosTeoresTSE</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">DiretorioMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TSEScraper.baixar_inteiros_teores()</span></code>.</p>
-<dl class="py attribute pydantic_field">
-<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">codigos_decisao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated[list[Any],</span> <span class="pre">IdsDoLote(lambda:</span> <span class="pre">int</span> <span class="pre">|</span> <span class="pre">np.integer</span> <span class="pre">|</span> <span class="pre">float</span> <span class="pre">|</span> <span class="pre">str,</span> <span class="pre">recusa=Recusa('codigos_decisao</span> <span class="pre">deve</span> <span class="pre">ser</span> <span class="pre">o</span> <span class="pre">DataFrame</span> <span class="pre">do</span> <span class="pre">cjsg</span> <span class="pre">ou</span> <span class="pre">uma</span> <span class="pre">coleção</span> <span class="pre">de</span> <span class="pre">códigos',</span> <span class="pre">coluna='codigo_decisao',</span> <span class="pre">dica=_dica_do_codigo_solto),</span> <span class="pre">id_solto=False,</span> <span class="pre">tabela=_codigos_da_tabela)]</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao" title="Link para esta definição">¶</a></dt>
-<dd><dl class="field-list simple">
-<dt class="field-odd">Constraints<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>tipo_do_item</strong> = &lt;function &lt;lambda&gt; at 0x7f7e42418040&gt;</p></li>
-<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7f7e423d3920&gt;)</p></li>
-<li><p><strong>id_solto</strong> = False</p></li>
-<li><p><strong>tabela</strong> = &lt;function _codigos_da_tabela at 0x7f7e423d3f60&gt;</p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.model_post_init">
 <span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.model_post_init" title="Link para esta definição">¶</a></dt>
@@ -1008,6 +993,21 @@ uma pasta temporária é criada no primeiro uso.</p>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
 <dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">codigos_decisao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated[list[Any],</span> <span class="pre">IdsDoLote(lambda:</span> <span class="pre">int</span> <span class="pre">|</span> <span class="pre">np.integer</span> <span class="pre">|</span> <span class="pre">float</span> <span class="pre">|</span> <span class="pre">str,</span> <span class="pre">recusa=Recusa('codigos_decisao</span> <span class="pre">deve</span> <span class="pre">ser</span> <span class="pre">o</span> <span class="pre">DataFrame</span> <span class="pre">do</span> <span class="pre">cjsg</span> <span class="pre">ou</span> <span class="pre">uma</span> <span class="pre">coleção</span> <span class="pre">de</span> <span class="pre">códigos',</span> <span class="pre">coluna='codigo_decisao',</span> <span class="pre">dica=_dica_do_codigo_solto),</span> <span class="pre">id_solto=False,</span> <span class="pre">tabela=_codigos_da_tabela)]</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao" title="Link para esta definição">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>tipo_do_item</strong> = &lt;function &lt;lambda&gt; at 0x7f01a1110040&gt;</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser o DataFrame do cjsg ou uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7f01a10cf9c0&gt;)</p></li>
+<li><p><strong>id_solto</strong> = False</p></li>
+<li><p><strong>tabela</strong> = &lt;function _codigos_da_tabela at 0x7f01a10cfba0&gt;</p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
@@ -1037,7 +1037,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f7e430c0ae0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f01a1fbc900&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1059,7 +1059,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 250</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f7e430c0b80&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f01a1fbc9a0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1168,8 +1168,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresTSE</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresTSE.codigos_decisao</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresTSE.model_post_init()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputBaixarInteirosTeoresTSE.codigos_decisao"><code class="docutils literal notranslate"><span class="pre">InputBaixarInteirosTeoresTSE.codigos_decisao</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE</span></code></a><ul>

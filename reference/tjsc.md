@@ -4,11 +4,12 @@ Referência completa do raspador do TJSC. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjsc.client.TJSCScraper
 
-Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTJSC`](#juscraper.courts.tjsc.schemas.InputCJSGTJSC)]
+Base: `ConstrutorComPastaMixin`, `CjsgScraper`[[`InputCJSGTJSC`](#juscraper.courts.tjsc.schemas.InputCJSGTJSC)]
 
 Raspador do Tribunal de Justiça de Santa Catarina (TJSC).
 
 Usa a busca de jurisprudência do eproc em `eprocwebcon.tjsc.jus.br`.
+Os perfis de `politica` são `"cjsg"` e `"acordao"`.
 
 #### cpopg(id_cnj)
 
@@ -42,19 +43,6 @@ apelido de [`InputCJSGTJSC`](#juscraper.courts.tjsc.schemas.InputCJSGTJSC)
 
 O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o `HTTPScraper` não
 repete sozinho nessa queda (#440); o perfil liga a nova tentativa.
-
-#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
-
-Configura o raspador.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira e entre dois inteiros teores. Default 1.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos). `None` usa um
-    diretório temporário.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes dos perfis HTTP `cjsg` e `acordao`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -184,6 +172,21 @@ o lote.
 >>> df = tjsc.baixar_acordaos(df, diretorio="tjsc", retomada="tjsc_acordaos")
 ```
 
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira e entre dois inteiros teores. Default 1.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de `baixar_acordaos`. `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
+
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
 Baixa os resultados brutos da pesquisa de jurisprudência.
@@ -275,7 +278,7 @@ Filtros de `TJSCScraper.cjsg()`.
 Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f8f295847c0>
+  - **func** = <function \_sem_item_vazio at 0x7f0a3a3a05e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

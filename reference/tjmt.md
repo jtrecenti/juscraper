@@ -4,9 +4,11 @@ Referência completa do raspador do TJMT. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjmt.client.TJMTScraper
 
-Base: `CjsgDownloadScraper`[[`InputCJSGTJMT`](#juscraper.courts.tjmt.schemas.InputCJSGTJMT)]
+Base: `ConstrutorMixin`, `CjsgDownloadScraper`[[`InputCJSGTJMT`](#juscraper.courts.tjmt.schemas.InputCJSGTJMT)]
 
 Raspador do Tribunal de Justiça do Estado de Mato Grosso (TJMT).
+
+O perfil de `politica` é `"busca"`, como `{"busca": {"timeout": 90, "max_retries": 5}}`.
 
 #### cpopg(id_cnj)
 
@@ -35,18 +37,6 @@ Consulta processual de segundo grau não implementada.
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJMT`](#juscraper.courts.tjmt.schemas.InputCJSGTJMT)
-
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
-
-Cria o raspador.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da primeira.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP
-    (`RequestPolicy`), como
-    `{"busca": {"timeout": 90, "max_retries": 5}}`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg_parse(resultados_brutos, tipo_consulta=None)
 
@@ -132,6 +122,19 @@ fim. O dia que sozinho passa do teto vem até o teto.
 ... )
 ```
 
+#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira. Default 1.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
+
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
 Baixa os resultados brutos da pesquisa de jurisprudência.
@@ -197,7 +200,7 @@ Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVAD
 Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f8f295847c0>
+  - **func** = <function \_sem_item_vazio at 0x7f0a3a3a05e0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* thesaurus *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -209,7 +212,7 @@ Amplia a busca com sinônimos.
 * **Constraints:**
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f8f29584900>
+  - **func** = <function \_reject_bool at 0x7f0a3a3a0720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

@@ -284,7 +284,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.aggregators.jusbr.schemas.InputAuthJusBR
 
-Base: [`BaseModel`](https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel)
+Base: `EntradaEstrita`
 
 Filtros de `JusbrScraper.auth()`.
 

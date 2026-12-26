@@ -4,9 +4,12 @@ Referência completa do raspador do TJTO. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjto.client.TJTOScraper
 
-Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTJTO`](#juscraper.courts.tjto.schemas.InputCJSGTJTO)]
+Base: `ConstrutorComPastaMixin`, `CjsgScraper`[[`InputCJSGTJTO`](#juscraper.courts.tjto.schemas.InputCJSGTJTO)]
 
 Raspador do Tribunal de Justiça do Tocantins.
+
+Entre dois inteiros teores, a pausa é a maior entre `sleep_time` e 120 s ([`baixar_acordao()`](#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)).
+Os perfis de `politica` são `"ementa"`, `"cjsg"` e `"acordao"`.
 
 #### cpopg(id_cnj)
 
@@ -39,20 +42,6 @@ apelido de [`InputCJSGTJTO`](#juscraper.courts.tjto.schemas.InputCJSGTJTO)
 #### INPUT_CJPG
 
 apelido de [`InputCJPGTJTO`](#juscraper.courts.tjto.schemas.InputCJPGTJTO)
-
-#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
-
-Configura o raspador.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1. Entre dois inteiros teores, vale o maior
-    entre ele e 120 s ([`baixar_acordao()`](#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)).
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos). `None` usa um
-    diretório temporário.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes dos perfis HTTP `ementa`, `cjsg` e `acordao`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -290,6 +279,21 @@ chamada com a mesma `retomada` depois de pelo menos 10 minutos.
 >>> df = tjto.baixar_acordaos(df.head(3), diretorio="tjto", retomada="tjto_acordaos")
 ```
 
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira e entre dois inteiros teores. Default 1.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de `baixar_acordaos`. `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
+
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
 Baixa os resultados brutos da pesquisa de jurisprudência.
@@ -418,7 +422,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 
 ### *pydantic model* juscraper.courts.tjto.schemas.InputCjsgEmentaTJTO
 
-Base: [`BaseModel`](https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel)
+Base: `EntradaEstrita`
 
 Filtros de `TJTOScraper.cjsg_ementa()`: o `uuid` de um resultado do `cjsg` ou do `cjpg`.
 

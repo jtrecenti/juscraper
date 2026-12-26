@@ -468,9 +468,10 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjrr.client.TJRRScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjrr.client.</span></span><span class="sig-name descname"><span class="pre">TJRRScraper</span></span><a class="headerlink" href="#juscraper.courts.tjrr.client.TJRRScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjrr.schemas.InputCJSGTJRR" title="juscraper.courts.tjrr.schemas.InputCJSGTJRR"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJRR</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjrr.schemas.InputCJSGTJRR" title="juscraper.courts.tjrr.schemas.InputCJSGTJRR"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJRR</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça de Roraima (TJRR).</p>
-<p>Usa a busca de jurisprudência em JSF/PrimeFaces de <code class="docutils literal notranslate"><span class="pre">jurisprudencia.tjrr.jus.br</span></code>.</p>
+<p>Usa a busca de jurisprudência em JSF/PrimeFaces de <code class="docutils literal notranslate"><span class="pre">jurisprudencia.tjrr.jus.br</span></code>.
+Os perfis de <code class="docutils literal notranslate"><span class="pre">politica</span></code> são <code class="docutils literal notranslate"><span class="pre">&quot;formulario&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjrr.client.TJRRScraper.cpopg">
 <span class="sig-name descname"><span class="pre">cpopg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_cnj</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjrr.client.TJRRScraper.cpopg" title="Link para esta definição">¶</a></dt>
@@ -515,24 +516,6 @@
 <dt class="sig sig-object py" id="juscraper.courts.tjrr.client.TJRRScraper.INPUT_CJSG">
 <span class="sig-name descname"><span class="pre">INPUT_CJSG</span></span><a class="headerlink" href="#juscraper.courts.tjrr.client.TJRRScraper.INPUT_CJSG" title="Link para esta definição">¶</a></dt>
 <dd><p>apelido de <a class="reference internal" href="#juscraper.courts.tjrr.schemas.InputCJSGTJRR" title="juscraper.courts.tjrr.schemas.InputCJSGTJRR"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJRR</span></code></a></p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjrr.client.TJRRScraper.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjrr.client.TJRRScraper.__init__" title="Link para esta definição">¶</a></dt>
-<dd><p>Configura o raspador.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, antes de cada página depois da
-primeira. Default 1.</p></li>
-<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes dos perfis HTTP <code class="docutils literal notranslate"><span class="pre">formulario</span></code> e <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -616,6 +599,26 @@ busca e sai num <code class="docutils literal notranslate"><span class="pre">Use
 <span class="gp">... </span>               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2024-01-01"</span><span class="p">)</span>
 </pre></div>
 </div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjrr.client.TJRRScraper.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjrr.client.TJRRScraper.__init__" title="Link para esta definição">¶</a></dt>
+<dd><p>Cria o raspador.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, antes de cada página depois da
+primeira. Default 1.</p></li>
+<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes por campo dos perfis HTTP do raspador, os de
+<code class="docutils literal notranslate"><span class="pre">perfis_http</span></code> (ver <code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>),
+por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">60,</span> <span class="pre">&quot;max_retries&quot;:</span> <span class="pre">5}}</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -704,7 +707,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f7e430c0ae0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f01a1fbc900&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -718,7 +721,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f7e430c0ae0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f01a1fbc900&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -823,8 +826,8 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <li><a class="reference internal" href="#juscraper.courts.tjrr.client.TJRRScraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TJRRScraper.cpopg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrr.client.TJRRScraper.cposg"><code class="docutils literal notranslate"><span class="pre">TJRRScraper.cposg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrr.client.TJRRScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJRRScraper.INPUT_CJSG</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjrr.client.TJRRScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJRRScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrr.client.TJRRScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJRRScraper.cjsg()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrr.client.TJRRScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJRRScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrr.client.TJRRScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJRRScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrr.client.TJRRScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJRRScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrr.client.TJRRScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TJRRScraper.intervalo_entre_pedidos</span></code></a></li>

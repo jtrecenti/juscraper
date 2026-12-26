@@ -468,7 +468,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stm.client.</span></span><span class="sig-name descname"><span class="pre">STMScraper</span></span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPScraper</span></code></p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgDownloadScraper</span></code>[<a class="reference internal" href="#juscraper.courts.stm.schemas.InputCJSGSTM" title="juscraper.courts.stm.schemas.InputCJSGSTM"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGSTM</span></code></a>]</p>
 <p>Raspador do Superior Tribunal Militar.</p>
 <p>Usa a Consulta Judicial Unificada da Justiça Militar da União
 (<code class="docutils literal notranslate"><span class="pre">jurisprudencia.stm.jus.br</span></code>): a aba de jurisprudência, que reúne os
@@ -590,31 +590,6 @@ mesmas colunas.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">stm</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"deserção"</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/03/2025"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/03/2025"</span><span class="p">)</span>
 </pre></div>
 </div>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.cjsg_download">
-<span class="sig-name descname"><span class="pre">cjsg_download</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.cjsg_download" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa as páginas da busca de jurisprudência, com os argumentos de <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg" title="juscraper.courts.stm.client.STMScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p><dl class="simple">
-<dt>O HTML de cada página, na ordem pedida; com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta,</dt><dd><p>que <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg_parse" title="juscraper.courts.stm.client.STMScraper.cjsg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_parse()</span></code></a> lê.</p>
-</dd>
-</dl>
-</p>
-</dd>
-<dt class="field-even">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>)</p></li>
-<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>)</p></li>
-<li><p><strong>kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>)</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)">list</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a>] | <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -1167,6 +1142,44 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 </dl>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.cjsg_download">
+<span class="sig-name descname"><span class="pre">cjsg_download</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.cjsg_download" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa os resultados brutos da pesquisa de jurisprudência.</p>
+<p>Aceita os mesmos parâmetros de <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg" title="juscraper.courts.stm.client.STMScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>; veja lá a lista completa.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca.</p></li>
+<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas a baixar. Com <code class="docutils literal notranslate"><span class="pre">None</span></code>, baixa todas.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Filtros do tribunal, descritos em <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg" title="juscraper.courts.stm.client.STMScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
+<li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>Lista de respostas do portal ou, com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, o caminho da</dt><dd><p>pasta da coleta. <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg_parse" title="juscraper.courts.stm.client.STMScraper.cjsg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_parse()</span></code></a> aceita os dois formatos.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)">list</a> | <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjba</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjba"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">paginas</span> <span class="o">=</span> <span class="n">tjba</span><span class="o">.</span><span class="n">cjsg_download</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.download_path">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.download_path" title="Link para esta definição">¶</a></dt>
@@ -1309,8 +1322,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _acordao at 0x7f7e4224d800&gt;</p></li>
-<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7f7e4224d8a0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _acordao at 0x7f01a0f498a0&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7f01a0f49940&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1420,7 +1433,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7f7e4224d3a0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7f01a0f49440&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1490,7 +1503,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7f7e4224d3a0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7f01a0f49440&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1582,7 +1595,6 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">STMScraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.__init__"><code class="docutils literal notranslate"><span class="pre">STMScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">STMScraper.cjsg()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">STMScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">STMScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor"><code class="docutils literal notranslate"><span class="pre">STMScraper.baixar_inteiro_teor()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores"><code class="docutils literal notranslate"><span class="pre">STMScraper.baixar_inteiros_teores()</span></code></a></li>
@@ -1599,6 +1611,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.pautas"><code class="docutils literal notranslate"><span class="pre">STMScraper.pautas()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.pautas_download"><code class="docutils literal notranslate"><span class="pre">STMScraper.pautas_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.pautas_parse"><code class="docutils literal notranslate"><span class="pre">STMScraper.pautas_parse()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">STMScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.download_path"><code class="docutils literal notranslate"><span class="pre">STMScraper.download_path</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">STMScraper.intervalo_entre_pedidos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">STMScraper.set_download_path()</span></code></a></li>

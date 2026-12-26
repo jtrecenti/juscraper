@@ -468,7 +468,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjes.client.</span></span><span class="sig-name descname"><span class="pre">TJESScraper</span></span><a class="headerlink" href="#juscraper.courts.tjes.client.TJESScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES" title="juscraper.courts.tjes.schemas.InputCJSGTJES"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJES</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES" title="juscraper.courts.tjes.schemas.InputCJSGTJES"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJES</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça do Espírito Santo.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper.cpopg">
@@ -520,26 +520,6 @@
 <dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper.INPUT_CJPG">
 <span class="sig-name descname"><span class="pre">INPUT_CJPG</span></span><a class="headerlink" href="#juscraper.courts.tjes.client.TJESScraper.INPUT_CJPG" title="Link para esta definição">¶</a></dt>
 <dd><p>apelido de <a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJPGTJES" title="juscraper.courts.tjes.schemas.InputCJPGTJES"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJPGTJES</span></code></a></p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjes.client.TJESScraper.__init__" title="Link para esta definição">¶</a></dt>
-<dd><p>Cria o raspador.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, antes de cada página depois da
-primeira. Default 1.</p></li>
-<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes por campo dos perfis HTTP do raspador (ver
-<code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>), por exemplo
-<code class="docutils literal notranslate"><span class="pre">{&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">60,</span> <span class="pre">&quot;max_retries&quot;:</span> <span class="pre">5}}</span></code>.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -712,6 +692,26 @@ nas pontas que o índice guarda em parte dos nomes.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjes</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">busca_exata</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjes.client.TJESScraper.__init__" title="Link para esta definição">¶</a></dt>
+<dd><p>Cria o raspador.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa, em segundos, antes de cada página depois da
+primeira. Default 1.</p></li>
+<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes por campo dos perfis HTTP do raspador, os de
+<code class="docutils literal notranslate"><span class="pre">perfis_http</span></code> (ver <code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>),
+por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;cjsg&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">60,</span> <span class="pre">&quot;max_retries&quot;:</span> <span class="pre">5}}</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -929,11 +929,11 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cposg"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cposg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJESScraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.INPUT_CJPG"><code class="docutils literal notranslate"><span class="pre">TJESScraper.INPUT_CJPG</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJESScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg_download"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjpg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg_parse"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjpg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjpg()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJESScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJESScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TJESScraper.intervalo_entre_pedidos</span></code></a></li>

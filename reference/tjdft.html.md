@@ -4,7 +4,7 @@ Referência completa do raspador do TJDFT. Para uma visão geral, com exemplos e
 
 ### *class* juscraper.courts.tjdft.client.TJDFTScraper
 
-Base: `CjsgScraper`[[`InputCJSGTJDFT`](#juscraper.courts.tjdft.schemas.InputCJSGTJDFT)]
+Base: `ConstrutorMixin`, `CjsgScraper`[[`InputCJSGTJDFT`](#juscraper.courts.tjdft.schemas.InputCJSGTJDFT)]
 
 Raspador do Tribunal de Justiça do Distrito Federal e dos Territórios (TJDFT).
 
@@ -35,17 +35,6 @@ Consulta processual de segundo grau não implementada.
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJDFT`](#juscraper.courts.tjdft.schemas.InputCJSGTJDFT)
-
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
-
-Configura o raspador.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página do `cjsg`
-    depois da primeira.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes do perfil HTTP `cjsg`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -109,6 +98,19 @@ na janela do dia seguinte e sai com o dia em que foi publicada.
 ...     data_julgamento_fim="31/03/2024",
 ... )
 ```
+
+#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira. Default 1.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -187,7 +189,7 @@ Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f8f29584900>
+  - **func** = <function \_reject_bool at 0x7f0a3a3a0720>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
