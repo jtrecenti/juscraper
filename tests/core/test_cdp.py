@@ -475,6 +475,23 @@ def test_a_aba_que_quebra_interrompe_o_comando_sem_esperar_o_prazo():
         pagina.avaliar("() => 1", timeout=30)
 
 
+def test_a_aba_que_quebra_entre_duas_avaliacoes_falha_ja_e_volta_com_a_navegacao():
+    def quebrar(ws: ServerConnection, cmd: dict[str, Any]) -> bool:
+        if cmd["method"] == "Runtime.evaluate":
+            ws.send(json.dumps({"id": cmd["id"], **_valor(0)}))
+            ws.send(json.dumps({"method": "Inspector.targetCrashed", "params": {}}))
+            return True
+        return False
+
+    with ServidorCDPLocal(ao_comando=quebrar) as servidor, PaginaCDP.conectar(servidor.ws_url) as pagina:
+        with pytest.raises(AbaQuebradaCDP):
+            pagina.aguardar_condicao("() => window.pronto", timeout=30)
+        assert not pagina.fechada
+
+        pagina.navegar("https://exemplo.jus.br/", timeout=5)
+        assert pagina.avaliar("() => 0") == 0
+
+
 def test_a_conexao_com_o_chrome_local_vai_sem_ping(mocker):
     """O ping do ``websockets`` derrubou a conexão ociosa com o Chrome suspenso por 60 s (26/12/2026)."""
     conectar = mocker.spy(cdp, "connect")

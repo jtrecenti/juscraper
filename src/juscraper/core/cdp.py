@@ -111,6 +111,7 @@ class PaginaCDP:
         self._handlers: dict[str, list[HandlerEventoCDP]] = defaultdict(list)
         self._fila_eventos: deque[tuple[str, dict[str, Any]]] = deque()
         self._fechada = False
+        self._quebrada = False
         self._url = url_inicial
         self._frame_principal: str | None = None
 
@@ -232,6 +233,9 @@ class PaginaCDP:
             JanelaFechadaCDP: A aba ou a janela fechou.
             AbaQuebradaCDP: O processo da página morreu.
         """
+        if self._quebrada:
+            # O aviso pode ter chegado antes, em :meth:`aguardar`; a avaliação ficaria sem resposta até o prazo.
+            raise AbaQuebradaCDP("O processo da página morreu no navegador.")
         argumentos = ", ".join(json.dumps(arg) for arg in args)
         params = {"expression": f"({funcao})({argumentos})", "awaitPromise": True, "returnByValue": True}
         try:
@@ -242,8 +246,7 @@ class PaginaCDP:
             raise
         if "exceptionDetails" in resposta:
             raise ErroJavaScriptCDP(_mensagem_do_javascript(resposta["exceptionDetails"]))
-        valor: object = resposta["result"].get("value")
-        return valor
+        return resposta["result"].get("value")
 
     def avaliar_apos_navegacao(self, funcao: str, *, timeout: float = TIMEOUT_COMANDO_CDP) -> object:
         """Como :meth:`avaliar`, repetindo ``funcao`` no documento novo quando a página navega durante a avaliação."""
@@ -370,6 +373,9 @@ class PaginaCDP:
         if metodo == "Inspector.detached":
             self._fechada = True
             return
+        if metodo == "Inspector.targetCrashed":
+            self._quebrada = True
+            return
         if metodo == "Page.frameNavigated":
             self._atualizar_frame_navegado(params)
             return
@@ -380,6 +386,8 @@ class PaginaCDP:
         frame = params.get("frame")
         if not isinstance(frame, dict) or "parentId" in frame:
             return
+        # A página recarregada depois da quebra ganha um processo novo.
+        self._quebrada = False
         if isinstance(frame.get("id"), str):
             self._frame_principal = frame["id"]
         if isinstance(frame.get("url"), str):
