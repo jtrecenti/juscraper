@@ -7,6 +7,7 @@ import posixpath
 import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from functools import cache
 from html import escape
 from pathlib import Path
 from typing import Any, Protocol
@@ -161,26 +162,24 @@ def _ja_atualizado(gerador: _GeradorLLM) -> bool:
 
 _GERADORES_PULADOS: WeakKeyDictionary[object, bool] = WeakKeyDictionary()
 _CACHE_DESCRICOES: WeakKeyDictionary[object, dict[Path, str]] = WeakKeyDictionary()
-_LLM_OTIMIZADO = False
 
 
 def _otimizar_sphinx_llm(app: _App) -> None:
     """Acelera o ``sphinx_llm``: cacheia descrições, evita reparse do arquivo inteiro e pula build sem mudança."""
-    global _LLM_OTIMIZADO  # noqa: PLW0603 - guarda idempotente do patch da extensão
+    setattr(app, _DOCS_ALTERADOS, True)
+    app.connect("env-get-outdated", _marcar_alterados)
+    app.connect("doctree-read", _registrar_meta_descricao)
+    app.connect("env-merge-info", _mesclar_meta_descricoes)
+    _trocar_gerador_llm()
+
+
+@cache  # troca uma vez por processo
+def _trocar_gerador_llm() -> None:
     llm_txt = importlib.import_module("sphinx_llm.txt")
     extract_mod = importlib.import_module("sphinx_llm.extract_prose")
     extract_prose: _ExtratorProsa = extract_mod.extract_prose
     markdown_lines_to_plain_text: Callable[[list[str]], list[str]] = extract_mod.markdown_lines_to_plain_text
     gerador_cls = llm_txt.MarkdownGenerator
-
-    setattr(app, _DOCS_ALTERADOS, True)
-    app.connect("env-get-outdated", _marcar_alterados)
-    app.connect("doctree-read", _registrar_meta_descricao)
-    app.connect("env-merge-info", _mesclar_meta_descricoes)
-
-    if _LLM_OTIMIZADO:
-        return
-    _LLM_OTIMIZADO = True
 
     orig_build = gerador_cls.build_markdown_files
     orig_combine = gerador_cls.combine_builds
@@ -222,17 +221,12 @@ def _otimizar_sphinx_llm(app: _App) -> None:
 # 2. sphinx.pycode: cachear PycodeError para não reanalisar o mesmo módulo
 # ---------------------------------------------------------------------------
 
-_PYCODE_OTIMIZADO = False
 _ERROS_PYCODE: WeakKeyDictionary[object, Exception] = WeakKeyDictionary()
 
 
+@cache  # troca uma vez por processo
 def _otimizar_module_analyzer() -> None:
     """Memoriza ``PycodeError`` em ``ModuleAnalyzer.analyze`` para evitar reparses repetidos do mesmo arquivo."""
-    global _PYCODE_OTIMIZADO  # noqa: PLW0603 - guarda idempotente do patch do analisador
-    if _PYCODE_OTIMIZADO:
-        return
-    _PYCODE_OTIMIZADO = True
-
     pycode_mod = importlib.import_module("sphinx.pycode")
     erros_mod = importlib.import_module("sphinx.errors")
     analyzer_cls = pycode_mod.ModuleAnalyzer
@@ -242,7 +236,7 @@ def _otimizar_module_analyzer() -> None:
     def analyze_com_cache(self: object) -> None:
         erro_anterior = _ERROS_PYCODE.get(self)
         if erro_anterior is not None:
-            raise erro_anterior
+            raise erro_anterior.with_traceback(None)
         try:
             orig_analyze(self)
         except pycode_error as erro:
@@ -253,7 +247,28 @@ def _otimizar_module_analyzer() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3. furo: construir a árvore lateral uma única vez e derivar cada página
+# 3. busca: cachear os radicais entre páginas
+# ---------------------------------------------------------------------------
+
+
+@cache  # troca uma vez por processo
+def _otimizar_radicais() -> None:
+    """Guarda o radical de cada palavra entre páginas; o Sphinx refaz o cache a cada página."""
+    busca_cls = importlib.import_module("sphinx.search.pt").SearchPortuguese
+    orig_stem: Callable[[object, str], str] = busca_cls.stem
+    radicais: dict[str, str] = {}
+
+    def stem_com_cache(self: object, word: str) -> str:
+        radical = radicais.get(word)
+        if radical is None:
+            radical = radicais[word] = orig_stem(self, word)
+        return radical
+
+    busca_cls.stem = stem_com_cache
+
+
+# ---------------------------------------------------------------------------
+# 4. furo: construir a árvore lateral uma única vez e derivar cada página
 # ---------------------------------------------------------------------------
 
 
@@ -424,7 +439,6 @@ class _ArvoreNavFuro:
 
 _ARVORES_FURO: WeakKeyDictionary[object, _ArvoreNavFuro] = WeakKeyDictionary()
 _APP_ATUAL: list[_App | None] = [None]
-_FURO_OTIMIZADO = False
 _HOOK_NAV_FURO = "_compute_navigation_tree"
 
 
@@ -444,12 +458,12 @@ def _construir_arvore_base(app: _App, get_navigation_tree: Callable[[str], str])
 
 def _otimizar_furo_nav(app: _App) -> None:
     """Troca a cópia O(N²) do ``toctree`` do Furo por um modelo único derivado por página."""
-    global _FURO_OTIMIZADO  # noqa: PLW0603 - guarda idempotente do patch do tema Furo
     _APP_ATUAL[0] = app
-    if _FURO_OTIMIZADO:
-        return
-    _FURO_OTIMIZADO = True
+    _trocar_nav_furo()
 
+
+@cache  # troca uma vez por processo
+def _trocar_nav_furo() -> None:
     furo_mod = importlib.import_module("furo")
     orig_compute: Callable[[dict[str, object]], str] = getattr(furo_mod, _HOOK_NAV_FURO)
     get_navigation_tree: Callable[[str], str] = furo_mod.get_navigation_tree
@@ -475,4 +489,5 @@ def ativar(app: _App) -> None:
     _otimizar_module_analyzer()
     if not app.tags.has("sphinx_llm_markdown"):
         _otimizar_sphinx_llm(app)
+        _otimizar_radicais()
         _otimizar_furo_nav(app)

@@ -93,7 +93,7 @@ $ uv sync --extra dev --extra docs
 $ uv run sphinx-autobuild docs docs/_build/html --ignore "docs/tribunais/*" --ignore "docs/reference/*" --ignore "docs/_gerado/*"
 ```
 
-A perna `site (Sphinx)` do CI gera o site com `-W`, e qualquer aviso (link quebrado, docstring mal formatada, notebook sem título) reprova; para conferir antes do push, `uv run sphinx-build -W --keep-going -b html docs docs/_build/html`.
+A perna `site (Sphinx)` do CI gera o site com `-W`, e qualquer aviso (link quebrado, docstring mal formatada, notebook sem título) reprova; para conferir antes do push, `uv run sphinx-build -W --keep-going -d docs/_build/doctrees -b html docs docs/_build/html`.
 
 ## Condutas dos sistemas
 

@@ -55,7 +55,7 @@ jobs:
 
     # Mesmo comando da perna `site (Sphinx)` do tests.yml, que roda em todo PR.
     - name: Gerar o site
-      run: uv run sphinx-build -W --keep-going -j auto -d docs/_build/doctrees -b html docs docs/_build/html
+      run: uv run sphinx-build -W --keep-going -d docs/_build/doctrees -b html docs docs/_build/html
 
     # O site é o da main; um disparo manual de outra branch só confere se o
     # site é gerado.

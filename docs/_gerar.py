@@ -14,6 +14,7 @@ enquanto ele não tiver nome em :data:`NOMES` e exemplo (notebook ou página pr�
 
 from __future__ import annotations
 
+import hashlib
 import importlib
 import inspect
 import json
@@ -529,38 +530,32 @@ def corpo_filtros() -> str:
     return texto
 
 
-_CARIMBO = DOCS / "_gerado" / ".carimbo.json"
-_ENTRADAS_FIXAS = (
+CARIMBO = DOCS / "_gerado" / ".carimbo.json"
+ENTRADAS_FIXAS = (
     DOCS / "_gerar.py",
     DOCS / "_filtros.py",
     DOCS / "_static" / "prints" / "manifesto.json",
     RAIZ / "scripts" / "tabela_cobertura.py",
     RAIZ / "tests" / "schemas" / "_registro.py",
+    RAIZ / "tests" / "_tooling.py",
 )
 
 
-def _assinatura_entradas() -> list[int]:
-    """Resumo barato ``[quantidade, maior_mtime_ns, soma_bytes]`` de tudo que alimenta as páginas geradas."""
-    quantidade = 0
-    maior_mtime = 0
-    soma_bytes = 0
-    for caminho in (*_ENTRADAS_FIXAS, *(RAIZ / "src" / "juscraper").rglob("*.py")):
-        try:
-            st = caminho.stat()
-        except OSError:
-            continue
-        quantidade += 1
-        maior_mtime = max(maior_mtime, st.st_mtime_ns)
-        soma_bytes += st.st_size
-    return [quantidade, maior_mtime, soma_bytes]
+def assinatura_entradas() -> str:
+    """Hash do caminho, da data e do tamanho de tudo que alimenta as páginas geradas, sem ler os arquivos."""
+    resumo_entradas = hashlib.sha256()
+    for caminho in (*ENTRADAS_FIXAS, *sorted((RAIZ / "src" / "juscraper").rglob("*.py"))):
+        st = caminho.stat()
+        resumo_entradas.update(f"{caminho.relative_to(RAIZ)}|{st.st_mtime_ns}|{st.st_size}\n".encode())
+    return resumo_entradas.hexdigest()
 
 
-def _gerado_atualizado(assinatura: list[int]) -> bool:
+def gerado_atualizado(assinatura: str) -> bool:
     """Diz se o carimbo bate com as entradas e todos os arquivos gerados continuam no disco."""
-    if not _CARIMBO.is_file():
+    if not CARIMBO.is_file():
         return False
     try:
-        dados = json.loads(_CARIMBO.read_text(encoding="utf-8"))
+        dados = json.loads(CARIMBO.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
     arquivos = dados.get("arquivos")
@@ -575,8 +570,8 @@ def gerar_tudo() -> None:
     Em builds incrementais sem alteração nas entradas, pula o import de pandas,
     pydantic e dos 36 raspadores; basta conferir o carimbo em ``docs/_gerado/.carimbo.json``.
     """
-    assinatura = _assinatura_entradas()
-    if _gerado_atualizado(assinatura):
+    assinatura = assinatura_entradas()
+    if gerado_atualizado(assinatura):
         return
     gerados: list[Path] = []
     indexados: set[type] = set()
@@ -596,7 +591,7 @@ def gerar_tudo() -> None:
         _escrever(destino, texto)
         gerados.append(destino)
     payload = {"assinatura": assinatura, "arquivos": [p.relative_to(DOCS).as_posix() for p in gerados]}
-    _escrever(_CARIMBO, json.dumps(payload, separators=(",", ":")))
+    _escrever(CARIMBO, json.dumps(payload, separators=(",", ":")))
 
 
 def toctree_tribunais() -> str:

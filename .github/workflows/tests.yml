@@ -132,7 +132,8 @@ jobs:
   # docstring mal formatada, notebook sem título) reprovar. Os testes que leem o
   # HTML gerado pulam sem ele, nas pernas acima; aqui, JUSCRAPER_EXIGE_SITE faz
   # a falta dele reprovar. Fica neste workflow, que roda em todo PR, e não no
-  # docs.yml, que só roda em push na main.
+  # docs.yml, que só roda em push na main. Sem -j: a leitura em paralelo muda a
+  # ordem das páginas, e o autodoc deixa de publicar campos herdados de schemas.
   site:
     name: site (Sphinx)
     runs-on: ubuntu-latest
@@ -146,11 +147,11 @@ jobs:
       - name: Instalar dependências de desenvolvimento e do site
         run: uv sync --frozen --extra dev --extra docs
       - name: Gerar o site
-        run: uv run sphinx-build -W --keep-going -j auto -d docs/_build/doctrees -b html docs docs/_build/html
+        run: uv run sphinx-build -W --keep-going -d docs/_build/doctrees -b html docs docs/_build/html
       - name: Conferir o site gerado
         env:
           JUSCRAPER_EXIGE_SITE: "1"
-        run: uv run pytest tests/test_docs_referencia.py -rA
+        run: uv run pytest tests/test_docs_referencia.py tests/test_docs_otimizacoes.py -rA
 
   # Decide se o PR roda a perna do Windows, que é o caminho crítico do workflow
   # (mediana de 288 s, contra 130 s das pernas Linux). Ela roda quando o PR
