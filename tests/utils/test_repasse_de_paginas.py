@@ -377,6 +377,33 @@ def test_os_sem_data_e_os_de_antes_do_piso_saem_das_ultimas_paginas(tmp_path, na
         assert len(portal.pedidos) == pedidos
 
 
+def test_os_sem_data_nao_se_perdem_quando_o_portal_indexa_durante_a_coleta():
+    """Os três novos fazem a soma das janelas chegar ao total do começo, que contava os três sem data."""
+    portal = _PortalQueNaoCorta([*_um_por_dia(20), *_sem_data(3, 20)])
+    original = portal.buscar
+
+    def buscar(inicio, fim, pagina):
+        resposta = original(inicio, fim, pagina)
+        if len(portal.pedidos) == 1:
+            portal.itens = [*({"id": 100 + i, "data": HOJE} for i in range(3)), *portal.itens]
+        return resposta
+
+    busca = replace(_busca_que_nao_corta(portal), buscar=buscar)
+    paginas = baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=True))
+
+    ids = [item["id"] for pagina in paginas for item in pagina["itens"]]
+    assert sorted(ids) == [*range(23), 100, 101, 102]
+
+
+def test_com_data_inicial_o_fim_da_busca_nao_e_pedido():
+    portal = _PortalQueNaoCorta(_um_por_dia(20))
+    busca = _busca_que_nao_corta(portal)
+
+    baixar_com_teto(busca, None, PISO.isoformat(), HOJE.isoformat(), OpcoesDaColeta(auto_chunk=True))
+
+    assert [pedido for pedido in portal.pedidos if pedido[:2] == (PISO, HOJE)] == [(PISO, HOJE, 1)]
+
+
 def test_o_fim_da_busca_tambem_e_repassado():
     portal = _PortalQueNaoCorta([*_um_por_dia(20), *_sem_data(6, 20)])
     portal.erra_em = [(date.min, 12)]
@@ -414,6 +441,20 @@ def test_falha_no_fim_da_busca_guarda_as_janelas_e_diz_as_paginas(tmp_path, na_p
         _sem_repeticao_e_completo(_dividida(portal, pasta=tmp_path), 26)
         # A página 11, que dá o total do pedaço, e as que faltavam dele.
         assert portal.pedidos == [(None, None, 11), (None, None, 12), (None, None, 13)]
+
+
+def test_falha_na_janela_com_data_inicial_nao_fala_dos_sem_data():
+    portal = _PortalQueNaoCorta(_um_por_dia(20))
+    busca = _busca_que_nao_corta(portal)
+    periodo = (PISO.isoformat(), HOJE.isoformat())
+    opcoes: OpcoesDaColeta[dict] = OpcoesDaColeta(auto_chunk=True)
+    baixar_com_teto(busca, None, *periodo, opcoes)
+    portal.falhar_em = next(pedido for pedido in portal.pedidos if pedido[2] == 2)
+
+    with pytest.raises(ColetaParcialError) as erro:
+        baixar_com_teto(busca, None, *periodo, opcoes)
+
+    assert "sem essa data" not in str(erro.value)
 
 
 def test_falha_na_janela_diz_que_o_intervalo_nao_traz_os_sem_data():
@@ -464,6 +505,21 @@ def test_a_pasta_comecada_sem_divisao_segue_sem_ela(tmp_path):
 
     _sem_repeticao_e_completo(ids, 20)
     assert portal.pedidos == [(None, None, pagina) for pagina in (1, *range(4, 11))]
+
+
+def test_a_pasta_sem_divisao_com_outro_total_recomeca_dividida(tmp_path):
+    """As páginas de outro total sairiam do resultado também no laço comum."""
+    portal = _PortalQueNaoCorta(_um_por_dia(7))
+    portal.falhar_em = (None, None, 3)
+    with pytest.raises(ColetaParcialError):
+        _dividida(portal, pasta=tmp_path)
+    portal = _PortalQueNaoCorta(_um_por_dia(20))
+
+    with pytest.warns(UserWarning, match=r"a busca mudou de total desde a sessão .* As 2 página\(s\) gravadas saem"):
+        ids = _dividida(portal, pasta=tmp_path)
+
+    _sem_repeticao_e_completo(ids, 20)
+    assert any(inicio for inicio, _, _ in portal.pedidos)
 
 
 def test_paginas_explicitas_passam_do_limite_sem_erro():

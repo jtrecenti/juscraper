@@ -124,11 +124,11 @@ def _divide(
     """Se a busca vai à divisão: passa do alcance, ou é dividida em dias (``busca.por_dia``).
 
     A pasta que já tem páginas da busca sem divisão segue sem ela, salvo se o portal corta a busca: a divisão que só
-    poupa pedidos ou diz a data não vale baixá-la de novo.
+    poupa pedidos ou diz a data não vale baixá-la de novo. Com outro total, as páginas se perdem de todo jeito.
     """
     if busca.corta(total):
         return True
-    if retomada is not None and retomada.gravadas():
+    if retomada is not None and retomada.gravadas() and retomada.total() == total:
         return False
     if busca.passa_do_alcance(total):
         return True
@@ -159,8 +159,9 @@ def _iniciar_divisao(
     busca: BuscaComTeto[_Pagina], inicio: str | None, fim: str | None, primeira: _Pagina, retomada: Retomada | None,
 ) -> list[_Pagina]:
     if retomada is not None and (n_paginas := retomada.descartar(incluir_subpartes=True)):
+        mudou = "passou do teto" if busca.corta(busca.contar_resultados(primeira) or 0) else "mudou de total"
         avisar(
-            f"{busca.tribunal}: a busca passou do teto desde a sessão que começou a pasta {retomada.pasta}, que a "
+            f"{busca.tribunal}: a busca {mudou} desde a sessão que começou a pasta {retomada.pasta}, que a "
             f"baixava sem divisão. As {n_paginas} página(s) gravadas saem do resultado, e a busca é baixada de "
             "novo, dividida por data."
         )

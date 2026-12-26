@@ -139,7 +139,7 @@ def baixar_dividindo_por_data(
             página baixada.
     """
     fixado = _data(retomada.fixar_fim(fim or hoje().isoformat())) if retomada is not None else None
-    coleta = _Coleta(busca, retomada, fixado, IntervaloEntrePedidos.depois_de(primeira))
+    coleta = _Coleta(busca, retomada, fixado, IntervaloEntrePedidos.depois_de(primeira), inicio_aberto=inicio is None)
     pendentes: list[IntervaloDeDatas] = [(_data(inicio), _data(fim))]
     with coleta.avisando_dias_cortados():
         while pendentes:
@@ -188,6 +188,7 @@ class _Coleta(Generic[_Pagina]):
     retomada: Retomada | None
     fim: date | None
     intervalo: IntervaloEntrePedidos
+    inicio_aberto: bool = False
     baixadas: list[_Pagina] = field(default_factory=list)
     chaves: ChavesDaDivisao = field(default_factory=ChavesDaDivisao)
     dias_cortados: list[DiaCortado] = field(default_factory=list)
@@ -211,7 +212,7 @@ class _Coleta(Generic[_Pagina]):
         sem_data = (
             f" Os resultados sem essa data ou anteriores a {busca.piso} não estão nesse intervalo; com retomada=, a "
             "coleta também os traz."
-            if busca.acima_do_teto == "tudo" and mais_antiga == busca.piso
+            if busca.acima_do_teto == "tudo" and self.inicio_aberto
             else ""
         )
 
@@ -515,11 +516,13 @@ class _Coleta(Generic[_Pagina]):
         """As últimas páginas da busca, em que estão os resultados que as janelas não alcançam.
 
         São os sem a data do filtro e os de antes de ``busca.piso``: a lista vai do mais recente ao mais antigo, com
-        os sem data no fim, e as janelas somam as primeiras posições dela. Só com ``busca.acima_do_teto="tudo"``: nos
-        outros portais, essas páginas ficam além do teto. A que ainda traz resultados das janelas os perde.
+        os sem data no fim, e as janelas somam as primeiras posições dela. O total é lido de novo: o que o portal
+        indexou durante a coleta aumenta a soma das janelas, e o total do começo esconderia a falta. Só na busca
+        dividida, sem data inicial, com ``busca.acima_do_teto="tudo"``: nos outros portais, essas páginas ficam além
+        do teto. Os resultados delas que as janelas já trouxeram saem.
         """
         busca = self.busca
-        if busca.acima_do_teto != "tudo" or self.soma_das_janelas >= self.total_da_busca:
+        if busca.acima_do_teto != "tudo" or not self.dividiu or not self.inicio_aberto:
             return
         anteriores, vistas = self.soma_das_janelas // busca.por_pagina, len(self.chaves.anteriores)
         ultima = busca.paginas_ao_alcance(self.total_da_busca)
