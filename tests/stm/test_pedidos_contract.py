@@ -12,6 +12,7 @@ import juscraper as jus
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES
 from tests._helpers import corpo_form_enviado, load_sample, params_enviados, timeout_enviado
+from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.stm._cjsg import add_page
 from tests.stm._inteiro_teor_contract import URL_EPROC, registrar_pdf
 from tests.stm._modais_contract import ID, registrar_modal
@@ -28,6 +29,7 @@ def _cjsg() -> None:
 
 
 def _processos() -> None:
+    registrar_listas("stm")
     add_aer(1)
     add_aer(2)
 
@@ -161,11 +163,12 @@ def test_cjsg_sem_pesquisa_e_recusado_antes_do_pedido():
 
 @responses.activate
 def test_listar_processos_pede_so_as_paginas_pedidas():
+    registrar_listas("stm")
     add_aer(1)
 
     df = jus.scraper("stm", sleep_time=0).listar_processos(**AER_FISICO, paginas=1)
 
-    assert [params_enviados(chamada.request)["start"] for chamada in responses.calls] == ["0"]
+    assert [params_enviados(pedido)["start"] for pedido in buscas_feitas()] == ["0"]
     assert len(df) == 200
 
 

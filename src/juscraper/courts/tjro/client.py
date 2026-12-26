@@ -9,7 +9,7 @@ import requests
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
 from .download import CJSG_HEADERS, RESULTS_PER_PAGE, SITE_URL, cjsg_download_manager
@@ -17,7 +17,7 @@ from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRO
 
 
-class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
+class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[InputCJSGTJRO]):
     """Raspador do Tribunal de Justiça de Rondônia (TJRO).
 
     Usa o backend do JURIS, sobre Elasticsearch, em ``juris-back.tjro.jus.br``.
@@ -27,7 +27,6 @@ class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRO"
     INPUT_CJSG = InputCJSGTJRO
-    _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
     _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
 
@@ -40,6 +39,8 @@ class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
+
+    _cjsg_download = staticmethod(cjsg_download_manager)
 
     def cjsg(
         self,
@@ -63,6 +64,10 @@ class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
         teto vem até o teto, também com aviso. Com ``auto_chunk=False``, ``None``
         baixa as 100 primeiras páginas, com aviso.
 
+        ``relator``, ``classe`` e os dois filtros de órgão são conferidos nas
+        listas do formulário, lidas num pedido só, na primeira busca que usa um
+        deles.
+
         Raises:
             BotChallengeBlockedError: O firewall serve a "Página Bloqueada" no
                 lugar do JSON, sem nova tentativa. Ele também bloqueia por
@@ -72,7 +77,8 @@ class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
                 depois das tentativas do perfil ``"cjsg"``, ou JSON que não é objeto.
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
-            ValueError: Página além da 1.000, antes da requisição.
+            ValueError: Página além da 1.000, ou filtro fora da lista do
+                formulário, com os mais parecidos, antes da busca.
             ColetaParcialError: Falha depois de outra página baixada, também na
                 divisão por data; ``.resultado`` traz o que foi baixado, e a
                 mensagem, o intervalo ou as páginas que faltam.

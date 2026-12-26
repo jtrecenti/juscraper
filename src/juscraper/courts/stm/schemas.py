@@ -12,6 +12,7 @@ from juscraper.common.sob_demanda import np, pd
 from ...common.celula import celula_vazia
 from ...common.datas import FORMATO_DATA_BR, converter_intervalo_usuario
 from ...common.identidade import ImpressaoNaIdentidade
+from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import EntradaEstrita, OutputCJSGBase, SaidaAberta, SearchBase
 from ...schemas.lote import IdsDoLote, InputBaixarDoCjsgBase, Recusa
 from ...schemas.mixins import (
@@ -36,18 +37,11 @@ class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retomad
         default="ementa",
         description="``inteiro_teor`` inclui a ementa; ``numero`` busca o número do processo, completo ou parcial.",
     )
-    # Medido em 26/12/2026: ``classe="apelacao"`` e um relator inventado davam 0 decisões, sem erro.
-    classe: str | None = Field(
-        default=None,
-        description="Como ``APELAÇÃO``: com a grafia da coluna ``classe``, porque outra dá zero decisões, sem erro.",
-    )
-    relator: str | None = Field(
-        default=None,
-        description="Como ``CARLOS VUYK DE AQUINO``, com a grafia da coluna ``relator``, como em ``classe``.",
-    )
-    relator_acordao: str | None = None
-    revisor: str | None = None
-    assunto: str | None = Field(default=None, description="Como ``PECULATO``.")
+    classe: str | None = Field(default=None, description=f"Como ``APELAÇÃO``, {PELO_NOME_DA_OPCAO}.")
+    relator: str | None = Field(default=None, description=f"Como ``CARLOS VUYK DE AQUINO``, {PELO_NOME_DA_OPCAO}.")
+    relator_acordao: str | None = Field(default=None, description=f"Como ``relator``, {PELO_NOME_DA_OPCAO}.")
+    revisor: str | None = Field(default=None, description=f"Como ``relator``, {PELO_NOME_DA_OPCAO}.")
+    assunto: str | None = Field(default=None, description=f"Como ``PECULATO``, {PELO_NOME_DA_OPCAO}.")
 
 
 class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
@@ -177,16 +171,20 @@ class InputListarProcessosSTM(SearchBase, RetomadaMixin):
 
     meio: Literal["ELETRÔNICO", "FÍSICO"] | None = None
     cjm: str | None = Field(
-        default=None, description="Nome inteiro, como ``4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG``."
+        default=None,
+        description=f"Nome inteiro, como ``4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG``, {PELO_NOME_DA_OPCAO}.",
     )
     orgao: str | None = Field(
         default=None,
-        description="Como ``AUDITORIA DA 10ª CJM``, sem o `` - UF`` que a coluna ``orgao`` traz nas Auditorias.",
+        description=f"Como ``AUDITORIA DA 10ª CJM``, {PELO_NOME_DA_OPCAO}, sem o `` - UF`` que a coluna "
+        "``orgao`` traz nas Auditorias.",
     )
-    conselho: str | None = Field(default=None, description="Como ``CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO``.")
-    classe: str | None = Field(default=None, description="Como ``DESERÇÃO DE PRAÇA``.")
-    assunto: str | None = None
-    situacao: str | None = Field(default=None, description="Como ``ARQUIVADO``.")
+    conselho: str | None = Field(
+        default=None, description=f"Como ``CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO``, {PELO_NOME_DA_OPCAO}."
+    )
+    classe: str | None = Field(default=None, description=f"Como ``DESERÇÃO DE PRAÇA``, {PELO_NOME_DA_OPCAO}.")
+    assunto: str | None = Field(default=None, description=f"Um assunto do processo, {PELO_NOME_DA_OPCAO}.")
+    situacao: str | None = Field(default=None, description=f"Como ``ARQUIVADO``, {PELO_NOME_DA_OPCAO}.")
 
 
 class OutputListarProcessosSTM(BaseModel):

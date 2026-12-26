@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     AutoChunkMixin,
     DataJulgamentoMixin,
@@ -30,7 +31,7 @@ MAX_PESQUISA = 100
 class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
     """Filtros de :meth:`TJPEScraper.cjsg`."""
 
-    relator: str | None = Field(default=None, description="Nome inteiro, como na lista do formulário.")
+    relator: str | None = Field(default=None, description=f"Nome inteiro, {PELO_NOME_DA_OPCAO}.")
     classe: str | None = Field(
         default=None,
         description='Código CNJ da classe, como na lista do formulário (``"198"`` é apelação cível).',

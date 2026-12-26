@@ -8,12 +8,14 @@ from __future__ import annotations
 import responses
 
 import juscraper as jus
+from tests._listas_de_opcoes import registrar_listas
 from tests.stm._processos_contract import AER_FISICO, add_aer
 from tests.stm._sessoes_contract import add_sessoes, amostra_json
 
 
 @responses.activate
 def test_listar_processos_download_com_retomada_grava_a_pasta(tmp_path):
+    registrar_listas("stm")
     add_aer(1)
     stm = jus.scraper("stm", sleep_time=0)
 

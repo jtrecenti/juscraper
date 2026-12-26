@@ -8,6 +8,7 @@ from pydantic import Field, field_validator, model_validator
 
 from juscraper.common.sob_demanda import pd
 
+from ...common.opcoes import SEM_CONFERENCIA
 from ...schemas import (
     EntradaEstrita,
     IdCnjDoLote,
@@ -50,8 +51,8 @@ class _InputFiltrosPdpj(EntradaEstrita):
     cpf_cnpj_parte: str | None = Field(default=None, description="CPF ou CNPJ da parte, com ou sem formatação.")
     nome_parte: str | None = None
     outro_nome_parte: str | None = None
-    polo_parte: str | None = Field(default=None, description="``ATIVO`` ou ``PASSIVO``.")
-    situacao_parte: str | None = None
+    polo_parte: str | None = Field(default=None, description=f"``ATIVO`` ou ``PASSIVO``, {SEM_CONFERENCIA}.")
+    situacao_parte: str | None = Field(default=None, description=f"Situação da parte, {SEM_CONFERENCIA}.")
     nome_representante: str | None = None
     oab_representante: str | None = Field(
         default=None, description="OABs separadas por vírgula, como ``GO64656,SP12345``.",
@@ -68,11 +69,15 @@ class _InputFiltrosPdpj(EntradaEstrita):
         default=None,
         description="O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.",
     )
-    instancia: str | None = Field(default=None, description="Por exemplo, ``PRIMEIRO_GRAU`` ou ``SEGUNDO_GRAU``.")
-    segmento_justica: str | None = Field(
-        default=None, description="Por exemplo, ``JUSTICA_FEDERAL`` ou ``JUSTICA_ESTADUAL``.",
+    instancia: str | None = Field(
+        default=None, description=f"Por exemplo, ``PRIMEIRO_GRAU`` ou ``SEGUNDO_GRAU``, {SEM_CONFERENCIA}.",
     )
-    tribunal: str | None = Field(default=None, description="Até cinco siglas separadas por vírgula.")
+    segmento_justica: str | None = Field(
+        default=None, description=f"Por exemplo, ``JUSTICA_FEDERAL`` ou ``JUSTICA_ESTADUAL``, {SEM_CONFERENCIA}.",
+    )
+    tribunal: str | None = Field(
+        default=None, description=f"Até cinco siglas separadas por vírgula, {SEM_CONFERENCIA}.",
+    )
     numero_historico: str | None = Field(
         default=None, description="Número histórico da tramitação no STF, como ``HC-244185``.",
     )
@@ -92,23 +97,23 @@ class InputPesquisaPdpj(PaginasMixin, RetomadaMixin, _InputFiltrosPdpj):
     fase: str | None = Field(
         default=None,
         description="``CONHECIMENTO``, ``EXECUÇÃO``, ``INVÁLIDO``, ``INVESTIGATÓRIA``, ``NÃO INFORMADO``, ``OUTRO`` "
-        "ou ``PRÉ-PROCESSUAL``.",
+        f"ou ``PRÉ-PROCESSUAL``, {SEM_CONFERENCIA}.",
     )
     situacao_atual: str | None = Field(
-        default=None, description="Use os acentos e maiúsculas da API. Exemplos incluem ``Tramitando``, ``Baixado "
-        "definitivamente``, ``Arquivado provisoriamente`` e ``Suspenso/sobrestado por Recurso "
-        "Repetitivo``. Consulte a lista completa na especificação.",
+        default=None, description=f"Use os acentos e maiúsculas da API, {SEM_CONFERENCIA}. Exemplos "
+        "incluem ``Tramitando``, ``Baixado definitivamente``, ``Arquivado provisoriamente`` e ``Suspenso/sobrestado "
+        "por Recurso Repetitivo``. Consulte a lista completa na especificação.",
     )
     tipo_operacao: str | None = Field(
         default=None,
         description="``Inserção de processo``, ``Alteração de documentos``, ``Alteração de metadados``, ``Alteração "
         "de movimentos``, ``Alteração de partes``, ``Exclusão de processo`` ou ``Identificação de "
-        "petição inicial``.",
+        f"petição inicial``, {SEM_CONFERENCIA}.",
     )
     campo_ordenacao: str | None = Field(
         default=None,
         description="Ordem decrescente por ``dataHoraUltimoMovimento`` (padrão da API), ``dataHoraAtualizacao``, "
-        "``dataHoraPrimeiroAjuizamento`` ou ``dataHoraUltimoAjuizamento``.",
+        f"``dataHoraPrimeiroAjuizamento`` ou ``dataHoraUltimoAjuizamento``, {SEM_CONFERENCIA}.",
     )
     itens_por_pagina: TamanhoPagina = Field(
         default=100,

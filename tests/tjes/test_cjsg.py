@@ -101,18 +101,21 @@ class TestCJSGTJES(CJSGComum):
         """Relator filter works."""
         df = scraper.cjsg(
             "direito",
-            relator="HELIMAR PINTO",
+            relator="Helimar Pinto",
             paginas=1,
         )
         assert len(df) > 0
         assert all(df["relator"] == "HELIMAR PINTO")
 
     def test_filtro_orgao_julgador(self, scraper: TJESScraper, brutos: list):
-        com = scraper.cjsg_download(TERMO, paginas=1, orgao_julgador="Turma Recursal - 1ª Turma")
+        com = scraper.cjsg_download(TERMO, paginas=1, orgao_julgador="turma recursal - 1ª turma")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assert set(scraper.cjsg_parse(com)["orgao_julgador"]) == {"Turma Recursal - 1ª Turma"}
 
     def test_filtro_classe(self, scraper: TJESScraper, brutos: list):
+        """A classe sem acento e em minúsculas dava 0; a grafia que o portal repete em maiúsculas vai como veio."""
+        apelacao = scraper.cjsg_download(TERMO, paginas=1, classe="apelacao civel")
+        assert set(scraper.cjsg_parse(apelacao)["classe"]) == {"APELAÇÃO CÍVEL"}
         com = scraper.cjsg_download(TERMO, paginas=1, classe="Recurso Inominado Cível")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assert set(scraper.cjsg_parse(com)["classe"].str.upper()) == {"RECURSO INOMINADO CÍVEL"}
@@ -124,7 +127,7 @@ class TestCJSGTJES(CJSGComum):
 
     def test_filtro_assunto(self, scraper: TJESScraper, brutos: list):
         """O assunto pode ser qualquer um da lista (``lista_assunto``, juntada com "; ")."""
-        com = scraper.cjsg_download(TERMO, paginas=1, assunto="Indenização por Dano Moral")
+        com = scraper.cjsg_download(TERMO, paginas=1, assunto="indenizacao por dano moral")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assuntos = scraper.cjsg_parse(com)["lista_assunto"]
         assert len(assuntos) > 0
@@ -151,7 +154,7 @@ class TestCJSGTJES(CJSGComum):
         Com ``magistrado``, o valor virava busca no texto: em 18/12/2026, 7 de
         50 linhas de ADALTO DIAS TRISTÃO no ``legado``.
         """
-        com_filtro = scraper.cjsg_download("dano moral", core=core, relator=relator, paginas=1)
+        com_filtro = scraper.cjsg_download("dano moral", core=core, relator=relator.lower(), paginas=1)
         _conferir_filtro(total_sem_filtro(core), com_filtro, scraper.cjsg_parse, "relator", relator)
 
     @pytest.mark.parametrize("orgao", ["TERCEIRA CÂMARA CÍVEL", "SEGUNDA CÂMARA CÍVEL"])
