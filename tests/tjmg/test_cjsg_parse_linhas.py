@@ -50,6 +50,7 @@ _LINHAS = [
             "proc_ano": "25",
             "proc_numero": "315138",
             "id_acordao": "25-1-0-315138-1-0",
+            "instancia": "segundo_grau",
         },
         "APELAÇÃO CRIMINAL - HOMICÍDIO QUALIFICADO - LESÃO CORPORAL - PRELIMINA",
         "ão sendo obrigatória a aplicação da fração máxima.",
@@ -69,6 +70,7 @@ _LINHAS = [
             "proc_ano": "25",
             "proc_numero": "314465",
             "id_acordao": "25-1-0-314465-1-0",
+            "instancia": "segundo_grau",
         },
         "DIREITO CIVIL. APELAÇÃO CÍVEL. USUCAPIÃO EXTRAORDINÁRIA. POSSE DECORRE",
         "lson Soares Lemes, j. 05.06.2025, pub. 12.06.2025.",
@@ -88,6 +90,7 @@ _LINHAS = [
             "proc_ano": "22",
             "proc_numero": "77779",
             "id_acordao": "22-1-0-77779-3-1",
+            "instancia": "segundo_grau",
         },
         "AGRAVO DE INSTRUMENTO - NULIDADE PROCESSUAL - AUSÊNCIA DE DESPACHO SAN",
         "l, ela não é impugnável por agravo de instrumento.",
@@ -113,7 +116,7 @@ def test_cjsg_parse_colunas_e_datas_da_pagina_inteira():
     assert len(df) == 10
     assert df.columns.tolist() == [
         "processo", "processo_interno", "tipo_ato", "relator", "data_julgamento",
-        "data_publicacao", "ementa", "proc_ano", "proc_numero", "id_acordao",
+        "data_publicacao", "ementa", "proc_ano", "proc_numero", "id_acordao", "instancia",
     ]
     assert all(type(valor) is date for valor in df["data_julgamento"])
     assert all(type(valor) is date for valor in df["data_publicacao"])
@@ -149,6 +152,7 @@ def test_cjsg_parse_bloco_so_com_o_cabecalho():
         "proc_ano": None,
         "proc_numero": None,
         "id_acordao": None,
+        "instancia": "segundo_grau",
     }
     assert data_de_julgamento(cabecalho) is None
     assert id_do_acordao(cabecalho) is None
@@ -171,6 +175,7 @@ def test_cjsg_parse_bloco_sem_o_cabecalho():
         "proc_ano": "25",
         "proc_numero": "315138",
         "id_acordao": "25-1-0-315138-1-0",
+        "instancia": "segundo_grau",
     }
 
 

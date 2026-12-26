@@ -10,7 +10,7 @@ import responses
 from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
-from juscraper.courts.tjto.download import BASE_URL, build_cjsg_payload
+from juscraper.courts.tjto.download import BASE_URL, PRIMEIRO_GRAU, build_cjsg_payload
 from juscraper.courts.tjto.parse import cjsg_parse_manager
 from juscraper.courts.tjto.schemas import InputCJPGTJTO
 from tests._helpers import corpo_enviado, load_sample
@@ -30,7 +30,7 @@ def _add_post(query: str, *, start: int, sample_path: str) -> None:
         status=200,
         content_type="text/html; charset=utf-8",
         match=[urlencoded_params_matcher(
-            build_cjsg_payload(InputCJPGTJTO(pesquisa=query), start=start, instancia="1"),
+            build_cjsg_payload(InputCJPGTJTO(pesquisa=query), start=start, escopo=PRIMEIRO_GRAU),
             allow_blank=True,
         )],
     )
@@ -54,13 +54,13 @@ def test_cjpg_typical_com_paginacao(mocker):
 def test_cjpg_single_page(mocker):
     """Single-hit query: only one POST."""
     mocker.patch("time.sleep")
-    _add_post('"despejo"', start=0, sample_path="cjpg/single_page.html")
+    _add_post('"alimentos avoengos"', start=0, sample_path="cjpg/single_page.html")
 
-    df = jus.scraper("tjto").cjpg('"despejo"', paginas=1)
+    df = jus.scraper("tjto").cjpg('"alimentos avoengos"', paginas=1)
 
     assert isinstance(df, pd.DataFrame)
     assert set(df.columns) >= CJPG_FIELDS
-    assert len(df) == 10
+    assert len(df) == 11
 
 
 @responses.activate

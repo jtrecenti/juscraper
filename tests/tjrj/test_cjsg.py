@@ -16,7 +16,9 @@ from juscraper.courts.tjrj.download import _RESPOSTA
 from tests._filtros_ao_vivo import total_da_pagina_1
 from tests.tjrj._acordao_contract import ACORDAO
 
-BUSCA_2025: dict[str, Any] = {"pesquisa": "dano moral", "ano_inicio": 2025, "ano_fim": 2025}
+BUSCA_2025: dict[str, Any] = {
+    "pesquisa": "dano moral", "competencia": "1", "ano_inicio": 2025, "ano_fim": 2025, "turmas_recursais": False,
+}
 
 
 @pytest.fixture(scope="module")
@@ -26,7 +28,9 @@ def tjrj() -> TJRJScraper:
 
 @pytest.fixture(scope="module")
 def pagina_1(tjrj: TJRJScraper) -> pd.DataFrame:
-    return tjrj.cjsg(**BUSCA_2025, paginas=1)
+    return tjrj.cjsg(
+        "dano moral", competencia=1, ano_inicio=2025, ano_fim=2025, turmas_recursais=False, paginas=1
+    )
 
 
 @pytest.fixture(scope="module")
@@ -37,8 +41,9 @@ def brutos_1_e_2(tjrj: TJRJScraper) -> list:
 
 
 @pytest.fixture(scope="module")
-def brutos_turma_recursal(tjrj: TJRJScraper) -> list:
-    brutos = tjrj.cjsg_download(**BUSCA_2025, origem="4", paginas=1)
+def brutos_das_duas_instancias(tjrj: TJRJScraper) -> list:
+    """A página 1 de cada instância, com um formulário só para as duas buscas."""
+    brutos = tjrj.cjsg_download("dano moral", competencia=1, ano_inicio=2025, ano_fim=2025, paginas=1)
     assert isinstance(brutos, list)
     return brutos
 
@@ -81,7 +86,7 @@ def test_cjsg_download_parse_separados(tjrj: TJRJScraper, brutos_1_e_2):
 @pytest.mark.integration
 def test_cjsg_filtro_magistrado_codigo(tjrj: TJRJScraper):
     """Dois magistrados separados por ";", como o formulário: só eles na página 1 (com vírgula, HTTP 500)."""
-    df = tjrj.cjsg(pesquisa="dano moral", ano_inicio=2025, ano_fim=2025, magistrado_codigo="13772;16602", paginas=1)
+    df = tjrj.cjsg(**BUSCA_2025, magistrado_codigo="13772;16602", paginas=1)
     assert not df.empty
     relatores = df["relator"].str.upper()
     assert relatores.str.contains("ANA MARIA PEREIRA DE OLIVEIRA|ANTONIO MARREIROS", regex=True).all(), set(relatores)
@@ -93,19 +98,37 @@ def test_cjsg_filtro_magistrado_codigo(tjrj: TJRJScraper):
 
 
 @pytest.mark.integration
-def test_cjsg_filtro_origem(tjrj: TJRJScraper, brutos_1_e_2: list, brutos_turma_recursal: list):
-    """Origem ``"4"``, Turma Recursal: 1.985 em 18/12/2026, todos de turmas recursais na página 1."""
-    com = brutos_turma_recursal
-    assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
-    orgaos = tjrj.cjsg_parse(com)["orgao_julgador"]
-    assert len(orgaos) > 0
-    assert orgaos.str.contains("TURMA RECURSAL", na=False).all(), set(orgaos)
+def test_cjsg_instancias(tjrj: TJRJScraper, brutos_1_e_2: list, brutos_das_duas_instancias: list):
+    """A 2ª instância e depois a Turma Recursal (1.985 em 18/12/2026), cada uma com os órgãos dela na página 1."""
+    da_segunda, da_turma = brutos_das_duas_instancias
+    assert total_da_pagina_1(_RESPOSTA, [da_segunda]) == total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
+    assert 0 < total_da_pagina_1(_RESPOSTA, [da_turma]) < total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
+    df = tjrj.cjsg_parse(brutos_das_duas_instancias)
+    de_turma = df["orgao_julgador"].str.contains("TURMA RECURSAL", na=False)
+    assert df["instancia"].tolist() == de_turma.map({False: "segundo_grau", True: "turma_recursal"}).tolist()
+    assert set(df["instancia"]) == {"segundo_grau", "turma_recursal"}
+
+
+@pytest.mark.integration
+def test_cjsg_so_a_turma_recursal(tjrj: TJRJScraper, brutos_das_duas_instancias: list):
+    com = tjrj.cjsg_download(
+        "dano moral", competencia=1, ano_inicio=2025, ano_fim=2025, segundo_grau=False, paginas=1
+    )
+    assert total_da_pagina_1(_RESPOSTA, com) == total_da_pagina_1(_RESPOSTA, brutos_das_duas_instancias[1:])
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_origem(tjrj: TJRJScraper, brutos_1_e_2: list):
+    """Origem ``"2"``, o antigo 1º Tribunal de Alçada Cível, que as duas instâncias deixam de fora."""
+    com = tjrj.cjsg_download("dano moral", ano_inicio=1995, ano_fim=1995, origem="2", paginas=1)
+    assert 0 < total_da_pagina_1(_RESPOSTA, com) != total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
+    assert tjrj.cjsg_parse(com)["instancia"].isna().all()
 
 
 @pytest.mark.integration
 def test_cjsg_filtro_competencia(tjrj: TJRJScraper, brutos_1_e_2: list):
     """Competência ``"2"``, criminal: 3.665 em 18/12/2026, todos de câmaras criminais na página 1."""
-    com = tjrj.cjsg_download(**BUSCA_2025, competencia="2", paginas=1)
+    com = tjrj.cjsg_download(**BUSCA_2025 | {"competencia": "2"}, paginas=1)
     assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
     orgaos = tjrj.cjsg_parse(com)["orgao_julgador"]
     assert len(orgaos) > 0
@@ -121,8 +144,8 @@ def test_cjsg_filtro_tipo_acordao(tjrj: TJRJScraper):
     criminal; em 2024, o 5371347 na página 1 da cível). A base é então a criminal, de acórdãos, e a conferência
     é que a página traz tantas linhas quanto o total que sobra: a página que ignorasse o filtro viria cheia.
     """
-    sem = tjrj.cjsg_download(**BUSCA_2025, competencia="2", paginas=1)
-    com = tjrj.cjsg_download(**BUSCA_2025, competencia="2", tipo_acordao=False, paginas=1)
+    sem = tjrj.cjsg_download(**BUSCA_2025 | {"competencia": "2"}, paginas=1)
+    com = tjrj.cjsg_download(**BUSCA_2025 | {"competencia": "2"}, tipo_acordao=False, paginas=1)
     total_com = total_da_pagina_1(_RESPOSTA, com)
     assert 0 < total_com < total_da_pagina_1(_RESPOSTA, sem)
     assert len(tjrj.cjsg_parse(com)) == min(total_com, len(tjrj.cjsg_parse(sem)))
@@ -144,12 +167,26 @@ def test_cjsg_busca_inteira_traz_todos_os_processos(tjrj: TJRJScraper):
 
     O total dividido por 10 dá 6 páginas, que trazem 49 processos.
     """
-    brutos = tjrj.cjsg_download("enfiteuse laudêmio", ano_inicio=2023, ano_fim=2024, tipo_monocratica=False)
+    brutos = tjrj.cjsg_download(
+        "enfiteuse laudêmio", competencia=1, ano_inicio=2023, ano_fim=2024, tipo_monocratica=False
+    )
     total = total_da_pagina_1(_RESPOSTA, brutos)
     assert len(brutos) > total / 10
     df = tjrj.cjsg_parse(brutos)
     assert df["cod_documento"].is_unique
     assert len(df) == total
+
+
+@pytest.mark.integration
+def test_cjsg_sem_ano_nem_competencia_traz_todos(tjrj: TJRJScraper):
+    """Sem filtro, uma busca por competência de cada instância, em todos os anos, com poucos processos em cada."""
+    brutos = tjrj.cjsg_download("interceptação telefônica usucapião")
+    assert isinstance(brutos, list)
+    assert [pagina["Competencia"] for pagina in brutos] == ["Cível", "Criminal", "Cível", "Criminal", "Fazendária"]
+    df = tjrj.cjsg_parse(brutos)
+    assert {"Cível", "Criminal"} <= set(df["competencia"])
+    assert len(df) == sum(pagina["TotalDocs"] for pagina in brutos)
+    assert min(data.year for data in df["data_julgamento"]) <= 2019
 
 
 @pytest.mark.integration
@@ -163,11 +200,12 @@ def test_cjsg_filtro_orgao_codigo(tjrj: TJRJScraper, brutos_1_e_2: list):
 
 
 @pytest.mark.integration
-@pytest.mark.parametrize("busca", ["brutos_so_acordaos", "brutos_1_e_2", "brutos_turma_recursal"])
+@pytest.mark.parametrize("busca", ["brutos_so_acordaos", "brutos_1_e_2", "brutos_das_duas_instancias"])
 def test_baixar_acordaos(tjrj: TJRJScraper, tmp_path, request, busca):
     """O PDF da primeira decisão (acórdão, monocrática e voto) chega inteiro: do ``%PDF-`` ao ``%%EOF``."""
+    # A última linha é da última busca: a Turma Recursal, nas duas instâncias.
     df = tjrj.cjsg_parse(request.getfixturevalue(busca))
-    resultado = tjrj.baixar_acordaos(df[df["arq_ged"].notna()].head(1), diretorio=tmp_path)
+    resultado = tjrj.baixar_acordaos(df[df["arq_ged"].notna()].tail(1), diretorio=tmp_path)
     assert list(resultado["motivo_falha"]) == [None]
     pdf = Path(resultado["caminho_acordao"].iloc[0]).read_bytes()
     assert pdf.startswith(b"%PDF-")

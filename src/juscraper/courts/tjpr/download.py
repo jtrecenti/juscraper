@@ -174,6 +174,24 @@ def _a_partir_do_trecho(bruta: str, trecho: str) -> str | None:
     return None if inicio < 0 else texto[inicio:]
 
 
+def _sem_ementa(cortadas: list[EmentaCortada], selecionadas: str) -> set[str]:
+    """As decisões em que o trecho da lista é do texto, porque o portal não tem a ementa delas.
+
+    É o que a busca no inteiro teor mostra nas monocráticas sem ementa. A
+    página das ``selecionadas`` traz o texto delas e nem cita a ementa, que nas
+    outras tem também um botão: assim, o ``div`` da ementa que mudar de nome
+    não passa por decisão sem ementa. Foi assim nas 18 vistas em 26/12/2026.
+    """
+    textos = ler_textos(selecionadas)
+    return {
+        c.chave
+        for c in cortadas
+        if f"ementa{c.chave}" not in selecionadas
+        # A lista e o texto quebram a linha em lugares diferentes.
+        and " ".join(c.trecho.split()) in " ".join((textos.get(c.chave) or "").split())
+    }
+
+
 def _ementa_individual(request_fn: RequestFn, cortada: EmentaCortada, criterio: str) -> str | None:
     acao = "exibirTextoCompletoCidh" if cortada.corte_idh else "exibirTextoCompleto"
     return get_ementa_completa(request_fn, acao, cortada.id_registro, criterio)
@@ -182,10 +200,17 @@ def _ementa_individual(request_fn: RequestFn, cortada: EmentaCortada, criterio: 
 def _ementas_completas(
     cortadas: list[EmentaCortada], selecionadas: str, request_fn: RequestFn, criterio: str
 ) -> dict[str, str | None]:
-    """A ementa completa de cada linha, da página das ``selecionadas`` ou, se não casa com a lista, pedida sozinha."""
+    """A ementa completa de cada linha, da página das ``selecionadas`` ou, se não casa com a lista, pedida sozinha.
+
+    ``""`` é a decisão sem ementa (:func:`_sem_ementa`), que o pedido individual
+    traria com o texto inteiro no lugar dela: um por monocrática, dezenas por
+    página na busca no inteiro teor, levaria ao bloqueio.
+    """
     brutas = dict(_EMENTA_RE.findall(selecionadas))
     # A chave da Corte IDH nunca é a de uma ementa das selecionadas, que só trazem as do TJ.
     completas = {c.chave: _a_partir_do_trecho(brutas.get(c.chave, ""), c.trecho) for c in cortadas}
+    if None in completas.values():
+        completas.update(dict.fromkeys(_sem_ementa(cortadas, selecionadas), ""))
     do_tj = [c.chave for c in cortadas if not c.corte_idh]
     faltam = sum(completas[chave] is None for chave in do_tj)
     if faltam > 1 and faltam > len(do_tj) / 2:
@@ -233,6 +258,11 @@ def completar_pagina(
     return anexar_json(html, ID_DAS_EMENTAS, _ementas_completas(cortadas, selecionadas, request_fn, criterio))
 
 
+#: Valor de ``idLocalPesquisa`` (as opções do formulário) para cada ``buscar_em``. O inteiro teor é o "AMBAS", e não o
+#: "INTEIRO TEOR" (2), que deixa de fora a decisão com o termo só na ementa: "dano moral" julgado em março de 2025 deu
+#: 4.013 registros em 1, 8.732 em 2 e 8.792 em 99 (26/12/2026).
+_LOCAL_PESQUISA = {"ementa": "1", "inteiro_teor": "99"}
+
 # Aspas curvas e travessão estão fora do ISO-8859-1: iriam como "?", que o portal ignora, e a busca entre
 # aspas curvas virava a das palavras soltas (#1153). Retos, buscam a expressão; o hífen solto não muda a busca.
 _TIPOGRAFICOS = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'", "–": "-", "—": "-"})
@@ -259,8 +289,9 @@ def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
     envio passa por :func:`corpo_latin1`.
 
     Args:
-        inp: Busca validada: o termo vai em ``criterioPesquisa`` e as datas,
-            já em ``DD/MM/AAAA``, nos campos de data; data ausente vai vazia.
+        inp: Busca validada: o termo vai em ``criterioPesquisa``, onde o
+            procurar, em ``idLocalPesquisa``, e as datas, já em
+            ``DD/MM/AAAA``, nos campos de data; data ausente vai vazia.
         page: Página pedida (1-based).
     """
     return {
@@ -280,7 +311,7 @@ def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
         'idClasseProcessual': '',
         'idAssunto': '',
         'pageVoltar': str(page - 1),
-        'idLocalPesquisa': '1',
+        'idLocalPesquisa': _LOCAL_PESQUISA[inp.buscar_em],
         'ambito': '-1',
         'descricaoAssunto': '',
         'descricaoClasseProcessual': '',

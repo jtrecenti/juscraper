@@ -21,6 +21,7 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.courts.tjmg import download as tjmg_download
+from juscraper.courts.tjto.download import PRIMEIRO_GRAU
 from juscraper.courts.trf1.client import APLICACAO_1G as TRF1_APLICACAO_1G
 from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_APLICACAO_2G
 from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
@@ -346,7 +347,8 @@ def _tjrj(_mocker) -> Chamada:
     tjrj.add_xhr(0, "xhr_page_01.json", page_seq=1)
     tjrj.add_xhr(1, "xhr_page_02.json", page_seq=1)
     return lambda pasta: jus.scraper("tjrj", sleep_time=0).cjsg(
-        "dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3), retomada=pasta
+        "dano moral", competencia=1, turmas_recursais=False,
+        ano_inicio=2024, ano_fim=2024, paginas=range(1, 3), retomada=pasta
     )
 
 
@@ -414,11 +416,13 @@ def _tjto(metodo: str) -> Callable[[Any], Chamada]:
     """O ``cjsg`` e o ``cjpg`` do TJTO: o POST de ``consulta.php`` de cada página (``start`` 0 e 20)."""
 
     def registrar(_mocker) -> Chamada:
-        instancia = {"cjsg": "2", "cjpg": "1"}[metodo]
+        filtros: dict[str, Any] = {
+            "cjsg": {}, "cjpg": {"escopo": PRIMEIRO_GRAU, "tipo_documento": "sentencas"},
+        }[metodo]
         for start in (0, 20):
             tjto_add_post(
                 "dano moral", start=start, sample_path=f"{metodo}/results_normal_page_0{start // 20 + 1}.html",
-                instancia=instancia,
+                **filtros,
             )
         return lambda pasta: getattr(jus.scraper("tjto", sleep_time=0), metodo)(
             "dano moral", paginas=range(1, 3), retomada=pasta

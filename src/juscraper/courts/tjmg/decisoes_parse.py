@@ -42,7 +42,7 @@ _ORDEM_RE = re.compile(r"\(\d+\)$")
 
 _COLUNAS_CJSG = [
     "processo", "processo_interno", "relator", "data_julgamento", "data_publicacao",
-    "ementa", "inteiro_teor", "tipo_documento", "id_acordao", "base",
+    "ementa", "inteiro_teor", "tipo_documento", "id_acordao", "base", "instancia",
 ]
 _COLUNAS_CJPG = [
     "processo", "processo_interno", "data_julgamento", "data_publicacao", "classe", "assunto",
@@ -157,7 +157,7 @@ def _tabela(linhas: list[dict[str, str | None]], colunas: list[str]) -> pd.DataF
 def decisoes_parse(paginas: list[str]) -> pd.DataFrame:
     """As decisões das ``paginas`` do ``cjsg``, sem o documento que o portal repete em outra página."""
     linhas = [
-        {**linha, "id_acordao": linha["id"], "base": base}
+        {**linha, "id_acordao": linha["id"], "base": base, "instancia": ACERVOS[base].instancia if base else None}
         for html in paginas
         for base in (base_da_pagina(html),)
         for linha in _linhas(html)

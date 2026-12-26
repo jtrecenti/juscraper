@@ -34,6 +34,7 @@ from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
+from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
@@ -69,22 +70,24 @@ _LITERAL_CASES = [
     _literal(InputCJSGTJMG, "pesquisar_por", ["ementa", "acordao"], ["texto"]),
     # Os códigos do TJGO aceitam inteiro ou texto, como ids: ``bool`` e ``float`` ficam de fora.
     _literal(InputCJSGTJGO, "id_area", [0, 1, 2, "2"], [99, True, 1.0]),
-    # Opções do seletor "Instância" do Projudi; 1, 2 e 3 eram aceitos até a 0.5.0.
-    _literal(InputCJSGTJGO, "id_instancia", [0, 15, 151, "0", "151"], [1, 2, "3", 16, 99, False, 15.0]),
     _literal(InputCJSGTJGO, "id_serventia_subtipo", ["0", "14", "83", 0, 14], ["4", 99, True, " 14"]),
     _literal(InputCJSGTJPA, "sort_order", ["asc", "desc"], ["random"]),
     _literal(InputCJSGTJTO, "ordenacao", ["ASC", "DESC", "RELEV"], ["RANDOM"]),
     _literal(InputCJSGTJTO, "tipo_documento", ["acordaos", "decisoes", "sentencas"], ["liminares"]),
     _literal(InputCJPGTJTO, "ordenacao", ["ASC", "DESC", "RELEV"], ["random"]),
-    _literal(InputCJPGTJTO, "tipo_documento", ["acordaos", "decisoes", "sentencas"], ["liminares"]),
+    _literal(InputCJPGTJTO, "tipo_documento", ["decisoes", "sentencas"], ["acordaos", "liminares"]),
     _literal(InputCJSGTJBA, "ordenado_por", ["dataPublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     _literal(InputCJSGTJMT, "tipo_consulta", ["Acordao", "DecisaoMonocratica"], ["Decisao", "acordao"]),
-    _literal(InputCJSGTJRJ, "competencia", ["1", "2", "3", 1, 3], ["4", 9]),
+    # A competência 3 com as duas instâncias avisa (``tests/tjrj/test_instancias_contract.py``).
+    _literal(
+        InputCJSGTJRJ, "competencia", ["1", "2", "3", 1, 3], ["4", 9], base={**_COM_TERMO, "segundo_grau": False}
+    ),
     _literal(InputCJSGTJRJ, "origem", ["1", "5", 4], ["6", 0]),
     _literal(InputCJSGTJPA, "sort_by", ["datajulgamento", "datapublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     # ``buscar_em`` aceita só os valores canônicos que o portal tem. Os valores
     # antigos (``"I"``, ``True``) saíram na 0.7.0.
     _literal(InputCJSGTJSC, "buscar_em", ["ementa", "inteiro_teor"], ["E", "I", "numero"]),
+    _literal(InputCJSGTJPR, "buscar_em", ["ementa", "inteiro_teor"], ["ambas", "99", "numero"]),
     _literal(InputCJSGSTM, "buscar_em", ["ementa", "inteiro_teor", "numero"], ["inteiroTeor", "tudo"]),
     _literal(InputListarDecisoesSTF, "buscar_em", ["ementa", "inteiro_teor"], [True, "numero"]),
     _literal(InputCJSGTJDFT, "buscar_em", ["ementa", "inteiro_teor"], [True, "numero"]),

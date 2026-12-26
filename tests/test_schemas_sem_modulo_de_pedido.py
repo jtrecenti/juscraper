@@ -26,6 +26,7 @@ PESADOS = (
     "lxml",
     "bs4",
     "playwright",
+    "websockets",
     "juscraper.core.http",
     "juscraper.core.sessao",
     "juscraper.core.html",

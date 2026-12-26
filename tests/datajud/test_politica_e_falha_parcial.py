@@ -89,7 +89,8 @@ def test_resposta_estruturalmente_malformada_apos_pagina_valida_preserva_parcial
         status=200,
     )
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    # O total do sample é o do TJSP inteiro: sem ``paginas``, sai também o aviso da coleta grande.
+    with pytest.warns(UserWarning, match="71899024 processos"), pytest.raises(ColetaParcialError) as exc_info:
         scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     assert len(exc_info.value.resultado) == 10
@@ -661,7 +662,7 @@ def test_falha_no_meio_lanca_erro_parcial_preservando_contagem(monkeypatch):
 def test_total_truncado_pelo_elasticsearch_vira_pelo_menos(monkeypatch):
     _instalar_paginas(monkeypatch, [_pagina(1, total=10000, relation="gte"), None])
 
-    with pytest.raises(ColetaParcialError) as exc_info:
+    with pytest.warns(UserWarning, match="pelo menos 10000 processos"), pytest.raises(ColetaParcialError) as exc_info:
         jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     erro = exc_info.value

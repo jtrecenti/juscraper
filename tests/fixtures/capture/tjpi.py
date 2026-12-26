@@ -51,7 +51,7 @@ def capturar_documentos(session: requests.Session, dest) -> None:
     """Grava uma busca só de acórdãos e as páginas de :data:`DOCUMENTOS`, sem corte."""
     _capture(
         session, dest, "usucapiao extraordinario", 1, "acordaos.html", tipo="Acórdão",
-        data_julgamento_inicio="2026-06-01", data_julgamento_fim="2026-06-30",
+        data_publicacao_inicio="2026-06-01", data_publicacao_fim="2026-06-30",
     )
     for filename, (id_documento, status) in DOCUMENTOS.items():
         time.sleep(2)

@@ -36,6 +36,7 @@ from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjpe.schemas import InputCJSGTJPE
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from juscraper.courts.tjsp.schemas import InputCJPGTJSP, InputCJSGTJSP
+from juscraper.schemas.cjsg import instancia_do_orgao
 from juscraper.schemas.mixins import AutoChunkMixin
 from tests.schemas._registro import payload_minimo, schemas_mapeados
 
@@ -239,3 +240,22 @@ class TestAutoChunkMixin:
         for schema_cls in _SEM_AUTO_CHUNK:
             with pytest.raises(ValidationError, match="extra_forbidden"):
                 schema_cls(**payload_minimo(schema_cls), auto_chunk=True)
+
+
+@pytest.mark.parametrize(
+    ("orgao", "instancia"),
+    [
+        ("TERCEIRA CAMARA CÍVEL", "segundo_grau"),
+        ("Turma Regional de Mato Grosso do Sul", "segundo_grau"),  # câmara regional do TRF3
+        ("TURMA DE FÉRIAS", "segundo_grau"),
+        ("2ª Turma Recursal", "turma_recursal"),
+        ("7ª Turma de Recursos - Itajaí", "turma_recursal"),
+        ("Turma Regional de Uniformização", "turma_recursal"),
+        ("Turma de Uniformização de Interpretação de Lei", "turma_recursal"),
+        ("PLENÁRIO DO COLÉGIO RECURSAL", "turma_recursal"),
+        ("  ", None),
+        (None, None),
+    ],
+)
+def test_instancia_do_orgao(orgao, instancia):
+    assert instancia_do_orgao(orgao) == instancia

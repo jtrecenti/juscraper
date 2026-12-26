@@ -8,6 +8,7 @@ from juscraper.common.cnj import format_cnj, numero_de_processo_valido
 from juscraper.common.datas import ler_data_br
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto
+from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
 
 # Abertura de cada resultado. No HTML atual do portal a div traz atributos
 # (``data-realizador``, ``data-id-arquivo``) depois da classe; o literal
@@ -29,6 +30,8 @@ _ID_ARQUIVO_RE = re.compile(
 _DATA_RE = re.compile(r"Julgado em\s*(\d{2}/\d{2}/\d{4}(?:\s+\d{2}:\d{2}:\d{2})?)?")
 
 
+# Os órgãos do tribunal no seletor "Órgão" do formulário.
+_DO_TRIBUNAL_RE = re.compile(r"câmara|seção|seções|órgão especial|conselho superior", re.IGNORECASE)
 _MENSAGEM_DE_ERRO_RE = re.compile(r"var mensagemErro = '([^']*)'")
 
 
@@ -54,6 +57,13 @@ def resultados_da_pagina(html: str) -> tuple[int, list[str]] | None:
     """Blocos de resultado da página (:func:`n_resultados`) e o id do arquivo (``abrirArquivo``) de cada um."""
     n_itens = n_resultados(html)
     return None if n_itens is None else (n_itens, _ID_ARQUIVO_RE.findall(html))
+
+
+def _instancia(orgao: str | None) -> Instancia | None:
+    """De quem é a decisão; ``None`` no 1º grau (varas, juizados, UPJs), que a busca das duas instâncias também traz."""
+    if instancia_do_orgao(orgao) == "turma_recursal":
+        return "turma_recursal"
+    return "segundo_grau" if _DO_TRIBUNAL_RE.search(orgao or "") else None
 
 
 def _split_blocks(html: str) -> list:
@@ -108,6 +118,7 @@ def _parse_block(block: str) -> dict:
         "processo": processo,
         "id_arquivo": id_arquivo,
         "orgao_julgador": orgao_julgador,
+        "instancia": _instancia(orgao_julgador),
         "relator": relator,
         "data_julgamento": ler_data_br(data_raw, com_hora=True),
         "texto": texto,

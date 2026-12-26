@@ -116,6 +116,11 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         páginas de 50). A coleta completa para neles, com ``UserWarning``:
         divida a busca por ``data_publicacao_*`` para trazer os demais.
 
+        Há meses quase sem decisões no portal: em 26/12/2026, "recurso"
+        publicado em 2024 contava 3.645 em abril, 70 em março e nenhuma em
+        junho. A tabela sai pequena ou vazia, sem aviso: numa série por mês,
+        compare com um termo muito comum antes de ler uma queda.
+
         Args:
             pesquisa: Termo de busca livre; aspas duplas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` baixa todas.
@@ -125,7 +130,7 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
             TypeError: Filtro desconhecido, inclusive ``data_julgamento_*``.
             ValueError: Página além dos 10.000 primeiros resultados; nada é pedido.
             ValidationError: Filtro inválido, inclusive código que os seletores
-                do formulário não oferecem para ``id_instancia``, ``id_area`` e
+                do formulário não oferecem para a instância, ``id_area`` e
                 ``id_serventia_subtipo``, ou combinação deles que o formulário não monta.
             ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
             TokenDoCaptchaError: O Chrome não deu o token (pediu o clique de
@@ -145,7 +150,9 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 hífen; sem número reconhecível, sai ``None``, com
                 ``UserWarning``. ``ementa`` e ``texto`` trazem o mesmo
                 texto, a ementa que a página mostra; ``data_julgamento`` vem
-                do "Julgado em" da página; ``id_arquivo`` é o do inteiro
+                do "Julgado em" da página; ``instancia``, do nome do órgão,
+                diz de quem é a decisão (``"segundo_grau"`` ou
+                ``"turma_recursal"``); ``id_arquivo`` é o do inteiro
                 teor, que :meth:`baixar_acordaos` baixa em PDF.
 
         Examples: Exemplo

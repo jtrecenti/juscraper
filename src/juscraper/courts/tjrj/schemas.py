@@ -1,10 +1,12 @@
 """Schemas do ``cjsg`` do TJRJ."""
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from collections.abc import Mapping
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BeforeValidator, Field, field_validator, model_validator
+from pydantic import BeforeValidator, Field, field_serializer, field_validator, model_validator
 
+from ...common.avisos import avisar
 from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
 from ...schemas import (
     OutputCJSGBase,
@@ -13,7 +15,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import exigir_algum_criterio, exigir_alguma_ligada
+from ...schemas.cjsg import Instancia, InstanciasMixin, exigir_algum_criterio, exigir_alguma_ligada
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
@@ -22,6 +24,11 @@ Origem = Literal["1", "2", "3", "4", "5"]
 # Os mesmos valores em ``int``, que o schema converte em texto.
 CompetenciaInt = Literal[1, 2, 3]
 OrigemInt = Literal[1, 2, 3, 4, 5]
+
+#: O ``cmbOrigem`` de cada instância. Os Tribunais de Alçada e o Conselho da Magistratura só saem com ``origem``.
+ORIGEM_DA_INSTANCIA: Mapping[Instancia, Origem] = {"segundo_grau": "1", "turma_recursal": "4"}
+#: A competência que só o formulário da Turma Recursal oferece.
+_FAZENDARIA = "3"
 
 
 def _int_vira_texto(value: object) -> object:
@@ -34,41 +41,47 @@ def _int_vira_texto(value: object) -> object:
     return value
 
 
-class InputCJSGTJRJ(SearchBase, RetomadaMixin):
+class InputCJSGTJRJ(SearchBase, InstanciasMixin, RetomadaMixin):
     """Filtros de :meth:`TJRJScraper.cjsg`."""
 
     ano_inicio: str | int | None = Field(
         default=None,
         description=(
-            "Ano de julgamento, o único filtro de data do portal. Sem valor, o mais recente que o formulário da "
-            "origem oferece (o corrente, ou 1998 nos Tribunais de Alçada, que vão de 1975 a 1998); só com "
-            "``ano_fim``, o mais antigo da origem."
+            "Primeiro ano de julgamento, o único filtro de data do portal. Sem valor, o mais antigo que o formulário "
+            "da origem oferece (1975): sem ``ano_inicio`` nem ``ano_fim``, a busca é em todos os anos."
         ),
     )
     ano_fim: str | int | None = Field(
         default=None,
-        description="Ano de julgamento; sem valor, o mais recente da origem.",
+        description=(
+            "Último ano de julgamento. Sem valor, o mais recente da origem (o corrente, ou 1998 nos Tribunais de "
+            "Alçada)."
+        ),
     )
     # Opcoes de ``cmbCompetencia`` e ``cmbOrigem`` no formulario do ejuris. A
     # lista de competencias muda com a origem (``"3"`` Fazendaria so aparece na
     # Turma Recursal; o Conselho da Magistratura so tem ``"0"``, "Selecione...").
-    # O download confere a combinacao com o form da origem; ``None`` usa a
-    # primeira opcao do form, como o navegador.
+    # O download confere a combinacao com o form da origem; ``None`` busca
+    # cada uma das opcoes dele.
     competencia: Annotated[
         Competencia | None,
         BeforeValidator(_int_vira_texto, json_schema_input_type=Competencia | CompetenciaInt | None),
     ] = Field(
         default=None,
         description=(
-            "``1`` cível, ``2`` criminal, ``3`` fazendária (só na Turma Recursal). Sem valor, a primeira do "
-            "formulário da origem (``2`` no Alçada Criminal); o Conselho da Magistratura não tem competência."
+            "``1`` cível, ``2`` criminal, ``3`` fazendária (só na Turma Recursal, e a busca deixa a 2ª instância de "
+            "fora, com aviso). Sem valor, todas as da origem, uma busca para cada; o Conselho da Magistratura não tem "
+            "competência."
         ),
     )
-    origem: Annotated[Origem, BeforeValidator(_int_vira_texto, json_schema_input_type=Origem | OrigemInt)] = Field(
-        default="1",
+    origem: Annotated[
+        Origem | None, BeforeValidator(_int_vira_texto, json_schema_input_type=Origem | OrigemInt | None)
+    ] = Field(
+        default=None,
         description=(
-            "``1`` 2ª instância, ``2`` Tribunal de Alçada Cível, ``3`` Tribunal de Alçada Criminal, ``4`` Turma "
-            "Recursal, ``5`` Conselho da Magistratura."
+            "Uma origem só do formulário, no lugar de ``segundo_grau`` e ``turmas_recursais``: ``1`` 2ª instância, "
+            "``2`` Tribunal de Alçada Cível, ``3`` Tribunal de Alçada Criminal, ``4`` Turma Recursal, ``5`` Conselho "
+            "da Magistratura."
         ),
     )
     tipo_acordao: bool = Field(
@@ -91,6 +104,13 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
         default=None, description="IDs internos do órgão julgador, separados por ``;``, como ``magistrado_codigo``."
     )
 
+    @field_serializer("ano_inicio", "competencia", when_used="json")
+    def _vazio_diz_o_que_busca(self, valor: str | int | None) -> str | int:
+        # O JSON e a identidade da pasta de ``retomada``. O vazio ja quis dizer o ano corrente e a primeira
+        # competencia do formulario (``CAMPOS_RETIRADOS`` de ``common/identidade.py``): por extenso, a pasta
+        # daquele padrao nao passa por uma deste.
+        return "sem filtro" if valor in (None, "") else valor
+
     @field_validator("magistrado_codigo", "orgao_codigo")
     @classmethod
     def _codigos_separados_por_ponto_e_virgula(cls, value: str | None) -> str | None:
@@ -100,6 +120,31 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
         if value is not None and "," in value:
             raise ValueError(f'separe os codigos com ";", como o formulario do portal, e nao com virgula: {value!r}')
         return value
+
+    @model_validator(mode="after")
+    def _ler_origem(self) -> Self:
+        if self.origem is None:
+            if self.competencia == _FAZENDARIA and len(self.instancias) > 1:
+                avisar(
+                    "TJRJ: a competência 3 (fazendária) só existe na Turma Recursal, e a busca deixa a 2ª instância de "
+                    "fora. Para buscar sem este aviso, passe segundo_grau=False."
+                )
+                self.segundo_grau = False
+            return self
+        self.recusar_junto_das_instancias("origem", "escolhe uma origem só, no lugar de")
+        # A origem de uma instância é a mesma busca com o nome dela, e assim a pasta de ``retomada`` também é.
+        self.segundo_grau = self.origem == ORIGEM_DA_INSTANCIA["segundo_grau"]
+        self.turmas_recursais = self.origem == ORIGEM_DA_INSTANCIA["turma_recursal"]
+        if self.instancias:
+            self.origem = None
+        return self
+
+    @property
+    def origens(self) -> dict[str, Origem]:
+        """O nome de cada busca que a pesquisa pede, com o ``cmbOrigem`` dela."""
+        if self.origem is not None:
+            return {f"origem {self.origem}": self.origem}
+        return {instancia: ORIGEM_DA_INSTANCIA[instancia] for instancia in self.instancias}
 
     @model_validator(mode="after")
     def _exige_termo(self) -> InputCJSGTJRJ:
@@ -139,10 +184,13 @@ class OutputCJSGTJRJ(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 
     cod_documento: str | int | None = None
     numero_antigo: str | None = None
+    competencia: str | None = None
     classe: str | None = None
     tipo_documento: str | None = None
     arq_ged: str | None = None
     segredo_justica: bool | None = None
+    # Pela origem do documento no portal; vazia nos Tribunais de Alçada e no Conselho da Magistratura.
+    instancia: Instancia | None = None
     # Cada decisão traz ``cod_documento``, ``tipo_documento``, ``data_julgamento``, ``data_publicacao``, ``ementa``
     # e ``arq_ged``.
     decisoes: list[dict[str, Any]] | None = None

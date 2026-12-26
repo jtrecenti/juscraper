@@ -125,7 +125,7 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJPI | Acórdão | Só a ementa | `baixar_acordaos`, em HTML |  |
 | TJPI | Decisão terminativa (monocrática) e tese de uniformização | Texto inteiro | Coluna `inteiro_teor`, em texto; a página da decisão, por `baixar_acordaos` (HTML) |  |
 | TJPI | Súmula | Texto inteiro | Coluna `inteiro_teor`, em texto | O portal não abre a página das súmulas, e `baixar_acordaos` não as baixa. |
-| TJPR | Acórdão e monocrática | Ementa nos acórdãos; nenhum texto nas monocráticas | Coluna `inteiro_teor`, em texto, com `incluir_inteiro_teor=True`; o arquivo, por `baixar_acordaos` (PDF ou ZIP) | Segredo de justiça vem sem texto e sem arquivo. As antigas podem não ter arquivo. |
+| TJPR | Acórdão e monocrática | Ementa nos acórdãos; nenhum texto em parte das monocráticas | Coluna `inteiro_teor`, em texto, com `incluir_inteiro_teor=True`; o arquivo, por `baixar_acordaos` (PDF ou ZIP) | As monocráticas sem ementa só aparecem na busca com termo com `buscar_em="inteiro_teor"`. Segredo de justiça vem sem texto e sem arquivo. As antigas podem não ter arquivo. |
 | TJRJ | Acórdão e monocrática | Ementa | `baixar_acordaos`, em PDF, pela `arq_ged` | Segredo de justiça e Tribunais de Alçada não têm o documento. Na Turma Recursal, o PDF é o do voto. PDFs antigos podem ser imagem, sem texto. |
 | TJRN | Acórdão | Ementa e texto inteiro | Coluna `inteiro_teor`, em texto | Nos do SAJ, a `ementa` vem cortada em 2.000 caracteres. |
 | TJRN | Monocrática e sentença | Texto inteiro | Coluna `inteiro_teor`, em texto | Em geral sem ementa: busque com `buscar_em="inteiro_teor"`. |
@@ -143,7 +143,7 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJSP (eproc) | Monocrática | Texto inteiro | Coluna `decisao`, em texto | Em 25/12/2026, as do 2º grau paravam em 13/11/2026. |
 | TJSP (eproc) | Sentença | Texto inteiro | Coluna `inteiro_teor` do `cjpg`, em texto |  |
 | TJTO | Acórdão | Ementa | `baixar_acordaos`, em HTML | 120 s por documento, por causa do bloqueio do portal. |
-| TJTO | Monocrática e sentença | Texto inteiro | Coluna `inteiro_teor` do `cjsg` ou do `cjpg`, em texto | Pede `tipo_documento="decisoes"` ou `tipo_documento="sentencas"`. |
+| TJTO | Monocrática e sentença | Texto inteiro | Coluna `inteiro_teor` do `cjsg` ou do `cjpg`, em texto | No `cjsg`, pede `tipo_documento="decisoes"` ou `"sentencas"`; no `cjpg`, as sentenças são o padrão. |
 | TRF3 | Acórdão | Ementa e, nos processos do PJe, texto inteiro | Coluna `inteiro_teor`, em texto; quando ela vem vazia, `baixar_acordaos` (HTML ou PDF) | Vazia em quase todos os julgados até 2016 e em parte dos de 2017 a 2023, em que só vem o resultado, em `decisao`. Até 2002, o PDF é imagem, sem texto. |
 | TRF3 | Monocrática | Texto inteiro | Coluna `inteiro_teor`, em texto |  |
 | Falcão (TST e TRTs) | Acórdão, monocrática, sentença e recurso de revista | Texto inteiro; ementa, quando há | Coluna `inteiro_teor` do `listar_decisoes`, em texto | Com `colecao="precedentes"`, vêm enunciados, sem essa coluna. |

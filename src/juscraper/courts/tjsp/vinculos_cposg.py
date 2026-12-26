@@ -16,6 +16,7 @@ from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo
 from .._esaj.cpopg_parse import codigo_do_link, registros_da_tabela
+from .._esaj.falhas_processo import codigo_do_arquivo
 from .._esaj.secoes import tabela_da_secao, texto_da_celula
 from .._esaj.vinculos_parse import RESULTADO_DA_BUSCA, cnj_do_texto, diz_que_nao_ha, ler_paginas
 from .cposg_parse import cabecalho_da_pagina, linhas_da_primeira_instancia, tabelas_de_detalhe
@@ -121,8 +122,7 @@ def _da_busca(pagina: _Pagina, id_cnj: str) -> dict[str, Any]:
     return {
         "sentido": "derivado" if pagina.numero == id_cnj or _aponta(pagina, id_cnj) else "relacionado",
         "processo_vinculado": pagina.numero,
-        # O nome do arquivo é ``<cnj limpo>_cd_processo_<cdProcesso>.html``.
-        "id_vinculado": pagina.arquivo.stem.partition("_cd_processo_")[2] or None,
+        "id_vinculado": codigo_do_arquivo(pagina.arquivo),
         "classe": pagina.classe,
         "relacao": RESULTADO_DA_BUSCA,
     }

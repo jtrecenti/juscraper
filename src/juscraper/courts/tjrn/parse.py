@@ -11,6 +11,7 @@ from juscraper.common.datas import e_data_ausente
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, esvaziar_data_ausente
+from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
 
 #: Como o índice grava a data que falta nas decisões vindas do SAJ: 30/12/1899, o "zero" de data do
 #: Delphi e do OLE, em ``dt_assinatura_teor``, ``dt_assinatura_ementa`` e ``dt_publicacao`` ao mesmo
@@ -54,9 +55,19 @@ def _relator(source: dict, html: str | None, inteiro_teor: str | None) -> str | 
     return source.get("magistrado")
 
 
+def _instancia(source: dict) -> Instancia | None:
+    """De quem é a decisão: no PJe, pelo colegiado; no SAJ, que não o traz, pelo órgão; ``None`` no 1º grau.
+
+    No PJe, ``orgao_julgador`` é o gabinete, que não diz a turma.
+    """
+    if str(source.get("grau")) != "2":
+        return None
+    return instancia_do_orgao(source.get("orgao_julgador" if source.get("sistema") == "SAJ" else "colegiado"))
+
+
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
-    "processo", "classe", "orgao_julgador", "colegiado",
+    "processo", "classe", "orgao_julgador", "colegiado", "instancia",
     "relator", "tipo_decisao", "data_julgamento", "data_hora_julgamento",
     "data_publicacao", "data_hora_publicacao", "ementa", "inteiro_teor", "sistema", "sigiloso",
     "id_documento",
@@ -91,6 +102,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "classe": source.get("classe_judicial"),
                 "orgao_julgador": source.get("orgao_julgador"),
                 "colegiado": source.get("colegiado"),
+                "instancia": _instancia(source),
                 "relator": _relator(source, html, inteiro_teor),
                 "tipo_decisao": source.get("tipo_teor"),
                 "data_julgamento": _data_julgamento(source),

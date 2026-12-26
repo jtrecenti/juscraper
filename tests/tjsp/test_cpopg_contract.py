@@ -22,7 +22,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from tests._esaj._cpopg import TABELAS
-from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, trocar
+from tests._helpers import chamadas_para, linhas_com_none, load_sample, load_sample_bytes, params_enviados, trocar
 from tests.tjsp._cpopg_contract import (
     CD_INCIDENTE,
     CNJ,
@@ -143,7 +143,7 @@ def test_cpopg_html_todo_cnj_pedido_sai_em_basicos_com_motivo_falha(tmp_path, mo
         {"processo": CNJ_SEM_CONEXAO, "motivo_falha": "conexao"},
     ]
     assert basicos.iloc[0]["classe"] is not None
-    assert basicos.iloc[1:].drop(columns=["processo", "motivo_falha"]).isna().all().all()
+    assert basicos.iloc[1:].drop(columns=["id_cnj", "processo", "motivo_falha"]).isna().all().all()
     assert set(result["partes"]["file_path"]) == {basicos.iloc[0]["file_path"]}
     buscas = [params_enviados(c.request)["dadosConsulta.valorConsultaNuUnificado"] for c in responses.calls]
     assert buscas.count(CNJ_INEXISTENTE) == 1
@@ -197,6 +197,44 @@ def test_cpopg_lote_so_com_entrada_invalida_nao_deixa_pasta_da_chamada(tmp_path)
     assert result["basicos"]["motivo_falha"].tolist() == ["entrada_invalida", "entrada_invalida"]
     assert result["basicos"]["processo"].iloc[0] == "123"
     assert pastas_da_chamada(pasta, "cpopg") == []
+
+
+@responses.activate
+def test_cpopg_busca_com_dois_processos_liga_as_tabelas_pelo_codigo(tmp_path, mocker):
+    """Os dois processos que a busca lista saem com o número pedido e o código de cada um em todas as tabelas (#1467).
+
+    Antes, só ``file_path``, o caminho de um arquivo já apagado, ligava as tabelas, e nada dizia o número pedido.
+    """
+    mocker.patch("time.sleep")
+    paginas = {"8L0002YR00000": "show_outros_assuntos.html", "DY00007260000": "show_criminal.html"}
+    _registrar_busca_por_cnj(
+        CNJ, body=load_sample_bytes("tjsp", "cpopg/search_lista.html"), content_type="text/html; charset=utf-8",
+    )
+    for codigo, nome in paginas.items():
+        responses.add(
+            responses.GET,
+            f"{ESAJ}/cpopg/show.do",
+            body=load_sample_bytes("tjsp", f"cpopg/{nome}"),
+            content_type="text/html; charset=utf-8",
+            match=[query_param_matcher({"processo.codigo": codigo}, strict_match=False)],
+        )
+    _registrar_busca_por_cnj(
+        CNJ_INEXISTENTE, body=load_sample_bytes("tjsp", "cpopg/search_sem_informacoes.html"),
+        content_type="text/html;charset=UTF-8",
+    )
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    with pytest.warns(UserWarning, match=f"{CNJ_INEXISTENTE}: nao_encontrado"):
+        tabelas = scraper.cpopg([CNJ, CNJ_INEXISTENTE], baixar_movimentacoes=False)
+
+    assert linhas_com_none(tabelas["basicos"][["id_cnj", "cd_processo", "motivo_falha"]]) == [
+        *({"id_cnj": CNJ, "cd_processo": codigo, "motivo_falha": None} for codigo in paginas),
+        {"id_cnj": CNJ_INEXISTENTE, "cd_processo": None, "motivo_falha": "nao_encontrado"},
+    ]
+    assert set(tabelas["partes"]["cd_processo"]) == set(paginas)
+    for tabela in tabelas.values():
+        por_codigo = tabela.merge(tabelas["basicos"], on=["id_cnj", "cd_processo"], suffixes=("", "_basicos"))
+        assert len(por_codigo) == len(tabela)
 
 
 # ---------- movimentações sob demanda ---------------------

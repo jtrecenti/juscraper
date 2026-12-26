@@ -107,7 +107,7 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 ```
 
 Todo raspador que deixa escolher o campo usa `buscar_em`: o `cjsg` do STM,
-do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
+do TJSC, do TJPR, do TJRN, do TJRS, do TJDFT e do TSE, e o
 `listar_decisoes`/`contar_decisoes`/`listar_facetas` do STF.
 
 - O STM aceita também `"numero"` (o número do processo), que só o portal
@@ -241,8 +241,8 @@ números de processo a consultar, que têm regra própria:
 ### Filtros pelo nome da opção
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
-catálogo: o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, a sigla
+catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores` do TJBA, a classe do
+TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
@@ -299,9 +299,13 @@ Vários nomes no mesmo filtro trazem as decisões de qualquer um; filtros
 diferentes se combinam. Confira que `nomes` não está vazia: como nos demais
 filtros, a lista vazia é o mesmo que não filtrar, e a busca vem inteira.
 
-O portal bloqueia por horas o IP que pede depressa. Os pedidos ao eproc têm
-ao menos 3 s entre eles, mesmo com `sleep_time` menor; numa coleta grande, use
-um `sleep_time` maior e `retomada=`.
+O firewall do portal bloqueia por horas o IP que pede demais. Os pedidos ao
+eproc têm ao menos 3 s entre eles, mesmo com `sleep_time` menor. O pedido
+recusado (HTTP 403) se repete uma vez, 5 minutos depois, e a segunda recusa
+seguida para a coleta, com `BotChallengeBlockedError` ou, se algo já foi
+baixado, `ColetaParcialError`. Numa coleta grande, use um
+`sleep_time` maior e `retomada=` (ver
+[Coletas grandes no eproc do TJSP](pedidos-aos-portais.md#coletas-grandes-no-eproc-do-tjsp)).
 
 Onde o portal filtra um só intervalo de datas e um seletor diz a que data
 ele se aplica (TJRR, TRF3), passar `data_julgamento_*` e `data_publicacao_*`
@@ -331,6 +335,8 @@ incluem as duas pontas e cobrem dias inteiros:
 - No TJDFT, no TJES e no TJRN, a API compara o dia em UTC do instante que
   guarda, e a tabela traz o dia de Brasília: o registro das 21:00 às 23:59 de
   Brasília entra na janela do dia seguinte e sai com o próprio dia.
+- No TJDFT, `data_julgamento_*` traz só acórdãos, com um aviso: a API não
+  preenche essa data nas monocráticas. Para tê-las, use `data_publicacao_*`.
 - No PDPJ, `data_atualizacao_*` e `data_primeiro_ajuizamento_*` são data e
   hora (`yyyy-MM-dd'T'HH:mm:ss.SSS`) enviadas como foram escritas. Para
   cobrir um dia inteiro, escreva a hora final por extenso.
@@ -397,6 +403,12 @@ levanta `ValueError` antes de qualquer pedido.
   `UserWarning`. A página além do teto só levanta `ValueError` quando o total
   mostra que ela existe, depois do pedido da página 1. O processo que o
   portal repete em mais de uma página sai uma vez na tabela.
+  Sem `paginas`, a busca que passa das 1.999 páginas e cobre mais de um ano é
+  dividida por ano, com um `UserWarning` que diz cerca de quantas páginas serão
+  pedidas; o ano que sozinho passa delas vem até a 1.999, com
+  outro. Com `retomada`, a coleta dividida continua nos mesmos anos: retomada
+  depois da virada, não traz o ano novo. Sem `competencia`, `paginas` vale
+  para cada uma.
 - Com `paginas=None`, o download para no teto com um `UserWarning` (um
   aviso do Python). A exceção é onde `auto_chunk` divide a busca por data
   (TJBA, TJMT, TJPA, TJPB, TJPE, TJRO, ComunicaCNJ e Falcão; ver
@@ -653,6 +665,140 @@ Repetir a chamada sem dizer a instância levanta `PastaRecusadaError`, para não
 juntar duas buscas diferentes na mesma pasta: passe `turmas_recursais=False`
 para continuar a coleta ou use outra pasta para a busca nova.
 
+### TJPA, TJRJ e TJTO: turmas recursais no `cjsg`, sentenças no `cjpg` (depois da 0.7.0)
+
+O `cjsg` dos três também passa a trazer as decisões das turmas recursais, com
+os mesmos `segundo_grau` e `turmas_recursais` e a mesma coluna `instancia` do
+eSAJ (ver acima).
+
+| Quero | TJPA, antes | TJRJ, antes | TJTO, antes | Agora |
+| --- | --- | --- | --- | --- |
+| Só o 2º grau (o padrão antigo) | sem `origem` | `origem="1"` | `cjsg` | `turmas_recursais=False` |
+| Só as turmas recursais | `origem` com o nome das turmas | `origem="4"` | `cjpg(tipo_documento="acordaos")` | `segundo_grau=False` |
+| As duas | `origem` com os dois nomes | duas buscas e `pd.concat` | duas buscas e `pd.concat` | o padrão |
+
+- **TJPA.** `origem` continua a fazer a mesma busca, com `DeprecationWarning`,
+  e sai na 0.9.0.
+- **TJRJ.** Cada instância é uma busca do portal: `paginas=1` traz a primeira
+  página de cada uma. `origem` continua, para os Tribunais de Alçada (`"2"` e
+  `"3"`) e o Conselho da Magistratura (`"5"`), e não combina com os dois
+  parâmetros.
+- **TJTO.** Os acórdãos das duas instâncias vêm numa busca só; as
+  monocráticas, em uma busca para cada. As sentenças são só das turmas.
+
+O `cjpg` do TJTO trazia, sem `tipo_documento`, acórdãos de turma recursal, que
+o portal guarda junto do 1º grau. O padrão agora são as sentenças:
+
+```python
+# Antes: acórdãos de turma recursal
+tjto.cjpg("dano moral")
+# Depois: os mesmos acórdãos
+tjto.cjsg("dano moral", segundo_grau=False)
+
+# Antes: as sentenças
+tjto.cjpg("dano moral", tipo_documento="sentencas")
+# Depois: as sentenças, sem as poucas de turma recursal
+tjto.cjpg("dano moral")
+```
+
+A pasta de `retomada` do TJRJ começada na 0.7.0 continua com
+`turmas_recursais=False`. As do TJPA e do TJTO não continuam, porque o tamanho
+da página também mudou.
+
+### TRF3, TJGO, TJES, TJMG e TJMT: as turmas recursais nos demais tribunais (depois da 0.7.0)
+
+O `cjsg` do TRF3 também passa a trazer as decisões das turmas recursais, com
+os mesmos `segundo_grau` e `turmas_recursais` e a mesma coluna `instancia` do
+eSAJ (ver acima). O TJGO, o TJES e o TJSC já as traziam: neles, a busca sem
+parâmetros não muda, e os dois nomes novos escolhem uma instância só.
+
+| Quero | TRF3, antes | TJGO, antes | TJES, antes | Agora |
+| --- | --- | --- | --- | --- |
+| Só o 2º grau | `cjsg`, o padrão | `id_instancia=15` | `jurisdicao="Tribunal de Justiça"` | `turmas_recursais=False` |
+| Só as turmas recursais | `base="turmas_recursais"` | `id_instancia=151` | `jurisdicao="Turma Recursal"` | `segundo_grau=False` |
+| As duas | duas buscas e `pd.concat` | `cjsg`, o padrão | `cjsg`, o padrão | o padrão |
+
+```python
+# Antes: só o TRF3
+trf3.cjsg("medicamento")
+# Depois: a mesma busca
+trf3.cjsg("medicamento", turmas_recursais=False)
+
+# Antes: as monocráticas das Turmas Recursais
+trf3.cjsg("medicamento", base="monocraticas_turmas_recursais")
+# Depois
+trf3.cjsg("medicamento", base="monocraticas", segundo_grau=False)
+```
+
+- **TRF3.** Cada instância é uma busca do portal: `paginas=1` traz a primeira
+  página de cada uma, e as duas custam o dobro dos pedidos. A pasta de
+  `retomada` começada na 0.7.0 continua com `turmas_recursais=False` e
+  `tamanho_pagina=10`, o tamanho de página de antes.
+- **Nomes antigos.** `id_instancia`, `jurisdicao` e as duas `base` das turmas
+  continuam a fazer a mesma busca, com `DeprecationWarning`, e saem na 0.9.0.
+- **TJMG.** As turmas ficam em buscas do portal com outros filtros, e a busca
+  sem `base` avisa que elas ficam de fora. Passe `base="acordaos"` para buscar
+  só no tribunal sem o aviso, ou `base="turmas_recursais"` e
+  `base="turmas_recursais_pje"` para buscá-las.
+- **TJMT.** A coluna `instancia` traz `"segundo_grau"` e `"turma_recursal"` no
+  lugar de `"Segunda"` e `"Recursal"`.
+
+### TJPI `cjsg`: de `data_julgamento_*` para `data_publicacao_*` (depois da 0.7.0)
+
+O portal do TJPI só filtra pela data de publicação, e o juscraper oferecia esse
+filtro com o nome de data de julgamento. A busca é a mesma; só o nome mudou:
+
+| Antes | Agora |
+| --- | --- |
+| `data_julgamento_inicio` | `data_publicacao_inicio` |
+| `data_julgamento_fim` | `data_publicacao_fim` |
+
+```python
+# Antes
+tjpi.cjsg("dano moral", data_julgamento_inicio="01/03/2025", data_julgamento_fim="31/03/2025")
+
+# Depois: a mesma busca
+tjpi.cjsg("dano moral", data_publicacao_inicio="01/03/2025", data_publicacao_fim="31/03/2025")
+```
+
+O nome antigo continua valendo, com `DeprecationWarning`, e sai na 0.9.0. Se
+você usou o filtro para escolher decisões pela data do julgamento, o recorte
+foi feito pela publicação. `jus.cjsg` com `data_julgamento_*` trata o TJPI como
+tribunal sem o filtro: recusa a chamada ou, com `"todos"`, deixa-o de fora com um
+aviso.
+
+A pasta de `retomada` começada com o nome antigo continua com o novo.
+
+### TJRJ `cjsg`: todos os anos e todas as competências no padrão (depois da 0.7.0)
+
+Sem `ano_inicio` nem `ano_fim`, o `cjsg` do TJRJ buscava só o ano corrente, e
+sem `competencia`, só a cível, sem aviso. Agora busca todos os anos que o
+formulário oferece, desde 1975, e cada competência das duas instâncias; a nova coluna
+`competencia` diz de qual busca veio cada processo. Só com `ano_inicio`, a
+busca continua indo até o ano corrente.
+
+```python
+# Antes: só a cível de 2026
+tjrj.cjsg("tráfico de drogas")
+
+# Depois: a mesma busca
+tjrj.cjsg("tráfico de drogas", competencia=1, ano_inicio=2026, turmas_recursais=False)
+```
+
+- O número de pedidos cresce. `paginas=1` traz a página 1 de cada
+  competência de cada instância. Sem `paginas`, um termo amplo é dividido por ano e pode levar
+  dias: "tráfico de drogas" tinha 183.644 processos criminais em 26/12/2026,
+  mais de 18 mil páginas, a cerca de 2,5 segundos cada, com a pausa. Restrinja
+  os anos ou use `retomada`.
+- O `cjsg_download` acrescenta a cada página a chave `Competencia`, de que o
+  `cjsg_parse` tira a coluna. Nas páginas gravadas por uma versão anterior, a
+  coluna sai vazia.
+- A pasta de `retomada` começada na 0.7.0 sem `ano_inicio` ou sem
+  `competencia` é recusada com `PastaRecusadaError`: use outra pasta para a
+  busca nova. A antiga ainda se lê com `cjsg_parse(pasta)`. A começada com os
+  dois continua com `turmas_recursais=False`, salvo a de vários anos que passa das 1.999 páginas, que
+  recomeça dividida por ano, com um `UserWarning`.
+
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 
 `TJMTScraper.cjsg_parse(brutos, tipo_consulta=...)` nunca mudou a tabela: a
@@ -715,7 +861,9 @@ formato antigos, e só as novas saem como acima. Colete numa pasta nova ou junte
 as colunas como acima. No `download_documents` do JusBR e do PDPJ, a pasta
 começada com a tabela de um `cpopg` ou de um `documentos` anterior é recusada
 (`PastaRecusadaError`) com a tabela coletada de novo, porque o número mudou:
-retome com a tabela salva antes ou comece numa pasta nova.
+no PDPJ, retome com a
+tabela salva antes ou comece numa pasta nova; no JusBR, a pasta da 0.7.0 é
+sempre recusada, e a coleta começa numa pasta nova.
 
 ### Classe, assunto e órgão julgador em `classe`, `assunto` e `orgao_julgador` (depois da 0.7.0)
 
@@ -726,7 +874,7 @@ mudam: o valor sai como a fonte o escreve ("Apelação Cível" num tribunal,
 
 | Onde | Antes | Depois |
 | --- | --- | --- |
-| `cjsg`, `cjsg_parse`, `baixar_acordaos` e `baixar_acordaos_por_processo` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | só `classe_assunto` | `classe_assunto`, e também `classe` e `assunto` quando o texto tem uma barra só |
+| `cjsg`, `cjsg_parse`, `baixar_acordaos` e `baixar_acordaos_por_processo` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | só `classe_assunto` | `classe_assunto`, e também `classe` e `assunto`, separados pela lista de classes do portal |
 | `cjpg`, `cjpg_parse` e `baixar_sentencas` do TJSP e do TJMS | `vara` | `orgao_julgador` |
 | `cpopg` e `cpopg_parse` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS (tabela `basicos`) | `vara` | `orgao_julgador` |
 | TJGO `cjsg` | `serventia` | `orgao_julgador` |
@@ -736,9 +884,12 @@ mudam: o valor sai como a fonte o escreve ("Apelação Cível" num tribunal,
 
 O eSAJ escreve a classe e o assunto num texto só, `Apelação Cível / Condomínio`.
 Separar na primeira barra erraria: a classe pode ter barra ("Apelação / Remessa
-Necessária"), e o assunto também ("Esbulho / Turbação / Ameaça"). Com duas
-barras ou mais, `classe` e `assunto` ficam vazios, e o texto segue em
-`classe_assunto`. O `assuntos` do DataJud continua a lista da API, que não diz
+Necessária"), e o assunto também ("Esbulho / Turbação / Ameaça"). Por isso a
+classe termina onde termina um nome da lista de classes do formulário de busca,
+que vem com o juscraper e não custa pedido (#1466). Se a lista não resolve (a
+classe não está nela e há duas barras ou mais, ou há duas leituras possíveis),
+`classe` e `assunto` ficam vazios, um `UserWarning` diz em quantas linhas, e o
+texto segue em `classe_assunto`. O `assuntos` do DataJud continua a lista da API, que não diz
 qual é o principal. Os filtros não mudam (`vara` no `cjpg`, `orgao_julgador` no
 DataJud).
 
@@ -1098,10 +1249,9 @@ a instalar (`pip install 'juscraper[navegador]'`).
 O `JusbrScraper.auth_firefox()` e o extra `firefox` saíram na 0.7.0; chamar
 o método levanta `AttributeError`. Ele lia a sessão do SSO (o login único)
 da PDPJ no perfil do Firefox e não aproveitava o refresh token (o código que
-renova o acesso), então a coleta parava quando o token vencia. Use
-`auth_govbr()`, com o extra `navegador`
-(`pip install 'juscraper[navegador]'`): ele faz o login no gov.br no Chrome,
-no Chromium ou no Edge, guarda o token em cache e o renova sozinho (ver
+renova o acesso), então a coleta parava quando o token vencia. Use `auth_govbr()`: ele faz o login no gov.br no Chrome,
+no Chromium ou no Edge já instalado no computador (sem precisar de extra
+opcional), guarda o token em cache e o renova sozinho (ver
 [Instalação e acesso](setup.md#login-no-jusbr-e-no-pdpj)). Sem
 navegador com janela, passe a `auth(token)` um token já obtido.
 
@@ -1491,7 +1641,7 @@ seguinte, porque filtra (ver [TJBA `cjsg`](#tjba-cjsg)).
 | TJPA `cjsg` | `buscar_em` | retirar: o portal procura na ementa e no inteiro teor |
 | TJPA `cjsg` | `query_type` | ligar as palavras com `E` no termo para exigir todas (`"furto E roubo"`); soltas, basta uma |
 | TJRR `cjsg` | `especie` | filtrar pela coluna `tipo_decisao` |
-| TJES `cjpg` | `jurisdicao` | retirar: o core `pje1g` não tem o campo; no `cjsg`, continua nos cores `pje2g` e `pje2g_mono` |
+| TJES `cjpg` | `jurisdicao` | retirar: o core `pje1g` não tem o campo; no `cjsg`, é o nome antigo de `segundo_grau` e `turmas_recursais` |
 
 No `cjsg` do TJES, os cores `legado` e `turma_recursal_legado` recusam com
 `ValidationError` os filtros que não têm, e que viravam busca no texto:
@@ -1535,8 +1685,8 @@ tjdft = jus.scraper("tjdft")   # servidor REST JSON (AAAA-MM-DD)
 # Texto, em qualquer um dos quatro formatos aceitos, convertido por dentro:
 tjsp.cjsg("dano moral", paginas=1, data_julgamento_inicio="01/03/2024")
 tjsp.cjsg("dano moral", paginas=1, data_julgamento_inicio="2024-03-01")
-tjdft.cjsg("habeas",    paginas=1, data_julgamento_inicio="01/03/2024")
-tjdft.cjsg("habeas",    paginas=1, data_julgamento_inicio="2024-03-01")
+tjdft.cjsg("habeas",    paginas=1, data_publicacao_inicio="01/03/2024")
+tjdft.cjsg("habeas",    paginas=1, data_publicacao_inicio="2024-03-01")
 
 # Ou passe um date / datetime direto:
 tjsp.cjsg("dano moral", paginas=1, data_julgamento_inicio=dt.date(2024, 3, 1))
@@ -2146,6 +2296,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `delegacia`) são gravadas à parte para cada processo, e `cpopg_parse` na
     pasta devolve todas elas. `ColetaParcialError.resultado` guarda só
     `basicos`, porque ele é sempre um DataFrame.
+  - A pasta gravada antes das colunas `id_cnj` e `cd_processo` do `cpopg` as
+    ganha na leitura. A do `cposg` não guarda de onde tirar o código, e
+    `cd_processo` sai vazio nos processos já gravados: para tê-lo, colete
+    numa pasta nova. O `.resultado` da `ColetaParcialError` traz as linhas
+    como foram gravadas, sem completar as colunas.
   - O `diretorio` do `cpopg_download` e do `cposg_download` é a pasta dos
     HTMLs, que a `retomada` substitui: com ela, ele levanta `ValueError`
     antes de qualquer pedido, salvo no `cpopg_download` com
@@ -2321,7 +2476,8 @@ df = tjsp.baixar_acordaos(df)
   `juscraper.common.texto.html_para_texto` tira o texto dela.
 - **Um documento só.** `baixar_acordao_eproc(id_jurisprudencia)`.
 - **Pausa.** 3 s ou mais entre dois pedidos ao eproc, mesmo com `sleep_time`
-  menor. O bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
+  menor. O pedido que o firewall recusa se repete uma vez, 5 minutos depois. O
+  bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
   o outro, passe só as linhas dele.
 - **Tabela lida de CSV.** Use `dtype={"id_jurisprudencia": str}`: o id tem 30
   dígitos, e como número perde os últimos (`entrada_invalida`).
@@ -2899,8 +3055,13 @@ aviso.
 
 ### TJPR `cjsg`
 
-- **`ementa` é `None` em dois casos.** As decisões monocráticas não têm
-  ementa no portal. As decisões cuja ementa o portal ainda não liberou
+- **O termo é procurado na ementa.** Ficam de fora as monocráticas sem ementa
+  e os acórdãos que só trazem o termo no voto. `buscar_em="inteiro_teor"`
+  procura no texto e na ementa (a opção "AMBAS" do portal; a opção "INTEIRO
+  TEOR" dele deixa de fora as decisões com o termo só na ementa).
+- **`ementa` é `None` em dois casos.** Parte das decisões, em geral
+  monocráticas, não tem ementa no portal, que na busca no inteiro teor mostra
+  o texto no lugar dela; o texto vem com `incluir_inteiro_teor=True`. As decisões cuja ementa o portal ainda não liberou
   mostram o aviso "Conteúdo pendente de análise e liberação para consulta
   pública." no lugar do texto. Isso é comum, e não só em decisões recentes
   (79 das 100 primeiras linhas de `cjsg('"apostas online"')` em 30/11/2026;
@@ -2912,7 +3073,7 @@ aviso.
   Corte Interamericana de Direitos Humanos, fora do filtro de data. Eles
   ficam de fora por padrão; `incluir_corte_idh=True` os mantém, com a coluna
   `fonte`.
-- **O texto da decisão é opcional.** A busca do portal só mostra a ementa.
+- **O texto da decisão é opcional.** A lista do portal mostra a ementa.
   `cjsg(..., incluir_inteiro_teor=True)` traz o texto inteiro na coluna
   `inteiro_teor`, também nas monocráticas, sem pedido a mais: vem na mesma
   página das ementas completas (cerca de 1 MB). É a transcrição que o portal

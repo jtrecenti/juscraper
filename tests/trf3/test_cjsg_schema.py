@@ -23,7 +23,9 @@ def test_sistema_interamericano_sem_letra_nem_numero_e_recusado(caso):
 )
 def test_sistema_interamericano_valido_passa(caso, esperado):
     """Trecho com letra ou número passa como veio; dígitos são o ID; só espaços é filtro não informado."""
-    assert InputCJSGTRF3(pesquisa="x", sistema_interamericano=caso).sistema_interamericano == esperado
+    assert InputCJSGTRF3(
+        pesquisa="x", sistema_interamericano=caso, turmas_recursais=False
+    ).sistema_interamericano == esperado
 
 
 @pytest.mark.parametrize(
@@ -34,7 +36,7 @@ def test_sistema_interamericano_valido_passa(caso, esperado):
             "um intervalo de datas só",
         ),
         ({"pesquisa": "x", "base": "monocraticas", "ementa": "dano"}, "não aceita o\\(s\\) filtro\\(s\\) ementa"),
-        ({"pesquisa": "x", "base": "turmas_recursais", "legislacao": "lei 9615"}, "legislacao"),
+        ({"pesquisa": "x", "segundo_grau": False, "legislacao": "lei 9615"}, "legislacao"),
         ({"pesquisa": "   "}, "informe ao menos um de: pesquisa"),
         ({"pesquisa": "", "relator": "   "}, "informe ao menos um de: pesquisa"),
     ],
@@ -52,7 +54,7 @@ def test_combinacao_que_o_formulario_nao_expressa_e_recusada(campos, mensagem):
         {"pesquisa": "", "relator": "FULANO"},
         {"pesquisa": "", "data_publicacao_inicio": "01/01/2026"},
         {"pesquisa": "x", "base": "monocraticas", "ementa": "   "},
-        {"pesquisa": "x", "base": "acordaos", "legislacao": "lei 9615"},
+        {"pesquisa": "x", "turmas_recursais": False, "legislacao": "lei 9615"},
     ],
     ids=["uma-data", "so-filtro", "so-data", "filtro-ausente-so-espacos", "filtro-de-acordaos-na-base-certa"],
 )

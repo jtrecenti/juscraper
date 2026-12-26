@@ -78,27 +78,28 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
     )
 
 
+def linha_base(cnj: str, uuid: str) -> dict:
+    """Um processo com um documento só de texto."""
+    documento = {
+        "idDocumento": uuid,
+        "sequencia": 1,
+        "descricao": "Peticao",
+        "tipo": "PETICAO",
+        "arquivo": {"id": "a"},
+        "hrefTexto": f"/processos/{cnj}/documentos/{uuid}/texto",
+    }
+    return {
+        "processo_pesquisado": cnj,
+        "numeroProcesso": cnj,
+        "processo": cnj,
+        "idCodexTribunal": "TRIB",
+        "detalhes": {"dadosBasicos": {"documentos": [documento]}},
+    }
+
+
 def tabela_base() -> pd.DataFrame:
     """Dois processos, cada um com um documento só de texto."""
-
-    def linha(cnj: str, uuid: str) -> dict:
-        documento = {
-            "idDocumento": uuid,
-            "sequencia": 1,
-            "descricao": "Peticao",
-            "tipo": "PETICAO",
-            "arquivo": {"id": "a"},
-            "hrefTexto": f"/processos/{cnj}/documentos/{uuid}/texto",
-        }
-        return {
-            "processo_pesquisado": cnj,
-            "numeroProcesso": cnj,
-            "processo": cnj,
-            "idCodexTribunal": "TRIB",
-            "detalhes": {"dadosBasicos": {"documentos": [documento]}},
-        }
-
-    return pd.DataFrame([linha(CNJ_1, "uuid-1"), linha(CNJ_2, "uuid-2")])
+    return pd.DataFrame([linha_base(CNJ_1, "uuid-1"), linha_base(CNJ_2, "uuid-2")])
 
 
 def registrar_texto(cnj: str, uuid: str, *, callback=None) -> None:

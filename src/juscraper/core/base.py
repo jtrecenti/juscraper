@@ -13,13 +13,16 @@ from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from numbers import Integral
 from pathlib import Path
-from typing import Any, ParamSpec, TypeVar, cast
+from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, cast
 
 from pydantic import BaseModel
 
 from juscraper.common.sob_demanda import pd
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.tabelas import limpar_textos
+
+if TYPE_CHECKING:
+    import numpy as np
 
 logger = logging.getLogger("juscraper.core.base")
 
@@ -30,25 +33,43 @@ logger = logging.getLogger("juscraper.core.base")
 _TRAVA_DIRETORIO_TEMPORARIO = threading.Lock()
 
 
-def _ausente_a_trocar(coluna: pd.Series) -> object:
-    """O marcador do ausente da coluna (``None`` no texto, ``NaT`` na de datas), ou ``False`` sem nada a trocar."""
+def _e_coluna_de_datas(valores: np.ndarray, ausentes: np.ndarray, primeiro: int) -> bool:
+    """Se todos os valores presentes são ``date`` ou ``time``, conferindo o primeiro antes de fatiar."""
+    return isinstance(valores[primeiro], (datetime.date, datetime.time)) and all(
+        isinstance(valor, (datetime.date, datetime.time)) for valor in valores[~ausentes]
+    )
+
+
+def _troca_coluna_object(coluna: pd.Series) -> np.ndarray | None:
+    """Novo array ``object`` com o marcador certo nos ausentes, ou ``None`` se a coluna já está normalizada."""
+    ausentes = coluna.isna().to_numpy(dtype=bool, copy=False)
+    if not ausentes.any():
+        return None
+    valores = coluna.to_numpy(copy=False)
+    vazios = valores[ausentes]
+    primeiro = int(ausentes.argmin(axis=0).item())
+    if ausentes[primeiro]:
+        # Coluna toda vazia: a de datas já vem em ``NaT`` do conversor; a de texto, em ``None``.
+        if all(valor is pd.NaT for valor in vazios) or all(valor is None for valor in vazios):
+            return None
+        marcador: object = None
+    else:
+        marcador = pd.NaT if _e_coluna_de_datas(valores, ausentes, primeiro) else None
+        if all(valor is marcador for valor in vazios):
+            return None
+    novo = valores.copy()
+    novo[ausentes] = marcador
+    return novo
+
+
+def _coluna_normalizada(coluna: pd.Series) -> np.ndarray | None:
+    """Novo array ``object`` para ``coluna``, ou ``None`` quando ela não muda."""
     tipo = coluna.dtype
     if isinstance(tipo, pd.StringDtype):
-        return None if tipo.na_value is not pd.NA else False
-    if not pd.api.types.is_object_dtype(tipo):
-        return False
-    ausentes = coluna.isna()
-    if not ausentes.any():
-        return False
-    presentes, vazios = coluna[~ausentes], coluna[ausentes]
-    # Coluna de datas em ``object`` é data, não texto: o ausente sai ``NaT``,
-    # como nas colunas ``datetime64`` ("Datas na saída" do CONTRIBUTING). A toda
-    # vazia é de datas quando o conversor já a deixou em ``NaT``.
-    if presentes.empty and all(valor is pd.NaT for valor in vazios):
-        return False
-    if not presentes.empty and all(isinstance(valor, (datetime.date, datetime.time)) for valor in presentes):
-        return pd.NaT if any(valor is not pd.NaT for valor in vazios) else False
-    return False if all(valor is None for valor in vazios) else None
+        return coluna.array.to_numpy(dtype=object, na_value=None) if tipo.na_value is not pd.NA else None
+    if pd.api.types.is_object_dtype(tipo):
+        return _troca_coluna_object(coluna)
+    return None
 
 
 def _texto_ausente_como_none(tabela: pd.DataFrame) -> pd.DataFrame:
@@ -62,17 +83,17 @@ def _texto_ausente_como_none(tabela: pd.DataFrame) -> pd.DataFrame:
     trocar, a tabela volta sem cópia.
     """
     trocas = [
-        (posicao, marcador)
+        (posicao, novo)
         for posicao in range(tabela.shape[1])
-        if (marcador := _ausente_a_trocar(tabela.iloc[:, posicao])) is not False
+        if (novo := _coluna_normalizada(tabela.iloc[:, posicao])) is not None
     ]
     if not trocas:
         return tabela
-    tabela = tabela.copy()
-    for posicao, marcador in trocas:
-        coluna = tabela.iloc[:, posicao].astype(object)
-        # Os stubs do pandas não listam ``Series`` em ``isetitem``, que a aceita.
-        tabela.isetitem(posicao, coluna.where(coluna.notna(), marcador))  # type: ignore[arg-type]
+    tabela = tabela.copy(deep=False)
+    for posicao, novo in trocas:
+        # Os stubs do pandas não listam ``Series`` em ``isetitem``, que a aceita;
+        # ``Series(..., dtype=object)`` impede o pandas 3 de reinferir ``str``.
+        tabela.isetitem(posicao, pd.Series(novo, index=tabela.index, dtype=object))  # type: ignore[arg-type]
     return tabela
 
 

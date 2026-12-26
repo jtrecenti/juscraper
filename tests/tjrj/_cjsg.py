@@ -1,18 +1,43 @@
 """Rotas do ``cjsg`` do TJRJ registradas no ``responses`` por mais de um arquivo de teste."""
+import contextlib
 import json
+from collections.abc import Generator
+from unittest import mock
 
 import responses
 from responses.matchers import json_params_matcher
 
+from juscraper.courts.tjrj import client, download
 from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL, build_cjsg_payload, extract_viewstate_fields
 from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
 
+_P = "ctl00$ContentPlaceHolder1$"
+_ANOS = {"cmbAnoInicio": "ano_inicio", "cmbAnoFim": "ano_fim"}
 RESULTS_PAGE_URL = "https://www3.tjrj.jus.br/EJURIS/ProcessarConsJurisES.aspx"
 
 
 def form_html() -> str:
     return load_sample("tjrj", "cjsg/post_initial.html")
+
+
+@contextlib.contextmanager
+def sem_formulario() -> Generator[mock.MagicMock, None, None]:
+    """O formulário do sample, sem rede, e cada busca registrada com o ``PageSeq`` "<competência>:<início>-<fim>"."""
+    with (
+        mock.patch.object(client, "abrir_formulario", return_value=form_html()),
+        mock.patch.object(
+            download, "_formulario_da_origem",
+            side_effect=lambda _pedir, _inp, origem, _html: download._Formulario(  # noqa: SLF001 - fora do laço
+                origem, form_html(), {}
+            ),
+        ) as abrir,
+        mock.patch.object(
+            download, "_registrar_busca",
+            side_effect=lambda _pedir, _formulario, competencia, anos: f"{competencia}:{anos[0]}-{anos[1]}",
+        ),
+    ):
+        yield abrir
 
 
 def xhr_payload(filename: str) -> dict:
@@ -26,8 +51,11 @@ def _expected_body_subset(pesquisa: str, **overrides) -> dict:
     Built off ``build_cjsg_payload`` so the contract drifts with the source.
     """
     hidden = extract_viewstate_fields(form_html())
-    anos = {campo: overrides.pop(campo) for campo in ("ano_inicio", "ano_fim", "competencia") if campo in overrides}
-    body: dict = build_cjsg_payload(hidden, InputCJSGTJRJ(pesquisa=pesquisa, **overrides), **anos)
+    do_form = {nome: overrides.pop(nome) for nome in ("origem", "competencia") if nome in overrides}
+    anos = {f"{_P}{combo}": overrides.pop(nome) for combo, nome in _ANOS.items() if nome in overrides}
+    body: dict = build_cjsg_payload(
+        hidden, InputCJSGTJRJ(pesquisa=pesquisa, **overrides), **{"origem": "1", **do_form}
+    ) | anos
     for campo in ("__VIEWSTATE", "__VIEWSTATEGENERATOR", "__EVENTVALIDATION"):
         body.pop(campo, None)
     return body

@@ -14,6 +14,7 @@ CNJ = "1000149-71.2024.8.26.0346"
 # teste importasse a constante do módulo testado, uma reordenação dela passaria.
 CPOSG_COLUNAS_ORDENADAS = [
     "id_cnj",
+    "cd_processo",
     "id_original",
     "processo",
     "status",

@@ -53,6 +53,12 @@ def test_cpopg_le_o_processo_com_todas_as_movimentacoes_da_pagina(sigla, tmp_pat
     esperado = cpopg_parse_single(str(caminho_do_sample(sigla, "cpopg/search.html")))
     basicos = tabelas["basicos"]
     assert basicos["processo"].tolist() == [cnj]
+    codigo = basicos["cd_processo"].iloc[0]
+    assert f"processo.codigo={codigo}" in caminho_do_sample(sigla, "cpopg/search.html").read_text(encoding="utf-8")
+    for nome, tabela in tabelas.items():
+        assert list(tabela.columns[:3]) == ["file_path", "id_cnj", "cd_processo"], nome
+        assert set(tabela["id_cnj"]) <= {cnj}, nome
+        assert set(tabela["cd_processo"]) <= {codigo}, nome
     assert basicos["motivo_falha"].tolist() == [None]
     assert basicos["classe"].tolist() == ["Procedimento Comum Cível"]
     assert len(tabelas["movimentacoes"]) == len(esperado["movimentacoes"]) > 20

@@ -66,6 +66,11 @@ dependencies = [
     # lê o fuso do sistema e, onde ele falta (Windows, imagem mínima de contêiner), deste pacote.
     # O piso é o do pandas 2, que já o exige.
     "tzdata>=2022.7",
+    # Cliente WebSocket puro em Python, sem dependências transitivas, para falar CDP direto com o
+    # Chrome/Chromium/Edge já instalado na máquina (core/cdp.py, usado pelo `auth_govbr()`).
+    # O piso 15.0 traz o parâmetro `proxy=None` em `websockets.sync.client.connect`, que impede
+    # variáveis HTTP_PROXY/ALL_PROXY de interceptarem a conexão local em 127.0.0.1.
+    "websockets>=15.0",
 ]
 
 [project.optional-dependencies]
@@ -110,7 +115,7 @@ dev = [
 ]
 navegador = [
     # Playwright: obtém o cookie aws-waf-token dos portais atrás do desafio JavaScript do AWS WAF
-    # (STF, TJPE) e conecta por CDP ao Chrome da máquina no login gov.br do JusBR e do PDPJ (`auth_govbr()`).
+    # (STF, TJPE) e conecta por CDP ao Chrome da máquina nos CAPTCHAs de TSE, TJGO e TJMS.
     "playwright>=1.49",
 ]
 tls = [
@@ -414,6 +419,8 @@ filterwarnings = [
     "error",
     # Toda busca do TJSP que chega a 2025 avisa que parte das decisões está no eproc; o teste do aviso o captura.
     "ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning",
+    # A busca vazia do cjpg do eSAJ avisa que vai ser repetida; os testes do aviso o capturam.
+    "ignore::juscraper.courts._esaj.exceptions.BuscaVaziaRepetidaWarning",
     # Busca do TJPR traz ementas que o portal ainda não liberou; o teste do aviso o captura.
     "ignore::juscraper.courts.tjpr.exceptions.EmentaPendenteWarning",
     # O cjsg do TJBA avisa da decisão repetida entre páginas, conforme a ordem do portal no momento; o teste do aviso
@@ -422,9 +429,14 @@ filterwarnings = [
     # cobertura de 98% para 91%, #1116). tests/test_filtros_de_aviso_sem_import_pesado.py reprova a classe cujo import
     # puxa um raspador.
     "ignore:TJBA. .*repetida:UserWarning",
+    # O cjsg do TJMG sem base= avisa que as turmas recursais ficam em outras buscas; o teste do aviso o captura.
+    "ignore:TJMG cjsg. a busca traz só os acórdãos do tribunal:UserWarning",
     # O cjsg do TJBA avisa das decisões que o portal informa e não serve (1.020 informadas e 1.016 servidas em
     # 14/03/2024); o teste do aviso o captura. Também pelo texto, pelo mesmo motivo.
     "ignore:TJBA. .*passada.*pelas páginas trouxeram:UserWarning",
+    # O cjpg e o cjsg do TJES avisam das cópias que o portal guarda da mesma decisão; os testes do aviso o capturam.
+    # Pelo texto, pelo motivo do TJBA.
+    "ignore:TJES cj.*em dobro:UserWarning",
     # Busca do TJPA com filtro de data deixa de fora decisões sem a data no índice; o teste do aviso o captura.
     "ignore::juscraper.courts.tjpa.exceptions.FiltroDeDataIncompletoWarning",
     # O cjsg completo do TJGO avisa das decisões que o portal conta e não lista; os testes do aviso o capturam. Pelo
@@ -432,6 +444,8 @@ filterwarnings = [
     "ignore:TJGO. a busca trouxe .*conta decisões que não lista:UserWarning",
     # Busca do TJRS no inteiro teor não acha as decisões do eproc, de 2019 em diante; o teste do aviso o captura.
     "ignore::juscraper.courts.tjrs.exceptions.SemInteiroTeorDoEprocWarning",
+    # Busca do TJDFT por data de julgamento deixa de fora as monocráticas; o teste do aviso o captura.
+    "ignore::juscraper.courts.tjdft.exceptions.MonocraticasSemDataDeJulgamentoWarning",
 ]
 # Prazo por teste (pytest-timeout), local e no CI. Os `integration` ficam com PRAZO_INTEGRACAO (tests/conftest.py); os
 # notebooks rodam com --timeout=0 (o prazo é o --nbmake-timeout, por célula). Teste que precisa de mais tempo de propósito
