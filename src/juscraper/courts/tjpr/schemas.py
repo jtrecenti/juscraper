@@ -13,6 +13,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.cjsg import Instancia
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 
@@ -60,6 +61,7 @@ class OutputCJSGTJPR(OutputCJSGBase, OutputRelatoriaMixin):
 
     # Opcional só por causa das linhas da Corte IDH, que não têm processo.
     processo: str | None = None  # type: ignore[assignment]
+    instancia: Instancia | None = None
     id_documento: str | None = None
     tipo_decisao: str | None = None
     url_documento: str | None = None

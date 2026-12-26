@@ -19,7 +19,7 @@ from responses.matchers import header_matcher, json_params_matcher
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
-from juscraper.aggregators.datajud.mappings import TIPOS_MOVIMENTACAO
+from juscraper.aggregators.datajud.movimentos import TIPOS_MOVIMENTACAO
 from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
 from tests.datajud._listar_processos import QUERY_PERSONALIZADA

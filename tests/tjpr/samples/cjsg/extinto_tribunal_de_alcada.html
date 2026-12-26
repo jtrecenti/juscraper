@@ -1,0 +1,1774 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+
+
+
+
+
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="pt" lang="BR">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=ISO-8859-1" />
+<meta http-equiv="Cache-Control" content="No-Cache" />
+<meta http-equiv="Pragma" content="No-Cache" />
+<meta http-equiv="Expires" content="0" />
+
+<meta name="google-site-verification" content="DxuNw3ZIz5TEYK6wyygtx4Q3g-I2joR-ssXHLI2yNZU" />
+
+
+
+
+
+
+
+
+<link rel="stylesheet" type="text/css" href="/jurisprudencia/css/screen.css?updateIdx=31"/>
+
+<link rel="stylesheet" type="text/css" href="/jurisprudencia/css/window/default.css?updateIdx=31"/>
+<link rel="stylesheet" type="text/css" href="/jurisprudencia/css/window/tjpr.css?updateIdx=31"/>
+
+
+ 
+
+
+
+
+
+
+
+<script type="text/javascript" src="/jurisprudencia/js/prototype.js"></script>
+<script type="text/javascript" src="/jurisprudencia/js/window/window.js"></script>
+<script type="text/javascript" src="/jurisprudencia/js/window/effects.js"></script>
+
+
+<script type="text/javascript" src="/jurisprudencia/js/overlibmws/overlibmws.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/overlibmws/overlibmws_crossframe.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/overlibmws/overlibmws_iframe.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/overlibmws/overlibmws_hide.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/overlibmws/overlibmws_shadow.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/scriptaculous/scriptaculous.js"></script>
+<script type="text/javascript" src="/jurisprudencia/js/ajax/ajaxtags.js"></script>
+<script type="text/javascript" src="/jurisprudencia/js/ajax/ajaxtags_controls.js"></script>
+<script type="text/javascript" src="/jurisprudencia/js/ajax/ajaxtags_parser.js"></script>
+
+<script type="text/javascript" src="/jurisprudencia/js/calendar.js"></script>
+
+<script type="text/javascript" src="/jurisprudencia/js/html-form-input-mask.js"></script>
+
+
+<script type="text/javascript" src="/jurisprudencia/js/tjpr.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/projudi.js?updateIdx=31"></script>
+<script type="text/javascript" src="/jurisprudencia/js/jurishighlight.js?updateIdx=31"></script>
+<script type="text/javascript">
+  // Application root path for JavaScript functions
+  var appRootPath = "/jurisprudencia/";
+  
+  // Multiple onload function created by: Simon Willison
+  // http://simonwillison.net/2004/May/26/addLoadEvent/
+  function addLoadEvent(func) {
+    var oldonload = window.onload;
+    if (typeof window.onload != 'function') {
+      window.onload = func;
+    } else {
+      window.onload = function() {
+        if (oldonload) {
+          oldonload();
+        }
+        func();
+      }
+    }
+  }
+  // adds fields masks javascript listener
+  addLoadEvent(function() {
+    Xaprb.InputMask.setupElementMasks();
+  });
+  function seguro() {
+	  openDialog("/jurisprudencia/privado/autorizacao.do?actionType=autenticar", "Login", 700, 600);
+  }
+  function recarregar() {
+	  if (document.forms && document.forms.length>0) {
+		  document.forms[0].submit();
+	  } else {
+		  location.reload();
+	  }
+	  return true;
+  }
+</script>
+<script type="text/javascript" src="/jurisprudencia/js/jurisprudencia.js?updateIdx=31"></script>
+
+<title>jurisprudencia</title>
+</head>
+<body>
+	<div id="container">
+		
+
+
+
+
+
+
+<div id="header">
+  <div id="logo"><h1>Intranet - Tribunal de Justiça do Paraná</h1></div>
+  <h2>Jurisprudência</h2>
+  
+
+
+
+
+
+
+
+<script>
+	function handleeVoltar(url) {
+		event.preventDefault();
+
+		if (window !== window.top) {
+			// Está dentro de iframe
+			window.top.location.href = url;
+		} else {
+			// Página normal
+			window.location.href = url;
+		}
+	}
+</script>
+<div id="menuPublico" class="pos-acao">
+	
+
+	
+	<a href="/jurisprudencia/" onclick="handleeVoltar('/jurisprudencia/')">
+		INÍCIO
+		 |			
+	</a> 			
+	
+		
+															
+			<a href="/jurisprudencia/privado/autorizacao.do?actionType=autenticar">
+				ACESSO RESTRITO
+			</a>
+					
+			
+</div>
+
+</div>
+
+		
+		
+			
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<div id="menu">
+<ul id="menubar" >
+<li class="menubar" id="menu_random_name_241450253" onmouseover="menu(&quot;_random_name_241450253&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_241450253&quot;,&quot;out&quot;)">
+Usuários<br />
+<div id="sub_random_name_241450253" class="menubox" onmouseover="menu(&quot;_random_name_241450253&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_241450253&quot;,&quot;out&quot;)">
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+Autorização
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/gerenciamento/usuarioAutorizacao.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff7826b4c776d71316d3a6b758b3d398283" target="_self">Buscar usuário para autorizar</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/gerenciamento/usuarioAutorizacao.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff77c58d6b2daa5d801b39f7bcb4c27b19c" target="_self">Pesquisar autorizações</a>
+</li>
+</ul>
+</li>
+</ul></div>
+</div>
+</li>
+<li class="menubar" id="menu_random_name_417472323" onmouseover="menu(&quot;_random_name_417472323&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_417472323&quot;,&quot;out&quot;)">
+cedoc<br />
+<div id="sub_random_name_417472323" class="menubox" onmouseover="menu(&quot;_random_name_417472323&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_417472323&quot;,&quot;out&quot;)">
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+Análise de Ementas
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/cedoc/busca.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff77c58d6b2daa5d801b39f7bcb4c27b19c" target="_self">Análise</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/cedoc/relatorioAnalisesEmenta.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff7d88bd1d17bac0727df8ab941b113325a" target="_self">Relatórios</a>
+</li>
+</ul>
+</li>
+</ul></div>
+</div>
+</li>
+<li class="menubar" id="menu_random_name_393887353" onmouseover="menu(&quot;_random_name_393887353&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_393887353&quot;,&quot;out&quot;)">
+Administração<br />
+<div id="sub_random_name_393887353" class="menubox" onmouseover="menu(&quot;_random_name_393887353&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_393887353&quot;,&quot;out&quot;)">
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+Indexador
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff7826b4c776d71316d2fcc9c9d2d08203551532b44bce15593" target="_self">Gerenciar indexação</a>
+</li>
+</ul>
+</li>
+<li class="submenu" style="width:49%">
+Indexador
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff7826b4c776d71316d035ab90e01858508f11c7a95d30473ab" target="_self">Efetuar consultas dentro do índice (miniluke).</a>
+</li>
+</ul>
+</li>
+</ul></div>
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+Unificação
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff7826b4c776d71316d16734d9de72ed6bad02a3b8a5858a11e" target="_self">Unificar índices de comarcas, orgao julgador ou magistrados.</a>
+</li>
+</ul>
+</li>
+<li class="submenu" style="width:49%">
+Segredo de justiça
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff7e170724a2dd036cd3b15bd960fd1ad7e052cddbda416b6a9" target="_self">Colocar em segredo de justiça</a>
+</li>
+</ul>
+</li>
+</ul></div>
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+Atualizar processo
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff7ac35bde6d0359b3db0f4886d2e0f262cd20932c37dd1bd45" target="_self">Modificar arquivo</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff7ac35bde6d0359b3d434de34544bf55a345c5cbdc7f079d69" target="_self">Modificar ementa</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff7ac35bde6d0359b3d0aa1da2ef7a779aacb8cc3122d58e21c" target="_self">Modificar acórdão</a>
+</li>
+</ul>
+</li>
+<li class="submenu" style="width:49%">
+Jurisprudência
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/admin/indexacao.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff79f3a6e926fdc6548211b6b8048462cd21abd21b531d794c5dc121d5369904ae7" target="_self">Editar item</a>
+</li>
+</ul>
+</li>
+</ul></div>
+</div>
+</li>
+<li class="menubar" id="menu_random_name_330750064" onmouseover="menu(&quot;_random_name_330750064&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_330750064&quot;,&quot;out&quot;)">
+Corte IDH<br />
+<div id="sub_random_name_330750064" class="menubox" onmouseover="menu(&quot;_random_name_330750064&quot;,&quot;over&quot;)" onmouseout="menu(&quot;_random_name_330750064&quot;,&quot;out&quot;)">
+<div class="menuline"><ul>
+<li class="submenu" style="width:49%">
+A&ccedil;&otilde;es
+<ul class="menuitem">
+<li>
+<a href="/jurisprudencia/privado/cidh/importarPlanilhas.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff798478c9e4b14993ef0e48aed5aeba59b" target="_self">Importar planilhas</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/cidh/verificarPendentes.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff74bc321c7e44136314434ea57798de5bc8143165ed2e21d378c92a7c72ede65b2" target="_self">Verificar pendentes</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/cidh/visualizarItens.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff74bc321c7e44136314434ea57798de5bc8143165ed2e21d378c92a7c72ede65b2" target="_self">Visualizar itens</a>
+</li>
+<li>
+<a href="/jurisprudencia/privado/cidh/disponibilizarItens.do;jsessionid=2b55970fdbce9c114a8878a847d2?tjpr.url.crypto=8a6c53f8698c7ff74bc321c7e44136314434ea57798de5bc8143165ed2e21d378c92a7c72ede65b2" target="_self">Disponibilizar itens</a>
+</li>
+</ul>
+</li>
+</ul></div>
+</div>
+</li>
+</ul>
+</div>
+
+
+<span id="confirmarCiencia">
+	
+				
+			
+		
+	
+</span>
+
+
+<script lang="javascript">
+	var urlKeepAlive = '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7088d3764243ee7b602d64f941ff6399dacd20af854fb5818';
+	setInterval(function(){
+		fetch(urlKeepAlive, { method: 'GET' })
+				.then(response => response.text()) // ou .json()
+				.then(result => {
+				})
+				.catch(err => {
+				});
+	}, 60000);
+</script>
+
+<script lang="javascript">
+		var usuarios = document.getElementById('menubar').children[0].id;
+		var cedoc = document.getElementById('menubar').children[1].id;
+		var admin = document.getElementById('menubar').children[2].id;
+		var cidh = document.getElementById('menubar').children[3].id;
+		var cidh_disponibilizar = document.getElementById(cidh).getElementsByClassName('menuitem')[0].children[3];
+
+		
+			document.getElementById(usuarios).innerHTML='';			
+		
+		
+		
+			document.getElementById(cedoc).innerHTML='';			
+		
+	
+		
+			document.getElementById(admin).innerHTML='';			
+		
+
+		
+			document.getElementById(cidh).innerHTML='';
+		
+		
+			cidh_disponibilizar.innerHTML='';
+		
+</script>
+
+   
+			
+		
+		<div id="content">
+			
+				
+					
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script type="text/javascript">
+
+	/**
+	 * Função para limpar o conteúdo das mensagens
+	 */
+	function clearMessages(){
+		var successMsgs = document.getElementById('successMessages');
+		if(successMsgs != null && "" + successMsgs != "undefined"){
+			successMsgs.style.display="none";
+		}
+		
+		var errorMsgs = document.getElementById('errorMessages');
+		if(errorMsgs != null && "" + errorMsgs != "undefined"){
+			errorMessages.style.display="none";			
+		}
+		
+		
+	}	
+	// chama a função após 7 segundos
+	window.setTimeout("clearMessages()", 7000);
+</script>
+					
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<link rel="stylesheet" type="text/css"
+	  href="/jurisprudencia/css/layout-2/popover.css?updateIdx=31"/>
+<script type="text/javascript" language="JavaScript" src="/jurisprudencia/js/layout-2/popover.js?updateIdx=31"></script>
+
+<link rel="stylesheet" type="text/css"
+	  href="/jurisprudencia/css/layout-2/tabs-filtro-2.css?updateIdx=31"/>
+<link rel="stylesheet" type="text/css"
+	  href="/jurisprudencia/css/layout-2/tabs-2.css?updateIdx=31"/>
+<script type="text/javascript"
+	src="/jurisprudencia/js/dragHandler.js"></script>
+<script type="text/javascript" language="JavaScript" src="/jurisprudencia/js/layout-2/tela-filtro-detalhada.js?updateIdx=31"></script>
+<script type="text/javascript">
+
+var urlLimparFiltro = '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff77b177e24640d22d728e2d5dab7825a9208495e0e61e3830a';
+function limpaFiltro() {
+new Ajax.Request(urlLimparFiltro, {
+    method: 'get',
+    onSuccess: function(transport) {
+    } 
+});
+}
+addLoadEvent(limpaFiltro);
+
+function handleVoltar(url) {
+	event.preventDefault();
+
+	if (window !== window.top) {
+		// Está dentro de iframe
+		window.top.location.href = url;
+	} else {
+		// Página normal
+		window.location.href = url;
+	}
+}
+function diminuirDiv() {
+    numero = $('divDiminuir').style.width;
+	numero=numero.substring(0,numero.length-1)*1;
+	if (typeof(numero)!='number') {
+		numero = 90;
+	}
+	numero-=10;
+	if (numero<40) {numero=40;}
+	$('divDiminuir').style.width=numero+"%";
+}
+function aumentarDiv() {
+    numero = $('divDiminuir').style.width;
+	numero=numero.substring(0,numero.length-1)*1;
+	if (typeof(numero)!='number') {
+		numero = 40;
+	}
+	numero+=10;
+	if (numero>100) {numero=100;}
+	$('divDiminuir').style.width=numero+"%";
+}
+function ocultarFiltro() {
+	$('filtroTable').style.display="none";
+	$('filtroLink').style.display="";
+}
+function exibirFiltro() {
+	$('filtroTable').style.display="";
+	$('filtroLink').style.display="none";
+}
+function abrirInfo() {
+	document.getElementById("infoPopup").style.display = "flex";
+}
+function configurarInfoClose() {
+	document.getElementById("infoClosePopup").addEventListener("click", function () {
+		document.getElementById("infoPopup").style.display = "none";
+	});
+}
+addLoadEvent(configurarInfoClose);
+</script>
+
+<!--
+	(  processoEmenta:(usufruto) OR  (  tags: (usufruto )   OR tags_tesauros: (usufruto )   ) )  AND processoDataJulgamento:[2003-03-01T00:00:00.000Z TO 2003-04-30T23:59:59.999Z]  
+ -->
+<div class="formulario">
+
+
+
+
+<form name="pesquisaForm" id="pesquisaForm" method="post" action="/jurisprudencia/publico/pesquisa.do?actionType=pesquisar" accept-charset="ISO-8859-1">
+	
+	
+	
+	
+	<input type="hidden" name="usuarioCienteSegredoJustica"
+		id="usuarioCienteSegredoJustica"
+		value="false" />
+	<input type="hidden" name="segredoJustica" value="pesquisar com">
+	<input type="hidden" name="id" value="">
+	<input type="hidden" name="chave" value="">
+	<input type="hidden" name="dataJulgamentoInicio" value="01/03/2003">
+	<input type="hidden" name="dataJulgamentoFim" value="30/04/2003">
+	<input type="hidden" name="dataPublicacaoInicio" value="">
+	<input type="hidden" name="dataPublicacaoFim" value="">
+	<input type="hidden" name="processo" value="">
+	<input type="hidden" name="acordao" value="">
+	<input type="hidden" name="idComarca" value="">
+	<input type="hidden" name="idRelator" value="">
+	<input type="hidden" name="idOrgaoJulgador" value="">
+	<input type="hidden" name="idClasseProcessual" value="">
+	<input type="hidden" name="idAssunto" value="">
+	<input type="hidden" name="idsTipoDecisaoSelecionadosString" value="">
+    <input type="hidden" name="idPaisCidh" value="">
+    <input type="hidden" name="idCadernoCidh" value="">
+    <input type="hidden" name="idTemaCidh" value="">
+    <input type="hidden" name="anoPublicacaoCidh" value="">
+    <input type="hidden" name="idJuizCidh" value="">
+    <input type="hidden" name="cargoCidh" value="">
+
+
+	<input type="hidden" name="pageVoltar" value="1">
+	
+	<input type="hidden" name="idLocalPesquisa" value="1">
+	<input type="hidden" name="ambito" value="-1">
+
+	<input type="hidden" name="descricaoAssunto" value="">
+	<input type="hidden" name="descricaoClasseProcessual" value="">
+	<input type="hidden" name="nomeComarca" value="">
+	<input type="hidden" name="nomeOrgaoJulgador" value="">
+	<input type="hidden" name="nomeRelator" value="">
+	<input type="hidden" name="idTipoDecisaoAcordao" value="">
+	<input type="hidden" name="idTipoDecisaoMonocratica" value="">
+	<input type="hidden" name="idTipoDecisaoDuvidaCompetencia" value="">
+
+	
+
+	<div class="secaoFormulario">
+		<span class="titulo">CRITÉRIOS DA PESQUISA</span>
+		<div class="secao-formulario-preambulo-container">
+			<div class="preambulo-criterios">
+				
+					<div align="left" class="juris-parametros">
+						
+							
+							
+							
+								
+								<a href="javascript:removerCriterio('segredo.justica')"><img
+										alt="excluir" src="/jurisprudencia/img/icons/remover.png" align="left" height="15" width="15"
+										title="Remover este critério" /></a>
+							
+						
+
+						
+							<b>Segredo&nbsp;de&nbsp;Justiça:</b>&nbsp;
+							
+								
+									pesquisar com
+								
+								
+							
+						
+					</div>
+
+					
+					
+				
+					<div align="left" class="juris-parametros">
+						
+							
+							
+							
+								
+								<a href="javascript:removerCriterio('data.julgamento.fim')"><img
+										alt="excluir" src="/jurisprudencia/img/icons/remover.png" align="left" height="15" width="15"
+										title="Remover este critério" /></a>
+							
+						
+
+						
+							<b>Data do Julgamento (Fim):</b>&nbsp;
+							
+								
+									30/04/2003
+								
+								
+							
+						
+					</div>
+
+					
+					
+				
+					<div align="left" class="juris-parametros">
+						
+							
+							
+							
+								
+								<a href="javascript:removerCriterio('data.julgamento.inicio')"><img
+										alt="excluir" src="/jurisprudencia/img/icons/remover.png" align="left" height="15" width="15"
+										title="Remover este critério" /></a>
+							
+						
+
+						
+							<b>Data do Julgamento (Inicio):</b>&nbsp;
+							
+								
+									01/03/2003
+								
+								
+							
+						
+					</div>
+
+					
+					
+				
+					<div align="left" class="juris-parametros">
+						
+							
+							
+							
+								
+								<a href="javascript:removerCriterio('local.de.pesquisa')"><img
+										alt="excluir" src="/jurisprudencia/img/icons/remover.png" align="left" height="15" width="15"
+										title="Remover este critério" /></a>
+							
+						
+
+						
+							<b>Ementa/Inteiro teor:</b>&nbsp;
+							
+								
+									EMENTA
+								
+								
+							
+						
+					</div>
+
+					
+					
+				
+					<div align="left" class="juris-parametros">
+						
+							
+							
+								
+								
+							
+							
+						
+
+						
+							<b>Critério&nbsp;de&nbsp;Ordenação:</b>&nbsp;
+							
+								
+									decrescente por data de julgamento
+								
+								
+							
+						
+					</div>
+
+					
+						<br />
+						<div class="juris-inter-parametros juris-parametros-barra">&nbsp;</div>
+					
+					
+				
+			</div>
+			<div class="cabecalho-criterios">
+				<div align="left" class="juris-parametros">
+					
+					
+					
+
+				</div>
+			</div>
+		</div>
+		<div class="secao-formulario-container">
+			<div class="coluna-esquerda">
+				<div class="search-container search-longa">
+					<div class="input-container">
+						<input type="text" name="criterioPesquisa" maxlength="150" size="48" value="usufruto" id="criterioPesquisa">
+						<input type="hidden" name="siglaEstado" value="" id="siglaEstado">
+						<div class="input-icons">
+							<span class="espacador"></span>
+							<a href="javascript:Form.Element.clear('criterioPesquisa');void(0);" class="icon-button"
+							   title="Limpar campo">
+								<span class="symbol clear-icon"><img alt="limpar" src="/jurisprudencia/img/icons/icon-clear.svg?updateIdx=31"/></span></a>
+							<a  href="#"
+								class="help-trigger icon-button"
+								data-help-url="/jurisprudencia/publico/callout.do?tjpr.url.crypto=8a6c53f8698c7ff7b660ca848b310b16ab98131d4e705109b6e47af7fe0d81bb58775537ad8322f8&pagina=ajudaOperadores.html"
+								title='Clique para exibir a descrição completa.'>
+								<span class="symbol help-icon"><img alt="info" src="/jurisprudencia/img/icons/icon-info.svg?updateIdx=31"/></span></a>
+						</div>
+					</div>
+				</div>
+				<div class="div-termos">
+					<input type="button" id="btE" class="buttonexp btn-ux-acao" value="E"
+						   onClick="javascript:getOperador('E');" title="Ambos os termos: 'indenização E moral'"/>
+					<input type="button" id="btOu" class="buttonexp btn-ux-acao" value="OU"
+						   onClick="javascript:getOperador('OU');" title="Ao menos um termo: 'indenização OU reparação'"/>
+					<input type="button" id="btNao" class="buttonexp btn-ux-acao" value="!NAO"
+						   onClick="javascript:getOperador('!NÃO');" title="Não deve conter o termo: '!NÃO criminal'"/>
+					<input type="button" id="btProx" class="buttonexp btn-ux-acao" value="PROX"
+						   onClick="javascript:getOperador('PROX');" title="Termos próximos: 'indenização PROX3 moral'"/>
+					<input type="button" id="bt$" class="buttonexp btn-ux-acao" value="$"
+						   onClick="javascript:getOperador('$');" title="Termos com radicais: 'indeni$'"/>
+				</div>
+			</div>
+			<div class="btn-icone-container">
+				<button type="button" class="btn-icone btn-icone-pesquisar" onclick="refazer();"
+						title="Pesquisar novamente">
+					<img src="/jurisprudencia/img/icons/pesquisa.png?updateIdx=31" alt="Refazer a pesquisa">
+				</button>
+				<button type="button" class="btn-icone btn-icone-pesquisar-avancada"
+						onclick="handleVoltar('/jurisprudencia/')"
+						title="Voltar à página inicial">
+					<img src="/jurisprudencia/img/icons/pesquisa-voltar.png?updateIdx=31"
+						 alt="Voltar ao início">
+				</button>
+			</div>
+		</div>
+	</div>
+	<div class="secaoFormulario">
+		<span class="titulo">RESULTADO DA PESQUISA</span>
+
+		<div id="divDiminuir">
+			<div align="left">
+				<table width="100%" border="0" class="juris-parametros">
+					<colgroup>
+						<col width="30%" />
+						<col width="70%" />
+					</colgroup>
+					<tr>
+						<td>&nbsp;</td>
+						<td><br />
+						
+								<input type="checkbox" name="checker" value="checker"
+									onclick="checkAll($('pesquisaForm').idsSelecionados, this.checked);" />
+								<font style="position: relative; top: 1px">&nbsp;Selecionar
+									Todos</font>
+							&nbsp;&nbsp;&nbsp;
+							
+				   			
+								<a style="position: relative; top: 4px"
+									href="javascript:visualizarSelecionados()"><img
+									alt="Mostrar" src="/jurisprudencia/img/icons/mostrar-selecionadas.gif"></img><font
+									style="position: relative; top: -3px">&nbsp;&nbsp;Mostrar
+										Selecionados</font></a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+				   			
+				   			
+								<a style="position: relative; top: 3px"
+									href="javascript:imprimirSelecionados()"><img
+									alt="Imprimir" src="/jurisprudencia/img/icons/imprimir.gif"></img><font
+									style="position: relative; top: -2px">&nbsp;&nbsp;Imprimir
+										Selecionados</font></a>
+
+								<a style="position: relative; top: 3px"
+									href="javascript:diminuirDiv()">&nbsp;[Aa_]&nbsp;<font
+									style="position: relative; top: -2px">&nbsp;&nbsp;Diminuir
+										fonte</font></a>
+
+								<a style="position: relative; top: 3px"
+									href="javascript:aumentarDiv()">&nbsp;[aA_]&nbsp;<font
+									style="position: relative; top: -2px">&nbsp;&nbsp;Aumentar
+										fonte</font></a>
+
+							<br />
+						<br /></td>
+					</tr>
+
+					<tr>
+						<td>&nbsp;</td>
+						<td>
+							
+								<script>
+									var urlUseCarregarDadosMensagensInstitucionais = '/jurisprudencia/promo/nenhum-registro/dados-estaticos.html?updateIdx=31';
+								</script>
+								<link rel="stylesheet" type="text/css" href="/jurisprudencia/promo/nenhum-registro/nenhum-registro.css?updateIdx=31"/>
+								<script src="/jurisprudencia/promo/nenhum-registro/nenhum-registro.js?updateIdx=31"></script>
+								<div class="promo-nao-encontrou">
+								Não encontrou os itens que procurava? <span class="abrir-promo">Saiba mais.</span>
+							</div>
+							
+
+							
+								<div id="navigator"><div class="navRight"><a class="arrowFirstOff" title="Ir para a primeira p&aacute;gina"><span>Primeira P&aacute;gina</span></a><a class="arrowPreviousOff" title="Ir para a p&aacute;gina anterior"><span>P&aacute;gina Anterior</span></a><b>1</b><a class="arrowNextOff" title="Ir para a pr&oacute;xima p&aacute;gina"><span>Pr&oacute;xima P&aacute;gina</span></a><a class="arrowLastOff" title="Ir para a &uacute;ltima p&aacute;gina"><span>&Uacute;ltima P&aacute;gina</span></a></div><div class="navLeft">5 registro(s) encontrado(s), exibindo de 1 at&eacute; 5</div><div style="clear:both"></div></div>
+							 
+								<div align="right">320ms</div>
+							
+							
+							<div id="contador-especifico-cidh">
+								
+								
+								
+								
+								<span id="juris-total">
+									4 registro(s) da Jurisprudência do Tribunal de Justiça encontrado(s),
+									
+										
+											exibindo de 1 até 4
+										
+										
+									
+								</span>
+								
+								
+								
+								
+								
+								
+								<span id="cidh-total">
+									1 registro(s) da Corte IDH encontrado(s),
+									
+										
+											exibindo de 1 até 1
+										
+										
+									
+								</span>
+								
+							</div>
+							
+						</td>
+					</tr>
+
+					<tr>
+						
+						
+							<td style="vertical-align: top;">
+							
+								<div id="filtroLink" style="display: none;">
+									<img src="/jurisprudencia/img/themes/red/iNextOff.gif"
+										style="position: relative; top: 1px;" onclick="exibirFiltro()" /><a
+										href="javascript:exibirFiltro();">&nbsp;Exibir filtro</a><br />
+								</div>
+							
+								<table id="filtroTable" class="resultTable" cellpadding="0"
+									cellspacing="0" width="100%" style="position: relative;">
+									<colgroup>
+										<col width="2%" />
+										<col width="80%" />
+										<col width="10%" />
+										<col width="10%" />
+									</colgroup>
+									<tr>
+										<th colspan="4" class="juris-cabecalho-filtro"><img
+											src="/jurisprudencia/img/themes/red/iPreviousOff.gif"
+											style="position: relative; top: 1px;"
+											onclick="ocultarFiltro()" /><a
+											href="javascript:ocultarFiltro();" style="color: white;">&nbsp;Ocultar</a><br />
+											<b>Filtrar no Resultado</b><br />
+										<font style="font-weight: normal">(Selecione os itens
+												que deseja filtrar e clique no botão "Refinar resultado")</font></th>
+									</tr>
+									
+									
+										
+										
+										<tr class="odd">
+                                            
+											<td valign="middle"><img
+												src="/jurisprudencia/img/themes/red/iPlus.gif"
+												id="ia_-5043516731797074261_iPlus0"
+												onclick="loadDocument('ia_-5043516731797074261_tb0tr0', 'ia_-5043516731797074261_iPlus0', 'ia_-5043516731797074261_div0', '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d794ad1984b01b39652af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3da13a397bcb327e62d5030f52db577afb72dea985f18ef8696df0a5cafff66269b9285b520e5e7aff0945821e8fc90a2f5dc9e00ee5b171dde724ea3b43ebacfb8541216149497e6bd3b5e5c836fce0038b49dbdc8d91069f95339da831d2be22fd1c8da5dd691c60450f7d84442e0c5b059f61b930a191022fe4e00cac0e832afc8588e3c749e3d00f8581198d58c4b05651dacd76af73aef2aae3b51114529528f53ec1398a9f54ea6b15458d05f5fabcfa3e846a039140cd1f061485e54d898f86fe866270e6f67061ec2a7eaec29c95677c8f59c422ae7109936ab9e408585d7c591e238766444d475bba97afe82fe724ea3b43ebacfb20c4eec0708d35bca39a55daa3793b36');"
+												alt="+" />
+                                            </td>
+											<td>Classe</td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/escolher-multiplos.gif"
+												id="ia_-5043516731797074261_iPlus0"
+												onclick="marcarDesmarcar(1,'2');"
+												title="Selecionar todos" /></td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/apagar-itens.gif"
+												id="ia_-5043516731797074261_iPlus0"
+												onclick="marcarDesmarcar(1,'1');"
+												title="Desmarcar seleção" /></td>
+										</tr>
+										<tr id="ia_-5043516731797074261_tb0tr0"
+											class="even"
+											style="display: none">
+											<td colspan="4">
+												<div>
+													Ordenar filtro: <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div0','nome');">por
+														nome</a> / <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div0','numero',
+									         		'/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d794ad1984b01b39652af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3df2004ba73d7fdb4662dcf6370c80db03eb9b70fb579cdc088a4c462afa3d1f74c940d9ca57a41f97ad6a432d9151e990f47bdad5fbe2c26a1f464478cf26256691df7c880a38dced9fdd066120666bd28de750b9e74ef4d2e06d954fba16e14efc8588e3c749e3d01902c538e731987560333528de949ccded1334b31721705f6151b4b23b470502c973ec6e56f2d63f&idsTipoDecisaoSelecionados=&byNumero=true');">por
+														número</a>
+												</div> 
+												<div id="ia_-5043516731797074261_div0"></div>
+												<div id="ia_-5043516731797074261_div0_nome"
+													style="visibility: hidden; position: absolute;"></div>
+												<div id="ia_-5043516731797074261_div0_numero"
+													style="visibility: hidden; position: absolute;"></div>
+											</td>
+										</tr>
+										
+									
+										
+										
+										<tr class="even">
+                                            
+											<td valign="middle"><img
+												src="/jurisprudencia/img/themes/red/iPlus.gif"
+												id="ia_-5043516731797074261_iPlus1"
+												onclick="loadDocument('ia_-5043516731797074261_tb0tr1', 'ia_-5043516731797074261_iPlus1', 'ia_-5043516731797074261_div1', '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d78320a193c14298f32af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3da13a397bcb327e62d5030f52db577afb72dea985f18ef8696df0a5cafff66269b9285b520e5e7aff0945821e8fc90a2f5dc9e00ee5b171dde724ea3b43ebacfb8541216149497e6bd3b5e5c836fce0038b49dbdc8d91069f95339da831d2be22fd1c8da5dd691c60450f7d84442e0c5b059f61b930a191022fe4e00cac0e832afc8588e3c749e3d00f8581198d58c4b05651dacd76af73aef2aae3b51114529528f53ec1398a9f54ea6b15458d05f5fabcfa3e846a039140cd1f061485e54d898f86fe866270e6f67061ec2a7eaec29c95677c8f59c422ae7109936ab9e408585d7c591e238766444d475bba97afe82fe724ea3b43ebacfb20c4eec0708d35bca39a55daa3793b36');"
+												alt="+" />
+                                            </td>
+											<td>Relator</td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/escolher-multiplos.gif"
+												id="ia_-5043516731797074261_iPlus1"
+												onclick="marcarDesmarcar(2,'2');"
+												title="Selecionar todos" /></td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/apagar-itens.gif"
+												id="ia_-5043516731797074261_iPlus1"
+												onclick="marcarDesmarcar(2,'1');"
+												title="Desmarcar seleção" /></td>
+										</tr>
+										<tr id="ia_-5043516731797074261_tb0tr1"
+											class="odd"
+											style="display: none">
+											<td colspan="4">
+												<div>
+													Ordenar filtro: <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div1','nome');">por
+														nome</a> / <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div1','numero',
+									         		'/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d78320a193c14298f32af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3df2004ba73d7fdb4662dcf6370c80db03eb9b70fb579cdc088a4c462afa3d1f74c940d9ca57a41f97ad6a432d9151e990f47bdad5fbe2c26a1f464478cf26256691df7c880a38dced9fdd066120666bd28de750b9e74ef4d2e06d954fba16e14efc8588e3c749e3d01902c538e731987560333528de949ccded1334b31721705f6151b4b23b470502c973ec6e56f2d63f&idsTipoDecisaoSelecionados=&byNumero=true');">por
+														número</a>
+												</div> 
+												<div id="ia_-5043516731797074261_div1"></div>
+												<div id="ia_-5043516731797074261_div1_nome"
+													style="visibility: hidden; position: absolute;"></div>
+												<div id="ia_-5043516731797074261_div1_numero"
+													style="visibility: hidden; position: absolute;"></div>
+											</td>
+										</tr>
+										
+									
+										
+										
+										<tr class="odd">
+                                            
+											<td valign="middle"><img
+												src="/jurisprudencia/img/themes/red/iPlus.gif"
+												id="ia_-5043516731797074261_iPlus2"
+												onclick="loadDocument('ia_-5043516731797074261_tb0tr2', 'ia_-5043516731797074261_iPlus2', 'ia_-5043516731797074261_div2', '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d7cb81dadbf84346462af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3da13a397bcb327e62d5030f52db577afb72dea985f18ef8696df0a5cafff66269b9285b520e5e7aff0945821e8fc90a2f5dc9e00ee5b171dde724ea3b43ebacfb8541216149497e6bd3b5e5c836fce0038b49dbdc8d91069f95339da831d2be22fd1c8da5dd691c60450f7d84442e0c5b059f61b930a191022fe4e00cac0e832afc8588e3c749e3d00f8581198d58c4b05651dacd76af73aef2aae3b51114529528f53ec1398a9f54ea6b15458d05f5fabcfa3e846a039140cd1f061485e54d898f86fe866270e6f67061ec2a7eaec29c95677c8f59c422ae7109936ab9e408585d7c591e238766444d475bba97afe82fe724ea3b43ebacfb20c4eec0708d35bca39a55daa3793b36');"
+												alt="+" />
+                                            </td>
+											<td>Comarca</td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/escolher-multiplos.gif"
+												id="ia_-5043516731797074261_iPlus2"
+												onclick="marcarDesmarcar(3,'2');"
+												title="Selecionar todos" /></td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/apagar-itens.gif"
+												id="ia_-5043516731797074261_iPlus2"
+												onclick="marcarDesmarcar(3,'1');"
+												title="Desmarcar seleção" /></td>
+										</tr>
+										<tr id="ia_-5043516731797074261_tb0tr2"
+											class="even"
+											style="display: none">
+											<td colspan="4">
+												<div>
+													Ordenar filtro: <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div2','nome');">por
+														nome</a> / <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div2','numero',
+									         		'/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d7cb81dadbf84346462af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3df2004ba73d7fdb4662dcf6370c80db03eb9b70fb579cdc088a4c462afa3d1f74c940d9ca57a41f97ad6a432d9151e990f47bdad5fbe2c26a1f464478cf26256691df7c880a38dced9fdd066120666bd28de750b9e74ef4d2e06d954fba16e14efc8588e3c749e3d01902c538e731987560333528de949ccded1334b31721705f6151b4b23b470502c973ec6e56f2d63f&idsTipoDecisaoSelecionados=&byNumero=true');">por
+														número</a>
+												</div> 
+												<div id="ia_-5043516731797074261_div2"></div>
+												<div id="ia_-5043516731797074261_div2_nome"
+													style="visibility: hidden; position: absolute;"></div>
+												<div id="ia_-5043516731797074261_div2_numero"
+													style="visibility: hidden; position: absolute;"></div>
+											</td>
+										</tr>
+										
+									
+										
+										
+										<tr class="even">
+                                            
+											<td valign="middle"><img
+												src="/jurisprudencia/img/themes/red/iPlus.gif"
+												id="ia_-5043516731797074261_iPlus3"
+												onclick="loadDocument('ia_-5043516731797074261_tb0tr3', 'ia_-5043516731797074261_iPlus3', 'ia_-5043516731797074261_div3', '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d713190bae80c2a7022af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3da13a397bcb327e62d5030f52db577afb72dea985f18ef8696df0a5cafff66269b9285b520e5e7aff0945821e8fc90a2f5dc9e00ee5b171dde724ea3b43ebacfb8541216149497e6bd3b5e5c836fce0038b49dbdc8d91069f95339da831d2be22fd1c8da5dd691c60450f7d84442e0c5b059f61b930a191022fe4e00cac0e832afc8588e3c749e3d00f8581198d58c4b05651dacd76af73aef2aae3b51114529528f53ec1398a9f54ea6b15458d05f5fabcfa3e846a039140cd1f061485e54d898f86fe866270e6f67061ec2a7eaec29c95677c8f59c422ae7109936ab9e408585d7c591e238766444d475bba97afe82fe724ea3b43ebacfb20c4eec0708d35bca39a55daa3793b36');"
+												alt="+" />
+                                            </td>
+											<td>Orgão Julgador</td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/escolher-multiplos.gif"
+												id="ia_-5043516731797074261_iPlus3"
+												onclick="marcarDesmarcar(4,'2');"
+												title="Selecionar todos" /></td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/apagar-itens.gif"
+												id="ia_-5043516731797074261_iPlus3"
+												onclick="marcarDesmarcar(4,'1');"
+												title="Desmarcar seleção" /></td>
+										</tr>
+										<tr id="ia_-5043516731797074261_tb0tr3"
+											class="odd"
+											style="display: none">
+											<td colspan="4">
+												<div>
+													Ordenar filtro: <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div3','nome');">por
+														nome</a> / <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div3','numero',
+									         		'/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d713190bae80c2a7022af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3df2004ba73d7fdb4662dcf6370c80db03eb9b70fb579cdc088a4c462afa3d1f74c940d9ca57a41f97ad6a432d9151e990f47bdad5fbe2c26a1f464478cf26256691df7c880a38dced9fdd066120666bd28de750b9e74ef4d2e06d954fba16e14efc8588e3c749e3d01902c538e731987560333528de949ccded1334b31721705f6151b4b23b470502c973ec6e56f2d63f&idsTipoDecisaoSelecionados=&byNumero=true');">por
+														número</a>
+												</div> 
+												<div id="ia_-5043516731797074261_div3"></div>
+												<div id="ia_-5043516731797074261_div3_nome"
+													style="visibility: hidden; position: absolute;"></div>
+												<div id="ia_-5043516731797074261_div3_numero"
+													style="visibility: hidden; position: absolute;"></div>
+											</td>
+										</tr>
+										
+									
+										
+										
+										<tr class="odd">
+                                            
+											<td valign="middle"><img
+												src="/jurisprudencia/img/themes/red/iPlus.gif"
+												id="ia_-5043516731797074261_iPlus4"
+												onclick="loadDocument('ia_-5043516731797074261_tb0tr4', 'ia_-5043516731797074261_iPlus4', 'ia_-5043516731797074261_div4', '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d7265e24ad7ca2f5112af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3da13a397bcb327e62d5030f52db577afb72dea985f18ef8696df0a5cafff66269b9285b520e5e7aff0945821e8fc90a2f5dc9e00ee5b171dde724ea3b43ebacfb8541216149497e6bd3b5e5c836fce0038b49dbdc8d91069f95339da831d2be22fd1c8da5dd691c60450f7d84442e0c5b059f61b930a191022fe4e00cac0e832afc8588e3c749e3d00f8581198d58c4b05651dacd76af73aef2aae3b51114529528f53ec1398a9f54ea6b15458d05f5fabcfa3e846a039140cd1f061485e54d898f86fe866270e6f67061ec2a7eaec29c95677c8f59c422ae7109936ab9e408585d7c591e238766444d475bba97afe82fe724ea3b43ebacfb20c4eec0708d35bca39a55daa3793b36');"
+												alt="+" />
+                                            </td>
+											<td>Assunto</td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/escolher-multiplos.gif"
+												id="ia_-5043516731797074261_iPlus4"
+												onclick="marcarDesmarcar(5,'2');"
+												title="Selecionar todos" /></td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/apagar-itens.gif"
+												id="ia_-5043516731797074261_iPlus4"
+												onclick="marcarDesmarcar(5,'1');"
+												title="Desmarcar seleção" /></td>
+										</tr>
+										<tr id="ia_-5043516731797074261_tb0tr4"
+											class="even"
+											style="display: none">
+											<td colspan="4">
+												<div>
+													Ordenar filtro: <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div4','nome');">por
+														nome</a> / <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div4','numero',
+									         		'/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d7265e24ad7ca2f5112af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3df2004ba73d7fdb4662dcf6370c80db03eb9b70fb579cdc088a4c462afa3d1f74c940d9ca57a41f97ad6a432d9151e990f47bdad5fbe2c26a1f464478cf26256691df7c880a38dced9fdd066120666bd28de750b9e74ef4d2e06d954fba16e14efc8588e3c749e3d01902c538e731987560333528de949ccded1334b31721705f6151b4b23b470502c973ec6e56f2d63f&idsTipoDecisaoSelecionados=&byNumero=true');">por
+														número</a>
+												</div> 
+												<div id="ia_-5043516731797074261_div4"></div>
+												<div id="ia_-5043516731797074261_div4_nome"
+													style="visibility: hidden; position: absolute;"></div>
+												<div id="ia_-5043516731797074261_div4_numero"
+													style="visibility: hidden; position: absolute;"></div>
+											</td>
+										</tr>
+										
+									
+										
+											
+												<tr class="juris-cidh-mudou">
+													<td colspan="4"><div class="juris-classe-cidh">Filtrar decisões da Corte IDH:</div></td>
+												</tr>
+											
+											
+										
+										
+										<tr class="even">
+                                            
+											<td valign="middle"><img
+												src="/jurisprudencia/img/themes/red/iPlus.gif"
+												id="ia_-5043516731797074261_iPlus5"
+												onclick="loadDocument('ia_-5043516731797074261_tb0tr5', 'ia_-5043516731797074261_iPlus5', 'ia_-5043516731797074261_div5', '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d7c4546f87616cf7772af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3da13a397bcb327e62d5030f52db577afb72dea985f18ef8696df0a5cafff66269b9285b520e5e7aff0945821e8fc90a2f5dc9e00ee5b171dde724ea3b43ebacfb8541216149497e6bd3b5e5c836fce0038b49dbdc8d91069f95339da831d2be22fd1c8da5dd691c60450f7d84442e0c5b059f61b930a191022fe4e00cac0e832afc8588e3c749e3d00f8581198d58c4b05651dacd76af73aef2aae3b51114529528f53ec1398a9f54ea6b15458d05f5fabcfa3e846a039140cd1f061485e54d898f86fe866270e6f67061ec2a7eaec29c95677c8f59c422ae7109936ab9e408585d7c591e238766444d475bba97afe82fe724ea3b43ebacfb20c4eec0708d35bca39a55daa3793b36');"
+												alt="+" />
+                                            </td>
+											<td>País</td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/escolher-multiplos.gif"
+												id="ia_-5043516731797074261_iPlus5"
+												onclick="marcarDesmarcar(6,'2');"
+												title="Selecionar todos" /></td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/apagar-itens.gif"
+												id="ia_-5043516731797074261_iPlus5"
+												onclick="marcarDesmarcar(6,'1');"
+												title="Desmarcar seleção" /></td>
+										</tr>
+										<tr id="ia_-5043516731797074261_tb0tr5"
+											class="odd"
+											style="display: none">
+											<td colspan="4">
+												<div>
+													Ordenar filtro: <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div5','nome');">por
+														nome</a> / <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div5','numero',
+									         		'/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d7c4546f87616cf7772af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3df2004ba73d7fdb4662dcf6370c80db03eb9b70fb579cdc088a4c462afa3d1f74c940d9ca57a41f97ad6a432d9151e990f47bdad5fbe2c26a1f464478cf26256691df7c880a38dced9fdd066120666bd28de750b9e74ef4d2e06d954fba16e14efc8588e3c749e3d01902c538e731987560333528de949ccded1334b31721705f6151b4b23b470502c973ec6e56f2d63f&idsTipoDecisaoSelecionados=&byNumero=true');">por
+														número</a>
+												</div> 
+												<div id="ia_-5043516731797074261_div5"></div>
+												<div id="ia_-5043516731797074261_div5_nome"
+													style="visibility: hidden; position: absolute;"></div>
+												<div id="ia_-5043516731797074261_div5_numero"
+													style="visibility: hidden; position: absolute;"></div>
+											</td>
+										</tr>
+										
+									
+										
+										
+										<tr class="odd">
+                                            
+											<td valign="middle"><img
+												src="/jurisprudencia/img/themes/red/iPlus.gif"
+												id="ia_-5043516731797074261_iPlus6"
+												onclick="loadDocument('ia_-5043516731797074261_tb0tr6', 'ia_-5043516731797074261_iPlus6', 'ia_-5043516731797074261_div6', '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d724ebb6025a40dcdc2af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3da13a397bcb327e62d5030f52db577afb72dea985f18ef8696df0a5cafff66269b9285b520e5e7aff0945821e8fc90a2f5dc9e00ee5b171dde724ea3b43ebacfb8541216149497e6bd3b5e5c836fce0038b49dbdc8d91069f95339da831d2be22fd1c8da5dd691c60450f7d84442e0c5b059f61b930a191022fe4e00cac0e832afc8588e3c749e3d00f8581198d58c4b05651dacd76af73aef2aae3b51114529528f53ec1398a9f54ea6b15458d05f5fabcfa3e846a039140cd1f061485e54d898f86fe866270e6f67061ec2a7eaec29c95677c8f59c422ae7109936ab9e408585d7c591e238766444d475bba97afe82fe724ea3b43ebacfb20c4eec0708d35bca39a55daa3793b36');"
+												alt="+" />
+                                            </td>
+											<td>Tema</td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/escolher-multiplos.gif"
+												id="ia_-5043516731797074261_iPlus6"
+												onclick="marcarDesmarcar(8,'2');"
+												title="Selecionar todos" /></td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/apagar-itens.gif"
+												id="ia_-5043516731797074261_iPlus6"
+												onclick="marcarDesmarcar(8,'1');"
+												title="Desmarcar seleção" /></td>
+										</tr>
+										<tr id="ia_-5043516731797074261_tb0tr6"
+											class="even"
+											style="display: none">
+											<td colspan="4">
+												<div>
+													Ordenar filtro: <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div6','nome');">por
+														nome</a> / <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div6','numero',
+									         		'/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d724ebb6025a40dcdc2af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3df2004ba73d7fdb4662dcf6370c80db03eb9b70fb579cdc088a4c462afa3d1f74c940d9ca57a41f97ad6a432d9151e990f47bdad5fbe2c26a1f464478cf26256691df7c880a38dced9fdd066120666bd28de750b9e74ef4d2e06d954fba16e14efc8588e3c749e3d01902c538e731987560333528de949ccded1334b31721705f6151b4b23b470502c973ec6e56f2d63f&idsTipoDecisaoSelecionados=&byNumero=true');">por
+														número</a>
+												</div> 
+												<div id="ia_-5043516731797074261_div6"></div>
+												<div id="ia_-5043516731797074261_div6_nome"
+													style="visibility: hidden; position: absolute;"></div>
+												<div id="ia_-5043516731797074261_div6_numero"
+													style="visibility: hidden; position: absolute;"></div>
+											</td>
+										</tr>
+										
+									
+										
+										
+										<tr class="even">
+                                            
+											<td valign="middle"><img
+												src="/jurisprudencia/img/themes/red/iPlus.gif"
+												id="ia_-5043516731797074261_iPlus7"
+												onclick="loadDocument('ia_-5043516731797074261_tb0tr7', 'ia_-5043516731797074261_iPlus7', 'ia_-5043516731797074261_div7', '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d71bc5bbe47b6ad62c69de529e572cdf9932025727ad70be24169dd21aed99faac624beacc355ee6d2aa14e0ff21201b7d54aeaed560dc7569169dd21aed99faac7ce5d14561f8d082c114479aa3bbe3389b23cd4686f0c4e385967334bb7a1ff402db918d397bc9159c34892b22d54fe8a70ad722e6e4ebaff18682275f995d0a950141d1dbff8dc3e9cb6543ffa9fe2614593997583d088286ccf3d8af09971529ffee1cf175d1e291df7c880a38dcedd4aad52c723632d66674a38bf3a1ad0e07d8bb12060a0f6f9da08b63d0db818ff015d7b2a5dd120642394f9648c06e6abffa7a0f8a72ba28ebef854667b650d9a1a120517e5941d2a2a53be1bf702e0f516ddc07b4ac6df4718c13592d0487b13334464cb1482491a46c78a5948fef33e57cac0e6f52b9cad3ce6c39ade08772dda3f4a341b46c88e7fefb96e1036e98bcfa3e846a039140879556bc5bc5aa8383cbbc0b90f2081609867dff38a8417191df7c880a38dcedf01bb11c86db197cd0ce8b417ce3161fe9dd0b0b975d50f7');"
+												alt="+" />
+                                            </td>
+											<td>Juiz</td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/escolher-multiplos.gif"
+												id="ia_-5043516731797074261_iPlus7"
+												onclick="marcarDesmarcar(10,'2');"
+												title="Selecionar todos" /></td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/apagar-itens.gif"
+												id="ia_-5043516731797074261_iPlus7"
+												onclick="marcarDesmarcar(10,'1');"
+												title="Desmarcar seleção" /></td>
+										</tr>
+										<tr id="ia_-5043516731797074261_tb0tr7"
+											class="odd"
+											style="display: none">
+											<td colspan="4">
+												<div>
+													Ordenar filtro: <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div7','nome');">por
+														nome</a> / <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div7','numero',
+									         		'/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d71bc5bbe47b6ad62c69de529e572cdf9932025727ad70be24169dd21aed99faac624beacc355ee6d2aa14e0ff21201b7d54aeaed560dc7569169dd21aed99faac7ce5d14561f8d082c114479aa3bbe3389b23cd4686f0c4e385967334bb7a1ff402db918d397bc9159c34892b22d54fe8e32877013290563cb14deeef0ddd8ece9a5866b788f63478b46927c94b547b0b816d28b306163cd045d8e394daf77d6c8b5c4bf2cfdb263c4385262ee70c2ed4008257cb4d8200de9b3328ba29913acf5769ed1c1d2933fa1511fc5828333588a1a120517e5941d2f77fa4ba1b5fc1a0c2948a2b97cc8bee223f4bfd41f8553e8311e946319ebf5ce2e6da0609442c27&idsTipoDecisaoSelecionados=&byNumero=true');">por
+														número</a>
+												</div> 
+												<div id="ia_-5043516731797074261_div7"></div>
+												<div id="ia_-5043516731797074261_div7_nome"
+													style="visibility: hidden; position: absolute;"></div>
+												<div id="ia_-5043516731797074261_div7_numero"
+													style="visibility: hidden; position: absolute;"></div>
+											</td>
+										</tr>
+										
+									
+										
+										
+										<tr class="odd">
+                                            
+											<td valign="middle"><img
+												src="/jurisprudencia/img/themes/red/iPlus.gif"
+												id="ia_-5043516731797074261_iPlus8"
+												onclick="loadDocument('ia_-5043516731797074261_tb0tr8', 'ia_-5043516731797074261_iPlus8', 'ia_-5043516731797074261_div8', '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d73162774c183c73ed69de529e572cdf9932025727ad70be24169dd21aed99faac624beacc355ee6d2aa14e0ff21201b7d54aeaed560dc7569169dd21aed99faac7ce5d14561f8d082c114479aa3bbe3389b23cd4686f0c4e385967334bb7a1ff402db918d397bc9159c34892b22d54fe8a70ad722e6e4ebaff18682275f995d0a950141d1dbff8dc3e9cb6543ffa9fe2614593997583d088286ccf3d8af09971529ffee1cf175d1e291df7c880a38dcedd4aad52c723632d66674a38bf3a1ad0e07d8bb12060a0f6f9da08b63d0db818ff015d7b2a5dd120642394f9648c06e6abffa7a0f8a72ba28ebef854667b650d9a1a120517e5941d2a2a53be1bf702e0f516ddc07b4ac6df4718c13592d0487b13334464cb1482491a46c78a5948fef33e57cac0e6f52b9cad3ce6c39ade08772dda3f4a341b46c88e7fefb96e1036e98bcfa3e846a039140879556bc5bc5aa8383cbbc0b90f2081609867dff38a8417191df7c880a38dcedf01bb11c86db197cd0ce8b417ce3161fe9dd0b0b975d50f7');"
+												alt="+" />
+                                            </td>
+											<td>Juiz e Cargo</td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/escolher-multiplos.gif"
+												id="ia_-5043516731797074261_iPlus8"
+												onclick="marcarDesmarcar(11,'2');"
+												title="Selecionar todos" /></td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/apagar-itens.gif"
+												id="ia_-5043516731797074261_iPlus8"
+												onclick="marcarDesmarcar(11,'1');"
+												title="Desmarcar seleção" /></td>
+										</tr>
+										<tr id="ia_-5043516731797074261_tb0tr8"
+											class="even"
+											style="display: none">
+											<td colspan="4">
+												<div>
+													Ordenar filtro: <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div8','nome');">por
+														nome</a> / <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div8','numero',
+									         		'/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d73162774c183c73ed69de529e572cdf9932025727ad70be24169dd21aed99faac624beacc355ee6d2aa14e0ff21201b7d54aeaed560dc7569169dd21aed99faac7ce5d14561f8d082c114479aa3bbe3389b23cd4686f0c4e385967334bb7a1ff402db918d397bc9159c34892b22d54fe8e32877013290563cb14deeef0ddd8ece9a5866b788f63478b46927c94b547b0b816d28b306163cd045d8e394daf77d6c8b5c4bf2cfdb263c4385262ee70c2ed4008257cb4d8200de9b3328ba29913acf5769ed1c1d2933fa1511fc5828333588a1a120517e5941d2f77fa4ba1b5fc1a0c2948a2b97cc8bee223f4bfd41f8553e8311e946319ebf5ce2e6da0609442c27&idsTipoDecisaoSelecionados=&byNumero=true');">por
+														número</a>
+												</div> 
+												<div id="ia_-5043516731797074261_div8"></div>
+												<div id="ia_-5043516731797074261_div8_nome"
+													style="visibility: hidden; position: absolute;"></div>
+												<div id="ia_-5043516731797074261_div8_numero"
+													style="visibility: hidden; position: absolute;"></div>
+											</td>
+										</tr>
+										
+									
+										
+										
+										<tr class="even">
+                                            
+											<td valign="middle"><img
+												src="/jurisprudencia/img/themes/red/iPlus.gif"
+												id="ia_-5043516731797074261_iPlus9"
+												onclick="loadDocument('ia_-5043516731797074261_tb0tr9', 'ia_-5043516731797074261_iPlus9', 'ia_-5043516731797074261_div9', '/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d7b84933119699887a2af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3da13a397bcb327e62d5030f52db577afb72dea985f18ef8696df0a5cafff66269b9285b520e5e7aff0945821e8fc90a2f5dc9e00ee5b171dde724ea3b43ebacfb8541216149497e6bd3b5e5c836fce0038b49dbdc8d91069f95339da831d2be22fd1c8da5dd691c60450f7d84442e0c5b059f61b930a191022fe4e00cac0e832afc8588e3c749e3d00f8581198d58c4b05651dacd76af73aef2aae3b51114529528f53ec1398a9f54ea6b15458d05f5fabcfa3e846a039140cd1f061485e54d898f86fe866270e6f67061ec2a7eaec29c95677c8f59c422ae7109936ab9e408585d7c591e238766444d475bba97afe82fe724ea3b43ebacfb20c4eec0708d35bca39a55daa3793b36');"
+												alt="+" />
+                                            </td>
+											<td>Ano da publicação</td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/escolher-multiplos.gif"
+												id="ia_-5043516731797074261_iPlus9"
+												onclick="marcarDesmarcar(9,'2');"
+												title="Selecionar todos" /></td>
+											<td align="left"><img
+												src="/jurisprudencia/img/icons/apagar-itens.gif"
+												id="ia_-5043516731797074261_iPlus9"
+												onclick="marcarDesmarcar(9,'1');"
+												title="Desmarcar seleção" /></td>
+										</tr>
+										<tr id="ia_-5043516731797074261_tb0tr9"
+											class="odd"
+											style="display: none">
+											<td colspan="4">
+												<div>
+													Ordenar filtro: <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div9','nome');">por
+														nome</a> / <a
+														style="cursor: pointer; text-decoration: underline;"
+														onclick="copia_ia('ia_-5043516731797074261_div9','numero',
+									         		'/jurisprudencia/ajax.do?tjpr.url.crypto=8a6c53f8698c7ff7a5b39add9b5ccc56b8a875cd1cb37760dbc2273170c295d7b84933119699887a2af563c9a6d27ec39b48f9fc6ba97a4cd59179ba79910977df8e992451a937823e54966049ad78dc668141b399e148b7d59179ba79910977c09e65cc73488de0b0debb43768b0905a2568d79bcfe1f606b1535f4c0035325c1a846d7300538ec842d355d13af3b3df2004ba73d7fdb4662dcf6370c80db03eb9b70fb579cdc088a4c462afa3d1f74c940d9ca57a41f97ad6a432d9151e990f47bdad5fbe2c26a1f464478cf26256691df7c880a38dced9fdd066120666bd28de750b9e74ef4d2e06d954fba16e14efc8588e3c749e3d01902c538e731987560333528de949ccded1334b31721705f6151b4b23b470502c973ec6e56f2d63f&idsTipoDecisaoSelecionados=&byNumero=true');">por
+														número</a>
+												</div> 
+												<div id="ia_-5043516731797074261_div9"></div>
+												<div id="ia_-5043516731797074261_div9_nome"
+													style="visibility: hidden; position: absolute;"></div>
+												<div id="ia_-5043516731797074261_div9_numero"
+													style="visibility: hidden; position: absolute;"></div>
+											</td>
+										</tr>
+										
+									
+								</table>
+								<div style="text-align: center; padding: 10px;">
+								 	<input type="button" name="showButton" value="Refinar resultado" onclick="refinarResultado();" id="showButton" style="width: 200px;" class="button">
+								</div>
+								
+									<div class="container-alerta-cidh">
+										<div class="texto-alerta-cidh">
+											Independentemente do refinamento realizado, a pesquisa apresentará
+											as decisões <strong>traduzidas</strong> da Corte Interamericana de
+											Direitos Humanos - Corte IDH.<br/>
+											Para acessar <strong>todas as decisões da Corte</strong>, acesse a
+											<a href="https://jurisprudencia.corteidh.or.cr/pt" target="_blank">página da Corte Interamericana, clique aqui</a>.
+										</div>
+									</div>
+								
+							</td>
+							
+							
+							
+						
+
+						
+						
+							<td style="vertical-align: top;">
+						
+						
+
+						
+							
+							
+
+								<input type="hidden" name="pageSize" value="50">
+								<input type="hidden" name="pageNumber" value="1">
+								<input type="hidden" name="sortColumn" value="processo_sDataJulgamento">
+								<input type="hidden" name="sortOrder" value="DESC">
+								<input type="hidden" name="page" value="1">
+
+								
+									<table class="resultTable jurisprudencia" cellpadding="0"
+										cellspacing="0" width="100%">
+										<colgroup>
+											<col width="28%" />
+											<col width="72%" />
+										</colgroup>
+
+										<tbody>
+											<tr>
+												<th><b>Tipo</b></th>
+												<th><b>Ementa</b></th>
+											</tr>
+											
+											
+												
+											
+											
+											
+											
+												
+											
+
+											
+                                                
+                                                    
+                                                    
+                                                        <tr class="even">
+                                                            <td valign="top" class="juris-tabela-dados">
+                                                                <div class="juris-tabela-cont">
+                                                                    
+
+                                                                    <input type="checkbox" name="idsSelecionados" value="1405286" onclick="" id="idsSelecionados">
+                                                                </div>
+                                                                <div class="juris-tabela-propriedades">
+                                                                    <font class="acordao negrito">1.</font>
+                                                                    <a target="_blank"
+                                                                       href="/jurisprudencia/j/1405286/Acórdão-138114-2"
+                                                                       class="acordao negrito">
+
+                                                                        <div style='display: inline-block;' ><div>138114-2</div></div>
+                                                                    </a>
+                                                                    <font class="acordao">&nbsp;(Acórdão)</font>
+                                                                    <br />
+                                                                    <br />
+                                                                    
+                                                                        Relator:&nbsp;
+                                                                        ANGELO ITHAMAR SCUCATO ZATTAR</br> <i>Desembargador</i>
+                                                                        <br>
+                                                                    
+                                                                    <br>
+                                                                    <div>
+                                                                        <span style="vertical-align: top;">Processo:</span>
+                                                                        <div style='display: inline-block;' ><div>138114-2</div></div>
+                                                                    </div>
+
+                                                                    <br/>
+
+                                                                    
+                                                                        <br>
+                                                                        Acórdão: 22816<br>
+                                                                    
+                                                                    
+                                                                        <br>
+                                                                        Fonte: 6366
+                                                                        <br>
+                                                                        Data Publicação: 12/05/2003
+                                                                        <br>
+                                                                    
+                                                                    
+                                                                        <br>
+                                                                        Órgão Julgador: 2ª Câmara Cível
+                                                                    
+                                                                    <br> Data Julgamento:
+                                                                    
+                                                                        
+                                                                            30/04/2003
+                                                                        
+                                                                        
+                                                                    
+                                                                </div>
+
+                                                                
+                                                            </td>
+                                                            <td class="juris-tabela-ementa">
+                                                                <div id="muda1">
+                                                                    <div id="ementa1405286">AÇÃO REIVINDICATÓRIA - BEM IMÓVEL RESIDENCIAL - <span class='high'>USUFRUTO</span> VIDUAL - ART. 1.611, § 1º, DO CÓDIGO CIVIL - DESOCUPAÇÃO DO IMÓVEL - INDENIZAÇÃO - ARBITRAMENTO DE ALUGUEL - POSSE JUSTA - INVIABILIDADE DO EXAME NESTE PROCESSO DO PEDIDO ALTERNATIVO PORQUE NÃO INSTRUÍDO REGULARMENTE - AÇÃO IMPROCEDENTE - APELAÇÃO - DESPROVIMENTO.</div>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+														
+                                                    
+                                                
+											
+                                                
+                                                    
+                                                    
+                                                        <tr class="odd">
+                                                            <td valign="top" class="juris-tabela-dados">
+                                                                <div class="juris-tabela-cont">
+                                                                    
+
+                                                                    <input type="checkbox" name="idsSelecionados" value="1169947" onclick="" id="idsSelecionados">
+                                                                </div>
+                                                                <div class="juris-tabela-propriedades">
+                                                                    <font class="acordao negrito">2.</font>
+                                                                    <a target="_blank"
+                                                                       href="/jurisprudencia/j/1169947/Acórdão-211184-2"
+                                                                       class="acordao negrito">
+
+                                                                        <div style='display: inline-block;' ><div>211184-2</div></div>
+                                                                    </a>
+                                                                    <font class="acordao">&nbsp;(Acórdão)</font>
+                                                                    <br />
+                                                                    <br />
+                                                                    
+                                                                        Relator:&nbsp;
+                                                                        Luis Cesar de Paula Espindola</br> <i>Desembargador</i>
+                                                                        <br>
+                                                                    
+                                                                    <br>
+                                                                    <div>
+                                                                        <span style="vertical-align: top;">Processo:</span>
+                                                                        <div style='display: inline-block;' ><div>211184-2</div></div>
+                                                                    </div>
+
+                                                                    <br/>
+
+                                                                    
+                                                                        <br>
+                                                                        Acórdão: 15393<br>
+                                                                    
+                                                                    
+                                                                        <br>
+                                                                        Fonte: DJ: 6370
+                                                                        <br>
+                                                                        Data Publicação: 16/05/2003
+                                                                        <br>
+                                                                    
+                                                                    
+                                                                        <br>
+                                                                        Órgão Julgador: Sexta Câmara Cível (extinto TA)
+                                                                    
+                                                                    <br> Data Julgamento:
+                                                                    
+                                                                        
+                                                                            29/04/2003
+                                                                        
+                                                                        
+                                                                    
+                                                                </div>
+
+                                                                
+                                                            </td>
+                                                            <td class="juris-tabela-ementa">
+                                                                <div id="muda2">
+                                                                    <div id="ementa1169947">Processo Civil. Execução de título extrajudicial. Nu-proprietário executado. Penhora. Imóvel gravado com cláusula de <span class='high'>usufruto</span> vitalício. Possibilidade. Direito real do usufrutuário preservado. Decisão mantida. Recurso não provido. É penhorável o bem gravado com <span class='high'>usufruto</span> vitalício, devendo o arrematante respeitar tal gravame, pois embora titular de domínio, o proprietário não pode, enquanto perdurar o ônus real do <span class='high'>usufruto</span>, gozar e fruir do bem.</div>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+														
+                                                    
+                                                
+											
+                                                
+                                                    
+                                                    
+                                                        <tr class="even">
+                                                            <td valign="top" class="juris-tabela-dados">
+                                                                <div class="juris-tabela-cont">
+                                                                    
+
+                                                                    <input type="checkbox" name="idsSelecionados" value="1403615" onclick="" id="idsSelecionados">
+                                                                </div>
+                                                                <div class="juris-tabela-propriedades">
+                                                                    <font class="acordao negrito">3.</font>
+                                                                    <a target="_blank"
+                                                                       href="/jurisprudencia/j/1403615/Acórdão-120860-4"
+                                                                       class="acordao negrito">
+
+                                                                        <div style='display: inline-block;' ><div>120860-4</div></div>
+                                                                    </a>
+                                                                    <font class="acordao">&nbsp;(Acórdão)</font>
+                                                                    <br />
+                                                                    <br />
+                                                                    
+                                                                        Relator:&nbsp;
+                                                                        MUNIR KARAM</br> <i>Desembargador</i>
+                                                                        <br>
+                                                                    
+                                                                    <br>
+                                                                    <div>
+                                                                        <span style="vertical-align: top;">Processo:</span>
+                                                                        <div style='display: inline-block;' ><div>120860-4</div></div>
+                                                                    </div>
+
+                                                                    <br/>
+
+                                                                    
+                                                                        <br>
+                                                                        Acórdão: 1519<br>
+                                                                    
+                                                                    
+                                                                        <br>
+                                                                        Fonte: 6357
+                                                                        <br>
+                                                                        Data Publicação: 28/04/2003
+                                                                        <br>
+                                                                    
+                                                                    
+                                                                        <br>
+                                                                        Órgão Julgador: 8ª Câmara Cível
+                                                                    
+                                                                    <br> Data Julgamento:
+                                                                    
+                                                                        
+                                                                            07/04/2003
+                                                                        
+                                                                        
+                                                                    
+                                                                </div>
+
+                                                                
+                                                            </td>
+                                                            <td class="juris-tabela-ementa">
+                                                                <div id="muda3">
+                                                                    <div id="ementa1403615">AÇÃO DE NULIDADE DE ATO JURÍDICO - ESCRITURAS PÚBLICAS DE DOAÇÃO COM RESERVA DE <span class='high'>USUFRUTO</span> - AUTOR QUE, NA QUALIDADE DE HERDEIRO NECESSÁRIO POR DIREITO DE REPRESENTAÇÃO, REPUTA COMO NULA DOAÇÃO QUE SUPOSTAMENTE, EXCEDEU A PARTE DISPONÍVEL DO PATRIMÔNIO DO DOADOR - AUTOR QUE, ENTRETANTO, NÃO DEMONSTROU O EXCESSO ALEGADO E SEQUER A TOTALIDADE DO PATRIMÔNIO DO DOADOR - APELO DESPROVIDO.</div>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+														
+                                                    
+                                                
+											
+                                                
+                                                    
+                                                    
+                                                        <tr class="odd">
+                                                            <td valign="top" class="juris-tabela-dados">
+                                                                <div class="juris-tabela-cont">
+                                                                    
+
+                                                                    <input type="checkbox" name="idsSelecionados" value="1165470" onclick="" id="idsSelecionados">
+                                                                </div>
+                                                                <div class="juris-tabela-propriedades">
+                                                                    <font class="acordao negrito">4.</font>
+                                                                    <a target="_blank"
+                                                                       href="/jurisprudencia/j/1165470/Acórdão-183968-5"
+                                                                       class="acordao negrito">
+
+                                                                        <div style='display: inline-block;' ><div>183968-5</div></div>
+                                                                    </a>
+                                                                    <font class="acordao">&nbsp;(Acórdão)</font>
+                                                                    <br />
+                                                                    <br />
+                                                                    
+                                                                        Relator:&nbsp;
+                                                                        Jurandyr Souza Junior</br> <i>Desembargador</i>
+                                                                        <br>
+                                                                    
+                                                                    <br>
+                                                                    <div>
+                                                                        <span style="vertical-align: top;">Processo:</span>
+                                                                        <div style='display: inline-block;' ><div>183968-5</div></div>
+                                                                    </div>
+
+                                                                    <br/>
+
+                                                                    
+                                                                        <br>
+                                                                        Acórdão: 14759<br>
+                                                                    
+                                                                    
+                                                                        <br>
+                                                                        Fonte: DJ: 6343
+                                                                        <br>
+                                                                        Data Publicação: 04/04/2003
+                                                                        <br>
+                                                                    
+                                                                    
+                                                                        <br>
+                                                                        Órgão Julgador: Quinta Câmara Cível (extinto TA)
+                                                                    
+                                                                    <br> Data Julgamento:
+                                                                    
+                                                                        
+                                                                            19/03/2003
+                                                                        
+                                                                        
+                                                                    
+                                                                </div>
+
+                                                                
+                                                            </td>
+                                                            <td class="juris-tabela-ementa">
+                                                                <div id="muda4">
+                                                                    <div id="ementa1165470">PROCESSUAL CIVIL. AGRAVO DE INSTRUMENTO. EXECUÇÃO DE TÍTULO EXTRAJUDICIAL. <span class='high'>USUFRUTO</span>. DIREITO REAL DE FRUIR AS UTILIDADES E FRUTOS DE UMA COISA. DIREITO INTRANSPONÍVEL E INALIENÁVEL. EXPRESSÃO ECONÔMICA. PENHORA. ADMISSIBILIDADE. CONSTRIÇÃO SOBRE O EXERCÍCIO E NÃO SOBRE O DIREITO EM SI, ESTE SUJEITO A IMPENHORABILIDADE EM DECORRENCIA DA INALIENABILIDADE. Recurso provido. O usufruto é penhorável por terceiro credor do usufrutuário não como direito em si, mas somente em seu exercício, fazendo recair a penhora nas comodidades que ele criou e no direito de as exercer, de perceber as vantagens e frutos da coisa frutuária. O usufruto, por ser um direito inalienável, será também impenhorável. Poderá, porém, ser objeto de penhora seu exercício, desde que tenha expressão econômica.Na lição de Washington...</div><a href="javascript:void(0)" onclick="insereTextoCompleto('muda4','1165470')" class="{class}">Leia mais..</a>
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+														
+                                                    
+                                                
+											
+                                                
+                                                    
+                                                        <tr class="even cidh">
+                                                            <td valign="top" class="juris-tabela-dados">
+                                                                <div class="juris-tabela-cont">
+																	<input type="checkbox" name="idsSelecionadosCidh" value="106" id="idsSelecionadosCidh">
+                                                                </div>
+
+                                                                <div class="juris-tabela-propriedades">
+                                                                    <font class="negrito cidh-text">1.</font>
+
+                                                                    <a target="_blank" href="/jurisprudencia/c/106/IDH-106"
+                                                                       class="cidh-text negrito">Caso: OC-32/25: Emergência Climática e Direitos Humanos
+                                                                    </a>
+
+                                                                    <font class="cidh-text">(Opinião Consultiva da Corte IDH)</font>
+                                                                    <br>
+
+                                                                    <br>
+                                                                    <div class="cidh-text">Data Julgamento: 29/05/2025<span class="info-icon" onclick="abrirInfo()">i</span></div>
+                                                                </div>
+
+                                                            </td>
+
+                                                            <td class="juris-tabela-ementa">
+                                                                <div id="muda-idh-1">
+                                                                    <div id="ementa106">A Corte Interamericana de Direitos Humanos (doravante “a Corte” ou “o Tribunal”) emitiu Opinião Consultiva em resposta à solicitação da República do Chile e da República da Colômbia sobre “Emergência Climática e Direitos Humanos”. A Corte reformulou as perguntas dos Estados para indagar sobre o alcance das obrigações de respeito, garantia e de adoção de medidas necessárias para tornar efetivos: i) os direitos substantivos; ii) os direitos de procedimento; e iii) os direitos de grupos em situação de vulnerabilidade, face a violações geradas ou exacerbadas pela emergência climática. O Tribunal reconheceu a existência de uma emergência climática, caracterizada pela urgência, gravidade dos impactos e complexidade das respostas exigidas. Afirmou que os Estados devem atuar com devida diligência reforçada...<a href="javascript:void(0)" onclick="insereTextoCompletoCidh('muda-idh-1','106')" class="{class}">Leia mais..</a></div><div class="div-instrui">A expressão foi encontrada no texto do inteiro teor: <span class="high">usufruto</span></div>
+                                                                </div>
+                                                                
+                                                                    <div class="resumoCidh">
+                                                                            Ementa elaborada pelo TJPR
+                                                                    </div>
+                                                                
+                                                            </td>
+                                                        </tr>
+														
+                                                    
+                                                    
+                                                
+											
+										</tbody>
+									</table>
+								
+								<br>
+								
+								
+									<div id="navigator"><div class="navRight"><a class="arrowFirstOff" title="Ir para a primeira p&aacute;gina"><span>Primeira P&aacute;gina</span></a><a class="arrowPreviousOff" title="Ir para a p&aacute;gina anterior"><span>P&aacute;gina Anterior</span></a><b>1</b><a class="arrowNextOff" title="Ir para a pr&oacute;xima p&aacute;gina"><span>Pr&oacute;xima P&aacute;gina</span></a><a class="arrowLastOff" title="Ir para a &uacute;ltima p&aacute;gina"><span>&Uacute;ltima P&aacute;gina</span></a></div><div class="navLeft">5 registro(s) encontrado(s), exibindo de 1 at&eacute; 5</div><div style="clear:both"></div></div>
+								
+								<br>
+							
+						
+						</td>
+						<td>&nbsp;</td>
+					</tr>
+					
+					<tr>
+						<td>&nbsp;</td>
+						<td>
+							<table cellpadding="0" cellspacing="0">
+								<tr>
+									<td width="1%" nowrap="nowrap" align="left">
+											<input type="checkbox" name="checker" value="checker"
+												onclick="checkAll($('pesquisaForm').idsSelecionados, this.checked);" />
+							&nbsp;Selecionar Todos
+							&nbsp;&nbsp;&nbsp;
+							
+				   			
+											<a href="javascript:visualizarSelecionados()"><img
+												alt="Mostrar" src="/jurisprudencia/img/icons/mostrar-selecionadas.gif"></img>&nbsp;&nbsp;Mostrar
+												Selecionados</a>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+				   			
+				   			
+											<a href="javascript:imprimirSelecionados()"><img
+												alt="Imprimir" src="/jurisprudencia/img/icons/imprimir.gif"></img>&nbsp;&nbsp;Imprimir
+												Selecionados</a>
+										<br />
+									<br /></td>
+								</tr>
+							</table>
+						</td>
+						<td>&nbsp;</td>
+					</tr>
+				</table>
+			</div>
+		</div>
+	</div>
+</form>
+</div>
+
+<script type="text/javascript">
+//	destacaTexto(5, 1, null, 'muda', null);
+</script>
+<div id="infoPopup" class="info-popup-overlay">
+	<div class="info-popup-box">
+		<p>
+			As datas das decisões da Corte IDH seguem ordem distinta das decisões da
+			Jurisprudência do Tribunal de Justiça do Estado do Paraná.
+		</p>
+		<button id="infoClosePopup">Fechar</button>
+	</div>
+</div>
+
+				
+			
+			
+		</div>
+
+	</div>
+</body>
+</html>

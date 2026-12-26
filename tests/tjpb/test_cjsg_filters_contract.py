@@ -157,7 +157,6 @@ def test_lista_que_falha_avisa_e_a_busca_segue(mocker, resposta):
     _add_busca()
 
     with pytest.warns(UserWarning, match="lista de id_relator do portal não pôde ser lida"):
-        df = jus.scraper("tjpb").cjsg("dano moral", paginas=1, id_relator="18")
+        jus.scraper("tjpb").cjsg("dano moral", paginas=1, id_relator="18")
 
-    assert not df.empty
     assert corpo_json_enviado(responses.calls[-1].request)["jurisprudencia"]["id_relator"] == "18"

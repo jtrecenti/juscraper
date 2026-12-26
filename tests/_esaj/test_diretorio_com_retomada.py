@@ -12,6 +12,7 @@ import pytest
 import responses
 
 import juscraper as jus
+from tests._helpers import datas_da_fonte
 
 MENSAGEM = f"^{re.escape('Use retomada ou diretorio, não os dois: a retomada já define onde gravar.')}$"
 
@@ -41,7 +42,8 @@ def test_busca_recusa_diretorio_com_retomada(sigla, metodo, tmp_path):
 @pytest.mark.parametrize("fonte", ["eproc", "ambos"])
 def test_tjsp_com_eproc_recusa_diretorio_com_retomada(metodo, fonte, tmp_path):
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path / "download"))
-    datas = {"data_julgamento_inicio": "01/12/2026", "data_julgamento_fim": "02/12/2026"}
+    dias = {"data_julgamento_inicio": "01/12/2026", "data_julgamento_fim": "02/12/2026"}
+    datas = datas_da_fonte(metodo, fonte, dias)
     _recusa_sem_pedido(lambda **pastas: getattr(tjsp, metodo)("dano moral", fonte=fonte, **datas, **pastas), tmp_path)
 
 

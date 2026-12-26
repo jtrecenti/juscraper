@@ -13,6 +13,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.cjsg import Instancia
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPBScraper``.
@@ -89,6 +90,7 @@ class OutputCJSGTJPB(OutputCJSGBase):
     """Colunas de :meth:`TJPBScraper.cjsg`, tudo o que a busca do portal entrega."""
 
     data_documento: date | None = None
+    instancia: Instancia | None = None
     id_documento: str | None = None
 
 

@@ -65,7 +65,7 @@ class Excecao(NamedTuple):
 _SEM_CNJ = "o registro não traz o CNJ, e o número sai como veio"
 
 _TJPR = (
-    Excecao(r"\d{7}-\d", f"número do TJPR anterior ao CNJ (1196654-2); {_SEM_CNJ}"),
+    Excecao(r"\d{6,7}-\d", f"número do TJPR anterior ao CNJ (1196654-2; em 2003, 138114-2); {_SEM_CNJ}"),
     Excecao(
         r"0000000-\d{2}\.\d{4}\.\d\.\d-\.\d/\d{2}",
         "o portal encaixa o número antigo com sufixo (1196654-2/01) na máscara do CNJ "
@@ -124,6 +124,9 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
     ("tjpr", "baixar_acordaos"): _TJPR,
     ("tjrn", "cjsg"): (
         Excecao(r"\d{11}", f"número do SAJ, anterior ao CNJ (20120028287, sistema SAJ); {_SEM_CNJ}"),
+    ),
+    ("tjrs", "cjsg"): (
+        Excecao(r"\d{9}", f"número do TJRS e do Tribunal de Alçada anterior ao CNJ (597251875, de 1997); {_SEM_CNJ}"),
     ),
     ("tjsc", "cjsg"): _TURMAS_DO_TJSC,
     ("tjsc", "baixar_acordaos"): _TURMAS_DO_TJSC,

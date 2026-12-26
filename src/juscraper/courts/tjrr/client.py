@@ -93,7 +93,9 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
                 ``diretorio``, saem também ``caminho_inteiro_teor``, o PDF
                 da monocrática (``None`` nos acórdãos, no segredo de justiça
                 e na falha), e ``motivo_falha``; a falha não interrompe a
-                busca e sai num ``UserWarning`` ao fim.
+                busca e sai num ``UserWarning`` ao fim. ``instancia``, do nome
+                do órgão, diz de quem é a decisão: ``"segundo_grau"`` ou
+                ``"turma_recursal"``.
 
         Examples: Exemplo
             >>> import juscraper as jus

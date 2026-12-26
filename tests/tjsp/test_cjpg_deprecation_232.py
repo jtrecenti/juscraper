@@ -19,7 +19,7 @@ from tests.fixtures.capture._util import make_tjsp_cjpg_params
 
 BASE = "https://esaj.tjsp.jus.br/cjpg"
 
-_JANELA_LONGA = {"data_julgamento_inicio": "01/01/2022", "data_julgamento_fim": "31/12/2024"}
+_JANELA_LONGA = {"data_disponibilizacao_inicio": "01/01/2022", "data_disponibilizacao_fim": "31/12/2024"}
 
 
 @pytest.mark.parametrize("tribunal", ["tjsp", "tjms"])

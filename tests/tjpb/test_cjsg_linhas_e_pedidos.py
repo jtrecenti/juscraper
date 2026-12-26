@@ -35,7 +35,7 @@ def _portal(*, falha_na_pagina: int | None = None) -> None:
 def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
     df = jus.scraper("tjpb").cjsg_parse([json.loads(_sample("results_normal_page_01"))])
 
-    assert list(df.columns) == ["processo", "ementa", "data_julgamento", "data_documento", "id_documento"]
+    assert list(df.columns) == ["processo", "ementa", "data_julgamento", "data_documento", "instancia", "id_documento"]
     assert len(df) == 10
     assert df.iloc[0].to_dict() == {
         "processo": "0803201-29.2015.8.15.0751",
@@ -43,6 +43,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
         "Dano Moral] RECORRENTE: Parte Ficticia 1 RECORRIDO: TELEMAR NORTE LESTE S/A        ",
         "data_julgamento": date(2024, 8, 23),
         "data_documento": pd.NaT,
+        "instancia": None,
         "id_documento": "AZGBeMGTVRNZWoBh1-rr",
     }
     segunda = df.iloc[1].to_dict()
@@ -114,7 +115,7 @@ def test_pos_filtro_devolve_indice_novo_sem_coluna_a_mais(mocker):
         "dano moral", paginas=1, data_julgamento_inicio="2024-01-01", data_julgamento_fim="2025-12-31"
     )
 
-    assert list(df.columns) == ["processo", "ementa", "data_julgamento", "data_documento", "id_documento"]
+    assert list(df.columns) == ["processo", "ementa", "data_julgamento", "data_documento", "instancia", "id_documento"]
     assert df.index.tolist() == list(range(6))
     assert df["processo"].iloc[0] == "0803201-29.2015.8.15.0751"
 

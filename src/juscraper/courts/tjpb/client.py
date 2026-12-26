@@ -138,7 +138,10 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
                 portal corta a ``ementa`` em 500 caracteres, com "..." no fim.
                 Nas monocráticas (``decisoes=True``) e em parte dos acórdãos,
                 ``ementa`` e ``data_julgamento`` são as do acórdão do
-                processo, e não as do documento da linha.
+                processo, e não as do documento da linha. ``instancia``, que
+                nos outros tribunais diz se a decisão é do tribunal ou de uma
+                turma recursal, sai sempre vazia: a busca traz as duas e não
+                diz qual é qual.
 
         Examples: Exemplo
             >>> import juscraper as jus

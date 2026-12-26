@@ -196,7 +196,7 @@ def _tabela_modal_stm(pedido: PedidoDeModal, html: str) -> pd.DataFrame:
 def _cjsg_tjpr(paginas: list[str]) -> pd.DataFrame:
     """O ``cjsg_parse`` público do TJPR, com a ementa completa das linhas truncadas servida pelo sample."""
     add_ementa_completa()
-    return jus.scraper("tjpr").cjsg_parse(paginas)
+    return jus.scraper("tjpr", sleep_time=0).cjsg_parse(paginas)
 
 
 @dataclass(frozen=True)

@@ -11,6 +11,9 @@ reads ``response.docs``, so the trimmed payload preserves contract
 coverage while keeping each sample under ~100 KB. The full text is
 covered by ``inteiro_teor_completo_*``, which keep ``documento_text`` whole.
 
+``python -m tests.fixtures.capture.tjrs origens`` grava só ``turmas_recursais.json``
+e ``tribunal_de_alcada.json`` (:data:`_ORIGENS`).
+
 As listas de opções do formulário vão para ``lista_*.json``::
 
     python -m tests.fixtures.capture.tjrs --listas
@@ -19,6 +22,7 @@ import json
 import logging
 import sys
 import time
+from typing import Any
 from urllib.parse import urlencode
 
 import requests
@@ -72,8 +76,10 @@ def _minificar(raw: bytes, *, cortar_texto: bool = True) -> dict:
     return data
 
 
-def _fetch(session: requests.Session, pesquisa: str, pagina: int, numero_processo: str = "") -> bytes:
-    payload = build_cjsg_inner_payload(InputCJSGTJRS(pesquisa=pesquisa), pagina)
+def _fetch(
+    session: requests.Session, pesquisa: str, pagina: int, numero_processo: str = "", **filtros: Any
+) -> bytes:
+    payload = build_cjsg_inner_payload(InputCJSGTJRS(pesquisa=pesquisa, **filtros), pagina)
     # O formulário filtra pelo número do processo; o ``cjsg`` não expõe o filtro.
     payload["filtroNumeroProcesso"] = numero_processo
     data = {
@@ -86,8 +92,10 @@ def _fetch(session: requests.Session, pesquisa: str, pagina: int, numero_process
     return response.content
 
 
-def _capture(session: requests.Session, dest, pesquisa: str, pagina: int, filename: str) -> None:
-    dump(dest / filename, _json(_minificar(_fetch(session, pesquisa, pagina))))
+def _capture(
+    session: requests.Session, dest, pesquisa: str, pagina: int, filename: str, **filtros: Any
+) -> None:
+    dump(dest / filename, _json(_minificar(_fetch(session, pesquisa, pagina, **filtros))))
     logger.info("[tjrs] wrote %s", filename)
 
 
@@ -113,6 +121,7 @@ def main() -> None:
     # Acórdãos em que o redator não é o relator: ``relator_redator`` vem com os dois nomes.
     _capture(session, dest, "redator para o acórdão vencido o relator", 1, "relator_redator_multi.json")
     capturar_textos_inteiros(session, dest)
+    capturar_origens(session, dest)
     capture_erro_solr(session)
     capturar_listas(session, dest)
 
@@ -142,6 +151,25 @@ def capturar_textos_inteiros(session: requests.Session, dest) -> None:
         logger.info("[tjrs] wrote %s", caminho.name)
 
 
+#: As origens que "dano moral" não traz na primeira página, e a busca que as traz. Medido em "dano", em 26/12/2026: o
+#: Recurso Inominado (``classe=460``) é das Turmas Recursais em 269.416 de 270.265 decisões, mas a página 1 só trazia as
+#: da Terceira Vice-Presidência, do Tribunal de Justiça, e por isso a busca é a de 2016; das 1.819 julgadas em 1997,
+#: 984 são do Tribunal de Alçada, e a página 1 mistura as dele com as do Tribunal de Justiça.
+_ORIGENS: dict[str, dict[str, Any]] = {
+    "turmas_recursais": {
+        "classe": 460, "data_julgamento_inicio": "01/01/2016", "data_julgamento_fim": "31/12/2016",
+    },
+    "tribunal_de_alcada": {"data_julgamento_inicio": "01/01/1997", "data_julgamento_fim": "31/12/1997"},
+}
+
+
+def capturar_origens(session: requests.Session, dest) -> None:
+    """Grava ``<origem>.json``, a página 1 da busca de cada item de :data:`_ORIGENS`."""
+    for nome, filtros in _ORIGENS.items():
+        time.sleep(2)
+        _capture(session, dest, "dano", 1, f"{nome}.json", **filtros)
+
+
 def capture_erro_solr(session: requests.Session) -> None:
     """Grava ``erro_solr.json``, a recusa do Solr a aspas sem fechar.
 
@@ -167,5 +195,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if "--listas" in sys.argv[1:]:
         capturar_listas(requests.Session(), samples_dir_for("tjrs", "cjsg"))
+    elif sys.argv[1:] == ["origens"]:
+        capturar_origens(requests.Session(), samples_dir_for("tjrs", "cjsg"))
     else:
         main()

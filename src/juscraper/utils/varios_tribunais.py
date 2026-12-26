@@ -12,8 +12,6 @@ from collections.abc import Callable, Container, Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypeVar, cast
 
-from pydantic import BaseModel
-
 from juscraper.common.avisos import avisar
 from juscraper.common.sob_demanda import pd
 from juscraper.core.base import _texto_ausente_como_none
@@ -21,6 +19,7 @@ from juscraper.core.exceptions import ColetaParcialError, causa_original
 from juscraper.core.failures import descrever_erro, repetir_resolve
 from juscraper.core.tabelas import COLUNA_DE_DATA, juntar_tabelas
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
+from juscraper.schemas.cjsg import SearchBase
 from juscraper.utils.params import apply_input_pipeline_search
 
 Metodo = Literal["cjsg", "cjpg"]
@@ -104,7 +103,9 @@ def buscar_em_varios(
         rotulo,
         classes,
         lambda sigla: classes[sigla](),
-        lambda sigla, raspador: getattr(raspador, metodo)(pesquisa, **filtros, **pasta(retomada, sigla)),
+        lambda sigla, raspador: getattr(raspador, metodo)(
+            pesquisa, **_filtros_do_tribunal(_schema(metodo, classes[sigla]), filtros), **pasta(retomada, sigla)
+        ),
     )
     if not falhas:
         return _juntar(metodo, tabelas)
@@ -199,10 +200,18 @@ def _classe(metodo: Metodo, classe: Callable[[str], type], sigla: str) -> type:
     return encontrada
 
 
-def _schema(metodo: Metodo, classe: type) -> type[BaseModel]:
+def _schema(metodo: Metodo, classe: type) -> type[SearchBase]:
     """O schema de entrada do ``metodo`` no raspador: ``INPUT_CJSG`` ou ``INPUT_CJPG``."""
-    schema: type[BaseModel] = getattr(classe, f"INPUT_{metodo.upper()}")
+    schema: type[SearchBase] = getattr(classe, f"INPUT_{metodo.upper()}")
     return schema
+
+
+def _filtros_do_tribunal(schema: type[SearchBase], filtros: Mapping[str, object]) -> dict[str, object]:
+    """Os ``filtros`` com as datas de ``data_julgamento_*``, o período, no filtro do tribunal (``FILTRO_DE_DATA``).
+
+    Em ``jus.cjpg``, o período vai à data que cada portal filtra: no eSAJ, a da disponibilização (#1469).
+    """
+    return {nome.replace("data_julgamento", schema.FILTRO_DE_DATA): valor for nome, valor in filtros.items()}
 
 
 def _recusar_ou_tirar(metodo: Metodo, classes: dict[str, type], recusa: _Recusa, *, todos: bool) -> None:
@@ -225,7 +234,12 @@ def faltas(nomes: Iterable[str], aceitos: Mapping[str, Container[str]]) -> tuple
 
 def _filtros_que_faltam(metodo: Metodo, classes: dict[str, type], filtros: dict[str, object]) -> _Recusa:
     """Os tribunais cujo schema não tem algum dos ``filtros``, agrupados pelo filtro."""
-    siglas, descricao = faltas(filtros, {s: _schema(metodo, classe).model_fields for s, classe in classes.items()})
+    aceitos = {}
+    for sigla, classe in classes.items():
+        schema = _schema(metodo, classe)
+        no_tribunal = zip(filtros, _filtros_do_tribunal(schema, filtros), strict=True)
+        aceitos[sigla] = {nome for nome, campo in no_tribunal if campo in schema.model_fields}
+    siglas, descricao = faltas(filtros, aceitos)
     return _Recusa(
         siglas,
         f"filtro que algum tribunal pedido não tem: {descricao}. "
@@ -250,17 +264,19 @@ def _conferir_nos_schemas(
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         for sigla, classe in classes.items():
+            schema = _schema(metodo, classe)
             try:
                 apply_input_pipeline_search(
-                    _schema(metodo, classe),
+                    schema,
                     f"jus.{metodo}() no {sigla}",
                     pesquisa=pesquisa,
                     paginas=filtros.get("paginas"),
-                    kwargs={**datas, **pasta(retomada, sigla)},
+                    kwargs={**_filtros_do_tribunal(schema, datas), **pasta(retomada, sigla)},
                     conferir_pesquisa=True,
                 )
             except (TypeError, ValueError) as erro:
-                recusas[sigla] = f"- {sigla}: {erro}"
+                # A recusa cita o filtro do tribunal; quem chamou passou ``data_julgamento_*``.
+                recusas[sigla] = f"- {sigla}: {erro}".replace(schema.FILTRO_DE_DATA, "data_julgamento")
     lista = "\n".join(recusas.values())
     return _Recusa(
         set(recusas),

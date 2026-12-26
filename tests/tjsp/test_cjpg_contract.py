@@ -22,7 +22,6 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts._esaj.schemas import TENTATIVAS_NO_ZERO
 from juscraper.courts.tjsp.exceptions import QueryTooLongError
 from tests._helpers import leituras_do_corpo, load_sample_bytes, timeout_enviado
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
@@ -143,7 +142,7 @@ def test_cjpg_download_recusa_o_intervalo_antes_do_pedido(tmp_path, inicio, fim,
     """O limite de 1 ano do eSAJ (#91), o formato e a ordem das datas são conferidos sem pedido ao portal."""
     with pytest.raises(ValueError, match=mensagem):
         jus.scraper("tjsp", download_path=str(tmp_path)).cjpg_download(
-            "direito", data_julgamento_inicio=inicio, data_julgamento_fim=fim
+            "direito", data_disponibilizacao_inicio=inicio, data_disponibilizacao_fim=fim
         )
     assert len(responses.calls) == 0
 
@@ -215,7 +214,7 @@ def test_cjpg_count_only_sums_across_chunks(tmp_path, mocker):
     expected_w2 = dict(expected_w1)
     expected_w2["dadosConsulta.dtInicio"] = "02/01/2021"
     expected_w2["dadosConsulta.dtFim"] = "01/01/2022"
-    for _ in range(TENTATIVAS_NO_ZERO):  # a busca vazia é repetida (#1089)
+    for _ in range(2):  # a busca vazia é confirmada (#1089)
         responses.add(
             responses.GET,
             f"{BASE}/pesquisar.do",
@@ -227,14 +226,14 @@ def test_cjpg_count_only_sums_across_chunks(tmp_path, mocker):
 
     n = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
         "dano moral",
-        data_julgamento_inicio="02/01/2020",
-        data_julgamento_fim="01/01/2022",
+        data_disponibilizacao_inicio="02/01/2020",
+        data_disponibilizacao_fim="01/01/2022",
         count_only=True,
     )
 
     assert isinstance(n, int)
     assert n == 3565472 + 0  # soma bruta cross-janela
-    assert len(responses.calls) == 1 + TENTATIVAS_NO_ZERO  # a janela vazia é repetida
+    assert len(responses.calls) == 1 + 2  # a janela vazia é confirmada
 
 
 @responses.activate(registry=OrderedRegistry)

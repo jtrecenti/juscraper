@@ -19,6 +19,7 @@ from ...schemas import (
     SearchBase,
     TamanhoPagina,
 )
+from ...schemas.cjsg import Instancia
 from .exceptions import MonocraticasSemDataDeJulgamentoWarning
 
 # Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400. É também o
@@ -61,4 +62,5 @@ class OutputCJSGTJDFT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacao
     """Colunas de :meth:`TJDFTScraper.cjsg`; as chaves da API sem nome canônico saem como vêm (``extra="allow"``)."""
 
     data_hora_publicacao: datetime | None = None
+    instancia: Instancia | None = None
     inteiro_teor: str | None = None
