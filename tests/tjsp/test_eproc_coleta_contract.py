@@ -3,24 +3,28 @@
 O portal é simulado por :class:`PortalFalso`, que responde a cada pedido com o
 total, as facetas e as 100 primeiras decisões de uma lista. A leitura do HTML
 real é conferida em ``test_eproc_contract.py``; aqui se confere a árvore:
-partição por data e por faceta, lotes, pedaço cortado, faceta que não soma,
+dias inteiros aproveitados, partição por data e por faceta, lotes, pedaço cortado, faceta que não soma,
 faceta que não fecha e soma que muda durante a coleta.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from pathlib import Path
 
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjsp.eproc import coleta as modulo
 from juscraper.courts.tjsp.eproc.busca import BuscaNoEproc, FiltroDeFacetas
-from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc, agrupar
+from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc, Pedaco, agrupar, dias_inteiros, partir_resto
 from juscraper.courts.tjsp.eproc.parse import CAMPOS_DA_DIVISAO, PaginaDoEproc, PaginaDoEprocInesperadaError, ler_tabela
 from juscraper.utils.facetas import FacetaQueNaoFechaError
+from juscraper.utils.pagination import Retomada, tabela_da_retomada
 
 DIA = date(2026, 12, 1)
 
@@ -38,7 +42,7 @@ def _dia(texto: str) -> date:
 
 @dataclass
 class PortalFalso:
-    """A busca do eproc sobre ``decisoes``: o total, as facetas e as 100 primeiras do filtro.
+    """A busca do eproc sobre ``decisoes``: o total, as facetas e as 100 mais recentes do filtro.
 
     A faceta do campo filtrado ignora o próprio filtro, como no portal.
     ``ignorar_filtro`` devolve a busca sem os filtros de faceta;
@@ -81,13 +85,20 @@ class PortalFalso:
             campo: dict(Counter(d[campo] for d in achadas(sem=campo) if d[campo] is not None))
             for campo in CAMPOS_DA_DIVISAO
         }
-        todas = achadas()
+        todas = sorted(achadas(), key=lambda d: d["dia"], reverse=True)
         primeiras = todas[:100]
-        linhas = [{"id_jurisprudencia": d["id"], "processo": d["id"]} for d in primeiras]
+        linhas = [
+            {"id_jurisprudencia": d["id"], "processo": d["id"], "data_julgamento": f"{d['dia']:%d/%m/%Y}"}
+            for d in primeiras
+        ]
         repetir = self.repetir_id or len(self.pedidos) == self.repetir_no_pedido
         if repetir and len(linhas) > 1:
             linhas[-1] = linhas[0]
         return PaginaDoEproc(len(todas), linhas, {c: v for c, v in facetas.items() if v})
+
+    def periodos_pedidos(self) -> list[tuple[int, int]]:
+        """O primeiro e o último dia do mês de cada pedido."""
+        return [(_dia(p["dtDecisaoInicio"][0]).day, _dia(p["dtDecisaoFim"][0]).day) for p in self.pedidos]
 
     def filtros_pedidos(self, campo: str) -> list[list[str]]:
         return [p[f"ckbFiltro{campo}[]"] for p in self.pedidos if f"ckbFiltro{campo}[]" in p]
@@ -97,10 +108,15 @@ class PortalFalso:
 def coletar(monkeypatch):
     def rodar(
         portal: PortalFalso, inicio: date = DIA, fim: date = DIA, filtro: FiltroDeFacetas | None = None,
+        onde: Retomada | Path | None = None,
     ) -> list[dict]:
+        """A coleta em memória; ``onde`` é a retomada ou a pasta das respostas do ``*_download``."""
+        retomada, pasta_bruta = (onde, None) if isinstance(onde, Retomada) else (None, onde)
         monkeypatch.setattr(modulo, "ler_pagina", portal.ler)
-        coleta = ColetaNoEproc(portal.pedir, BuscaNoEproc(("3",), filtro=filtro or FiltroDeFacetas()), inicio, fim)
-        return coleta.coletar(None, ler_tabela)
+        coleta = ColetaNoEproc(
+            portal.pedir, BuscaNoEproc(("3",), filtro=filtro or FiltroDeFacetas()), inicio, fim, pasta_bruta
+        )
+        return coleta.coletar(retomada, ler_tabela)
 
     return rodar
 
@@ -133,6 +149,103 @@ def test_varios_dias_partem_por_data_ate_cada_dia_caber(coletar):
     assert not any(nome.startswith("ckbFiltro") for pedido in portal.pedidos for nome in pedido)
 
 
+def _por_dia(*volumes: int) -> list[dict]:
+    """Decisões em dias seguidos a partir de :data:`DIA`, tantas quantas em ``volumes``."""
+    return [d for i, n in enumerate(volumes) for d in _decisoes(n, DIA + timedelta(days=i), inicio=1000 * i)]
+
+
+def test_resposta_acima_de_100_aproveita_os_dias_inteiros(coletar):
+    # A resposta traz os dias 5 a 2 inteiros (80) e 20 das 40 do dia 1: só o dia 1 é pedido de novo.
+    decisoes = _por_dia(40, 20, 20, 20, 20)
+    portal = PortalFalso(decisoes)
+    linhas = coletar(portal, DIA, DIA + timedelta(days=4))
+    assert portal.periodos_pedidos() == [(1, 5), (1, 1)]
+    assert len(linhas) == 120
+    assert _ids(linhas) == {d["id"] for d in decisoes}
+
+
+def test_dias_inteiros_em_sequencia(coletar):
+    decisoes = _por_dia(*[30] * 10)
+    portal = PortalFalso(decisoes)
+    linhas = coletar(portal, DIA, DIA + timedelta(days=9))
+    assert portal.periodos_pedidos() == [(1, 10), (1, 7), (1, 4), (1, 1)]
+    assert len(linhas) == 300
+    assert _ids(linhas) == {d["id"] for d in decisoes}
+
+
+def test_ultimo_dia_que_enche_a_resposta_parte_por_data(coletar):
+    decisoes = _por_dia(10, 10, 100)
+    portal = PortalFalso(decisoes)
+    linhas = coletar(portal, DIA, DIA + timedelta(days=2))
+    assert portal.periodos_pedidos() == [(1, 3), (1, 2), (3, 3)]
+    assert _ids(linhas) == {d["id"] for d in decisoes}
+
+
+def _resposta_de_dois_dias() -> list[dict[str, str | None]]:
+    return [
+        {"id_jurisprudencia": f"d{i}", "data_julgamento": "02/12/2026" if i < 60 else "01/12/2026"} for i in range(100)
+    ]
+
+
+def test_dias_inteiros_deixam_de_fora_o_dia_mais_antigo():
+    fim = DIA + timedelta(days=1)
+    linhas = _resposta_de_dois_dias()
+    assert dias_inteiros(Pedaco(DIA, fim), PaginaDoEproc(150, linhas)) == (
+        Pedaco(fim, fim), PaginaDoEproc(60, linhas[:60])
+    )
+
+
+@pytest.mark.parametrize("estragar", [
+    pytest.param(lambda linhas: [*linhas[:99], {**linhas[99], "data_julgamento": None}], id="sem data"),
+    pytest.param(lambda linhas: [{**linhas[0], "data_julgamento": "03/12/2026"}, *linhas[1:]], id="data fora"),
+    pytest.param(lambda linhas: [*linhas[:99], linhas[98]], id="decisão repetida"),
+    pytest.param(lambda linhas: linhas[:99], id="resposta incompleta"),
+    pytest.param(lambda linhas: linhas[::-1], id="fora de ordem"),
+])
+def test_resposta_estranha_nao_e_aproveitada(estragar):
+    pedaco = Pedaco(DIA, DIA + timedelta(days=1))
+    assert dias_inteiros(pedaco, PaginaDoEproc(150, estragar(_resposta_de_dois_dias()))) is None
+
+
+@pytest.mark.parametrize(("total", "partes"), [(1, 1), (1000, 1), (1001, 2), (50_000, 8)])
+def test_resto_grande_se_corta_em_ate_oito(total, partes):
+    resto = partir_resto(DIA, DIA + timedelta(days=30), total)
+    assert len(resto) == partes
+    assert (resto[0].inicio, resto[-1].fim) == (DIA, DIA + timedelta(days=30))
+    assert partir_resto(DIA, DIA, total) == [Pedaco(DIA, DIA)]
+
+
+@contextlib.contextmanager
+def _pasta(caminho: Path) -> Iterator[Retomada]:
+    pasta = Retomada(caminho, {"tribunal": "TJSP", "metodo": "teste", "busca": {}})
+    try:
+        yield pasta
+    finally:
+        pasta.fechar()
+
+
+def test_retomada_guarda_os_dias_inteiros_antes_de_pedir_o_resto(coletar, tmp_path):
+    # O resto falha na primeira sessão (ID repetido): a segunda pede só ele.
+    decisoes = _por_dia(40, 40, 40)
+    primeira = PortalFalso(decisoes, repetir_no_pedido=2)
+    with _pasta(tmp_path) as pasta, pytest.raises(PaginaDoEprocInesperadaError):
+        coletar(primeira, DIA, DIA + timedelta(days=2), onde=pasta)
+    segunda = PortalFalso(decisoes)
+    with _pasta(tmp_path) as pasta:
+        coletar(segunda, DIA, DIA + timedelta(days=2), onde=pasta)
+    linhas = tabela_da_retomada(str(tmp_path), ler_tabela, tribunal="TJSP", metodo="teste")
+    assert primeira.periodos_pedidos() == [(1, 3), (1, 1)]
+    assert segunda.periodos_pedidos() == [(1, 1)]
+    assert sorted(linhas["id_jurisprudencia"]) == sorted(d["id"] for d in decisoes)
+
+
+def test_download_grava_a_resposta_dos_dias_inteiros_como_folha(coletar, tmp_path):
+    portal = PortalFalso(_por_dia(40, 40, 40))
+    assert coletar(portal, DIA, DIA + timedelta(days=2), onde=tmp_path) == []
+    assert portal.periodos_pedidos() == [(1, 3), (1, 1)]
+    assert len(list(tmp_path.glob("*.html"))) == 2
+
+
 def test_dia_acima_de_100_parte_pelo_orgao_em_lotes(coletar):
     decisoes = (
         _decisoes(70, des_orgao="A") + _decisoes(30, inicio=70, des_orgao="B")
@@ -159,6 +272,7 @@ def test_orgao_acima_de_100_parte_pelo_campo_seguinte(coletar):
 
 def test_filtro_pedido_vai_em_todos_os_pedacos_e_o_campo_dele_tambem_parte(coletar):
     # O dia 1 tem 80 decisões de S e 70 de T, no mesmo órgão e classe: só o assunto parte. O de U fica fora.
+    # O dia 2 vem inteiro na primeira resposta.
     decisoes = (
         _decisoes(80, assunto_principal="S") + _decisoes(70, inicio=80, assunto_principal="T")
         + _decisoes(60, inicio=150, assunto_principal="U")
@@ -168,8 +282,8 @@ def test_filtro_pedido_vai_em_todos_os_pedacos_e_o_campo_dele_tambem_parte(colet
     portal = PortalFalso(decisoes)
     linhas = coletar(portal, DIA, DIA + timedelta(days=1), FiltroDeFacetas({"assunto_principal": ("S", "T")}))
     assert _ids(linhas) == {d["id"] for d in decisoes if d["assunto_principal"] != "U"}
-    assert portal.filtros_pedidos("assunto_principal") == [["S", "T"], ["S", "T"], ["S"], ["T"], ["S", "T"]]
-    assert len(portal.pedidos) == 5
+    assert portal.filtros_pedidos("assunto_principal") == [["S", "T"], ["S", "T"], ["S"], ["T"]]
+    assert len(portal.pedidos) == 4
 
 
 def test_filtro_pedido_se_combina_com_o_campo_que_parte(coletar):
@@ -228,9 +342,9 @@ def test_id_repetido_na_folha_levanta(coletar):
 
 
 def test_falha_depois_de_uma_folha_entrega_o_parcial(coletar):
-    # O primeiro dia sai inteiro; no segundo, o portal repete um ID.
+    # O segundo dia vem inteiro na primeira resposta; na do primeiro, o portal repete um ID.
     decisoes = _decisoes(90) + _decisoes(90, DIA + timedelta(days=1), inicio=90)
-    portal = PortalFalso(decisoes, repetir_no_pedido=3)
+    portal = PortalFalso(decisoes, repetir_no_pedido=2)
     with pytest.raises(ColetaParcialError) as erro:
         coletar(portal, DIA, DIA + timedelta(days=1))
     assert len(erro.value.resultado) == 90
@@ -238,7 +352,7 @@ def test_falha_depois_de_uma_folha_entrega_o_parcial(coletar):
 
 def test_coleta_parcial_avisa_o_pedaco_cortado_antes_da_falha(coletar):
     # O primeiro dia não se parte (150, sem faceta com dois valores); no segundo, o portal repete um ID.
-    decisoes = _decisoes(150) + _decisoes(90, DIA + timedelta(days=1), inicio=150)
+    decisoes = _decisoes(150) + _decisoes(100, DIA + timedelta(days=1), inicio=150)
     portal = PortalFalso(decisoes, repetir_no_pedido=3)
     with pytest.warns(UserWarning, match=r"1 pedaço\(s\) passam de 100"), pytest.raises(ColetaParcialError):
         coletar(portal, DIA, DIA + timedelta(days=1))

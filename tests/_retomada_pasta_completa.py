@@ -348,7 +348,8 @@ def _tjrj(_mocker) -> Chamada:
     tjrj.add_xhr(0, "xhr_page_01.json", page_seq=1)
     tjrj.add_xhr(1, "xhr_page_02.json", page_seq=1)
     return lambda pasta: jus.scraper("tjrj", sleep_time=0).cjsg(
-        "dano moral", ano_inicio=2024, ano_fim=2024, turmas_recursais=False, paginas=range(1, 3), retomada=pasta
+        "dano moral", competencia=1, turmas_recursais=False,
+        ano_inicio=2024, ano_fim=2024, paginas=range(1, 3), retomada=pasta
     )
 
 

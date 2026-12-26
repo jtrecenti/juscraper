@@ -47,7 +47,7 @@ def _corpo(html: str, **campos: str) -> dict[str, str]:
         f"{_P}hfCodOrgs": "",
         f"{_P}txtTextoPesq": "dano moral",
         f"{_P}cmbOrigem": "1",
-        f"{_P}cmbAnoInicio": "2026",
+        f"{_P}cmbAnoInicio": "1975",
         f"{_P}cmbAnoFim": "2026",
         f"{_P}cmbCompetencia": "1",
         f"{_P}cmbRamo": "",
@@ -91,9 +91,9 @@ def _sem_ocultos_opcionais(html: str) -> str:
     ("variante", "filtros", "campos"),
     [
         pytest.param(lambda html: html, {}, {}, id="formulario_do_portal"),
-        # ``None`` explícito vale como omitido: ``competencia=None`` não vira o texto ``"None"``.
+        # ``None`` explícito vale como omitido, e não vira o texto ``"None"``.
         pytest.param(
-            lambda html: html, {"competencia": None, "ano_inicio": None, "ano_fim": None}, {}, id="none_explicito"
+            lambda html: html, {"ano_inicio": None, "ano_fim": None}, {}, id="none_explicito"
         ),
         # Sem os ocultos que não são o ``__VIEWSTATE``, o corpo os leva vazios.
         pytest.param(
@@ -105,13 +105,13 @@ def _sem_ocultos_opcionais(html: str) -> str:
 )
 @responses.activate
 def test_corpo_inteiro_da_busca_na_origem_do_formulario(mocker, variante, filtros, campos):
-    """Origem 1 já vem marcada no formulário: um POST só, com o corpo inteiro e os anos da opção mais nova."""
+    """Origem 1 já vem marcada no formulário: um POST só, com o corpo inteiro e todos os anos do combo."""
     mocker.patch("time.sleep")
     add_form_get(variante(form_html()))
     _add_busca_sem_matcher()
     add_xhr(0, "xhr_single_page.json")
 
-    jus.scraper("tjrj").cjsg("dano moral", paginas=1, **filtros, turmas_recursais=False)
+    jus.scraper("tjrj").cjsg("dano moral", paginas=1, **{"competencia": 1, "turmas_recursais": False} | filtros)
 
     assert [chamada.request.method for chamada in responses.calls] == ["GET", "POST", "GET", "POST"]
     assert corpo_form_enviado(responses.calls[1].request) == _corpo(form_html(), **campos)
@@ -122,17 +122,13 @@ def test_corpo_inteiro_da_busca_na_origem_do_formulario(mocker, variante, filtro
     ("origem", "postback", "campos"),
     [
         pytest.param(
-            "4", lambda: load_sample("tjrj", "cjsg/postback_origem_turma_recursal.html"), {}, id="turma_recursal"
+            "4", lambda: load_sample("tjrj", "cjsg/postback_origem_turma_recursal.html"), {"cmbCompetencia": "3"},
+            id="turma_recursal",
         ),
-        # Combo de competência sem opção marcada: a primeira, como no navegador, e não a ``"1"`` de reserva.
         pytest.param(
-            "3",
-            lambda: trocar(
-                load_sample("tjrj", "cjsg/postback_origem_alcada_criminal.html"),
-                '<option selected="selected" value="2">', '<option value="2">',
-            ),
-            {"cmbAnoInicio": "1998", "cmbAnoFim": "1998", "cmbCompetencia": "2"},
-            id="alcada_criminal_sem_competencia_marcada",
+            "3", lambda: load_sample("tjrj", "cjsg/postback_origem_alcada_criminal.html"),
+            {"cmbAnoFim": "1998", "cmbCompetencia": "2"},
+            id="alcada_criminal",
         ),
     ],
 )
@@ -149,10 +145,12 @@ def test_corpo_inteiro_do_postback_de_origem_e_da_busca(mocker, origem, postback
     _add_busca_sem_matcher()
     add_xhr(0, "xhr_turma_recursal.json")
 
-    jus.scraper("tjrj").cjsg("dano moral", origem=origem, paginas=1)
+    jus.scraper("tjrj").cjsg(
+        "dano moral", origem=origem, competencia=campos["cmbCompetencia"], paginas=1
+    )
 
     assert corpo_form_enviado(responses.calls[1].request) == {
-        **_corpo(form_html(), cmbOrigem=origem),
+        **_corpo(form_html(), cmbOrigem=origem, cmbAnoInicio="2026"),
         "__EVENTTARGET": f"{_P}cmbOrigem",
     }
     assert corpo_form_enviado(responses.calls[2].request) == _corpo(html_postback, cmbOrigem=origem, **campos)
@@ -196,7 +194,7 @@ def test_headers_e_timeout_de_cada_pedido(mocker, politica, formulario, cjsg):
     _add_busca_sem_matcher()
     add_xhr(0, "xhr_turma_recursal.json")
 
-    jus.scraper("tjrj", politica=politica).cjsg("dano moral", origem="4", paginas=1)
+    jus.scraper("tjrj", politica=politica).cjsg("dano moral", origem="4", competencia=1, paginas=1)
 
     pedidos = [chamada.request for chamada in responses.calls]
     assert [(p.method, str(p.url).split("?")[0]) for p in pedidos] == [
@@ -220,14 +218,16 @@ def test_retomada_grava_a_pasta_e_reabre_sem_rede(mocker, tmp_path):
     add_xhr(1, "xhr_page_02.json")
     scraper = jus.scraper("tjrj")
 
-    inteiro = scraper.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path, turmas_recursais=False)
+    busca = {"competencia": 1, "turmas_recursais": False, "paginas": range(1, 3), "retomada": tmp_path}
+    inteiro = scraper.cjsg("dano moral", **busca)
     responses.reset()
 
     assert len(inteiro) == 20
-    paginas = [xhr_payload(arquivo)["d"] for arquivo in ("xhr_page_01.json", "xhr_page_02.json")]
+    paginas = [
+        xhr_payload(arquivo)["d"] | {"Competencia": "Cível"} for arquivo in ("xhr_page_01.json", "xhr_page_02.json")
+    ]
     assert inteiro.to_dict("records") == cjsg_parse(paginas).to_dict("records")
-    de_novo = scraper.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path, turmas_recursais=False)
-    pd.testing.assert_frame_equal(de_novo, inteiro)
+    pd.testing.assert_frame_equal(scraper.cjsg("dano moral", **busca), inteiro)
     pd.testing.assert_frame_equal(scraper.cjsg_parse(str(tmp_path)), inteiro)
     assert not responses.calls
 

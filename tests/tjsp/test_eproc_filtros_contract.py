@@ -21,6 +21,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tjsp.eproc.busca import URL, FiltroDeFacetas
 from juscraper.courts.tjsp.eproc.filtros import conferir_filtro
 from juscraper.utils.facetas import FacetaQueNaoFechaError
+from tests._helpers import datas_da_fonte
 from tests.tjsp._eproc import enviado as _enviado
 from tests.tjsp._eproc import responder as _responder
 
@@ -224,7 +225,7 @@ def test_tipo_decisao_do_cjpg(tjsp, tipo, enviado):
 @pytest.mark.filterwarnings("ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning")
 def test_filtro_so_do_eproc_e_recusado_fora_dele(tjsp, metodo, filtro, fonte):
     with pytest.raises(ValueError, match="só o eproc entende"):
-        getattr(tjsp, metodo)("dano moral", fonte=fonte, **filtro, **DIA_2)
+        getattr(tjsp, metodo)("dano moral", fonte=fonte, **filtro, **datas_da_fonte(metodo, fonte, DIA_2))
     assert len(responses.calls) == 0
 
 
@@ -293,10 +294,21 @@ def test_listar_facetas_recusa_antes_da_rede(tjsp, argumentos, erro, trecho):
 def test_403_do_balanceador_diz_o_que_fazer(tjsp):
     # Corpo sintético: do bloqueio de 23/12/2026 ficou só o status e o nome na página, sem sample.
     responses.add(responses.POST, URL, status=403, body="<html><title>Avi Vantage</title></html>")
-    with pytest.raises(BotChallengeBlockedError, match=r"dura horas.*sleep_time maior.*retomada=") as erro:
+    orientacao = r"recusou duas vezes.*dia seguinte.*sleep_time maior.*retomada="
+    with pytest.raises(BotChallengeBlockedError, match=orientacao) as erro:
         tjsp.cjpg(**NO_1G)
     assert erro.value.bot_manager == "Avi Vantage"
-    assert len(responses.calls) == 1
+    assert len(responses.calls) == 2
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_403_isolado_se_repete_uma_vez_depois_de_cinco_minutos(tmp_path, pausas):
+    responses.add(responses.POST, URL, status=403, body="<html><title>Avi Vantage</title></html>")
+    _responder("cjpg/eproc_resultados.html")
+    df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(**NO_1G)
+    assert len(df) == 49
+    assert _enviado(0) == _enviado(1)
+    assert pausas == [300]
 
 
 @responses.activate

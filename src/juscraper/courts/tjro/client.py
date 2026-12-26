@@ -111,6 +111,11 @@ class TJROScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRO]):
                 (``sistema_origem`` ``SDSG_ACORDAO`` e ``SDSG_DECISAO``): nos do
                 PJe, o que inclui toda ementa, o portal não a informa, e ela
                 sai vazia (``NaT``).
+                A coluna ``instancia``, do nome do órgão, diz de quem é a
+                decisão: ``"segundo_grau"`` ou ``"turma_recursal"``; sai vazia
+                nas de 1º grau, como as sentenças. O filtro ``instancia`` é
+                outra coisa, o ``grau_jurisdicao``, que vale 2 também nas
+                turmas recursais.
 
         Examples: Exemplo
             >>> import juscraper as jus

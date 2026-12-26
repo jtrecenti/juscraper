@@ -248,10 +248,13 @@ def _ja_convertida(valor: object) -> object:
 
 
 *_ANTERIORES, _ULTIMO = (f"``{formato}``" for formato in _FORMATOS_ACEITOS)
+REGRA_DA_DATA = f"Dia inclusive. Aceita {', '.join(_ANTERIORES)} ou {_ULTIMO}."
+"""A descrição de todo filtro de data; o filtro com descrição própria a repete no fim."""
+
 DataConvertida = Annotated[
     str | None,
     _ValidadorComum(_ja_convertida, json_schema_input_type=str | date | None),
-    Field(description=f"Dia inclusive. Aceita {', '.join(_ANTERIORES)} ou {_ULTIMO}."),
+    Field(description=REGRA_DA_DATA),
 ]
 """Data já no texto do backend, que o método público aceita também como ``date``/``datetime``.
 

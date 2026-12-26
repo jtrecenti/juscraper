@@ -65,7 +65,7 @@ def aviso_fora_do_esaj(endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, 
         filtros: Os filtros da chamada, ainda sem validação. ``segundo_grau`` e
             ``turmas_recursais`` (ou ``baixar_sg``, o nome antigo) escolhem as
             instâncias do ``cjsg``; com as duas, vale o primeiro início. Sem
-            ``data_julgamento_fim``, a busca vai até hoje. O fim ou a instância
+            a data final (``data_disponibilizacao_fim`` no ``cjpg``), a busca vai até hoje. O fim ou a instância
             ilegível fica para o schema recusar, sem aviso.
 
     Returns:
@@ -77,7 +77,7 @@ def aviso_fora_do_esaj(endpoint: Literal["cjsg", "cjpg"], filtros: Mapping[str, 
     inicio_do_eproc = min(_INSTANCIAS[instancia][0] for instancia in instancias)
     no_eproc = "; ".join(_INSTANCIAS[instancia][1] for instancia in instancias)
     # Sem fim, a busca vai até hoje, que já passou de todo início do eproc.
-    fim_pedido = filtros.get("data_julgamento_fim")
+    fim_pedido = filtros.get("data_disponibilizacao_fim" if endpoint == "cjpg" else "data_julgamento_fim")
     if fim_pedido is not None and ((fim := ler_data_usuario(fim_pedido)) is None or fim < inicio_do_eproc):
         return None
     return (

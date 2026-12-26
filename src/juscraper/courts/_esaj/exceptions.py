@@ -1,0 +1,12 @@
+"""Avisos próprios da família eSAJ."""
+
+
+class BuscaVaziaRepetidaWarning(UserWarning):
+    """A busca do ``cjpg`` voltou sem resultados e será repetida, com pausas, antes de o zero ser aceito.
+
+    O portal às vezes responde zero a uma busca que tem decisões (ver
+    ``docs/condutas-dos-sistemas.md``).
+
+    Subclasse de ``UserWarning``, para quem já sabe disso silenciar só este aviso:
+    ``warnings.filterwarnings("ignore", category=BuscaVaziaRepetidaWarning)``.
+    """

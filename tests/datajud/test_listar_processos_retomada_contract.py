@@ -18,6 +18,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
+from juscraper.aggregators.datajud.movimentos import TIPOS_MOVIMENTACAO
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError, causa_original
 from tests.datajud._listar_processos_retomada_contract import CNJ_TJMG, CNJ_TJSP, TAMANHO, TOTAL, _Indice
 
@@ -209,3 +210,16 @@ def test_busca_sem_linha_pedida_devolve_as_colunas_da_coleta_sem_retomada(tmp_pa
 
     assert df.empty
     assert list(df.columns) == list(sem_retomada.columns)
+
+
+def test_pasta_com_outra_lista_de_codigos_da_categoria_e_recusada(tmp_path, monkeypatch):
+    """A categoria guarda o nome, e a lista de códigos dela pode mudar entre versões (#1450)."""
+    filtros = {"tribunal": "TJSP", "tipos_movimentacao": "transito_julgado", "retomada": tmp_path}
+    with pytest.raises(ColetaParcialError):
+        _listar({"api_publica_tjsp": _Indice(cair_em=800)}, **filtros)
+
+    monkeypatch.setitem(TIPOS_MOVIMENTACAO, "transito_julgado", [848, 871])
+    indice = _Indice()
+    with pytest.raises(PastaRecusadaError, match="codigos_de_tipos_movimentacao"):
+        _listar({"api_publica_tjsp": indice}, **filtros)
+    assert not indice.buscas

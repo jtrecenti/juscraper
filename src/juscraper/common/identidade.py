@@ -76,6 +76,9 @@ CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJSP", "cposg"): {"method": "html"},
     # O ``tipo`` vazio do TJRO era só a ementa até a #1330; hoje é a ementa e o acórdão.
     ("TJRO", "cjsg"): {"tipo": None},
+    # O vazio do TJRJ era o ano corrente e a primeira competência do formulário até a #1455; hoje são todos os anos
+    # e todas as competências, que a pasta grava por extenso (``InputCJSGTJRJ``).
+    ("TJRJ", "cjsg"): {"ano_inicio": None, "competencia": None},
 }
 
 
@@ -98,6 +101,8 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TRF3", "cjsg"): _SO_SEGUNDO_GRAU,
     # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`, e as páginas de 10.
     ("TJRO", "cjsg"): {"tipo": ["EMENTA"], "tamanho_pagina": 10},
+    # O padrão antigo do TJRJ, tirado por :data:`CAMPOS_RETIRADOS`: nenhum valor de hoje o repete.
+    ("TJRJ", "cjsg"): {"ano_inicio": "ano corrente", "competencia": "primeira do formulário"},
     # O tamanho das páginas que a versão anterior pedia: a página 5 de 20 não é a página 5 de 100, e a pasta
     # começada com outro tamanho é recusada em vez de seguir e pular decisões.
     ("STM", "cjsg"): {"tamanho_pagina": 100},
@@ -106,7 +111,8 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJTO", "cjpg"): {"tamanho_pagina": 20},
     ("TJTO", "cjsg"): {"tamanho_pagina": 20},
     # Os filtros do eproc do TJSP, que a 0.7.0 não tinha; o schema público os leva também à pasta do eSAJ.
-    ("TJSP", "cjpg"): _FILTROS_DO_EPROC_1G,
+    # A data do julgamento, no ``cjpg``, também é só do eproc.
+    ("TJSP", "cjpg"): {**_FILTROS_DO_EPROC_1G, "data_julgamento_inicio": None, "data_julgamento_fim": None},
     ("TJSP", "cjpg_eproc"): _FILTROS_DO_EPROC_1G,
     ("TJSP", "cjsg"): _FILTROS_DO_EPROC_2G,
     ("TJSP", "cjsg_eproc"): _FILTROS_DO_EPROC_2G,
@@ -166,12 +172,25 @@ CAMPOS_RENOMEADOS: Mapping[tuple[str, str], Mapping[str, str]] = {
         "data_julgamento_inicio": "data_publicacao_inicio",
         "data_julgamento_fim": "data_publicacao_fim",
     },
+    # O do cjpg do eSAJ, que sempre foi o da disponibilização (#1469).
+    **{
+        (tribunal, "cjpg"): {
+            "data_julgamento_inicio": "data_disponibilizacao_inicio",
+            "data_julgamento_fim": "data_disponibilizacao_fim",
+        }
+        for tribunal in ("TJSP", "TJMS")
+    },
 }
 
 
 def renomear_campos(gravada: Mapping[str, Any], campos: Mapping[str, Any]) -> dict[str, Any]:
-    """Os ``campos`` da pasta de identidade ``gravada`` com os nomes de hoje (:data:`CAMPOS_RENOMEADOS`)."""
+    """Os ``campos`` da pasta de identidade ``gravada`` com os nomes de hoje (:data:`CAMPOS_RENOMEADOS`).
+
+    A pasta que já traz o nome novo fica como está: no TJSP, o nome antigo continua no filtro do eproc.
+    """
     nomes = CAMPOS_RENOMEADOS.get((gravada.get("tribunal", ""), gravada.get("metodo", "")), {})
+    if any(novo in campos for novo in nomes.values()):
+        return dict(campos)
     return {nomes.get(campo, campo): valor for campo, valor in campos.items()}
 
 

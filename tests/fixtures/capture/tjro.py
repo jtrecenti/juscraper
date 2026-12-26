@@ -23,6 +23,8 @@ sem cortar ``ds_modelo_documento``.
 
 ``python -m tests.fixtures.capture.tjro opcoes`` grava só ``opcoes.json``, as
 listas de opções do formulário, num pedido só.
+``python -m tests.fixtures.capture.tjro sentencas`` grava só ``sentencas.json``:
+a página 1 de "dano" com ``tipo=["SENTENÇA"]``, de 1º grau.
 
 ``python -m tests.fixtures.capture.tjro desafio`` grava só ``desafio_f5.html``,
 o desafio em JavaScript do F5 (TSPD). O sample atual são os 3.000 primeiros
@@ -33,6 +35,7 @@ gravar. Rodado quando o portal voltar a desafiar, ele grava a página inteira.
 import json
 import logging
 import sys
+from typing import Any
 
 import requests
 
@@ -76,9 +79,11 @@ def _payload(filtros: InputCJSGTJRO, offset: int = 0) -> dict:
     return {**build_cjsg_payload(filtros, offset=offset), "size": TAMANHO_DA_PAGINA}
 
 
-def _capture(session: requests.Session, dest, pesquisa: str, pagina_1based: int, filename: str) -> None:
+def _capture(
+    session: requests.Session, dest, pesquisa: str, pagina_1based: int, filename: str, **filtros: Any
+) -> None:
     offset = (pagina_1based - 1) * TAMANHO_DA_PAGINA
-    payload = _payload(InputCJSGTJRO(pesquisa=pesquisa), offset=offset)
+    payload = _payload(InputCJSGTJRO(pesquisa=pesquisa, **filtros), offset=offset)
     response = session.post(BASE_URL, json=payload, timeout=30)
     response.raise_for_status()
     dump(dest / filename, _minify(response.content))
@@ -117,6 +122,13 @@ def capture_publicacao() -> None:
         raise RuntimeError("[tjro] a página não traz acórdãos com e sem dtpublicacao; nada foi gravado")
     dump(samples_dir_for("tjro", "cjsg") / "acordaos_sistema_antigo.json", _minify(resposta.content))
     logger.info("[tjro] wrote acordaos_sistema_antigo.json")
+
+
+def capture_sentencas() -> None:
+    """Grava ``sentencas.json``: sentenças de varas e juizados, com ``grau_jurisdicao`` 1."""
+    _capture(
+        jus.scraper("tjro").session, samples_dir_for("tjro", "cjsg"), "dano", 1, "sentencas.json", tipo=["SENTENÇA"]
+    )
 
 
 # Apelação cível julgada em 12/11/2026, escolhida em 24/12/2026 entre as de "dano moral": o processo tem a ementa,
@@ -223,6 +235,8 @@ if __name__ == "__main__":
         capture_inteiro_teor()
     elif sys.argv[1:] == ["opcoes"]:
         capture_opcoes()
+    elif sys.argv[1:] == ["sentencas"]:
+        capture_sentencas()
     elif sys.argv[1:] == ["desafio"]:
         capture_desafio()
     else:

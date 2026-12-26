@@ -7,8 +7,6 @@ from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
 
-from juscraper.common.avisos import avisar
-from juscraper.common.identidade import CAMPOS_RENOMEADOS
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
@@ -16,6 +14,7 @@ from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpo
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
 from juscraper.utils.pagination.retomada import Retomada
+from juscraper.utils.params import trocar_datas_renomeadas
 
 from .acordao import (
     LOTE_ACORDAOS,
@@ -29,32 +28,9 @@ from .download import PORTAL, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJPI, InputCJSGTJPI
 
-# O nome antigo do filtro de data, que nunca foi o do julgamento (#1454). Fora do schema, para ``jus.cjsg`` tratar o
-# TJPI como tribunal sem data de julgamento. Sai na 0.9.0.
-_DATAS_RENOMEADAS = CAMPOS_RENOMEADOS["TJPI", "cjsg"]
-
-
-def _trocar_datas_renomeadas(kwargs: dict[str, Any]) -> None:
-    """Passa ``data_julgamento_*`` a ``data_publicacao_*`` em ``kwargs``, com ``DeprecationWarning``.
-
-    Raises:
-        ValueError: Os dois nomes na mesma chamada.
-    """
-    antigas = [nome for nome in _DATAS_RENOMEADAS if kwargs.get(nome) is not None]
-    if not antigas:
-        return
-    if any(kwargs.get(nome) is not None for nome in _DATAS_RENOMEADAS.values()):
-        raise ValueError(
-            "TJPI: data_julgamento_* é o nome antigo de data_publicacao_* e não combina com ele: "
-            "use só data_publicacao_*."
-        )
-    for nome in antigas:
-        kwargs[_DATAS_RENOMEADAS[nome]] = kwargs.pop(nome)
-    avisar(
-        "TJPI: data_julgamento_* está deprecado e sai na 0.9.0: use data_publicacao_*, que faz a mesma busca. O portal "
-        "só filtra pela data de publicação, e não tem filtro pela de julgamento.",
-        DeprecationWarning,
-    )
+#: O nome antigo do filtro de data nunca foi o do julgamento (#1454). Fora do schema, para ``jus.cjsg`` tratar o TJPI
+#: como tribunal sem data de julgamento.
+_MOTIVO_DA_TROCA = "O portal só filtra pela data de publicação, e não tem filtro pela de julgamento."
 
 
 class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
@@ -115,7 +91,9 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
                 demais tipos, ``inteiro_teor`` é o texto que o portal dá para copiar
                 (nas decisões terminativas, a decisão inteira), com a citação no fim.
                 ``relator`` e ``orgao_julgador`` vêm dessa citação, como a
-                ``classe``; nas súmulas, saem vazios.
+                ``classe``; nas súmulas, saem vazios. ``instancia``, do nome do
+                órgão, diz de quem é a decisão (``"segundo_grau"`` ou
+                ``"turma_recursal"``) e sai vazia sem ele.
                 Fora dos acórdãos, ``ementa`` é a da própria decisão, com ou sem o
                 rótulo "Ementa", e sai ``None`` quando não há uma, como nas súmulas,
                 ou quando o texto foge das formas que o parser reconhece.
@@ -157,7 +135,7 @@ class TJPIScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJPI]):
             >>> tjpi = jus.scraper("tjpi")
             >>> paginas = tjpi.cjsg_download("dano moral", paginas=1)
         """
-        _trocar_datas_renomeadas(kwargs)
+        trocar_datas_renomeadas(kwargs, "TJPI", "cjsg", _MOTIVO_DA_TROCA)
         return super().cjsg_download(pesquisa, paginas, **kwargs)
 
     def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:

@@ -11,7 +11,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.courts.tjsp.exceptions import QueryTooLongError, validate_pesquisa_length
 from juscraper.courts.tjsp.schemas import InputCJPGTJSP, InputCJSGTJSP
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
+from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, datas_da_fonte
 
 
 class TestCJPGQueryValidation:
@@ -107,7 +107,7 @@ _CAMINHOS = [
     for metodo, rotulo, extras in (
         (endpoint, f"{endpoint}()", {"paginas": 1}),
         (endpoint, f"{endpoint}(count_only=True)", {"count_only": True}),
-        (endpoint, f"{endpoint}()", _JANELA_LONGA),
+        (endpoint, f"{endpoint}()", datas_da_fonte(endpoint, "esaj", _JANELA_LONGA)),
         (f"{endpoint}_download", f"{endpoint}_download()", {"paginas": 1}),
     )
 ]
@@ -116,7 +116,7 @@ _CAMINHOS = [
 @pytest.mark.parametrize(
     "caminho",
     _CAMINHOS,
-    ids=[f"{rotulo}-{'janela_longa' if extras is _JANELA_LONGA else 'curta'}" for _, rotulo, extras in _CAMINHOS],
+    ids=[f"{rotulo}-{'janela_longa' if len(extras) == 2 else 'curta'}" for _, rotulo, extras in _CAMINHOS],
 )
 @responses.activate  # sem stub: uma requisição falharia com ConnectionError, não TypeError
 def test_aliases_removidos_levantam_typeerror(caminho):

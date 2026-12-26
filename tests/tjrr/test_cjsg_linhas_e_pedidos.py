@@ -80,7 +80,8 @@ _LINHAS_STEP_02 = [
 ]
 
 _COLUNAS = [
-    "processo", "classe", "relator", "orgao_julgador", "data_julgamento", "data_publicacao", "ementa", "inteiro_teor",
+    "processo", "classe", "relator", "orgao_julgador", "instancia", "data_julgamento", "data_publicacao", "ementa",
+    "inteiro_teor",
     "tipo_decisao",
 ]
 
@@ -114,6 +115,7 @@ def test_linha_inteira_com_ementa_e_segredo_de_justica():
         "classe": "AC - Apelação Cível",
         "relator": "TÂNIA VASCONCELOS",
         "orgao_julgador": "Câmara Cível",
+        "instancia": "segundo_grau",
         "data_julgamento": date(2026, 11, 13),
         "data_publicacao": date(2026, 11, 13),
         "ementa": (
@@ -146,6 +148,7 @@ def test_data_de_publicacao_diferente_da_de_julgamento():
         "classe": "AC - Apelação Cível",
         "relator": "ELAINE BIANCHI",
         "orgao_julgador": "Câmara Cível",
+        "instancia": "segundo_grau",
         "data_julgamento": date(2026, 10, 30),
         "data_publicacao": date(2026, 11, 3),
         "tipo_decisao": "acordao",
