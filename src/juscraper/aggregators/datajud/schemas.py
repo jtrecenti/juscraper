@@ -12,7 +12,7 @@ from typing import Annotated, Any, ClassVar, Self
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
-from juscraper.common.sob_demanda import tipos_carregados
+from juscraper.common.sob_demanda import np
 
 from ...common.datas import converter_intervalo_usuario
 from ...common.identidade import ImpressaoNaIdentidade
@@ -57,7 +57,7 @@ def _coerce_to_int_list(v: object) -> object:
         return v
     out: list[int] = []
     for x in v:
-        if isinstance(x, (bool, *tipos_carregados("numpy", "bool_"))):
+        if isinstance(x, (bool, np.bool_)):
             # O pydantic só converte ValueError em ValidationError.
             raise ValueError(  # noqa: TRY004 - ver acima
                 f"'movimentos_codigo' deve ser uma lista de codigos TPU (inteiros), nao bool: {x!r}"

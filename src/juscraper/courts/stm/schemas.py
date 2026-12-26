@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from datetime import date, datetime
-from typing import Annotated, Any, ClassVar, Literal, cast
+from typing import Annotated, Any, ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from juscraper.common.sob_demanda import pd, tipos_carregados
+from juscraper.common.sob_demanda import np, pd
 
 from ...common.celula import celula_vazia
 from ...common.datas import FORMATO_DATA_BR, converter_intervalo_usuario
@@ -100,8 +100,8 @@ def _celula(valor: object) -> object:
     """
     if isinstance(valor, str):
         return valor.strip() or None
-    if isinstance(valor, tipos_carregados("numpy", "generic")):
-        valor = cast("Any", valor).item()
+    if isinstance(valor, np.generic):
+        valor = valor.item()
     return None if celula_vazia(valor) else valor
 
 

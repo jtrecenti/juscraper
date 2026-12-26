@@ -26,7 +26,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from types import FunctionType, GenericAlias
-from typing import Any, cast
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
@@ -73,7 +73,7 @@ class Recusa:
 
     def mensagem(self, valor: object) -> str:
         """A mensagem do ``TypeError`` para ``valor``."""
-        if isinstance(valor, (Mapping, *tipos_carregados("pandas", "DataFrame"))):
+        if isinstance(valor, (pd.DataFrame, Mapping)):
             dica = f'; passe só a coluna, como df["{self.coluna}"]'
         else:
             dica = "" if self.dica is None else self.dica(valor)
@@ -129,8 +129,8 @@ class IdsDoLote:
 
     def validar(self, valor: object) -> object:
         """O valor recebido como a lista guardada; levanta ``TypeError`` com :attr:`recusa` (``ValueError`` sem ela)."""
-        if self.tabela is not None and isinstance(valor, tipos_carregados("pandas", "DataFrame")):
-            return self.tabela(cast("pd.DataFrame", valor))
+        if self.tabela is not None and isinstance(valor, pd.DataFrame):
+            return self.tabela(valor)
         if self.id_solto and isinstance(valor, str):
             valor = [valor]
         if isinstance(valor, Iterable) and not (isinstance(valor, str) or nao_e_colecao(valor)):
