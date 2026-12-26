@@ -3,10 +3,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
+from typing import TypeVar
 
 from juscraper.common.avisos import avisar
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.exceptions import PaginaInesperadaError
+
+_V = TypeVar("_V")
 
 _DICA = "O portal compara o valor exato e responde zero, sem erro, para valor que não está nela."
 
@@ -40,8 +43,8 @@ def opcoes_do_portal(
 
 
 def ler_lista(
-    catalogos: CatalogosLidos, conjunto: str, filtro: str, ler: Callable[[], Mapping[str, Opcoes[str]]]
-) -> Opcoes[str]:
+    catalogos: CatalogosLidos, conjunto: str, filtro: str, ler: Callable[[], Mapping[str, Opcoes[_V]]]
+) -> Opcoes[_V]:
     """A lista de ``filtro``, da instância do raspador ou, na primeira vez, de ``ler()``, que traz as do ``conjunto``.
 
     Raises:
@@ -55,6 +58,11 @@ def ler_lista(
             etapa=f"lista de {filtro}",
         )
     return opcoes
+
+
+def ler_lista_avulsa(catalogos: CatalogosLidos, filtro: str, ler: Callable[[], Opcoes[_V]]) -> Opcoes[_V]:
+    """A :func:`ler_lista` do portal que manda a lista de cada filtro numa resposta só dela, a que ``ler()`` devolve."""
+    return ler_lista(catalogos, filtro, filtro, lambda: {filtro: ler()})
 
 
 def conferir_nomes(

@@ -34,7 +34,7 @@ from juscraper.common.identidade import impressao_dos_itens
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.utils.catalogo import ler_lista, opcoes_do_portal
+from juscraper.utils.catalogo import ler_lista_avulsa, opcoes_do_portal
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
@@ -175,11 +175,10 @@ def conferir_opcoes(inp: InputCJSGTJBA, request_fn: RequestFn, catalogos: Catalo
             API responde com ``errors``.
         PaginaInesperadaError: Uma resposta que não traz a lista.
     """
-    def _opcoes(filtro: str) -> Opcoes:
-        return ler_lista(catalogos, filtro, filtro, lambda: {filtro: _ler_opcoes(request_fn, filtro)})
-
     da_lista = {
-        filtro: _opcoes(filtro).valores([str(pedido) for pedido in pedidos])
+        filtro: ler_lista_avulsa(catalogos, filtro, functools.partial(_ler_opcoes, request_fn, filtro)).valores(
+            [str(pedido) for pedido in pedidos]
+        )
         for filtro in LISTAS
         if (pedidos := getattr(inp, filtro))
     }

@@ -9,7 +9,7 @@ from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.common.texto import e_codigo
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.utils.catalogo import ler_lista
+from juscraper.utils.catalogo import ler_lista_avulsa
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from ...utils.pagination.laco import OpcoesDoLaco
@@ -153,7 +153,7 @@ def conferir_opcoes(inp: InputCJSGTJRS, request_fn: RequestFn, catalogos: Catalo
         PaginaInesperadaError: Uma lista que veio sem opções.
     """
     def _opcoes(filtro: str, campo: str = "id") -> Opcoes[str]:
-        return ler_lista(catalogos, filtro, filtro, lambda: {filtro: _ler_opcoes(request_fn, filtro, campo)})
+        return ler_lista_avulsa(catalogos, filtro, lambda: _ler_opcoes(request_fn, filtro, campo))
 
     da_lista: dict[str, str] = {}
     for filtro in ("classe", "orgao_julgador", "relator"):

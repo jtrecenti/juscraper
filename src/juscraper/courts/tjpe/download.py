@@ -52,7 +52,7 @@ from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import RetryExhaustedError
 from juscraper.core.http import RequestFn
-from juscraper.utils.catalogo import ler_lista
+from juscraper.utils.catalogo import ler_lista_avulsa
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson
 
@@ -282,11 +282,10 @@ def conferir_filtros_no_catalogo(
             uma opção dela.
         PaginaInesperadaError: Uma lista que não traz opção nenhuma.
     """
-    def _opcoes(filtro: str) -> Opcoes[str]:
-        return ler_lista(catalogos, filtro, filtro, lambda: {filtro: _ler_catalogo(request_fn, filtro)})
-
     da_lista = {
-        filtro: _opcoes(filtro).valor(str(valor))
+        filtro: ler_lista_avulsa(catalogos, filtro, functools.partial(_ler_catalogo, request_fn, filtro)).valor(
+            str(valor)
+        )
         for filtro in CATALOGOS
         if (valor := getattr(inp, filtro)) is not None
     }

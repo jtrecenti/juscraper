@@ -7,7 +7,7 @@ from dataclasses import replace
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, ler_lista, opcoes_do_portal
+from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, ler_lista_avulsa, opcoes_do_portal
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from ...utils.pagination.laco import OpcoesDoLaco
@@ -138,7 +138,7 @@ def cjsg_download_manager(
         lidas = catalogos or CatalogosLidos()
         conferidos = conferir_nomes(
             {filtro: getattr(inp, filtro) for filtro in CATALOGOS_URL},
-            lambda filtro: ler_lista(lidas, filtro, filtro, lambda: {filtro: _ler_catalogo(request_fn, filtro)}),
+            lambda filtro: ler_lista_avulsa(lidas, filtro, lambda: _ler_catalogo(request_fn, filtro)),
             varios=True,
         )
         return replace(conferidos, nomes=_com_a_classe_do_saj(conferidos.nomes))

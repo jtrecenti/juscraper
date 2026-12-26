@@ -61,7 +61,7 @@ from .download import (
     fetch_page_revalidating,
     jsessionid,
     pares_da_caixa,
-    validar_captcha,
+    resolver_nomes_e_captcha,
 )
 from .parse import levantar_se_sem_lista
 from .schemas import InputCJPGTJMG, InputCJSGTJMG
@@ -241,11 +241,9 @@ class _Portal:
     @functools.cached_property
     def filtros(self) -> dict[str, str]:
         """Resolve os nomes e só então valida o captcha: o nome errado não o gasta."""
-        intervalo = IntervaloEntrePedidos()
-        filtros = self._filtros(intervalo.em_cada(self.sleep_time, self.request_fn))
-        with intervalo.pedido(self.sleep_time):
-            validar_captcha(self.request_fn, self.session)
-        return filtros
+        return resolver_nomes_e_captcha(
+            self._filtros, request_fn=self.request_fn, session=self.session, sleep_time=self.sleep_time
+        )
 
     def pagina(self, numero: int) -> str:
         """O HTML da página ``numero``, conferido que é a lista ou o aviso de nenhum registro."""
@@ -280,7 +278,7 @@ def _itens_da_pagina(html: str, numero: int, consulta: Consulta) -> int:
     )
 
 
-def _baixar_ate_a_vazia(portal: _Portal, *, sleep_time: float, retomada: Retomada | None) -> list[str]:
+def _baixar_ate_a_vazia(portal: _Portal, *, retomada: Retomada | None) -> list[str]:
     """As páginas das turmas recursais, até a vazia ou a última pedida.
 
     O total não serve de limite, porque muda de uma página para outra: a
@@ -300,7 +298,7 @@ def _baixar_ate_a_vazia(portal: _Portal, *, sleep_time: float, retomada: Retomad
             coleta.guardar(None, numero + 1)
             continue
         try:
-            with intervalo.pedido(sleep_time):
+            with intervalo.pedido(portal.sleep_time):
                 html = portal.pagina(numero)
             n_itens = _itens_da_pagina(html, numero, portal.consulta)
         except Exception as exc:
@@ -339,7 +337,7 @@ def decisoes_download(
     """Baixa as páginas de uma base; com ``retomada``, grava cada uma na pasta e o retorno é vazio."""
     portal = _Portal(consulta, request_fn, session, sleep_time)
     if consulta.acervo.repete:
-        return _baixar_ate_a_vazia(portal, sleep_time=sleep_time, retomada=retomada)
+        return _baixar_ate_a_vazia(portal, retomada=retomada)
 
     def contar(html: str) -> Contagem:
         return contagem_pelos_resultados(

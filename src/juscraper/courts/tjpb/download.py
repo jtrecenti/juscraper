@@ -12,7 +12,7 @@ from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
 from juscraper.core.failures import descrever_erro, falha_vira_linha
 from juscraper.core.http import RequestFn
-from juscraper.utils.catalogo import ler_lista, opcoes_do_portal
+from juscraper.utils.catalogo import ler_lista_avulsa, opcoes_do_portal
 from juscraper.utils.divisao import (
     REQUISICOES_SEM_AVISO,
     SEM_A_DATA,
@@ -100,14 +100,11 @@ def avisar_de_id_fora_da_lista(
 
     A lista que falha também vira aviso, e a busca segue: o filtro não depende dela.
     """
-    def _opcoes(filtro: str) -> Opcoes[str]:
-        return ler_lista(catalogos, filtro, filtro, lambda: {filtro: _ler_ids(pedir, filtro)})
-
     for filtro, (url, _) in LISTAS_DE_IDS.items():
         if not (id_ := getattr(inp, filtro)):
             continue
         try:
-            opcoes = _opcoes(filtro)
+            opcoes = ler_lista_avulsa(catalogos, filtro, functools.partial(_ler_ids, pedir, filtro))
         except Exception as erro:
             if not falha_vira_linha(erro):
                 raise
