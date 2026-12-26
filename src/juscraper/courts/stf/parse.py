@@ -4,7 +4,9 @@ from __future__ import annotations
 from juscraper.common.avisos import avisar
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, clean_document_text
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.tabelas import coerce_iso_date_columns, tabela
+from juscraper.utils.pagination import contagem_json
 
 # Chaves do ``_source`` renomeadas para os nomes canonicos do projeto. As demais
 # (``decisao_texto``, ``inteiro_teor_url``, ``base``, ``orgao_julgador``,
@@ -20,6 +22,12 @@ _RENOMEAR = {
 
 CAMPO_INTEIRO_TEOR = "inteiro_teor_texto"
 """O texto do acórdão no índice; as monocráticas não o têm."""
+
+AGG_BASE = "base_agg"
+"""A agregação que conta os documentos de cada base."""
+
+TIPOS = ("acordaos", "decisoes", "sumulas", "informativos")
+"""As bases que :data:`AGG_BASE` conta, com os nomes da resposta; ``decisoes`` são as monocráticas."""
 
 #: Colunas da busca sem resultado. Com resultados, as colunas são as chaves do
 #: ``_source`` de cada documento; sem resultado, não há de onde lê-las, e saem
@@ -85,12 +93,29 @@ def tabela_de_decisoes(linhas: list[dict], *, com_inteiro_teor: bool = False) ->
     return df
 
 
-def parse_contagem(resposta: dict) -> list[dict]:
-    """Linhas ``faceta``, ``valor``, ``n``: o total e cada bucket das agregacoes.
+def parse_contagem(resposta: dict) -> dict[str, int]:
+    """Quantos documentos há em cada base, na ordem de :data:`TIPOS`.
 
-    As agregacoes de faceta (ministro, classe, UF, orgao) vem aninhadas num filtro,
-    ``{"doc_count", "<nome>": {"buckets": [{"key", "doc_count"}]}}``. As de base e dos
-    indicadores booleanos vêm como ``filters``, também aninhados quando há filtro de classe.
+    Raises:
+        PaginaInesperadaError: A resposta não traz a contagem de alguma delas.
+    """
+    agregacao = resposta["result"].get("aggregations", {}).get(AGG_BASE, {})
+    agregacao = agregacao.get(AGG_BASE, agregacao)  # com o filtro de classe, vem aninhada nele
+    contagem = {
+        tipo: n for tipo in TIPOS if (n := contagem_json(agregacao, "buckets", tipo, "doc_count")) is not None
+    }
+    if faltam := [tipo for tipo in TIPOS if tipo not in contagem]:
+        raise PaginaInesperadaError(
+            f"STF: a resposta da busca veio sem a contagem de {', '.join(faltam)}.", tribunal="STF", etapa="contagem"
+        )
+    return contagem
+
+
+def parse_facetas(resposta: dict) -> list[dict]:
+    """Linhas ``faceta``, ``valor``, ``n``: o total e cada valor das agregações.
+
+    As agregações de faceta (ministro, classe, UF, órgão) vêm como lista de baldes,
+    e as de base e dos indicadores booleanos, como dicionário.
     """
     resultado = resposta["result"]
     linhas: list[dict] = [{"faceta": "total", "valor": None, "n": resultado["hits"]["total"]["value"]}]

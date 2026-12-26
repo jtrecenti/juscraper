@@ -55,7 +55,7 @@ def _origem(corpo: dict) -> Any:
 @pytest.mark.usefixtures("teto_de_dois")
 def test_pedido_de_limites_pede_minimo_maximo_e_residual_do_eixo(stf):
     """A agregação dos limites pede o menor e o maior dia e a contagem sem data no eixo, filtrada pela base e classe."""
-    source = Source(make_rows(3, start="2020-01-01", days=3)).install()
+    source = Source(make_rows(3, start="2020-01-01", days=3, base="decisoes")).install()
 
     stf.listar_decisoes(base="decisoes", classe="Rcl")
 

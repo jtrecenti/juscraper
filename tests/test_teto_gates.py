@@ -187,6 +187,9 @@ def test_um_gancho_de_listas_na_busca_com_teto():
 
 #: caminho -> motivo
 LEEM_FACETAS_SEM_PARTIR: dict[str, str] = {
+    "courts/stf/client.py": "listar_facetas mostra as facetas a quem usa; a divisão da coleta é por data",
+    "courts/stf/parse.py": "lê as facetas da resposta para o listar_facetas",
+    "courts/stf/schemas.py": "os filtros e as colunas do listar_facetas",
     "courts/tjsp/eproc/busca.py": "FiltroDeFacetas leva ao pedido os valores que quem usa escolheu; não parte a busca",
     "courts/tjsp/eproc/raspador.py": "listar_facetas_eproc mostra as facetas a quem usa; quem parte é coleta.py",
     "courts/tjsp/eproc/parse.py": "lê as facetas da resposta; quem parte o pedaço é coleta.py, pelo helper comum",

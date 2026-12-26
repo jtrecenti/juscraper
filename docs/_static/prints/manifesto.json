@@ -15,7 +15,18 @@
     "url": "https://jurisprudencia.stf.jus.br/pages/search",
     "arquivo": "stf-listar_decisoes.jpg",
     "mostra": "formulário",
-    "legenda": "Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantas decisões a busca encontra, sem baixar a lista.",
+    "legenda": "Pesquisa de jurisprudência do STF: o método contar_decisoes devolve quantos acórdãos e quantas monocráticas a busca encontra, sem baixar a lista.",
+    "erro": null,
+    "data": "2026-12-22T08:13:18-03:00",
+    "mesmo_que": "stf-listar_decisoes"
+  },
+  {
+    "sigla": "stf",
+    "metodo": "listar_facetas",
+    "url": "https://jurisprudencia.stf.jus.br/pages/search",
+    "arquivo": "stf-listar_decisoes.jpg",
+    "mostra": "formulário",
+    "legenda": "Pesquisa de jurisprudência do STF: o método listar_facetas devolve os números que o portal mostra ao lado dos filtros, por classe, ministro, UF e órgão.",
     "erro": null,
     "data": "2026-12-22T08:13:18-03:00",
     "mesmo_que": "stf-listar_decisoes"

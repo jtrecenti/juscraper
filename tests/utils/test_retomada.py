@@ -342,6 +342,17 @@ def test_pasta_com_outros_arquivos_levanta(tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["outro.txt"]  # nem a trava fica
 
 
+def test_diferenca_da_busca_mostra_so_os_valores_que_servem_na_chamada():
+    """O número e a opção saem com os dois valores; a data, a frase, a lista, o sha256 e o campo novo, só o nome."""
+    gravada = {"base": "decisoes", "tamanho": 10, "data": "01012020", "pesquisa": "dano moral", "ids": "a" * 64}
+    atual = {"base": "acordaos", "tamanho": 50, "data": "01012021", "pesquisa": "dano", "ids": "b" * 64, "novo": 1}
+
+    assert _identidade.diferencas_da_busca({"busca": gravada}, {"busca": atual}) == (
+        "parâmetros que diferem: base ('decisoes' na pasta, 'acordaos' agora), data, ids, novo, pesquisa, "
+        "tamanho (10 na pasta, 50 agora)"
+    )
+
+
 def test_pasta_em_uso_levanta(tmp_path):
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg"), pytest.raises(ValueError, match="em uso"):
