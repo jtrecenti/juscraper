@@ -182,6 +182,25 @@ def _classes(doc: HtmlElement) -> Opcoes[str]:
     return Opcoes(opcoes, rotulo="TJRR cjsg", filtro="classe", onde="no formulário")
 
 
+def _orgaos(doc: HtmlElement) -> Opcoes[str]:
+    """Os órgãos julgadores do formulário (``menuinicial:tipoOrgaoList``) pelo nome ou pelo código.
+
+    O portal só entende o código: com o nome, devolve a busca sem o filtro, sem erro (25/12/2026, #1452).
+    """
+    nomes = {rotulo.get("for"): element_text(rotulo, " ", strip=True) for rotulo in css_select(doc, "label[for]")}
+    opcoes = []
+    for tag in css_select(doc, 'input[name="menuinicial:tipoOrgaoList"]'):
+        codigo = tag.get("value") or ""
+        opcoes.append(Opcao(nomes.get(tag.get("id")) or codigo, codigo, apelidos=(codigo,)))
+    return Opcoes(
+        opcoes,
+        rotulo="TJRR cjsg",
+        filtro="orgao_julgador",
+        onde="no formulário",
+        dica=f"As opções: {', '.join(opcao.nome for opcao in opcoes)}.",
+    )
+
+
 def _get_form_fields(request_fn: RequestFn) -> dict:
     """Baixa o formulário e lê o ViewState, os nomes dos campos e os valores padrão.
 
@@ -209,6 +228,7 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
         "defaults": _collect_form_defaults(doc),
         "relatores": _relatores(doc),
         "classes": _classes(doc),
+        "orgaos": _orgaos(doc),
     }
 
 
@@ -332,7 +352,7 @@ def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str
     if form_fields.get("submit_name"):
         data[form_fields["submit_name"]] = ""
     if inp.orgao_julgador:
-        data["menuinicial:tipoOrgaoList"] = list(inp.orgao_julgador)
+        data["menuinicial:tipoOrgaoList"] = form_fields["orgaos"].valores(inp.orgao_julgador)
     if inp.classe:
         # A "Espécie de Recurso" vai pelo código da opção, sem AJAX: "Apelação Cível" (44)
         # levou o 1º semestre de 2025 de 307 a 83 páginas, 20 de 20 linhas da classe (18/12/2026).

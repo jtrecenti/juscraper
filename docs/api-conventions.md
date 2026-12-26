@@ -241,7 +241,7 @@ números de processo a consultar, que têm regra própria:
 ### Filtros pelo nome da opção
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
-catálogo: o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
+catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores` do TJBA, a classe do
 TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
@@ -331,6 +331,8 @@ incluem as duas pontas e cobrem dias inteiros:
 - No TJDFT, no TJES e no TJRN, a API compara o dia em UTC do instante que
   guarda, e a tabela traz o dia de Brasília: o registro das 21:00 às 23:59 de
   Brasília entra na janela do dia seguinte e sai com o próprio dia.
+- No TJDFT, `data_julgamento_*` traz só acórdãos, com um aviso: a API não
+  preenche essa data nas monocráticas. Para tê-las, use `data_publicacao_*`.
 - No PDPJ, `data_atualizacao_*` e `data_primeiro_ajuizamento_*` são data e
   hora (`yyyy-MM-dd'T'HH:mm:ss.SSS`) enviadas como foram escritas. Para
   cobrir um dia inteiro, escreva a hora final por extenso.
@@ -1575,8 +1577,8 @@ tjdft = jus.scraper("tjdft")   # servidor REST JSON (AAAA-MM-DD)
 # Texto, em qualquer um dos quatro formatos aceitos, convertido por dentro:
 tjsp.cjsg("dano moral", paginas=1, data_julgamento_inicio="01/03/2024")
 tjsp.cjsg("dano moral", paginas=1, data_julgamento_inicio="2024-03-01")
-tjdft.cjsg("habeas",    paginas=1, data_julgamento_inicio="01/03/2024")
-tjdft.cjsg("habeas",    paginas=1, data_julgamento_inicio="2024-03-01")
+tjdft.cjsg("habeas",    paginas=1, data_publicacao_inicio="01/03/2024")
+tjdft.cjsg("habeas",    paginas=1, data_publicacao_inicio="2024-03-01")
 
 # Ou passe um date / datetime direto:
 tjsp.cjsg("dano moral", paginas=1, data_julgamento_inicio=dt.date(2024, 3, 1))
