@@ -39,6 +39,8 @@ _MODULOS = {
     "test_c_avisa": "import warnings; warnings.warn('velho', DeprecationWarning)",
     "test_d_pula": "import pytest; pytest.skip('sem extra', allow_module_level=True)",
     "test_e_bom": "",
+    "test_f_reprova": "import pytest; pytest.fail('sample que o parser não lê')",
+    "test_g_sai": "raise SystemExit",
 }
 
 

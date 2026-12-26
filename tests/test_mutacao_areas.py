@@ -10,15 +10,9 @@ tirar nó dela pelo ``fora``: sem um contrato comum, a área mede menos do que a
 ``fora`` que aponta para um deles sobra.
 """
 
-import os
-import sys
 from pathlib import Path
-from types import ModuleType
-
-import pytest
 
 from tests._ast_do_pacote import arvore_do_teste, nomes_do_modulo
-from tests._saidas_guardadas import VARIAVEL_DA_MUTACAO
 from tests._tooling import carregar_script
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -98,25 +92,3 @@ def test_todo_tribunal_e_mutado_com_os_proprios_testes():
             faltas.append(nome)
 
     assert faltas == [], "Ponha o tribunal novo (pacote e tests/<sigla>) numa área de AREAS em scripts/mutacao.py."
-
-
-def test_a_mutacao_desliga_as_saidas_guardadas(monkeypatch):
-    """Sem a variável no ambiente antes do mutmut, o contrato que lê a saída guardada não mata mutante."""
-    visto = []
-
-    def config():
-        visto.append(os.environ.get(VARIAVEL_DA_MUTACAO))
-        raise SystemExit
-
-    mutmut, configuracao = ModuleType("mutmut"), ModuleType("mutmut.configuration")
-    monkeypatch.setattr(mutmut, "__version__", MUTACAO.VERSAO_MUTMUT, raising=False)
-    monkeypatch.setattr(configuracao, "config", config, raising=False)
-    monkeypatch.setitem(sys.modules, "mutmut", mutmut)
-    monkeypatch.setitem(sys.modules, "mutmut.configuration", configuracao)
-    monkeypatch.setattr(sys, "argv", ["mutacao.py", "utils-core", "run"])
-    monkeypatch.setenv(VARIAVEL_DA_MUTACAO, "")
-
-    with pytest.raises(SystemExit):
-        MUTACAO.main()
-
-    assert visto == ["1"]

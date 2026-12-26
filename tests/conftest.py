@@ -38,7 +38,7 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import ChromeDoCaptcha
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
-from tests._saidas_guardadas import VARIAVEL_DA_MUTACAO, VARIAVEL_DAS_SAIDAS
+from tests._saidas_guardadas import VARIAVEL_DAS_SAIDAS, VARIAVEL_DO_MUTMUT
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 
 # Habilita a fixture ``pytester`` (sessões pytest isoladas) usada por
@@ -65,22 +65,18 @@ os.environ["PYTHONIOENCODING"] = "utf-8"
 
 
 def _importar_a_fatia(raiz: Path, posicao: int, total: int) -> None:
-    """Importa a fatia ``posicao`` de ``total`` dos ``test_*.py`` de ``raiz`` ainda sem o ``.pyc`` do pytest.
+    """Importa a fatia ``posicao`` de ``total`` dos ``test_*.py`` de ``raiz``.
 
-    Sem os ``.pyc`` (o CI, a worktree nova), os workers do xdist coletavam os mesmos arquivos na mesma ordem, e cada
-    um reescrevia os ``assert`` de todos. Com a fatia, cada um acha prontos os ``.pyc`` das outras. A coleta segue
-    igual: o módulo que falha ou avisa aqui sai do ``sys.modules``, e ela o importa de novo e relata o erro ou o aviso.
+    Sem os ``.pyc`` do pytest (o CI, a worktree nova), os workers do xdist coletavam os mesmos arquivos na mesma
+    ordem, e cada um reescrevia os ``assert`` de todos. Com a fatia, cada um acha prontos os ``.pyc`` das outras. A
+    coleta segue igual: o módulo que falha ou avisa aqui sai do ``sys.modules``, e ela o importa de novo e relata.
     """
-    pyc = f".{sys.implementation.cache_tag}-pytest-{pytest.__version__}.pyc"
-    frios = [
-        arquivo
-        for arquivo in sorted(raiz.rglob("test_*.py"))
-        if not (arquivo.parent / "__pycache__" / (arquivo.stem + pyc)).exists()
-    ]
+    arquivos = sorted(raiz.rglob("test_*.py"))
+    fatia = arquivos[len(arquivos) * posicao // total : len(arquivos) * (posicao + 1) // total]
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        for arquivo in frios[len(frios) * posicao // total : len(frios) * (posicao + 1) // total]:
-            with contextlib.suppress(Exception, pytest.skip.Exception):
+        for arquivo in fatia:
+            with contextlib.suppress(Exception, SystemExit, pytest.skip.Exception, pytest.fail.Exception):
                 importlib.import_module(".".join(arquivo.relative_to(raiz.parent).with_suffix("").parts))
 
 
@@ -91,15 +87,12 @@ def pytest_collection(session: pytest.Session) -> Iterator[None]:
     Os 17 mil testes e os módulos vivem até o fim do processo: sem isto, cada passada completa do coletor os
     percorria de novo, na coleta e durante os testes.
     """
-    if not gc.isenabled():
-        return (yield)
     gc.disable()
     try:
         # Só na suíte inteira: quem pede alguns arquivos não espera a importação dos outros.
-        worker = os.environ.get("PYTEST_XDIST_WORKER")
+        worker = getattr(session.config, "workerinput", None)
         if worker and session.config.args_source is pytest.Config.ArgsSource.TESTPATHS:
-            total = int(os.environ["PYTEST_XDIST_WORKER_COUNT"])
-            _importar_a_fatia(Path(__file__).parent, int(worker.removeprefix("gw")), total)
+            _importar_a_fatia(Path(__file__).parent, int(worker["workerid"].removeprefix("gw")), worker["workercount"])
         return (yield)
     finally:
         gc.collect()  # o que a coleta largou aberto num ciclo ainda avisa
@@ -280,7 +273,7 @@ def pytest_configure(config: pytest.Config) -> None:
     tmp = pytest.MonkeyPatch()
     _apontar_tmp(tmp, pasta)
     config.stash[_TMP_DO_SISTEMA] = pasta
-    if VARIAVEL_DA_MUTACAO not in os.environ:
+    if VARIAVEL_DO_MUTMUT not in os.environ:
         saidas = base / "saidas_dos_samples"
         saidas.mkdir()
         tmp.setenv(VARIAVEL_DAS_SAIDAS, str(saidas))  # os workers a herdam do controlador

@@ -1,9 +1,11 @@
 """Testa as saídas guardadas entre testes (``tests/_saidas_guardadas.py``) e a pasta que o ``conftest`` cria."""
 
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
-from tests._saidas_guardadas import VARIAVEL_DA_MUTACAO, VARIAVEL_DAS_SAIDAS, saida_guardada
+from tests._saidas_guardadas import VARIAVEL_DAS_SAIDAS, VARIAVEL_DO_MUTMUT, saida_guardada
 from tests.schemas._output_columns import resultados_lidos
 
 _CONFTEST = "from tests.conftest import pytest_configure, pytest_unconfigure  # noqa: F401"
@@ -58,6 +60,17 @@ def test_o_erro_sobe_em_toda_chamada_e_nao_fica_guardado(pasta):
 
 
 @pytest.mark.usefixtures("pasta")
+@pytest.mark.parametrize("operacao", ["read_bytes", "replace"])
+def test_o_arquivo_em_uso_por_outro_worker_no_windows_nao_reprova(monkeypatch, operacao):
+    def em_uso(*_args):
+        raise PermissionError(13, "em uso")
+
+    monkeypatch.setattr(Path, operacao, em_uso)
+
+    assert [saida_guardada("tjxx.cjsg", lambda: "saída") for _ in range(2)] == ["saída", "saída"]
+
+
+@pytest.mark.usefixtures("pasta")
 def test_a_entrada_trocada_nao_vem_da_saida_guardada():
     """A saída guardada é a do sample como está: com ela, o teste que troca a entrada passaria sem conferir nada."""
     trocadas = []
@@ -72,12 +85,12 @@ def test_a_entrada_trocada_nao_vem_da_saida_guardada():
     assert len(trocadas) == len(lidos) > 0
 
 
-@pytest.mark.parametrize(("mutacao", "calculos"), [(None, 1), ("1", 2)])
+@pytest.mark.parametrize(("mutacao", "calculos"), [(None, 1), ("", 2), ("stats", 2)])
 def test_a_sessao_guarda_as_saidas_menos_na_mutacao(pytester, monkeypatch, mutacao, calculos):
     monkeypatch.delenv(VARIAVEL_DAS_SAIDAS, raising=False)
-    monkeypatch.delenv(VARIAVEL_DA_MUTACAO, raising=False)
+    monkeypatch.delenv(VARIAVEL_DO_MUTMUT, raising=False)
     if mutacao is not None:
-        monkeypatch.setenv(VARIAVEL_DA_MUTACAO, mutacao)
+        monkeypatch.setenv(VARIAVEL_DO_MUTMUT, mutacao)
     pytester.makeconftest(_CONFTEST)
     pytester.makepyfile(_LE_DUAS_VEZES.format(calculos=calculos))
 
