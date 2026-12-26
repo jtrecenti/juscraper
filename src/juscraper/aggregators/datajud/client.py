@@ -40,6 +40,7 @@ from .download import (
 )
 from .mappings import ALIAS_TO_TRIBUNAL, AliasSelection, aliases_da_busca
 from .paginacao import (
+    _avisar_coleta_grande,
     _base_e_folga,
     _conferir_busca,
     _descrever_resposta_parcial,
@@ -294,6 +295,14 @@ class DatajudScraper(HTTPScraper):
     ) -> pd.DataFrame:
         """Lista processos do DataJud via API pública do CNJ.
 
+        Os processos vêm na ordem do identificador interno do DataJud, que começa
+        pelo tribunal, pela classe e pelo grau. As primeiras páginas trazem, em
+        geral, processos de uma classe só, e ``paginas=1`` não serve de amostra. Sem
+        ``paginas``, a coleta baixa todos os processos da busca, e o tribunal inteiro
+        se não houver filtro; acima de 100 pedidos por tribunal, sai um
+        ``UserWarning`` com o total e o número de pedidos. :meth:`contar_processos`
+        dá o total antes.
+
         O índice sai de ``tribunal`` ou dos dígitos de ``numero_processo``, que
         pode cruzar tribunais. As datas vão a ``dataAjuizamento`` nas duas formas
         que os tribunais gravam (ISO e ``AAAAMMDDhhmmss``).
@@ -537,10 +546,12 @@ class DatajudScraper(HTTPScraper):
                 api_response = self._buscar_pedaco(alias, query_payload, diagnostico)
             hits = _hits_da_pagina(api_response, alias, current_page, recebidos, total_info)
             _verificar_avanco(search_after, hits, current_page, diagnostico)
+            effective_size = query_payload["size"]  # o do fallback de 504/timeout, se houve
             if total_info is None:  # primeira busca; depois do fallback, a página 1 vem em pedaços
                 total_info = _total_primeira_pagina(api_response, alias, current_page)
                 total_base, folga = _base_e_folga(total_base, total_info.value)
-            effective_size = query_payload["size"]
+                pedidos = -(-(total_info.value - percorridos) // effective_size)
+                _avisar_coleta_grande(api_response, alias, total_info, pedidos, last_page)
             size_maximo = _teto_apos_busca(size_maximo, size_pedido, effective_size)
             percorridos += len(hits)
             next_search_after = _next_search_after(hits, alias=alias, effective_size=effective_size)
