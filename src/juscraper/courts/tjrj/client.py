@@ -19,7 +19,7 @@ from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_em_sequencia, tabela_da_retomada
 
 from .acordao import INTEIRO_TEOR_URL, LOTE_ACORDAOS, arq_ged_da_linha, conteudo_do_pdf
-from .download import abrir_formulario, cjsg_download, iniciar_busca
+from .download import ColetaDoCjsg, abrir_formulario
 from .parse import cjsg_parse as _cjsg_parse
 from .parse import sem_processos_repetidos
 from .schemas import InputBaixarAcordaosTJRJ, InputCJSGTJRJ
@@ -80,11 +80,9 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         def buscar(origem: str, da_busca: Retomada | None) -> list:
             # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                return self._com_pedidos(
-                    cjsg_download, inp,
-                    # Adiado: a coleta que a pasta já tem inteira não abre nem o formulário.
-                    iniciar=lambda: iniciar_busca(self._request_with_retry, inp, origem, formulario()),
-                )(da_busca)
+                # O formulário é adiado: a coleta que a pasta já tem inteira não o abre.
+                coleta = ColetaDoCjsg(inp, origem, formulario, self._request_with_retry, self.sleep_time)
+                return coleta.baixar(da_busca)
 
         try:
             return baixar_em_sequencia(
@@ -118,14 +116,22 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         de uma, e depois as da outra. ``turmas_recursais=False`` economiza a
         segunda. O órgão ou o magistrado que só uma delas tem dá zero na outra.
 
+        Sem ``competencia``, faz uma busca para cada uma (a cível, a criminal
+        e, na Turma Recursal, a fazendária), e sem ano, em todos os anos. O
+        portal só entrega as 1.999 primeiras páginas de uma busca, 10
+        processos em cada: a que passa disso, sem ``paginas``, é dividida por
+        ano, com um ``UserWarning`` que diz o tamanho da coleta, e o ano que
+        sozinho passa disso vem até a página 1.999, com outro aviso. Um termo
+        amplo em todos os anos leva horas ou dias: restrinja os anos ou use
+        ``retomada``.
+
         Args:
             pesquisa: Termo de busca livre; obrigatório.
-            paginas: Páginas 1-based; ``None`` baixa todas, até a 1.999, a
-                última que o portal entrega. Valem para cada busca:
-                ``paginas=1`` traz a primeira da 2ª instância e a da Turma
-                Recursal. Elas andam pelas decisões
-                encontradas, e não pelos processos: um processo pode estar em
-                mais de uma (na tabela, sai uma vez), e a busca pode ter mais
+            paginas: Páginas 1-based de cada busca (instância e competência),
+                das decisões mais recentes às mais antigas; ``None`` baixa
+                todas. A última que o portal entrega é a 1.999. Elas andam
+                pelas decisões encontradas, e não pelos processos: um
+                processo pode estar em mais de uma (na tabela, sai uma vez), e a busca pode ter mais
                 páginas que o total dividido por 10.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJRJ) de :class:`InputCJSGTJRJ`.
 
@@ -146,8 +152,10 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         Returns:
             Uma linha por processo, com a primeira decisão dele;
                 ``instancia`` diz de quem é (``"segundo_grau"`` ou
-                ``"turma_recursal"``);
-                ``cod_documento`` é a chave dela no portal, e
+                ``"turma_recursal"``), ``competencia``, a busca que a trouxe
+                (``"Cível"``, ``"Criminal"`` ou ``"Fazendária"``; ``None`` no
+                Conselho da Magistratura),
+                ``cod_documento``, a chave da decisão no portal, e
                 ``numero_antigo``, o número anterior ao CNJ. ``ementa`` não é o
                 texto inteiro, que :meth:`baixar_acordaos` baixa em PDF pela
                 coluna ``arq_ged``. Ela vem vazia em segredo de justiça

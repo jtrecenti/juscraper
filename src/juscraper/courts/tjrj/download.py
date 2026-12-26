@@ -2,8 +2,9 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Hashable, Sequence
-from dataclasses import replace
+from collections.abc import Callable, Hashable, Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from functools import cached_property, partial
 from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
@@ -15,17 +16,19 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
+    Paginas,
     RespostaJson,
     Retomada,
+    baixar_em_sequencia,
     baixar_paginas_pedidas,
     coleta_completa_ate_o_fim,
     exigir_pagina,
     mensagem_de_coleta_parcial,
 )
 
-from ...utils.pagination.fim import PaginaAlemDaUltima
+from ...utils.pagination.fim import SEM_SEGUINTE, PaginaAlemDaUltima
 from ...utils.pagination.laco import OpcoesDoLaco
-from .parse import cjsg_parse
+from .parse import CAMPO_COMPETENCIA, cjsg_parse
 from .schemas import InputCJSGTJRJ
 
 FORM_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
@@ -53,9 +56,12 @@ _SELECTED_OPTION_RE = re.compile(
 )
 
 
-# Os combos que a busca preenche com uma opção do formulário, com o nome de cada um na API: o servidor responde
-# HTTP 500 ao valor vazio (#278) e ao que a origem não oferece.
-_COMBOS = {"cmbAnoInicio": "ano_inicio", "cmbAnoFim": "ano_fim", "cmbCompetencia": "competencia"}
+# Os combos que a busca preenche com uma opção do formulário: o servidor responde HTTP 500 ao valor vazio (#278) e ao
+# que a origem não oferece.
+_COMBOS = ("cmbAnoInicio", "cmbAnoFim", "cmbCompetencia")
+# Os nomes de ``cmbCompetencia``. Ficam aqui, e não na leitura do formulário, que a pasta completa não pede.
+# O Conselho da Magistratura, que não tem competência, só oferece a "0" ("Selecione...").
+_NOME_DA_COMPETENCIA = {"1": "Cível", "2": "Criminal", "3": "Fazendária"}
 
 
 def _e_o_formulario(html: str) -> bool:
@@ -195,7 +201,7 @@ def build_cjsg_payload(
         origem: Valor de ``cmbOrigem``, uma das ``inp.origens``.
         ano: Valor de ``cmbAnoInicio`` e de ``cmbAnoFim``. Fica fora de ``inp``
             porque o form vai primeiro com o ano padrão e só depois recebe os
-            anos conferidos contra os combos da origem (ver :func:`iniciar_busca`).
+            anos conferidos contra os combos da origem (ver :class:`_Formulario`).
         competencia: Valor de ``cmbCompetencia``, como ``ano``.
     """
     data = {
@@ -235,17 +241,12 @@ def build_cjsg_payload(
     return data
 
 
-def _valor_do_form(html: str, campo: str, nome: str, valor: str | None, origem: str) -> str:
-    """Devolve o valor do combo ``campo`` (``nome`` na API) para a busca, conferido contra o ``<select>`` do form.
+def _valor_do_form(html: str, campo: str, nome: str, valor: str, origem: str) -> str:
+    """Devolve ``valor``, pedido no filtro ``nome`` da API, se o combo ``campo`` do form da ``origem`` o oferece.
 
-    Vazio vira o padrão do navegador: a opção marcada ou, sem ela, a primeira.
-    O servidor responde HTTP 500 a um valor que o combo da origem não oferece;
-    o erro sai aqui, antes da busca, com as opções da origem. ``html`` é o
-    formulário conferido (:data:`_FORMULARIO`), que tem as opções do combo.
+    O servidor responde HTTP 500 a um valor que o combo não oferece; o erro sai aqui, antes da busca, com as opções.
     """
     opcoes = extract_select_options(html, campo)
-    if not valor:
-        return _selected_option(html, campo) or opcoes[0]
     if valor not in opcoes:
         raise ValueError(
             f"TJRJ: {nome}={valor!r} nao existe no formulario da origem {origem!r}; "
@@ -254,29 +255,42 @@ def _valor_do_form(html: str, campo: str, nome: str, valor: str | None, origem: 
     return valor
 
 
+@dataclass(frozen=True)
+class _Formulario:
+    """O formulário de uma origem, já conferido: o HTML e o corpo do ``POST``, a completar com os combos."""
+
+    origem: str
+    html: str
+    corpo: dict[str, str]
+
+    def _opcoes(self, campo: str, nome: str, pedido: str | int | None) -> list[str]:
+        """O valor pedido no filtro ``nome``, conferido, ou, sem ele, todas as opções do combo ``campo``."""
+        if pedido in (None, ""):
+            return extract_select_options(self.html, campo)
+        return [_valor_do_form(self.html, campo, nome, str(pedido), self.origem)]
+
+    def anos(self, inp: InputCJSGTJRJ) -> tuple[str, str]:
+        """O primeiro e o último ano da busca; sem o filtro, o mais antigo e o mais recente da origem."""
+        return (
+            min(self._opcoes("cmbAnoInicio", "ano_inicio", inp.ano_inicio)),
+            max(self._opcoes("cmbAnoFim", "ano_fim", inp.ano_fim)),
+        )
+
+    def competencias(self, inp: InputCJSGTJRJ) -> list[str]:
+        """A competência pedida ou, sem ela, todas as da origem."""
+        return self._opcoes("cmbCompetencia", "competencia", inp.competencia)
+
+
 def abrir_formulario(request_fn: RequestFn) -> str:
     """O HTML do formulário de busca, que serve às buscas de todas as origens da pesquisa."""
     return exigir_pagina(request_fn("GET", FORM_URL, perfil="formulario").text, _FORMULARIO, url=FORM_URL)
 
 
-def iniciar_busca(request_fn: RequestFn, inp: InputCJSGTJRJ, origem: str, html: str) -> str:
-    """Submete o form de busca (``html``) na ``origem`` e devolve o ``PageSeq`` que o servidor deu a ela.
-
-    O servidor numera as buscas de uma mesma sessão ASP.NET (0, 1, 2...) e
-    guarda os parâmetros de cada uma em separado; o XHR de resultados escolhe
-    a busca pelo ``pageSeq``. O número vem na URL do redirect do POST.
-
-    ``ano_inicio``, ``ano_fim`` e ``competencia`` vazios ficam com o padrão do
-    form da origem, como no navegador: a opção marcada do combo ou, sem ela, a
-    primeira. A exceção é ``ano_inicio`` vazio com ``ano_fim`` preenchido, que
-    vira o ano mais antigo da origem. Valor que o combo da origem não oferece
-    levanta ``ValueError``.
-    """
-    ano_inicio = str(inp.ano_inicio) if inp.ano_inicio is not None else None
-    ano_fim = str(inp.ano_fim) if inp.ano_fim is not None else None
+def _formulario_da_origem(request_fn: RequestFn, inp: InputCJSGTJRJ, origem: str, html: str) -> _Formulario:
+    """O formulário ``html`` ou, se a ``origem`` não é a marcada nele, o que o portal devolve para ela."""
     # Anos e competencia aqui sao os padroes do form inicial e so alimentam o
-    # postback de origem; os da busca saem do form da origem, mais abaixo. O
-    # backend exige anos nao-vazios (refs #278).
+    # postback de origem; os da busca saem do form da origem. O backend exige
+    # anos nao-vazios (refs #278).
     data = build_cjsg_payload(
         extract_viewstate_fields(html), inp, origem=origem, ano=extract_default_year(html)
     )
@@ -295,14 +309,21 @@ def iniciar_busca(request_fn: RequestFn, inp: InputCJSGTJRJ, origem: str, html: 
     # Cada origem tem seus combos: os Tribunais de Alcada vao de 1975 a 1998,
     # o de Alcada Criminal so tem a competencia "2" e o Conselho da
     # Magistratura so a "0" (15/11/2026). Fora deles, o servidor responde 500.
-    if ano_fim and not ano_inicio:
-        # So o fim: o inicio vira o ano mais antigo da origem. O padrao do
-        # combo (o mais recente) invertia o intervalo, e o portal devolvia 0
-        # documentos.
-        ano_inicio = min(extract_select_options(html, "cmbAnoInicio"))
-    pedidos = {"ano_inicio": ano_inicio, "ano_fim": ano_fim, "competencia": inp.competencia}
-    for campo, nome in _COMBOS.items():
-        data[_FIELD_PREFIX + campo] = _valor_do_form(html, campo, nome, pedidos[nome], origem)
+    return _Formulario(origem, html, data)
+
+
+def _registrar_busca(
+    request_fn: RequestFn, formulario: _Formulario, competencia: str, anos: tuple[str, str]
+) -> str:
+    """Submete a busca e devolve o ``PageSeq`` que o servidor deu a ela.
+
+    O servidor numera as buscas de uma mesma sessão ASP.NET (0, 1, 2...) e
+    guarda os parâmetros de cada uma em separado; o XHR de resultados escolhe
+    a busca pelo ``pageSeq``. O número vem na URL do redirect do POST. O mesmo
+    formulário serve a várias buscas.
+    """
+    combos = dict(zip(_COMBOS, (*anos, competencia), strict=True))
+    data = formulario.corpo | {_FIELD_PREFIX + campo: valor for campo, valor in combos.items()}
     resp = request_fn("POST", FORM_URL, data=data, allow_redirects=True, perfil="formulario")
     page_seq = parse_qs(urlparse(resp.url).query).get("PageSeq")
     if not page_seq:
@@ -354,24 +375,37 @@ class _PaginasDaBusca:
     como fim da busca se o portal ainda responde à última que o total garante.
     """
 
-    def __init__(self, request_fn: RequestFn, page_seq: str, sleep_time: float, retomada: Retomada | None) -> None:
-        self._request_fn = request_fn
-        self._page_seq = page_seq
-        self._sleep_time = sleep_time
-        self.primeira = _fetch_page(request_fn, 0, page_seq)
+    def __init__(self, coleta: ColetaDoCjsg, page_seq: str, recorte: _Recorte, retomada: Retomada | None) -> None:
+        self._request_fn = coleta.request_fn
+        self.page_seq = page_seq
+        self._sleep_time = coleta.sleep_time
+        self.recorte = recorte
+        self.primeira = self._pedir(1)
         self.contagem = _contagem(self.primeira)
         self.total: int = self.primeira["TotalDocs"]
         self.processos: set[Hashable] = set()
+        self.cortada = False
+        """Se a página do teto veio e a busca continua depois dela."""
         gravadas = {} if retomada is None else retomada.gravadas()
+        if retomada is not None and retomada.mudanca_de_total(self.contagem.n_pags, self.total) is None:
+            # Sem eles, a sessão seguinte não saberia que os processos já vieram todos, e iria até a última página.
+            # A página da versão anterior, sem ``cursor``, não conta: ela não diz onde a busca parou.
+            for numero in (n for n, gravada in gravadas.items() if gravada.cursor is not None):
+                self.processos.update(retomada.valores_gravados(numero, "cod_documento"))
         self._existem_ate = max(
             [self.contagem.n_pags, *(g.cursor for g in gravadas.values() if isinstance(g.cursor, int))]
         )
         self._ler(1, self.primeira)
 
+    def _pedir(self, pagina: int) -> dict[str, Any]:
+        return _fetch_page(self._request_fn, pagina - 1, self.page_seq) | {CAMPO_COMPETENCIA: self.recorte.nome}
+
     def _ler(self, pagina: int, dados: dict[str, Any]) -> None:
         self.processos.update(_RESPOSTA.chave_de(doc) for doc in _RESPOSTA.lista(dados) or [])
         if _ha_mais(dados):
             self._existem_ate = max(self._existem_ate, pagina + 1)
+        if pagina == TETO_PAGINAS:
+            self.cortada = self.falta_processo(dados)
 
     def falta_processo(self, dados: dict[str, Any]) -> bool:
         """Se vem outra página depois desta e ela ainda pode trazer processo novo.
@@ -384,7 +418,7 @@ class _PaginasDaBusca:
         """A página ``pagina``; se ela vem depois da última da busca, avisa e levanta ``PaginaAlemDaUltima``."""
         existe = pagina <= self._existem_ate
         try:
-            dados = _fetch_page(self._request_fn, pagina - 1, self._page_seq)
+            dados = self._pedir(pagina)
         except RetryExhaustedError as erro:
             if existe or erro.status_code != 500:
                 raise
@@ -409,11 +443,19 @@ class _PaginasDaBusca:
         return dados
 
 
-def _mensagem_parcial(faltando: Sequence[int], n_baixadas: int, exc: Exception) -> str:
-    return (
-        f"{mensagem_de_coleta_parcial('TJRJ', faltando, n_baixadas, exc)} O portal não diz quantas páginas a busca "
-        f"tem: {TETO_PAGINAS} é o máximo que ele entrega, e a coleta para antes, na última."
-    )
+@dataclass(frozen=True)
+class _Recorte:
+    """O pedaço da coleta que vai ao portal como uma busca: uma origem, uma competência e um intervalo de anos."""
+
+    origem: str
+    nome: str | None
+    anos: tuple[str, str]
+
+    def __str__(self) -> str:
+        """Como as mensagens chamam o recorte: "origem 1, Criminal, 1975 a 2026"."""
+        inicio, fim = self.anos
+        anos = inicio if inicio == fim else f"{inicio} a {fim}"
+        return ", ".join(filter(None, (f"origem {self.origem}", self.nome, anos)))
 
 
 def _avisar_se_faltou(busca: _PaginasDaBusca, retomada: Retomada | None) -> None:
@@ -424,54 +466,231 @@ def _avisar_se_faltou(busca: _PaginasDaBusca, retomada: Retomada | None) -> None
         processos = {codigo for da_pagina in gravados for codigo in da_pagina}
     if len(processos) < busca.total:
         avisar(
-            f"TJRJ: a busca informou {busca.total} processos, e as páginas que o portal entrega trouxeram "
-            f"{len(processos)}. Restrinja a busca para alcançar os demais, ou repita-a, se o portal mudou durante a "
-            "coleta."
+            f"TJRJ: a busca ({busca.recorte}) informou {busca.total} processos, e as páginas que o portal entrega "
+            f"trouxeram {len(processos)}. Restrinja a busca para alcançar os demais, ou repita-a, se o portal mudou "
+            "durante a coleta."
         )
 
 
-def cjsg_download(
-    inp: InputCJSGTJRJ,
-    *,
-    iniciar: Callable[[], str],
-    request_fn: RequestFn,
-    sleep_time: float,
-    retomada: Retomada | None = None,
-) -> list:
-    """Faz a busca numa origem do portal e devolve o objeto ``d`` do JSON de cada página.
-
-    Args:
-        inp: Busca validada.
-        iniciar: Registra a busca na origem dela (:func:`iniciar_busca`) e dá o ``PageSeq``; só é chamada se há
-            página a pedir.
-        request_fn: Função HTTP com retry e ``raise_for_status``.
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
-        retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
-            as tabelas ficam na pasta.
-    """
-    if coleta_completa_ate_o_fim(retomada, inp.paginas_normalizadas, TETO_PAGINAS):
-        return []
-    # A sessão abre na página 1 (``numPagina`` 0), que traz o total; ela vai
-    # ao laço comum em ``pagina_1``, e as demais saem de ``buscar``.
-    busca = _PaginasDaBusca(request_fn, iniciar(), sleep_time, retomada)
-    inteira = inp.paginas_normalizadas is None
-    resultados = baixar_paginas_pedidas(
-        inp.paginas_normalizadas,
-        busca.buscar,
-        busca.contagem,
-        OpcoesDoLaco(
-            tribunal="TJRJ",
-            ler_parcial=cjsg_parse,
-            sleep_time=sleep_time,
-            teto=TETO_PAGINAS,
-            pagina_1=busca.primeira,
-            mensagem_parcial=_mensagem_parcial,
-            itens_da_pagina=_itens_da_pagina,
-            itens="processos",
-            retomada=retomada,
-            ha_mais=busca.falta_processo if inteira else _ha_mais,
-        ),
+def _mensagem_parcial(faltando: Sequence[int], n_baixadas: int, exc: Exception) -> str:
+    return (
+        f"{mensagem_de_coleta_parcial('TJRJ', faltando, n_baixadas, exc)} O portal não diz quantas páginas a busca "
+        f"tem: {TETO_PAGINAS} é o máximo que ele entrega, e a coleta para antes, na última."
     )
-    if inteira and busca.contagem.n_pags <= TETO_PAGINAS:  # acima dele, o laço já avisou do corte
-        _avisar_se_faltou(busca, retomada)
-    return resultados
+
+
+def _cortada_na_pasta(retomada: Retomada) -> bool:
+    """Se a página do teto está na pasta e não diz ser a última; a versão anterior a gravava sem dizer."""
+    ultima = retomada.gravadas().get(TETO_PAGINAS)
+    return ultima is not None and ultima.cursor != SEM_SEGUINTE
+
+
+@dataclass
+class ColetaDoCjsg:
+    """As buscas numa origem: uma por competência e, na que passa do teto do portal, uma por ano.
+
+    Cada página é o objeto ``d`` do JSON, com a competência buscada a mais, em :data:`CAMPO_COMPETENCIA`.
+
+    Na pasta da retomada, cada competência tem a sua parte, e os anos da busca dividida são partes da parte dela. As
+    competências e os anos ficam gravados (``anotar`` e ``filhas``): a sessão seguinte refaz a mesma divisão sem pedir
+    o formulário nem abrir de novo a busca inteira. Retomada depois da virada do ano, a coleta não ganha o ano novo.
+
+    Attributes:
+        inp: Busca validada.
+        origem: Valor de ``cmbOrigem``, uma das ``inp.origens``.
+        abrir_formulario: Dá o HTML do formulário (:func:`abrir_formulario`); só é chamada se há busca a fazer.
+        request_fn: Função HTTP com retry e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira e de cada busca depois da primeira.
+    """
+
+    inp: InputCJSGTJRJ
+    origem: str
+    abrir_formulario: Callable[[], str]
+    request_fn: RequestFn
+    sleep_time: float
+    _entre_pedidos: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
+
+    @cached_property
+    def _formulario(self) -> _Formulario:
+        """O formulário da origem, pedido uma vez e só quando alguma busca precisa dele."""
+        return _formulario_da_origem(self.request_fn, self.inp, self.origem, self.abrir_formulario())
+
+    def baixar(self, retomada: Retomada | None) -> list[dict[str, Any]]:
+        """Baixa cada competência; o retorno é vazio com ``retomada``, que fica com as tabelas."""
+        baixar = self._baixar_inteira if self.inp.paginas_normalizadas is None else self._baixar_paginas
+        competencias = {_NOME_DA_COMPETENCIA.get(c, c): c for c in self._competencias(retomada)}
+        return _em_sequencia(competencias, baixar, retomada)
+
+    def _competencias(self, retomada: Retomada | None) -> list[str]:
+        if self.inp.competencia:
+            return [self.inp.competencia]
+        competencias = None if retomada is None else cast("list[str] | None", retomada.anotacao())
+        if competencias is None:
+            competencias = self._formulario.competencias(self.inp)
+            if retomada is not None:
+                retomada.anotar(competencias)
+        return competencias
+
+    def _anos(self) -> tuple[str, str]:
+        self._formulario.competencias(self.inp)  # recusa também a competência que a origem não tem
+        return self._formulario.anos(self.inp)
+
+    def _baixar_paginas(self, competencia: str, retomada: Retomada | None) -> list[dict[str, Any]]:
+        """As ``paginas`` pedidas da competência."""
+        paginas = self.inp.paginas_normalizadas
+        if coleta_completa_ate_o_fim(retomada, paginas, TETO_PAGINAS):
+            return []
+        return self._baixar_busca(self._abrir(competencia, self._anos(), retomada), retomada, paginas)
+
+    def _baixar_inteira(self, competencia: str, retomada: Retomada | None) -> list[dict[str, Any]]:
+        """Todas as páginas da competência, numa busca só ou, acima do teto, numa por ano."""
+        anos = None if retomada is None else retomada.filhas()
+        if anos is None:
+            paginas = self._baixar_sem_dividir(competencia, retomada)
+            if paginas is not None:
+                return paginas
+            inicio, fim = self._anos()
+            anos = [str(ano) for ano in range(int(fim), int(inicio) - 1, -1)]  # a ordem do portal: do mais novo
+            if retomada is not None:
+                _descartar_a_sem_divisao(retomada)
+                retomada.registrar_filhas(anos)
+        cortados: list[str] = []
+        try:
+            return _em_sequencia(
+                {ano: ano for ano in anos if ano}, partial(self._baixar_ano, competencia, cortados), retomada
+            )
+        finally:  # a falha num ano também entrega os anteriores, e o cortado entre eles tem de ser dito
+            if cortados:
+                avisar(
+                    f"TJRJ: na divisão por ano (origem={self.origem!r}, competencia={competencia!r}), {len(cortados)} "
+                    f"ano(s) sozinho(s) passam do limite do portal ({', '.join(cortados)}): vieram só as "
+                    f"{TETO_PAGINAS} primeiras páginas de cada um. Restrinja a busca (órgão julgador, magistrado, "
+                    "tipo de decisão ou termo) para alcançar os demais processos."
+                )
+
+    def _baixar_sem_dividir(self, competencia: str, retomada: Retomada | None) -> list[dict[str, Any]] | None:
+        """As páginas da busca numa vez só; ``None`` se ela passa do teto e tem de ser dividida por ano.
+
+        O total só dá o mínimo de páginas (:func:`_ha_mais`): a busca que passa do teto sem que ele o diga só se
+        conhece na página do teto, e as páginas já baixadas se perdem. Por isso ela é sondada antes, quando é provável.
+        """
+        if (
+            retomada is not None and coleta_completa_ate_o_fim(retomada, None, TETO_PAGINAS)
+            and (retomada.concluida or not _cortada_na_pasta(retomada))
+        ):
+            return []
+        inicio, fim = self._anos()
+        busca = self._abrir(competencia, (inicio, fim), retomada)
+        if inicio != fim and self._passa_do_teto(busca, retomada):
+            _anunciar_divisao(busca)
+            return None
+        paginas, cortada = self._baixar_ate_o_teto(busca, retomada)
+        if inicio != fim and cortada:
+            _anunciar_divisao(busca)
+            return None
+        if busca.contagem.n_pags <= TETO_PAGINAS:  # acima dele, o laço já avisou do corte
+            _avisar_se_faltou(busca, retomada)
+        if retomada is not None:
+            retomada.concluir()
+        return paginas
+
+    def _passa_do_teto(self, busca: _PaginasDaBusca, retomada: Retomada | None) -> bool:
+        """Se já se sabe que a busca tem mais páginas que o portal entrega.
+
+        Com o total acima da metade do teto, a página do teto diz se há mais; o HTTP 500 dela é a busca que acaba
+        antes. Com páginas na pasta, a sessão anterior já a sondou.
+        """
+        if busca.contagem.n_pags > TETO_PAGINAS:
+            return True
+        if busca.contagem.n_pags <= TETO_PAGINAS / 2 or (retomada is not None and retomada.gravadas()):
+            return False
+        with self._entre_pedidos.pedido(self.sleep_time):
+            try:
+                return _ha_mais(_fetch_page(self.request_fn, TETO_PAGINAS - 1, busca.page_seq))
+            except RetryExhaustedError as erro:
+                if erro.status_code != 500:
+                    raise
+                return False
+
+    def _baixar_ano(
+        self, competencia: str, cortados: list[str], ano: str, retomada: Retomada | None
+    ) -> list[dict[str, Any]]:
+        """Um ano da busca dividida; o que sozinho passa do teto do portal entra em ``cortados``."""
+        if retomada is not None and coleta_completa_ate_o_fim(retomada, None, TETO_PAGINAS):
+            if _cortada_na_pasta(retomada):
+                cortados.append(ano)
+            return []
+        busca = self._abrir(competencia, (ano, ano), retomada)
+        paginas, cortada = self._baixar_ate_o_teto(busca, retomada, avisar_do_corte=False)
+        if cortada:
+            cortados.append(ano)
+        else:
+            _avisar_se_faltou(busca, retomada)
+        return paginas
+
+    def _abrir(self, competencia: str, anos: tuple[str, str], retomada: Retomada | None) -> _PaginasDaBusca:
+        """Registra a busca no portal e lê a página 1."""
+        recorte = _Recorte(self.origem, _NOME_DA_COMPETENCIA.get(competencia), anos)
+        with self._entre_pedidos.pedido(self.sleep_time):
+            page_seq = _registrar_busca(self.request_fn, self._formulario, competencia, anos)
+            return _PaginasDaBusca(self, page_seq, recorte, retomada)
+
+    def _baixar_ate_o_teto(
+        self, busca: _PaginasDaBusca, retomada: Retomada | None, *, avisar_do_corte: bool = True
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Todas as páginas que o portal entrega da busca, e se ela continua depois delas."""
+        # Pedidas por extenso, as páginas até o teto não levam ao aviso do laço.
+        calada = not avisar_do_corte and busca.contagem.n_pags > TETO_PAGINAS
+        paginas = self._baixar_busca(busca, retomada, Paginas(range(1, TETO_PAGINAS + 1)) if calada else None)
+        return paginas, busca.cortada if retomada is None else _cortada_na_pasta(retomada)
+
+    def _baixar_busca(
+        self, busca: _PaginasDaBusca, retomada: Retomada | None, paginas: Paginas | None
+    ) -> list[dict[str, Any]]:
+        # A página 1 (``numPagina`` 0), que traz o total, vai ao laço comum em ``pagina_1``; as demais saem de
+        # ``buscar``.
+        return baixar_paginas_pedidas(
+            paginas,
+            busca.buscar,
+            busca.contagem,
+            OpcoesDoLaco(
+                tribunal="TJRJ",
+                ler_parcial=cjsg_parse,
+                sleep_time=self.sleep_time,
+                teto=TETO_PAGINAS,
+                pagina_1=busca.primeira,
+                mensagem_parcial=_mensagem_parcial,
+                itens_da_pagina=_itens_da_pagina,
+                itens="processos",
+                retomada=retomada,
+                intervalo=self._entre_pedidos,
+                ha_mais=busca.falta_processo if self.inp.paginas_normalizadas is None else _ha_mais,
+            ),
+        )
+
+
+def _em_sequencia(
+    buscas: Mapping[str, str],
+    baixar: Callable[[str, Retomada | None], list[dict[str, Any]]],
+    retomada: Retomada | None,
+) -> list[dict[str, Any]]:
+    return baixar_em_sequencia(buscas, baixar, cjsg_parse, tribunal="TJRJ", retomada=retomada)
+
+
+def _anunciar_divisao(busca: _PaginasDaBusca) -> None:
+    avisar(
+        f"TJRJ: a busca ({busca.recorte}) tem {busca.total} processos, e o portal só entrega as {TETO_PAGINAS} "
+        f"primeiras páginas de uma busca. Ela será dividida por ano, numa coleta de cerca de "
+        f"{busca.contagem.n_pags} páginas, uma por pedido: mais, se os processos têm várias decisões, ou menos, se "
+        "algum ano sozinho passa do limite. Para uma coleta menor, passe ano_inicio e ano_fim, ou paginas. Com "
+        "retomada=<pasta>, as páginas ficam no disco, e não na memória, e a coleta interrompida continua na "
+        "chamada repetida com a mesma pasta, sem pedir de novo as recebidas."
+    )
+
+
+def _descartar_a_sem_divisao(retomada: Retomada) -> None:
+    if n_paginas := retomada.descartar(incluir_subpartes=True):
+        avisar(
+            f"TJRJ: as {n_paginas} página(s) da busca sem divisão gravadas em {retomada.pasta} saem do resultado, e "
+            "a busca é baixada de novo, dividida por ano."
+        )
