@@ -54,7 +54,7 @@ def _baixar(session: requests.Session, inp: InputCJSGTJES | InputCJPGTJES, pagin
     if "tamanho_pagina" not in inp.model_fields_set:
         inp = inp.model_copy(update={"tamanho_pagina": TAMANHO_DA_PAGINA})
     core = inp.core if isinstance(inp, InputCJSGTJES) else CJPG_CORE
-    response = session.get(f"{BASE_URL}/search", params=_build_params(inp, pagina, core), timeout=30)
+    response = session.get(f"{BASE_URL}/search", params=_build_params(inp, pagina, core, nomes={}), timeout=30)
     response.raise_for_status()
     return response.content
 
