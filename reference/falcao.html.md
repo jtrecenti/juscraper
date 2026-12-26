@@ -246,7 +246,7 @@ Filtros de `FalcaoScraper.listar_decisoes()`.
 
 #### *field* colecao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'acordaos'*
 
-Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`; `precedentes` traz enunciados (súmulas, OJs), e não decisões.
+Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`; `precedentes` traz enunciados (súmulas, OJs), e não decisões, e `recursorevista`, a decisão do TRT que admite ou não o recurso de revista, e não o julgamento dele no TST, que está em `acordaos`.
 
 #### *field* tamanho_pagina *: InteiroSemBool* *= 10*
 
@@ -262,7 +262,7 @@ O nome como no site, [pelo nome da opção](api-conventions.md#filtros-pelo-nome
 
 #### *field* orgao_julgador *: FiltroCsv* *= None*
 
-O nome como no site, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). Um valor, uma lista ou valores separados por vírgula.
+O nome como no site, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). Um valor, uma lista ou valores separados por vírgula. `5ª Turma` leva também a `05ª Turma` do TRT3, se a lista do site a traz; para a de um tribunal só, some `tribunais`. O tribunal que a escreve por extenso (`Quinta Turma`) fica de fora.
 
 #### *field* classe *: FiltroCsv* *= None*
 

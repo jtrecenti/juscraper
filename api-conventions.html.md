@@ -281,6 +281,7 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna “Filtrar por” do STM.
   prioridades para em 30 nomes e, em `sentencas` e `decisoesmonocraticas`, outras também
   estão cortadas: vale a mesma regra, com o nome fora da lista enviado como veio e o aviso se a
   busca não trouxer nada. As listas são as da `colecao`, lidas num pedido só. `classe` vai pela sigla (`ROT`).
+  `orgao_julgador="5ª Turma"` leva também `05ª Turma`, como o TRT3 a escreve; `"05ª Turma"` vai só ela.
 - Onde os valores são um conjunto fechado, a conferência não faz pedido, e o valor errado levanta
   `ValidationError`: `tribunais` e `fase_processual` do Falcão (`"CO"` ou `"Conhecimento"`) e, no PDPJ,
   `polo_parte`, `instancia`, `segmento_justica`, `fase`, `situacao_atual`, `tipo_operacao` e `campo_ordenacao`.

@@ -527,7 +527,9 @@ com <code class="docutils literal notranslate"><span class="pre">numero_processo
 <dd class="field-even"><p><dl class="simple">
 <dt>Uma linha por comunicação, com as chaves do JSON <code class="docutils literal notranslate"><span class="pre">items</span></code> da API</dt><dd><p>(<code class="docutils literal notranslate"><span class="pre">siglaTribunal</span></code>, <code class="docutils literal notranslate"><span class="pre">texto</span></code>, <code class="docutils literal notranslate"><span class="pre">link</span></code>…), menos o número do
 processo, que sai em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ;
-<code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code> sai em <code class="docutils literal notranslate"><span class="pre">date</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code> sai em <code class="docutils literal notranslate"><span class="pre">date</span></code>. O mesmo ato pode sair
+em mais de uma, com o mesmo <code class="docutils literal notranslate"><span class="pre">texto</span></code> e outro destinatário: para
+contar atos, junte as de mesmo processo, data e texto.</p>
 </dd>
 </dl>
 </p>

@@ -620,6 +620,13 @@
 <p><strong>O efeito na pesquisa.</strong> Recortes vazios ou trocados, sem nenhuma indicação de que o filtro não foi entendido.</p>
 <p><em>Fontes:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/733">#733</a> (TJRN), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/512">#512</a> (TJRO), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1127">#1127</a> (TJRO, TJPI e STM), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1154">#1154</a> (TJRO, classe e termo exato), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1165">#1165</a> (TJRO, relator no campo exato e termo exato entre aspas), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1138">#1138</a> (TJPA), <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1449">#1449</a> (STF, busca de jurisprudência), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1520">#1520</a> (as duas grafias no TJRN, TJES, TJRO e STM); TRF3 e Falcão nos schemas e clientes de cada um em <code class="docutils literal notranslate"><span class="pre">src/juscraper/</span></code>; TJAP no schema do raspador, retirado em dezembro de 2026 (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/279">#279</a>).</p>
 </section>
+<section id="a-mesma-turma-com-e-sem-o-zero">
+<h3>A mesma turma com e sem o zero<a class="headerlink" href="#a-mesma-turma-com-e-sem-o-zero" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> No Falcão, o TRT3 (Minas Gerais) escreve as nove primeiras turmas com um zero na frente, “05ª Turma”. Os outros tribunais que as numeram escrevem “5ª Turma”. O filtro de órgão julgador trata os dois nomes como órgãos diferentes. O TRT5, o TRT6, o TRT14, o TRT19, o TRT20 e o TRT21 escrevem por extenso, como “Quinta Turma”.</p>
+<p><strong>Por que passa despercebido.</strong> “5ª Turma” traz muitos acórdãos, de vários tribunais, e nada diz que o TRT3 ficou de fora.</p>
+<p><strong>O efeito na pesquisa.</strong> Na lista do site em 26/12/2026, a “05ª Turma” do TRT3 tinha 99.340 acórdãos, e as nove turmas com zero, 909.060. Quem compara a 5ª Turma entre tribunais perde o TRT3 inteiro; quem filtra o TRT3 pela “5ª Turma” recebe zero.</p>
+<p><em>Fonte:</em> lista de órgãos do próprio site (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1470">#1470</a>). No juscraper, <code class="docutils literal notranslate"><span class="pre">orgao_julgador=&quot;5ª</span> <span class="pre">Turma&quot;</span></code> leva as duas grafias, e <code class="docutils literal notranslate"><span class="pre">&quot;05ª</span> <span class="pre">Turma&quot;</span></code>, só a do TRT3. Os nomes por extenso precisam ser pedidos à parte, como em <code class="docutils literal notranslate"><span class="pre">[&quot;5ª</span> <span class="pre">Turma&quot;,</span> <span class="pre">&quot;Quinta</span> <span class="pre">Turma&quot;]</span></code>.</p>
+</section>
 <section id="o-mesmo-assunto-com-varios-nomes">
 <h3>O mesmo assunto com vários nomes<a class="headerlink" href="#o-mesmo-assunto-com-varios-nomes" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que o sistema faz.</strong> No buscador de jurisprudência do eproc do TJSP, o mesmo tema aparece na lista de assuntos com nomes diferentes. A inscrição indevida em cadastro de devedores, por exemplo, está em “Inclusão Indevida em Cadastro de Inadimplentes”, no mesmo nome seguido de “(Direito Civil)” ou de “(Direito Bancário)” e em “Inclusão Indevida no Cadastro de Inadimplentes (Contratos Bancários)”. Cada decisão conta só no nome em que o processo foi cadastrado, e o portal não liga um nome ao outro. Também há nomes que só mudam nas maiúsculas, como “Indenização por dano moral” e “Indenização por Dano Moral”.</p>
@@ -657,6 +664,13 @@
 <p><strong>Por que passa despercebido.</strong> 10.000 parece um número de verdade, e o “pelo menos” fica num campo técnico ao lado.</p>
 <p><strong>O efeito na pesquisa.</strong> No TRF4, a contagem de processos de BPC dizia 10.000. O total real era <strong>509.395</strong>, cinquenta vezes mais. Qualquer dimensionamento feito com esse número (força de trabalho, custo, amostra) erra na mesma proporção.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/51">issue #51</a>. O juscraper sempre pede o total exato.</p>
+</section>
+<section id="no-datajud-a-classe-de-cima-nao-traz-as-de-baixo-e-o-total-conta-registros">
+<h3>No DataJud, a classe de cima não traz as de baixo, e o total conta registros<a class="headerlink" href="#no-datajud-a-classe-de-cima-nao-traz-as-de-baixo-e-o-total-conta-registros" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> As classes e os assuntos do CNJ formam uma árvore, dos mais gerais aos mais específicos. O DataJud guarda em cada processo só os códigos que o tribunal registrou, e o filtro compara o código exato: pedir um código geral não traz os processos registrados nos específicos. Além disso, cada resultado é um registro, um por grau em que o processo tramitou, e não um processo.</p>
+<p><strong>Por que passa despercebido.</strong> O zero, ou o número pequeno, é uma resposta possível, e quem usa a árvore no site do CNJ espera que o ramo inclua os seus galhos. O total vem com o nome de “processos” em quase toda descrição.</p>
+<p><strong>O efeito na pesquisa.</strong> No TJAC, em 26/12/2026, a classe 1107 dava 0 registros, e a 7, abaixo dela, 66.446. O assunto 6220 dava 762, e o 7779, abaixo dele, 15.371, sem nenhum registro com os dois. No TRF6, 15 números de processo correspondiam a 23 registros.</p>
+<p><em>Fonte:</em> medições de 26/12/2026 (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1470">#1470</a>). O juscraper não abre a árvore: liste os códigos específicos, uma busca por classe ou vários em <code class="docutils literal notranslate"><span class="pre">assunto</span></code>. Para contar processos, conte os números distintos de <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code>.</p>
 </section>
 <section id="sistemas-que-so-entregam-os-10-000-primeiros">
 <h3>Sistemas que só entregam os 10.000 primeiros<a class="headerlink" href="#sistemas-que-so-entregam-os-10-000-primeiros" title="Link para este cabeçalho">¶</a></h3>
@@ -702,6 +716,13 @@
 <p><strong>Por que passa despercebido.</strong> A data vem preenchida, no formato certo, e nada na página diz que ela é de outra decisão.</p>
 <p><strong>O efeito na pesquisa.</strong> O tempo até a decisão sai menor do que foi, e as decisões por mês vão para o mês errado. Quem procura o texto pela data de julgamento acha outra decisão do processo. Em 24/12/2026, numa amostra de 142 decisões do TJAC, do TJAL, do TJAM e do TJSP, com datas de julgamento de 2014 a 2026, 18 das 68 monocráticas tinham a data de uma decisão anterior; as outras, a sua. Para achar o documento, o juscraper usa a data de publicação: ele entrou no processo nesse dia, ou até três dias antes, em todas as 67 monocráticas baixadas. Nos acórdãos de 2014 do TJAM, a data de publicação é a de uma carga feita meses depois, e vale a do julgamento.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1341">#1341</a> (dezembro de 2026).</p>
+</section>
+<section id="julgado-em-que-nao-e-o-dia-do-julgamento">
+<h3>“Julgado em” que não é o dia do julgamento<a class="headerlink" href="#julgado-em-que-nao-e-o-dia-do-julgamento" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> Na busca de jurisprudência do TJGO, cada decisão traz “Julgado em”, com dia e hora. Em dois acórdãos conferidos no inteiro teor, essa data não era a do julgamento: a página dizia 07/03/2024, às 23:05 e às 23:06, e o texto, “04 de março de 2024”.</p>
+<p><strong>Por que passa despercebido.</strong> O rótulo diz “Julgado”, e a diferença é de poucos dias. Só a hora, perto da meia-noite, destoa.</p>
+<p><strong>O efeito na pesquisa.</strong> O tempo até o julgamento sai maior, e decisões do fim de um mês podem ir para o seguinte.</p>
+<p><em>Fonte:</em> quatro inteiros teores baixados em 26/12/2026 (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1470">#1470</a>). Os dois que trazem a data por extenso são os de cima; os outros dois não a trazem. É pouco para dizer que a diferença existe sempre, ou de quantos dias é. No juscraper, a coluna <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> do TJGO traz o “Julgado em” da página.</p>
 </section>
 </section>
 <section id="sucesso-que-esconde-uma-falha">
@@ -1676,6 +1697,7 @@
 <li><a class="reference internal" href="#datas-formato-fuso-e-dias-que-nao-existem">Datas: formato, fuso e dias que não existem</a></li>
 <li><a class="reference internal" href="#quantos-resultados-cabem-numa-pagina-e-qual-e-a-primeira">Quantos resultados cabem numa página, e qual é a primeira</a></li>
 <li><a class="reference internal" href="#valores-de-filtro-com-maiuscula-acento-ou-sigla">Valores de filtro com maiúscula, acento ou sigla</a></li>
+<li><a class="reference internal" href="#a-mesma-turma-com-e-sem-o-zero">A mesma turma com e sem o zero</a></li>
 <li><a class="reference internal" href="#o-mesmo-assunto-com-varios-nomes">O mesmo assunto com vários nomes</a></li>
 <li><a class="reference internal" href="#codificacao-de-caracteres">Codificação de caracteres</a></li>
 <li><a class="reference internal" href="#o-numero-do-processo-em-formatos-diferentes">O número do processo em formatos diferentes</a></li>
@@ -1683,10 +1705,12 @@
 </li>
 <li><a class="reference internal" href="#numeros-que-nao-sao-o-que-parecem">2. Números que não são o que parecem</a><ul>
 <li><a class="reference internal" href="#no-datajud-quer-dizer-pelo-menos-10-000">“10.000” no DataJud quer dizer “pelo menos 10.000”</a></li>
+<li><a class="reference internal" href="#no-datajud-a-classe-de-cima-nao-traz-as-de-baixo-e-o-total-conta-registros">No DataJud, a classe de cima não traz as de baixo, e o total conta registros</a></li>
 <li><a class="reference internal" href="#sistemas-que-so-entregam-os-10-000-primeiros">Sistemas que só entregam os 10.000 primeiros</a></li>
 <li><a class="reference internal" href="#o-total-conta-processos-e-as-paginas-andam-por-decisoes">O total conta processos, e as páginas andam por decisões</a></li>
 <li><a class="reference internal" href="#um-saldo-de-consultas-que-nao-avisa-do-bloqueio">Um “saldo” de consultas que não avisa do bloqueio</a></li>
 <li><a class="reference internal" href="#data-de-julgamento-repetida-em-outra-decisao-do-processo">Data de julgamento repetida em outra decisão do processo</a></li>
+<li><a class="reference internal" href="#julgado-em-que-nao-e-o-dia-do-julgamento">“Julgado em” que não é o dia do julgamento</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#sucesso-que-esconde-uma-falha">3. “Sucesso” que esconde uma falha</a><ul>

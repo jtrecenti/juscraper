@@ -53,7 +53,9 @@ Cria o raspador do DataJud.
 Conta processos no DataJud, por tribunal, sem baixar nenhum.
 
 Útil para medir uma coleta antes de fazê-la. Pede a contagem exata
-(`size=0` e `track_total_hits`).
+(`size=0` e `track_total_hits`). O que se conta são registros, um
+por grau em que o processo tramitou: o que teve recurso conta mais de
+uma vez.
 
 * **Parâmetros:**
   **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcontarprocessosdatajud) de
@@ -211,11 +213,11 @@ Não combina com `data_ajuizamento_inicio` nem `data_ajuizamento_fim`.
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Código da classe processual na TPU do CNJ, como `"436"`.
+Código da classe processual na TPU do CNJ, como `"436"`. Só casa o código exato: o de uma classe que tem outras abaixo dela não traz os processos dessas.
 
 #### *field* assunto *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_coerce_to_str_list, json_schema_input_type=[list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int)] | [None](https://docs.python.org/3/builtins/constants.html#None)), SemItemVazio]* *= None*
 
-Códigos de assunto na TPU do CNJ.
+Códigos de assunto na TPU do CNJ, cada um exato, como em `classe`.
 
 #### *field* data_ajuizamento_inicio *: DataConvertida* *= None*
 
@@ -261,11 +263,11 @@ Não combina com `data_ajuizamento_inicio` nem `data_ajuizamento_fim`.
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Código da classe processual na TPU do CNJ, como `"436"`.
+Código da classe processual na TPU do CNJ, como `"436"`. Só casa o código exato: o de uma classe que tem outras abaixo dela não traz os processos dessas.
 
 #### *field* assunto *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_coerce_to_str_list, json_schema_input_type=[list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int)] | [None](https://docs.python.org/3/builtins/constants.html#None)), SemItemVazio]* *= None*
 
-Códigos de assunto na TPU do CNJ.
+Códigos de assunto na TPU do CNJ, cada um exato, como em `classe`.
 
 #### *field* data_ajuizamento_inicio *: DataConvertida* *= None*
 

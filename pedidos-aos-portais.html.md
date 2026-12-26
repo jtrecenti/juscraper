@@ -88,7 +88,7 @@ Nestes tribunais, tentamos e não deu, ou não compensa:
 
 ## Pedidos que parecem sobrar, mas ficam
 
-Estes foram estudados em 25/12/2026 e continuam, porque tirá-los poria o resultado em risco ou renderia muito pouco:
+Estes foram estudados em 25 e 26/12/2026 e continuam, porque tirá-los poria o resultado em risco ou renderia muito pouco:
 
 - **A primeira página pedida de novo no `cjsg` dos tribunais do eSAJ (TJAC, TJAM e TJMS).** A resposta da busca já traz a primeira página, e o raspador a pede outra vez. Aproveitá-la pouparia um pedido por busca. No TJAL, a resposta da busca deixou de trazer decisões; no TJMS, o total de decisões monocráticas nela é outro (38.264, contra 38.161 na página).
 - **A busca sem resultados repetida no `cjpg` do TJSP e do TJMS.** O portal às vezes responde zero a uma busca que tem decisões, e por isso o zero é confirmado com uma segunda consulta, 10 segundos depois, com um aviso antes da pausa. As seguintes, até cinco no total, só saem enquanto a resposta vazia demora 25 segundos ou mais, a marca do zero falso medido ([#1089](https://github.com/jtrecenti/juscraper/issues/1089)).
@@ -96,3 +96,4 @@ Estes foram estudados em 25/12/2026 e continuam, porque tirá-los poria o result
 - **As datas em que a divisão de uma busca grande começa, no Falcão (1900) e no ComunicaCNJ (2000), e o limite de oito partes no corte por data das buscas do eproc do TJSP.** Em simulações, mudá-los pouparia cerca de 10% dos pedidos, ou menos.
 - **Um pedido por chamada em alguns portais:** o código da sessão do CAPTCHA no TJMS, o código de segurança do formulário no TJPB, a página inicial no TJPR e a lista de acórdãos do processo que o `baixar_acordaos` do TRF3 às vezes repete.
 - **A segunda rodada do STM nos processos que não vieram na primeira.** Só repete o que faltou.
+- **Um pedido por processo na consulta do TJMG.** A página de recursos do 2º grau aceita vários números de uma vez: em 26/12/2026, 20 números vieram num pedido só, em 4,3 segundos, com 67 recursos, e um número inválido, inexistente ou em segredo não atrapalhou os demais. Mas os recursos vêm misturados e fora de ordem, alguns com o número de um processo que não foi pedido, e a página não diz a que número pedido cada um pertence. Falta conferir essa ligação com a consulta de um por um antes de adotar o lote ([#1479](https://github.com/jtrecenti/juscraper/issues/1479)).
