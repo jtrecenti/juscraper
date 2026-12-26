@@ -154,12 +154,18 @@ que marca o processo ausente com `nao_encontrado`.
 
 Baixa e limpa os documentos dos processos de um DataFrame.
 
+Vêm os documentos de todas as tramitações do processo (o 1º grau, o recurso), com a sigla do
+grau na coluna `grau` (`"G1"`, `"G2"`). Os da tramitação atual, em geral a do grau mais alto, vêm
+primeiro. Cada identificador sai uma vez, mas a peça do 1º grau que subiu com o recurso tem outro
+identificador no 2º e sai nos dois; para contar peças, filtre um `grau`.
+
 De cada documento vem o texto que a API extraiu dele. O arquivo original (em geral, o PDF)
 só vem com `with_binary=True`, porque é um pedido a mais por documento; sem ele, a coluna
 `_raw_binary_api` sai `None`, e a peça que só tem o arquivo (sem `hrefTexto`) sai sem conteúdo.
 
 O limite é aplicado ao `numeroProcesso` em todo o DataFrame, inclusive
-quando o mesmo processo aparece em mais de uma linha.
+quando o mesmo processo aparece em mais de uma linha, e soma as tramitações:
+com um limite baixo, podem vir só os documentos da atual.
 
 Um download que falha não interrompe o lote: o conteúdo sai `None` e a
 coluna `motivo_falha` traz o motivo, o do texto quando o texto falha,
@@ -188,8 +194,9 @@ requisição e fora do aviso: o metadado já diz por que não há texto.
     processo, com os documentos dele, vai para a pasta assim que
     baixado, e repetir a chamada com a mesma tabela e a mesma pasta
     baixa só o que falta ou falhou por motivo passageiro; a tabela
-    devolvida é a da pasta. Outra tabela levanta
-    `PastaRecusadaError`.
+    devolvida é a da pasta. Outra tabela, ou a dos mesmos processos
+    com outros documentos, levanta `PastaRecusadaError`, como a
+    pasta da 0.7.0, que só tem os documentos da tramitação atual.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado (schema
         `InputDownloadDocumentsJusBR`, `extra="forbid"`).
@@ -209,8 +216,8 @@ requisição e fora do aviso: o metadado já diz por que não há texto.
   * **chamada, emitido quando a coleta termina.**
 * **Retorna:**
   Uma linha por documento, com `processo`, o `numeroProcesso`
-  : da linha de `base_df` no formato CNJ, que a liga ao processo, metadados (id, tipo, data, URL), texto
-    limpo, respostas brutas disponíveis e `motivo_falha`. Sem
+  : da linha de `base_df` no formato CNJ, que a liga ao processo, `grau`, metadados
+    (id, tipo, data, URL), texto limpo, respostas brutas disponíveis e `motivo_falha`. Sem
     documento a baixar, sai vazio com as colunas fixas da saída.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)

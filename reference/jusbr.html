@@ -652,11 +652,16 @@ que toda linha traz.</p>
 <dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.download_documents">
 <span class="sig-name descname"><span class="pre">download_documents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">base_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_docs_per_process</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.download_documents" title="Link para esta definição">¶</a></dt>
 <dd><p>Baixa e limpa os documentos dos processos de um DataFrame.</p>
+<p>Vêm os documentos de todas as tramitações do processo (o 1º grau, o recurso), com a sigla do
+grau na coluna <code class="docutils literal notranslate"><span class="pre">grau</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;G1&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;G2&quot;</span></code>). Os da tramitação atual, em geral a do grau mais alto, vêm
+primeiro. Cada identificador sai uma vez, mas a peça do 1º grau que subiu com o recurso tem outro
+identificador no 2º e sai nos dois; para contar peças, filtre um <code class="docutils literal notranslate"><span class="pre">grau</span></code>.</p>
 <p>De cada documento vem o texto que a API extraiu dele. O arquivo original (em geral, o PDF)
 só vem com <code class="docutils literal notranslate"><span class="pre">with_binary=True</span></code>, porque é um pedido a mais por documento; sem ele, a coluna
 <code class="docutils literal notranslate"><span class="pre">_raw_binary_api</span></code> sai <code class="docutils literal notranslate"><span class="pre">None</span></code>, e a peça que só tem o arquivo (sem <code class="docutils literal notranslate"><span class="pre">hrefTexto</span></code>) sai sem conteúdo.</p>
 <p>O limite é aplicado ao <code class="docutils literal notranslate"><span class="pre">numeroProcesso</span></code> em todo o DataFrame, inclusive
-quando o mesmo processo aparece em mais de uma linha.</p>
+quando o mesmo processo aparece em mais de uma linha, e soma as tramitações:
+com um limite baixo, podem vir só os documentos da atual.</p>
 <p>Um download que falha não interrompe o lote: o conteúdo sai <code class="docutils literal notranslate"><span class="pre">None</span></code> e a
 coluna <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> traz o motivo, o do texto quando o texto falha,
 senão o do binário pedido. O <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> agregado cita as duas falhas.</p>
@@ -683,8 +688,9 @@ e <code class="docutils literal notranslate"><span class="pre">detalhes</span></
 processo, com os documentos dele, vai para a pasta assim que
 baixado, e repetir a chamada com a mesma tabela e a mesma pasta
 baixa só o que falta ou falhou por motivo passageiro; a tabela
-devolvida é a da pasta. Outra tabela levanta
-<code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code>.</p></li>
+devolvida é a da pasta. Outra tabela, ou a dos mesmos processos
+com outros documentos, levanta <code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code>, como a
+pasta da 0.7.0, que só tem os documentos da tramitação atual.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Levanta<span class="colon">:</span></dt>
@@ -712,8 +718,8 @@ devolvida é a da pasta. Outra tabela levanta
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">processo</span></code>, o <code class="docutils literal notranslate"><span class="pre">numeroProcesso</span></code></dt><dd><p>da linha de <code class="docutils literal notranslate"><span class="pre">base_df</span></code> no formato CNJ, que a liga ao processo, metadados (id, tipo, data, URL), texto
-limpo, respostas brutas disponíveis e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. Sem
+<dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">processo</span></code>, o <code class="docutils literal notranslate"><span class="pre">numeroProcesso</span></code></dt><dd><p>da linha de <code class="docutils literal notranslate"><span class="pre">base_df</span></code> no formato CNJ, que a liga ao processo, <code class="docutils literal notranslate"><span class="pre">grau</span></code>, metadados
+(id, tipo, data, URL), texto limpo, respostas brutas disponíveis e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. Sem
 documento a baixar, sai vazio com as colunas fixas da saída.</p>
 </dd>
 </dl>
