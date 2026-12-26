@@ -142,7 +142,8 @@ def test_cpopg_missing_process_returns_row_with_only_id_cnj() -> None:
     _ate_a_busca("search_no_results.html")
 
     scraper = TRF1JSFScraper(sleep_time=0)
-    df = scraper.cpopg("00000000019994010000")
+    with pytest.warns(UserWarning, match="00000000019994010000: nao_encontrado"):
+        df = scraper.cpopg("00000000019994010000")
 
     assert len(df) == 1
     row = df.iloc[0]
@@ -167,7 +168,9 @@ def test_cpopg_with_download_pecas_handles_missing_process(tmp_path) -> None:
     """Processo não encontrado → ``pecas`` vazia, sem pedir documento."""
     _ate_a_busca("search_no_results.html")
 
-    df = TRF1JSFScraper(sleep_time=0).cpopg("00000000019994010000", download_pecas=True, diretorio=str(tmp_path))
+    scraper = TRF1JSFScraper(sleep_time=0)
+    with pytest.warns(UserWarning, match="00000000019994010000: nao_encontrado"):
+        df = scraper.cpopg("00000000019994010000", download_pecas=True, diretorio=str(tmp_path))
 
     assert df.iloc[0]["pecas"] == []
     assert not any("documentoSemLoginHTML" in url for url in urls_enviadas())

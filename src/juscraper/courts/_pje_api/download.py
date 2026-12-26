@@ -248,23 +248,6 @@ def _processos_do_numero(app: AplicacaoPJe, busca: dict[str, Any], numero_proces
     return [item for item in resultados if item.get("numeroProcesso") == numero_processo]
 
 
-def _escolher_processo(app: AplicacaoPJe, busca: dict[str, Any], numero_processo: str) -> dict[str, Any] | None:
-    """O processo com o número pedido; com mais de um, o primeiro, com aviso no log.
-
-    Raises:
-        PaginaInesperadaError: Envelope sem a lista ``result``.
-    """
-    iguais = _processos_do_numero(app, busca, numero_processo)
-    if len(iguais) > 1:
-        app.logger.warning(
-            "%s: a busca de %s devolveu %d processos com esse número; só o primeiro é consultado",
-            app.tribunal,
-            numero_processo,
-            len(iguais),
-        )
-    return iguais[0] if iguais else None
-
-
 def _baixar_dados(request_fn: RequestFn, app: AplicacaoPJe, item: dict[str, Any], numero: str) -> dict[str, Any]:
     """``{"busca": item, "dados": envelope de /dados}`` de um resultado da busca.
 
@@ -303,6 +286,8 @@ def baixar_dados_do_numero(
 
 FALHAS_DOS_RECURSOS = "falhas_recursos"
 """Chave do bruto de :func:`baixar_processo` com o motivo de cada recurso paginado que falhou."""
+PROCESSOS_COM_O_NUMERO = "processos_com_o_numero"
+"""Chave do bruto com quantos processos a busca deu ao número; só existe quando é mais de um."""
 
 
 def baixar_processo(
@@ -318,18 +303,21 @@ def baixar_processo(
     os envelopes de cada recurso de :data:`RECURSOS_PAGINADOS`. Recurso cuja
     falha vira linha na matriz de falhas fica ``None``, com o motivo em
     ``bruto[FALHAS_DOS_RECURSOS]``, e o resto segue: a API do TRF3 responde 500
-    ao ``poloPassivo`` de alguns mandados de segurança.
+    ao ``poloPassivo`` de alguns mandados de segurança. Com mais de um processo
+    do mesmo número, só o primeiro é baixado, e ``bruto[PROCESSOS_COM_O_NUMERO]`` diz quantos são.
 
     Raises:
         ValueError: ``idProcesso`` ausente ou inválido.
         Exception: Falha de recurso paginado que não vira linha.
     """
     busca = buscar_processo(request_fn, app, numero_processo)
-    item = _escolher_processo(app, busca, numero_processo)
-    if item is None:
+    iguais = _processos_do_numero(app, busca, numero_processo)
+    if not iguais:
         return None
-    bruto = _baixar_dados(request_fn, app, item, numero_processo)
-    id_processo = item["idProcesso"]
+    bruto = _baixar_dados(request_fn, app, iguais[0], numero_processo)
+    if len(iguais) > 1:
+        bruto[PROCESSOS_COM_O_NUMERO] = len(iguais)
+    id_processo = iguais[0]["idProcesso"]
     for recurso in RECURSOS_PAGINADOS:
         try:
             bruto[recurso] = baixar_recurso_paginado(request_fn, app, id_processo, recurso, sleep_time=sleep_time)
