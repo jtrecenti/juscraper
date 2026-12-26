@@ -27,11 +27,15 @@ from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
+#: O tamanho das páginas dos samples; o raspador pede 100, e a página pesa até 5 MB.
+TAMANHO_DA_PAGINA = "10"
+
 
 def _capture(
     session: requests.Session, dest, pesquisa: str, pagina_1based: int, filename: str, **filtros: Any,
 ) -> None:
     body = build_cjsg_form_body(InputCJSGTJSC(pesquisa=pesquisa, **filtros), page=pagina_1based)
+    body["selTamanhoPagina"] = TAMANHO_DA_PAGINA
     url = cjsg_url_for_page(pagina_1based)
     response = session.post(url, data=body, timeout=60, allow_redirects=False)
     response.raise_for_status()

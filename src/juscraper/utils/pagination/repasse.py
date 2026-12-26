@@ -77,6 +77,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         chaves: As chaves já vistas, comuns às listas da mesma coleta.
         onde: A lista, para o aviso do que faltou.
         datas: O intervalo da lista, para a barra de progresso.
+        avisa_repetidos: Avisa do item que veio em mais de uma página; só sem ``repasse``, e não na divisão por data.
         fim: Onde a busca acaba, no portal cujo total não dá a última página (``ha_mais``, nas ``OpcoesDoLaco``).
         em_curso: A passada e a página do pedido em curso; ``None`` fora das passadas.
         feitas: As páginas da primeira passada que estão em ``baixadas``.
@@ -94,6 +95,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
     chaves: ChavesDaDivisao = field(default_factory=ChavesDaDivisao)
     onde: str = "a busca"
     datas: str = ""
+    avisa_repetidos: bool = False
     fim: FimDaBusca[_Pagina] | None = None
     em_curso: tuple[int, int] | None = None
     feitas: set[int] = field(default_factory=set)
@@ -101,7 +103,7 @@ class PassadasPelasPaginas(Generic[_Pagina]):
     def __post_init__(self) -> None:
         """Conta as chaves das páginas que uma sessão anterior já gravou."""
         n_pags = self.conferencia.n_pags or 0
-        if self.repasse is not None:  # só ele lê as contagens
+        if self.repasse is not None or self.avisa_repetidos:  # só eles leem as contagens
             self.chaves.semear(self.gravadas, n_pags)
         for pagina, gravada in self.gravadas.items():
             if pagina <= n_pags or self.fim is not None:
@@ -110,6 +112,8 @@ class PassadasPelasPaginas(Generic[_Pagina]):
     def baixar(self, paginas: Sequence[int], abertas: Mapping[int, _Pagina]) -> None:
         """Baixa as ``paginas`` que faltam da primeira passada, menos o pedido das ``abertas``, e as passadas extras."""
         self._passar(0, paginas, abertas)
+        if self.avisa_repetidos:
+            self._avisar_os_repetidos()
         n_pags, total = self.conferencia.n_pags or 0, self.conferencia.n_resultados or 0
         if self.repasse is None or not self.repasse.passadas or not n_pags:
             return
@@ -121,6 +125,22 @@ class PassadasPelasPaginas(Generic[_Pagina]):
             passada += 1
         self.em_curso = None
         self._avisar_o_que_faltou(passada, total, self.repasse.aviso)
+
+    def _avisar_os_repetidos(self) -> None:
+        """Avisa quantas linhas repetem um item de outra página, que pode ter tomado o lugar de um que ficou de fora.
+
+        Compara os identificadores entre si, e não com o total: o número de linhas bate com ele, e em alguns portais
+        ele não conta o que a página lista. A cópia na mesma página não entra na conta: não toma o lugar de nenhum.
+        """
+        lidas = self.chaves.lidas[0]
+        repetidos = lidas - self.chaves.explicadas_ate(0)
+        if repetidos:
+            avisar(
+                f"{self.conferencia.tribunal}: {repetidos} de {lidas} {self.conferencia.itens} d{self.onde} "
+                "repetem o de outra página. O portal pode ter mudado a ordem entre um pedido e outro, e outros tantos "
+                "podem ter ficado de fora, mesmo que o número de linhas baixadas bata com o total. Para conferir, "
+                "repita a busca e junte as duas tabelas sem as repetidas, ou divida-a em períodos menores."
+            )
 
     def _avisar_o_que_faltou(self, feitas: int, total: int, aviso: type[Warning]) -> None:
         """Avisa quantos resultados do ``total`` informado as ``feitas`` passadas não explicam.
@@ -137,8 +157,8 @@ class PassadasPelasPaginas(Generic[_Pagina]):
             f"{self.conferencia.tribunal}: {self.onde} informou {total} resultados, e {feitas} passada(s) pelas "
             f"páginas trouxeram {distintas} distintos{tambem}. Os outros {total - explicadas} podem ser cópias dos que "
             "vieram, que o portal conta no total e separou em páginas diferentes, ou resultados que ficaram de fora, "
-            "porque o portal não tem ordem estável. As cópias que caem na mesma página são reconhecidas: se "
-            "tamanho_pagina ainda pode crescer, páginas maiores separam os dois casos.",
+            "porque o portal não tem ordem estável. As cópias que caem na mesma página são reconhecidas: se a "
+            "busca tem tamanho_pagina e ele ainda pode crescer, páginas maiores separam os dois casos.",
             aviso,
         )
 
@@ -173,6 +193,8 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         if lidos is not None and self.repasse is not None:
             itens = self.repasse.lista(conteudo) or []
             self.chaves.filtrar(itens, lidos[1], passada, repassa=self.repasse.passadas > 0)
+        elif lidos is not None and self.avisa_repetidos:
+            self.chaves.registrar(passada, lidos[1])
         cursor = None if self.fim is None else self.fim.ler(pagina, conteudo)
         if self.retomada is None:
             self.baixadas.append(conteudo)
@@ -195,7 +217,12 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         return lidos
 
     def mensagem_da_falha(self, n_baixadas: int, exc: Exception) -> str:
-        """O texto da coleta parcial quando a falha é numa passada extra: a primeira passada está inteira."""
+        """O texto da coleta parcial quando a falha vem depois da primeira passada, que está inteira."""
+        if self.repasse is None:  # o aviso dos repetidos, que o filtro de avisos de quem usa fez virar erro
+            return (
+                f"todas as {n_baixadas} página(s) vieram e estão, já lidas, no atributo .resultado do erro; "
+                f"o que parou a busca foi um aviso ({descrever_erro(exc)})"
+            )
         if self.em_curso is None:  # o aviso do que faltou, que o filtro de avisos de quem usa fez virar erro
             parada = "as passadas pelas páginas acabaram"
         else:

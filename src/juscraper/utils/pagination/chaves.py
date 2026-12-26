@@ -83,7 +83,7 @@ class ChavesDaDivisao:
     ``""`` (item sem identificador) nunca contam como vistos nem como repetidos.
 
     A chave que vem mais vezes numa página do que em qualquer anterior é a cópia que o portal guarda e conta no
-    total: não é nova, mas conta nas ``explicadas``.
+    total: não é nova, mas conta nas ``explicadas``. As ``lidas`` contam toda chave, também a repetida.
     """
 
     anteriores: set[Hashable] = field(default_factory=set)
@@ -91,6 +91,7 @@ class ChavesDaDivisao:
     atuais: dict[Hashable, int] = field(default_factory=dict)
     novas: Counter[int] = field(default_factory=Counter)
     explicadas: Counter[int] = field(default_factory=Counter)
+    lidas: Counter[int] = field(default_factory=Counter)
 
     def registrar(self, passada: int, chaves: Iterable[Hashable]) -> list[bool]:
         """Conta as chaves de uma página que a ``passada`` (0 é a primeira) viu antes das outras.
@@ -104,6 +105,7 @@ class ChavesDaDivisao:
                 manter.append(True)
                 continue
             na_pagina[chave] += 1
+            self.lidas[passada] += 1
             nova = chave not in self.atuais
             if na_pagina[chave] > self.atuais.get(chave, 0):
                 self.atuais[chave] = na_pagina[chave]
@@ -133,6 +135,7 @@ class ChavesDaDivisao:
         self.atuais.clear()
         self.novas.clear()
         self.explicadas.clear()
+        self.lidas.clear()
 
     def distintas_ate(self, passada: int) -> int:
         """Quantas chaves distintas as passadas de 0 a ``passada`` viram."""

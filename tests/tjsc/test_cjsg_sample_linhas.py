@@ -130,7 +130,7 @@ def test_corpo_da_busca_literal():
         "dtPublicacaoInicio": "",
         "dtPublicacaoFim": "",
         "hdnPaginaAtual": "3",
-        "numResultadosPorPagina": "10",
+        "selTamanhoPagina": "10",
     }
     assert build_cjsg_form_body(InputCJSGTJSC(pesquisa="dano moral"))["hdnPaginaAtual"] == "1"
 

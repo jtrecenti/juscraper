@@ -95,8 +95,8 @@ _SO_TURMAS_RECURSAIS = {"segundo_grau": False, "turmas_recursais": True}
 CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # O TJRS só procurava na ementa até a 0.7.0.
     ("TJRS", "cjsg"): {"buscar_em": "ementa"},
-    # O TJSC não tinha filtro de tipo até a #1332: vinham todos.
-    ("TJSC", "cjsg"): {"tipo_documento": None, **_AS_DUAS_INSTANCIAS},
+    # O TJSC não tinha filtro de tipo até a #1332: vinham todos, em páginas de 10.
+    ("TJSC", "cjsg"): {"tipo_documento": None, "tamanho_pagina": 10, **_AS_DUAS_INSTANCIAS},
     # O TRF3 buscava só no tribunal; as ``base`` das turmas recursais estão em :data:`CAMPOS_TROCADOS`.
     ("TRF3", "cjsg"): _SO_SEGUNDO_GRAU,
     # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`, e as páginas de 10.

@@ -12,9 +12,10 @@ from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
+from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
 from .acordao import LOTE_ACORDAOS, PERFIL_ACORDAO, conteudo_do_documento, id_da_linha, url_do_documento
-from .download import PERFIL_CJSG, cjsg_download_manager
+from .download import PERFIL_CJSG, RESULTS_PER_PAGE, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJSC, InputCJSGTJSC
 
@@ -32,6 +33,7 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     INPUT_CJSG = InputCJSGTJSC
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
 
     BASE_URL = "https://eprocwebcon.tjsc.jus.br"
 
@@ -50,9 +52,18 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJSC.
 
+        O portal só ordena pela data, e as decisões do mesmo dia trocam de lugar
+        entre um pedido e outro: uma página pode repetir uma decisão de outra e
+        deixar de fora uma terceira. A busca inteira (``paginas=None``) tira as
+        repetidas e, se faltam decisões para o total, pede todas as páginas de
+        novo, até quatro vezes. Numa busca grande isso custa muitos pedidos:
+        divida-a por ``data_julgamento_*``, e só o período com falta se repete.
+        Com ``paginas``, a tabela sai como o portal a entrega; para achar as
+        repetidas, compare ``id_jurisprudencia``.
+
         Args:
             pesquisa: Termo de busca livre, procurado no campo de ``buscar_em``.
-            paginas: Páginas 1-based; ``None`` baixa todas.
+            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJSC) de :class:`InputCJSGTJSC`.
 
         Raises:
@@ -66,7 +77,8 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
 
         Avisos:
             ``UserWarning``: Registro sem número de processo (nem link nem texto
-            ``<numero>/TJSC``), que sai com ``processo`` vazio.
+            ``<numero>/TJSC``), que sai com ``processo`` vazio; ou a busca
+            inteira que, depois de repassar as páginas, ainda não soma o total.
 
         Returns:
             Uma linha por decisão. O item só com a ``decisao`` a repete em

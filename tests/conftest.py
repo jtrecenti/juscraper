@@ -600,6 +600,7 @@ _TAMANHO_DOS_SAMPLES = {
     "juscraper.courts.stm.download.RESULTS_PER_PAGE": 100,
     "juscraper.courts.stm.sessoes_download.RESULTADOS_POR_PAGINA": 100,
     "juscraper.courts.tjro.download.RESULTS_PER_PAGE": 10,
+    "juscraper.courts.tjsc.download.RESULTS_PER_PAGE": 10,
     "juscraper.courts.tjto.download.RESULTS_PER_PAGE": 20,
 }
 

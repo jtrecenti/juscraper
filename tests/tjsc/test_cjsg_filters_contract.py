@@ -63,7 +63,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         "dtPublicacaoInicio": "01/02/2024",
         "dtPublicacaoFim": "30/04/2024",
         "hdnPaginaAtual": "1",
-        "numResultadosPorPagina": "10",
+        "selTamanhoPagina": "10",
     }
 
 
