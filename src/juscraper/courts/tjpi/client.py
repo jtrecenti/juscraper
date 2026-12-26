@@ -96,6 +96,10 @@ class TJPIScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJPI]):
                 (nas decisões terminativas, a decisão inteira), com a citação no fim.
                 ``relator`` e ``orgao_julgador`` vêm dessa citação, como a
                 ``classe``; nas súmulas, saem vazios.
+                Fora dos acórdãos, ``ementa`` é a da própria decisão, com ou sem o
+                rótulo "Ementa", e sai ``None`` quando não há uma, como nas súmulas,
+                ou quando o texto foge das formas que o parser reconhece.
+                ``resumo`` é o trecho que a página mostra.
 
         Examples: Exemplo
             >>> import juscraper as jus
