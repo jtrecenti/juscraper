@@ -13,15 +13,22 @@ from typing import Any
 from juscraper.common.sob_demanda import pd
 
 from ...common.celula import celula_vazia, texto_da_celula
-from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos, linha_com_colunas
+from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, falhas_de_documentos, linha_com_colunas
 from ...core.tabelas import tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
+
+_STATUS_NAO_ENCONTRADO = "Nao encontrado"
 
 
 def linha_cpopg_vazia(cnj: str, status_consulta: str, motivo: str | None = None) -> dict[str, Any]:
     """Linha de ``cpopg`` sem tramitacao: processo ausente ou consulta que falhou."""
     linha = {"processo": cnj, "status_consulta": status_consulta, COLUNA_MOTIVO_FALHA: motivo}
     return linha_com_colunas(linha, COLUNAS_PROCESSO)
+
+
+def linha_nao_encontrada(cnj: str) -> dict[str, Any]:
+    """Linha de ``cpopg`` do processo que a API respondeu com lista vazia."""
+    return linha_cpopg_vazia(cnj, _STATUS_NAO_ENCONTRADO, MOTIVO_NAO_ENCONTRADO)
 
 
 def linha_processo(cnj: str) -> dict[str, Any]:
@@ -96,6 +103,14 @@ def na_ordem_das_colunas(df: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataF
     if COLUNA_MOTIVO_FALHA in df.columns:
         ordem.append(COLUNA_MOTIVO_FALHA)
     return df[ordem]
+
+
+def tabela_da_pasta(lida: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
+    """A tabela da pasta da retomada; o processo ausente que a 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
+    df = na_ordem_das_colunas(lida, colunas)
+    if "status_consulta" in df.columns:
+        df.loc[df["status_consulta"] == _STATUS_NAO_ENCONTRADO, COLUNA_MOTIVO_FALHA] = MOTIVO_NAO_ENCONTRADO
+    return df
 
 
 def _processo_do_documento(linha: Mapping[str, Any]) -> object:

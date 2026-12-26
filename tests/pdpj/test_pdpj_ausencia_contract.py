@@ -22,6 +22,7 @@ import requests
 import responses
 
 from juscraper.aggregators.pdpj.download import BASE_URL
+from juscraper.aggregators.pdpj.linhas import linha_cpopg_vazia
 from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
 from juscraper.core.failures import MOTIVOS_FALHA
 from tests._helpers import chamadas_para, load_sample, url_enviada
@@ -303,3 +304,22 @@ def test_existe_404_sem_a_mensagem_do_processo_continua_erro(corpo):
         df = s.existe([OUTRO])
 
     assert df.to_dict("records") == [{"processo": OUTRO_CNJ, "existe": None, "motivo_falha": "http_404"}]
+
+
+@responses.activate
+def test_processo_ausente_da_pasta_da_0_7_0_sai_nao_encontrado(tmp_path, mocker):
+    """A 0.7.0 gravava a lista vazia com ``motivo_falha`` ``None``; ela não é pedida de novo e sai com o motivo."""
+    _mock(f"{BASE_URL}/processos/{OUTRO}", body="[]")
+    pasta = tmp_path / "cpopg"
+    s = _mk_scraper()
+    antiga = linha_cpopg_vazia(OUTRO_CNJ, "Nao encontrado")
+    mocker.patch("juscraper.aggregators.pdpj.client.linha_nao_encontrada", return_value=antiga)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        s.cpopg([OUTRO], retomada=pasta)
+    responses.calls.reset()
+
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        df = s.cpopg([OUTRO], retomada=pasta)
+
+    assert df["motivo_falha"].tolist() == ["nao_encontrado"]
+    assert not responses.calls

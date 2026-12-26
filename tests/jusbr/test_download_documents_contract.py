@@ -614,7 +614,7 @@ def test_download_documents_rejeita_limite_negativo():
 def test_download_documents_avisa_das_linhas_puladas_com_o_motivo_do_cpopg():
     """O processo que o ``cpopg`` não achou e a célula ``detalhes`` lida de CSV, em texto, saíam só no log (#1447)."""
     ausente = {"processo": CNJ_1_FORMATADO, "numeroProcesso": None, "motivo_falha": "nao_encontrado"}
-    de_csv = {"processo": CNJ_2_FORMATADO, "numeroProcesso": CNJ_2, "detalhes": "{}"}
+    de_csv = {"numeroProcesso": CNJ_2, "detalhes": "{}"}
 
     with pytest.warns(UserWarning, match="puladas") as avisos:
         df = raspador_autenticado().download_documents(pd.DataFrame([ausente, de_csv]))
@@ -622,6 +622,6 @@ def test_download_documents_avisa_das_linhas_puladas_com_o_motivo_do_cpopg():
     assert df.empty
     assert [str(aviso.message) for aviso in avisos] == [(
         "JusbrScraper.download_documents: 2 linha(s) de base_df sem documentos a baixar, puladas: "
-        f"processo {CNJ_1_FORMATADO}: nao_encontrado; processo {CNJ_2_FORMATADO}: sem 'detalhes' utilizável."
+        f"processo {CNJ_1_FORMATADO}: nao_encontrado; processo {CNJ_2}: sem 'detalhes' utilizável."
     )]
     assert avisos[0].filename == __file__

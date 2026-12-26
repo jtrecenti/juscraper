@@ -78,11 +78,12 @@ from .linhas import (
     falhas_do_download,
     linha_cpopg_vazia,
     linha_documentos,
+    linha_nao_encontrada,
     linha_processo,
     linha_sem_conteudo,
-    na_ordem_das_colunas,
     ordenar_colunas,
     sem_arquivo,
+    tabela_da_pasta,
 )
 from .parse import (
     COLUNAS_DOCUMENTO,
@@ -177,15 +178,16 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     :mod:`juscraper.core.failures`) e um ``UserWarning`` agregado ao fim.
 
     Nos métodos por processo, o processo ausente do data lake sai com o motivo
-    ``nao_encontrado``, e no :meth:`existe`, com ``existe=False``. A API diz isso de duas formas: 404 no endpoint do
-    processo, ou 500 no endpoint com 404 na :meth:`pesquisa` por
+    ``nao_encontrado``, e no :meth:`existe`, com ``existe=False``. A API diz
+    isso de duas formas: 404 no endpoint do processo (no :meth:`existe`, só o
+    404 com "Processo informado não existe"), ou 500 no endpoint com 404 na :meth:`pesquisa` por
     ``numeroProcesso``. No primeiro 500 de um processo, o raspador faz essa
     pesquisa, numa tentativa só: com 404, para de retentar; com qualquer outra
     resposta, segue as tentativas do perfil. Assim o processo ausente custa
     duas requisições, e não as seis tentativas do perfil. O 401
     e a falha do SSO ao renovar o token (``ErroSsoPdpj``) interrompem a
-    coleta. Métodos sem linha por item (:meth:`existe` com
-    ``str``, :meth:`contar` e :meth:`pesquisa`) levantam o erro (na :meth:`pesquisa`,
+    coleta. Métodos sem linha por item (:meth:`existe` com ``str``, fora o
+    processo ausente, :meth:`contar` e :meth:`pesquisa`) levantam o erro (na :meth:`pesquisa`,
     depois de página pedida já lida, no ``__cause__`` de um ``ColetaParcialError``).
 
     As requisições usam os perfis ``"listagem"`` e ``"documento"`` de
@@ -313,7 +315,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                     ),
                     lambda linhas: ordenar_colunas(linhas, recurso.colunas),
                     chamada=Chamada("PDPJ", origem),
-                    ordenar=lambda lida: na_ordem_das_colunas(lida, recurso.colunas),
+                    ordenar=lambda lida: tabela_da_pasta(lida, recurso.colunas),
                     anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
                 ),
                 inp=inp,
@@ -473,7 +475,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 lambda detalhes, cnj: (
                     [build_processo_row(det, cnj) for det in detalhes]
                     if detalhes
-                    else [linha_cpopg_vazia(cnj, "Nao encontrado", MOTIVO_NAO_ENCONTRADO)]
+                    else [linha_nao_encontrada(cnj)]
                 ),
                 lambda cnj: linha_cpopg_vazia(cnj, STATUS_CONSULTA_FALHA),
                 COLUNAS_PROCESSO,
