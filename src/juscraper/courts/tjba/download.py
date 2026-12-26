@@ -33,8 +33,8 @@ from juscraper.common.avisos import avisar
 from juscraper.common.identidade import impressao_dos_itens
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
-from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
+from juscraper.utils.catalogo import ler_lista, opcoes_do_portal
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
@@ -105,15 +105,17 @@ query filter(
 #: dá uma id por instância e os mesmos 216 nomes.
 RELATORES_QUERY = "query relatores { findAllRelatores { nome } }"
 
-#: As listas dos filtros que vão pelo id: o filtro, a consulta, o campo do nome e o nome da lista no GraphQL. Em
-#: 26/12/2026, traziam 38 órgãos e 263 classes, e cobriam os 36 órgãos e as 110 classes das 3.152.524 decisões da
-#: faceta da busca sem termo.
+#: As listas dos filtros que vão pelo id. Em 26/12/2026, traziam 38 órgãos e 263 classes, e cobriam os 36 órgãos e as
+#: 110 classes das 3.152.524 decisões da faceta da busca sem termo.
 ORGAOS_QUERY = "query orgaos { findAllOrgaosJulgadores { id nome } }"
 CLASSES_QUERY = "query classes { findAllClasses { id descricao } }"
-_LISTAS_DE_IDS = (
-    ("orgaos", ORGAOS_QUERY, "nome", "findAllOrgaosJulgadores"),
-    ("classe", CLASSES_QUERY, "descricao", "findAllClasses"),
-)
+
+#: A lista de cada filtro: a consulta, o campo do nome e o nome da lista no GraphQL.
+LISTAS = {
+    "relatores": (RELATORES_QUERY, "nome", "findAllRelatores"),
+    "orgaos": (ORGAOS_QUERY, "nome", "findAllOrgaosJulgadores"),
+    "classe": (CLASSES_QUERY, "descricao", "findAllClasses"),
+}
 
 
 def _post_graphql(request_fn: RequestFn, payload: dict) -> dict:
@@ -128,47 +130,25 @@ def _post_graphql(request_fn: RequestFn, payload: dict) -> dict:
     return data
 
 
-def _ler_lista(request_fn: RequestFn, filtro: str, consulta: str, campo: str, nome: str) -> list[dict]:
-    """Os itens de uma lista de opções do portal que trazem o texto ``campo``, o nome de cada uma.
+def _ler_opcoes(request_fn: RequestFn, filtro: str) -> Opcoes:
+    """A lista de ``filtro`` no portal (:data:`LISTAS`): o relator vai pelo nome dela; o órgão e a classe, pelo id.
 
     Raises:
         ValueError: A API responde com ``errors``.
-        PaginaInesperadaError: Uma resposta que não traz a lista dos nomes.
     """
-    resposta = _post_graphql(request_fn, {"query": consulta})
-    itens = (resposta.get("data") or {}).get(nome)
-    itens = itens if isinstance(itens, list) else []
-    lista = [item for item in itens if isinstance(item, dict) and isinstance(item.get(campo), str)]
-    # O item sem nome não tem o que casar e fica de fora; a lista sem nome nenhum é outra resposta.
-    if not lista:
-        raise PaginaInesperadaError(
-            f"TJBA cjsg: a lista de {filtro} do portal ({GRAPHQL_URL}, {nome}) não veio: {str(resposta)[:300]}",
-            tribunal="TJBA",
-            etapa=f"lista de {filtro}",
-        )
-    return lista
-
-
-def _ler_relatores(request_fn: RequestFn) -> Opcoes[str]:
-    """A lista de relatores do portal, com o nome como a lista o escreve em cada opção (ver :func:`_ler_lista`)."""
-    lista = _ler_lista(request_fn, "relatores", RELATORES_QUERY, "nome", "findAllRelatores")
+    consulta, campo, nome = LISTAS[filtro]
+    itens = (_post_graphql(request_fn, {"query": consulta}).get("data") or {}).get(nome) or []
+    # O item sem nome não tem o que casar e fica de fora.
+    itens = [item for item in itens if isinstance(item, dict) and isinstance(item.get(campo), str)]
+    onde = f"na lista de {filtro} do portal"
+    if filtro == "relatores":
+        return opcoes_do_portal([item[campo] for item in itens], rotulo="TJBA cjsg", filtro=filtro, onde=onde)
+    # O id também vale como entrada.
     return Opcoes(
-        [Opcao(nome, nome) for nome in dict.fromkeys(relator["nome"] for relator in lista)],
-        rotulo="TJBA cjsg",
-        filtro="relatores",
-        onde="na lista de relatores do portal",
-        dica="O portal compara o nome exato e devolve 0 resultados, sem erro, para nome fora dela.",
-    )
-
-
-def _ler_ids(request_fn: RequestFn, filtro: str, consulta: str, campo: str, nome: str) -> Opcoes[int]:
-    """A lista de ``filtro`` do portal, com o id de cada opção, que também vale como entrada."""
-    lista = _ler_lista(request_fn, filtro, consulta, campo, nome)
-    return Opcoes(
-        [Opcao(item[campo], int(item["id"]), apelidos=(str(item["id"]),)) for item in lista],
+        [Opcao(item[campo], int(item["id"]), apelidos=(str(item["id"]),)) for item in itens],
         rotulo="TJBA cjsg",
         filtro=filtro,
-        onde=f"na lista de {filtro} do portal",
+        onde=onde,
         dica="O portal devolve 0 resultados, sem erro, para id fora dela.",
         com_valor=True,
     )
@@ -195,13 +175,14 @@ def conferir_opcoes(inp: InputCJSGTJBA, request_fn: RequestFn, catalogos: Catalo
             API responde com ``errors``.
         PaginaInesperadaError: Uma resposta que não traz a lista.
     """
-    da_lista: dict[str, list] = {}
-    if inp.relatores:
-        da_lista["relatores"] = catalogos.ler("relatores", lambda: _ler_relatores(request_fn)).valores(inp.relatores)
-    for filtro, consulta, campo, nome in _LISTAS_DE_IDS:
-        if pedidos := getattr(inp, filtro):
-            opcoes = catalogos.ler(filtro, functools.partial(_ler_ids, request_fn, filtro, consulta, campo, nome))
-            da_lista[filtro] = opcoes.valores([str(pedido) for pedido in pedidos])
+    def _opcoes(filtro: str) -> Opcoes:
+        return ler_lista(catalogos, filtro, filtro, lambda: {filtro: _ler_opcoes(request_fn, filtro)})
+
+    da_lista = {
+        filtro: _opcoes(filtro).valores([str(pedido) for pedido in pedidos])
+        for filtro in LISTAS
+        if (pedidos := getattr(inp, filtro))
+    }
     return inp.model_copy(update=da_lista)
 
 

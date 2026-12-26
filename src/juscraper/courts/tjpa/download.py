@@ -1,16 +1,16 @@
 """Baixa as respostas da pesquisa de jurisprudência do TJPA."""
 import functools
 import json
-from collections.abc import Callable
 from datetime import date
 
 import requests
 
 from juscraper.common.datas import ler_data_iso
-from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
+from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
+from juscraper.utils.catalogo import ler_lista, opcoes_do_portal
 from juscraper.utils.divisao import (
     BuscaComTeto,
     JanelaDaColeta,
@@ -112,61 +112,41 @@ def post_cjsg(request_fn: RequestFn, payload: dict) -> requests.Response:
     return request_fn("POST", BASE_URL, data=body, headers=CJSG_HEADERS, perfil="cjsg")
 
 
-#: Os filtros que a busca compara pelo valor exato do catálogo: ``(filtro, lista do catálogo, nome da lista)``.
+#: Os filtros que a busca compara pelo valor exato do catálogo, com a lista do catálogo e o nome dela.
 #: Medido em 24/12/2026: o valor com outra caixa, sem acento, com espaço a mais ou cortado devolvia 0
 #: resultados, sem erro (a classe aceita outra caixa, mas não outro acento); e cada lista é completa, porque as
 #: contagens das classes e dos órgãos somam as 668.697 decisões do portal, e as dos relatores, 666.528. O
 #: ``assunto`` fica de fora: a lista traz só os 250 primeiros em ordem alfabética, e o portal filtra também
 #: pelos que ficam fora dela.
-_CATALOGOS = (
-    ("relator", "relatores", "relatores"),
-    ("orgao_julgador_colegiado", "orgaosJulgadoresColegiados", "órgãos julgadores colegiados"),
-    ("classe", "classes", "classes"),
-)
+_CATALOGOS = {
+    "relator": ("relatores", "relatores"),
+    "orgao_julgador_colegiado": ("orgaosJulgadoresColegiados", "órgãos julgadores colegiados"),
+    "classe": ("classes", "classes"),
+}
 
 
-def _ler_catalogo(request_fn: RequestFn) -> dict:
-    """O ``data`` do catálogo de filtros do portal (:data:`FILTROS_URL`).
-
-    Raises:
-        PaginaInesperadaError: Uma resposta sem o objeto ``data``.
-    """
-    resposta = exigir_json(request_fn("GET", FILTROS_URL, headers=CJSG_HEADERS, perfil="cjsg"), dict)
-    dados = resposta.get("data")
-    if not isinstance(dados, dict):
-        raise PaginaInesperadaError(
-            f"TJPA cjsg: o catálogo de filtros do portal ({FILTROS_URL}) veio sem ``data``: {str(resposta)[:300]}",
-            tribunal="TJPA",
-            etapa="catálogo de filtros",
-        )
-    return dados
-
-
-def _opcoes_do_catalogo(ler: Callable[[], dict], filtro: str, lista: str, nome: str) -> Opcoes[str]:
-    """As opções de ``filtro`` na ``lista`` do catálogo, com o valor como o catálogo o escreve.
+def _ler_catalogo(request_fn: RequestFn) -> dict[str, Opcoes[str]]:
+    """As opções de cada filtro no catálogo do portal (:data:`FILTROS_URL`), que vêm todas numa resposta.
 
     O catálogo escreve o mesmo nome de dois jeitos (``"EVA DO AMARAL COELHO"`` e
     ``"EVA DO AMARAL COELHO "``, ``"apelação cível"`` e ``"apelacao civel"``), e
     a busca dá decisões diferentes para cada um: as duas opções ficam.
-
-    Raises:
-        PaginaInesperadaError: Uma lista sem opção nenhuma.
     """
-    itens = ler().get(lista)
-    valores = [item["id"] for item in itens or [] if isinstance(item, dict) and isinstance(item.get("id"), str)]
-    if not valores:
-        raise PaginaInesperadaError(
-            f"TJPA cjsg: o catálogo de filtros do portal ({FILTROS_URL}) veio sem a lista de {nome}.",
-            tribunal="TJPA",
-            etapa="catálogo de filtros",
+    dados = exigir_json(request_fn("GET", FILTROS_URL, headers=CJSG_HEADERS, perfil="cjsg"), dict).get("data")
+    listas = dados if isinstance(dados, dict) else {}
+    return {
+        filtro: opcoes_do_portal(
+            [
+                item["id"]
+                for item in listas.get(lista) or []
+                if isinstance(item, dict) and isinstance(item.get("id"), str)
+            ],
+            rotulo="TJPA cjsg",
+            filtro=filtro,
+            onde=f"na lista de {nome} do catálogo de filtros do portal",
         )
-    return Opcoes(
-        [Opcao(valor, valor) for valor in dict.fromkeys(valores)],
-        rotulo="TJPA cjsg",
-        filtro=filtro,
-        onde=f"na lista de {nome} do catálogo de filtros do portal",
-        dica="O portal compara o valor exato e devolve 0 resultados, sem erro, para valor fora dela.",
-    )
+        for filtro, (lista, nome) in _CATALOGOS.items()
+    }
 
 
 def conferir_filtros_no_catalogo(
@@ -177,22 +157,19 @@ def conferir_filtros_no_catalogo(
     O valor casa com a opção pela regra de :class:`~juscraper.common.opcoes.Opcoes`
     e vai à busca como o catálogo o escreve; a busca aceita um valor só por
     filtro (a lista dá HTTP 400). O catálogo custa um ``GET``, só quando um
-    desses filtros vem, e só na primeira busca que usa cada lista: ela fica em
-    ``catalogos``, da instância do raspador.
+    desses filtros vem, e só na primeira busca que usa um deles: as listas ficam
+    em ``catalogos``, da instância do raspador.
 
     Raises:
         ValueError: Um valor fora da lista, com os mais parecidos, ou que casa
             com mais de uma opção dela.
-        PaginaInesperadaError: O catálogo sem ``data`` ou sem a lista.
+        PaginaInesperadaError: O catálogo sem a lista do filtro.
     """
-    ler = functools.cache(lambda: _ler_catalogo(request_fn))
-    do_catalogo: dict[str, str] = {}
-    for filtro, lista, nome in _CATALOGOS:
-        valor = getattr(inp, filtro)
-        if not valor:
-            continue
-        opcoes = catalogos.ler(filtro, functools.partial(_opcoes_do_catalogo, ler, filtro, lista, nome))
-        do_catalogo[filtro] = opcoes.valor(valor)
+    do_catalogo = {
+        filtro: ler_lista(catalogos, "filtros", filtro, lambda: _ler_catalogo(request_fn)).valor(valor)
+        for filtro in _CATALOGOS
+        if (valor := getattr(inp, filtro))
+    }
     return inp.model_copy(update=do_catalogo)
 
 

@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 import responses
 from pydantic import ValidationError
+from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
@@ -192,28 +193,21 @@ def test_cjsg_tipo_de_processo_fora_da_lista_avisa_e_a_busca_segue(mocker):
     assert len(responses.calls) == 2
 
 
+@pytest.mark.parametrize("vazia", ["0", "6"])
 @responses.activate
-def test_cjsg_lista_e_lida_uma_vez_por_instancia_e_nao_na_retomada_completa(mocker, tmp_path):
+def test_cjsg_lista_com_uma_parte_sem_opcoes_levanta(mocker, vazia):
+    """Os órgãos vêm em duas respostas: sem uma delas, a lista recusaria nomes que existem."""
     mocker.patch("time.sleep")
+    responses.add(
+        responses.POST, BASE, json={"error": "x", "url": "y"},
+        match=[urlencoded_params_matcher(
+            {"action": "consultas_solr_ajax", "metodo": "listarOrgaosJulgadores", "id_tribunal": vazia}
+        )],
+    )
     _add_listas()
-    _add_page("dano moral", 1, "cjsg/no_results.json", relator="510")
-    tjrs = jus.scraper("tjrs")
 
-    tjrs.cjsg("dano moral", paginas=1, relator="Eduardo Delgado", retomada=tmp_path)
-    assert len(responses.calls) == 2
-    tjrs.cjsg("dano moral", paginas=1, relator="Eduardo Delgado")
-    assert len(responses.calls) == 3
-    jus.scraper("tjrs").cjsg("dano moral", paginas=1, relator="Eduardo Delgado", retomada=tmp_path)
-    assert len(responses.calls) == 3
-
-
-@responses.activate
-def test_cjsg_lista_sem_opcoes_levanta(mocker):
-    mocker.patch("time.sleep")
-    responses.add(responses.POST, BASE, json={"error": "x", "url": "y"})
-
-    with pytest.raises(PaginaInesperadaError, match="lista de relator do formulário"):
-        jus.scraper("tjrs").cjsg("dano moral", paginas=1, relator="Eduardo Delgado")
+    with pytest.raises(PaginaInesperadaError, match=r"orgao_julgador \(na lista do formulário\) veio vazia"):
+        jus.scraper("tjrs").cjsg("dano moral", paginas=1, orgao_julgador="Primeira Turma Recursal Cível")
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])

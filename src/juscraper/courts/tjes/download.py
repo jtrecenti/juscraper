@@ -23,7 +23,6 @@ from typing import Any
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import (
     Contagem,
@@ -172,7 +171,6 @@ def cjsg_download(
     Returns:
         As respostas JSON, uma por página.
     """
-    request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
     url = f"{BASE_URL}/search"
     core = inp.core if isinstance(inp, InputCJSGTJES) else CJPG_CORE
 

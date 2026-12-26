@@ -10,6 +10,7 @@ from juscraper.common.opcoes import CatalogosLidos
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.http import HTTPScraper
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.schemas import SearchBase
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
@@ -142,23 +143,33 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
         self, baixar: Callable[..., list], *args: Any, **kwargs: Any
     ) -> Callable[[Retomada | None], list]:
         """``baixar`` com ``args``, ``kwargs``, o pedido HTTP e a pausa do raspador; falta só a ``retomada``."""
-        return lambda retomada: baixar(
-            *args, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada, **kwargs
-        )
+        pedidos: dict[str, Any] = {"request_fn": self._request_with_retry, "sleep_time": self.sleep_time, **kwargs}
+        return lambda retomada: baixar(*args, retomada=retomada, **pedidos)
 
     def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:
         return self._com_pedidos(self._cjsg_download, inp)(retomada)
 
 
 class CjsgComCatalogos(CjsgDownloadScraper[_Entrada]):
-    """Busca que confere filtros nas listas de opções do portal, guardadas nesta instância (``CatalogosLidos``)."""
+    """Busca que confere filtros nas listas de opções do portal, guardadas nesta instância (``CatalogosLidos``).
+
+    As listas só chegam ao download por :meth:`_com_catalogos`, junto com a função HTTP que já espera o ``sleep_time``
+    em cada pedido: o da lista sai de dentro do pedido da página, que o laço das páginas conta como um só.
+    """
 
     @functools.cached_property
     def _catalogos(self) -> CatalogosLidos:
         return CatalogosLidos()
 
+    def _com_catalogos(
+        self, baixar: Callable[..., list], *args: Any, **kwargs: Any
+    ) -> Callable[[Retomada | None], list]:
+        """Como :meth:`_com_pedidos`, com as listas já lidas e a pausa em cada pedido, também no da lista."""
+        com_pausa = IntervaloEntrePedidos().em_cada(self.sleep_time, self._request_with_retry)
+        return self._com_pedidos(baixar, *args, **{"request_fn": com_pausa, "catalogos": self._catalogos, **kwargs})
+
     def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:
-        return self._com_pedidos(self._cjsg_download, inp, catalogos=self._catalogos)(retomada)
+        return self._com_catalogos(self._cjsg_download, inp)(retomada)
 
 
 class CjsgScraper(CjsgDownloadScraper[_Entrada]):

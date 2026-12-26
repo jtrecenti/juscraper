@@ -293,7 +293,7 @@ def test_nome_fora_do_catalogo_levanta_antes_da_busca_com_os_parecidos(mocker, c
         jus.scraper("tjpa").cjsg("dano moral", paginas=1, **{campo: digitado})
 
     assert parecido in str(erro.value)
-    assert "sem erro, para valor fora dela. A lista é a lida na primeira busca" in str(erro.value)
+    assert "sem erro, para valor que não está nela. A lista é a lida na primeira busca" in str(erro.value)
     assert len(responses.calls) == 1  # só o catálogo: a busca não sai
 
 
@@ -330,54 +330,21 @@ def test_assunto_vai_como_foi_escrito_sem_ler_o_catalogo(mocker):
     assert corpo_json_enviado(responses.calls[0].request)["assunto"] == "Indenização por Dano Moral"
 
 
-@responses.activate
-def test_catalogo_e_lido_uma_vez_por_instancia(mocker):
-    """Duas buscas na mesma instância, com filtros diferentes, pedem o catálogo uma vez; outra instância, de novo."""
-    mocker.patch("time.sleep")
-    _add_catalogo()
-    _responder_vazio()
-    tjpa = jus.scraper("tjpa")
-
-    tjpa.cjsg("dano moral", paginas=1, relator="ezilda pastana mutran", classe="ação rescisória")
-    assert _pedidos_do_catalogo() == 1
-    tjpa.cjsg("dano material", paginas=1, relator="EZILDA PASTANA MUTRAN")
-    assert _pedidos_do_catalogo() == 1
-
-    jus.scraper("tjpa").cjsg("dano moral", paginas=1, relator="ezilda pastana mutran")
-    assert _pedidos_do_catalogo() == 2
-
-
-@responses.activate
-def test_retomada_completa_nao_pede_o_catalogo(mocker, tmp_path):
-    """A pasta completa volta sem pedido nenhum, também numa instância que ainda não leu o catálogo."""
-    mocker.patch("time.sleep")
-    _add_catalogo()
-    _responder_vazio()
-    filtros = {"paginas": 1, "relator": "ezilda pastana mutran", "retomada": tmp_path / "coleta"}
-    primeira = jus.scraper("tjpa").cjsg("dano moral", **filtros)
-    feitas = len(responses.calls)
-
-    segunda = jus.scraper("tjpa").cjsg("dano moral", **filtros)
-
-    assert len(responses.calls) == feitas
-    pd.testing.assert_frame_equal(primeira, segunda)
-
-
 @pytest.mark.parametrize(
-    ("corpo", "trecho"),
+    "corpo",
     [
-        ({"message": "Sucesso", "data": None}, "veio sem ``data``"),
-        ({"message": "Sucesso", "data": {"relatores": []}}, "sem a lista de relatores"),
-        ({"message": "Sucesso", "data": {"relatores": [{"descricao": "X"}]}}, "sem a lista de relatores"),
+        {"message": "Sucesso", "data": None},
+        {"message": "Sucesso", "data": {"relatores": []}},
+        {"message": "Sucesso", "data": {"relatores": [{"descricao": "X"}]}},
     ],
 )
 @responses.activate
-def test_catalogo_sem_a_lista_levanta(mocker, corpo, trecho):
+def test_catalogo_sem_a_lista_levanta(mocker, corpo):
     mocker.patch("time.sleep")
     _add_catalogo(json.dumps(corpo))
 
-    with pytest.raises(PaginaInesperadaError, match=trecho) as erro:
+    with pytest.raises(PaginaInesperadaError, match=r"na lista de relatores do catálogo .* veio vazia") as erro:
         jus.scraper("tjpa").cjsg("dano moral", paginas=1, relator="EZILDA PASTANA MUTRAN")
 
     assert len(responses.calls) == 1
-    assert (erro.value.tribunal, erro.value.etapa) == ("TJPA", "catálogo de filtros")
+    assert (erro.value.tribunal, erro.value.etapa) == ("TJPA", "lista de relator")

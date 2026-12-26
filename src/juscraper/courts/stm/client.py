@@ -181,9 +181,8 @@ class STMScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGSTM]):
         if any(datas.values()):
             avisar_expressao_exata(inp.pesquisa, inp.buscar_em)
         filtros = inp.model_dump(include={"buscar_em", *FILTROS_DO_CJSG})
-        baixar = self._com_pedidos(
-            cjsg_download_manager, inp.pesquisa, inp.paginas_normalizadas, datas=datas, catalogos=self._catalogos,
-            **filtros,
+        baixar = self._com_catalogos(
+            cjsg_download_manager, inp.pesquisa, inp.paginas_normalizadas, datas=datas, **filtros
         )
         return baixar(retomada)
 
@@ -428,9 +427,8 @@ class STMScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGSTM]):
             kwargs=kwargs,
         )
         filtros = inp.model_dump(exclude={"pesquisa", "paginas", "retomada"})
-        baixar = self._com_pedidos(
-            processos_download_manager, inp.pesquisa.strip(), inp.paginas_normalizadas,
-            catalogos=self._catalogos, **filtros,
+        baixar = self._com_catalogos(
+            processos_download_manager, inp.pesquisa.strip(), inp.paginas_normalizadas, **filtros
         )
         return baixar_com_retomada(inp, tribunal="STM", metodo="listar_processos", baixar=baixar)
 

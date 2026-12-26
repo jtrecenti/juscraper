@@ -87,10 +87,10 @@ def test_cjsg_com_sleep_time_zero_nao_pausa(sigla, pausas):
     assert pausas == []
 
 
-@pytest.mark.parametrize("sigla", ["tjba", "tjes", "tjpa", "tjpb", "tjrs"])
+@pytest.mark.parametrize(("sigla", "n_pausas"), [("tjba", 1), ("tjes", 1), ("tjpa", 1), ("tjpb", 2), ("tjrs", 1)])
 @responses.activate
-def test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos(sigla, pausas):
-    """``paginas=[2, 3]``: uma pausa, entre os dois pedidos, e nenhuma antes do primeiro.
+def test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos(sigla, n_pausas, pausas):
+    """``paginas=[2, 3]``: uma pausa entre os dois pedidos (no TJPB, também depois do token), e nenhuma antes.
 
     Antes, 1 s fixo no download (TJRS: nenhuma pausa) (refs #801).
     """
@@ -98,7 +98,7 @@ def test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos(sigla, pausas):
 
     jus.scraper(sigla, sleep_time=SLEEP_TIME).cjsg_download("dano moral", paginas=[2, 3], **ARGUMENTOS[sigla])
 
-    assert pausas == [SLEEP_TIME]
+    assert pausas == [SLEEP_TIME] * n_pausas
 
 
 # O ``sleep_time`` padrão dos raspadores que não usam 1 s.

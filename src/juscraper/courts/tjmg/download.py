@@ -15,6 +15,7 @@ from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.divisao import (
     BuscaComTeto,
     JanelaDaColeta,
@@ -351,8 +352,11 @@ def cjsg_download(
     # Os nomes são resolvidos antes do captcha: o nome que não está no formulário não gasta a validação.
     @functools.cache
     def abrir_a_sessao() -> dict[str, list[str]]:
-        selecoes = _selecoes_dos_filtros(inp, request_fn)
-        validar_captcha(request_fn, session)
+        # O formulário só é pedido para ler as listas, e espera o ``sleep_time`` como a de qualquer portal.
+        intervalo = IntervaloEntrePedidos()
+        selecoes = _selecoes_dos_filtros(inp, intervalo.em_cada(sleep_time, request_fn))
+        with intervalo.pedido(sleep_time):
+            validar_captcha(request_fn, session)
         return selecoes
 
     def pedir(pagina: int, total: int, extra: Mapping[str, Parametro]) -> str:

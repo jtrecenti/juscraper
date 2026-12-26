@@ -81,21 +81,21 @@ def _busca_enviada() -> dict[str, list[str]]:
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
-def test_filtros_de_selecao_vao_nas_listas_do_formulario(mocker):
+def test_filtros_de_selecao_vao_nas_listas_do_formulario(pausas):
     """Os nomes viram os códigos das opções do formulário, nas listas que ele envia.
 
     As caixas soltas (``codigoOrgaoJulgador``, ``codigoCompostoRelator``,
     ``classe`` e ``codigoAssunto``) vão vazias, como no navegador: com o
     código nelas, "dano moral" de 01 a 15/03/2024 trazia os mesmos 2.226
-    acórdãos; na lista do relator, 33, todos dele (18/12/2026).
+    acórdãos; na lista do relator, 33, todos dele (18/12/2026). Entre o formulário
+    e o captcha passa o ``sleep_time``.
     """
-    mocker.patch("time.sleep")
     add_form()
     add_captcha()
     add_dwr()
     _add_search({"palavras": "dano moral"})
 
-    jus.scraper("tjmg").cjsg(
+    jus.scraper("tjmg", sleep_time=7).cjsg(
         "dano moral",
         paginas=1,
         orgao_julgador=["1ª câmara cível", "2ª CÂMARA CÍVEL"],
@@ -113,6 +113,7 @@ def test_filtros_de_selecao_vao_nas_listas_do_formulario(mocker):
         "listaClasse": ["8"],
         "listaAssunto": ["9992"],
     }
+    assert pausas == [7]
     caixas = ("codigoOrgaoJulgador", "codigoCompostoRelator", "classe", "codigoAssunto")
     assert [enviados[caixa] for caixa in caixas] == [[""], [""], [""], [""]]
 

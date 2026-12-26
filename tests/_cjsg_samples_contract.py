@@ -171,6 +171,7 @@ PORTAIS: dict[str, Portal] = {
         (20, 5),
         unica="usucapiao extraordinario imovel rural",
         inicio=lambda _pesquisa: add_get_classes(),
+        pausas=2,  # a primeira, depois do GET da lista de classes, que dá o token
     ),
     "tjpi": Portal(
         pagina_tjpi,

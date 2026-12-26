@@ -6,7 +6,6 @@ from urllib.parse import parse_qs, urlparse
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.catalogo import conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import (
     AvisoVazio,
@@ -213,9 +212,6 @@ def cjsg_download_manager(
         PaginaInesperadaError: Página dentro do total sem a contagem, sem
             jurisprudência ou repetindo as de outra.
     """
-    intervalo = IntervaloEntrePedidos()  # o do laço, que separa também a lista e a página 1 pedida só para o total
-    request_fn = intervalo.em_cada(sleep_time, request_fn)
-
     @functools.cache
     def _conferido() -> InputCJSGTJPI:
         # A lista é lida no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
@@ -255,6 +251,5 @@ def cjsg_download_manager(
             itens_da_pagina=_jurisprudencias,
             itens="jurisprudências",
             retomada=retomada,
-            intervalo=intervalo,
         ),
     )

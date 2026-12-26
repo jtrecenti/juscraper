@@ -14,7 +14,6 @@ from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import css_first, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER, RequestFn
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.catalogo import NomesConferidos, conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada
@@ -286,8 +285,6 @@ def cjsg_download_manager(
             ``hits.total``, ou página dentro do total sem ``hits.hits``, vazia
             ou repetida.
     """
-    request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
-
     @functools.cache
     def _conferido() -> NomesConferidos:
         # A lista é lida no primeiro pedido da busca, e não antes: a retomada completa não pede nada.

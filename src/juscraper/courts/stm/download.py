@@ -13,7 +13,6 @@ from juscraper.common.avisos import avisar
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.html import css_select, parse_html
 from juscraper.core.http import RequestFn
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.catalogo import conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import (
     AvisoVazio,
@@ -382,7 +381,6 @@ def cjsg_download_manager(
             tabelas ficam na pasta.
     """
     # O menu é lido no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
-    request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
     catalogos: CatalogosLidos | None = busca.pop("catalogos", None)
     aba = Aba("cjsg", build_cjsg_params("*"), FILTROS_DO_CJSG)
     conferido = functools.cache(lambda: busca | conferir_filtros(busca, aba, request_fn, catalogos))

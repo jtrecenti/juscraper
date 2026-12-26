@@ -109,6 +109,7 @@ O portal que compara o nome exato responde zero, sem erro, ao nome em outra caix
 - [ ] o nome que não existe levanta erro antes da busca, com os mais parecidos (`tests/test_filtros_conferidos_contract.py`, para os que usam `juscraper.utils.catalogo`);
 - [ ] a lista foi medida antes de recusar nome: ela é completa se as contagens somam a base ou se os nomes dos samples estão todos nela. A que não é vai com `completa=False`: o nome fora dela segue como veio, e a busca vazia avisa;
 - [ ] a lista custa no máximo um pedido por raspador, feito na primeira busca que usa o filtro (`CatalogosLidos`), e nenhum na busca sem ele nem na `retomada` completa;
+- [ ] o pedido da lista também espera o `sleep_time`: o raspador herda `CjsgComCatalogos` e passa as listas ao download por `_com_catalogos`, que põe a pausa em cada pedido, e entra em `_COM_PAUSA` no contrato (`tests/test_filtros_conferidos_contract.py`);
 - [ ] a lista que vem vazia levanta `PaginaInesperadaError`, e não "nome que não existe";
 - [ ] a descrição do campo no schema traz `PELO_NOME_DA_OPCAO`. Sem lista a consultar, traz `SEM_CONFERENCIA`, e a fonte entra na tabela "Filtros sem conferência do nome" de `docs/api-conventions.md`, com o motivo. O campo de texto que não recebe nome de opção vai em `NAO_E_NOME`. O gate reprova o que não tem uma das três (`tests/test_filtros_pelo_nome_gates.py`), mas não confere se a marca é verdadeira: isso é da revisão e do contrato.
 
