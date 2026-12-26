@@ -54,9 +54,6 @@ que tem gate próprio (``tests/test_falhas_fonte_unica.py``).
 """
 
 EXCECOES_JUSTIFICADAS: dict[str, str] = {
-    "aggregators/_pdpj_sso/login.py:_navegar": (
-        "o erro do Playwright na abertura da consulta: sobe, salvo a classe tolerada passada por quem chama"
-    ),
     "aggregators/_pdpj_sso/renovacao.py:renovar": (
         "a falha de rede do SSO vira SsoPdpjIndisponivelError, que propaga como falha de autenticação"
     ),

@@ -41,6 +41,7 @@ DEPENDENCIAS_PESADAS: frozenset[str] = frozenset(
         "jwt",
         "playwright",
         "curl_cffi",
+        "websockets",
     }
 )
 

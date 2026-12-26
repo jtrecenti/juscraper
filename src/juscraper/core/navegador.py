@@ -1,11 +1,11 @@
-"""O Chrome da máquina aberto como processo comum, para o Playwright se ligar a ele por CDP.
+"""O Chrome da máquina aberto como processo comum, ligado pela porta de depuração (CDP).
 
 Os portais que recusam o navegador lançado pelo ``launch()`` do Playwright,
 marcado como automatizado, aceitam o Chrome instalado aberto como processo
-comum, com perfil temporário: o captcha do gov.br (``auth_govbr()``) e o
-hCaptcha da busca do TSE. O Playwright só se liga a ele pela porta de
-depuração (CDP). Aqui ficam a procura do executável, a abertura, a ligação do
-Playwright e o encerramento; o que cada fonte faz na página fica com ela.
+comum, com perfil temporário: o captcha do gov.br (``auth_govbr()``, via
+:mod:`juscraper.core.cdp`) e os CAPTCHAs de TSE, TJGO e TJMS (via Playwright
+ligado por CDP). Aqui ficam a procura do executável, a abertura, o encerramento
+e o atalho do Playwright sobre CDP; o que cada fonte faz na página fica com ela.
 """
 from __future__ import annotations
 
