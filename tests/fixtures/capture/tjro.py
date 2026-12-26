@@ -21,6 +21,9 @@ os do PJe vêm sem ela.
 ``inteiro_teor_completo.json``: a ementa, o acórdão e o voto de um processo,
 sem cortar ``ds_modelo_documento``.
 
+``python -m tests.fixtures.capture.tjro sentencas`` grava só ``sentencas.json``:
+a página 1 de "dano" com ``tipo=["SENTENÇA"]``, de 1º grau.
+
 ``python -m tests.fixtures.capture.tjro desafio`` grava só ``desafio_f5.html``,
 o desafio em JavaScript do F5 (TSPD). O sample atual são os 3.000 primeiros
 caracteres do desafio de 16/12/2026, como a sessão do #1125 os registrou: em
@@ -108,6 +111,15 @@ def capture_publicacao() -> None:
         raise RuntimeError("[tjro] a página não traz acórdãos com e sem dtpublicacao; nada foi gravado")
     dump(samples_dir_for("tjro", "cjsg") / "acordaos_sistema_antigo.json", _minify(resposta.content))
     logger.info("[tjro] wrote acordaos_sistema_antigo.json")
+
+
+def capture_sentencas() -> None:
+    """Grava ``sentencas.json``: sentenças de varas e juizados, com ``grau_jurisdicao`` 1."""
+    filtros = InputCJSGTJRO(pesquisa="dano", tipo=["SENTENÇA"])
+    resposta = jus.scraper("tjro").session.post(BASE_URL, json=_payload(filtros), timeout=30)
+    resposta.raise_for_status()
+    dump(samples_dir_for("tjro", "cjsg") / "sentencas.json", _minify(resposta.content))
+    logger.info("[tjro] wrote sentencas.json")
 
 
 # Apelação cível julgada em 12/11/2026, escolhida em 24/12/2026 entre as de "dano moral": o processo tem a ementa,
@@ -204,6 +216,8 @@ if __name__ == "__main__":
         capture_publicacao()
     elif sys.argv[1:] == ["inteiro_teor"]:
         capture_inteiro_teor()
+    elif sys.argv[1:] == ["sentencas"]:
+        capture_sentencas()
     elif sys.argv[1:] == ["desafio"]:
         capture_desafio()
     else:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, texto_em_linhas
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, coerce_iso_date_columns, tabela
+from juscraper.schemas.cjsg import instancia_do_orgao
 
 # Chaves da API com nome canonico no projeto (refs #12). As demais passam como
 # vem: ``codigoClasseCnj``, por exemplo, e o codigo da classe, nao o nome que
@@ -22,7 +23,7 @@ _RENOMEAR = {
 # ``inteiro_teor``, que toda linha tem, vazio quando a API não traz o ``inteiroTeor``.
 _COLUNAS_CANONICAS = [
     "processo", "relator", "orgao_julgador", "data_julgamento", "data_publicacao", "data_hora_publicacao", "ementa",
-    "inteiro_teor",
+    "instancia", "inteiro_teor",
 ]
 
 
@@ -42,6 +43,9 @@ def _linha(item: dict) -> dict:
     linha = {
         _RENOMEAR.get(chave, chave): valor for chave, valor in item.items() if chave != "inteiroTeor"
     }
+    # Pelo órgão, e não pelo ``turmaRecursal`` da API: em 26/12/2026, ele faltava em todas as monocráticas e vinha
+    # ``False`` nos acórdãos das "TURMAS RECURSAIS REUNIDAS".
+    linha["instancia"] = instancia_do_orgao(item.get("descricaoOrgaoJulgador"))
     inteiro_teor = campo_de_texto(item, "inteiroTeor", item.get("processo"))
     linha["inteiro_teor"] = texto_em_linhas(inteiro_teor) or None
     return linha
