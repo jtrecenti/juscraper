@@ -1181,10 +1181,9 @@ a instalar (`pip install 'juscraper[navegador]'`).
 O `JusbrScraper.auth_firefox()` e o extra `firefox` saíram na 0.7.0; chamar
 o método levanta `AttributeError`. Ele lia a sessão do SSO (o login único)
 da PDPJ no perfil do Firefox e não aproveitava o refresh token (o código que
-renova o acesso), então a coleta parava quando o token vencia. Use
-`auth_govbr()`, com o extra `navegador`
-(`pip install 'juscraper[navegador]'`): ele faz o login no gov.br no Chrome,
-no Chromium ou no Edge, guarda o token em cache e o renova sozinho (ver
+renova o acesso), então a coleta parava quando o token vencia. Use `auth_govbr()`: ele faz o login no gov.br no Chrome,
+no Chromium ou no Edge já instalado no computador (sem precisar de extra
+opcional), guarda o token em cache e o renova sozinho (ver
 [Instalação e acesso](setup.md#login-no-jusbr-e-no-pdpj)). Sem
 navegador com janela, passe a `auth(token)` um token já obtido.
 

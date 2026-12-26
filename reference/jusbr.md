@@ -252,7 +252,6 @@ nem em CI; nesses ambientes, use `auth(token)` ou a variável
   `True` quando o token foi aceito.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
-  * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – Quando falta o extra `juscraper[navegador]`.
   * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Quando não há navegador, a janela é fechada ou o
         prazo acaba sem token.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando o token capturado é inválido ou já expirou.

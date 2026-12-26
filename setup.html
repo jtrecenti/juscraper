@@ -534,7 +534,7 @@ uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'juscraper
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">navegador</span></code></p></td>
 <td><p>Playwright</p></td>
-<td><p>STF (<code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_peca</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code>, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um <code class="docutils literal notranslate"><span class="pre">waf_token</span></code>) e <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> (ou <code class="docutils literal notranslate"><span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> no ambiente virtual ativo). Também o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code> do JusBR e do PDPJ (ver abaixo), o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TSE e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS, que usam o navegador já instalado no computador (ver <a class="reference internal" href="#tse">TSE</a> e <a class="reference internal" href="#tjms">TJMS</a>).</p></td>
+<td><p>STF (<code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_peca</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code>, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um <code class="docutils literal notranslate"><span class="pre">waf_token</span></code>) e <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> (ou <code class="docutils literal notranslate"><span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> no ambiente virtual ativo). Também o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TSE e do TJGO e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS, que usam o navegador já instalado no computador (ver <a class="reference internal" href="#tse">TSE</a>, <a class="reference internal" href="#tjgo">TJGO</a> e <a class="reference internal" href="#tjms">TJMS</a>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tls</span></code></p></td>
 <td><p>curl_cffi</p></td>
@@ -579,14 +579,11 @@ projeto:</p>
 <section id="login-no-jusbr-e-no-pdpj">
 <h2>Login no JusBR e no PDPJ<a class="headerlink" href="#login-no-jusbr-e-no-pdpj" title="Link para este cabeçalho">¶</a></h2>
 <p>O JusBR e o PDPJ usam a mesma chave de acesso: um <em>token</em> JWT (uma credencial
-temporária, em forma de texto longo) emitido pelo login único do PJe. Com o
-extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code>, <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code> abre o Google Chrome, o Chromium ou o
-Microsoft Edge instalado no computador, com um perfil temporário, no portal de
-serviços do PDPJ. Você entra com a sua conta gov.br, o token é capturado e a
-janela fecha sozinha:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'juscraper[navegador]'</span>
-</pre></div>
-</div>
+temporária, em forma de texto longo) emitido pelo login único do PJe. Sem
+precisar de nenhum extra opcional, <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code> abre o Google Chrome, o
+Chromium ou o Microsoft Edge instalado no computador, com um perfil temporário,
+no portal de serviços do PDPJ. Você entra com a sua conta gov.br, o token é
+capturado e a janela fecha sozinha:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">jusbr</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"jusbr"</span><span class="p">)</span>
@@ -808,7 +805,7 @@ numa conexão residencial no Brasil.</p></li>
 caixa de clique, o quebra-cabeça ou o desafio de imagens, a coleta para.
 Nenhum serviço pago de resolução de CAPTCHA entra no pacote.</p></li>
 <li><p><strong>Não traz dependência nova.</strong> O navegador é o Chrome da máquina, ligado
-pelo Playwright do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code>, o mesmo do <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code>.</p></li>
+pelo Playwright do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code>.</p></li>
 <li><p><strong>A janela fica aberta entre as chamadas.</strong> O raspador abre o Chrome no
 primeiro token e o usa nas chamadas seguintes, porque abri-lo muitas vezes
 seguidas bloqueia o endereço IP (ver <a class="reference internal" href="#tjgo">TJGO</a>). A janela fecha com

@@ -537,7 +537,6 @@ nem em CI; nesses ambientes, use `auth(token)` ou a variável
   `True` quando o token foi aceito.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
-  * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – Quando falta o extra `juscraper[navegador]`.
   * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Quando não há navegador, a janela é fechada ou o
         prazo acaba sem token.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando o token capturado é inválido ou já expirou.
@@ -593,7 +592,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f29fa53c7c0>
+  - **item** = <function \_sem_celula_vazia at 0x7f12dd81c7c0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -637,7 +636,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f29fa8b4b80>
+  - **func** = <function \_reject_bool at 0x7f12ddb90b80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
