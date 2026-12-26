@@ -130,13 +130,14 @@ def _extract_ementa(
 
     A decisão sem ementa (monocrática, em geral) vem com o ``div`` vazio e sai
     ``None``, como a decisão cuja ementa o portal ainda não liberou, que vem
-    com o aviso :data:`EMENTA_PENDENTE` no lugar do texto.
+    com o aviso :data:`EMENTA_PENDENTE` no lugar do texto, e como a que o
+    download anotou com ``""``: a lista mostra o texto dela no lugar da ementa.
     """
     ementa, cortada = _ementa_da_lista(ementa_td, id_registro)
     if _ementa_pendente(ementa):
         return None
     completa = completas.get(_chave_da_ementa(id_registro, corte_idh=corte_idh)) if cortada else None
-    return completa or ementa or None
+    return None if completa == "" else completa or ementa or None
 
 
 def _input_value(td: HtmlElement, name: str) -> str:

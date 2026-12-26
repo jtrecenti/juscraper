@@ -80,3 +80,22 @@ def test_inteiro_teor_e_arquivo(tmp_path):
     assert baixados["motivo_falha"].isna().all(), baixados["motivo_falha"].tolist()
     # O arquivo que já está na pasta volta sem pedido.
     assert scraper.baixar_acordao(com_texto["id_documento"].iloc[0], tmp_path) == baixados["caminho_acordao"].iloc[0]
+
+
+@pytest.mark.integration
+def test_buscar_em_inteiro_teor_inclui_a_busca_na_ementa():
+    """No inteiro teor vêm todas as da ementa e as monocráticas sem ementa, num pedido só de completar.
+
+    "Quilombola" julgada no 1º semestre de 2025, em 26/12/2026: nenhuma decisão na ementa e 5 no inteiro teor.
+    """
+    scraper = TJPRScraper()
+    pedidos = []
+    scraper.session.hooks["response"].append(lambda resp, *_a, **_k: pedidos.append(resp.url))
+    datas = {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "30/06/2025"}
+    na_ementa = scraper.cjsg("quilombola", paginas=1, **datas)
+    pedidos.clear()
+    no_teor = scraper.cjsg("quilombola", paginas=1, buscar_em="inteiro_teor", **datas)
+
+    assert set(na_ementa["id_documento"]) < set(no_teor["id_documento"])
+    assert "Decisão monocrática" in set(no_teor["tipo_decisao"])
+    assert len(pedidos) == 3  # a home, a busca e as ementas

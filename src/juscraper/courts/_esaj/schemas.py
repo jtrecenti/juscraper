@@ -153,7 +153,7 @@ class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublica
     instancia: Instancia | None = None
     # Rótulos do HTML de resultado: "Classe/Assunto:" e "Comarca:"; "Relator(a):" sai em ``relator``.
     classe_assunto: str | None = None
-    # O ``classe_assunto`` separado, quando ele tem uma barra só (#12); algumas páginas do TJSP e do
+    # O ``classe_assunto`` separado, pela lista de classes do portal (#12, #1466); algumas páginas do TJSP e do
     # TJMS trazem o rótulo "Classe:" sozinho, em vez de "Classe/Assunto:", e só ``classe``.
     classe: str | None = None
     assunto: str | None = None
@@ -350,6 +350,8 @@ class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
 
 
 class OutputCPOPGEsaj(SaidaAberta):
-    """Colunas de :meth:`EsajCpopgScraper.cpopg`: o número, em ``basicos``; as demais estão no ``Returns`` dele."""
+    """Colunas de :meth:`EsajCpopgScraper.cpopg`: as que identificam o processo; as demais estão no ``Returns`` dele."""
 
+    id_cnj: str | None = None
+    cd_processo: str | None = None
     processo: str | None  # None na linha entrada_invalida da célula vazia

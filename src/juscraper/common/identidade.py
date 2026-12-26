@@ -106,8 +106,8 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJSP", "cjsg_eproc"): _FILTROS_DO_EPROC_2G,
     # O ``diretorio`` dos PDFs das monocráticas do TJRR, que entrou depois da 0.7.0.
     ("TJRR", "cjsg"): {"diretorio": None},
-    # O texto das decisões do TJPR, que entrou depois da 0.7.0.
-    ("TJPR", "cjsg"): {"incluir_inteiro_teor": False},
+    # O texto das decisões do TJPR e a busca nele, que entraram depois da 0.7.0: só se procurava na ementa.
+    ("TJPR", "cjsg"): {"incluir_inteiro_teor": False, "buscar_em": "ementa"},
     # As outras buscas do TJMG, que só tinha a de acórdãos na 0.7.0.
     ("TJMG", "cjsg"): {"base": "acordaos", "modo_busca": "todas", "comarca": None},
     # O JusBR baixava sempre o arquivo original de cada peça até a 0.7.0.

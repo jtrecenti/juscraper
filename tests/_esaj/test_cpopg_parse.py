@@ -18,8 +18,11 @@ from tests._helpers import com_nota, falhar_leitura_em, load_sample, trocar
 
 _METODO = "TJSPScraper.cpopg_parse"
 _COLUNAS_MOVIMENTACOES = [
-    "file_path", "data", "movimento", "observacao", "cd_documento", "documento_publico", "caminho_documento",
+    "file_path", "id_cnj", "cd_processo", "data", "movimento", "observacao", "cd_documento", "documento_publico",
+    "caminho_documento",
 ]
+# O sample não está na pasta de um número nem tem o nome que o download dá: os dois saem vazios.
+SEM_NUMERO_NO_CAMINHO = {"id_cnj": None, "cd_processo": None}
 
 
 def _ler_com_troca(tmp_path, nome: str, antes: str, depois: str) -> dict[str, pd.DataFrame]:
@@ -114,7 +117,7 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
         {"file_path": str(quebrado), "processo": "1009367-76.2017.8.26.0344", "motivo_falha": "resposta_inesperada"},
     ]
     assert basicos.index.tolist() == [0, 1]  # a linha de falha continua a numeração, sem índice repetido
-    assert basicos.iloc[1].drop(["file_path", "processo", "motivo_falha"]).isna().all()
+    assert basicos.iloc[1].drop(["file_path", "id_cnj", "processo", "motivo_falha"]).isna().all()
 
 
 @pytest.mark.parametrize(
@@ -191,14 +194,15 @@ def test_cpopg_parse_sample_contract(sample_name, basic_values, party_values, n_
     result = cpopg_parse_single_html(str(sample_path))
 
     assert list(result) == TABELAS
-    assert list(result["basicos"].columns) == ["file_path", *basic_values]
-    assert result["basicos"].iloc[0].to_dict() == {"file_path": str(sample_path), **basic_values}
-    assert list(result["partes"].columns) == ["file_path", "tipo", "nome", "advogados", "reu_preso"]
-    assert result["partes"].iloc[0].to_dict() == {"file_path": str(sample_path), **party_values}
+    assert list(result["basicos"].columns) == ["file_path", "id_cnj", "cd_processo", *basic_values]
+    identidade = {"file_path": str(sample_path), **SEM_NUMERO_NO_CAMINHO}
+    assert result["basicos"].iloc[0].to_dict() == {**identidade, **basic_values}
+    assert list(result["partes"].columns) == [*identidade, "tipo", "nome", "advogados", "reu_preso"]
+    assert result["partes"].iloc[0].to_dict() == {**identidade, **party_values}
     assert list(result["movimentacoes"].columns) == _COLUNAS_MOVIMENTACOES
     assert len(result["movimentacoes"]) == n_movimentacoes
     peticoes = result["peticoes_diversas"]
-    assert list(peticoes.columns) == ["file_path", "data", "tipo"]
+    assert list(peticoes.columns) == ["file_path", "id_cnj", "cd_processo", "data", "tipo"]
     assert petition in peticoes[["data", "tipo"]].to_dict("records")
 
 
@@ -217,6 +221,7 @@ def test_cpopg_parse_movimentacoes_gravadas_pelo_download():
     com_documento = movimentacoes[movimentacoes["cd_documento"].notna()]
     assert com_documento.iloc[0].to_dict() == {
         "file_path": str(sample_path),
+        **SEM_NUMERO_NO_CAMINHO,
         "data": date(2025, 4, 8),
         "movimento": "Trânsito em Julgado às partes",
         "observacao": (

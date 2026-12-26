@@ -107,7 +107,7 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 ```
 
 Todo raspador que deixa escolher o campo usa `buscar_em`: o `cjsg` do STM,
-do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
+do TJSC, do TJPR, do TJRN, do TJRS, do TJDFT e do TSE, e o
 `listar_decisoes`/`contar_decisoes`/`listar_facetas` do STF.
 
 - O STM aceita também `"numero"` (o número do processo), que só o portal
@@ -768,7 +768,7 @@ mudam: o valor sai como a fonte o escreve ("Apelação Cível" num tribunal,
 
 | Onde | Antes | Depois |
 | --- | --- | --- |
-| `cjsg`, `cjsg_parse`, `baixar_acordaos` e `baixar_acordaos_por_processo` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | só `classe_assunto` | `classe_assunto`, e também `classe` e `assunto` quando o texto tem uma barra só |
+| `cjsg`, `cjsg_parse`, `baixar_acordaos` e `baixar_acordaos_por_processo` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | só `classe_assunto` | `classe_assunto`, e também `classe` e `assunto`, separados pela lista de classes do portal |
 | `cjpg`, `cjpg_parse` e `baixar_sentencas` do TJSP e do TJMS | `vara` | `orgao_julgador` |
 | `cpopg` e `cpopg_parse` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS (tabela `basicos`) | `vara` | `orgao_julgador` |
 | TJGO `cjsg` | `serventia` | `orgao_julgador` |
@@ -778,9 +778,12 @@ mudam: o valor sai como a fonte o escreve ("Apelação Cível" num tribunal,
 
 O eSAJ escreve a classe e o assunto num texto só, `Apelação Cível / Condomínio`.
 Separar na primeira barra erraria: a classe pode ter barra ("Apelação / Remessa
-Necessária"), e o assunto também ("Esbulho / Turbação / Ameaça"). Com duas
-barras ou mais, `classe` e `assunto` ficam vazios, e o texto segue em
-`classe_assunto`. O `assuntos` do DataJud continua a lista da API, que não diz
+Necessária"), e o assunto também ("Esbulho / Turbação / Ameaça"). Por isso a
+classe termina onde termina um nome da lista de classes do formulário de busca,
+que vem com o juscraper e não custa pedido (#1466). Se a lista não resolve (a
+classe não está nela e há duas barras ou mais, ou há duas leituras possíveis),
+`classe` e `assunto` ficam vazios, um `UserWarning` diz em quantas linhas, e o
+texto segue em `classe_assunto`. O `assuntos` do DataJud continua a lista da API, que não diz
 qual é o principal. Os filtros não mudam (`vara` no `cjpg`, `orgao_julgador` no
 DataJud).
 
@@ -2188,6 +2191,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `delegacia`) são gravadas à parte para cada processo, e `cpopg_parse` na
     pasta devolve todas elas. `ColetaParcialError.resultado` guarda só
     `basicos`, porque ele é sempre um DataFrame.
+  - A pasta gravada antes das colunas `id_cnj` e `cd_processo` do `cpopg` as
+    ganha na leitura. A do `cposg` não guarda de onde tirar o código, e
+    `cd_processo` sai vazio nos processos já gravados: para tê-lo, colete
+    numa pasta nova. O `.resultado` da `ColetaParcialError` traz as linhas
+    como foram gravadas, sem completar as colunas.
   - O `diretorio` do `cpopg_download` e do `cposg_download` é a pasta dos
     HTMLs, que a `retomada` substitui: com ela, ele levanta `ValueError`
     antes de qualquer pedido, salvo no `cpopg_download` com
@@ -2936,8 +2944,13 @@ aviso.
 
 ### TJPR `cjsg`
 
-- **`ementa` é `None` em dois casos.** As decisões monocráticas não têm
-  ementa no portal. As decisões cuja ementa o portal ainda não liberou
+- **O termo é procurado na ementa.** Ficam de fora as monocráticas sem ementa
+  e os acórdãos que só trazem o termo no voto. `buscar_em="inteiro_teor"`
+  procura no texto e na ementa (a opção "AMBAS" do portal; a opção "INTEIRO
+  TEOR" dele deixa de fora as decisões com o termo só na ementa).
+- **`ementa` é `None` em dois casos.** Parte das decisões, em geral
+  monocráticas, não tem ementa no portal, que na busca no inteiro teor mostra
+  o texto no lugar dela; o texto vem com `incluir_inteiro_teor=True`. As decisões cuja ementa o portal ainda não liberou
   mostram o aviso "Conteúdo pendente de análise e liberação para consulta
   pública." no lugar do texto. Isso é comum, e não só em decisões recentes
   (79 das 100 primeiras linhas de `cjsg('"apostas online"')` em 30/11/2026;
@@ -2949,7 +2962,7 @@ aviso.
   Corte Interamericana de Direitos Humanos, fora do filtro de data. Eles
   ficam de fora por padrão; `incluir_corte_idh=True` os mantém, com a coluna
   `fonte`.
-- **O texto da decisão é opcional.** A busca do portal só mostra a ementa.
+- **O texto da decisão é opcional.** A lista do portal mostra a ementa.
   `cjsg(..., incluir_inteiro_teor=True)` traz o texto inteiro na coluna
   `inteiro_teor`, também nas monocráticas, sem pedido a mais: vem na mesma
   página das ementas completas (cerca de 1 MB). É a transcrição que o portal
