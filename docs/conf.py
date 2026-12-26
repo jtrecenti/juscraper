@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import re
 import sys
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from sphinx.application import Sphinx
 
 AQUI = Path(__file__).resolve().parent
 RAIZ = AQUI.parent
@@ -208,19 +210,7 @@ def _docstring(*evento: Any) -> None:
         linhas[i] = _LINK_MD.sub(_link_rst, linha)
 
 
-class _App(Protocol):
-    """O pedaço de ``sphinx.application.Sphinx`` usado aqui."""
-
-    env: Any
-    tags: Any
-    config: object
-    builder: Any
-
-    def connect(self, event: str, callback: Callable[..., object], priority: int = 500) -> int: ...
-
-
-def setup(app: _App) -> dict[str, bool]:
+def setup(app: Sphinx) -> None:
     """Liga o ajuste das docstrings antes do napoleon (prioridade 500) e as otimizações de build."""
     app.connect("autodoc-process-docstring", _docstring, priority=400)
     _otimizacoes_sphinx.ativar(app)
-    return {"parallel_read_safe": True, "parallel_write_safe": True}
