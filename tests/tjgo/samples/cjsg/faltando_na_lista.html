@@ -1,0 +1,920 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+	<meta content="text/html; charset=ISO-8859-1" http-equiv="CONTENT-TYPE" />
+	<title>Jurisprudência</title>
+	<script type="text/javascript" src="/ruxitagentjs_ICA7NQVfhqrux_10351261123132658.js" data-dtconfig="app=bc5a3be3c6a535b2|srtbv=4|owasp=1|featureHash=ICA7NQVfhqrux|msl=153600|srsr=50000|rdnt=1|uxrgce=1|srcookie=1|cuc=nncenbbl|srms=2,0,0,0%2Fdatalist;0%2Fdiv%2Ctable;0%2Ftextarea%2Cinput%2Cselect%2Coption|mel=100000|expw=1|dpvc=1|md=mdcc1=a#body@data-usuario-id,mdcc3=abody@data-usuario-id,mdcc4=a.area ^rb h2:nth-child(1)|lastModification=1796814053591|postfix=nncenbbl|tp=500,50,0|srbbv=3|agentUri=/ruxitagentjs_ICA7NQVfhqrux_10351261123132658.js|reportUrl=/rb_bf56388ccc|rid=RID_-487027748|rpid=1724605606|domain=tjgo.jus.br"></script><style type="text/css">
+		@import url("./css/Principal.css?v=20231017");		
+		
+		p { margin: 0 0 10px; }		
+		.hr-dashed-line { border:1px dashed lightgray; color: #ffffff; background-color: #ffffff;}
+		.hr-dashed-white-line { border:2px solid white; color: white; }
+		.search-result { padding: 5px; margin-top: 10px;}
+		.search-result h4 { margin-bottom: 0; color: #3181c3; }		
+		.search-result p { font-size: 12px; margin-top: 5px; }
+		.hlt1 { background-color: yellow;}
+		.tooltip {display: none;}
+		.tooltip-head { color:red;}		
+	</style>
+	<link rel="shortcut icon" href="./imagens/favicon.svg" />	
+	<link rel="stylesheet" type="text/css" href="./css/jquery.powertip-light.min.css" />
+	<script type='text/javascript' src='./js/jquery.js'></script>
+	<script type='text/javascript' src='./js/jquery.mask.min.js'></script>
+	<script type='text/javascript' src='./js/ui/jquery-ui.min.js'></script>		
+	<script type="text/javascript" src="./js/jquery.powertip.min.js"></script>
+	<script type='text/javascript' src='./js/Funcoes.js'></script>
+	<script type='text/javascript' src='./js/Digitacao/AutoTab.js'></script>
+	<script type="text/javascript" src="./js/Digitacao/DigitarSoNumero.js" ></script>
+	<script type="text/javascript" src="./js/Digitacao/DigitarData.js" ></script>
+	<script type="text/javascript" src="./js/ParagraphBreaks.js?v=0.0.1" charset="utf-8" ></script>
+	<script type="text/javascript" src="./js/ConsultaJurisprudencia.js?v=0.0.9" charset="utf-8" ></script>
+	<script type="text/javascript">
+
+	function submitForm(pos){
+		window.formSubmitInProgress = true;
+		AlterarValue('PaginaAtual','2');
+		AlterarValue('PosicaoPaginaAtual', pos);
+		// PROJUDI-836: não espera o captcha: com o botão travado, só a paginação chega aqui, e ela não pede captcha
+		FormSubmit('Formulario');
+	}
+
+	$(document).ready(function(){
+		$('#Texto').focus();
+		$('#ProcessoNumero').mask('9999999-99.9999.9.99.9999');
+		$("#Texto").keypress(function(e){
+			if (e.which == 13){
+				e.preventDefault();
+				AlterarValue('PaginaAtual','2');
+				document.forms[0].submit();
+			}
+		});
+		$("#Id_Instancia").change(function(){
+			atualizarAreas($(this).val());
+			filtrarOpcoes($("#Id_Area").val(), $(this).val());
+		});
+		$("#Id_Area").change(function(){
+			filtrarOpcoes($(this).val(), $("#Id_Instancia").val());
+		});
+		$("#Id_Instancia").val();
+		inicializarAreas();
+		$("#Id_Area").val();
+		$("#qtdeItensPagina").val(50);
+		filtrarOpcoes ($("#Id_Area").val(), $("#Id_Instancia").val());
+		$("#Id_ServentiaSubTipo").val();
+		$(".search-result").show(atualizarDadosJurisprudencia);
+		
+		setSelectOption(document.getElementById('Id_Instancia'), '0');
+		consultaTextoFormatado();
+	});
+
+	</script>
+</head>
+<body class="fundo_scroll" onload="configurarData()">
+	
+  	<script type="text/javascript">
+	$(document).ready(function() {
+			
+		var msn_servidor;
+		msn_servidor = window.location.origin;
+		if(msn_servidor != 'https://projudi.tjgo.jus.br'){
+			$('#servidor').html("&nbsp;<i class='fa fa-quote-left'></i> Servidor de Homologação <i class='fa fa-quote-right'></i> ");
+		}
+		
+		const logon = document.getElementById("img_logotj");
+
+		logon.addEventListener("dblclick", (e) => {
+		  alert('ISO-8859-1');
+		});
+		
+	});
+	</script>
+
+	<div id="pgn_cabecalho" class="pgn_cabecalho"> 
+        <div class="logoTJ" id="img_logotj" title='Vers&atilde;o 3.215.0 - 24/12/2026] - [Plus: 0.77.0]'><h1>Processo Judicial</h1><div id="servidor"></div></div>
+	
+<div style="float: right;">
+
+           <div id="cssmenu" >
+				<ul>					
+					<li><i id='ContrasteAlterar' title="Alto Contraste"  onclick="window.toggle()" aria-label="AAlto Contraste" data-original-title="Alto Contraste" accesskey="ctrl+alt+c" class="fa-solid fa-circle-half-stroke"></i>  </li>
+	    			<li><i id='FonteAumentar' title="Aumentar Fonte"  onclick="fonte('a')" aria-label="Aumentar Fonte" data-original-title="Aumentar Fonte" accesskey="ctrl+alt++" style="display:block;cursor: pointer;">A+</i>    </li>
+				<li><i id='FonteRestaurar' title="Restaurar Fonte"  onclick="fonte('r')" aria-label="Restaurar Fonte" data-original-title="Restaurar Fonte" style="display:block;cursor: pointer;">A</i>    </li>
+	    			<li><i id='FonteDiminuir' title="Diminuir Fonte"  onclick="fonte('d')" aria-label="Diminuir Fonte" data-original-title="Diminuir Fonte" accesskey="ctrl+alt+-" style="display:block;cursor: pointer;"> A- </i>   </li>
+					<li class="has-sub">
+	<a href="#" title="Consulta"><span><i class="fa fa-search"></i></span></a>
+	<ul>
+		<li><a href="./BuscaProcesso?PaginaAtual=4&TipoConsultaProcesso=24" title="Consultar Processos de 1&ordm e 2&ordm grau"> P&uacute;blica processual &nbsp;<i class="fa fa-search"></i></a></li>
+<li><a href="./ConsultaPublicacao" title="Consultar Publica&ccedil;&otilde;es">Publica&ccedil;&otilde;es &nbsp;<i class="fa fa-search"></i></a></li>	
+		<li><a href="./ConsultaJurisprudencia" title="Consultar Jurisprud&ecirc;ncia">Jurisprud&ecirc;ncia &nbsp;<i class="fa fa-search"></i></a></li>
+		<li><a href="./BuscaProcesso?PaginaAtual=4&TipoConsultaProcesso=1" title="Consultar Processos por Advogado"> Processo por Advogado &nbsp;<i class="fa fa-search"></i></a></li>		
+     	<li><a href="./BuscaProcesso?PaginaAtual=4&TipoConsultaProcesso=23" title="Consultar Processos por Código de Acesso"> Processo por Código &nbsp;<i class="fa fa-search"></i></a></li>
+		<li><a href="ListaJuizados" title="Lista das Serventias com Processo Judicial implantado" > Serventias Implantadas &nbsp;<i class="fa fa-search"></i></a></li>			
+		<li><a href="./RelatorioInterrupcoes?PaginaAtual=4"&Sistema=1 title="Relat&oacute;rio de Interrup&ccedil;&otilde;es"> Relat&oacute;rio de Interrup&ccedil;&otilde;es &nbsp;<i class="fa fa-search"></i></a></li>
+		<li><a href="./PendenciaPublica" title="Localizador de Documentos"> Localizador de Documentos &nbsp;<i class="fa fa-search"></i></a></li>		
+		<li><a href="./PendenciaPublica?PaginaAtual=2" title="Intimações do Dia Anterior">Intima&ccedil;&otilde;es do Dia Anterior&nbsp;<i class="fa fa-search"></i></a></li>				
+		<li><a href="./Audiencia?PaginaAtual=4" title="Consultar Audiências/Sessões">Consulta Audiências/Sessões &nbsp;<i class="fa fa-search"></i></a></li>
+		<li><a href="./ConsultaPublicaGuia" title="Consultar Guias">Consulta Guias &nbsp;<i class="fa fa-search"></i></a></li>
+	</ul>
+</li>
+<li class="has-sub">
+	<a href="#" title="Audi&ecirc;ncias e Sess&otilde;es de Julgamento"><span><i class="fa fa-gavel"></i></span></a>
+	<ul>
+		<li><a href="./SessaoVirtualPublica?PaginaAtual=4" title="Em Julgamento Virtual">Em Julgamento Virtual &nbsp;<i class="fa fa-gavel"></i></a></li>
+		<li><a href="./SessaoVirtualPublica?PaginaAtual=6" title="Atas de Julgamento">Atas de Julgamento &nbsp;<i class="fa fa-gavel"></i></a></li>
+	</ul>
+</li>
+<li class="has-sub">
+	<a href="#" title="Emitir e Localizar Certidões"><span><i class="fa fa-file-text"></i></span></a> 
+	<ul>
+    	<li class="has-sub">
+        	<a href="#" title="Certidões de 1º Grau"><span> Certidões - 1º Grau &nbsp;<i class="fa fa-file-text"></i></span></a>
+            <ul>
+            	<li><a href="./CertidaoNegativaPositivaPublica?PaginaAtual=1&TipoArea=1&InteressePessoal=&Territorio=&Finalidade=" title="Emiss&atilde;o de Certid&otilde;es Pessoa F&iacute;sica - Cível"> Pessoa F&iacute;sica - C&iacute;vel &nbsp;<i class="fa fa-file-text"></i></a></li>
+            	<li><a href="./CertidaoNegativaPositivaPublica?PaginaAtual=1&TipoArea=2&InteressePessoal=S" title="Emiss&atilde;o de Certid&otilde;es Pessoa F&iacute;sica - Criminal"> Pessoa F&iacute;sica - Criminal &nbsp;<i class="fa fa-file-text"></i></a></li>
+            </ul>
+        </li>
+        <li class="has-sub">
+        	<a href="#" title="Certidões de 2º Grau"><span> Certidões - 2º Grau &nbsp;<i class="fa fa-file-text"></i></span></a>
+            <ul>
+            	<li><a href="./CertidaoSegundoGrauNegativaPositivaPublica?PaginaAtual=1" title="Emiss&atilde;o de Certid&otilde;es Pessoa F&iacute;sica">Pessoa F&iacute;sica &nbsp;<i class="fa fa-file-text"></i> </a></li>
+				<li><a href="./CertidaoSegundoGrauNegativaPositivaPublicaPJ?PaginaAtual=1" title="Emiss&atilde;o de Certid&otilde;es Pessoa Jur&iacute;dica">Pessoa Jur&iacute;dica &nbsp;<i class="fa fa-file-text"></i></a></li>
+            </ul>
+        </li>
+        <li><a href="./CertidaoGuia" title="Emitir Certid&otilde;es com Guia">Emitir Certidões com Guia&nbsp;<i class="fa fa-file-text"></i></a></li>
+        <li><a href="./CertidaoPublica" title="Localizador Certid&otilde;es">Localizador de Certidões &nbsp;<i class="fa fa-file-text"></i></a></li>
+	</ul>
+</li>
+<li class="has-sub">
+	<a href="#" title="Emitir Guias"><span><i class="fa fa-usd"></i></span></a> 
+    <ul>
+<!--     	<li><a href="./GerarBoleto?PaginaAtual=4" title="Gerar Boleto">Gerar Boleto Caixa&nbsp;<i class="fa fa-usd"></i></a></li> -->
+    	<li><a href="./GerarBoleto?PaginaAtual=4" title="Gerar Boleto">Gerar Boleto&nbsp;<i class="fa fa-usd"></i></a></li>
+    	<li><a href="./GuiaLocomocaoPublica?PaginaAtual=9" title="Guia Locomo&ccedil;&atilde;o"> Guia Locomo&ccedil;&atilde;o &nbsp;<i class="fa fa-usd"></i></a></li>
+		<li><a href="./GuiaLocomocaoComplementarPublica?PaginaAtual=9" title="Guia Locomo&ccedil;&atilde;o Complementar"> Guia Locomo&ccedil;&atilde;o Complementar &nbsp;<i class="fa fa-usd"></i></a></li>
+		<li><a href="./GuiaInicial1GrauPublica?PaginaAtual=4" title="Guia Inicial para o 1º e 2º Grau"> Guia Inicial 1º e 2º Grau &nbsp;<i class="fa fa-usd"></i></a></li>
+		<li><a href="./GuiaInicialComplementarPublica?PaginaAtual=4" title="Guia Complementar da Inicial"> Guia Complementar da Inicial &nbsp;<i class="fa fa-usd"></i></a></li>
+<!-- 		<li><a href="./GuiaPostagemPublica?PaginaAtual=9" title="Guia Postagem"> Guia Postagem &nbsp;<i class="fa fa-usd"></i></a></li> -->
+		<li><a href="./GuiaRepasseFundespPublica?PaginaAtual=9" title="Guia Repasse ao Fundesp - Decisão Judicial"> Guia Repasse ao Fundesp - Decisão Judicial &nbsp;<i class="fa fa-usd"></i></a></li>
+		<li><a href="./GuiaRecursoInominadoPublica?PaginaAtual=9" title="Guia Recurso Inominado"> Guia Recurso Inominado &nbsp;<i class="fa fa-usd"></i></a></li>
+<li><a href="./GuiaEmissaoPrevia?PaginaAtual=3&passo=guias_certidao" title="Guia de Certidão">Guia de Certidão &nbsp;<i class="fa fa-usd"></i></a></li>
+		<li><a href="./GuiaEmissaoPrevia?PaginaAtual=3" title="Emissão Outras Guias">Outras Guias&nbsp;<i class="fa fa-usd"></i></a></li>
+		<li><a href="./GuiaFinal_FinalZeroPublica?PaginaAtual=9" title="Guia Final e Final Zero"> Guia Final e Final Zero &nbsp;<i class="fa fa-usd"></i></a></li>
+    </ul>
+</li>
+<li class="has-sub">
+	<a href="#" title="Estatística Pública"><span><i class="fa fa-bar-chart"></i></span></a> 
+    <ul>
+    	<li><a onclick="buscaEstatistica(1)" href="#" > Quantitativo de Processos &nbsp;<i class="fa fa-bar-chart"></i></a></li>
+		<!--<li><a  onclick="buscaEstatistica(2)" href="#" >Quantitativo de Tipos de Processos<i class="fa fa-bar-chart"></i></a></li>-->
+		<li><a onclick="buscaEstatistica(3)" href="#">Quantitativo de Serventias &nbsp;<i class="fa fa-bar-chart"></i></a></li>
+	</ul>
+</li>
+
+<script type="text/javascript">
+
+	function buscaEstatistica(_consulta){
+
+		var reCaptcha = $("#g-recaptcha-response").val();		
+		//window.location = '/EstatisticaPublica?PassoBusca=2&EstatisticaPublicaTipoConsulta='+_consulta+'&g-recaptcha-response='+ reCaptcha;
+		window.open('./EstatisticaPublica?PassoBusca=2&EstatisticaPublicaTipoConsulta='+_consulta+'&g-recaptcha-response='+ reCaptcha, "_self");
+		
+	}
+</script><li class="has-sub">
+	<a href="#" title="Ajuda"><span><i class="fa fa-question-circle"></i></span></a> 
+    <ul>    	
+    	<li><a href="./videos.html" title="Vídeos para aprender a trabalhar com o Processo Judicial" target="_blank" id="videos"> V&iacute;deos &nbsp;<i class="fa fa-question-circle"></i></a></li>									
+ 		<li><a href="./Pdfvideos.html" title="PDF dos Vídeos para aprender a trabalhar com o Processo Judicial" target="_blank" id="Pdfvideos"> Manuais &nbsp;<i class="fa fa-question-circle"></i></a></li> 		 		
+ 		<li class="has-sub">  
+			<a href="#" title="Legislação"> Legislação &nbsp;<i class="fa fa-balance-scale"></i></a>
+            <ul>
+            	<li><a href="http://www.planalto.gov.br/ccivil_03/_ato2004-2006/2006/lei/l11419.htm" target="_blank" title="Lei 11.419"> Lei n.&ordm; 11.419 de 19/12/2006 &nbsp;<i class="fa fa-balance-scale"></i></a></li>			
+				<li><a href="https://acessopublico.s3.tjgo.jus.br/legislacao/Resolucao0207.pdf" target="_blank" title="Resolução nº 02 de 14/03/2007 TJ-GO"> Resolu&ccedil;&atilde;o n.&ordm; 02 de 14/03/2007 TJ-GO &nbsp;<i class="fa fa-balance-scale"></i></a></li>			
+				<li><a href="https://acessopublico.s3.tjgo.jus.br/legislacao/Resolucao0210.pdf" target="_blank" title="Resolução nº 02 de 24/03/2010 TJ-GO"> Resolu&ccedil;&atilde;o n.&ordm; 02 de 24/03/2010 TJ-GO &nbsp;<i class="fa fa-balance-scale"></i></a></li>
+				<li><a href="https://acessopublico.s3.tjgo.jus.br/legislacao/Resolucao_59_2016_ProcessoDigital.pdf" target="_blank" title="Resolução nº 59 de 04/07/2016 TJ-GO"> Resolu&ccedil;&atilde;o n.&ordm; 59 de 04/07/2016 TJ-GO &nbsp;<i class="fa fa-balance-scale"></i></a></li>
+				<li><a href="https://acessopublico.s3.tjgo.jus.br/legislacao/Resolucao_61_2016.pdf" target="_blank" title="Resolução nº 61 de 27/07/2016 TJ-GO"> Resolu&ccedil;&atilde;o n.&ordm; 61 de 27/07/2016 TJ-GO &nbsp;<i class="fa fa-balance-scale"></i></a></li>
+				<li><a href="https://acessopublico.s3.tjgo.jus.br/legislacao/portaria_046_2016.pdf" target="_blank" title="Portaria nº 46 de 29/11/2016 TJ-GO"> Portaria n.&ordm; 46 de 29/11/2016 TJ-GO &nbsp;<i class="fa fa-balance-scale"></i></a></li>
+				<li><a href="https://acessopublico.s3.tjgo.jus.br/legislacao/portaria_844_2017.pdf" target="_blank" title="Portaria nº 844 de 07/12/2017 TJ-GO"> Portaria n.&ordm; 844 de 07/12/2017 TJ-GO &nbsp;<i class="fa fa-balance-scale"></i></a></li>
+	    		<li><a href="./decretos.html" title="Decretos" target="_blank" id="Decretos"> Decretos &nbsp;<i class="fa fa-balance-scale"></i></a></li>                
+			</ul>
+		</li>
+		<li><a href="./ajudaSuporteAdvogado.html" title="Suporte ao Advogado" target="_blank" id="ajd_SuporteAdvogado"> Suporte ao Advogado &nbsp;<i class="fa fa-comment"></i></a></li>
+		<li><a href="http://www.cnj.jus.br/tecnologia-da-informacao/comite-nacional-da-tecnologia-da-informacao-e-comunicacao-do-poder-judiciario/modelo-nacional-de-interoperabilidade" title="Compatível com o Modelo Nacional de Interoperabilidade do CNJ" target="_blank" id="MNI CNJ"> MNI CNJ &nbsp;<i class="fa fa-balance-scale"></i></a></li>
+		<li><a href="https://projudi.tjgo.jus.br/IntercomunicacaoService?WSDL" title="Modelo Nacional de Interoperabilidade do TJGO" target="_blank" id="MNITJGO"> MNI TJGO &nbsp;<i class="fa fa-balance-scale"></i></a></li>
+	</ul>
+</li>
+<li class="has-sub">  
+	<a href="#" title="Download"><i class="fa fa-download"></i> </a>
+    <ul>
+    	<li><a href="https://acessopublico.s3.tjgo.jus.br/jar/VisualizadoReciboProjudi.jar" target="_blank" title="Programa para visualizar o recibo do Projudi e retirar o arquivo assinado e o conte&uacute;do">Leitor de Recibo &nbsp;<i class="fa fa-download"></i> </a></li>
+    	<li><a href="https://acessopublico.s3.tjgo.jus.br/jar/AssinadorExterno.jar" target="_blank" title="Programa para fazer assinatura digital dos arquivos no seu computador e-TCESP">(e-TCESP) Assinador Externo &nbsp;<i class="fa fa-download"></i></a></li>
+    	<li><a href="https://www.registradores.org.br/assinador/AssinadorDigital-ARISP-Instalador-1.7.0.exe" target="_blank" title="Programa para fazer assinatura digital dos arquivos no seu computador Arisp">(Arisp) Assinador Externo (.exe - Windows)&nbsp;<i class="fa fa-download"></i></a><a href="https://www.registradores.org.br/AssinadorDigital/" target="_blank" title="Site Registradores">Site Registradores</a>a</li>
+		<li><a href="https://acessopublico.s3.tjgo.jus.br/jar/sai.jar" target="_blank" title="Programa para fazer assinatura digital dos arquivos no seu computador">(NOVO) Assinador Externo &nbsp;<i class="fa fa-download"></i></a></li>
+		<li class="has-sub">  
+			<a href="#" title="Download">Mozilla Firefox<i class="fa fa-download"></i> </a>
+		    <ul>
+		    	<li><a href="https://releases.mozilla.org/pub/firefox/releases/50.0.2/linux-i686/pt-BR/firefox-50.0.2.tar.bz2" target="_blank" title="Versão para Windows">Linux &nbsp;<i class="fa fa-download"></i> </a></li>
+		    	<li><a href="https://releases.mozilla.org/pub/firefox/releases/51.0.1/mac/pt-BR/Firefox%2051.0.1.dmg" target="_blank" title="Versão para Windows">Mac OS X &nbsp;<i class="fa fa-download"></i> </a></li>
+		    	<li><a href="https://releases.mozilla.org/pub/firefox/releases/51.0.1/win32/pt-BR/Firefox%20Setup%2051.0.1.exe" target="_blank" title="Versão para Windows">Windows 32bits &nbsp;<i class="fa fa-download"></i> </a></li>
+			</ul>
+		</li>
+		<li><a href="http://www.java.com/pt_BR/download/" target="_blank" title="Clique aqui para baixar o JAVA"> JAVA - Download &nbsp;<i class="fa fa-download"></i></a></li>
+	</ul>
+</li> <li>  
+	<a id="linkSair" href="LogOn?PaginaAtual=-200" title="Sair" target="_self"><i class="fa fa-sign-out"></i> </a>  
+</li></ul>
+			</div>
+        </div>    
+    </div>
+	<div style="clear:both;width:1450px;height:28px;background-color:#ccc; margin: 0 auto;"></div>
+<div id="divCorpo" class="divCorpo" style="margin-bottom:20px;"/>
+		<div class="area"><h2> &raquo; Pesquisa de Jurisprudência</h2></div>	
+		<div id="divLocalizar" class="divLocalizar">			
+			<form id="Formulario" method="post" action="ConsultaJurisprudencia"/>
+				<input type="hidden" id="PaginaAtual" name="PaginaAtual" value="2" />
+				<input type="hidden" id="PosicaoPaginaAtual" name="PosicaoPaginaAtual" value="0" />
+				<div id="divEditar" class="divEditar">
+					<!-- Pesquisa por campos de filtro -->
+					<fieldset class="formEdicao">
+						<div id="filtro-campo">
+						
+							<div class="col100 float_label_fixo clear">
+								<input class="formEdicaoInput" id="Texto" name="Texto" type="text" title="Texto para consulta de jurisprudência" placeholder='Utilize aspas duplas para realizar uma busca exata. Exemplo: "indenização por erro médico".' value="div&oacute;rcio"/>
+				    			<label class="formEdicaoLabel" for="Texto">Digite um termo para a pesquisa</label>
+				    		</div>
+							<br /><br />
+
+							<div class="col35 float_label_fixo clear">
+								<input class="formEdicaoInput" name="ProcessoNumero" id="ProcessoNumero"  type="text" size="30" maxlength="26" onkeyup="autoTab(this,26);" placeholder="Ex: 5000280-28.2010.8.09.0059" value=""/>
+								<label class="formEdicaoLabel" for="ProcessoNumero">Número do Processo </label>
+							</div>
+
+							<div class="col30 float_label_fixo">
+								<input class="formEdicaoInput AutoComplete" name="Serventia" id="Serventia" placeholder="Digite a Unidade Específica" type="text" size="60" maxlength="255" value=""
+								onkeyup="BuscaPadraoCombo(event, 'divEditar', 'ConsultaJurisprudencia', 'Id_Serventia', 'Serventia', ['Tipo','UF'], '1682');"/>
+								<label class="formEdicaoLabel" for="Serventia">Unidade Específica
+									<button class="imgIcons" id="imaLocalizarUnidade" title="Localizar" type="submit" name="imaLocalizarUnidade"
+									onclick="MostrarBuscaPadrao('divEditar','ConsultaJurisprudencia','Consulta de Serventia', 'Digite a Serventia e clique em consultar.', 'Id_Serventia', 'Serventia', ['Serventia'], ['Tipo','UF'], '1682', '15', 'Id_ServentiaSubTipo');LimparChaveEstrangeira('Id_Usuario','Usuario'); return false;"><i class="fa-solid fa-magnifying-glass"></i></button>
+									<button class="imgIcons" name="imaLimparPrioridade" onclick="LimparChaveEstrangeira('Id_Serventia','Serventia'); return false;" title="Limpar Serventia"><i class="fa-regular fa-circle-xmark"></i></button>
+								</label>
+								<input type="hidden" id="Id_Serventia" name="Id_Serventia" value="" />
+							</div>
+
+							<div class="col30 float_label_fixo">
+								<input class="formEdicaoInput AutoComplete" name="Usuario" id="Usuario" placeholder="Digite o nome do Magistrado(a)" type="text" size="60" maxlength="255" value=""
+								onkeyup="BuscaPadraoCombo(event, 'divEditar', 'ConsultaJurisprudencia', 'Id_Usuario', 'Usuario', ['Grupo'], '1582');"/>
+								<label class="formEdicaoLabel" for="Serventia">Por Magistrada ou Magistrado
+									<button class="imgIcons" id="imaLocalizarJuiz" title="Localizar" type="submit" name="imaLocalizarJuiz"
+									onclick="MostrarBuscaPadrao('divEditar','ConsultaJurisprudencia','Consulta de Magistrado', 'Digite o nome e clique em consultar.', 'Id_Usuario', 'Usuario', ['Magistrado'], ['Grupo'], '1582', '15','Id_Serventia'); return false;"><i class="fa-solid fa-magnifying-glass"></i></button>
+									<button class="imgIcons" name="imaLimparPrioridade" onclick="LimparChaveEstrangeira('Id_Usuario','Usuario'); return false;" title="Limpar Magistrado"> <i class="fa-regular fa-circle-xmark"></i></button>
+								</label>
+								<input type="hidden" id="Id_Usuario" name="Id_Usuario" value="" />
+							</div>
+
+				    		<div class="col35 clear">
+					    		<label for="Id_Instancia">Instância</label>
+						    	<select id="Id_Instancia" name="Id_Instancia" value='0'>
+									<option value="15">Tribunal</option>
+									<option value="151">Turma de Uniformização / Turmas Recursais</option>
+									<option value="0">Todas as instâncias</option>
+						    	</select>					    						    	
+					    	</div>
+					    	
+					    	<div class="col25">
+					    		<label for="Id_Area">Área</label>
+						    	<select id="Id_Area" name="Id_Area">	
+						    		<option value="0">Todas as áreas</option>						    		
+						    		<!--						    								    	
+						    		<option value="1">Cível</option>
+						    		<option value="2">Criminal</option>						    		
+						    		-->
+						    	</select>
+					    	</div>
+					    	
+					    	<div class="col35">
+					    		<label for="Id_ServentiaSubTipo">Órgão</label>
+						    	<select id="Id_ServentiaSubTipo" name="Id_ServentiaSubTipo">	
+						    		<option value="0">Todas as opções</option>
+						    	</select>
+					    	</div>	
+					    	<br /><br /> 
+
+							<fieldset>
+								<legend>Data de Publicação </legend>
+								
+								<div class="col10 float_label_fixo datepicker">
+							    	<label class="formEdicaoLabel" for="DataInicial">Data Inicial
+							    	<button type="button" class="imgIcons" id="calendarioDataInicial"title="Calendário" > <i class="fa-solid fa-calendar-days"></i> </button>
+					    			</label>
+									<input class="formEdicaoInput"  placeholder="Data Inicial"   name="DataInicial" id="DataInicial"  type="text" size="10" maxlength="10" value="01/08/2024"  onkeyup="mascara_data(this); autoTab(this,10)" onkeypress="return DigitarSoNumero(this, event)" onblur="verifica_data(this)" />
+						    	</div>
+						    	
+						    	<div class="col10 float_label_fixo datepicker">
+							    	<label class="formEdicaoLabel" for="DataFinal">Data Final 
+							    	<button type="button" class="imgIcons" id="calendarioDataFinal" title="Calendário" > <i class="fa-solid fa-calendar-days"></i> </button>
+							    	</label>
+									<input class="formEdicaoInput" placeholder="Data Final"  name="DataFinal" id="DataFinal"  type="text" size="10" maxlength="10" value="31/08/2024" onkeyup="mascara_data(this); autoTab(this,10)" onkeypress="return DigitarSoNumero(this, event)" onblur="verifica_data(this)" />
+						    	</div>
+					    	</fieldset>
+					    </div>
+					</fieldset>
+				</div>
+				
+				<!-- Barra de botões -->
+				<div style="margin:10px;">
+					<div class="Centralizado">
+						<!-- inclua esse arquivo dentro do form que será submetido
+	utilize o RecaptchaService para validar do lado do servidor
+ -->
+<script
+      src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad"
+      defer
+    ></script>
+    <div id="widget-container"></div>
+    <input id="g-recaptcha-response" type="hidden" name="g-recaptcha-response" value=""/>
+    <script>
+      // PROJUDI-836: o token vale para um unico envio. Depois de usado, a caixinha gera outro
+      // (envio em nova aba, download de PDF ou link que nao recarrega a pagina).
+      var cloudFlareWidgetId = null;
+
+      // Sem token valido: trava o envio ate o widget gerar outro.
+      function cloudFlareAguardarToken() {
+        $("#g-recaptcha-response").attr("value", "").val("");
+        document.querySelectorAll('#btnBuscar, [data-cloudflare-aguarda]').forEach(function (botao) {
+          botao.disabled = true;
+        });
+      }
+
+      function cloudFlareNovoToken() {
+        cloudFlareAguardarToken();
+        if (window.turnstile && cloudFlareWidgetId !== null) {
+          turnstile.reset(cloudFlareWidgetId);
+        }
+      }
+
+      document.addEventListener("submit", function (evento) {
+        if (evento.target && evento.target.contains(document.getElementById("widget-container"))) {
+          setTimeout(cloudFlareNovoToken, 0);
+        }
+      });
+
+      function cloudFlareAbertaPeloHistorico() {
+        var navegacao = window.performance && performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
+        if (navegacao) {
+          return navegacao.type === "back_forward";
+        }
+        return !!(window.performance && performance.navigation && performance.navigation.type === 2);
+      }
+
+      function onTurnstileLoad() {
+        cloudFlareWidgetId = turnstile.render("#widget-container", {
+          sitekey: "0x4AAAAAABeYdOewv6AT0dzB",
+          theme: "light",
+          callback: function (token) {
+            console.log("Challenge completed:", token);
+            $("#g-recaptcha-response").attr("value",token);
+            document.querySelectorAll('#btnBuscar, [data-cloudflare-aguarda]').forEach(function (botao) {
+              botao.disabled = false;
+            });
+            if (typeof window.cloudFlareEnvioAutomatico === "function" && !cloudFlareAbertaPeloHistorico()) {
+              var envioAutomatico = window.cloudFlareEnvioAutomatico;
+              var formulario = document.getElementById("widget-container").closest("form");
+              window.cloudFlareEnvioAutomatico = null;
+              if (formulario) {
+                envioAutomatico(formulario);
+              }
+            }
+          },
+          "expired-callback": cloudFlareAguardarToken,
+          "timeout-callback": cloudFlareAguardarToken,
+          "error-callback": cloudFlareAguardarToken,
+        });
+      }
+    </script>
+<input id="btnBuscar" class="formLocalizarBotao" type="submit" name="Localizar" value="Consultar" onclick="javascript:submitForm(0);"/>
+						<input name="imgInserir" type="submit" value="Limpar" title= "Limpa os campos da tela" onclick="javascript:limparForm('Formulario');AlterarValue('PaginaAtual','4');"/>
+					</div>
+				</div>
+								
+				<!-- Painel de resultados -->
+				<div class="divEditar" id="divEditar">
+						<fieldset id="formLocalizar" class="formLocalizar">							
+							<legend	id="formLocalizarLegenda" class="formLocalizarLegenda">4 resultados encontrados para o filtro da pesquisa</legend>
+							<small>Tempo de resposta: (4 milissegundos)</small>
+							<br /><br />
+							<div >							
+					    		<select id="qtdeItensPagina" name="qtdeItensPagina">
+					    			<option value="10">Mostrar 10 resultados</option>
+					    			<option value="20">Mostrar 20 resultados</option>
+					    			<option value="50">Mostrar 50 resultados</option>
+					    		</select>
+							</div>							
+							<div class="search-result" data-realizador="ANTÔNIO CÉZAR PEREIRA MENESES - (DESEMBARGADOR)" data-classe-acao='null' data-numero='5661126-51.2024.8.09.0000' data-serventia='1ª Seção Cível' data-numero='5661126-51.2024.8.09.0000' data-movi-data='09/08/2024 17:43:45' data-id-arquivo='374954731' >
+
+										<h4>
+											5661126-51.2024.8.09.0000<img src="./imagens/copy-solid.svg"
+													alt="Copiar"
+													title="Copiar número do processo"
+													width="17px"
+													height="17px"
+													style="margin-left: 6px;"
+													onclick="copiarNumeroProcessoAreaTransferencia('5661126-51.2024.8.09.0000', true)" />
+												<img src="./imagens/copy-regular.svg"
+													alt="Copiar"
+													title="Copiar número do processo sem formatação"
+													width="17px"
+													height="17px"
+													style="margin-left: 6px;"
+													onclick="copiarNumeroProcessoAreaTransferencia('5661126-51.2024.8.09.0000', false)" />
+											<span style="margin-left: 10px">												
+												<a href="#" title="Clique aqui para fazer o download do arquivo completo" 
+													onclick="javascript: abrirArquivo('ConsultaJurisprudencia', '374954733'); return false;">
+													<i class="fa fa-download"></i>
+														Baixar Inteiro teor
+												</a>
+											</span>
+											<span style="margin-left: 10px">
+												<a href="#" title="Copiar texto sem formatação" onclick="copiarConteudoTexto(this.parentNode.parentNode.parentNode); alert('Texto sem formatação foi copiado para a Área de Transferência.'); return false;">
+													<i class="fa fa-clipboard"></i>
+													Copiar
+												</a>
+											</span>
+										</h4>
+
+									<p>
+										<b>1ª Seção Cível</b>
+									</p>
+									<p>
+										<b><i class="jurisprudencia_realizador">ANTÔNIO CÉZAR PEREIRA MENESES - (DESEMBARGADOR)</i></b>
+									</p>
+									<p>
+										<b><i class='jurisprudencia_data'>Julgado em 09/08/2024 17:43:45</i></b>
+									</p>
+									<p class="conteudoTexto ementa" style="text-align:justify">CONFLITO DE COMPET&Ecirc;NCIA N. 5661126-51.2024.8.09.0000SUSCITANTE : JU&Iacute;ZO DA 6&ordf; VARA DE FAM&Iacute;LIA DA COMARCA DE GOI&Acirc;NIASUSCITADO : JU&Iacute;ZO DA 28&ordf; VARA C&Iacute;VEL DA COMARCA DE GOI&Acirc;NIARELATOR : ANT&Ocirc;NIO C&Eacute;ZAR P. MENESES - Juiz Substituto em 2&ordm; Grau EMENTA: CONFLITO DE COMPET&Ecirc;NCIA NEGATIVO ENTRE JU&Iacute;ZO DE VARA DE FAM&Iacute;LIA E JU&Iacute;ZO DE VARA C&Iacute;VEL. A&Ccedil;&Atilde;O DE COBRAN&Ccedil;A. COMPRA CONJUNTA DE IM&Oacute;VEL. DESIST&Ecirc;NCIA DE UMA DAS PARTES, FICANDO O BEM COM A OUTRA. PEDIDO DE RESSARCIMENTO DOS VALORES PAGOS PELA PARTE QUE SE RETIROU DO NEG&Oacute;CIO. INEXIST&Ecirc;NCIA DE PREJUDICIALIDADE EXTERNA QUANTO &Agrave; DEMANDA NA QUAL SE DISCUTE A CARACTERIZA&Ccedil;&Atilde;O OU N&Atilde;O DE UNI&Atilde;O EST&Aacute;VEL HAVIDA ENTRE AS PARTES, DADA A AUS&Ecirc;NCIA DE DISCUSS&Atilde;O QUANTO A UM POTENCIAL DIREITO DE PARTILHA SOBRE O MENCIONADO BEM. COMPET&Ecirc;NCIA DO JU&Iacute;ZO C&Iacute;VEL. 1. Os Ju&iacute;zos das Varas de Fam&iacute;lia t&ecirc;m compet&ecirc;ncia gen&eacute;rica e plena na mat&eacute;ria de sua denomina&ccedil;&atilde;o, ressalvada a privativa de outros ju&iacute;zes, competindo-lhes processar e julgar partilhas em raz&atilde;o de div&oacute;rcio e uni&atilde;o est&aacute;vel (art. 58, X, da Lei Estadual n. 21.268/2022). 2. A S&uacute;mula 29 do TJGO preconiza que &ldquo;&Eacute; competente o Ju&iacute;zo da Vara de Fam&iacute;lia para a partilha de bens em a&ccedil;&otilde;es de separa&ccedil;&atilde;o, div&oacute;rcio e dissolu&ccedil;&atilde;o de uni&atilde;o est&aacute;vel. Para extinguir o condom&iacute;nio decorrente de tal partilha ser&aacute; competente o Ju&iacute;zo da Vara C&iacute;vel&rdquo;. 3. In casu, o autor pretende ver a r&eacute; obrigada a lhe ressarcir montante por ele pago quando da aquisi&ccedil;&atilde;o conjunta de apartamento, cuja parceria, todavia, n&atilde;o persistiu, tendo ele desistido da compra e o im&oacute;vel ficado apenas com a r&eacute;. Apesar de tramitar perante o Ju&iacute;zo suscitante demanda na qual se discute a caracteriza&ccedil;&atilde;o ou n&atilde;o de uni&atilde;o est&aacute;vel havida entre os litigantes, tanto na referida a&ccedil;&atilde;o quanto na que originou este incidente, n&atilde;o se busca a partilha do aludido im&oacute;vel. Por essa perspectiva, uma vez que o julgamento de uma a&ccedil;&atilde;o n&atilde;o interfere no resultado da outra, n&atilde;o se pode invocar o art. 55, &sect;3&ordm;, do CPC c/c art. 58, inc. X, do COJEG para justificar a reuni&atilde;o dos respectivos processos perante a Vara especializada, porque inexiste falar em rela&ccedil;&atilde;o de prejudicialidade externa. Conflito acolhido para se declarar a compet&ecirc;ncia do Ju&iacute;zo suscitado.</p>
+									<div class="conteudoFormatado" style="display:none"></div>
+									<span class="ementaDestaques" style="display:none">
+											<span class="ementaDestaque">, ressalvada a privativa de outros ju&iacute;zes, competindo-lhes processar e julgar partilhas em raz&atilde;o de &lt;em class=&quot;hlt1&quot;&gt;div&oacute;rcio&lt;/em&gt;</span>
+											<span class="ementaDestaque">preconiza que &ldquo;&Eacute; competente o Ju&iacute;zo da Vara de Fam&iacute;lia para a partilha de bens em a&ccedil;&otilde;es de separa&ccedil;&atilde;o, &lt;em class=&quot;hlt1&quot;&gt;div&oacute;rcio&lt;/em&gt;</span>
+											</span>
+									</div>		
+								<hr class="hr-dashed-white-line" />																				
+							<div class="search-result" data-realizador="MATEUS MILHOMEM DE SOUSA - (MAGISTRADO UPJ PRIMEIRO GRAU)" data-classe-acao='null' data-numero='5657462-87.2023.8.09.0051' data-serventia='3ª Turma Recursal dos Juizados Especiais' data-numero='5657462-87.2023.8.09.0051' data-movi-data='09/08/2024 14:22:38' data-id-arquivo='374242508' >
+
+										<h4>
+											5657462-87.2023.8.09.0051<img src="./imagens/copy-solid.svg"
+													alt="Copiar"
+													title="Copiar número do processo"
+													width="17px"
+													height="17px"
+													style="margin-left: 6px;"
+													onclick="copiarNumeroProcessoAreaTransferencia('5657462-87.2023.8.09.0051', true)" />
+												<img src="./imagens/copy-regular.svg"
+													alt="Copiar"
+													title="Copiar número do processo sem formatação"
+													width="17px"
+													height="17px"
+													style="margin-left: 6px;"
+													onclick="copiarNumeroProcessoAreaTransferencia('5657462-87.2023.8.09.0051', false)" />
+											<span style="margin-left: 10px">												
+												<a href="#" title="Clique aqui para fazer o download do arquivo completo" 
+													onclick="javascript: abrirArquivo('ConsultaJurisprudencia', '374242509'); return false;">
+													<i class="fa fa-download"></i>
+														Baixar Inteiro teor
+												</a>
+											</span>
+											<span style="margin-left: 10px">
+												<a href="#" title="Copiar texto sem formatação" onclick="copiarConteudoTexto(this.parentNode.parentNode.parentNode); alert('Texto sem formatação foi copiado para a Área de Transferência.'); return false;">
+													<i class="fa fa-clipboard"></i>
+													Copiar
+												</a>
+											</span>
+										</h4>
+
+									<p>
+										<b>3ª Turma Recursal dos Juizados Especiais</b>
+									</p>
+									<p>
+										<b><i class="jurisprudencia_realizador">MATEUS MILHOMEM DE SOUSA - (MAGISTRADO UPJ PRIMEIRO GRAU)</i></b>
+									</p>
+									<p>
+										<b><i class='jurisprudencia_data'>Julgado em 09/08/2024 14:22:38</i></b>
+									</p>
+									<p class="conteudoTexto ementa" style="text-align:justify">EMENTA: JUIZADO ESPECIAL DA FAZENDA P&Uacute;BLICA. EMBARGOS DE DECLARA&Ccedil;&Atilde;O. A&Ccedil;&Atilde;O ANULAT&Oacute;RIA. OMISS&Atilde;O E CONTRADI&Ccedil;&Atilde;O. REVELIA. EFEITOS RELATIVOS. HONOR&Aacute;RIOS ADVOCAT&Iacute;CIOS. IMPOSSIBILIDADE. CONDENA&Ccedil;&Atilde;O DO VENCIDO APENAS NO PAGAMENTO DAS CUSTAS PROCESSUAIS. EMBARGOS CONHECIDOS E PARCIALMENTE ACOLHIDOS. 1. HIST&Oacute;RICO1.1 Cuida-se de a&ccedil;&atilde;o anulat&oacute;ria, proposta por Amauri Vieira da Luz, ora Embargante, em desfavor do Departamento Estadual de Tr&acirc;nsito do Estado de Goi&aacute;s &ndash; DETRAN/GO, ora Embargado.1.2 O autor narrou que, em 17.12.2019, envolveu-se em um acidente de tr&acirc;nsito, no qual foi lavrado pelo agente de tr&acirc;nsito o relat&oacute;rio de avarias do seu autom&oacute;vel (reboque de caminh&atilde;o), sendo que a prenota&ccedil;&atilde;o de grande monta foi realizada posteriormente pelo r&eacute;u. Sem saber da restri&ccedil;&atilde;o, o autor providenciou o conserto do reboque.1.3 Nesse contexto, requereu que seja determinada a emiss&atilde;o do Licenciamento Anual (Certificado de Registro e Licenciamento de Ve&iacute;culo &ndash; CRLV), bem como a retirada da prenota&ccedil;&atilde;o de &ldquo;grande monta&rdquo; ou a altera&ccedil;&atilde;o para &ldquo;pequena monta&rdquo; contida no prontu&aacute;rio do ve&iacute;culo do autor.1.4 A senten&ccedil;a (evento 13) julgou improcedentes os pedidos, entendendo que o conserto do ve&iacute;culo antes do julgamento do recurso para reenquadramento do dano, como &eacute; o caso dos autos, impede a reavalia&ccedil;&atilde;o do ve&iacute;culo pela autoridade de tr&acirc;nsito ou t&eacute;cnico particular.1.5 Irresignada, a parte autora interp&ocirc;s recurso (evento 17), que foi conhecido e desprovido (evento 40), mantendo a senten&ccedil;a.1.6 Inconformada, a parte autora op&ocirc;s embargos de declara&ccedil;&atilde;o (Evento 45), alegando contradi&ccedil;&atilde;o no ac&oacute;rd&atilde;o que a condenou ao pagamento de custas processuais e honor&aacute;rios advocat&iacute;cios, arbitrados em R$ 1.500,00, sem que houvesse manifesta&ccedil;&atilde;o da parte adversa. A autora argumenta que, na aus&ecirc;ncia de atua&ccedil;&atilde;o do advogado do recorrido/revel, n&atilde;o cabe a condena&ccedil;&atilde;o em honor&aacute;rios. Al&eacute;m disso, o ac&oacute;rd&atilde;o foi omisso ao n&atilde;o analisar a falta de notifica&ccedil;&atilde;o do recorrente pelo DETRAN/GO sobre a restri&ccedil;&atilde;o administrativa.1.7 A parte recorrida n&atilde;o apresentou contrarraz&otilde;es aos embargos de declara&ccedil;&atilde;o (evento 50).2. FUNDAMENTA&Ccedil;&Atilde;O2.1 O art. 48 da Lei 9.099/95, integrante do Sistema dos Juizados Especiais, disciplina que &ldquo;Caber&atilde;o embargos de declara&ccedil;&atilde;o contra senten&ccedil;a ou ac&oacute;rd&atilde;o nos casos previstos no C&oacute;digo de Processo Civil.&rdquo;. Por sua vez, o caput do art. 1.022 do CPC &eacute; expresso em prever o cabimento de embargos para qualquer decis&atilde;o judicial, desde que objetive esclarecer obscuridade, eliminar contradi&ccedil;&atilde;o, afastar omiss&atilde;o ou, ainda, para corre&ccedil;&atilde;o de erros materiais.2.2 Quanto ao prazo, tanto o CPC quanto a Lei 9.099/95 preveem 5 dias para oposi&ccedil;&atilde;o, conforme art. 1.023 do CPC e art. 49 da Lei 9.099/95. Esse prazo &eacute; contado em dias &uacute;teis (vide art. 219 do CPC e art. 12-A da Lei 9.099/95).2.3 Em ess&ecirc;ncia, trata-se, os embargos de declara&ccedil;&atilde;o, de um pedido de qualquer das partes para que o &oacute;rg&atilde;o julgador declare a decis&atilde;o/ac&oacute;rd&atilde;o, ou seja, &eacute; um instrumento de impugna&ccedil;&atilde;o impr&oacute;prio, j&aacute; que visa integrar (jamais reformar e nem anular) uma decis&atilde;o judicial, sempre que nela for constatado v&iacute;cio de obscuridade, contradi&ccedil;&atilde;o, omiss&atilde;o ou mesmo algum erro material.2.4 Para o conhecimento dos embargos, necess&aacute;rio que a parte embargante seja expressa e objetiva em apontar o erro material, obscuridade, contradi&ccedil;&atilde;o ou omiss&atilde;o, conforme determina&ccedil;&atilde;o expl&iacute;cita do art. 1.023 do CPC (Os embargos ser&atilde;o opostos, no prazo de 5 dias, em peti&ccedil;&atilde;o dirigida ao juiz, com indica&ccedil;&atilde;o do erro, obscuridade, contradi&ccedil;&atilde;o ou omiss&atilde;o, e n&atilde;o se sujeitam a preparo.).2.5 Superada a fase de conhecimento, para que os embargos sejam acolhidos &eacute; necess&aacute;rio que se verifique, de fato, ao menos um dos v&iacute;cios citados no art. 1.023 do CPC. Isso porque os embargos de declara&ccedil;&atilde;o n&atilde;o se prestam a servir como meio de demonstra&ccedil;&atilde;o de inconformismo com a presta&ccedil;&atilde;o jurisdicional entregue, como verificamos nos embargos ora opostos.2.6 Quanto ao v&iacute;cio de OBSCURIDADE, este se apresenta quando n&atilde;o h&aacute; clareza na decis&atilde;o, ou seja, &eacute; uma decis&atilde;o que traz dificuldade para o entendimento, gerando confus&atilde;o na compreens&atilde;o das partes, que s&atilde;o os receptores da decis&atilde;o.2.7 J&aacute; o v&iacute;cio de CONTRADI&Ccedil;&Atilde;O seria uma incoer&ecirc;ncia entre uma afirma&ccedil;&atilde;o anterior e outra posterior, sobre o mesmo contexto, na pr&oacute;pria decis&atilde;o. S&atilde;o afirma&ccedil;&otilde;es antag&ocirc;nicas sobre o mesmo ponto.2.8 No que diz com o v&iacute;cio de OMISS&Atilde;O, este se revela quando h&aacute; lacuna, esquecimento ou falta de abordagem fronte a uma alega&ccedil;&atilde;o ou requerimento formulado expressamente pela parte e que seja relevante para a controv&eacute;rsia.2.9 Em rela&ccedil;&atilde;o ao ERRO MATERIAL, este se consubstancia em uma manifesta&ccedil;&atilde;o judicial facilmente percept&iacute;vel e que, de forma ostensiva, indique n&atilde;o corresponder ao que deliberado pelo &oacute;rg&atilde;o que prolatou o ato.2.10 Nota-se que o ac&oacute;rd&atilde;o de Evento 40 proferido padece do v&iacute;cio de contradi&ccedil;&atilde;o. Considerando a revelia da parte r&eacute;, n&atilde;o h&aacute; que falar em condena&ccedil;&atilde;o em honor&aacute;rios advocat&iacute;cios sucumbenciais, devendo ser decotado do ac&oacute;rd&atilde;o essa parte, a fim de que a parte vencida arque apenas com o pagamento das custas processuais.2.11 Sobre o tema, o Tribunal de Justi&ccedil;a do Estado de Goi&aacute;s entende pela impossibilidade de condena&ccedil;&atilde;o em honor&aacute;rios sucumbenciais em favor da parte revel: &ldquo;EMENTA: APELA&Ccedil;&Atilde;O C&Iacute;VEL. A&Ccedil;&Atilde;O DE OBRIGA&Ccedil;&Atilde;O DE FAZER C/C INDENIZA&Ccedil;&Atilde;O POR DANOS MORAIS. INSTALA&Ccedil;&Atilde;O DE ENERGIA EL&Eacute;TRICA. PROGRAMA LUZ PARA TODOS. AUS&Ecirc;NCIA DE DEMONSTRA&Ccedil;&Atilde;O DO DIREITO. PRORROGA&Ccedil;&Atilde;O DO PRAZO PARA INSTALA&Ccedil;&Atilde;O DA REDE DE ENERGIA EL&Eacute;TRICA. REVELIA. EFEITOS RELATIVOS. HONOR&Aacute;RIOS ADVOCAT&Iacute;CIOS. IMPOSSIBILIDADE. CONDENA&Ccedil;&Atilde;O DO VENCIDO APENAS NO PAGAMENTO DAS CUSTAS PROCESSUAIS. 1. O Governo Federal por meio do Decreto 4.873/2003 instituiu o Programa Nacional de Universaliza&ccedil;&atilde;o do Acesso e Uso da Energia El&eacute;trica, denominado 'Luz para Todos', a fim de atender os consumidores que n&atilde;o possuem energia el&eacute;trica, entretanto, para o cumprimento da meta de universaliza&ccedil;&atilde;o em cada localidade, deve-se observar o preenchimento dos requisitos previstos na Lei n&ordm; 10.438/02, para que o im&oacute;vel seja contemplado com a benesse. 2. O Decreto n&ordm;. 9.357/2018 prorrogou o prazo para a conclus&atilde;o do programa 'Luz para Todos' at&eacute; o ano de 2022, de forma que a parte apelada n&atilde;o estaria em mora com suas obriga&ccedil;&otilde;es. 3. Diante da aus&ecirc;ncia de ato il&iacute;cito praticado, um dos pressupostos para a repara&ccedil;&atilde;o civil e, estando a apelada dentro do prazo estabelecido para cumprimento da obriga&ccedil;&atilde;o, n&atilde;o h&aacute; que se falar em indeniza&ccedil;&atilde;o por danos morais. 4. Conforme reiterada jurisprud&ecirc;ncia do STJ, os efeitos da revelia s&atilde;o relativos e n&atilde;o conduzem, por si s&oacute;, &agrave; proced&ecirc;ncia da pretens&atilde;o da parte. 5. Correndo o processo &agrave; revelia, n&atilde;o h&aacute; condena&ccedil;&atilde;o em honor&aacute;rios advocat&iacute;cios, o que ressai a reforma da senten&ccedil;a, nesse ponto, a fim de que a vencida arque apenas com o pagamento das custas processuais. RECURSO DE APELA&Ccedil;&Atilde;O CONHECIDO E PROVIDO EM PARTE. (TJ-GO - Apela&amp;ccedil;&amp;atilde;o (CPC): 00805045420198090085, Relator: Des(a). NELMA BRANCO FERREIRA PERILO, Data de Julgamento: 27/07/2020, 4&ordf; C&acirc;mara C&iacute;vel, Data de Publica&ccedil;&atilde;o: DJ de 27/07/2020).&rdquo; e &ldquo;APELA&Ccedil;&Atilde;O C&Iacute;VEL. ANULA&Ccedil;&Atilde;O DE ATO JUR&Iacute;DICO. ESCRITURA P&Uacute;BLICA DE DIV&Oacute;RCIO DIRETO CONSENSUAL. COA&Ccedil;&Atilde;O. &Ocirc;NUS DA PROVA. AUS&Ecirc;NCIA DE DEMONSTRA&Ccedil;&Atilde;O DO V&Iacute;CIO. REVELIA. EFEITOS RELATIVOS. CONDENA&Ccedil;&Atilde;O HONOR&Aacute;RIOS SUCUMBENCIAIS. IMPOSSIBILIDADE. R&Eacute;U REVEL. (...) 4 - O efeito material da revelia n&atilde;o &eacute; absoluto, de modo que a presun&ccedil;&atilde;o de veracidade dos fatos alegados deve ser analisada &agrave; luz das provas constantes dos autos, n&atilde;o havendo impedimento para o julgamento de improced&ecirc;ncia quando estas forem insuficientes para amparar o direito invocado pela parte. 5 - Considerando a revelia da parte r&eacute;, n&atilde;o h&aacute; que falar em condena&ccedil;&atilde;o em honor&aacute;rios sucumbenciais, devendo ser decotado da senten&ccedil;a essa parte. Apelo Conhecido e Desprovido.&rdquo; (TJGO, APELACAO 0263559-27.2015.8.09.0023, Rel. GILBERTO MARQUES FILHO, 3&ordf; C&acirc;mara C&iacute;vel, julgado em 22/05/2019, DJe de 22/05/2019, g)&rdquo;.2.12 Desse modo, deve-se alterar o item 3.2 do ac&oacute;rd&atilde;o para constar a seguinte reda&ccedil;&atilde;o: &ldquo;3.2 Fica a recorrente condenada ao pagamento de custas processuais, em raz&atilde;o da revelia da parte r&eacute; n&atilde;o h&aacute; que se falar em fixa&ccedil;&atilde;o de honor&aacute;rios advocat&iacute;cios a favor de r&eacute;u revel.&rdquo;.2.13 Quanto &agrave; alega&ccedil;&atilde;o de que o ac&oacute;rd&atilde;o foi omisso ao n&atilde;o analisar a falta de notifica&ccedil;&atilde;o do recorrente pelo DETRAN/GO sobre a restri&ccedil;&atilde;o administrativa, esta n&atilde;o merece prosperar, posto que o embargante alega que interp&ocirc;s recurso administrativo, o que n&atilde;o gerou qualquer les&atilde;o ao contradit&oacute;rio e &agrave; ampla defesa, conforme item 2.1. &ldquo;2.1 O recorrente narrou que foi realizada uma prenota&ccedil;&atilde;o com avalia&ccedil;&atilde;o dos danos ao autom&oacute;vel como de &ldquo;grande monta&quot;. O recorrente, ent&atilde;o, alega que interp&ocirc;s recurso administrativo perante o &oacute;rg&atilde;o de tr&acirc;nsito, almejando o reenquadramento do dano para &quot;pequena monta&quot;, de modo a viabilizar a circula&ccedil;&atilde;o e venda do ve&iacute;culo, considerando que o bem foi recuperado e estava novamente apto a trafegar, conforme demonstrado pelo laudo t&eacute;cnico de recuperabilidade de ve&iacute;culo sinistrado (evento 1, arquivo 9).&rdquo;.2.14 Assim, a discord&acirc;ncia apresentada se caracteriza como evidente impugna&ccedil;&atilde;o, j&aacute; que est&aacute; n&iacute;tido o intento reformador que a parte embargante est&aacute; ilegitimamente utilizando na via aclarat&oacute;ria, desvirtuando, assim, o prop&oacute;sito natural dos embargos de declara&ccedil;&atilde;o (jamais reformar uma decis&atilde;o).CONCLUS&Atilde;O3.1 EMBARGOS DE DECLARA&Ccedil;&Atilde;O CONHECIDOS e PARCIALMENTE ACOLHIDOS, para sanar a contradi&ccedil;&atilde;o supramencionada, a fazer parte integrante do voto prolatado.3.2 Advirta-se que, se opostos embargos de declara&ccedil;&atilde;o com car&aacute;ter protelat&oacute;rio, ser&aacute; aplicada multa com fulcro no art. 1.026, &sect; 2&ordm; do C&oacute;digo de Processo Civil, ou se houver n&iacute;tido prop&oacute;sito de rediscutir o m&eacute;rito da controv&eacute;rsia.</p>
+									<div class="conteudoFormatado" style="display:none"></div>
+									<span class="ementaDestaques" style="display:none">
+											<span class="ementaDestaque">ESCRITURA P&Uacute;BLICA DE &lt;em class=&quot;hlt1&quot;&gt;DIV&Oacute;RCIO&lt;/em&gt; DIRETO CONSENSUAL.</span>
+											</span>
+									</div>		
+								<hr class="hr-dashed-white-line" />																				
+							<div class="search-result" data-realizador="LUIS FLAVIO CUNHA NAVARRO - (MAGISTRADO UPJ SEGUNDO GRAU)" data-classe-acao='null' data-numero='5574566-45.2023.8.09.0064' data-serventia='1ª Turma Recursal dos Juizados Especiais' data-numero='5574566-45.2023.8.09.0064' data-movi-data='08/08/2024 09:04:19' data-id-arquivo='374693008' >
+
+										<h4>
+											5574566-45.2023.8.09.0064<img src="./imagens/copy-solid.svg"
+													alt="Copiar"
+													title="Copiar número do processo"
+													width="17px"
+													height="17px"
+													style="margin-left: 6px;"
+													onclick="copiarNumeroProcessoAreaTransferencia('5574566-45.2023.8.09.0064', true)" />
+												<img src="./imagens/copy-regular.svg"
+													alt="Copiar"
+													title="Copiar número do processo sem formatação"
+													width="17px"
+													height="17px"
+													style="margin-left: 6px;"
+													onclick="copiarNumeroProcessoAreaTransferencia('5574566-45.2023.8.09.0064', false)" />
+											<span style="margin-left: 10px">												
+												<a href="#" title="Clique aqui para fazer o download do arquivo completo" 
+													onclick="javascript: abrirArquivo('ConsultaJurisprudencia', '374693010'); return false;">
+													<i class="fa fa-download"></i>
+														Baixar Inteiro teor
+												</a>
+											</span>
+											<span style="margin-left: 10px">
+												<a href="#" title="Copiar texto sem formatação" onclick="copiarConteudoTexto(this.parentNode.parentNode.parentNode); alert('Texto sem formatação foi copiado para a Área de Transferência.'); return false;">
+													<i class="fa fa-clipboard"></i>
+													Copiar
+												</a>
+											</span>
+										</h4>
+
+									<p>
+										<b>1ª Turma Recursal dos Juizados Especiais</b>
+									</p>
+									<p>
+										<b><i class="jurisprudencia_realizador">LUIS FLAVIO CUNHA NAVARRO - (MAGISTRADO UPJ SEGUNDO GRAU)</i></b>
+									</p>
+									<p>
+										<b><i class='jurisprudencia_data'>Julgado em 08/08/2024 09:04:19</i></b>
+									</p>
+									<p class="conteudoTexto ementa" style="text-align:justify">RECURSO INOMINADO. JUIZADO ESPECIAL C&Iacute;VEL. A&Ccedil;&Atilde;O DE OBRIGA&Ccedil;&Atilde;O DE FAZER. VENDA DE &Aacute;GIO PELA DEVEDORA FIDUCIANTE (AUTORA) A TERCEIRO (REQUERIDA), MEDIANTE CONTRATO PARTICULAR E OUTORGA DE PROCURA&Ccedil;&Atilde;O P&Uacute;BLICA EM CAUSA PR&Oacute;PRIA. ALEGA&Ccedil;&Atilde;O DE REVENDA DO BEM PELA R&Eacute; PARA A AUTORA. PEDIDO DE REVOGA&Ccedil;&Atilde;O DA PROCURA&Ccedil;&Atilde;O. IMPROCED&Ecirc;NCIA. PAGAMENTO DO PRE&Ccedil;O REALIZADO PARA TERCEIRO. AUS&Ecirc;NCIA DE COMPROVA&Ccedil;&Atilde;O DE ANU&Ecirc;NCIA DA R&Eacute;. RECURSO CONHECIDO E DESPROVIDO. SENTEN&Ccedil;A MANTIDA.1. Exordial: Narra a parte autora que adquiriu um im&oacute;vel, junto &agrave; CAIXA, por meio de financiamento imobili&aacute;rio e que, h&aacute; cerca de sete anos, vendeu o &aacute;gio desse im&oacute;vel para a r&eacute;, mediante contrato particular, outorgando-lhe, ainda, em 03/08/2015, uma procura&ccedil;&atilde;o p&uacute;blica em causa pr&oacute;pria. Afirmou que cerca de 4 meses antes de propor a a&ccedil;&atilde;o, que foi protocolizada em 30/08/2023, a r&eacute; revendeu o &aacute;gio para a autora, motivo pelo qual retomou a posse do &iacute;movel ap&oacute;s o pagamento. Contudo, ao dirigir-se at&eacute; o cart&oacute;rio para revogar a citada procura&ccedil;&atilde;o, foi informada de que isso s&oacute; seria poss&iacute;vel com a presen&ccedil;a da r&eacute;, que se nega a comparecer. Irresignada, ajuizou a a&ccedil;&atilde;o, para requerer o cancelamento da procura&ccedil;&atilde;o concedida &agrave; reclamada.1.1 Ressalta-se que, na contesta&ccedil;&atilde;o, a r&eacute; narra que em janeiro de 2022 se casou com o Sr. J&uacute;nior Cesar Ananias e que se separaram em meados de dezembro de 2022, momento em que o senhor Ananias amea&ccedil;ou sua vida e a expulsou do imovel objeto da lide. Por essa raz&atilde;o, assegura que n&atilde;o revendeu o im&oacute;vel a autora, especialmente porque o comprovante da suposta compra e venda foi realizado na conta banc&aacute;ria de seu ex-c&ocirc;njuge, que n&atilde;o tinha permiss&atilde;o para a venda do im&oacute;vel.2. Senten&ccedil;a (mov. n.&ordm; 17): Na origem, o pedido foi julgado improcedente, sob o fundamento de que &ldquo;Sendo unicamente de direito a quest&atilde;o posta neste processo, de pronto autorizado est&aacute; o julgamento da lide, nos termos do artigo 355, inciso I do C&oacute;digo de Processo Civil. [...] Pelas provas colhidas nos autos tudo indica que a demandante n&atilde;o comprovou o fato constitutivo do seu direito, uma vez que consta como benefici&aacute;rio, recibo de pagamento, acostado no evento 01-arquivo 06, o ex-c&ocirc;njuge da requerida, JUNIOR CESAR ANANIAS. Ademais, a autora n&atilde;o acostou nenhum instrumento contratual, a fim de comprovar que adquiriu o &lsquo;&aacute;gio&rsquo; da requerente, diferente do primeiro neg&oacute;cio jur&iacute;dico, em que as partes formalizaram contrato de compra e venda, bem como outorgou-se procura&ccedil;&atilde;o p&uacute;blica ao adquirente. [...] a requerida, quando adquiriu o im&oacute;vel (03/08/2015), era solteira, e, posteriormente, casou-se no regime de comunh&atilde;o parcial de bens (20/01/2022- certid&atilde;o de casamento evento 14-arquivo 02), de modo que o bem, em regra n&atilde;o entra na partilha de bens, em virtude do div&oacute;rcio da requerida com o seu ex-c&ocirc;njuge, benefici&aacute;rio do recibo de pagamento, acostado no evento 01. [...] a parte autora n&atilde;o comprovou a anu&ecirc;ncia da requerida acerca da suposta venda do im&oacute;vel, de modo que o neg&oacute;cio n&atilde;o possui validade.[...] &rdquo;.3. Recurso Inominado (mov. n.&ordm; 21): Irresignada, a autora interp&ocirc;s recurso inominado, sustentando que teve seu direito &agrave; produ&ccedil;&atilde;o de prova oral cerceado, visto que a mesma n&atilde;o foi intimada para apresentar as provas a serem produzidas. Alega, ainda, o cerceamento ao direito de defesa, posto que a realiza&ccedil;&atilde;o da audi&ecirc;ncia de instru&ccedil;&atilde;o era de grande necessidade para o desenvolvimento do processo. Quanto &agrave; revoga&ccedil;&atilde;o da procura&ccedil;&atilde;o p&uacute;blica, sustentou que ao recomprar o &aacute;gio do im&oacute;vel, em 05/2023, a procura&ccedil;&atilde;o n&atilde;o se faz mais necess&aacute;ria. Deste modo, requereu que a senten&ccedil;a seja cassada, por viola&ccedil;&atilde;o ao direito de defesa, ou, quando n&atilde;o, reformada para que o mandado outorgado seja revogado.4. Contrarraz&otilde;es (mov. n.&ordm; 30): A recorrida refutou os argumentos do recurso inominado, pugnando pela manuten&ccedil;&atilde;o da senten&ccedil;a.5. Recurso pr&oacute;prio, tempestivo e isento de preparo, por ser a recorrente benefici&aacute;ria da justi&ccedil;a gratuita. Preenchidos os pressupostos de admissibilidade, conhe&ccedil;o do recurso.6. Fundamentos do reexame.6.1 Quanto &agrave; preliminar aventada, n&atilde;o h&aacute; que se falar em cerceamento ao direito de defesa, porquanto, a produ&ccedil;&atilde;o de prova oral e testemunhal n&atilde;o se mostra imprescind&iacute;vel e tampouco foi justificada pela requerida, n&atilde;o possuindo o cond&atilde;o de alterar o resultado do julgamento. Portanto, rejeito a preliminar arguida.6.2 Quanto ao m&eacute;rito, nos termos do artigo 46 da Lei n.&ordm; 9.099/95, se a senten&ccedil;a for confirmada pelos pr&oacute;prios fundamentos, a s&uacute;mula do julgamento servir&aacute; de ac&oacute;rd&atilde;o.7. RECURSO CONHECIDO E DESPROVIDO, para manter a senten&ccedil;a por seus pr&oacute;prios fundamentos.8. Recorrente condenada ao pagamento das custas processuais e honor&aacute;rios advocat&iacute;cios, estes arbitrados em R$ 1.300,00 (mil e trezentos reais), nos termos do art. 55 da Lei n.&ordm; 9.099/95, ficando, no entanto, sobrestado o pagamento, tendo em vista ser benefici&aacute;ria da assist&ecirc;ncia judici&aacute;ria (art. 98, &sect; 3&ordm;, do CPC). 9. Advirta-se que se opostos embargos de declara&ccedil;&atilde;o com car&aacute;ter protelat&oacute;rio, ser&aacute; aplicada multa com fulcro no art. 1.026, &sect; 2&ordm;, do C&oacute;digo de Processo Civil, se houver n&iacute;tido prop&oacute;sito de rediscutir o m&eacute;rito da controv&eacute;rsia.</p>
+									<div class="conteudoFormatado" style="display:none"></div>
+									<span class="ementaDestaques" style="display:none">
+											<span class="ementaDestaque">casamento evento 14-arquivo 02), de modo que o bem, em regra n&atilde;o entra na partilha de bens, em virtude do &lt;em class=&quot;hlt1&quot;&gt;div&oacute;rcio&lt;/em&gt;</span>
+											</span>
+									</div>		
+								<hr class="hr-dashed-white-line" />																				
+							</fieldset>
+						</div>
+				</form>			
+		</div>
+	</div>
+	<div id="dialog" style="display:none">&nbsp;</div>
+	
+<div id="busca_padrao" class="modalBusca">
+	<div id='modalBusca-content' class="modalBusca-content1 ___Movimentavel">
+		<div id='modalBusca-content-titulo' class="modalTitulo"><p id='modalTitulo'></p><span class="modal_close" onclick='fecharBuscaPadrao()'>&times;</span></div> 
+		<div class="modalBusca-content2">
+			<fieldset id="formLocalizar" > 
+				<legend id="legenda" ></legend>
+				<div class='float_label_form' id='busca_padrao_campos'></div>
+				<br />
+				<div class="Centralizado">
+					<input type="submit" id="busca_padraoLocalizar" name="busca_padraoLocalizar" value="Consultar" onclick="javascript:buscaDadosModal(_stTempRetorno, _paginaAtual, _numeroFiltros , '0', _tamanho, _id, _descricao, _colunasTabela, _fieldName,_filtro,_filtro2); return false;"/>
+				</div>
+			</fieldset>	
+			<div id='divTabelaBuscaPadrao' class="divTabela"></div>
+			<div id="PaginacaoBuscaPadrao" class="Paginacao"></div>
+		</div>
+	</div> 
+</div>
+
+<div id="infoPasso" style="display:none" class="modalBusca">
+	<div class="modalBusca-content1 ___Movimentavel">
+		<div class="modalTitulo"><p id='modalTitulo'></p><span class="modal_close" onclick='$("#infoPasso").hide();'>&times;</span></div> 
+		<div class="modalBusca-content2">
+			<div id="divInfoPasso" class="divEditar"> 
+				
+			</div>
+		</div>
+	</div> 
+</div>
+
+<div id="infoFoto" style="display:none" class="modalBusca">
+	<div class="modalBusca-content1 ___Movimentavel">
+		<div class="modalTitulo"><p id='modalTitulo'></p><span class="modal_close" onclick='$("#infoFoto").hide();'>&times;</span></div> 
+		<div class="modalBusca-content2">
+			<div id="divInfoPasso" class="divEditar Centralizado"> 
+				<img id='img_infoFoto'>
+			</div>
+		</div>
+	</div> 
+</div>
+
+<div id="infoFormulario" style="display:none" class="modalBusca">
+	<div class="modalBusca-content1 ___Movimentavel">
+		<div class="modalTitulo"><p id='modalTitulo'></p><span class="modal_close" onclick='$("#infoFormulario").hide();'>&times;</span></div> 
+		<div class="modalBusca-content2">
+			<div id="divinfoFormulario" class="divEditar Centralizado"> 				
+			</div>
+		</div>
+	</div> 
+</div>
+
+<div id="divPortaTabela" style="display:none" class="divPortaTabela ___Movimentavel">
+	<div class="divPortaTabelaTitulo"><p id='divPortaTabelaTitulo'></p><span class="modal_close" onclick='$("#divPortaTabela").hide();'>&times;</span></div>
+	<div class='tableview'> 
+		<div id="divPortaTabelaConteudo" class="Centralizado divPortaTabelaConteudo tableview-holder"> 
+		
+		</div>
+	</div>
+</div> 
+
+<input type="text" style="display:none">
+<input type="password" style="display:none">
+<div id='divLerSenha'  class='divFundoEscuro' style = "display:none">
+	<div id='divPortaSenha' class='divCentroTela' >
+		<h1>Digite a senha do certificado digital</h1>
+		<hr/>
+		<input type='password' name='senhaCertificado' id='senhaCertificado' autocomplete='off' ><br />
+		<div  style="text-align: left;">
+			<input type="checkbox" name='salvarSenhaCertificado' id='salvarSenhaCertificado' >Memorizar a senha do certificado
+		</div>
+		<hr/>
+		<div id="divBotoesCentralizadosAssinador" style="text-align: right; margin-top: 8px;">
+			<button id='but_senhaDigita' type="button">
+				Assinar
+	 		</button>
+	 		<button id='but_cancelar' type="button" onclick="javascript:$('#divLerSenha').hide(); $('#senhaCertificado').val(''); return false;">
+				Cancelar
+	 		</button>
+	 	</div>		
+	</div>
+</div>
+ 
+<script type="text/javascript" src="./js/fonte_contraste.js?v=20261226"></script>
+<script type="text/javascript" >
+  
+	var _stTempRetorno;
+	var _boMostrarExcluir;
+	var _paginaAtual;
+	var _nomeBusca;
+	var _tamanhoRetornoConsulta;	
+	var _numeroFiltros;
+	var _tamanho;
+	var _id;
+	var _descricao;
+	var _colunasTabela;
+	var _fieldName;
+	var _filtro;
+	var _filtro2;
+	
+	var mousePosition;
+	var offset = [0,0];	
+	var isDown = false;
+	
+		
+	function acionarBotao(event,id_botao){
+		if (event.keyCode==13){
+			$("#" + id_botao ).trigger('click');
+		}
+	}
+
+	function fecharBuscaPadrao() {
+		$("#busca_padrao").hide();
+		$("#busca_padrao_campos").html('');
+	}
+	
+	function MostrarBuscaPadrao(field, ct, titulo, legenda, id, descricao, campos, colunasTabela, paginaAtual, tamanhoConsulta, filtro, filtro2, params){
+
+		_paginaAtual = paginaAtual;
+		_numeroFiltros = campos.length;
+		_tamanho = tamanhoConsulta;
+		_stTempRetorno = ct;
+		_descricao = descricao;
+		_colunasTabela=colunasTabela;
+		_filtro=$("#" + field + " #"+ filtro).val();
+		_filtro2=$("#" + field + " #"+ filtro2).val();
+
+        _filtro = ['null', 'undefined', '', null, undefined].includes(_filtro) ? '' : _filtro;
+        _filtro2 = ['null', 'undefined', '', null, undefined].includes(_filtro2) ? '' : _filtro2;
+
+		$("#modalTitulo").html(titulo) ;
+		$("#legenda").html(legenda);		
+		
+		var descricaoCabecalho = _descricao;
+		var st_campos ="";
+		var stTabela = "";		
+
+		if (params) {
+			if (params['cabecalhoDescricao']) {
+				descricaoCabecalho = params['cabecalhoDescricao'];
+			}
+		}
+		
+		for (var i = 0; i < campos.length; i++) {
+			st_campos += '<div class="col90 float_label">';			
+			st_campos += '<input id="nomeBusca'+(i+1)+'" class="float_label_input" onkeypress="acionarBotao(event,\'busca_padraoLocalizar\');" placeholder="'+campos[i]+'" name="nomeBusca'+(i+1)+'" value="" type="text">';
+			st_campos += '<label for="nomeBusca'+(i+1)+'">'+campos[i]+'</label>'; 
+			st_campos += '</div>';
+		}
+		
+		if (_id!=id || field!=_fieldName){
+			_id = id;
+			_fieldName= field;
+			stTabela += '	<table id="tabelaLocalizar" class="Tabela">';
+			stTabela += '		<thead>';
+			stTabela += '			<tr>';
+			stTabela += '				<th align="Center" style="width: 50px;"></th>';
+			if (descricaoCabecalho === 'FontePagadora') {
+				stTabela += '				<th align="Center" style="width: 120px;">CNPJ</th>';
+				stTabela += '				<th align="left">Fonte Pagadora</th>';
+			} else {
+				stTabela += '				<th align="Center" style="width: 120px;">Id</th>';
+				stTabela += '				<th align="left">'+descricaoCabecalho+'</th>';
+			}
+			for (var i = 0; i < colunasTabela.length; i++) {
+				stTabela += '			<th align="left">'+ colunasTabela[i] +'</th>';
+			}
+			//stTabela += '				<th class="colunaMinima" title="Seleciona o registro para edição">Selecionar</th>';	
+			stTabela += '			</tr>';
+			stTabela += '		</thead>';
+			stTabela += '		<tbody id="CorpoTabela">&nbsp;</tbody>';
+			stTabela += '	</table>';	  		
+			$("#divTabelaBuscaPadrao").html(stTabela) ;
+			$("#PaginacaoBuscaPadrao").html("") ;
+		}
+		
+		$("#busca_padrao_campos").html(st_campos) ;
+		$("#busca_padrao").show();
+		/*$("#busca_padrao").css({'visibility':'visible','opacity':'1'});*/
+		//var doc = document.documentElement.clientHeight ? document.documentElement : document.body;
+// 		var posicao   = ((this.height() - $("#modalBusca-content1").outerHeight()) / 2) + "px";
+// 		alert(posicao);
+// 		alert(this.top + " " + this.left);
+		
+		//posição do objeto na tela
+// 		event = event || window.event;
+// 		var source = event.target || event.srcElement;
+		 				
+// 		var topRelativo = (($(document).height() - $("#modalBusca-content").height() )/2) - ($("#modalBusca-content").height() /3);
+		
+// 		//$("#modalBusca-content").css({'top':topRelativo});
+// 		var posicaoY = source.y || source.offsetTop; 														
+// 		//var posicaoX = source.x || source.offsetLeft;
+		
+//  		if(posicaoY>120){
+//  			$("#modalBusca-content").css({'top':posicaoY-100}); 			
+//  		}else{
+//  			$("#modalBusca-content").css({'top':posicaoY});
+//  		}
+		//var leftRelativo = ($(document).width() - $("#modalBusca-content").width() )/2;
+		
+		//$("#modalBusca-content").css({'left':leftRelativo});
+		
+	}
+		
+	
+	//window.toggleContrast=function(){Contrast.toogle()};
+	
+	window.addEventListener("keydown", function(event ){parent.postMessage({'origem':'corpo','comando':'keydown','key':event.key,'keycode':event.keyCode}); });
+	window.addEventListener("keyup", function(event ){parent.postMessage({'origem':'corpo','comando':'keyup','key':event.key,'keycode':event.keyCode}); });
+		
+	//guardo aqui as teclas apertadas e não soltadas
+	var mapTeclas = new Map();
+	
+	function teclaApertada ( codigo){
+		mapTeclas.set(codigo, true);
+		//console.log(codigo + '  1');
+		//ativar menu quando apertar ctrl+alt+m
+		// ctrl =17    alt = 18    m = 77  shift = 16 173 = menos  61 = mais 67 = c  89 = y
+		if(mapTeclas.get(17) && mapTeclas.get(18) && mapTeclas.get(77) ){
+			
+			//console.log($('#menu > #0'));
+			$('#0').show();
+			$('#0').focus();
+		}else if(mapTeclas.get(17) && mapTeclas.get(18) && mapTeclas.get(173) ){
+			$("#FonteDiminuir").trigger('click');
+			//fonte('d');
+		}else if(mapTeclas.get(17) && mapTeclas.get(18) && mapTeclas.get(61) ){
+			$("#FonteAumentar").trigger('click');
+			//fonte('a');
+		}else if(mapTeclas.get(17) && mapTeclas.get(18) && mapTeclas.get(89) ){
+			$("#ContrasteAlterar").trigger('click');
+			//window.toggle();
+		}
+	}
+	
+	function teclaLiberada (codigo){
+		//mapTeclas.clear();
+		mapTeclas.delete(codigo);
+	}
+	
+	var eventMethod = window.addEventListener ? "addEventListener" : "attachEvent";
+	var eventer = window[eventMethod];
+	var messageEvent = eventMethod == "attachEvent" ? "onmessage" : "message";
+	
+	// Listen to message from child window
+	eventer(messageEvent,function(event) {
+		 if (!event.origin.includes( "localhost:8080") && !event.origin.includes("projudi.tjgo.jus.br") && !event.origin.includes("projudi-teste.tjgo.jus.br") ){
+			  return;
+		  }
+		  
+		  var origem = event.data.origem;
+		  if(origem=='corpo'){				
+				if(event.data.comando){
+					//console.log("header " + event.data.comando + " " + event.data.key + " " +  event.data.keycode  );										
+				    									    
+					if ( event.data.comando=="keydown"){						
+						teclaApertada(event.data.keycode);
+					}else if (event.data.comando=="keyup"){
+						teclaLiberada(event.data.keycode);
+					}					
+				}
+		  }else if(origem=='menu'){
+			 //var stComando = ; 
+			 //alert(stComando);
+			 
+			 //alert(window[toogle];
+			  var comando = window[event.data.comando];
+			  //alert(comando);
+			  if(comando){
+			  	//console.log("body " + event.data.comando);
+			    comando();
+			   	//window.Contrast[event.data.comando]();
+			  }
+		  }				  
+	});	
+  
+	function infoPasso( id_form, id, titulo){
+		var campos = $('table#tb_'+id_form+ ' tr#tr_'+ id ).attr("campos");
+		var obJson = JSON.parse(campos);
+		//console.log(campos);
+		var ids = Object.keys(obJson);
+		var valores = Object.values(obJson);
+		var stFormulario ='<fieldset class="formEdicao">'
+		stFormulario+='<legend class="formEdicaoLegenda">'+titulo+'</legend>';
+		for(var i=0; i<ids.length;i++){
+			if (Array.isArray(valores[i])){
+				var stValor = JSON.stringify(valores[i]);
+				stFormulario+='<div class="col100"><label class="formEdicaoLabel">' + ids[i] + '</label> <Text rows="6" cols="150" class="formEdicaoInputSomenteLeitura" readonly="true">' + stValor + '</Text></div>';
+			}else{
+				var tamanhoColuna= 15;
+				var qtdCaracteresColl = ids[i].length;
+				if (valores[i].length>ids[i].length){
+					qtdCaracteresColl= valores[i].length;
+				}
+				if( qtdCaracteresColl<=10){									tamanhoColuna = 10;}
+				else if( qtdCaracteresColl>10 && qtdCaracteresColl<=20){	tamanhoColuna = 15; }
+				else if( qtdCaracteresColl>20 && qtdCaracteresColl<=30){	tamanhoColuna = 20; }
+				else if( qtdCaracteresColl>30 && qtdCaracteresColl<=40){	tamanhoColuna = 25; }
+				else if( qtdCaracteresColl>40 && qtdCaracteresColl<=50){	tamanhoColuna = 30; }
+				else if( qtdCaracteresColl>50 && qtdCaracteresColl<=60){	tamanhoColuna = 35; }
+				else if( qtdCaracteresColl>60 && qtdCaracteresColl<=70){	tamanhoColuna = 40; }
+				else if( qtdCaracteresColl>70 && qtdCaracteresColl<=80){	tamanhoColuna = 45; }
+				else if( qtdCaracteresColl>80 && qtdCaracteresColl<=90){	tamanhoColuna = 50 }
+				else if( qtdCaracteresColl>90 && qtdCaracteresColl<=100){	tamanhoColuna = 55; }
+				else if( qtdCaracteresColl>100 && qtdCaracteresColl<=110){	tamanhoColuna = 60; }
+				else if( qtdCaracteresColl>110 && qtdCaracteresColl<=120){	tamanhoColuna = 65; }
+				else if( qtdCaracteresColl>120 && qtdCaracteresColl<=130){	tamanhoColuna = 70; }
+				else if( qtdCaracteresColl>130 && qtdCaracteresColl<=140){	tamanhoColuna = 75; }
+				else if( qtdCaracteresColl>140 && qtdCaracteresColl<=150){	tamanhoColuna = 80; }
+				else if( qtdCaracteresColl>150 && qtdCaracteresColl<=160){	tamanhoColuna = 85; }
+				else if( qtdCaracteresColl>160 && qtdCaracteresColl<=170){	tamanhoColuna = 90; }
+				else if( qtdCaracteresColl>170){							tamanhoColuna = 100; }
+				
+				stFormulario+='<div class="col' + tamanhoColuna + '"><label>' + ids[i] + '</label> <input class="formEdicaoInputSomenteLeitura" type="text" readonly="true" size="' + valores[i].length + '" value="' + valores[i] + '"/></div>';
+			}
+		}
+		$('div#divInfoPasso').html(stFormulario);
+		$("#infoPasso").show();
+	}
+	function infoFoto(id){		
+		$('img#img_infoFoto').attr('src', $('img#foto'+id).attr('src'));
+		$("#infoFoto").show();
+	}
+	
+	$(document).ready(function() {
+		
+		var mensagemErro = '';		 
+		var mensagemOk = '';
+		var titulo ='Processo Judicial';						
+		var availableTags;
+		
+// 		$( function() {
+// 		   $( ".___Movimentavel" ).draggable();
+// 		});
+		  
+		if (((mensagemErro!='') && (mensagemErro!='null')) || ((mensagemOk!='') && (mensagemOk!='null'))){
+			
+			if ((mensagemErro!='') && (mensagemErro!='null')) {
+				//titulo+=" Erro";
+				mostrarMensagemErro(titulo, mensagemErro);												
+			}else{
+				//titulo+=" Ok";					
+				mostrarMensagemOk(titulo, mensagemOk);
+			}
+			
+			$('#divCorpo').focus();	
+						
+			$('html, body',window.parent.document).animate({scrollTop:0}, 'slow');
+		}
+		
+		
+		
+		window.Contrast.check();
+		
+    }); 
+</script>
+
+	</body>
+</html>
