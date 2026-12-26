@@ -668,8 +668,9 @@ Assim ficam as linhas em que a coluna sai vazia, porque a decisão não é de
 nenhuma das duas instâncias ou porque o portal não diz de quem ela é. São todas
 as do TJPB; as dos Tribunais de Alçada, já extintos, no TJPR, no TJRJ e no TJRS;
 as de 1º grau que a busca do TJGO, do TJRN, do TJRO e do TJSC pode trazer; as do
-TJPI sem o órgão, como as súmulas; e as que uma pasta de `retomada` guardou
-antes de a coluna existir.
+TJPI sem o órgão, como as súmulas; e as páginas que uma pasta de `retomada`
+guardou antes de a coluna existir. A pasta que já estava completa sai sem a
+coluna: para tê-la, colete numa pasta nova.
 
 `baixar_sg` e `origem` continuam a fazer a mesma busca de antes, com
 `DeprecationWarning`, e saem na 0.9.0.

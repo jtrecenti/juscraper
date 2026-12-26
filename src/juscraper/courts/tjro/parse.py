@@ -27,9 +27,8 @@ def _instancia(source: dict) -> Instancia | None:
     O ``grau_jurisdicao`` separa só o 1º grau: em 26/12/2026, valia 2 também nas turmas recursais, e 1 nas sentenças,
     que vêm sem o órgão colegiado e com a vara ou o juizado em ``ds_orgao_julgador``.
     """
-    if str(source.get("grau_jurisdicao")) != "2":
-        return None
-    return instancia_do_orgao(source.get("ds_orgao_julgador_colegiado") or source.get("ds_orgao_julgador"))
+    instancia = instancia_do_orgao(source.get("ds_orgao_julgador_colegiado") or source.get("ds_orgao_julgador"))
+    return instancia if instancia == "turma_recursal" or str(source.get("grau_jurisdicao")) == "2" else None
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:

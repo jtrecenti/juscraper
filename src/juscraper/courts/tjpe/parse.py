@@ -6,7 +6,7 @@ from datetime import date
 
 from juscraper.common.datas import ler_data_e_hora_iso, ler_data_iso
 from juscraper.common.sob_demanda import pd
-from juscraper.common.texto import clean_document_text
+from juscraper.common.texto import clean_document_text, sem_acento
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
 
@@ -57,7 +57,7 @@ def _instancia(orgao: str | None) -> Instancia | None:
     """De quem é a decisão, pelo órgão; as "Turmas Extraordinárias" são dos juizados, sem o "Recursal" no nome."""
     # Em 26/12/2026, 49 dos 300 recursos inominados vistos eram delas ("3º Gabinete da 2ª Turma Extraordinária"). No
     # 2º grau, as turmas são de câmara ("1ª Câmara Regional de Caruaru - 2ª Turma") ou de núcleo.
-    if orgao is not None and "turma extraordinária" in orgao.lower():
+    if orgao is not None and "TURMA EXTRAORDINARIA" in sem_acento(orgao).upper():
         return "turma_recursal"
     return instancia_do_orgao(orgao)
 
