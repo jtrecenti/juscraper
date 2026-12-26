@@ -1,16 +1,16 @@
 """Offline contract tests for TJMG cjsg.
 
-TJMG hits four endpoints in strict sequence per ``cjsg`` call:
+TJMG hits three endpoints in strict sequence per ``cjsg`` call (the search
+form, ``formEspelhoAcordao.do``, is only fetched to resolve filters by name):
 
-1. ``GET formEspelhoAcordao.do`` — initial form (HTML).
-2. ``GET captcha.svl?<timestamp>`` — 5-digit numeric captcha image
+1. ``GET captcha.svl?<timestamp>`` — 5-digit numeric captcha image
    (PNG). The scraper writes it to a temporary file and decodes it via
    ``txtcaptcha`` (lazy import; optional extra ``[captcha]`` in
    ``pyproject.toml``).
-3. ``POST .../ValidacaoCaptchaAction.isCaptchaValid.dwr`` — DWR
+2. ``POST .../ValidacaoCaptchaAction.isCaptchaValid.dwr`` — DWR
    plaintext call validating the decoded captcha. Server flags the
    session; subsequent searches reuse it.
-4. ``GET pesquisaPalavrasEspelhoAcordao.do?...`` — actual results
+3. ``GET pesquisaPalavrasEspelhoAcordao.do?...`` — actual results
    (paginated by ``numeroRegistro = (pagina-1) * tamanho_pagina + 1``).
 
 Pytest never decodes the real captcha: the contract patches
@@ -19,7 +19,7 @@ Pytest never decodes the real captcha: the contract patches
 captured PNG sample is shipped as-is to keep the contract close to live
 HTTP, but it's never read by the decoder under test.
 
-``OrderedRegistry`` is used because the four endpoints are URL-distinct
+``OrderedRegistry`` is used because the three endpoints are URL-distinct
 *per call*, but multi-page scenarios issue two GETs to the same
 ``pesquisaPalavrasEspelhoAcordao.do`` URL with different
 ``numeroRegistro`` query params; ordered matching keeps the contract
@@ -40,7 +40,7 @@ from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.parse import cjsg_parse
 from tests._helpers import load_sample_bytes, query_param_subset_matcher, timeout_enviado, urls_enviadas
 from tests.tjmg._cjsg_contract import _add_search
-from tests.tjmg._helpers import FALHAS_DE_REDE, FORM_URL, SEARCH_URL, add_captcha, add_dwr, add_form
+from tests.tjmg._helpers import FALHAS_DE_REDE, IMAGEM_URL, SEARCH_URL, TAMANHO_DOS_SAMPLES, add_captcha, add_dwr
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -48,7 +48,6 @@ from tests.tjmg._helpers import FALHAS_DE_REDE, FORM_URL, SEARCH_URL, add_captch
 def test_cjsg_no_results_sem_a_pagina_1_pedida_nao_avisa_pagina_fora(mocker, caplog):
     """Busca vazia com ``paginas=[2, 3]``: nada a baixar nem a avisar além de "nenhum resultado"."""
     mocker.patch("time.sleep")
-    add_form()
     add_captcha()
     add_dwr()
     _add_search("cjsg/no_results.html", {"numeroRegistro": "1"})
@@ -65,7 +64,6 @@ def test_cjsg_no_results_sem_a_pagina_1_pedida_nao_avisa_pagina_fora(mocker, cap
 def test_cjsg_revalida_captcha_quando_sessao_expira(mocker):
     """HTTP 401 no meio da paginacao dispara nova validacao do captcha e repete a pagina."""
     mocker.patch("time.sleep")
-    add_form()
     add_captcha()
     add_dwr()
     _add_search("cjsg/results_normal_page_01.html", {"numeroRegistro": "1"})
@@ -75,12 +73,11 @@ def test_cjsg_revalida_captcha_quando_sessao_expira(mocker):
         status=401,
         match=[query_param_subset_matcher({"numeroRegistro": "11"})],
     )
-    add_form()
     add_captcha()
     add_dwr()
     _add_search("cjsg/results_normal_page_02.html", {"numeroRegistro": "11"})
 
-    df = jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
+    df = jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert df["processo"].nunique() > 10
     assert sum("isCaptchaValid" in url for url in urls_enviadas()) == 2
@@ -95,13 +92,11 @@ def test_cjsg_401_que_persiste_apos_revalidar_guarda_as_paginas_baixadas(mocker)
     o 401 de credencial de quem usa que propaga: a página 1 fica em ``.resultado``.
     """
     mocker.patch("time.sleep")
-    add_form()
     add_captcha()
     add_dwr()
     _add_search("cjsg/results_normal_page_01.html", {"numeroRegistro": "1"})
     for revalidacao in range(3):
         if revalidacao:
-            add_form()
             add_captcha()
             add_dwr()
         responses.add(
@@ -109,7 +104,7 @@ def test_cjsg_401_que_persiste_apos_revalidar_guarda_as_paginas_baixadas(mocker)
         )
 
     with pytest.raises(ColetaParcialError) as erro:
-        jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
+        jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert isinstance(erro.value.__cause__, requests.HTTPError)
     assert not isinstance(erro.value.__cause__, CredencialRecusadaError)
@@ -123,7 +118,6 @@ def test_cjsg_401_que_persiste_apos_revalidar_guarda_as_paginas_baixadas(mocker)
 def test_cjsg_retenta_falha_de_rede_na_paginacao(mocker, falha):
     """Conexao derrubada ou leitura lenta numa pagina ganha nova tentativa (#440)."""
     mocker.patch("time.sleep")
-    add_form()
     add_captcha()
     add_dwr()
     _add_search("cjsg/results_normal_page_01.html", {"numeroRegistro": "1"})
@@ -135,7 +129,7 @@ def test_cjsg_retenta_falha_de_rede_na_paginacao(mocker, falha):
     )
     _add_search("cjsg/results_normal_page_02.html", {"numeroRegistro": "11"})
 
-    df = jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
+    df = jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert df["processo"].nunique() > 10
     assert sum("numeroRegistro=11" in url for url in urls_enviadas()) == 2
@@ -144,16 +138,15 @@ def test_cjsg_retenta_falha_de_rede_na_paginacao(mocker, falha):
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @pytest.mark.parametrize("falha", FALHAS_DE_REDE)
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_retenta_falha_de_rede_no_formulario(mocker, falha):
+def test_cjsg_retenta_falha_de_rede_no_captcha(mocker, falha):
     """O ``ReadTimeout`` do notebook (#440) vinha do formulario e do captcha."""
     mocker.patch("time.sleep")
-    responses.add(responses.GET, FORM_URL, body=falha)
-    add_form()
+    responses.add(responses.GET, IMAGEM_URL, body=falha)
     add_captcha()
     add_dwr()
     _add_search("cjsg/single_page.html", {"numeroRegistro": "1"})
 
-    df = jus.scraper("tjmg").cjsg("homicidio qualificado dolo eventual", paginas=1)
+    df = jus.scraper("tjmg").cjsg("homicidio qualificado dolo eventual", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) > 0
 
@@ -164,10 +157,10 @@ def test_cjsg_falha_de_rede_persistente_sobe_a_excecao_original(mocker):
     """Esgotadas as tentativas do perfil, a excecao de rede original sobe."""
     mocker.patch("time.sleep")
     for _ in range(TJMGScraper.perfis_http["cjsg"].max_retries):
-        responses.add(responses.GET, FORM_URL, body=requests.ConnectionError("reset"))
+        responses.add(responses.GET, IMAGEM_URL, body=requests.ConnectionError("reset"))
 
     with pytest.raises(requests.ConnectionError, match="reset"):
-        jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+        jus.scraper("tjmg").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 def _falha_persistente_na_pagina(numero_registro: str) -> None:
@@ -186,7 +179,6 @@ def _falha_persistente_na_pagina(numero_registro: str) -> None:
 def test_cjsg_falha_persistente_numa_pagina_guarda_as_anteriores(mocker, metodo):
     """Pagina 3 falha de vez: as paginas 1 e 2 vem lidas em ``.resultado``, e a busca para."""
     mocker.patch("time.sleep")
-    add_form()
     add_captcha()
     add_dwr()
     _add_search("cjsg/results_normal_page_01.html", {"numeroRegistro": "1"})
@@ -194,7 +186,7 @@ def test_cjsg_falha_persistente_numa_pagina_guarda_as_anteriores(mocker, metodo)
     _falha_persistente_na_pagina("21")
 
     with pytest.raises(ColetaParcialError, match=r"página 3 falhou.*faltam as páginas range\(3, 6\),") as erro:
-        getattr(jus.scraper("tjmg"), metodo)("dano moral", paginas=range(1, 6))
+        getattr(jus.scraper("tjmg"), metodo)("dano moral", paginas=range(1, 6), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     esperado = _texto_ausente_como_none(cjsg_parse(
         [load_sample_bytes("tjmg", f"cjsg/results_normal_page_0{n}.html").decode("iso-8859-1") for n in (1, 2)]
@@ -210,14 +202,13 @@ def test_cjsg_falha_persistente_numa_pagina_guarda_as_anteriores(mocker, metodo)
 def test_cjsg_falha_persistente_sem_pagina_baixada_sobe_a_excecao_original(mocker):
     """Sem pagina pedida ja baixada, nao ha parcial a guardar: a excecao de rede sobe."""
     mocker.patch("time.sleep")
-    add_form()
     add_captcha()
     add_dwr()
     _add_search("cjsg/results_normal_page_01.html", {"numeroRegistro": "1"})
     _falha_persistente_na_pagina("11")
 
     with pytest.raises(requests.ConnectionError, match="reset"):
-        jus.scraper("tjmg").cjsg("dano moral", paginas=[2, 3])
+        jus.scraper("tjmg").cjsg("dano moral", paginas=[2, 3], tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -232,11 +223,10 @@ def test_cjsg_falha_persistente_sem_pagina_baixada_sobe_a_excecao_original(mocke
 def test_cjsg_timeout_vem_do_perfil(mocker, politica, timeout):
     """Todas as requisicoes do cjsg usam o timeout do perfil, ajustavel por ``politica=``."""
     mocker.patch("time.sleep")
-    add_form()
     add_captcha()
     add_dwr()
     _add_search("cjsg/single_page.html", {"numeroRegistro": "1"})
 
-    jus.scraper("tjmg", politica=politica).cjsg("homicidio", paginas=1)
+    jus.scraper("tjmg", politica=politica).cjsg("homicidio", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
-    assert [timeout_enviado(c.request) for c in responses.calls] == [timeout] * 4
+    assert [timeout_enviado(c.request) for c in responses.calls] == [timeout] * 3

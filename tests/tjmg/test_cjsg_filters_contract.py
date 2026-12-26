@@ -43,7 +43,6 @@ def _add_search(expected_query_subset: dict[str, str]):
 def test_cjsg_all_filters_land_in_request(mocker):
     """All public filters propagate to the query string of the search GET."""
     mocker.patch("time.sleep")
-    add_form()
     add_captcha()
     add_dwr()
     _add_search({

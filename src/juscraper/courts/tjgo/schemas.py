@@ -60,7 +60,9 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
         "(23/12/2026).",
     )
     numero_processo: str | None = Field(default=None, description="Número CNJ do processo.")
-    tamanho_pagina: TamanhoPagina = Field(default=10, description="Itens por página (``qtdeItensPagina``).")
+    tamanho_pagina: TamanhoPagina = Field(
+        default=50, description="Itens por página (``qtdeItensPagina``), até 50, o máximo do formulário."
+    )
 
     @field_validator("id_serventia_subtipo")
     @classmethod

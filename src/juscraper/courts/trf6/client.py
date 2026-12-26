@@ -22,14 +22,14 @@ from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumento
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
-    MOTIVO_NAO_ENCONTRADO,
+    MOTIVO_RESPOSTA_PARCIAL,
     avisar_falhas,
     avisar_falhas_de_processos,
     exemplos_do_aviso,
     falhas_de_processos,
     linha_com_colunas,
 )
-from ...core.pecas import avisar_falhas_da_tabela
+from ...core.pecas import avisar_falhas_da_tabela, sem_o_processo
 from ...core.sessao import nova_sessao, timeout_em_tupla, timeout_valido
 from ...core.tabelas import coerce_br_date_and_datetime_columns
 from ...schemas import InputVinculos
@@ -40,18 +40,19 @@ from ...utils.consulta_em_lote import (
     linhas_de_processos,
     seguidos,
 )
-from ...utils.consulta_padrao import Padronizar
+from ...utils.consulta_padrao import Padronizar, nao_encontrado_na_linha_so_com_numero
 from ...utils.pagination import (
     OpcoesDaPasta,
     PastaDeRetomada,
     Retomada,
+    anotacao_da_pasta,
     baixar_com_retomada,
     exigir_pagina,
     tabela_da_retomada,
 )
 from ...utils.params import raise_on_extra_kwargs
 from ...utils.vinculos import linha_sem_informacao, linhas_do_processo, tabela_de_vinculos
-from .download import DETALHE, HEADERS, fetch_detail
+from .download import DETALHE, HEADERS, faltam_eventos, fetch_detail
 from .padrao import padronizar_cpopg
 from .parse import COLUNAS_DETALHE, parse_detail, parse_relacionados
 from .schemas import InputCpopgTRF6
@@ -158,6 +159,8 @@ class TRF6Scraper(BaseScraper):
 
     def _baixar(self, cnjs: list[str], retomada: Retomada | None = None, metodo: str = "cpopg") -> list[_Consulta]:
         """Detalhe HTML e motivo de falha de cada CNJ, na ordem da entrada; com ``retomada``, na pasta de ``metodo``."""
+        if retomada is not None and metodo == "cpopg":
+            _marcar_eventos_cortados(retomada)
         return consultar_em_lote(
             cnjs,
             LoteDeItens[str, _Consulta](
@@ -166,6 +169,8 @@ class TRF6Scraper(BaseScraper):
                 sleep_time=self.sleep_time,
                 encerrar=self._captcha_errando_sempre,
                 tabela_do_item=lambda cnj, consulta: _TABELAS[metodo]([consulta], [cnj]),
+                # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
+                sem_dados=sem_o_processo,
                 valido=numero_de_processo_valido,
             ),
             retomada=retomada,
@@ -188,6 +193,8 @@ class TRF6Scraper(BaseScraper):
         if inp.retomada is None:
             return tabela(self._baixar(cnjs, metodo=metodo), cnjs)
         pasta = self._baixar_na_pasta(inp, cnjs, metodo)
+        if metodo == "cpopg":
+            return self.cpopg_parse(pasta)
         return tabela_da_retomada(pasta, lambda _: tabela([], []), tribunal="TRF6", metodo=metodo)
 
     def _captcha_errando_sempre(self, consultas: list[_Consulta]) -> bool:
@@ -225,9 +232,10 @@ class TRF6Scraper(BaseScraper):
             **kwargs: Como em :meth:`cpopg`.
 
         Returns:
-            Lista na ordem da entrada, com o HTML do detalhe de cada CNJ ou
-                ``None`` (processo ausente, sob sigilo ou consulta que falhou);
-                com ``retomada``, a pasta, que :meth:`cpopg_parse` lê.
+            Lista na ordem da entrada, com o HTML do detalhe de cada CNJ, com
+                todos os eventos, ou ``None`` (processo ausente, sob sigilo ou
+                consulta que falhou, com o motivo num ``UserWarning``); com
+                ``retomada``, a pasta, que :meth:`cpopg_parse` lê.
         """
         inp, cnjs = self._validar(id_cnj, "cpopg_download", **kwargs)
         if inp.retomada is not None:
@@ -246,7 +254,9 @@ class TRF6Scraper(BaseScraper):
         """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
         O HTML que não é o detalhe do processo (o formulário, o captcha
-        recusado, o desafio do F5) vira linha só com ``id_cnj``, com ``UserWarning``.
+        recusado, o desafio do F5) vira linha só com ``id_cnj``, com
+        ``UserWarning``. O que só tem os 10 últimos eventos, baixado por uma
+        versão anterior, é lido, também com ``UserWarning``.
 
         Args:
             htmls: Lista devolvida por :meth:`cpopg_download` ou a pasta de ``retomada``.
@@ -261,7 +271,11 @@ class TRF6Scraper(BaseScraper):
             ValueError: ``htmls`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         if isinstance(htmls, (str, os.PathLike)):
-            return tabela_da_retomada(htmls, lambda _: _tabela([], []), tribunal="TRF6", metodo="cpopg")
+            df = tabela_da_retomada(htmls, lambda _: _tabela([], []), tribunal="TRF6", metodo="cpopg")
+            # O processo ausente que a versão 0.7.0 gravou não tem motivo.
+            df = nao_encontrado_na_linha_so_com_numero(df)
+            antiga = anotacao_da_pasta(htmls) != _PASTA_COM_TODOS_OS_EVENTOS
+            return _com_motivo_nos_cortados(df) if antiga else df
         if id_cnj_list is None:
             raise TypeError("TRF6Scraper.cpopg_parse exige id_cnj_list com a lista de htmls")
         if len(htmls) != len(id_cnj_list):
@@ -269,9 +283,8 @@ class TRF6Scraper(BaseScraper):
                 "htmls and id_cnj_list must have the same length "
                 f"({len(htmls)} != {len(id_cnj_list)})"
             )
-        rows = linhas_de_processos(
-            id_cnj_list, htmls, [None] * len(htmls), parse=_detalhe_conferido, logger=logger
-        )
+        motivos = [MOTIVO_RESPOSTA_PARCIAL if html and faltam_eventos(html) else None for html in htmls]
+        rows = linhas_de_processos(id_cnj_list, htmls, motivos, parse=_detalhe_conferido, logger=logger)
         self._avisar(id_cnj_list, [r.pop(COLUNA_MOTIVO_FALHA) for r in rows], "cpopg_parse")
         df = _detalhe_em_dataframe(rows)
         _avisar_sem_polos(df, "cpopg_parse")
@@ -283,6 +296,9 @@ class TRF6Scraper(BaseScraper):
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Consulta processos de 1º grau no eproc do TRF6.
+
+        ``movimentacoes`` traz todos os eventos, e não só os 10 últimos, que
+        são os que a página do processo mostra ao abrir.
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
@@ -300,8 +316,8 @@ class TRF6Scraper(BaseScraper):
                 ``orgao_julgador``, ``assuntos``, ``polo_ativo``,
                 ``polo_passivo``, ``mpf``, ``perito``, ``movimentacoes`` (com
                 ``data`` em ``date`` e ``data_hora`` em ``datetime``) e
-                ``motivo_falha``. ``motivo_falha`` é ``None`` quando a
-                consulta respondeu, mesmo para processo ausente ou sob sigilo
+                ``motivo_falha``. ``motivo_falha`` é ``None`` no
+                processo lido; ``nao_encontrado`` no ausente ou sob sigilo
                 (linha só com ``id_cnj``); ``captcha_esgotado`` quando o
                 captcha foi recusado em ``max_captcha_attempts`` tentativas.
                 As falhas saem num ``UserWarning`` ao fim. O bloqueio
@@ -393,6 +409,42 @@ def _tabela(consultas: list[_Consulta], cnjs: list[str]) -> pd.DataFrame:
     return _detalhe_em_dataframe(linhas_de_processos(cnjs, htmls, motivos, parse=parse_detail, logger=logger))
 
 
+_PASTA_COM_TODOS_OS_EVENTOS = "cpopg com todos os eventos"
+"""A anotação da pasta de ``retomada`` cujas linhas cortadas já têm motivo (:func:`_marcar_eventos_cortados`)."""
+
+
+def _eventos_cortados(movimentacoes: object) -> bool:
+    """Se a lista gravada por uma versão até a 0.7.0 para nos 10 últimos eventos: a completa acaba no evento 1.
+
+    A pasta guarda a tabela, e não o HTML com o link.
+    """
+    return isinstance(movimentacoes, list) and len(movimentacoes) == 10 and movimentacoes[-1]["evento"] != "1"
+
+
+def _marcar_eventos_cortados(retomada: Retomada) -> None:
+    """Dá ``resposta_parcial`` ao processo que uma versão até a 0.7.0 gravou cortado e sem motivo.
+
+    Com o motivo passageiro, o lote o pede de novo. Feito uma vez por pasta: o que esta versão grava já foi
+    conferido na página.
+    """
+    if retomada.anotacao() == _PASTA_COM_TODOS_OS_EVENTOS:
+        return
+    for posicao, gravada in retomada.gravadas().items():
+        tabela = retomada.tabela_gravada(posicao) if gravada.motivo is None else None
+        if tabela is not None and tabela["movimentacoes"].map(_eventos_cortados).any():
+            retomada.gravar_falha(posicao, _com_motivo_nos_cortados(tabela), MOTIVO_RESPOSTA_PARCIAL)
+    retomada.anotar(_PASTA_COM_TODOS_OS_EVENTOS)
+
+
+def _com_motivo_nos_cortados(df: pd.DataFrame) -> pd.DataFrame:
+    """A tabela com ``resposta_parcial`` nas linhas sem motivo e com :func:`_eventos_cortados`."""
+    df[COLUNA_MOTIVO_FALHA] = [
+        motivo or (MOTIVO_RESPOSTA_PARCIAL if _eventos_cortados(movimentacoes) else None)
+        for motivo, movimentacoes in zip(df[COLUNA_MOTIVO_FALHA], df["movimentacoes"], strict=True)
+    ]
+    return df
+
+
 def _tabela_de_vinculos(consultas: list[_Consulta], cnjs: list[str]) -> pd.DataFrame:
     """As linhas do :meth:`TRF6Scraper.vinculos`; a consulta que respondeu sem o processo sai ``nao_encontrado``."""
     lidas = linhas_de_processos(
@@ -406,7 +458,7 @@ def _tabela_de_vinculos(consultas: list[_Consulta], cnjs: list[str]) -> pd.DataF
             # Sem relacionados, a página omite a seção, sem dizer que não há.
             linhas += linhas_do_processo(consulta, lida["relacionados"], sem_vinculo=False)
         else:
-            linhas.append(linha_sem_informacao(consulta, lida[COLUNA_MOTIVO_FALHA] or MOTIVO_NAO_ENCONTRADO))
+            linhas.append(linha_sem_informacao(consulta, lida[COLUNA_MOTIVO_FALHA]))
     return tabela_de_vinculos(linhas)
 
 

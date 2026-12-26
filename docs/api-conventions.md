@@ -242,8 +242,8 @@ números de processo a consultar, que têm regra própria:
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, as
-categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
+TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, a sigla
+da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -439,7 +439,9 @@ mantêm laços de páginas próprios (ver [Falhas por linha](#falhas-por-linha))
 
 | Parâmetro | Tipo | Descrição |
 |-----------|------|-----------|
-| `tamanho_pagina` | `int` | Resultados por página (padrão `10`; `20` no TJES, por causa do servidor Elasticsearch, `100` no TSE e `250` no TJBA e no STF, para pedir menos páginas ao portal) |
+| `tamanho_pagina` | `int` | Resultados por página. O padrão é o maior que o portal serve com folga (ver [Menos pedidos aos portais](pedidos-aos-portais.md)) |
+
+No ComunicaCNJ e no PDPJ, o parâmetro se chama `itens_por_pagina`.
 
 `tamanho_pagina` é o nome canônico em todos os tribunais que deixam escolher
 o tamanho da página. O nome histórico que cada tribunal aceitava até a 0.5.0
@@ -1305,7 +1307,8 @@ a decisão, e `ementa` trazia só o começo dele. Agora, nas linhas de acórdão
   novas `relator` e `orgao_julgador`, também nas decisões terminativas.
 
 O acórdão com o relatório e o voto vem por `baixar_acordaos`. Nas decisões
-terminativas, nas súmulas e nas teses, `ementa` e `inteiro_teor` não mudam.
+terminativas, nas súmulas e nas teses, `inteiro_teor` não muda; `ementa` muda,
+como diz a seção seguinte.
 Não há ciclo de deprecação: a coluna não tem como avisar quem a lê, e manter a
 ementa nas duas duplicaria o dado.
 
@@ -1329,6 +1332,30 @@ df["texto"] = df["inteiro_teor"].fillna(df["ementa"])
 A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
 mudança, elas continuam com a `ementa` cortada, com o texto em `inteiro_teor` e
 sem as colunas novas: colete numa pasta nova.
+
+### TJPI `cjsg`: `ementa` vazia nas decisões sem ementa (depois da 0.7.0)
+
+Nas decisões terminativas, nas súmulas e nas teses, `ementa` trazia o `resumo`
+(o trecho que a página mostra) quando o texto não tinha o rótulo "Ementa:", e a
+ementa de um precedente quando o rótulo era o de um julgado citado. Agora traz
+só a ementa da própria decisão, inteira, e sai `None` quando não há uma, ou
+quando o texto foge das formas que o parser reconhece (2 de 164 decisões de uma
+conferência de 25/12/2026). O acórdão sem ementa no texto também sai `None`.
+`resumo` e `inteiro_teor` não mudam. Não há ciclo de deprecação: a coluna não
+tem como avisar quem a lê.
+
+```python
+df = jus.scraper("tjpi").cjsg("dano moral", paginas=1)
+
+# Só as decisões com ementa
+df[df["ementa"].notna()]
+
+# Para voltar a ter o trecho da página onde não há ementa
+df["ementa"] = df["ementa"].fillna(df["resumo"])
+```
+
+A pasta de `retomada` começada antes da mudança guarda as páginas já lidas, com
+a `ementa` antiga: colete numa pasta nova.
 
 ### TJPE `cjsg`: o novo sistema de busca (+Jurisprudência)
 
@@ -1659,6 +1686,18 @@ resultados foram listados, e 5.023 foram recusados; `N` é o total real.
   `ValueError`, e a mensagem dá o total.
 - Cada pedido ao TJMG leva de alguns segundos a mais de um minuto. Por isso,
   dividir a busca de um termo amplo é uma coleta longa.
+- O teto é só da busca de acórdãos. Nas outras (`base` diferente de
+  `"acordaos"` e o `cjpg`), não há divisão, e `auto_chunk=False` é recusado
+  no `cjsg`. Em 25/12/2026, o portal listou a última página de "dano moral" nas
+  sentenças de 2016 (71.112), nas monocráticas (11.736) e na Vice-Presidência
+  (9.102). As turmas recursais têm outro limite: o portal repete documentos,
+  e a coleta pode não trazer todos (ver
+  [Página que se repete](condutas-dos-sistemas.md#pagina-que-se-repete)).
+- **50 resultados por página**, o máximo do portal, menos nas turmas
+  recursais, em que são 10 (ver
+  [Menos pedidos aos portais](pedidos-aos-portais.md)). O padrão era 10 até a
+  0.7.0: a pasta de `retomada` começada com ele pede `tamanho_pagina=10` para
+  continuar.
 
 **TJPE.** O `cjsg` do TJPE (a API +Jurisprudência, desde dezembro de 2026)
 entrega no máximo 10.000 decisões por busca, e a contagem para aí. Com
@@ -2436,7 +2475,7 @@ dentro de todos os raspadores:
 
 Os métodos em lote mantêm uma linha por item pedido, mesmo quando o item
 falha, e dizem o motivo na coluna `motivo_falha` (`None` quando o item foi
-lido). Isso vale para:
+lido por inteiro). Isso vale para:
 
 - o `cpopg` (tabela `basicos`) do TJSP, TJAC, TJAL, TJAM e TJCE, e o
   `cposg` do TJSP;
@@ -2453,6 +2492,11 @@ As falhas de uma chamada vão para um único `UserWarning` no fim:
 res = tjsp.cpopg(cnjs)
 falhas = res["basicos"].query("motivo_falha.notna()")
 ```
+
+No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
+`nao_encontrado` é o processo que a consulta pública não devolve: o que não
+existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
+grau. O portal não diz qual dos casos é.
 
 No `cpopg` do eSAJ e no `cposg` do TJSP, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
@@ -2516,7 +2560,7 @@ erro, qualquer que seja o método:
 | `bloqueio_anti_bot` | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido. |
 | `captcha_esgotado` | O portal recusou o captcha resolvido em todas as tentativas. |
 | `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; no `cpopg` e no `cposg` do eSAJ, o aviso "multiplas consultas simultâneas" em todas as tentativas, ver [Condutas dos sistemas](condutas-dos-sistemas.md)). Espere e peça de novo as linhas que falharam. |
-| `resposta_parcial` | A fonte respondeu, mas diz que a resposta está incompleta (`contar_processos` do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log. |
+| `resposta_parcial` | A fonte respondeu, mas diz que a resposta está incompleta (`contar_processos` do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log. No `cpopg` do TRF6, o HTML ou a pasta de uma versão anterior, que só tem os 10 últimos eventos do processo. |
 | `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
 
 **Bloqueio e erro de disco.** Um bloqueio anti-robô vale para a sessão
@@ -2732,8 +2776,8 @@ aviso.
     14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões;
     `relevancia` perdeu 1 em duas de três.
   - Uma coleta completa (`paginas=None`) tira as linhas repetidas (`hash`,
-    `processo`, `data_publicacao` e `orgao_julgador_id` identificam uma
-    decisão) e pede de novo as páginas de cada janela, até quatro passadas
+    `processo`, `data_publicacao`, `orgao_julgador_id` e o texto identificam
+    uma decisão) e pede de novo as páginas de cada janela, até quatro passadas
     a mais, até as decisões distintas e as cópias da mesma página somarem o
     total da janela. Duas passadas seguidas sem nada novo param o processo, e
     um `DecisoesNaoServidasWarning` diz quantos resultados do total ficaram
@@ -2748,8 +2792,11 @@ aviso.
   25 vezes menos pedidos ao portal. A página pesa mais: em "dano moral", a
   busca de texto mais pesado, 250 decisões são 11 MB e levaram 23 segundos
   (25/12/2026); 1.000 são 44 MB e passam de 60 segundos. Para ver só uma
-  amostra, use `tamanho_pagina=10` com `paginas=1`. A pasta de `retomada`
-  começada com o padrão antigo pede `tamanho_pagina=10` para continuar.
+  amostra, use `tamanho_pagina=10` com `paginas=1`.
+- **A pasta de `retomada` começada na 0.7.0 não continua.** O modo de
+  reconhecer a decisão repetida mudou, e a pasta é recusada com
+  `PastaRecusadaError`. Recomece numa pasta nova; o que a antiga guarda ainda
+  se lê com `tjba.cjsg_parse("pasta")`.
 - **O total do portal conta decisões em dobro.** De 2015 a 2023, o portal
   guarda duas cópias iguais de muitas decisões do SAJ e do Projudi: em
   14/03/2018, as 514 do SAJ são 257. Conte pelas linhas da coleta completa, que
@@ -2768,9 +2815,10 @@ aviso.
 
   - Limite conhecido: na tabela lida de uma pasta de `retomada`, o aviso não
     separa as cópias, porque a pasta não guarda a página de cada linha.
-  - Limite conhecido: duas decisões do mesmo processo, dia e órgão podem ter o
-    mesmo `hash` e textos diferentes (um caso achado, no SAJ, em 15/03/2016).
-    A coleta completa fica com a primeira, sem aviso; com `paginas=`, vêm as duas.
+  - Duas decisões do mesmo processo, dia e órgão podem ter o mesmo `hash` e
+    textos diferentes (um caso achado, no SAJ, em 15/03/2016). A coleta
+    completa traz as duas. Para tirar as repetidas por conta própria, compare
+    também `ementa` e `inteiro_teor`.
   - Mais em [Condutas dos sistemas](condutas-dos-sistemas.md).
 
 ### STF `listar_decisoes`

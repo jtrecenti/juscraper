@@ -1,11 +1,11 @@
 """Offline contract tests for TJSP cposg.
 
-HTML flow: GET ``cposg/open.do`` → GET ``cposg/search.do``, which returns
-the process page itself or a modal/listing whose processes each come from
-``show.do``. The CNJ used here gets the process page from the search, and the
-scraper saves it under its ``cdProcesso`` value. The page leaves the
-movements to ``carregarMovimentacoesAjax.do`` (five rows per page, next page
-by ``cursor``), which the scraper follows and writes into the saved HTML.
+HTML flow: GET ``cposg/search.do``, which returns the process page itself or
+a modal/listing whose processes each come from ``show.do``. The CNJ used here
+gets the process page from the search, and the scraper saves it under its
+``cdProcesso`` value. The page leaves the movements to
+``carregarMovimentacoesAjax.do`` (five rows per page, next page by
+``cursor``), which the scraper follows and writes into the saved HTML.
 """
 import warnings
 from contextlib import nullcontext
@@ -279,7 +279,7 @@ def test_cposg_movimentacoes_saem_pelo_cd_processo_conferido(tmp_path, mocker):
 
 @responses.activate
 def test_todo_pedido_do_cposg_tem_timeout(tmp_path, mocker):
-    """open.do, busca, show.do (listagem e incidentes) e movimentações saem com prazo (#484)."""
+    """Busca, show.do (listagem e incidentes) e movimentações saem com prazo (#484)."""
     mocker.patch("time.sleep")
     _registrar_busca()
     _registrar_movimentacoes()
@@ -310,7 +310,7 @@ def test_todo_pedido_do_cposg_tem_timeout(tmp_path, mocker):
     jus.scraper("tjsp", download_path=str(tmp_path)).cposg_download([CNJ, cnj_listagem, cnj_incidentes])
 
     rotas = rotas_enviadas()
-    assert set(rotas) == {"open.do", "search.do", "show.do", "carregarMovimentacoesAjax.do"}
+    assert set(rotas) == {"search.do", "show.do", "carregarMovimentacoesAjax.do"}
     assert rotas.count("show.do") == 2
     sem_timeout = [url_enviada(c.request) for c in responses.calls if timeout_enviado(c.request) is None]
     assert sem_timeout == []
@@ -370,7 +370,6 @@ def test_cposg_incidente_que_falha_nao_deixa_os_outros_como_processo_completo(tm
     """
     mocker.patch("time.sleep")
     cnj_modal = "1502870-48.2020.8.26.0161"
-    responses.add(responses.GET, f"{ESAJ}/cposg/open.do", body=load_sample_bytes("tjsp", "cposg/open.html"))
     responses.add(
         responses.GET,
         f"{ESAJ}/cposg/search.do",
@@ -429,12 +428,7 @@ def test_cposg_pausa_entre_processos_tambem_depois_de_um_erro(tmp_path, mocker):
     """
     pausas = relogio_do_intervalo(mocker)  # o relógio parado; as tentativas também caem em ``pausas``
     sem_conexao = "1000000-00.2024.8.26.0001"
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cposg/open.do",
-        body=requests.ConnectionError("recusada"),
-        match=[query_param_matcher({"gateway": "true"})],
-    )
+    responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=requests.ConnectionError("recusada"))
 
     with pytest.warns(UserWarning, match=f"{sem_conexao}: conexao"):
         jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0.7).cposg_download([sem_conexao, sem_conexao])

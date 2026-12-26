@@ -47,6 +47,10 @@ class AplicacaoPJe:
 PROCESSOS_PATH = "/v1/processos"
 DOCUMENTOS_PATH = "/v1/documentos"
 
+#: Itens por página dos recursos (``size``; sem ele, a API manda 15). Medido em 26/12/2026: 55 movimentações do
+#: TRF1 e 34 do 2º grau do TRF3 num pedido só, em 0,2 s. A conta das páginas usa o ``size`` que a resposta traz.
+ITENS_POR_PAGINA = 100
+
 # Alfabeto dos tokens da API (base64 para URL). O token entra em URL e em nome de
 # arquivo: sem ``/`` e ``.``, não desvia a rota nem grava fora da pasta; o teto
 # evita ``<token>.pdf`` acima dos 255 bytes do sistema de arquivos.
@@ -167,12 +171,12 @@ def baixar_recurso_paginado(
     rota = f"/processo/{id_processo}"
     intervalo = IntervaloEntrePedidos()  # entre as páginas do recurso: a conferência de cada uma abate da espera
     with intervalo.pedido(sleep_time):
-        primeira = _get_json(request_fn, app, url, rota=rota, params={"page": 0})
+        primeira = _get_json(request_fn, app, url, rota=rota, params={"page": 0, "size": ITENS_POR_PAGINA})
     n_pags, conferencia = _paginacao(app.tribunal, primeira, recurso, url)
     paginas = [primeira]
     for page in range(1, n_pags):
         with intervalo.pedido(sleep_time):
-            envelope = _get_json(request_fn, app, url, rota=rota, params={"page": page})
+            envelope = _get_json(request_fn, app, url, rota=rota, params={"page": page, "size": ITENS_POR_PAGINA})
         _conferir(conferencia, page + 1, envelope, url)
         paginas.append(envelope)
     return paginas
@@ -244,23 +248,6 @@ def _processos_do_numero(app: AplicacaoPJe, busca: dict[str, Any], numero_proces
     return [item for item in resultados if item.get("numeroProcesso") == numero_processo]
 
 
-def _escolher_processo(app: AplicacaoPJe, busca: dict[str, Any], numero_processo: str) -> dict[str, Any] | None:
-    """O processo com o número pedido; com mais de um, o primeiro, com aviso no log.
-
-    Raises:
-        PaginaInesperadaError: Envelope sem a lista ``result``.
-    """
-    iguais = _processos_do_numero(app, busca, numero_processo)
-    if len(iguais) > 1:
-        app.logger.warning(
-            "%s: a busca de %s devolveu %d processos com esse número; só o primeiro é consultado",
-            app.tribunal,
-            numero_processo,
-            len(iguais),
-        )
-    return iguais[0] if iguais else None
-
-
 def _baixar_dados(request_fn: RequestFn, app: AplicacaoPJe, item: dict[str, Any], numero: str) -> dict[str, Any]:
     """``{"busca": item, "dados": envelope de /dados}`` de um resultado da busca.
 
@@ -299,6 +286,8 @@ def baixar_dados_do_numero(
 
 FALHAS_DOS_RECURSOS = "falhas_recursos"
 """Chave do bruto de :func:`baixar_processo` com o motivo de cada recurso paginado que falhou."""
+PROCESSOS_COM_O_NUMERO = "processos_com_o_numero"
+"""Chave do bruto com quantos processos a busca deu ao número; só existe quando é mais de um."""
 
 
 def baixar_processo(
@@ -314,18 +303,21 @@ def baixar_processo(
     os envelopes de cada recurso de :data:`RECURSOS_PAGINADOS`. Recurso cuja
     falha vira linha na matriz de falhas fica ``None``, com o motivo em
     ``bruto[FALHAS_DOS_RECURSOS]``, e o resto segue: a API do TRF3 responde 500
-    ao ``poloPassivo`` de alguns mandados de segurança.
+    ao ``poloPassivo`` de alguns mandados de segurança. Com mais de um processo
+    do mesmo número, só o primeiro é baixado, e ``bruto[PROCESSOS_COM_O_NUMERO]`` diz quantos são.
 
     Raises:
         ValueError: ``idProcesso`` ausente ou inválido.
         Exception: Falha de recurso paginado que não vira linha.
     """
     busca = buscar_processo(request_fn, app, numero_processo)
-    item = _escolher_processo(app, busca, numero_processo)
-    if item is None:
+    iguais = _processos_do_numero(app, busca, numero_processo)
+    if not iguais:
         return None
-    bruto = _baixar_dados(request_fn, app, item, numero_processo)
-    id_processo = item["idProcesso"]
+    bruto = _baixar_dados(request_fn, app, iguais[0], numero_processo)
+    if len(iguais) > 1:
+        bruto[PROCESSOS_COM_O_NUMERO] = len(iguais)
+    id_processo = iguais[0]["idProcesso"]
     for recurso in RECURSOS_PAGINADOS:
         try:
             bruto[recurso] = baixar_recurso_paginado(request_fn, app, id_processo, recurso, sleep_time=sleep_time)

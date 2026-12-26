@@ -59,11 +59,11 @@ class TestCJSGTJGO(CJSGComum):
         assert scraper.cjsg("juscraper_probe_zero_hits_xyzqwe").empty
 
     def test_filtro_id_instancia(self, scraper):
-        """``151`` traz só as Turmas Recursais, e ``15``, só o Tribunal."""
+        """``151`` traz só os Juizados (Turmas Recursais e de Uniformização), e ``15``, só o Tribunal."""
         turmas = scraper.cjsg("direito", paginas=1, id_instancia=151)
         tribunal = scraper.cjsg("direito", paginas=1, id_instancia=15)
         assert not turmas.empty
-        assert turmas["orgao_julgador"].str.contains("Turma Recursal").all()
+        assert turmas["orgao_julgador"].str.contains("Turma Recursal|Turma de Uniformização").all()
         assert not tribunal.empty
         assert not tribunal["orgao_julgador"].str.contains("Turma Recursal").any()
 

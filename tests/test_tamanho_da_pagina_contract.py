@@ -15,13 +15,22 @@ import requests
 import responses
 
 import juscraper as jus
+from juscraper.aggregators.comunica_cnj.download import BASE_URL as COMUNICA_URL
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.courts.stm.download import BASE_URL as STM_URL
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
+from juscraper.courts.tjdft.download import BASE_URL as TJDFT_URL
+from juscraper.courts.tjes.download import BASE_URL as TJES_BASE
+from juscraper.courts.tjgo.download import build_cjsg_payload as build_payload_tjgo
+from juscraper.courts.tjgo.schemas import InputCJSGTJGO
 from juscraper.courts.tjro.download import BASE_URL as TJRO_URL
 from juscraper.courts.tjto.download import BASE_URL as TJTO_URL
+from juscraper.courts.trf3.cjsg_download import build_cjsg_payload
+from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from juscraper.utils.pagination.retomada import Retomada
 from tests._helpers import load_sample, meta_da_retomada
+
+TJES_URL = f"{TJES_BASE}/search"
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -63,6 +72,35 @@ def test_tamanho_e_inicio_da_pagina_3(tribunal, metodo, url, campos, tamanho):
 
     enviados = _campos(responses.calls[0].request)
     assert [enviados[campo] for campo in campos] == [str(tamanho), str(2 * tamanho)]
+
+
+@pytest.mark.parametrize(
+    ("tribunal", "metodo", "url", "campo", "tamanho"),
+    [
+        ("comunica_cnj", "listar_comunicacoes", COMUNICA_URL, "itensPorPagina", 1000),
+        ("tjdft", "cjsg", TJDFT_URL, "tamanho", 40),
+        ("tjes", "cjpg", TJES_URL, "per_page", 250),
+        ("tjes", "cjsg", TJES_URL, "per_page", 250),
+    ],
+)
+@responses.activate
+def test_tamanho_padrao_de_quem_deixa_escolher(tribunal, metodo, url, campo, tamanho):
+    """Sem o parâmetro, vai o maior tamanho medido; nestes portais a página vai pelo número, e não pelo início."""
+    responses.add(responses.GET, url, status=404)
+    responses.add(responses.POST, url, status=404)
+
+    with pytest.raises(requests.HTTPError):
+        getattr(jus.scraper(tribunal), metodo)("dano moral", paginas=1)
+
+    assert _campos(responses.calls[0].request)[campo] == str(tamanho)
+
+
+def test_trf3_pede_o_maior_tamanho_do_formulario():
+    assert build_cjsg_payload(InputCJSGTRF3(pesquisa="medicamento"))["opcaoQtdePagina"] == "50"
+
+
+def test_tjgo_pede_o_maior_tamanho_do_formulario():
+    assert build_payload_tjgo(InputCJSGTJGO(pesquisa="dano moral"), 1, "")["qtdeItensPagina"] == b"50"
 
 
 @responses.activate

@@ -203,17 +203,21 @@ def test_cpopg_download_e_parse_avisam_o_recurso_que_falhou() -> None:
 def test_aviso_do_diretorio_sem_download_pecas_comeca_pelo_metodo(metodo: str, base_url: str, tmp_path) -> None:
     """O aviso do ``diretorio`` solto diz qual método o recebeu (o arquivo do aviso fica no teste ``fora``)."""
     registrar_busca(base_url, metodo, "sem_resultado", "0000000-00.2099.4.03.0000")
-    with pytest.warns(UserWarning, match=rf"^TRF3Scraper\.{metodo}: diretorio="):
+    with (
+        pytest.warns(UserWarning, match=f"{CNJ_SEM_RESULTADO}: nao_encontrado"),
+        pytest.warns(UserWarning, match=rf"^TRF3Scraper\.{metodo}: diretorio="),
+    ):
         getattr(jus.scraper("trf3", sleep_time=0), metodo)(CNJ_SEM_RESULTADO, diretorio=str(tmp_path / "pecas"))
 
 
 @responses.activate
 def test_cpopg_sem_resultado_vira_linha_so_com_id_cnj() -> None:
-    """Busca vazia não pede detalhe; a linha traz só ``id_cnj``."""
+    """Busca vazia não pede detalhe; a linha traz só ``id_cnj`` e ``nao_encontrado``."""
     registrar_busca(BASE_URL_1G, "cpopg", "sem_resultado", "0000000-00.2099.4.03.0000")
-    df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_SEM_RESULTADO)
+    with pytest.warns(UserWarning, match=f"{CNJ_SEM_RESULTADO}: nao_encontrado"):
+        df = jus.scraper("trf3", sleep_time=0).cpopg(CNJ_SEM_RESULTADO)
 
-    _linha_so_com_id_cnj(df, None)
+    _linha_so_com_id_cnj(df, "nao_encontrado")
     assert df.iloc[0]["id_cnj"] == CNJ_SEM_RESULTADO
     assert len(responses.calls) == 1
 
@@ -223,7 +227,8 @@ def test_cpopg_lote_preserva_ordem() -> None:
     """Lote misto devolve uma linha por CNJ, na ordem de entrada."""
     registrar_busca(BASE_URL_1G, "cpopg", "sem_resultado", "0000000-00.2099.4.03.0000")
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
-    df = jus.scraper("trf3", sleep_time=0).cpopg([CNJ_SEM_RESULTADO, CNJ_PAGINADO])
+    with pytest.warns(UserWarning, match=f"{CNJ_SEM_RESULTADO}: nao_encontrado"):
+        df = jus.scraper("trf3", sleep_time=0).cpopg([CNJ_SEM_RESULTADO, CNJ_PAGINADO])
 
     assert list(df["id_cnj"]) == [CNJ_SEM_RESULTADO, CNJ_PAGINADO]
     assert _row_sem_dados(df.iloc[0])
@@ -326,7 +331,8 @@ def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
 def test_cpopg_envia_cabecalhos_de_navegador() -> None:
     """A sessão usa os cabeçalhos de XHR do Chrome, não o User-Agent do juscraper."""
     registrar_busca(BASE_URL_1G, "cpopg", "sem_resultado", "0000000-00.2099.4.03.0000")
-    jus.scraper("trf3", sleep_time=0).cpopg(CNJ_SEM_RESULTADO)
+    with pytest.warns(UserWarning, match=f"{CNJ_SEM_RESULTADO}: nao_encontrado"):
+        jus.scraper("trf3", sleep_time=0).cpopg(CNJ_SEM_RESULTADO)
 
     headers = responses.calls[0].request.headers
     assert headers["User-Agent"].startswith("Mozilla/5.0")
@@ -373,10 +379,13 @@ def test_composto_avisa_diretorio_sem_download_pecas(metodo: str, base_url: str,
     diretorio = tmp_path / "pecas"
     scraper = jus.scraper("trf3", sleep_time=0)
     mensagem = rf"^TRF3Scraper\.{metodo}: diretorio=.*passe download_pecas=True\.$"
-    with pytest.warns(UserWarning, match=mensagem) as avisos:
+    with (
+        pytest.warns(UserWarning, match=f"{CNJ_SEM_RESULTADO}: nao_encontrado"),
+        pytest.warns(UserWarning, match=mensagem) as avisos,
+    ):
         df = getattr(scraper, metodo)(CNJ_SEM_RESULTADO, diretorio=str(diretorio))
-    assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
-    assert avisos[0].filename == __file__
+    (aviso,) = [a for a in avisos if "nao_encontrado" not in str(a.message)]  # só o do schema, uma vez
+    assert aviso.filename == __file__
     assert "pecas" not in df.columns
     assert not diretorio.exists()
 
@@ -387,7 +396,8 @@ def test_cpopg_download_e_parse_separados() -> None:
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     registrar_busca(BASE_URL_1G, "cpopg", "sem_resultado", "0000000-00.2099.4.03.0000")
     scraper = jus.scraper("trf3", sleep_time=0)
-    brutos = scraper.cpopg_download([CNJ_PAGINADO, CNJ_SEM_RESULTADO])
+    with pytest.warns(UserWarning, match=f"{CNJ_SEM_RESULTADO}: nao_encontrado"):
+        brutos = scraper.cpopg_download([CNJ_PAGINADO, CNJ_SEM_RESULTADO])
 
     assert isinstance(brutos, list)
     assert brutos[1] is None
@@ -435,9 +445,10 @@ def test_cpopg_ignora_resultado_de_outro_numero() -> None:
         json=carregar("cpopg", "paginado_busca.json"),  # traz o 5003536-21.2025.4.03.6342
         match=[matchers.query_param_matcher({"page": "0", "numeroProcesso": "5021122-65.2018.4.03.6100"})],
     )
-    df = jus.scraper("trf3", sleep_time=0).cpopg("50211226520184036100")
+    with pytest.warns(UserWarning, match="50211226520184036100: nao_encontrado"):
+        df = jus.scraper("trf3", sleep_time=0).cpopg("50211226520184036100")
 
-    _linha_so_com_id_cnj(df, None)
+    _linha_so_com_id_cnj(df, "nao_encontrado")
     assert len(responses.calls) == 1
 
 

@@ -17,7 +17,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from tests._helpers import load_sample_bytes, query_param_subset_matcher
-from tests.tjmg._helpers import FORM_URL, SEARCH_URL, add_sessao
+from tests.tjmg._helpers import FORM_URL, SEARCH_URL, TAMANHO_DOS_SAMPLES, add_sessao
 
 
 def _sample(nome: str) -> str:
@@ -38,7 +38,7 @@ def _add_search(corpo: str, numero_registro: str) -> None:
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_formulario_que_nao_e_o_da_busca_levanta(mocker):
-    """O GET que abre a sessão do captcha devolve a lista de outra busca, não o formulário."""
+    """O GET do formulário, de onde saem os códigos dos filtros, devolve a lista de outra busca."""
     mocker.patch("time.sleep")
     responses.add(
         responses.GET,
@@ -49,11 +49,11 @@ def test_formulario_que_nao_e_o_da_busca_levanta(mocker):
     )
 
     with pytest.raises(PaginaInesperadaError, match="TJMG formulário de busca") as erro:
-        jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+        jus.scraper("tjmg").cjsg("dano moral", paginas=1, relator="Newton Teixeira Carvalho")
 
     assert str(erro.value) == (
-        f"TJMG formulário de busca: a resposta de {FORM_URL} não é o formulário de busca de acórdãos: a sessão "
-        "aberta nele é a que valida o captcha."
+        f"TJMG formulário de busca: a resposta de {FORM_URL} não é o formulário de busca de acórdãos: os códigos "
+        "dos filtros saem dele."
     )
     assert erro.value.url == FORM_URL
     assert len(responses.calls) == 1
@@ -70,7 +70,7 @@ def test_pagina_1_com_acordaos_sem_o_total_levanta(mocker):
     _add_search(corpo, "1")
 
     with pytest.raises(PaginaInesperadaError, match="não traz a contagem de resultados"):
-        jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+        jus.scraper("tjmg").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -82,7 +82,7 @@ def test_pagina_1_que_e_o_formulario_levanta(mocker):
     _add_search(_sample("form_acordao.html"), "1")
 
     with pytest.raises(PaginaInesperadaError, match="não é a lista de acórdãos"):
-        jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+        jus.scraper("tjmg").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
 @pytest.mark.parametrize(
@@ -106,7 +106,7 @@ def test_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
     _add_search(_sample(pagina_2), "11")
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
+        jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(exc_info.value.resultado) == 10
     causa = exc_info.value.__cause__
@@ -127,6 +127,6 @@ def test_lista_acima_do_teto_medido_que_o_portal_listou_e_baixada(mocker):
     corpo = re.sub(r"totalLinhas=\d+", "totalLinhas=5010", _sample("results_normal_page_01.html"))
     _add_search(corpo, "1")
 
-    df = jus.scraper("tjmg").cjsg("dano moral", paginas=1)
+    df = jus.scraper("tjmg").cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == 10

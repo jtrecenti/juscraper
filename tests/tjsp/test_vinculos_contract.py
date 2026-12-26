@@ -299,7 +299,6 @@ def test_falha_num_grau_mantem_as_linhas_do_outro(grau, com_retomada, tmp_path, 
         registrar_busca_do_cposg(CNJ, apelacao)
     else:
         registrar_busca("tjsp", CNJ)
-        responses.add(responses.GET, f"{ESAJ}/cposg/open.do", body="")
     falha = responses.add(responses.GET, f"{ESAJ}/{grau}/search.do", body=requests.ConnectionError("fora do ar"))
 
     with pytest.warns(UserWarning, match=rf"^TJSPScraper\.vinculos: .*{CNJ} \({grau}\): conexao"):
@@ -323,7 +322,7 @@ def test_falha_num_grau_mantem_as_linhas_do_outro(grau, com_retomada, tmp_path, 
 
     assert _linhas(df, ["fonte", "situacao", "motivo_falha"]) == cumprimentos + recurso
     assert df["id_vinculado"].tolist()[-1] == CD_PROCESSO
-    assert rotas_enviadas() == (["search.do"] if grau == "cpopg" else ["open.do", "search.do"])
+    assert rotas_enviadas() == ["search.do"]
 
 
 @responses.activate

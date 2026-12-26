@@ -1,0 +1,357 @@
+{
+ "result": {
+  "took": 133,
+  "timed_out": false,
+  "_shards": {
+   "total": 5,
+   "successful": 5,
+   "skipped": 0,
+   "failed": 0
+  },
+  "hits": {
+   "total": {
+    "value": 767825,
+    "relation": "eq"
+   },
+   "max_score": null,
+   "hits": []
+  },
+  "aggregations": {
+   "classes": {
+    "doc_count_error_upper_bound": 0,
+    "sum_other_doc_count": 0,
+    "buckets": [
+     {
+      "key": "ARE",
+      "doc_count": 312302
+     },
+     {
+      "key": "RE",
+      "doc_count": 266359
+     },
+     {
+      "key": "HC",
+      "doc_count": 164014
+     },
+     {
+      "key": "AI",
+      "doc_count": 133746
+     },
+     {
+      "key": "Rcl",
+      "doc_count": 105574
+     },
+     {
+      "key": "RHC",
+      "doc_count": 40043
+     },
+     {
+      "key": "MS",
+      "doc_count": 23659
+     },
+     {
+      "key": "RMS",
+      "doc_count": 16815
+     },
+     {
+      "key": "ADI",
+      "doc_count": 16292
+     },
+     {
+      "key": "Pet",
+      "doc_count": 8286
+     },
+     {
+      "key": "AP",
+      "doc_count": 6131
+     },
+     {
+      "key": "ACO",
+      "doc_count": 5281
+     },
+     {
+      "key": "CJ",
+      "doc_count": 5062
+     },
+     {
+      "key": "AC",
+      "doc_count": 4508
+     },
+     {
+      "key": "SE",
+      "doc_count": 4240
+     },
+     {
+      "key": "AR",
+      "doc_count": 4060
+     },
+     {
+      "key": "Inq",
+      "doc_count": 4059
+     },
+     {
+      "key": "SS",
+      "doc_count": 3962
+     },
+     {
+      "key": "MI",
+      "doc_count": 3838
+     },
+     {
+      "key": "Ext",
+      "doc_count": 3217
+     },
+     {
+      "key": "ADPF",
+      "doc_count": 2894
+     },
+     {
+      "key": "ACi",
+      "doc_count": 2772
+     },
+     {
+      "key": "AO",
+      "doc_count": 2720
+     },
+     {
+      "key": "SL",
+      "doc_count": 2057
+     },
+     {
+      "key": "EP",
+      "doc_count": 1557
+     },
+     {
+      "key": "Rp",
+      "doc_count": 1236
+     },
+     {
+      "key": "CC",
+      "doc_count": 1141
+     },
+     {
+      "key": "IF",
+      "doc_count": 1095
+     },
+     {
+      "key": "RvC",
+      "doc_count": 916
+     },
+     {
+      "key": "STP",
+      "doc_count": 895
+     },
+     {
+      "key": "STA",
+      "doc_count": 848
+     },
+     {
+      "key": "CR",
+      "doc_count": 740
+     },
+     {
+      "key": "PPE",
+      "doc_count": 667
+     },
+     {
+      "key": "CT",
+      "doc_count": 626
+     },
+     {
+      "key": "RC",
+      "doc_count": 515
+     },
+     {
+      "key": "ADC",
+      "doc_count": 281
+     },
+     {
+      "key": "ACr",
+      "doc_count": 214
+     },
+     {
+      "key": "PSV",
+      "doc_count": 193
+     },
+     {
+      "key": "AS",
+      "doc_count": 177
+     },
+     {
+      "key": "ADO",
+      "doc_count": 153
+     },
+     {
+      "key": "SEC",
+      "doc_count": 140
+     },
+     {
+      "key": "AImp",
+      "doc_count": 123
+     },
+     {
+      "key": "HD",
+      "doc_count": 91
+     },
+     {
+      "key": "TPA",
+      "doc_count": 87
+     },
+     {
+      "key": "REL",
+      "doc_count": 69
+     },
+     {
+      "key": "RLS",
+      "doc_count": 48
+     },
+     {
+      "key": "CA",
+      "doc_count": 40
+     },
+     {
+      "key": "AOE",
+      "doc_count": 38
+     },
+     {
+      "key": "Den",
+      "doc_count": 33
+     },
+     {
+      "key": "QC",
+      "doc_count": 31
+     },
+     {
+      "key": "IP",
+      "doc_count": 25
+     },
+     {
+      "key": "RHD",
+      "doc_count": 23
+     },
+     {
+      "key": "Cm",
+      "doc_count": 21
+     },
+     {
+      "key": "PAv",
+      "doc_count": 21
+     },
+     {
+      "key": "ARv",
+      "doc_count": 20
+     },
+     {
+      "key": "EI",
+      "doc_count": 18
+     },
+     {
+      "key": "SIRDR",
+      "doc_count": 12
+     },
+     {
+      "key": "RMI",
+      "doc_count": 9
+     },
+     {
+      "key": "ES",
+      "doc_count": 5
+     },
+     {
+      "key": "CP",
+      "doc_count": 3
+     },
+     {
+      "key": "EV",
+      "doc_count": 3
+     },
+     {
+      "key": "SA",
+      "doc_count": 3
+     },
+     {
+      "key": "AD",
+      "doc_count": 2
+     },
+     {
+      "key": "EL",
+      "doc_count": 2
+     },
+     {
+      "key": "ER",
+      "doc_count": 2
+     },
+     {
+      "key": "PA",
+      "doc_count": 2
+     },
+     {
+      "key": "PtJ",
+      "doc_count": 2
+     },
+     {
+      "key": "SSPR",
+      "doc_count": 2
+     },
+     {
+      "key": "ADIML",
+      "doc_count": 1
+     },
+     {
+      "key": "AGSB",
+      "doc_count": 1
+     },
+     {
+      "key": "AORCPR",
+      "doc_count": 1
+     },
+     {
+      "key": "EEAG",
+      "doc_count": 1
+     },
+     {
+      "key": "EXTRPR",
+      "doc_count": 1
+     },
+     {
+      "key": "InF",
+      "doc_count": 1
+     },
+     {
+      "key": "Int",
+      "doc_count": 1
+     },
+     {
+      "key": "LS",
+      "doc_count": 1
+     },
+     {
+      "key": "PADM",
+      "doc_count": 1
+     },
+     {
+      "key": "PC",
+      "doc_count": 1
+     },
+     {
+      "key": "PETA",
+      "doc_count": 1
+     },
+     {
+      "key": "RAL",
+      "doc_count": 1
+     },
+     {
+      "key": "RNE",
+      "doc_count": 1
+     },
+     {
+      "key": "re",
+      "doc_count": 1
+     }
+    ]
+   }
+  }
+ },
+ "search_id": 1
+}

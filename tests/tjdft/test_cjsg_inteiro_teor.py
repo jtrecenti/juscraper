@@ -15,7 +15,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.tjdft.parse import cjsg_parse
 from tests._helpers import load_sample
-from tests.tjdft._cjsg_contract import BASE, _add_page, _payload
+from tests.tjdft._cjsg_contract import BASE, TAMANHO_DOS_SAMPLES, _add_page, _payload
 
 
 @pytest.mark.parametrize(
@@ -37,7 +37,7 @@ def test_cjsg_traz_o_inteiro_teor_ate_o_fim(mocker, tipo, fim):
     pesquisa = f'"{bruto["processo"]}"'
     _add_page(pesquisa, 1, f"cjsg/{sample}")
 
-    df = jus.scraper("tjdft").cjsg(pesquisa, paginas=1)
+    df = jus.scraper("tjdft").cjsg(pesquisa, paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     texto = df["inteiro_teor"].iloc[0]
     assert texto.startswith("Poder Judiciário da União TRIBUNAL DE JUSTIÇA DO DISTRITO FEDERAL E DOS TERRITÓRIOS")
@@ -53,7 +53,7 @@ def test_cjsg_acordao_mantem_ementa_e_decisao(mocker):
     pesquisa = '"0756598-10.2023.8.07.0016"'
     _add_page(pesquisa, 1, "cjsg/inteiro_teor_completo_acordao.json")
 
-    linha = jus.scraper("tjdft").cjsg(pesquisa, paginas=1).iloc[0]
+    linha = jus.scraper("tjdft").cjsg(pesquisa, paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES).iloc[0]
 
     assert linha["ementa"].startswith("Ementa: DIREITO TRIBUTÁRIO. APELAÇÃO CÍVEL. EMBARGOS À EXECUÇÃO FISCAL. IPVA.")
     assert linha["decisao"] == "CONHECER E NEGAR PROVIMENTO, UNÂNIME"
@@ -123,7 +123,7 @@ def test_inteiro_teor_que_nao_e_texto_sai_vazio_com_aviso_e_a_pagina_segue(mocke
     responses.add(responses.POST, BASE, json=pagina, match=[json_params_matcher(_payload(pesquisa, 1))])
 
     with pytest.warns(UserWarning, match=r"inteiroTeor do registro 0756598-10\.2023\.8\.07\.0016 veio como"):
-        linha = jus.scraper("tjdft").cjsg(pesquisa, paginas=1).iloc[0]
+        linha = jus.scraper("tjdft").cjsg(pesquisa, paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES).iloc[0]
 
     assert linha["inteiro_teor"] is None
     assert linha["decisao"] == "CONHECER E NEGAR PROVIMENTO, UNÂNIME"

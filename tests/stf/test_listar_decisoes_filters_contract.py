@@ -40,10 +40,9 @@ def test_todos_os_filtros_chegam_ao_corpo(stf, mocker):
         **{**TODOS_OS_FILTROS, **DATAS_NO_PAYLOAD},
     )
 
-    stf.listar_decisoes(PESQUISA, paginas=1, tamanho_pagina=100, **TODOS_OS_FILTROS)
+    stf.listar_decisoes(PESQUISA, paginas=1, tamanho_pagina=100, **{**TODOS_OS_FILTROS, "classe": ["RCL", "are"]})
 
-    # Contagem antes e depois; a busca vazia não pede página.
-    assert len(responses.calls) == 2
+    assert len(responses.calls) == 1
     # O matcher deriva do builder; os nomes de campo do Elasticsearch ficam pinados aqui.
     for chamada in responses.calls:
         assert_filtros_no_corpo(corpo_json_enviado(chamada.request), PESQUISA, ["ARE", "Rcl"])
@@ -69,8 +68,7 @@ def test_date_e_datetime_geram_o_mesmo_corpo_que_a_string(stf, mocker):
         data_publicacao_fim=datetime(2024, 11, 30, tzinfo=timezone.utc),
     )
 
-    # Contagem antes e depois; a busca vazia não pede página.
-    assert len(responses.calls) == 2
+    assert len(responses.calls) == 1
 
 
 def test_kwarg_desconhecido_levanta_type_error(stf):

@@ -15,7 +15,7 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
 
 ## Regras de todo PR
 
-1. **Testes.** O PR inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado, com sample de cada tribunal da família em que o formato aparece. Samples só pelo script de `tests/fixtures/capture/<sigla>.py` (o repositório é público e o `dump` pseudonimiza; gate em `tests/test_samples_proveniencia.py`). O que a pseudonimização acha e os limites dela estão no docstring de `tests/fixtures/capture/_pseudonimizar.py`; o nome que ela não acha entra no script pelo hash (`partes_hash=`, de `python -m tests.fixtures.capture._pseudonimizar --hash "NOME"`), nunca escrito, e `tests/test_samples_pseudonimizados.py` reprova o sample com nome real.
+1. **Testes.** O PR inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado, com sample de cada tribunal da família em que o formato aparece. Samples só pelo script de `tests/fixtures/capture/<sigla>.py` (o repositório é público e o `dump` pseudonimiza; gate em `tests/test_samples_proveniencia.py`); depois da captura, `python -m tests._samples` comprime os grandes. O que a pseudonimização acha e os limites dela estão no docstring de `tests/fixtures/capture/_pseudonimizar.py`; o nome que ela não acha entra no script pelo hash (`partes_hash=`, de `python -m tests.fixtures.capture._pseudonimizar --hash "NOME"`), nunca escrito, e `tests/test_samples_pseudonimizados.py` reprova o sample com nome real.
 2. **Integração.** Teste que acessa rede leva o marker `integration`. Ao mexer num tribunal, rode a integração dele localmente antes do PR (ver Testes e CI).
 3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos.
 4. **Generalização.** Só mover para `_<familia>/` ou criar mixin/base com 2+ ocorrências concretas. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
@@ -24,7 +24,8 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
 7. **Compatibilidade.** Funciona em todos os sistemas operacionais e versões de Python suportados.
 8. **API pública.** Preserve nomes canônicos e aliases deprecados; alterar, deprecar ou remover segue a Política de deprecação.
 9. **Changelog.** Ver Changelog.
-10. **Idioma.** Commits, PRs, comentários de issue, revisões, docstrings de `src/` e arquivos de `docs/` em português. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
+10. **Menos pedidos aos portais.** Todo raspador manda, no padrão, o menor número de pedidos que ainda traga o resultado completo (ver Pedidos aos portais).
+11. **Idioma.** Commits, PRs, comentários de issue, revisões, docstrings de `src/` e arquivos de `docs/` em português. Commits e PRs levam a área no início (`TJMT: ...`, `fix(tjro): ...`).
 
 ## Testes e CI
 
@@ -52,7 +53,7 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
   - Os testes com o marcador `gate` rodam só na perna de cobertura. O marcador vai no arquivo de análise estática (texto ou AST) cujo resultado não depende da versão do Python nem do sistema e que custa o bastante para pesar no relógio das pernas; gate estático de poucos décimos de segundo fica sem ele, porque conferir caso a caso não se paga. Teste que confere o comportamento de `src/` (inclusive pelos parsers, como o da pseudonimização dos samples), chama subprocesso ou pode dar outro resultado em outra versão ou sistema fica sem o marcador e roda em todas as pernas; na dúvida, sem o marcador.
   - Quebra que só aparece no push da `main` (3.12, 3.14 ou Windows depois de um PR que não o pedia, como o que muda só `scripts/` ou `docs/`, que a suíte também lê) se corrige num PR novo, como qualquer falha da `main`.
 - **Dependências.** Depois de mudar uma, `uv lock` e commite o `uv.lock`. Piso novo ou mudado passa pela perna `pytest (py3.11, pisos das dependências)`; a receita local está em `.github/workflows/tests.yml`.
-- **Integração local.** Os tribunais bloqueiam os IPs dos runners: os testes `integration` e os notebooks rodam de IP residencial no Brasil, e o workflow `Integração` só roda por disparo manual (`gh workflow run integration.yml --ref <branch> -f tribunal=tjsp`). Antes do PR: `uv run pytest tests/<nome> -m integration`, `uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300 --timeout=0` e `uv run pytest tests/test_release_date_filter.py -m release -k <nome>`. Extras: `uv sync --extra dev --extra docs --extra navegador --extra tls` e `uv run playwright install chromium`; TJMG e TRF6 pedem `captcha`, que não instala no Python 3.15. `scripts/integration_report.py alvo-pr --base-ref origin/main` lista os tribunais que a branch toca; mudança em `core/http.py` ou `core/sessao.py` pede o workflow completo. O notebook se commita com as saídas (`scripts/limpar_notebooks.py` tira o ruído); se o portal bloquear e a mudança for só de nome de coluna, edite o nome nas saídas e diga no PR que não foi reexecutado.
+- **Integração local.** Os tribunais bloqueiam os IPs dos runners: os testes `integration` e os notebooks rodam de IP residencial no Brasil, e o workflow `Integração` só roda por disparo manual (`gh workflow run integration.yml --ref <branch> -f tribunal=tjsp`). Antes do PR: `uv run pytest tests/<nome> -m integration`, `uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300 --timeout=0` e `uv run pytest tests/test_release_date_filter.py -m release -k <nome>`. Extras: `uv sync --extra dev --extra docs --extra navegador --extra tls` e `uv run playwright install chromium`; TJMG e TRF6 pedem também `--extra captcha`. `scripts/integration_report.py alvo-pr --base-ref origin/main` lista os tribunais que a branch toca; mudança em `core/http.py` ou `core/sessao.py` pede o workflow completo. O notebook se commita com as saídas (`scripts/limpar_notebooks.py` tira o ruído); se o portal bloquear e a mudança for só de nome de coluna, edite o nome nas saídas e diga no PR que não foi reexecutado.
 - **Portais que bloqueiam.** TJTO: 15 minutos entre um comando de integração e o seguinte (o AWS WAF desafia depois de 6 ou 7 requisições em uns 10 minutos). TJRO: o IP fica bloqueado por horas depois de poucos pedidos. Eproc do TJSP (`eproc-consulta.tjsp.jus.br`): em 23/12/2026, uns 200 pedidos em 5 minutos (cerca de 1 por segundo) de um IP residencial levaram ao HTTP 403 do Avi Vantage em todo POST da busca, às 15:39, e às 20:30 ele continuava; o GET da página de pesquisa respondia 200 e não serve para saber se o bloqueio acabou. O raspador espera ao menos 3 s entre os pedidos (`INTERVALO_MINIMO_DO_EPROC`); o ritmo seguro não foi medido. TRF3 e `cposg` do TRF1 só respondem a TLS de navegador (`--extra tls`; o `curl` comum falha mesmo com o portal no ar); o 1º grau do TRF3 dá o 403 do sensor da Akamai a qualquer cliente desde 15/11/2026 (ver "Portais bloqueados" de `docs/setup.md`). DataJud: HTTP 429 é sobrecarga do portal; confira com `curl` antes de tratar como regressão.
 
 ## Lint e supressões
@@ -99,6 +100,21 @@ A perna `site (Sphinx)` do CI gera o site com `-W`, e qualquer aviso (link quebr
 O PR que descobre, mede ou contorna comportamento de portal que entrega dado incompleto, trocado ou fora do filtro sem erro acrescenta o caso a `docs/condutas-dos-sistemas.md` (ou atualiza o existente): o que o sistema faz, por que passa despercebido, o efeito na pesquisa, números com data da medição e link para a issue ou o PR; o que o juscraper faz cabe numa frase no fim. Conduta que muda ou some ganha a data da mudança. Defeito só do juscraper fica de fora. O leitor não programa: termo técnico só com explicação.
 
 Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning`, `EmentaPendenteWarning`), ignorada em `filterwarnings` no `pyproject.toml`; um teste offline com sample real a captura com `pytest.warns`. Aviso de leitura quebrada ou de pedido que não deu o esperado continua `UserWarning` comum e vira erro nos testes.
+
+## Pedidos aos portais
+
+O padrão de cada método é o econômico, sem depender de o usuário ajustar. Ao escrever ou revisar uma coleta:
+
+- [ ] a página é a maior que o portal serve com folga, medida ao vivo (tempo e peso na busca de texto mais pesado, contra o timeout), com a página 2 conferida contra a 1;
+- [ ] nada que já veio é pedido de novo: lista de opções, página 1, arquivo baixado, coleta retomada, item repetido na entrada;
+- [ ] um pedido por lista no lugar de um por item, quando a resposta da lista já traz o dado;
+- [ ] a coleta para quando o total está completo, sem um último pedido só para descobrir que acabou;
+- [ ] o ritmo do portal continua valendo: menos pedidos não autoriza pedidos em paralelo nem sem pausa, e não pode custar dado perdido nem página tão pesada que falhe e seja repetida;
+- [ ] um teste conta os pedidos onde o número é o ponto (`tests/test_tamanho_da_pagina_contract.py`, para o tamanho da página). A página dos samples pode ser menor que a do raspador: o teste passa `tamanho_pagina`, ou, onde o tamanho é fixo, o fixture `paginas_dos_samples` o ajusta.
+
+O tamanho fixo de página, sem parâmetro no schema, entra na identidade da pasta de `retomada` (`_opcoes_da_pasta`), e mudá-lo pede a entrada em `CAMPOS_ACRESCENTADOS` com o tamanho antigo: a pasta começada com outro tamanho pularia itens.
+
+Os tamanhos medidos e as economias estudadas e descartadas, com o motivo, ficam em `docs/pedidos-aos-portais.md`. Antes de propor uma, confira ali; ao medir ou descartar outra, acrescente.
 
 ## Datas na saída
 

@@ -39,7 +39,7 @@ from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixa
 from ...core.tabelas import coerce_br_date_columns
 from ...schemas import InputVinculos
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
-from ...utils.consulta_padrao import Padronizar, padronizar_pje
+from ...utils.consulta_padrao import Padronizar, nao_encontrado_na_linha_so_com_numero, padronizar_pje
 from ...utils.divisao.coleta import hoje
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
@@ -307,6 +307,12 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             baixar=lambda retomada: self._baixar(cnjs, pecas_dir, retomada),
         ))
 
+    def _ler_pasta(self, pasta: PastaDeRetomada, *, pecas: bool = False) -> pd.DataFrame:
+        """A tabela da pasta; o processo ausente que a versão 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
+        return nao_encontrado_na_linha_so_com_numero(tabela_da_retomada(
+            pasta, lambda _: self._tabela([], [], pecas=pecas), tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
+        ))
+
     def _tabela(self, consultas: list[_Consulta], cnjs: list[str], *, pecas: bool) -> pd.DataFrame:
         """As linhas das ``consultas``, como no :meth:`cpopg`; com ``pecas``, as colunas das peças."""
         htmls = [c.bruto for c in consultas]
@@ -348,8 +354,9 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Returns:
             Lista na ordem da entrada, com o HTML do detalhe de cada CNJ ou
-                ``None`` (processo ausente, sob sigilo ou consulta que falhou);
-                com ``retomada``, a pasta, que :meth:`cpopg_parse` lê.
+                ``None`` (processo ausente, sob sigilo ou consulta que falhou,
+                com o motivo num ``UserWarning``); com ``retomada``, a pasta,
+                que :meth:`cpopg_parse` lê.
 
         Raises:
             TypeError: ``download_pecas=True`` ou ``diretorio``, que só valem no :meth:`cpopg`.
@@ -390,9 +397,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             ValueError: ``htmls`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         if isinstance(htmls, (str, os.PathLike)):
-            return tabela_da_retomada(
-                htmls, lambda _: self._tabela([], [], pecas=False), tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
-            )
+            return self._ler_pasta(htmls)
         if id_cnj_list is None:
             raise TypeError(f"{self._rotulo('cpopg_parse')} exige id_cnj_list com a lista de htmls")
         if len(htmls) != len(id_cnj_list):
@@ -446,9 +451,9 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 ``data`` em ``date`` e ``data_hora`` em ``datetime``) e
                 ``motivo_falha``; com ``download_pecas=True``, também ``pecas``
                 (caminhos gravados) e ``pecas_falhas`` (``{"id", "motivo_falha"}``
-                das que faltam). ``motivo_falha`` é ``None`` quando a consulta
-                respondeu, mesmo para processo ausente ou sob sigilo (linha só
-                com ``id_cnj``). As falhas saem num ``UserWarning`` ao fim. O
+                das que faltam). ``motivo_falha`` é ``None`` no processo
+                lido; o ausente ou sob sigilo sai numa linha só com ``id_cnj``
+                e ``nao_encontrado``. As falhas saem num ``UserWarning`` ao fim. O
                 bloqueio anti-bot, o erro ao gravar uma peça e
                 ``max_renovacoes_falhas_seguidas`` sessões renovadas que voltam
                 expiradas encerram o lote, sem novos pedidos.
@@ -474,13 +479,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         if inp.retomada is None:
             df = self._tabela(self._baixar(cnjs, pecas_dir), cnjs, pecas=download_pecas)
         else:
-            pasta = self._baixar_na_pasta(inp, cnjs, pecas_dir)
-            df = tabela_da_retomada(
-                pasta,
-                lambda _: self._tabela([], [], pecas=download_pecas),
-                tribunal=self.TRIBUNAL_NAME,
-                metodo="cpopg",
-            )
+            df = self._ler_pasta(self._baixar_na_pasta(inp, cnjs, pecas_dir), pecas=download_pecas)
         avisar_falhas_da_tabela(df, self._rotulo("cpopg"))
         return df
 

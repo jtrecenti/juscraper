@@ -14,7 +14,7 @@ import responses
 from juscraper.courts.tjmg import download
 from juscraper.courts.tjmg.parse import INICIO_DO_ACORDAO, data_de_julgamento, id_do_acordao
 from tests._helpers import CasoAutoChunk, PortalComTeto, load_sample
-from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
+from tests.tjmg._helpers import SEARCH_URL, TAMANHO_DOS_SAMPLES, add_captcha, add_dwr
 
 TETO = 30  # múltiplo das 10 linhas por página: o teto inteiro fica ao alcance
 
@@ -119,7 +119,6 @@ class _Portal(PortalComTeto):
 def _portal(mocker):
     estado = _Portal(mocker, download, TETO, HOJE)
     with responses.mock:
-        add_form()
         add_captcha()
         add_dwr()
         responses.add_callback(responses.GET, SEARCH_URL, callback=estado.responder)
@@ -137,10 +136,18 @@ AUTO_CHUNK = CasoAutoChunk(
         _data(consulta["dataJulgamentoFinal"], date.max),
     ),
     janela=(
-        {"data_julgamento_inicio": "2025-01-01", "data_julgamento_fim": "31/12/2025"},
+        {
+            "data_julgamento_inicio": "2025-01-01",
+            "data_julgamento_fim": "31/12/2025",
+            "tamanho_pagina": TAMANHO_DOS_SAMPLES,
+        },
         sum(acordao.data.year == 2025 for acordao in _acordaos()),
     ),
     teto=None,
     # Cai a lista de repetitivos das janelas de 2025: a busca não chega aos anos anteriores.
-    falha=(lambda consulta: consulta["dataJulgamentoFinal"].endswith("/2025") and "listaClasse" in consulta, {}, 51),
+    falha=(
+        lambda consulta: consulta["dataJulgamentoFinal"].endswith("/2025") and "listaClasse" in consulta,
+        {"tamanho_pagina": TAMANHO_DOS_SAMPLES},
+        51,
+    ),
 )

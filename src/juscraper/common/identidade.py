@@ -86,8 +86,6 @@ _FILTROS_DO_EPROC_2G = dict.fromkeys(("assunto_eproc", "classe_eproc", "orgao_ju
 #: gravada antes da entrada não os traz: :func:`atualizar_busca_gravada` os completa antes da comparação.
 #: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
 CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
-    # A 0.7.0 não tinha o filtro no TJBA e mandava sempre as monocráticas ligadas.
-    ("TJBA", "cjsg"): {"tipo_decisoes_monocraticas": True},
     # O TJRS só procurava na ementa até a 0.7.0.
     ("TJRS", "cjsg"): {"buscar_em": "ementa"},
     # O TJSC não tinha filtro de tipo até a #1332: vinham todos.
@@ -112,6 +110,8 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJPR", "cjsg"): {"incluir_inteiro_teor": False},
     # As outras buscas do TJMG, que só tinha a de acórdãos na 0.7.0.
     ("TJMG", "cjsg"): {"base": "acordaos", "modo_busca": "todas", "comarca": None},
+    # O JusBR baixava sempre o arquivo original de cada peça até a 0.7.0.
+    ("JusBR", "download_documents"): {"with_binary": True},
     # O texto dos acórdãos do STF, que entrou depois da 0.7.0 e vem por padrão.
     ("STF", "listar_decisoes"): {"incluir_inteiro_teor": False},
 }

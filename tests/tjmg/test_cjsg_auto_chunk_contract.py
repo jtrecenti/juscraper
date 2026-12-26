@@ -37,6 +37,7 @@ from tests.tjmg._cjsg_auto_chunk_contract import TETO, _acordaos, _data, _sample
 from tests.tjmg._cjsg_auto_chunk_contract import (
     portal as portal_do_auxiliar,  # noqa: F401 - a fixture `portal`, nomeada no auxiliar
 )
+from tests.tjmg._helpers import TAMANHO_DOS_SAMPLES
 
 # O aviso da primeira divisão tem teste próprio; nos demais é esperado.
 pytestmark = [
@@ -56,7 +57,7 @@ def test_busca_recusada_e_dividida_por_data_e_vem_inteira(portal):
         "dividida por data_julgamento"
     )
     with pytest.warns(UserWarning, match=re.escape(aviso)) as avisos:
-        brutos = jus.scraper("tjmg").cjsg_download("dano moral")
+        brutos = jus.scraper("tjmg").cjsg_download("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     df = jus.scraper("tjmg").cjsg_parse(brutos)
     assert len(df) == total
@@ -78,14 +79,15 @@ def test_busca_recusada_e_dividida_por_data_e_vem_inteira(portal):
     assert [pedido["paginaNumero"] for pedido in outros] == ["1", "2"]
     assert outros[1]["totalLinhas"] == "20"
     # Só uma sessão de captcha para a coleta inteira.
-    assert sum(str(chamada.request.url).startswith(download.FORM_URL) for chamada in responses.calls) == 1
+    imagem = download.CAPTCHA_CJSG.imagem_url
+    assert sum(str(chamada.request.url).startswith(imagem) for chamada in responses.calls) == 1
 
 
 def test_muitos_resultados_abaixo_do_teto_medido_tambem_divide(portal):
     """O teto de 5.000 é medido entre os dois lados; a página "muitos resultados" sem lista é partida mesmo abaixo."""
     portal.teto_do_portal = TETO - 5
 
-    df = jus.scraper("tjmg").cjsg("dano moral")
+    df = jus.scraper("tjmg").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == len(_acordaos())
 
@@ -99,7 +101,7 @@ def test_dia_acima_do_teto_nao_e_baixado_e_avisa(portal, mocker):
     )}
 
     with pytest.warns(UserWarning, match="^TJMG: ") as avisos:
-        df = jus.scraper("tjmg").cjsg("dano moral")
+        df = jus.scraper("tjmg").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == len(_acordaos()) - sum(len(acordaos) for acordaos in cheios.values())
     mensagens = [str(aviso.message) for aviso in avisos]
@@ -118,7 +120,7 @@ def test_erro_do_banco_numa_janela_vira_coleta_parcial(portal):
     portal.erro_do_banco = date(1990, 1, 1)
 
     with pytest.raises(ColetaParcialError, match="dividida por data_julgamento") as erro:
-        jus.scraper("tjmg").cjsg("dano moral")
+        jus.scraper("tjmg").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert isinstance(erro.value.__cause__, TJMGBuscaSemListaError)
     assert "ORA-20000" in str(erro.value.__cause__)
@@ -147,7 +149,7 @@ def test_janela_com_acordao_de_fora_interrompe_a_divisao(portal):
     portal.dias_alem_do_fim = 160
 
     with pytest.raises(ColetaParcialError, match="dividida por data_julgamento") as erro:
-        jus.scraper("tjmg").cjsg("dano moral")
+        jus.scraper("tjmg").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert isinstance(erro.value.__cause__, RespostaInesperadaDaDivisaoError)
     assert str(erro.value.__cause__) == (
@@ -160,7 +162,7 @@ def test_acordao_repetido_na_lista_seguinte_sai_uma_vez(portal):
     """A lista dos demais acórdãos que traz também o de repetitivos: ele sai uma vez, da lista de repetitivos."""
     portal.repetitivos_nos_demais = True
 
-    brutos = jus.scraper("tjmg").cjsg_download("dano moral")
+    brutos = jus.scraper("tjmg").cjsg_download("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert _ids([bloco for html in brutos for bloco in html.split(INICIO_DO_ACORDAO)[1:]]) == _ids(
         [acordao.html for acordao in _acordaos()]

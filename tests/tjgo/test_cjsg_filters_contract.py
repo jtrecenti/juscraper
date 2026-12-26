@@ -10,7 +10,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
-from tests.tjgo._helpers import formularios, responder
+from tests.tjgo._helpers import TAMANHO_DOS_SAMPLES, formularios, responder
 
 
 @responses.activate
@@ -70,6 +70,7 @@ def test_cjsg_data_julgamento_raises_typeerror():
             paginas=1,
             data_julgamento_inicio="2024-01-01",
             data_julgamento_fim="2024-03-31",
+            tamanho_pagina=TAMANHO_DOS_SAMPLES,
         )
 
 
@@ -100,6 +101,7 @@ def test_cjsg_download_data_julgamento_raises_typeerror():
             "dano moral",
             paginas=1,
             data_julgamento_inicio="2024-01-01",
+            tamanho_pagina=TAMANHO_DOS_SAMPLES,
         )
 
 

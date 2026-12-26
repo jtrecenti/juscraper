@@ -43,8 +43,10 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
     # os itens 6 a 10, identicos a ``itensPorPagina=5&pagina=2``). Com 6, devolve
     # 6. O tamanho abaixo de 5 nunca foi atendido como pedido: a contagem de
     # paginas e o deslocamento sairiam errados, por isso o schema o recusa.
+    # O teto de 1.000 é nosso: a API atendeu em 25/12/2026 (4,2 s, com 19,5 MB), e
+    # o seu cabeçalho limita o número de pedidos (``X-RateLimit-Limit: 20``).
     itens_por_pagina: TamanhoPagina = Field(
-        default=100, ge=5, le=100, description="Abaixo de 5, a API serve 5 por página assim mesmo."
+        default=1000, ge=5, le=1000, description="Abaixo de 5, a API serve 5 por página assim mesmo."
     )
 
     model_config = ConfigDict(

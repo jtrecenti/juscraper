@@ -646,7 +646,7 @@ class TestCJSGParseManager:
     @staticmethod
     def _falhar_em(monkeypatch, *ruins):
         """Faz o parser de um arquivo levantar o ``AttributeError`` da marcação ilegível nos arquivos ``ruins``."""
-        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", *ruins)
+        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_linhas_do_arquivo", *ruins)
 
     def test_diretorio_com_arquivo_ilegivel_levanta_coleta_parcial(self, tmp_path, monkeypatch):
         """Página perdida não some do resultado: o erro sobe com as lidas em ``.resultado``, como no cjpg.
@@ -698,7 +698,7 @@ class TestCJSGParseManager:
         html = load_sample("tjsp", "cjsg/monocratica_single_page.html")
         (tmp_path / "cjsg_00001.html").write_text(html, encoding="utf-8")
         (tmp_path / "ruim.html").write_text(html, encoding="utf-8")
-        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_parse_single_page", "ruim.html", erro=erro)
+        falhar_leitura_em(monkeypatch, esaj_parse, "cjsg_linhas_do_arquivo", "ruim.html", erro=erro)
 
         esperado = r"ruim\.html: AttributeError\(.+\) cjsg_parse: é o item 3\. As 1 "
         with pytest.raises(ColetaParcialError, match=esperado):

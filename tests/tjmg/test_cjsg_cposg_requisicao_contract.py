@@ -22,11 +22,12 @@ from juscraper.courts.tjmg.download import _build_params
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import chamadas_para, load_sample_bytes, trocar, urls_enviadas
 from tests.tjmg._helpers import (
-    FORM_URL,
+    IMAGEM_URL,
     NUMEROS_401,
     PARTES_URL,
     RESULTADO_URL,
     SEARCH_URL,
+    TAMANHO_DOS_SAMPLES,
     add_busca,
     add_captcha,
     add_captcha_cposg,
@@ -66,6 +67,7 @@ def test_build_params_por_inteiro():
         data_julgamento_fim="31/01/2025",
         data_publicacao_inicio="02/01/2025",
         data_publicacao_fim="28/02/2025",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
 
     assert _build_params(inp, 2, 1905, {"listaRelator": ["0-11643"]}) == {
@@ -124,6 +126,7 @@ def _busca_esperada(numero: str, total: str, pagina: str) -> dict[str, list[str]
 def test_cjsg_busca_enviada_por_inteiro_nas_duas_paginas(mocker):
     """A página 1 vai com ``totalLinhas=1``; a 2, com o total da 1 (1.905) e a lista do relator também."""
     mocker.patch("time.sleep")
+    add_form()
     add_sessao()
     add_busca("results_normal_page_01.html", {"numeroRegistro": "1"})
     add_busca("results_normal_page_02.html", {"numeroRegistro": "11"})
@@ -134,6 +137,7 @@ def test_cjsg_busca_enviada_por_inteiro_nas_duas_paginas(mocker):
         relator="Newton Teixeira Carvalho",
         data_julgamento_inicio="01/01/2025",
         data_julgamento_fim="31/01/2025",
+        tamanho_pagina=TAMANHO_DOS_SAMPLES,
     )
 
     assert _consultas() == [_busca_esperada("1", "1", "1"), _busca_esperada("11", "1905", "2")]
@@ -155,7 +159,7 @@ def test_cjsg_envia_o_acento_na_codificacao_do_portal(pesquisa, palavras):
     add_sessao()
     add_busca("single_page.html")
 
-    jus.scraper("tjmg", sleep_time=0).cjsg_download(pesquisa, paginas=1, **_DATAS)
+    jus.scraper("tjmg", sleep_time=0).cjsg_download(pesquisa, paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     [busca] = [url for url in urls_enviadas() if url.startswith(SEARCH_URL)]
     assert palavras in busca
@@ -169,7 +173,9 @@ def test_cjsg_download_devolve_a_pagina_como_veio():
     add_sessao()
     add_busca("single_page.html")
 
-    paginas = jus.scraper("tjmg", sleep_time=0).cjsg_download("dano moral", paginas=1, **_DATAS)
+    paginas = jus.scraper("tjmg", sleep_time=0).cjsg_download(
+        "dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS
+    )
 
     assert paginas == [load_sample_bytes("tjmg", "cjsg/single_page.html").decode("iso-8859-1")]
 
@@ -200,19 +206,18 @@ _CORPO_DWR_CJSG = (
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_corpo_dwr_por_inteiro(cookie, jsessionid):
-    """O DWR 2 do ``www5`` leva o ``JSESSIONID`` do formulário; sem o cookie, ``httpSessionId`` vai vazio."""
+    """O DWR 2 do ``www5`` leva o ``JSESSIONID`` que veio com a imagem; sem o cookie, ``httpSessionId`` vai vazio."""
     responses.add(
         responses.GET,
-        FORM_URL,
-        body=load_sample_bytes("tjmg", "cjsg/form_acordao.html"),
-        content_type="text/html; charset=ISO-8859-1",
+        IMAGEM_URL,
+        body=load_sample_bytes("tjmg", "cjsg/captcha.png"),
+        content_type="image/png",
         headers={"Set-Cookie": cookie} if cookie else None,
     )
-    add_captcha()
     add_dwr()
     add_busca("no_results.html")
 
-    jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", paginas=1, **_DATAS)
+    jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     [dwr] = chamadas_para("isCaptchaValid.dwr")
     assert dwr.body == _CORPO_DWR_CJSG.format(jsessionid=jsessionid)
@@ -225,12 +230,11 @@ def test_cjsg_corpo_dwr_por_inteiro(cookie, jsessionid):
 def test_cjsg_captcha_recusado_tenta_tres_vezes():
     """Com o DWR recusando o código (a resposta real com ``false``), são 3 imagens e 3 validações, e a busca não sai."""
     dwr = load_sample_bytes("tjmg", "cjsg/dwr_validate.txt")
-    add_form()
     add_captcha()
     add_dwr(body=trocar(dwr, b"'0','0',true", b"'0','0',false"))
 
     with pytest.raises(CaptchaEsgotadoError, match="after 3 attempts"):
-        jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", paginas=1, **_DATAS)
+        jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     assert len(chamadas_para("isCaptchaValid.dwr")) == 3
     assert len(chamadas_para("captcha.svl")) == 3
@@ -245,7 +249,7 @@ def test_cjsg_pagina_1_que_nao_e_a_lista_diz_a_pagina_e_a_url():
     add_busca("form_acordao.html")
 
     with pytest.raises(PaginaInesperadaError) as exc:
-        jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", paginas=1, **_DATAS)
+        jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     assert (exc.value.pagina, exc.value.url) == (1, SEARCH_URL)
 
@@ -259,7 +263,7 @@ def test_cjsg_lista_categorizada_que_nao_e_a_lista_diz_a_pagina_e_a_url():
     add_busca("form_acordao.html", {"numeroRegistro": "1"})
 
     with pytest.raises(PaginaInesperadaError) as exc:
-        jus.scraper("tjmg", sleep_time=0).cjsg("usucapiao", paginas=1, **_DATAS)
+        jus.scraper("tjmg", sleep_time=0).cjsg("usucapiao", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     assert (exc.value.pagina, exc.value.url) == (1, SEARCH_URL)
 
@@ -288,7 +292,7 @@ def test_cjsg_listas_da_busca_categorizada_vao_com_total_1_na_pagina_1():
     add_busca("categorizada_repetitivos.html")
     add_busca("categorizada_acordaos_page_01.html")
 
-    df = jus.scraper("tjmg", sleep_time=0).cjsg("usucapiao", paginas=1, **_DATAS)
+    df = jus.scraper("tjmg", sleep_time=0).cjsg("usucapiao", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES, **_DATAS)
 
     listas = ("paginaNumero", "totalLinhas", "listaClasse", "excluirRepetitivos")
     assert [tuple(consulta.get(chave) for chave in listas) for consulta in _consultas()] == [

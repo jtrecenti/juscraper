@@ -60,8 +60,6 @@ Parametro = str | list[str]
 PERFIL_CJSG = "cjsg"
 """Perfil HTTP de todas as requisicoes do ``cjsg`` (formulario, captcha e busca)."""
 
-RESULTS_PER_PAGE = 10
-
 # A busca comum (não a categorizada) com mais resultados que isto não é
 # listada: o portal responde "Sua pesquisa encontrou muitos resultados (N) e
 # não pode ser exibida", só com a contagem. Medido em 30/11/2026, em "dano
@@ -89,7 +87,7 @@ _FORMULARIO = PaginaEsperada(
     "formulário de busca",
     lambda resp: 'id="PalavrasEspelhoAcordaoForm"' in resp.text,
     "o formulário de busca de acórdãos",
-    "a sessão aberta nele é a que valida o captcha",
+    "os códigos dos filtros saem dele",
 )
 
 
@@ -200,11 +198,11 @@ def _codigos(filtro: str, nomes: list[str], opcoes: Opcoes[str]) -> list[str]:
     return opcoes.valores(nomes)
 
 
-def _selecoes_dos_filtros(inp: InputCJSGTJMG, form: str) -> dict[str, list[str]]:
-    """As listas de seleção da busca, com os códigos dos nomes de ``inp`` lidos no formulário."""
+def _selecoes_dos_filtros(inp: InputCJSGTJMG, request_fn: RequestFn) -> dict[str, list[str]]:
+    """As listas de seleção da busca, com os códigos dos nomes de ``inp``; sem nomes, o formulário não é pedido."""
     if not any(getattr(inp, filtro) for filtro in _LISTAS_DO_FORMULARIO):
         return {}
-    arvore = parse_html(form)
+    arvore = parse_html(_abrir_formulario(request_fn))
     return {
         lista: _codigos(filtro, nomes, _opcoes(arvore, filtro, caixa))
         for filtro, (lista, caixa) in _LISTAS_DO_FORMULARIO.items()
@@ -281,33 +279,18 @@ def _fetch_page(request_fn: RequestFn, params: dict, *, url: str = SEARCH_URL) -
     return resp.text
 
 
-def _validate_session(
-    request_fn: RequestFn,
-    session: requests.Session,
-    max_attempts: int = 3,
-) -> None:
-    """Open the search form and validate the captcha in the current session.
-
-    Usado quando a validacao expira no meio da paginacao (HTTP 401). A
-    abertura do ``cjsg`` faz os mesmos dois passos (:func:`abrir_formulario`
-    e :func:`validar_captcha`), com os nomes dos filtros resolvidos entre eles.
-    """
-    abrir_formulario(request_fn)
-    validar_captcha(request_fn, session, max_attempts=max_attempts)
-
-
 def validar_captcha(request_fn: RequestFn, session: requests.Session, max_attempts: int = 3) -> None:
-    """Valida o captcha na sessão aberta pelo formulário.
+    """Valida o captcha na sessão, que a própria imagem abre se ainda não existe (ver :mod:`.captcha`).
 
     Raises:
         CaptchaEsgotadoError: O portal recusou o captcha nas ``max_attempts``
             tentativas (motivo ``captcha_esgotado``).
     """
-    exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=jsessionid(session), max_attempts=max_attempts)
+    exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=lambda: jsessionid(session), max_attempts=max_attempts)
 
 
-def abrir_formulario(request_fn: RequestFn) -> str:
-    """Abre o formulário de busca, que abre a sessão do captcha, e devolve o HTML dele."""
+def _abrir_formulario(request_fn: RequestFn) -> str:
+    """O HTML do formulário de acórdãos (828 KB), de onde saem os códigos dos filtros."""
     resp = exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
     resp.encoding = CODIFICACAO
     return resp.text
@@ -322,13 +305,13 @@ def fetch_page_revalidating(
 ) -> str:
     """Fetch a result page, re-solving the captcha when the session expires.
 
-    A validacao do captcha expira no meio da paginacao (observado em torno
-    da 15a pagina): o backend passa a responder HTTP 401. Nesse caso,
-    revalidamos o captcha na mesma sessao e repetimos a pagina.
+    A validacao do captcha vale para 15 paginas (25/12/2026), e a seguinte
+    volta com HTTP 401. Nesse caso, revalidamos o captcha na mesma sessao e
+    repetimos a pagina.
     """
     return repetir_revalidando(
         lambda: _fetch_page(request_fn, params, url=url),
-        lambda: _validate_session(request_fn, session),
+        lambda: validar_captcha(request_fn, session),
     )
 
 
@@ -368,7 +351,7 @@ def cjsg_download(
     # Os nomes são resolvidos antes do captcha: o nome que não está no formulário não gasta a validação.
     @functools.cache
     def abrir_a_sessao() -> dict[str, list[str]]:
-        selecoes = _selecoes_dos_filtros(inp, abrir_formulario(request_fn))
+        selecoes = _selecoes_dos_filtros(inp, request_fn)
         validar_captcha(request_fn, session)
         return selecoes
 

@@ -20,7 +20,7 @@ from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
         ('courts.stf', 'STFScraper', 'cjsg', 60),
         ('courts.tjba', 'TJBAScraper', 'cjsg', 60),
         ('courts.tjdft', 'TJDFTScraper', 'cjsg', 10),
-        ('courts.tjes', 'TJESScraper', 'cjsg', 30),
+        ('courts.tjes', 'TJESScraper', 'cjsg', 60),
         ('courts.tjgo', 'TJGOScraper', 'cjsg', 90),
         ('courts.tjgo', 'TJGOScraper', 'acordao', 90),
         ('courts.tjmt', 'TJMTScraper', 'busca', 60),
@@ -44,7 +44,7 @@ from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
         ('courts.tjsc', 'TJSCScraper', 'cjsg', 60),
         ('courts.tjto', 'TJTOScraper', 'ementa', 30),
         ('courts.tjto', 'TJTOScraper', 'cjsg', 60),
-        ('aggregators.comunica_cnj', 'ComunicaCNJScraper', 'listagem', 30.0),
+        ('aggregators.comunica_cnj', 'ComunicaCNJScraper', 'listagem', 60.0),
         ('aggregators.falcao', 'FalcaoScraper', 'listagem', 30.0),
         ('courts.trf1', 'TRF1Scraper', 'api', (10.0, 60.0)),
         ('courts.trf1', 'TRF1Scraper', 'documento', (10.0, 120.0)),
@@ -86,7 +86,8 @@ def test_tjpe_repassa_politica_ao_cliente_cpopg():
     registrar_form()
     registrar_busca("cpopg/search_no_results.html")
 
-    TJPEScraper(sleep_time=0, politica={"cpopg": {"timeout": 7}}).cpopg(CNJ)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        TJPEScraper(sleep_time=0, politica={"cpopg": {"timeout": 7}}).cpopg(CNJ)
     assert {timeout_enviado(chamada.request) for chamada in responses.calls} == {7}
 
 

@@ -51,6 +51,7 @@ from juscraper.core.waf import USER_AGENT
 from juscraper.courts.tjto.acordao import DOCUMENTO_URL, conteudo_do_documento
 from juscraper.courts.tjto.download import BASE_URL, EMENTA_URL, build_cjsg_payload, eh_bloqueio_waf
 from juscraper.courts.tjto.schemas import InputCJSGTJTO
+from tests._samples import ler_sample
 
 from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for
@@ -121,11 +122,15 @@ def _conferir_waf(resp: requests.Response, *_args: object, **_kwargs: object) ->
         )
 
 
+#: Resultados por página dos samples: menos que o padrão do raspador, para o arquivo ficar pequeno.
+TAMANHO_DA_PAGINA = 20
+
+
 def _post(session: requests.Session, query: str, *, start: int, instancia: str,
           tipo_documento: str) -> requests.Response:
     # O cjsg e o cjpg têm os mesmos filtros; só ``instancia`` muda.
     inp = InputCJSGTJTO.model_validate({"pesquisa": query, "tipo_documento": tipo_documento})
-    payload = build_cjsg_payload(inp, start=start, instancia=instancia)
+    payload = {**build_cjsg_payload(inp, start=start, instancia=instancia), "rows": str(TAMANHO_DA_PAGINA)}
     response = session.post(BASE_URL, data=payload, timeout=60)
     response.raise_for_status()
     return response
@@ -157,10 +162,11 @@ def _capture_endpoint(session: requests.Session, endpoint: str, padroes: list[st
 def _ementa_uuids() -> list[str]:
     """Os dois primeiros UUIDs distintos do sample típico do cjsg, lido do disco."""
     sample = samples_dir_for("tjto", "cjsg") / "results_normal_page_01.html"
-    if not sample.exists():
+    try:
+        html = ler_sample(sample).decode("utf-8", errors="replace")
+    except FileNotFoundError:
         logger.warning("[tjto/cjsg] sem %s; as ementas ficam de fora", sample.name)
         return []
-    html = sample.read_bytes().decode("utf-8", errors="replace")
     return list(dict.fromkeys(_UUID_RE.findall(html)))[:2]
 
 
