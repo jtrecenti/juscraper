@@ -50,8 +50,8 @@ dobro, e a repetida em outra página, que pode ter tomado o lugar de
 outra decisão: a ordem do portal entre as da mesma data de publicação
 muda de um pedido para outro (`docs/condutas-dos-sistemas.md`).
 A coleta completa de [`cjsg_download()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg_download) (`paginas=None`) já a evita (ver [`cjsg()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg)).
-Só as linhas com `hash` entram na conta: duas decisões sem `hash` do mesmo processo, dia e órgão
-ficam na tabela, porque a coleta completa as distingue pelo texto, e não pelas colunas do aviso.
+Só as linhas com `hash` entram na conta: sem ele, a coleta completa olha também o relator, a classe
+e o tipo, que não estão nas colunas do aviso.
 
 * **Parâmetros:**
   **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cjsg_download()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg_download) ou
@@ -321,7 +321,7 @@ Número do processo ou do recurso.
 Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f01f65e1800>
+  - **func** = <function \_sem_item_vazio at 0x7fa0938ed800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relatores *: NomeOuLista* *= None*
@@ -329,7 +329,7 @@ Ids de órgão julgador, como na coluna `orgao_julgador_id`.
 Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f01f65e1800>
+  - **func** = <function \_sem_item_vazio at 0x7fa0938ed800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -337,7 +337,7 @@ Nome do relator, como na coluna `relator`, [pelo nome da opção](api-convention
 Ids de classe, como na coluna `classe_id`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f01f65e1800>
+  - **func** = <function \_sem_item_vazio at 0x7fa0938ed800>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -364,7 +364,7 @@ Decisões por página. O padrão poupa pedidos ao portal; para uma amostra peque
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f01f65e1940>
+  - **func** = <function \_reject_bool at 0x7fa0938ed940>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

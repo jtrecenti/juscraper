@@ -726,7 +726,7 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 **O efeito na pesquisa.** Ao remover duplicatas pelo código, decisões diferentes são apagadas. No TJBA, 2 decisões distintas sumiram assim.
 
-*Fontes:* [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA), [#490](https://github.com/jtrecenti/juscraper/issues/490) (TJMT). No TJBA, o juscraper identifica a decisão pelo código, pelo processo, pela data de publicação e pelo órgão julgador; na que vem sem código, acrescenta o relator, a classe, o tipo, a ementa e o conteúdo, para não tomar por repetida uma decisão diferente do mesmo processo, dia e órgão.
+*Fontes:* [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA), [#490](https://github.com/jtrecenti/juscraper/issues/490) (TJMT). No TJBA, o juscraper identifica a decisão pelo código, pelo processo, pela data de publicação, pelo órgão julgador e pelo texto; na que vem sem código, acrescenta o relator, a classe e o tipo. O texto entra porque duas decisões diferentes podem ter os outros quatro iguais: em 25/12/2026, um caso entre as 594 linhas do SAJ publicadas em 15/03/2016, e nenhum em outros 15 dias, de 2012 a 2026.
 
 ### O que é público no processo não é aleatório
 

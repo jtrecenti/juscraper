@@ -528,8 +528,8 @@ dobro, e a repetida em outra página, que pode ter tomado o lugar de
 outra decisão: a ordem do portal entre as da mesma data de publicação
 muda de um pedido para outro (<code class="docutils literal notranslate"><span class="pre">docs/condutas-dos-sistemas.md</span></code>).
 A coleta completa de <a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.cjsg_download" title="juscraper.courts.tjba.client.TJBAScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a> (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) já a evita (ver <a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.cjsg" title="juscraper.courts.tjba.client.TJBAScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>).
-Só as linhas com <code class="docutils literal notranslate"><span class="pre">hash</span></code> entram na conta: duas decisões sem <code class="docutils literal notranslate"><span class="pre">hash</span></code> do mesmo processo, dia e órgão
-ficam na tabela, porque a coleta completa as distingue pelo texto, e não pelas colunas do aviso.</p>
+Só as linhas com <code class="docutils literal notranslate"><span class="pre">hash</span></code> entram na conta: sem ele, a coleta completa olha também o relator, a classe
+e o tipo, que não estão nas colunas do aviso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>resultados_brutos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/os.html#os.PathLike" title="(em Python v3.15)"><em>PathLike</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Lista devolvida por <a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.cjsg_download" title="juscraper.courts.tjba.client.TJBAScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a> ou
@@ -868,7 +868,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f9dc2903380&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7ff7f35fb380&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -882,7 +882,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f9dc2903380&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7ff7f35fb380&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -896,7 +896,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f9dc2903380&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7ff7f35fb380&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -940,7 +940,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f9dc29034c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7ff7f35fb4c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

@@ -3619,8 +3619,8 @@ com o número de linhas ainda batendo com o total.</p>
 14/03/2024 (520 decisões, 10 por página) perderam 8, 13 e 6 decisões;
 <code class="docutils literal notranslate"><span class="pre">relevancia</span></code> perdeu 1 em duas de três.</p></li>
 <li><p>Uma coleta completa (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) tira as linhas repetidas (<code class="docutils literal notranslate"><span class="pre">hash</span></code>,
-<code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador_id</span></code> identificam uma
-decisão) e pede de novo as páginas de cada janela, até quatro passadas
+<code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador_id</span></code> e o texto identificam
+uma decisão) e pede de novo as páginas de cada janela, até quatro passadas
 a mais, até as decisões distintas e as cópias da mesma página somarem o
 total da janela. Duas passadas seguidas sem nada novo param o processo, e
 um <code class="docutils literal notranslate"><span class="pre">DecisoesNaoServidasWarning</span></code> diz quantos resultados do total ficaram
@@ -3637,8 +3637,11 @@ de outra decisão. Os dois avisos são subclasses de <code class="docutils liter
 25 vezes menos pedidos ao portal. A página pesa mais: em “dano moral”, a
 busca de texto mais pesado, 250 decisões são 11 MB e levaram 23 segundos
 (25/12/2026); 1.000 são 44 MB e passam de 60 segundos. Para ver só uma
-amostra, use <code class="docutils literal notranslate"><span class="pre">tamanho_pagina=10</span></code> com <code class="docutils literal notranslate"><span class="pre">paginas=1</span></code>. A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>
-começada com o padrão antigo pede <code class="docutils literal notranslate"><span class="pre">tamanho_pagina=10</span></code> para continuar.</p></li>
+amostra, use <code class="docutils literal notranslate"><span class="pre">tamanho_pagina=10</span></code> com <code class="docutils literal notranslate"><span class="pre">paginas=1</span></code>.</p></li>
+<li><p><strong>A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> começada na 0.7.0 não continua.</strong> O modo de
+reconhecer a decisão repetida mudou, e a pasta é recusada com
+<code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code>. Recomece numa pasta nova; o que a antiga guarda ainda
+se lê com <code class="docutils literal notranslate"><span class="pre">tjba.cjsg_parse(&quot;pasta&quot;)</span></code>.</p></li>
 <li><p><strong>O total do portal conta decisões em dobro.</strong> De 2015 a 2023, o portal
 guarda duas cópias iguais de muitas decisões do SAJ e do Projudi: em
 14/03/2018, as 514 do SAJ são 257. Conte pelas linhas da coleta completa, que
@@ -3657,9 +3660,10 @@ numa página, as cópias são reconhecidas:</p>
 </li>
 <li><p>Limite conhecido: na tabela lida de uma pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, o aviso não
 separa as cópias, porque a pasta não guarda a página de cada linha.</p></li>
-<li><p>Limite conhecido: duas decisões do mesmo processo, dia e órgão podem ter o
-mesmo <code class="docutils literal notranslate"><span class="pre">hash</span></code> e textos diferentes (um caso achado, no SAJ, em 15/03/2016).
-A coleta completa fica com a primeira, sem aviso; com <code class="docutils literal notranslate"><span class="pre">paginas=</span></code>, vêm as duas.</p></li>
+<li><p>Duas decisões do mesmo processo, dia e órgão podem ter o mesmo <code class="docutils literal notranslate"><span class="pre">hash</span></code> e
+textos diferentes (um caso achado, no SAJ, em 15/03/2016). A coleta
+completa traz as duas. Para tirar as repetidas por conta própria, compare
+também <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>.</p></li>
 <li><p>Mais em <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">Condutas dos sistemas</span></a>.</p></li>
 </ul>
 </li>
