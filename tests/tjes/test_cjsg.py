@@ -24,6 +24,8 @@ from juscraper.courts.tjes.download import _RESPOSTA
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
+MARCO_DE_2014 = {"data_julgamento_inicio": "2014-03-01", "data_julgamento_fim": "2014-03-31"}
+
 
 @pytest.fixture(scope="module")
 def scraper_cjpg() -> TJESScraper:
@@ -101,18 +103,21 @@ class TestCJSGTJES(CJSGComum):
         """Relator filter works."""
         df = scraper.cjsg(
             "direito",
-            relator="HELIMAR PINTO",
+            relator="Helimar Pinto",
             paginas=1,
         )
         assert len(df) > 0
         assert all(df["relator"] == "HELIMAR PINTO")
 
     def test_filtro_orgao_julgador(self, scraper: TJESScraper, brutos: list):
-        com = scraper.cjsg_download(TERMO, paginas=1, orgao_julgador="Turma Recursal - 1ª Turma")
+        com = scraper.cjsg_download(TERMO, paginas=1, orgao_julgador="turma recursal - 1ª turma")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assert set(scraper.cjsg_parse(com)["orgao_julgador"]) == {"Turma Recursal - 1ª Turma"}
 
     def test_filtro_classe(self, scraper: TJESScraper, brutos: list):
+        """A classe sem acento e em minúsculas dava 0; a grafia que o portal repete em maiúsculas vai como veio."""
+        apelacao = scraper.cjsg_download(TERMO, paginas=1, classe="apelacao civel")
+        assert set(scraper.cjsg_parse(apelacao)["classe"]) == {"APELAÇÃO CÍVEL"}
         com = scraper.cjsg_download(TERMO, paginas=1, classe="Recurso Inominado Cível")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assert set(scraper.cjsg_parse(com)["classe"].str.upper()) == {"RECURSO INOMINADO CÍVEL"}
@@ -124,7 +129,7 @@ class TestCJSGTJES(CJSGComum):
 
     def test_filtro_assunto(self, scraper: TJESScraper, brutos: list):
         """O assunto pode ser qualquer um da lista (``lista_assunto``, juntada com "; ")."""
-        com = scraper.cjsg_download(TERMO, paginas=1, assunto="Indenização por Dano Moral")
+        com = scraper.cjsg_download(TERMO, paginas=1, assunto="indenizacao por dano moral")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
         assuntos = scraper.cjsg_parse(com)["lista_assunto"]
         assert len(assuntos) > 0
@@ -151,7 +156,7 @@ class TestCJSGTJES(CJSGComum):
         Com ``magistrado``, o valor virava busca no texto: em 18/12/2026, 7 de
         50 linhas de ADALTO DIAS TRISTÃO no ``legado``.
         """
-        com_filtro = scraper.cjsg_download("dano moral", core=core, relator=relator, paginas=1)
+        com_filtro = scraper.cjsg_download("dano moral", core=core, relator=relator.lower(), paginas=1)
         _conferir_filtro(total_sem_filtro(core), com_filtro, scraper.cjsg_parse, "relator", relator)
 
     @pytest.mark.parametrize("orgao", ["TERCEIRA CÂMARA CÍVEL", "SEGUNDA CÂMARA CÍVEL"])
@@ -169,13 +174,6 @@ class TestCJSGTJES(CJSGComum):
         com_filtro = scraper.cjsg_download("dano moral", core="legado", orgao_julgador=orgao, paginas=1)
         _conferir_filtro(total_da_pagina_1(_RESPOSTA, brutos), com_filtro, scraper.cjsg_parse, "orgao_julgador", orgao)
         assert total_da_pagina_1(_RESPOSTA, com_filtro) == contagem
-
-    @pytest.mark.parametrize("core", ["legado", "turma_recursal_legado"])
-    def test_filtro_data_julgamento_nos_cores_legados(self, scraper: TJESScraper, core):
-        datas = {"data_julgamento_inicio": "2014-03-01", "data_julgamento_fim": "2014-03-31"}
-        df = scraper.cjsg("dano moral", paginas=1, tamanho_pagina=50, core=core, **datas)
-        assert len(df) > 0
-        assert {(dia.year, dia.month) for dia in df["data_julgamento"]} == {(2014, 3)}
 
     def test_datas_nao_encolhem_o_termo(self, scraper: TJESScraper):
         """Com as datas, "dano moral" traz mais que "moral": o termo vai entre parênteses.
@@ -195,24 +193,27 @@ class TestCJSGTJES(CJSGComum):
         com_filtro = scraper.cjsg_download("dano moral", core="turma_recursal_legado", classe=classe, paginas=1)
         _conferir_filtro(total_sem_filtro("turma_recursal_legado"), com_filtro, scraper.cjsg_parse, "classe", classe)
 
-    def test_processo_da_turma_recursal_no_formato_cnj(self, scraper: TJESScraper):
+    def test_processo_e_data_da_turma_recursal_legado(self, scraper: TJESScraper):
         """O core manda o CNJ sem os zeros à esquerda; ``processo`` sai formatado.
 
         O que não sai formatado é o número que não é CNJ do TJES, só com dígitos
-        (número antigo dos Juizados ou dígito verificador errado na fonte).
+        (número antigo dos Juizados ou dígito verificador errado na fonte). O período é o do julgamento.
         """
-        processos = scraper.cjsg("dano moral", core="turma_recursal_legado", paginas=1)["processo"]
+        df = scraper.cjsg("dano moral", core="turma_recursal_legado", paginas=1, **MARCO_DE_2014)
+        assert {(dia.year, dia.month) for dia in df["data_julgamento"]} == {(2014, 3)}
+        processos = df["processo"]
         formatados = processos.str.fullmatch(CNJ_FORMATADO)
         assert formatados.any(), processos.tolist()
         assert processos[~formatados].str.fullmatch(r"\d+").all(), processos[~formatados].tolist()
 
-    def test_processo_do_legado_no_formato_cnj(self, scraper: TJESScraper):
+    def test_processo_e_data_do_legado(self, scraper: TJESScraper):
         """O core junta o número antigo ao CNJ com " | "; ``processo`` sai só com o CNJ.
 
-        Em 21/12/2026, todo número do core trazia um CNJ, e a página 1 de "dano
-        moral" trazia números com e sem o antigo.
+        Em 26/12/2026, todo número de março de 2014 trazia um CNJ, e a página 1
+        de "dano moral" trazia números com e sem o antigo. O período é o do julgamento.
         """
-        df = scraper.cjsg("dano moral", core="legado", paginas=1)
+        df = scraper.cjsg("dano moral", core="legado", paginas=1, **MARCO_DE_2014)
+        assert {(dia.year, dia.month) for dia in df["data_julgamento"]} == {(2014, 3)}
         assert df["processo"].str.fullmatch(CNJ_FORMATADO, na=False).all(), df["processo"].tolist()
         assert df["numero_antigo"].notna().any(), df["numero_antigo"].tolist()
 

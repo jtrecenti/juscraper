@@ -19,6 +19,7 @@ import juscraper as jus
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from tests._helpers import corpo_json_enviado, load_sample
+from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.tjrn._cjsg import FILTROS_SEM_EMENTA
 
 
@@ -36,6 +37,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     date filter does not enter the matcher.
     """
     mocker.patch("time.sleep")
+    registrar_listas("tjrn")
     responses.add(
         responses.POST,
         BASE_URL,
@@ -76,7 +78,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
 
     assert isinstance(df, pd.DataFrame)
     # O matcher deriva do builder; os nomes de campo do PJe ficam pinados aqui.
-    assert corpo_json_enviado(responses.calls[0].request) == {
+    assert corpo_json_enviado(buscas_feitas()[0]) == {
         "jurisprudencia": {
             "ementa": "dano moral",
             "inteiro_teor": "",

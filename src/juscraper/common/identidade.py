@@ -193,9 +193,9 @@ CAMPOS_RENOMEADOS: Mapping[tuple[str, str], Mapping[str, str]] = {
 }
 
 #: ``(tribunal, método)`` -> os ``core`` em que o nome antigo de :data:`CAMPOS_RENOMEADOS` continua sendo o certo.
-CORES_SEM_RENOMEAR: Mapping[tuple[str, str], frozenset[str]] = {
+CORES_SEM_RENOMEAR: Mapping[tuple[str, str], tuple[str, ...]] = {
     # As bases antigas do TJES filtram a data do julgamento.
-    ("TJES", "cjsg"): frozenset({"legado", "turma_recursal_legado"}),
+    ("TJES", "cjsg"): ("legado", "turma_recursal_legado"),
 }
 
 

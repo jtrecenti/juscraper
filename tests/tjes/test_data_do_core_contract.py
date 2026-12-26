@@ -93,3 +93,11 @@ def test_jus_cjsg_recusa_o_tjes_com_data_de_julgamento():
         jus.cjsg(["tjsp", "tjes"], "dano", **JULGAMENTO)
 
     assert not rsps.calls
+
+
+@pytest.mark.parametrize("core", ["pje2g", *LEGADOS])
+def test_data_da_publicacao_e_recusada_sem_sugerir_outra_data(core):
+    with pytest.raises(TypeError, match="data_publicacao_inicio") as erro:
+        jus.scraper("tjes").cjsg("x", core=core, data_publicacao_inicio="01/03/2014")
+
+    assert "quis dizer" not in str(erro.value)

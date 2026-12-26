@@ -7,18 +7,17 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search, trocar_datas_renomeadas
 
 from . import parse
-from .download import cjsg_download
-from .parse import CJPG_CORE, conferir_copias
-from .schemas import CORES_LEGADOS, TAMANHO_PAGINA_PADRAO, InputCJPGTJES, InputCJSGTJES
+from .download import cjsg_download_manager
+from .parse import conferir_copias
+from .schemas import TAMANHO_PAGINA_PADRAO, InputCJPGTJES, InputCJSGTJES
 
 
-class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
+class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[InputCJSGTJES]):
     """Raspador do Tribunal de Justiça do Espírito Santo."""
 
     cpopg = sem_cpopg
@@ -34,8 +33,7 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    def _baixar_cjsg(self, inp: InputCJSGTJES, retomada: Retomada | None) -> list:
-        return self._com_pedidos(cjsg_download, inp, core=inp.core)(retomada)
+    _cjsg_download = staticmethod(cjsg_download_manager)
 
     def cjsg_download(
         self,
@@ -49,11 +47,10 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
             Respostas JSON brutas, uma por página; com ``retomada``, a pasta,
                 que :meth:`cjsg_parse` lê.
         """
-        if kwargs.get("core") not in CORES_LEGADOS:
-            trocar_datas_renomeadas(
-                kwargs, "TJES", "cjsg",
-                "Nos cores do PJe, o portal só filtra a data da juntada; a do julgamento, só nos legados.",
-            )
+        trocar_datas_renomeadas(
+            kwargs, "TJES", "cjsg",
+            "Nos cores do PJe, o portal só filtra a data da juntada; a do julgamento, só nos legados.",
+        )
         return super().cjsg_download(pesquisa, paginas, **kwargs)
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
@@ -83,13 +80,13 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJES) de :class:`InputCJSGTJES`.
 
-        O portal filtra uma data só em cada core. Nos do PJe (``pje2g`` e
-        ``pje2g_mono``), é a da juntada, ``data_juntada_*``, com o dia em UTC, e
-        ``dt_juntada`` sai no dia de Brasília: a juntada das 21:00 às 23:59 de
-        Brasília entra na janela do dia seguinte. Nos legados, é a do julgamento,
-        ``data_julgamento_*``. Nos do PJe, ``data_julgamento_*`` é o nome antigo do
-        filtro da juntada: faz a mesma busca, com ``DeprecationWarning``, e sai na
-        0.9.0. Para o 1º grau, use :meth:`cjpg`.
+        O portal filtra uma data só em cada core. Nos legados, é a do julgamento,
+        ``data_julgamento_*``. Nos do PJe (``pje2g`` e ``pje2g_mono``), é a da
+        juntada, ``data_juntada_*``, com o dia em UTC, e ``dt_juntada`` sai no dia
+        de Brasília: a juntada das 21:00 às 23:59 de Brasília entra na janela do dia
+        seguinte. Neles, ``data_julgamento_*`` é o nome antigo desse filtro: faz a
+        mesma busca, com ``DeprecationWarning``, e sai na 0.9.0. Para o 1º grau, use
+        :meth:`cjpg`.
 
         O portal guarda em dobro parte das monocráticas (``pje2g_mono``), com o
         mesmo processo, ``id_bin`` e texto, outro ``id`` e, às vezes, outra
@@ -99,13 +96,18 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         diz quantas são. A tabela do ``ColetaParcialError`` as traz, sem o
         aviso. Os cores legados não têm ``id_bin`` e saem como vêm.
 
+        ``relator``, ``orgao_julgador``, ``classe`` e ``assunto`` são conferidos
+        nas listas do formulário, lidas num pedido só por ``core``, na primeira
+        busca que usa um deles.
+
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.
+            ValueError: Nome fora da lista do formulário, quando ela é completa,
+                antes da busca; ou, num core do PJe, ``data_julgamento_*``, o nome
+                antigo, junto de ``data_juntada_*``.
             ValidationError: Filtro inválido, ``core`` fora dos de 2º grau,
                 ``ordenacao`` ou data de outro core ou filtro que o core não tem,
                 que o Solr trataria como busca no texto.
-            ValueError: Num core do PJe, ``data_julgamento_*``, o nome antigo,
-                junto de ``data_juntada_*``.
             PaginaInesperadaError: Primeira página sem ``total``, ou página
                 dentro do total sem ``docs``, vazia ou com os de outra.
 
@@ -161,7 +163,10 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
             tamanho_pagina=tamanho_pagina,
         )
         return baixar_com_retomada(
-            inp, tribunal="TJES", metodo="cjpg", baixar=self._com_pedidos(cjsg_download, inp, core=CJPG_CORE)
+            inp,
+            tribunal="TJES",
+            metodo="cjpg",
+            baixar=self._com_pedidos(cjsg_download_manager, inp, catalogos=self._catalogos),
         )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
@@ -214,8 +219,10 @@ class TJESScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJES]):
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``,
                 ``core`` e ``jurisdicao``.
+            ValueError: Nome fora da lista do formulário, quando ela é completa,
+                antes da busca, ou ``data_julgamento_*``, o nome antigo, junto de
+                ``data_juntada_*``.
             ValidationError: Filtro inválido.
-            ValueError: ``data_julgamento_*``, o nome antigo, junto de ``data_juntada_*``.
             PaginaInesperadaError: Primeira página sem ``total``, ou página
                 dentro do total sem ``docs``, vazia ou com os de outra.
 

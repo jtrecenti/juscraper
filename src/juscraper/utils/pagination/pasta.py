@@ -394,24 +394,26 @@ def juntar_do_banco(pasta: Path, vazia: Callable[[], pd.DataFrame]) -> pd.DataFr
         return _tabelas.juntar(_blocos_do_banco(conn, None), vazia)
 
 
-def _pasta_para_ler(caminho: PastaDeRetomada, *, tribunal: str, metodo: str) -> Path:
-    """Confere o banco de ``caminho`` antes da leitura, sem gravar nem apagar nada."""
+@contextlib.contextmanager
+def _pasta_para_ler(caminho: PastaDeRetomada, *, tribunal: str, metodo: str) -> Iterator[sqlite3.Connection]:
+    """Abre o banco de ``caminho`` só para leitura e confere o formato e a identidade, sem gravar nem apagar nada."""
     pasta = Path(caminho)
     banco = pasta / BANCO
     if not banco.is_file():
         raise ValueError(f"{pasta} não é uma pasta de retomada: falta o {BANCO}.")
-    try:
-        with contextlib.closing(_conectar_ro(banco)) as conn:
+    with contextlib.ExitStack() as pilha:
+        try:
+            conn = pilha.enter_context(contextlib.closing(_conectar_ro(banco)))
             meta = _meta_conferida(conn, pasta)
-    except (OSError, sqlite3.Error) as exc:
-        raise _corrompido(banco, descrever_erro(exc)) from exc
-    gravada = (meta["identidade"].get("tribunal"), meta["identidade"].get("metodo"))
-    if gravada != (tribunal, metodo):
-        raise PastaRecusadaError(
-            f"A pasta de retomada {pasta} guarda a coleta de {gravada[0]}.{gravada[1]}, e esta leitura é a de "
-            f"{tribunal}.{metodo}; leia-a pelo método que a gravou. Nada foi apagado."
-        )
-    return pasta
+        except (OSError, sqlite3.Error) as exc:
+            raise _corrompido(banco, descrever_erro(exc)) from exc
+        gravada = (meta["identidade"].get("tribunal"), meta["identidade"].get("metodo"))
+        if gravada != (tribunal, metodo):
+            raise PastaRecusadaError(
+                f"A pasta de retomada {pasta} guarda a coleta de {gravada[0]}.{gravada[1]}, e esta leitura é a de "
+                f"{tribunal}.{metodo}; leia-a pelo método que a gravou. Nada foi apagado."
+            )
+        yield conn
 
 
 def tabela_da_retomada(
@@ -420,13 +422,13 @@ def tabela_da_retomada(
     """Devolve ``ler(brutos)`` sem retomada, ou junta as tabelas da pasta gravada."""
     if not isinstance(brutos, (str, os.PathLike)):
         return ler(brutos)
-    return juntar_do_banco(_pasta_para_ler(brutos, tribunal=tribunal, metodo=metodo), lambda: ler([]))
+    with _pasta_para_ler(brutos, tribunal=tribunal, metodo=metodo) as conn:
+        return _tabelas.juntar(_blocos_do_banco(conn, None), lambda: ler([]))
 
 
 def tabelas_da_retomada(
     caminho: PastaDeRetomada, vazias: Mapping[str, Callable[[], pd.DataFrame]], *, tribunal: str, metodo: str
 ) -> dict[str, pd.DataFrame]:
     """Lê todas as tabelas nomeadas de uma pasta multi-tabela (como ``cpopg`` do TJSP)."""
-    pasta = _pasta_para_ler(caminho, tribunal=tribunal, metodo=metodo)
-    with contextlib.closing(_conectar_ro(pasta / BANCO)) as conn:
+    with _pasta_para_ler(caminho, tribunal=tribunal, metodo=metodo) as conn:
         return {nome: _tabelas.juntar(_blocos_do_banco(conn, nome), vazia) for nome, vazia in vazias.items()}

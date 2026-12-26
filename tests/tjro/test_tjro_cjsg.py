@@ -108,8 +108,8 @@ class TestCJSGTJRO(CJSGComum):
         _so_o_filtro(scraper, marco_2025, com, "orgao_julgador", {"Gabinete Des. Torres Ferreira"})
 
     def test_filtro_orgao_julgador_colegiado(self, scraper: TJROScraper, marco_2025: Any) -> None:
-        """O colegiado 22, a 3ª Câmara Cível: 198 de 2.029 em 19/12/2026."""
-        com = scraper.cjsg_download("dano moral", orgao_julgador_colegiado=22, **MARCO_2025)
+        """Pelo nome, em outra caixa e sem acento; pelo ID, 22: 198 de 2.029 em 19/12/2026."""
+        com = scraper.cjsg_download("dano moral", orgao_julgador_colegiado="3ª camara civel", **MARCO_2025)
         _so_o_filtro(scraper, marco_2025, com, "orgao_julgador_colegiado", {"3ª Câmara Cível"})
 
     def test_filtro_classe(self, scraper: TJROScraper, marco_2025: Any) -> None:
@@ -120,7 +120,7 @@ class TestCJSGTJRO(CJSGComum):
         somam mais que a busca sem filtro. O valor em minúsculas e com espaço sobrando confere que vai como o
         índice o guarda.
         """
-        apelacao = scraper.cjsg_download("dano moral", classe=" apelação cível ", **MARCO_2025)
+        apelacao = scraper.cjsg_download("dano moral", classe=" apelacao civel ", **MARCO_2025)
         recurso = scraper.cjsg_download("dano moral", classe="RECURSO INOMINADO CÍVEL", **MARCO_2025)
         _dois_valores(
             scraper,

@@ -6,6 +6,7 @@ from typing import ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
@@ -38,6 +39,12 @@ _PALAVRAS_IGNORADAS = frozenset({
 })
 
 
+_LISTA_SEM_O_SAJ = (
+    "A lista do portal não tem todos os nomes do SAJ: o que está fora dela vai como veio, com aviso se a busca não "
+    "trouxer nada, e o escrito de outro jeito vai junto do que está nela."
+)
+
+
 class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Filtros de :meth:`TJRNScraper.cjsg`."""
 
@@ -45,18 +52,22 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d-%m-%Y"
 
     numero_processo: str | None = Field(default=None, description="Número CNJ do processo.")
-    classe: str | None = Field(default=None, description="Nome como o portal o mostra, como ``APELAÇÃO CÍVEL``.")
+    classe: str | None = Field(
+        default=None, description=f"Nome, como ``APELAÇÃO CÍVEL``, {PELO_NOME_DA_OPCAO}. {_LISTA_SEM_O_SAJ}"
+    )
     orgao_julgador: str | None = Field(
-        default=None, description="Nome como o portal o mostra, como ``Gabinete 2 da 3ª Turma Recursal``."
+        default=None,
+        description=f"Nome, como ``Gabinete 2 da 3ª Turma Recursal``, {PELO_NOME_DA_OPCAO}. {_LISTA_SEM_O_SAJ}",
     )
     relator: str | None = Field(
         default=None,
-        description="Nome como o portal o mostra, como ``PAULO LUCIANO MAIA MARQUES``. O portal compara com o "
-        "``magistrado`` do índice, que no 2º grau do SAJ quase nunca é o relator: lá, o nome do relator traz 0 "
-        "decisões.",
+        description=f"Nome, como ``PAULO LUCIANO MAIA MARQUES``, {PELO_NOME_DA_OPCAO}. {_LISTA_SEM_O_SAJ} O "
+        "portal compara com o ``magistrado`` do índice, que no 2º grau do SAJ quase nunca é o relator: lá, "
+        "o nome do relator traz 0 decisões.",
     )
     colegiado: str | None = Field(
-        default=None, description="Nome como o portal o mostra, como ``Primeira Câmara Cível``."
+        default=None,
+        description=f"Nome, como ``Primeira Câmara Cível``, {PELO_NOME_DA_OPCAO}. {_LISTA_SEM_O_SAJ}",
     )
     # Valores do seletor "Sistema" do portal (``field-sistema.js``). O backend
     # diferencia maiusculas: "pje" ou outro valor da 0 resultados sem aviso.

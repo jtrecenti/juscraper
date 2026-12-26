@@ -11,9 +11,10 @@ import time
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from time import monotonic  # importado: o teste troca este relógio sem trocar o do processo
-from typing import Self, TypeVar
+from typing import ParamSpec, Self, TypeVar
 
 _Pagina = TypeVar("_Pagina")
+_Args = ParamSpec("_Args")
 
 
 class IntervaloEntrePedidos:
@@ -69,6 +70,17 @@ class IntervaloEntrePedidos:
         """A ``pagina`` de ``buscar``, num :meth:`pedido`."""
         with self.pedido(intervalo):
             return buscar(pagina)
+
+    def em_cada(self, intervalo: float, pedir: Callable[_Args, _Pagina]) -> Callable[_Args, _Pagina]:
+        """``pedir`` com um :meth:`pedido` em cada chamada.
+
+        Para a busca que, dentro da página do laço, faz outro pedido antes (a lista de opções do formulário).
+        """
+        def _com_pausa(*args: _Args.args, **kwargs: _Args.kwargs) -> _Pagina:
+            with self.pedido(intervalo):
+                return pedir(*args, **kwargs)
+
+        return _com_pausa
 
     @classmethod
     def depois_de(cls, primeira: object) -> Self:
