@@ -177,7 +177,6 @@ def test_um_gancho_de_listas_na_busca_com_teto():
         campo.name
         for campo in dataclasses.fields(BuscaComTeto)
         if any(palavra in f"{campo.name} {campo.type}".lower() for palavra in ("lista", "subdivi"))
-        and campo.name != "lista_acima_do_teto"
     )
     assert sobre_listas == ["listas_da_janela"], (
         f"A BuscaComTeto tem mais de um gancho de listas: {sobre_listas}. A janela que vira listas passa só por "

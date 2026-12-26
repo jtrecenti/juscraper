@@ -11,7 +11,7 @@ import math
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from typing import TYPE_CHECKING, Any, Generic, TypedDict, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, Literal, TypedDict, TypeVar
 
 from juscraper.common.avisos import avisar
 from juscraper.core.exceptions import PaginaInesperadaError
@@ -106,7 +106,8 @@ class BuscaComTeto(Generic[_Pagina]):
     Attributes:
         tribunal: Sigla, para os avisos e a barra de progresso.
         rotulo: Nome do filtro de data que divide a busca, sem sufixo (``"data_julgamento"``).
-        teto: Quantos resultados o portal entrega de uma busca.
+        teto: Quantos resultados o portal entrega de uma busca; com ``acima_do_teto="tudo"``, o tamanho a partir
+            do qual dividir a busca custa menos pedidos que repassá-la inteira.
         por_pagina: Resultados por página.
         piso: Início das janelas quando a busca não tem data inicial.
         buscar: ``buscar(inicio, fim, pagina)`` pede a página 1-based da busca
@@ -146,11 +147,17 @@ class BuscaComTeto(Generic[_Pagina]):
             primeira divisão (o total e as requisições da coleta), antes da
             dica de ``retomada``, comum a todo portal (Falcão: o bloqueio de IP
             de horas).
-        lista_acima_do_teto: Se o portal lista os primeiros resultados da busca
-            que passa do teto. ``False`` quando ele só dá a contagem, sem lista
-            nenhuma (TJMG, "muitos resultados (N)"): o dia que sozinho passa do
-            teto não é baixado, com ``UserWarning``, e os avisos não falam em
-            baixar até o teto.
+        acima_do_teto: O que o portal lista da busca que passa do teto. ``"os_primeiros"`` é o
+            padrão. ``"nada"``, quando ele só dá a contagem (TJMG, "muitos
+            resultados (N)"): o dia que sozinho passa do teto não é baixado,
+            com ``UserWarning``, e os avisos não falam em baixar até o teto.
+            ``"tudo"``, quando o portal não corta a busca, e ela só é dividida
+            para o repasse (``repassadas``) pedir de novo o período em que
+            falta decisão, e não a busca inteira (TJSC): ``paginas`` não tem
+            limite, o dia que passa do teto é baixado inteiro, e os resultados
+            que as janelas não alcançam, sem a data ou de antes de ``piso``,
+            saem das últimas páginas da busca sem divisão. Exige que o portal
+            liste do mais recente ao mais antigo, com os sem data no fim.
         listas_da_janela: Para a janela que vira listas:
             ``listas_da_janela(primeira, janela)`` lê a página 1 da janela (ou
             da busca) e devolve as listas que a cobrem
@@ -222,7 +229,7 @@ class BuscaComTeto(Generic[_Pagina]):
     nome_dos_itens: str = "resultados"
     paginas_declaradas: Callable[[_Pagina], Iterable[int]] | None = None
     nota_da_divisao: str = ""
-    lista_acima_do_teto: bool = True
+    acima_do_teto: Literal["os_primeiros", "nada", "tudo"] = "os_primeiros"
     listas_da_janela: Callable[[_Pagina, JanelaDaColeta[_Pagina]], ListasDaJanela[_Pagina] | None] | None = None
     recusas: tuple[type[Exception], ...] = ()
     repassadas: int = 0
@@ -257,8 +264,12 @@ class BuscaComTeto(Generic[_Pagina]):
         return self.teto - self.teto % self.por_pagina
 
     def passa_do_alcance(self, total: int) -> bool:
-        """Se a janela de ``total`` resultados pode ter mais do que o portal entrega, e precisa ser dividida."""
+        """Se a janela de ``total`` resultados passa do teto e é dividida, também no portal que a entregaria inteira."""
         return total > self.alcance or self.contagem_parou(total)
+
+    def corta(self, total: int) -> bool:
+        """Se o portal pode não entregar os ``total`` resultados da janela; nunca, com ``acima_do_teto="tudo"``."""
+        return self.acima_do_teto != "tudo" and self.passa_do_alcance(total)
 
     def divide_em_dias(self, total: int, inicio: date | None, fim: date | None) -> bool:
         """Se a janela de ``total`` resultados, que cabe no alcance, vira uma janela por dia (:attr:`por_dia`)."""
@@ -281,11 +292,11 @@ class BuscaComTeto(Generic[_Pagina]):
 
     @property
     def teto_do_laco(self) -> int | None:
-        """A última página que o laço comum aceita: :attr:`ultima_pagina`, ou ``None`` sem :attr:`lista_acima_do_teto`.
+        """A última página que o laço comum aceita: :attr:`ultima_pagina`, ou ``None`` com outro :attr:`acima_do_teto`.
 
-        O portal que não lista a busca acima do teto não tem página além da qual recusar.
+        O portal que lista tudo ou nada da busca acima do teto não tem página além da qual recusar.
         """
-        return self.ultima_pagina if self.lista_acima_do_teto else None
+        return self.ultima_pagina if self.acima_do_teto == "os_primeiros" else None
 
     def exigir_total(self, total: int | None, onde: str) -> int:
         """``total``, lido na primeira página ``onde``; levanta quando ela não o traz."""
@@ -337,7 +348,7 @@ class BuscaComTeto(Generic[_Pagina]):
 
     def paginas_ao_alcance(self, total: int) -> int:
         """Quantas páginas de uma busca de ``total`` resultados o portal entrega."""
-        return math.ceil(min(total, self.alcance) / self.por_pagina)
+        return math.ceil((min(total, self.alcance) if self.corta(total) else total) / self.por_pagina)
 
     def n_itens(self, pagina: _Pagina) -> int | None:
         """Quantos itens tem a página; ``None`` quando ela não é de resultados."""

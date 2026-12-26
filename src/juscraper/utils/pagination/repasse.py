@@ -3,9 +3,10 @@
 Cada página é pedida, conferida, perde os itens que já vieram e vai para a memória ou para a pasta de ``retomada=``.
 O portal sem ordem estável, que repete um item e deixa outro de fora, entrega numa passada só menos itens distintos
 que o total: com :class:`Repasse`, as páginas são pedidas de novo, até ``passadas`` vezes, e só os itens que faltam
-ficam. O item que vem duas vezes na mesma página é outra coisa: a cópia que o portal guarda e conta no total, sem
-tomar o lugar de nenhum. Ela conta para o total (``ChavesDaDivisao.explicadas_ate``), e não é procurada de novo. Na
-pasta, as páginas da passada ``k`` ficam numeradas depois das da anterior (``k * n_pags + pagina``).
+ficam. O item que vem duas vezes na mesma página é outra coisa: a cópia que o portal guarda e conta no total, sem tomar
+o lugar de nenhum. Ela conta para o total (``ChavesDaDivisao.explicadas_ate``), e não é procurada de novo. A passada
+extra para na página que completa o total. Na pasta, as páginas da passada ``k`` ficam numeradas depois das da anterior
+(``k * n_pags + pagina``).
 """
 from __future__ import annotations
 
@@ -47,12 +48,14 @@ class Repasse:
 def repasse_pendente(gravadas: Mapping[int, PaginaGravada], n_pags: int, total: int, repassadas: int) -> bool:
     """Se falta passada extra: as páginas da passada ``k`` ficam gravadas de ``k * n_pags + 1`` a ``(k + 1) * n_pags``.
 
-    A coleta está completa quando a passada seguinte não precisa vir (``ChavesDaDivisao.encerra``) ou quando todas
-    as ``repassadas`` passadas extras estão na pasta.
+    A coleta está completa quando a passada seguinte não precisa vir (``ChavesDaDivisao.encerra``), quando a passada
+    extra parou no meio, com o total explicado, ou quando todas as ``repassadas`` passadas extras estão na pasta.
     """
     vistas = ChavesDaDivisao()
     vistas.semear(gravadas, n_pags)
     for passada in range(repassadas + 1):
+        if passada and vistas.explicadas_ate(passada) >= total:
+            return False
         if any(passada * n_pags + pagina not in gravadas for pagina in range(1, n_pags + 1)):
             return True
         if vistas.encerra(passada + 1, total):
@@ -177,6 +180,8 @@ class PassadasPelasPaginas(Generic[_Pagina]):
         restantes, garantidas = self._ate_o_fim(paginas)
         with tqdm(restantes, desc=descricao, total=garantidas or None, disable=len(paginas) <= 1) as barra:
             for pagina in barra:
+                if passada and self.chaves.explicadas_ate(passada) >= (self.conferencia.n_resultados or 0):
+                    break
                 self.em_curso = (passada, pagina)
                 try:
                     conteudo = abertas[pagina] if pagina in abertas else self.pedir(pagina)

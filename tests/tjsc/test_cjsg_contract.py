@@ -100,6 +100,19 @@ def test_cjsg_retenta_conexao_derrubada_pelo_portal(mocker):
     assert len(responses.calls) == 2
 
 
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_retenta_a_busca_que_o_portal_deixa_sem_resposta(mocker):
+    """Em 26/12/2026, 2 de cerca de 50 buscas ficaram 60 segundos em silêncio; repetida, uma veio em 0,7 s."""
+    mocker.patch("time.sleep")
+    responses.add(responses.POST, SEARCH_URL, body=requests.ReadTimeout("Read timed out."))
+    _add_page("plano saude paciente doenca rara", 1, "cjsg/single_page.html")
+
+    df = jus.scraper("tjsc").cjsg("plano saude paciente doenca rara", paginas=1)
+
+    assert len(df) > 0
+    assert len(responses.calls) == 2
+
+
 @responses.activate
 def test_cjsg_conexao_derrubada_em_todas_as_tentativas_sobe_o_erro(mocker):
     """Persistindo a queda, o ``ConnectionError`` sobe; ``politica=`` ajusta as tentativas."""

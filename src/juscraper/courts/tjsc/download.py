@@ -3,19 +3,14 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import date
 from itertools import pairwise
 
+from juscraper.common.datas import data_usuario_iso, to_br_date
 from juscraper.core.http import RequestFn
-from juscraper.utils.pagination import (
-    Contagem,
-    Retomada,
-    baixar_paginas_pedidas,
-    contagem_pelos_resultados,
-    extract_count_with_cascade,
-)
+from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto
+from juscraper.utils.pagination import Retomada, extract_count_with_cascade
 
-from ...utils.pagination.laco import OpcoesDoLaco
-from ...utils.pagination.repasse import Repasse
 from .parse import cjsg_parse_manager
 from .schemas import TIPOS_DOCUMENTO, InputCJSGTJSC
 
@@ -26,7 +21,18 @@ AJAX_URL = f"{CONTROLADOR_URL}?acao=jurisprudencia@jurisprudencia/ajax_paginar_r
 # O maior ``selTamanhoPagina`` do formulário (10, 25, 50 ou 100). Medido em 26/12/2026: 100 documentos do inteiro teor
 # vieram em 3,4 s, com 5,5 MB. O campo ``numResultadosPorPagina``, que ia no lugar deste, o portal ignora.
 RESULTS_PER_PAGE = 100
-# Passadas extras da busca inteira. A única ordem é a da data, "mais recentes" ou "mais antigos", e as decisões do mesmo
+# Acima disto, a busca inteira se divide por data de julgamento, para o repasse pedir de novo só a janela com falta: o
+# portal não corta a busca (a página 2.343 de "dano moral" veio, em 26/12/2026). Simulação de 26/12/2026, com as
+# decisões por ano desse termo e troca de ordem em 30% das viradas de página dentro de um dia (2 das 7 medidas entre 10
+# e 21/03/2025): as 234 mil saem com 11.700 pedidos sem dividir, 4.700 com janelas de até 500, 4.700 com 300 e 5.600
+# com 1.000. Entre 500 e 1.000 decisões espalhadas por décadas, dividir custa uns 4 pedidos a mais, ou de 8 a 13 se
+# todas são dos últimos anos e a busca não tem data inicial; em duas semanas ou um mês, com data, poupa de 4 a 15.
+LIMITE_DA_JANELA = 500
+# Início das janelas. As decisões de antes (uma dúzia por década, mais as gravadas em 01/01/1900) e as sem data de
+# julgamento, que nenhum filtro de data alcança (95 das 234.289 de "dano moral"; 340.772 das 3.966.815 de "direito" no
+# inteiro teor), estão nas últimas páginas da busca, e saem de lá.
+PISO_DATA_JULGAMENTO = date(1990, 1, 1)
+# Passadas extras de cada janela. A única ordem é a da data, "mais recentes" ou "mais antigos", e as decisões do mesmo
 # dia empatam: em 25/12/2026, "dano moral" julgado em 11/03/2025 (171 documentos, 10 por página) trouxe 51 distintos nas
 # 60 primeiras linhas; com 100 por página, em 26/12/2026, os 171. Como no TJBA e no TSE, duas passadas seguidas sem
 # documento novo encerram o repasse antes do máximo.
@@ -100,30 +106,29 @@ class _Pagina:
         return "".join([self.topo, *self.documentos])
 
 
-def _documentos(pagina: _Pagina) -> tuple[int, list[str | None]] | None:
-    """Documentos da página e os ids deles, na ordem; ``None`` quando ela não traz "N documentos encontrados".
+def _documentos(pagina: _Pagina) -> list[str] | None:
+    """Os documentos da página; ``None`` quando ela não traz "N documentos encontrados".
 
     Toda página de resultados traz a contagem, inclusive a busca vazia ("0
-    documentos encontrados"); sem ela, a resposta é de outro tipo. A regex
-    roda no HTML bruto, como em :func:`_contagem`: a página passa de 5 MB,
-    e parseá-la só para conferir custaria mais que a requisição.
+    documentos encontrados"); sem ela, a resposta é de outro tipo.
     """
-    if _CONTAGEM_RE.search(pagina.topo) is None:
-        return None
-    ids = [achado[1] for documento in pagina.documentos if (achado := _DOCUMENTO.match(documento))]
-    return len(ids), ids
+    return None if _total(pagina) is None else pagina.documentos
 
 
-def _contagem(html: str) -> Contagem:
-    """Totais de documentos e de páginas pela contagem "N documentos encontrados".
+def _id_do_documento(documento: str) -> str | None:
+    """O id do documento, pelo começo do HTML dele (:data:`_DOCUMENTO`)."""
+    achado = _DOCUMENTO.match(documento)
+    return achado and achado[1]
 
-    A regex roda no HTML bruto, sem parsear a página: a primeira ocorrência é
-    a do ``h2`` acima dos resultados. A busca vazia traz "0 documentos
-    encontrados" e dá 1 página; sem a contagem (markup novo, página de erro),
-    :func:`resolve_total_pages` levanta.
+
+def _total(pagina: _Pagina) -> int | None:
+    """O total de documentos da busca, pela contagem "N documentos encontrados"; ``None`` sem ela.
+
+    Toda página a traz no ``h2`` acima dos resultados, inclusive as da
+    paginação AJAX. A regex roda no HTML bruto, sem parsear a página, que
+    passa de 5 MB.
     """
-    n_documentos = extract_count_with_cascade(html, regex_patterns=(_CONTAGEM_RE,), fallback_html=True)
-    return contagem_pelos_resultados(n_documentos, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJSC")
+    return extract_count_with_cascade(pagina.topo, regex_patterns=(_CONTAGEM_RE,), fallback_html=True)
 
 
 def cjsg_download_manager(
@@ -137,9 +142,12 @@ def cjsg_download_manager(
 
     Na busca inteira (``paginas=None``), tira os documentos que já vieram noutra
     página e, se os distintos não somam o total, pede as páginas de novo, até
-    :data:`REPASSADAS` vezes; as das passadas extras vêm depois das primeiras, só
-    com os documentos que faltavam. Com ``paginas``, cada página vem como o
-    portal a serve.
+    completá-lo ou até :data:`REPASSADAS` vezes; as das passadas extras vêm depois
+    das primeiras, só com os documentos que faltavam. Acima de
+    :data:`LIMITE_DA_JANELA` documentos, isso vale para cada janela de data de
+    julgamento, da mais recente à mais antiga, e, no fim, para as últimas páginas
+    da busca, com os que nenhuma janela alcança. Com ``paginas``, cada página vem
+    como o portal a serve.
 
     Args:
         inp: Entrada validada da busca, com as páginas pedidas.
@@ -152,8 +160,11 @@ def cjsg_download_manager(
         PaginaInesperadaError: Página sem "N documentos encontrados", ou, dentro
             do total, vazia ou repetida.
     """
-    def _get_page(pagina_1based: int) -> _Pagina:
-        data = build_cjsg_form_body(inp, page=pagina_1based)
+    def _buscar(inicio: str | None, fim: str | None, pagina_1based: int) -> _Pagina:
+        janela = inp.model_copy(
+            update={"data_julgamento_inicio": to_br_date(inicio), "data_julgamento_fim": to_br_date(fim)}
+        )
+        data = build_cjsg_form_body(janela, page=pagina_1based)
         url = cjsg_url_for_page(pagina_1based)
         # Seguir um redirecionamento transformaria o POST em GET sem o
         # formulário: a busca voltaria sem termo nem filtros, sem erro (#495).
@@ -171,20 +182,28 @@ def cjsg_download_manager(
         resp.encoding = "ISO-8859-1"
         return _Pagina.ler(resp.text)
 
-    # Toda página traz o total no cabeçalho, inclusive as da paginação AJAX.
-    paginas = baixar_paginas_pedidas(
+    busca: BuscaComTeto[_Pagina] = BuscaComTeto(
+        tribunal="TJSC",
+        rotulo="data_julgamento",
+        teto=LIMITE_DA_JANELA,
+        acima_do_teto="tudo",
+        por_pagina=RESULTS_PER_PAGE,
+        piso=PISO_DATA_JULGAMENTO,
+        buscar=_buscar,
+        contar_resultados=_total,
+        itens=_documentos,
+        chave=_id_do_documento,
+        parse=lambda baixadas: cjsg_parse_manager([pagina.html() for pagina in baixadas]),
+        sleep_time=sleep_time,
+        nome_dos_itens="documentos",
+        repassadas=REPASSADAS,
+    )
+    paginas = baixar_com_teto(
+        busca,
         inp.paginas_normalizadas,
-        _get_page,
-        lambda pagina: _contagem(pagina.topo),
-        OpcoesDoLaco[_Pagina](
-            tribunal="TJSC",
-            ler_parcial=lambda baixadas: cjsg_parse_manager([pagina.html() for pagina in baixadas]),
-            sleep_time=sleep_time,
-            itens_da_pagina=_documentos,
-            itens="documentos",
-            retomada=retomada,
-            repasse=Repasse(REPASSADAS, lambda pagina: pagina.documentos),
-        ),
+        data_usuario_iso(inp.data_julgamento_inicio),
+        data_usuario_iso(inp.data_julgamento_fim),
+        OpcoesDaColeta(auto_chunk=True, retomada=retomada),
     )
     # Cada página sai da lista ao ser juntada: as duas cópias de todas dobrariam a memória da coleta.
     paginas.reverse()

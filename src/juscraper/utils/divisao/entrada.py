@@ -74,7 +74,7 @@ def baixar_com_teto(
     :func:`~juscraper.utils.pagination.baixar_paginas_pedidas`,
     com os ganchos da ``busca``. Com a contagem que para no teto (``busca.teto_da_contagem`` igual a ``busca.teto``),
     a contagem no teto não diz se a busca passa dele: com ``paginas=None``, o aviso sai quando ela chega ao teto
-    (:meth:`BuscaComTeto.avisar_contagem_no_teto`). Sem ``busca.lista_acima_do_teto``, o portal lista tudo ou nada.
+    (:meth:`BuscaComTeto.avisar_contagem_no_teto`). Com ``busca.acima_do_teto="nada"``, o portal lista tudo ou nada.
 
     Com ``busca.listas_da_janela``, o gancho lê a página 1 que quem chamou abriu (``primeira``), que a decisão da
     divisão pediu ou que as ``paginas`` pedem; com a seleção sem a página 1 e sem ``primeira``, as ``paginas`` saem
@@ -110,7 +110,7 @@ def baixar_com_teto(
         primeira = _abrir_busca(busca, buscar, laco.intervalo, retomada, dividir=dividir)
     total = busca.contar_resultados(primeira)
     if dividir and total is not None and _divide(busca, total, (inicio, fim), retomada):
-        return _iniciar_divisao(busca, inicio, fim, primeira, retomada)
+        return _iniciar_divisao(busca, (inicio, fim), primeira, total, retomada)
     listas = laco.ler_listas(primeira)  # a recusa do portal precede o erro de contagem ausente
     if listas is None:
         return laco.baixar_lista(buscar, primeira, retomada)
@@ -123,12 +123,17 @@ def _divide(
 ) -> bool:
     """Se a busca vai à divisão: passa do alcance, ou é dividida em dias (``busca.por_dia``).
 
-    A pasta que já tem páginas da busca sem divisão segue sem ela: os dias não valem baixá-la de novo.
+    A pasta que já tem páginas da busca sem divisão segue sem ela, salvo se o portal corta a busca: a divisão que só
+    poupa pedidos ou diz a data não vale baixá-la de novo. Com outro total, as páginas se perdem de todo jeito.
     """
+    if busca.corta(total):
+        return True
+    if retomada is not None and retomada.gravadas() and retomada.total() == total:
+        return False
     if busca.passa_do_alcance(total):
         return True
     inicio, fim = janela
-    if not (inicio and fim) or (retomada is not None and retomada.gravadas()):
+    if not (inicio and fim):
         return False
     return busca.divide_em_dias(total, date.fromisoformat(inicio), date.fromisoformat(fim))
 
@@ -151,15 +156,17 @@ def _abrir_busca(
 
 
 def _iniciar_divisao(
-    busca: BuscaComTeto[_Pagina], inicio: str | None, fim: str | None, primeira: _Pagina, retomada: Retomada | None,
+    busca: BuscaComTeto[_Pagina], janela: tuple[str | None, str | None], primeira: _Pagina, total: int,
+    retomada: Retomada | None,
 ) -> list[_Pagina]:
     if retomada is not None and (n_paginas := retomada.descartar(incluir_subpartes=True)):
+        mudou = "passou do teto" if busca.corta(total) else "mudou de total"
         avisar(
-            f"{busca.tribunal}: a busca passou do teto desde a sessão que começou a pasta {retomada.pasta}, que a "
+            f"{busca.tribunal}: a busca {mudou} desde a sessão que começou a pasta {retomada.pasta}, que a "
             f"baixava sem divisão. As {n_paginas} página(s) gravadas saem do resultado, e a busca é baixada de "
             "novo, dividida por data."
         )
-    return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
+    return baixar_dividindo_por_data(busca, *janela, primeira=primeira, retomada=retomada)
 
 
 def _laco_ja_completo(retomada: Retomada, busca: BuscaComTeto, paginas: Paginas | None) -> bool:
@@ -246,7 +253,7 @@ class _LacoComum(Generic[_Pagina]):
         busca, total = self.busca, self.total_do_indice or 0
         if listas.fora:
             raise ValueError(f"{busca.tribunal}: listas_da_janela devolveu 'fora' sem dia subdividido.")
-        if not listas.listas and busca.passa_do_alcance(total):  # as listas podem ter sido cortadas no teto
+        if not listas.listas and busca.corta(total):  # as listas podem ter sido cortadas no teto
             avisar(
                 f"{busca.tribunal}: a busca tem {busca.descrever(total)} resultados, e o portal só entrega os "
                 f"{busca.alcance} primeiros; nenhum deles está nas listas pedidas, e o resultado sai vazio. Com "
