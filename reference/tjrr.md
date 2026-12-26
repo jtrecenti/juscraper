@@ -183,23 +183,23 @@ Filtros de `TJRRScraper.cjsg()`; com `diretorio`, a pasta dos PDFs das decisões
 
 #### *field* relator *: NomeOuLista* *= None*
 
-Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
+Nome regimental, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f85453c4c20>
+  - **func** = <function \_sem_item_vazio at 0x7f6a9c3b4c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: NomeOuLista* *= None*
 
-Nome como no formulário (`"Primeira Turma Cível"`) ou código (`"PRIMEIRA_TURMA_CIVEL"`).
+Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) (`"Primeira Turma Cível"`), ou código (`"PRIMEIRA_TURMA_CIVEL"`).
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f85453c4c20>
+  - **func** = <function \_sem_item_vazio at 0x7f6a9c3b4c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Espécie de recurso como no formulário, como `Apelação Cível`, que a coluna `classe` traz como `AC - Apelação Cível`.
+Espécie de recurso, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `Apelação Cível`, que a coluna `classe` traz como `AC - Apelação Cível`.
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

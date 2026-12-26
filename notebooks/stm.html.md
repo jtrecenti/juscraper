@@ -64,7 +64,7 @@ stm.cjsg("7000612-54.2022.7.00.0000", buscar_em="numero").drop(columns="ementa")
 
 ## Filtros
 
-`classe`, `relator`, `relator_acordao`, `revisor` e `assunto` são os filtros da coluna “Filtrar por” do portal. Eles exigem o valor exato que o portal mostra, em maiúsculas.
+`classe`, `relator`, `relator_acordao`, `revisor` e `assunto` são os filtros da coluna “Filtrar por” do portal. Os nomes são os que o portal mostra, sem diferença de maiúsculas, acento e espaços; o que não existe levanta `ValueError`, com os mais parecidos.
 
 ```ipython3
 df_apelacao = stm.cjsg("deserção", classe="APELAÇÃO", paginas=1)

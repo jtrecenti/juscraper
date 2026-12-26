@@ -186,11 +186,11 @@ Filtros de `TJMTScraper.cjsg()`.
 
 #### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome exato; acento, caixa e espaços repetidos não importam. Sem vírgula, que a API lê como separador.
+Nome exato, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome); acento, caixa e espaços repetidos não importam. Sem vírgula, que a API lê como separador.
 
 #### *field* orgao_julgador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVADO`), normalizado como `relator`. Sem vírgula.
+Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVADO`), [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome); normalizado como `relator`. Sem vírgula.
 
 #### *field* tipo_processo *: TipoProcesso | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -198,10 +198,10 @@ Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVAD
 
 #### *field* classe *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
 
-Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
+Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas), [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome): o que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f85453c4c20>
+  - **func** = <function \_sem_item_vazio at 0x7f6a9c3b4c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* thesaurus *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -213,7 +213,7 @@ Amplia a busca com sinônimos.
 * **Constraints:**
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f85453c4d60>
+  - **func** = <function \_reject_bool at 0x7f6a9c3b4d60>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

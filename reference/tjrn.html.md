@@ -4,7 +4,7 @@ Referência completa do raspador do TJRN. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjrn.client.TJRNScraper
 
-Base: `ConstrutorMixin`, `CjsgScraper`[[`InputCJSGTJRN`](#juscraper.courts.tjrn.schemas.InputCJSGTJRN)]
+Base: `ConstrutorMixin`, `CjsgComCatalogos`[[`InputCJSGTJRN`](#juscraper.courts.tjrn.schemas.InputCJSGTJRN)], `CjsgScraper`[[`InputCJSGTJRN`](#juscraper.courts.tjrn.schemas.InputCJSGTJRN)]
 
 Raspador do Tribunal de Justiça do Rio Grande do Norte (TJRN).
 
@@ -59,6 +59,12 @@ levantam `ValidationError`: graus diferentes entre `decisoes`,
 `jurisdicoes` ou `sistema="PJE"`; nesses casos, busque o termo com
 `buscar_em="inteiro_teor"`. `decisoes="Decisão"` sem esses filtros
 passa, mas só algumas monocráticas do SAJ, de 2008, têm ementa.
+
+`classe`, `orgao_julgador`, `relator` e `colegiado` são conferidos
+nas listas do formulário, um pedido por filtro na primeira busca que o
+usa. Elas não têm todos os nomes do SAJ: o nome fora delas vai como foi
+escrito, e um `UserWarning` traz os mais parecidos se a busca não
+trouxer nada.
 
 * **Levanta:**
   * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta sem JSON (corpo vazio ou HTML)
@@ -185,19 +191,19 @@ Número CNJ do processo.
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome como o portal o mostra, como `APELAÇÃO CÍVEL`.
+Nome, como `APELAÇÃO CÍVEL`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal não tem todos os nomes do SAJ: o que está fora dela vai como veio, com aviso se a busca não trouxer nada, e o escrito de outro jeito vai junto do que está nela.
 
 #### *field* orgao_julgador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome como o portal o mostra, como `Gabinete 2 da 3ª Turma Recursal`.
+Nome, como `Gabinete 2 da 3ª Turma Recursal`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal não tem todos os nomes do SAJ: o que está fora dela vai como veio, com aviso se a busca não trouxer nada, e o escrito de outro jeito vai junto do que está nela.
 
 #### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome como o portal o mostra, como `PAULO LUCIANO MAIA MARQUES`. O portal compara com o `magistrado` do índice, que no 2º grau do SAJ quase nunca é o relator: lá, o nome do relator traz 0 decisões.
+Nome, como `PAULO LUCIANO MAIA MARQUES`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal não tem todos os nomes do SAJ: o que está fora dela vai como veio, com aviso se a busca não trouxer nada, e o escrito de outro jeito vai junto do que está nela. O portal compara com o `magistrado` do índice, que no 2º grau do SAJ quase nunca é o relator: lá, o nome do relator traz 0 decisões.
 
 #### *field* colegiado *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome como o portal o mostra, como `Primeira Câmara Cível`.
+Nome, como `Primeira Câmara Cível`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal não tem todos os nomes do SAJ: o que está fora dela vai como veio, com aviso se a busca não trouxer nada, e o escrito de outro jeito vai junto do que está nela.
 
 #### *field* sistema *: Sistema | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

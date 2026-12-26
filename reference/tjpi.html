@@ -468,7 +468,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjpi.client.TJPIScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjpi.client.</span></span><span class="sig-name descname"><span class="pre">TJPIScraper</span></span><a class="headerlink" href="#juscraper.courts.tjpi.client.TJPIScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorComPastaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjpi.schemas.InputCJSGTJPI" title="juscraper.courts.tjpi.schemas.InputCJSGTJPI"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPI</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorComPastaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgComCatalogos</span></code>[<a class="reference internal" href="#juscraper.courts.tjpi.schemas.InputCJSGTJPI" title="juscraper.courts.tjpi.schemas.InputCJSGTJPI"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPI</span></code></a>], <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjpi.schemas.InputCJSGTJPI" title="juscraper.courts.tjpi.schemas.InputCJSGTJPI"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPI</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça do Piauí (TJPI).</p>
 <p>Usa a busca do JusPI em <code class="docutils literal notranslate"><span class="pre">jurisprudencia.tjpi.jus.br</span></code>. Os resultados vêm
 em HTML montado no servidor, lido com <code class="docutils literal notranslate"><span class="pre">lxml.html</span></code>.
@@ -544,7 +544,8 @@ antigo do mesmo filtro, faz a mesma busca que <code class="docutils literal notr
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido.</p></li>
 <li><p><strong>ValidationError</strong> – Filtro inválido, ou <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> vazia: sem termo,
     o portal devolve só a moldura da página, também com os filtros.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – A menor página pedida não permite fixar o total de
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code> ou <code class="docutils literal notranslate"><span class="pre">orgao</span></code> fora da lista do
+    formulário, com os mais parecidos, antes da busca. A menor página pedida não permite fixar o total de
     páginas (casos em <code class="xref py py-func docutils literal notranslate"><span class="pre">juscraper.utils.pagination.resolve_total_pages()</span></code>),
     ou <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> junto de <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>.</p></li>
 </ul>
@@ -821,19 +822,19 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjpi.schemas.InputCJSGTJPI.relator">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjpi.schemas.InputCJSGTJPI.relator" title="Link para esta definição">¶</a></dt>
-<dd><p>Nome exato, como na lista do formulário.</p>
+<dd><p>Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) do formulário.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjpi.schemas.InputCJSGTJPI.classe">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjpi.schemas.InputCJSGTJPI.classe" title="Link para esta definição">¶</a></dt>
-<dd><p>Nome exato, como na lista do formulário.</p>
+<dd><p>Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) do formulário.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjpi.schemas.InputCJSGTJPI.orgao">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjpi.schemas.InputCJSGTJPI.orgao" title="Link para esta definição">¶</a></dt>
-<dd><p>Órgão julgador, com o nome exato da lista do formulário.</p>
+<dd><p>Órgão julgador, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) do formulário.</p>
 </dd></dl>
 
 <dl class="py method">

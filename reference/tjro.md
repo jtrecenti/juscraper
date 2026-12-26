@@ -4,7 +4,7 @@ Referência completa do raspador do TJRO. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjro.client.TJROScraper
 
-Base: `ConstrutorMixin`, `CjsgScraper`[[`InputCJSGTJRO`](#juscraper.courts.tjro.schemas.InputCJSGTJRO)]
+Base: `ConstrutorMixin`, `CjsgComCatalogos`[[`InputCJSGTJRO`](#juscraper.courts.tjro.schemas.InputCJSGTJRO)], `CjsgScraper`[[`InputCJSGTJRO`](#juscraper.courts.tjro.schemas.InputCJSGTJRO)]
 
 Raspador do Tribunal de Justiça de Rondônia (TJRO).
 
@@ -58,6 +58,10 @@ inicial, porque o portal segue indexando. O dia que sozinho passa do
 teto vem até o teto, também com aviso. Com `auto_chunk=False`, `None`
 baixa as 100 primeiras páginas, com aviso.
 
+`relator`, `classe` e os dois filtros de órgão são conferidos nas
+listas do formulário, lidas num pedido só, na primeira busca que usa um
+deles.
+
 * **Levanta:**
   * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O firewall serve a “Página Bloqueada” no
         lugar do JSON, sem nova tentativa. Ele também bloqueia por
@@ -67,7 +71,8 @@ baixa as 100 primeiras páginas, com aviso.
         depois das tentativas do perfil `"cjsg"`, ou JSON que não é objeto.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além da 1.000, antes da requisição.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além da 1.000, ou filtro fora da lista do
+        formulário, com os mais parecidos, antes da busca.
   * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, também na
         divisão por data; `.resultado` traz o que foi baixado, e a
         mensagem, o intervalo ou as páginas que faltam.
@@ -198,12 +203,12 @@ Filtros de `TJROScraper.cjsg()`.
 
 #### BACKEND_DATE_FORMAT *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '%Y-%m-%d'*
 
-#### *field* tipo *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *[Optional]*
+#### *field* tipo *: NomeOuLista* *[Optional]*
 
-Tipos de documento, em maiúsculas e com acento: `EMENTA`, `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`; sem valor, `["EMENTA", "ACÓRDÃO"]`. `ACORDAO` ou `ementa` devolvem zero resultados. Os tipos que não são `EMENTA` trazem o documento inteiro, na coluna `inteiro_teor`; só as ementas, `["EMENTA"]`.
+Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): `EMENTA`, `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`; sem valor, `["EMENTA", "ACÓRDÃO"]`. Os tipos que não são `EMENTA` trazem o documento inteiro, na coluna `inteiro_teor`; só as ementas, `["EMENTA"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f85453c4c20>
+  - **func** = <function \_sem_item_vazio at 0x7f6a9c3b4c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -212,26 +217,26 @@ Número CNJ, com ou sem a máscara.
 
 #### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome inteiro, como na coluna `relator`, como `ROBERTO GIL DE OLIVEIRA`; caixa não importa. O índice guarda os nomes medidos sem acento, como `JOSE TORRES FERREIRA`.
+Nome inteiro, como na coluna `relator` (`ROBERTO GIL DE OLIVEIRA`), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* orgao_julgador *: [int](https://docs.python.org/3/builtins/functions.html#int) | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-ID do órgão julgador.
+Nome, como na coluna `orgao_julgador` (`1ª Turma Recursal - Gabinete 02`), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou ID do órgão julgador, também conferido.
 
 #### *field* orgao_julgador_colegiado *: [int](https://docs.python.org/3/builtins/functions.html#int) | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-ID do órgão colegiado.
+Nome, como na coluna `orgao_julgador_colegiado` (`1ª Câmara Cível`), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou ID do órgão colegiado. O portal não publica a lista dos IDs: o que não existe devolve zero resultados, sem erro.
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome inteiro e com acento, como na coluna `classe`, como `APELAÇÃO CÍVEL`; caixa não importa.
+Nome inteiro, como na coluna `classe`, como `APELAÇÃO CÍVEL`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao). A lista do portal traz as 300 classes de mais documentos: a que está fora dela vai como veio, com aviso se a busca não trouxer nada.
 
 #### *field* instancia *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
 
 Como `[2]` ou `[1, 2]`. Com o `tipo` padrão, só de 2º grau, `[1]` devolve zero resultados sem `SENTENÇA`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f85453c4c20>
+  - **func** = <function \_sem_item_vazio at 0x7f6a9c3b4c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* termo_exato *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*

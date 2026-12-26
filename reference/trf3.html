@@ -1140,7 +1140,7 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fac04114ea0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7ff17cb3cea0&gt;</p></li>
 <li><p><strong>digitos</strong> = (20,)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -1249,19 +1249,19 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.relator">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.relator" title="Link para esta definição">¶</a></dt>
-<dd><p>Nome do relator ou do relator para o acórdão, como no formulário (<code class="docutils literal notranslate"><span class="pre">NERY</span> <span class="pre">JUNIOR</span></code>); o portal casa nomes parciais.</p>
+<dd><p>Nome do relator ou do relator para o acórdão, como no formulário (<code class="docutils literal notranslate"><span class="pre">NERY</span> <span class="pre">JUNIOR</span></code>), [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome): o portal casa nomes parciais.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.classe">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.classe" title="Link para esta definição">¶</a></dt>
-<dd><p>Classe como no formulário, com a sigla (<code class="docutils literal notranslate"><span class="pre">AI</span> <span class="pre">-</span> <span class="pre">AGRAVO</span> <span class="pre">DE</span> <span class="pre">INSTRUMENTO</span></code>).</p>
+<dd><p>Classe como no formulário, com a sigla (<code class="docutils literal notranslate"><span class="pre">AI</span> <span class="pre">-</span> <span class="pre">AGRAVO</span> <span class="pre">DE</span> <span class="pre">INSTRUMENTO</span></code>), [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.orgao_julgador">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3.orgao_julgador" title="Link para esta definição">¶</a></dt>
-<dd><p>Rótulo da opção (<code class="docutils literal notranslate"><span class="pre">3ª</span> <span class="pre">Turma</span></code>) ou nome indexado (<code class="docutils literal notranslate"><span class="pre">TERCEIRA</span> <span class="pre">TURMA</span></code>), sem diferença de acento, caixa e espaços; o valor da coluna <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> do resultado também serve. A busca manda o rótulo e o nome indexado, como o navegador, e traz os documentos gravados com qualquer dos dois. O nome diz a instância, e a busca só vai a ela. Rótulo de mais de uma opção (<code class="docutils literal notranslate"><span class="pre">5ª</span> <span class="pre">Turma</span></code> nos acórdãos) levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>; texto que não casa com nenhuma opção vai como está. Não existe nas bases de monocráticas.</p>
+<dd><p>Rótulo da opção (<code class="docutils literal notranslate"><span class="pre">3ª</span> <span class="pre">Turma</span></code>) ou nome indexado (<code class="docutils literal notranslate"><span class="pre">TERCEIRA</span> <span class="pre">TURMA</span></code>), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao); o valor da coluna <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> do resultado também serve. A busca manda o rótulo e o nome indexado, como o navegador, e traz os documentos gravados com qualquer dos dois. O nome diz a instância, e a busca só vai a ela. Rótulo de mais de uma opção (<code class="docutils literal notranslate"><span class="pre">5ª</span> <span class="pre">Turma</span></code> nos acórdãos) levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>; texto que não casa com nenhuma opção vai como está. Não existe nas bases de monocráticas.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -1289,8 +1289,8 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7fac03367240&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7fac040c8ea0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
+<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7ff17c004cc0&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7ff17cec4ea0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
 </ul>
 </dd>
 </dl>

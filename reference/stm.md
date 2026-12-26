@@ -4,7 +4,7 @@ Referência completa do raspador do STM. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.stm.client.STMScraper
 
-Base: `PastaDeDownloadMixin`, `CjsgDownloadScraper`[[`InputCJSGSTM`](#juscraper.courts.stm.schemas.InputCJSGSTM)]
+Base: `PastaDeDownloadMixin`, `CjsgComCatalogos`[[`InputCJSGSTM`](#juscraper.courts.stm.schemas.InputCJSGSTM)]
 
 Raspador do Superior Tribunal Militar.
 
@@ -58,8 +58,8 @@ Busca jurisprudência do STM.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 200 documentos; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcjsgstm) de `InputCJSGSTM`.
     Os de “Filtrar por” (`classe`, `relator`, `relator_acordao`,
-    `revisor` e `assunto`) casam com o valor exato que o portal
-    exibe, em maiúsculas.
+    `revisor` e `assunto`) são conferidos no menu do portal antes
+    da busca, o que custa um pedido por raspador.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -73,7 +73,8 @@ aspas emite `UserWarning`, e o lado que falta do intervalo vira
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida ou início depois do fim; com filtro de data,
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Filtro que não está no menu do portal, com os nomes mais
+        parecidos; data inválida ou início depois do fim; com filtro de data,
         `pesquisa` com aspas no meio ou barra invertida; em
         `buscar_em="numero"`, algo além do número; página sem o
         contador nem o aviso de busca vazia, ou vazia dentro do total
@@ -248,12 +249,13 @@ Lista processos do STM e das Auditorias da Justiça Militar da União, na aba �
     processos em 05/12/2026).
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 200 processos; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputlistarprocessosstm) de `InputListarProcessosSTM`.
-    São os de “Filtrar por” e casam com o valor exato que o portal
-    exibe, em maiúsculas.
+    São os de “Filtrar por”, conferidos no menu do portal antes da
+    busca, o que custa um pedido por raspador.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página sem o contador nem o aviso de busca vazia, vazia
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Filtro que não está no menu do portal, com os nomes mais
+        parecidos; página sem o contador nem o aviso de busca vazia, vazia
         dentro do total, incompleta ou repetida
         ([`PaginaInesperadaError`](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError)).
   * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O WAF do portal recusou a requisição.
@@ -575,19 +577,23 @@ Filtros de `STMScraper.cjsg()`.
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Como `APELAÇÃO`: com a grafia da coluna `classe`, porque outra dá zero decisões, sem erro.
+Como `APELAÇÃO`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Como `CARLOS VUYK DE AQUINO`, com a grafia da coluna `relator`, como em `classe`.
+Como `CARLOS VUYK DE AQUINO`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* relator_acordao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
+Como `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
 #### *field* revisor *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Como `relator`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* assunto *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Como `PECULATO`.
+Como `PECULATO`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### model_post_init(context, `/`)
 
@@ -630,8 +636,8 @@ Filtros de `STMScraper.baixar_modais()`.
 * **Constraints:**
   - **tipo_do_item** = <class ‘str’>
   - **id_solto** = True
-  - **item** = <function \_acordao at 0x7f85443e94e0>
-  - **tabela** = <function \_acordaos_da_tabela at 0x7f85443e9580>
+  - **item** = <function \_acordao at 0x7f6a9b3db060>
+  - **tabela** = <function \_acordaos_da_tabela at 0x7f6a9b3db100>
 
 #### *field* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[TipoModal] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -657,25 +663,27 @@ Filtros de `STMScraper.listar_processos()`.
 
 #### *field* cjm *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome inteiro, como `4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG`.
+Nome inteiro, como `4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* orgao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Como `AUDITORIA DA 10ª CJM`, sem o \`\` - UF\`\` que a coluna `orgao` traz nas Auditorias.
+Como `AUDITORIA DA 10ª CJM`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), sem o \`\` - UF\`\` que a coluna `orgao` traz nas Auditorias.
 
 #### *field* conselho *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Como `CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO`.
+Como `CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Como `DESERÇÃO DE PRAÇA`.
+Como `DESERÇÃO DE PRAÇA`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* assunto *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
+Um assunto do processo, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
 #### *field* situacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Como `ARQUIVADO`.
+Como `ARQUIVADO`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### model_post_init(context, `/`)
 
@@ -701,7 +709,7 @@ Filtros de `STMScraper.movimentacoes()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f85443e9080>
+  - **item** = <function \_celula at 0x7f6a9b3dac00>
 
 #### model_post_init(context, `/`)
 
@@ -747,7 +755,7 @@ Filtros de `STMScraper.pautas()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f85443e9080>
+  - **item** = <function \_celula at 0x7f6a9b3dac00>
 
 #### model_post_init(context, `/`)
 

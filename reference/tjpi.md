@@ -4,7 +4,7 @@ Referência completa do raspador do TJPI. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpi.client.TJPIScraper
 
-Base: `ConstrutorComPastaMixin`, `CjsgScraper`[[`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)]
+Base: `ConstrutorComPastaMixin`, `CjsgComCatalogos`[[`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)], `CjsgScraper`[[`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)]
 
 Raspador do Tribunal de Justiça do Piauí (TJPI).
 
@@ -59,7 +59,8 @@ antigo do mesmo filtro, faz a mesma busca que `data_publicacao_*`, com
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido, ou `pesquisa` vazia: sem termo,
         o portal devolve só a moldura da página, também com os filtros.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – A menor página pedida não permite fixar o total de
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `relator`, `classe` ou `orgao` fora da lista do
+        formulário, com os mais parecidos, antes da busca. A menor página pedida não permite fixar o total de
         páginas (casos em `juscraper.utils.pagination.resolve_total_pages()`),
         ou `data_julgamento_*` junto de `data_publicacao_*`.
 * **Retorna:**
@@ -276,15 +277,15 @@ Valor do formulário, com acento; vazio ou `None` busca todos.
 
 #### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome exato, como na lista do formulário.
+Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) do formulário.
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome exato, como na lista do formulário.
+Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) do formulário.
 
 #### *field* orgao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Órgão julgador, com o nome exato da lista do formulário.
+Órgão julgador, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) do formulário.
 
 #### model_post_init(context, `/`)
 

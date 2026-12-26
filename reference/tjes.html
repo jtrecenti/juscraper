@@ -468,7 +468,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjes.client.</span></span><span class="sig-name descname"><span class="pre">TJESScraper</span></span><a class="headerlink" href="#juscraper.courts.tjes.client.TJESScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES" title="juscraper.courts.tjes.schemas.InputCJSGTJES"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJES</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgComCatalogos</span></code>[<a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES" title="juscraper.courts.tjes.schemas.InputCJSGTJES"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJES</span></code></a>], <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjes.schemas.InputCJSGTJES" title="juscraper.courts.tjes.schemas.InputCJSGTJES"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJES</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça do Espírito Santo.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjes.client.TJESScraper.cpopg">
@@ -568,10 +568,15 @@ cada, a que traz <code class="docutils literal notranslate"><span class="pre">lo
 dois casos, um <code class="xref py py-class docutils literal notranslate"><span class="pre">DecisoesRepetidasWarning</span></code>
 diz quantas são. A tabela do <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code> as traz, sem o
 aviso. Os cores legados não têm <code class="docutils literal notranslate"><span class="pre">id_bin</span></code> e saem como vêm.</p>
+<p><code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> são conferidos
+nas listas do formulário, lidas num pedido só por <code class="docutils literal notranslate"><span class="pre">core</span></code>, na primeira
+busca que usa um deles.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido, inclusive <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Nome fora da lista do formulário, quando ela é completa,
+    antes da busca.</p></li>
 <li><p><strong>ValidationError</strong> – Filtro inválido, <code class="docutils literal notranslate"><span class="pre">core</span></code> fora dos de 2º grau,
     <code class="docutils literal notranslate"><span class="pre">ordenacao</span></code> de outro core ou filtro que o core não tem, que o
     Solr trataria como busca no texto.</p></li>
@@ -698,8 +703,10 @@ o aviso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido, inclusive <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>,
     <code class="docutils literal notranslate"><span class="pre">core</span></code> e <code class="docutils literal notranslate"><span class="pre">jurisdicao</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Nome fora da lista do formulário, quando ela é completa,
+    antes da busca, ou <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, o nome antigo, junto de
+    <code class="docutils literal notranslate"><span class="pre">data_juntada_*</span></code>.</p></li>
 <li><p><strong>ValidationError</strong> – Filtro inválido.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, o nome antigo, junto de <code class="docutils literal notranslate"><span class="pre">data_juntada_*</span></code>.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – Primeira página sem <code class="docutils literal notranslate"><span class="pre">total</span></code>, ou página
     dentro do total sem <code class="docutils literal notranslate"><span class="pre">docs</span></code>, vazia ou com os de outra.</p></li>
 </ul>
@@ -875,7 +882,7 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fac040c91c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff17cec51c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -889,7 +896,7 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fac040c91c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff17cec51c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -899,7 +906,7 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjes.schemas.InputCJPGTJES.comarca">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">comarca</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjes.schemas.InputCJPGTJES.comarca" title="Link para esta definição">¶</a></dt>
-<dd><p>Com acento, como na coluna <code class="docutils literal notranslate"><span class="pre">comarca</span></code>: <code class="docutils literal notranslate"><span class="pre">Vitória</span></code>.</p>
+<dd><p>Como na coluna <code class="docutils literal notranslate"><span class="pre">comarca</span></code> (<code class="docutils literal notranslate"><span class="pre">Vitória</span></code>), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">

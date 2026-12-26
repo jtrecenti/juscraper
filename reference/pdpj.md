@@ -599,7 +599,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f8545048ae0>
+  - **item** = <function \_sem_celula_vazia at 0x7f6a9c03cae0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -623,19 +623,19 @@ Filtros de `PdpjScraper.pesquisa()`, em `GET /api/v1/processos`, com paginação
 
 #### *field* fase *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-`CONHECIMENTO`, `EXECUÇÃO`, `INVÁLIDO`, `INVESTIGATÓRIA`, `NÃO INFORMADO`, `OUTRO` ou `PRÉ-PROCESSUAL`.
+`CONHECIMENTO`, `EXECUÇÃO`, `INVÁLIDO`, `INVESTIGATÓRIA`, `NÃO INFORMADO`, `OUTRO` ou `PRÉ-PROCESSUAL`, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).
 
 #### *field* situacao_atual *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Use os acentos e maiúsculas da API. Exemplos incluem `Tramitando`, `Baixado definitivamente`, `Arquivado provisoriamente` e `Suspenso/sobrestado por Recurso Repetitivo`. Consulte a lista completa na especificação.
+Use os acentos e maiúsculas da API, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome). Exemplos incluem `Tramitando`, `Baixado definitivamente`, `Arquivado provisoriamente` e `Suspenso/sobrestado por Recurso Repetitivo`. Consulte a lista completa na especificação.
 
 #### *field* tipo_operacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-`Inserção de processo`, `Alteração de documentos`, `Alteração de metadados`, `Alteração de movimentos`, `Alteração de partes`, `Exclusão de processo` ou `Identificação de petição inicial`.
+`Inserção de processo`, `Alteração de documentos`, `Alteração de metadados`, `Alteração de movimentos`, `Alteração de partes`, `Exclusão de processo` ou `Identificação de petição inicial`, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).
 
 #### *field* campo_ordenacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Ordem decrescente por `dataHoraUltimoMovimento` (padrão da API), `dataHoraAtualizacao`, `dataHoraPrimeiroAjuizamento` ou `dataHoraUltimoAjuizamento`.
+Ordem decrescente por `dataHoraUltimoMovimento` (padrão da API), `dataHoraAtualizacao`, `dataHoraPrimeiroAjuizamento` ou `dataHoraUltimoAjuizamento`, [sem conferência do nome](api-conventions.md#filtros-sem-conferencia-do-nome).
 
 #### *field* itens_por_pagina *: TamanhoPagina* *= 100*
 
@@ -643,7 +643,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f85453c4d60>
+  - **func** = <function \_reject_bool at 0x7f6a9c3b4d60>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

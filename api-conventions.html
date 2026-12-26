@@ -730,14 +730,16 @@ DataJud.</p></li>
 <p>Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os <code class="docutils literal notranslate"><span class="pre">relatores</span></code>, os <code class="docutils literal notranslate"><span class="pre">orgaos</span></code> e a
 <code class="docutils literal notranslate"><span class="pre">classe</span></code> do TJBA, a classe, o órgão, o relator e o <code class="docutils literal notranslate"><span class="pre">tipo_processo</span></code> do TJRS, a classe do TJPE, o <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, o <code class="docutils literal notranslate"><span class="pre">relator</span></code>, o órgão e a classe do TJPA, a sigla
-da <code class="docutils literal notranslate"><span class="pre">classe</span></code> do STF, as categorias de <code class="docutils literal notranslate"><span class="pre">tipos_movimentacao</span></code> do DataJud. Todos seguem uma regra só:</p>
+da <code class="docutils literal notranslate"><span class="pre">classe</span></code> do STF, as categorias de <code class="docutils literal notranslate"><span class="pre">tipos_movimentacao</span></code> do DataJud, o relator, a classe e o órgão do
+TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna “Filtrar por” do STM. Todos seguem uma regra só:</p>
 <ul class="simple">
 <li><p>O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
 espaços: <code class="docutils literal notranslate"><span class="pre">&quot;cristovao</span> <span class="pre">suter&quot;</span></code> acha <code class="docutils literal notranslate"><span class="pre">&quot;CRISTÓVÃO</span> <span class="pre">SUTER&quot;</span></code>.</p></li>
 <li><p>O filtro que aceita vários nomes aceita também um nome solto:
 <code class="docutils literal notranslate"><span class="pre">relator=&quot;Fulano&quot;</span></code> vale <code class="docutils literal notranslate"><span class="pre">relator=[&quot;Fulano&quot;]</span></code>.</p></li>
 <li><p>No filtro que aceita vários nomes, as opções que só diferem por acento,
-maiúsculas ou espaços vão juntas. No que aceita um só (a <code class="docutils literal notranslate"><span class="pre">classe</span></code> do
+maiúsculas ou espaços vão juntas. No TJES, no TJRN e no TJRO, o nome escrito
+exatamente como uma delas leva só ela. No que aceita um só (a <code class="docutils literal notranslate"><span class="pre">classe</span></code> do
 TJRR, o <code class="docutils literal notranslate"><span class="pre">relator</span></code> do TJPE, a <code class="docutils literal notranslate"><span class="pre">classe</span></code> do TJPA), elas levantam
 <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, salvo quando o nome vem escrito exatamente como uma delas
 (<code class="docutils literal notranslate"><span class="pre">&quot;apelação</span> <span class="pre">cível&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;apelacao</span> <span class="pre">civel&quot;</span></code>). No relator do TJMG, o nome sem
@@ -751,8 +753,22 @@ escolhe uma: <code class="docutils literal notranslate"><span class="pre">&quot;
 <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>, quando o catálogo é fixo) antes da busca, com os nomes
 mais parecidos. O nome que casa com mais de uma opção diferente levanta o
 erro com essas opções.</p></li>
+<li><p>Algumas listas de opções não têm todos os nomes que o portal conhece: as do
+TJRN não trazem a maior parte dos nomes do SAJ, o sistema antigo; no TJES,
+a lista de cada filtro para nos 100 nomes com mais decisões, e o core
+<code class="docutils literal notranslate"><span class="pre">turma_recursal_legado</span></code> não tem a das classes; no TJRO, a de classes para nas 300
+com mais documentos. Nelas, o nome desconhecido não levanta erro: vai ao portal como foi
+escrito, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> com os nomes mais parecidos sai se a busca não
+trouxer nada. O nome que está na lista com outra grafia vai nas duas: no TJRN,
+<code class="docutils literal notranslate"><span class="pre">classe=&quot;Apelação</span> <span class="pre">Cível&quot;</span></code> traz as decisões do SAJ, que grava a classe
+assim, e as do PJe, que grava <code class="docutils literal notranslate"><span class="pre">APELAÇÃO</span> <span class="pre">CÍVEL</span></code>. <code class="docutils literal notranslate"><span class="pre">&quot;apelacao</span> <span class="pre">civel&quot;</span></code> também traz as
+duas. Escrito como na lista (<code class="docutils literal notranslate"><span class="pre">&quot;APELAÇÃO</span> <span class="pre">CÍVEL&quot;</span></code>), vai só ele.</p></li>
+<li><p>No STM, o portal aceita um nome por busca e guarda alguns relatores do acórdão também
+com espaço sobrando. Vai o nome sem ele, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> diz quais ficaram de fora:
+para trazê-los, repita a busca com cada um, com o espaço.</p></li>
 <li><p>A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
-listas do formulário do TJPE, o catálogo de filtros do TJPA) é lida na
+listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
+TJPA, o menu “Filtrar por” do STM) é lida na
 primeira busca que a usa e fica guardada no raspador, sem prazo de
 validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
 (<code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjba&quot;)</span></code>). Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta já completa volta sem
@@ -824,6 +840,53 @@ baixado, <code class="docutils literal notranslate"><span class="pre">ColetaParc
 <p>Onde o portal filtra um só intervalo de datas e um seletor diz a que data
 ele se aplica (TJRR, TRF3), passar <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> e <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>
 juntos levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code>.</p>
+</section>
+<section id="filtros-sem-conferencia-do-nome">
+<span id="id2"></span><h3>Filtros sem conferência do nome<a class="headerlink" href="#filtros-sem-conferencia-do-nome" title="Link para este cabeçalho">¶</a></h3>
+<p>Nos filtros abaixo, o juscraper não tem lista em que conferir o nome, e ele vai
+ao portal como foi escrito. O nome que não existe volta como zero resultados,
+sem erro. Antes de tomar o zero por resposta, faça a busca sem o
+filtro e copie o nome da coluna correspondente.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Fonte</p></th>
+<th class="head"><p>Filtros</p></th>
+<th class="head"><p>Por que não há conferência</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJMT</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code></p></td>
+<td><p>não medido: o portal e a API estavam em manutenção em 26/12/2026 (HTTP 503)</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPA</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">assunto</span></code></p></td>
+<td><p>o catálogo do portal só traz os 250 primeiros em ordem alfabética</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code></p></td>
+<td><p>o portal procura as palavras do nome, e um nome parcial também vale</p></td>
+</tr>
+<tr class="row-odd"><td><p>Falcão</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tribunais</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">fase_processual</span></code>, <code class="docutils literal notranslate"><span class="pre">prioridade</span></code></p></td>
+<td><p>não medido</p></td>
+</tr>
+<tr class="row-even"><td><p>DataJud</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code></p></td>
+<td><p>a API procura a expressão no nome do órgão</p></td>
+</tr>
+<tr class="row-odd"><td><p>ComunicaCNJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sigla_tribunal</span></code></p></td>
+<td><p>não medido</p></td>
+</tr>
+<tr class="row-even"><td><p>PDPJ</p></td>
+<td><p>os filtros de texto que não são id, número nem nome de pessoa</p></td>
+<td><p>não medido</p></td>
+</tr>
+</tbody>
+</table>
+</div>
 </section>
 <section id="filtros-de-data">
 <h3>Filtros de data<a class="headerlink" href="#filtros-de-data" title="Link para este cabeçalho">¶</a></h3>
@@ -4416,6 +4479,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#filtros-de-pessoa">Filtros de pessoa</a></li>
 <li><a class="reference internal" href="#filtros-que-aceitam-lista">Filtros que aceitam lista</a></li>
 <li><a class="reference internal" href="#filtros-pelo-nome-da-opcao">Filtros pelo nome da opção</a></li>
+<li><a class="reference internal" href="#filtros-sem-conferencia-do-nome">Filtros sem conferência do nome</a></li>
 <li><a class="reference internal" href="#filtros-de-data">Filtros de data</a><ul>
 <li><a class="reference internal" href="#formatos-aceitos">Formatos aceitos</a></li>
 </ul>

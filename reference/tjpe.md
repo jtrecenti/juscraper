@@ -345,7 +345,7 @@ Filtros de `vinculos()` e do `vinculos` dos demais.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’processos deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f8545048ae0>
+  - **item** = <function \_sem_celula_vazia at 0x7f6a9c03cae0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -373,7 +373,7 @@ Filtros de `TJPEScraper.cjsg()`.
 
 #### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome inteiro, como na lista do formulário.
+Nome inteiro, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

@@ -468,7 +468,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stm.client.</span></span><span class="sig-name descname"><span class="pre">STMScraper</span></span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgDownloadScraper</span></code>[<a class="reference internal" href="#juscraper.courts.stm.schemas.InputCJSGSTM" title="juscraper.courts.stm.schemas.InputCJSGSTM"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGSTM</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgComCatalogos</span></code>[<a class="reference internal" href="#juscraper.courts.stm.schemas.InputCJSGSTM" title="juscraper.courts.stm.schemas.InputCJSGSTM"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGSTM</span></code></a>]</p>
 <p>Raspador do Superior Tribunal Militar.</p>
 <p>Usa a Consulta Judicial Unificada da Justiça Militar da União
 (<code class="docutils literal notranslate"><span class="pre">jurisprudencia.stm.jus.br</span></code>): a aba de jurisprudência, que reúne os
@@ -533,8 +533,8 @@ exata e os curingas <code class="docutils literal notranslate"><span class="pre"
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 200 documentos; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgstm"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGSTM</span></code>.
 Os de “Filtrar por” (<code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">relator_acordao</span></code>,
-<code class="docutils literal notranslate"><span class="pre">revisor</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code>) casam com o valor exato que o portal
-exibe, em maiúsculas.</p></li>
+<code class="docutils literal notranslate"><span class="pre">revisor</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code>) são conferidos no menu do portal antes
+da busca, o que custa um pedido por raspador.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
@@ -552,7 +552,8 @@ aspas emite <code class="docutils literal notranslate"><span class="pre">UserWar
 <dd class="field-odd"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido.</p></li>
 <li><p><strong>ValidationError</strong> – Filtro inválido.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Data inválida ou início depois do fim; com filtro de data,
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Filtro que não está no menu do portal, com os nomes mais
+    parecidos; data inválida ou início depois do fim; com filtro de data,
     <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> com aspas no meio ou barra invertida; em
     <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;numero&quot;</span></code>, algo além do número; página sem o
     contador nem o aviso de busca vazia, ou vazia dentro do total
@@ -776,15 +777,16 @@ os filtros selecionam; sem filtro, o portal inteiro (159.701
 processos em 05/12/2026).</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 200 processos; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputlistarprocessosstm"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputListarProcessosSTM</span></code>.
-São os de “Filtrar por” e casam com o valor exato que o portal
-exibe, em maiúsculas.</p></li>
+São os de “Filtrar por”, conferidos no menu do portal antes da
+busca, o que custa um pedido por raspador.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Levanta<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido.</p></li>
 <li><p><strong>ValidationError</strong> – Filtro inválido.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Página sem o contador nem o aviso de busca vazia, vazia
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Filtro que não está no menu do portal, com os nomes mais
+    parecidos; página sem o contador nem o aviso de busca vazia, vazia
     dentro do total, incompleta ou repetida
     (<a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><code class="xref py py-class docutils literal notranslate"><span class="pre">PaginaInesperadaError</span></code></a>).</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – O WAF do portal recusou a requisição.</p></li>
@@ -1239,29 +1241,31 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputCJSGSTM.classe">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputCJSGSTM.classe" title="Link para esta definição">¶</a></dt>
-<dd><p>Como <code class="docutils literal notranslate"><span class="pre">APELAÇÃO</span></code>: com a grafia da coluna <code class="docutils literal notranslate"><span class="pre">classe</span></code>, porque outra dá zero decisões, sem erro.</p>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">APELAÇÃO</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputCJSGSTM.relator">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputCJSGSTM.relator" title="Link para esta definição">¶</a></dt>
-<dd><p>Como <code class="docutils literal notranslate"><span class="pre">CARLOS</span> <span class="pre">VUYK</span> <span class="pre">DE</span> <span class="pre">AQUINO</span></code>, com a grafia da coluna <code class="docutils literal notranslate"><span class="pre">relator</span></code>, como em <code class="docutils literal notranslate"><span class="pre">classe</span></code>.</p>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">CARLOS</span> <span class="pre">VUYK</span> <span class="pre">DE</span> <span class="pre">AQUINO</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputCJSGSTM.relator_acordao">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator_acordao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputCJSGSTM.relator_acordao" title="Link para esta definição">¶</a></dt>
-<dd></dd></dl>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">relator</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
+</dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputCJSGSTM.revisor">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">revisor</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputCJSGSTM.revisor" title="Link para esta definição">¶</a></dt>
-<dd></dd></dl>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">relator</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
+</dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputCJSGSTM.assunto">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">assunto</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputCJSGSTM.assunto" title="Link para esta definição">¶</a></dt>
-<dd><p>Como <code class="docutils literal notranslate"><span class="pre">PECULATO</span></code>.</p>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">PECULATO</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1322,8 +1326,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _acordao at 0x7fac0332f920&gt;</p></li>
-<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7fac0332f9c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _acordao at 0x7ff17bda1580&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7ff17bda1620&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1367,36 +1371,37 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputListarProcessosSTM.cjm">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">cjm</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputListarProcessosSTM.cjm" title="Link para esta definição">¶</a></dt>
-<dd><p>Nome inteiro, como <code class="docutils literal notranslate"><span class="pre">4ª</span> <span class="pre">CIRCUNSCRIÇÃO</span> <span class="pre">JUDICIÁRIA</span> <span class="pre">MILITAR</span> <span class="pre">-</span> <span class="pre">MG</span></code>.</p>
+<dd><p>Nome inteiro, como <code class="docutils literal notranslate"><span class="pre">4ª</span> <span class="pre">CIRCUNSCRIÇÃO</span> <span class="pre">JUDICIÁRIA</span> <span class="pre">MILITAR</span> <span class="pre">-</span> <span class="pre">MG</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputListarProcessosSTM.orgao">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputListarProcessosSTM.orgao" title="Link para esta definição">¶</a></dt>
-<dd><p>Como <code class="docutils literal notranslate"><span class="pre">AUDITORIA</span> <span class="pre">DA</span> <span class="pre">10ª</span> <span class="pre">CJM</span></code>, sem o `` - UF`` que a coluna <code class="docutils literal notranslate"><span class="pre">orgao</span></code> traz nas Auditorias.</p>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">AUDITORIA</span> <span class="pre">DA</span> <span class="pre">10ª</span> <span class="pre">CJM</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), sem o `` - UF`` que a coluna <code class="docutils literal notranslate"><span class="pre">orgao</span></code> traz nas Auditorias.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputListarProcessosSTM.conselho">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">conselho</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputListarProcessosSTM.conselho" title="Link para esta definição">¶</a></dt>
-<dd><p>Como <code class="docutils literal notranslate"><span class="pre">CONSELHO</span> <span class="pre">PERMANENTE</span> <span class="pre">DE</span> <span class="pre">JUSTIÇA</span> <span class="pre">-</span> <span class="pre">EXÉRCITO</span></code>.</p>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">CONSELHO</span> <span class="pre">PERMANENTE</span> <span class="pre">DE</span> <span class="pre">JUSTIÇA</span> <span class="pre">-</span> <span class="pre">EXÉRCITO</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputListarProcessosSTM.classe">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputListarProcessosSTM.classe" title="Link para esta definição">¶</a></dt>
-<dd><p>Como <code class="docutils literal notranslate"><span class="pre">DESERÇÃO</span> <span class="pre">DE</span> <span class="pre">PRAÇA</span></code>.</p>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">DESERÇÃO</span> <span class="pre">DE</span> <span class="pre">PRAÇA</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputListarProcessosSTM.assunto">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">assunto</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputListarProcessosSTM.assunto" title="Link para esta definição">¶</a></dt>
-<dd></dd></dl>
+<dd><p>Um assunto do processo, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
+</dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.stm.schemas.InputListarProcessosSTM.situacao">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">situacao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stm.schemas.InputListarProcessosSTM.situacao" title="Link para esta definição">¶</a></dt>
-<dd><p>Como <code class="docutils literal notranslate"><span class="pre">ARQUIVADO</span></code>.</p>
+<dd><p>Como <code class="docutils literal notranslate"><span class="pre">ARQUIVADO</span></code>, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1433,7 +1438,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7fac0332f4c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7ff17bda1120&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1503,7 +1508,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7fac0332f4c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7ff17bda1120&gt;</p></li>
 </ul>
 </dd>
 </dl>

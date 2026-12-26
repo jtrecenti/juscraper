@@ -4,7 +4,7 @@ Referência completa do raspador do TJES. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjes.client.TJESScraper
 
-Base: `ConstrutorMixin`, `CjsgScraper`[[`InputCJSGTJES`](#juscraper.courts.tjes.schemas.InputCJSGTJES)]
+Base: `ConstrutorMixin`, `CjsgComCatalogos`[[`InputCJSGTJES`](#juscraper.courts.tjes.schemas.InputCJSGTJES)], `CjsgScraper`[[`InputCJSGTJES`](#juscraper.courts.tjes.schemas.InputCJSGTJES)]
 
 Raspador do Tribunal de Justiça do Espírito Santo.
 
@@ -78,8 +78,14 @@ dois casos, um `DecisoesRepetidasWarning`
 diz quantas são. A tabela do `ColetaParcialError` as traz, sem o
 aviso. Os cores legados não têm `id_bin` e saem como vêm.
 
+`relator`, `orgao_julgador`, `classe` e `assunto` são conferidos
+nas listas do formulário, lidas num pedido só por `core`, na primeira
+busca que usa um deles.
+
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_publicacao_*`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Nome fora da lista do formulário, quando ela é completa,
+        antes da busca.
   * **ValidationError** – Filtro inválido, `core` fora dos de 2º grau,
         `ordenacao` de outro core ou filtro que o core não tem, que o
         Solr trataria como busca no texto.
@@ -174,8 +180,10 @@ o aviso.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_publicacao_*`,
         `core` e `jurisdicao`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Nome fora da lista do formulário, quando ela é completa,
+        antes da busca, ou `data_julgamento_*`, o nome antigo, junto de
+        `data_juntada_*`.
   * **ValidationError** – Filtro inválido.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `data_julgamento_*`, o nome antigo, junto de `data_juntada_*`.
   * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Primeira página sem `total`, ou página
         dentro do total sem `docs`, vazia ou com os de outra.
 * **Retorna:**
@@ -301,7 +309,7 @@ o que divide a coleta do eSAJ e o que `jus.cjpg` preenche.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f85453c4fe0>
+  - **func** = <function \_ja_convertida at 0x7f6a9c3b4fe0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_juntada_fim *: DataConvertida* *= None*
@@ -309,12 +317,12 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f85453c4fe0>
+  - **func** = <function \_ja_convertida at 0x7f6a9c3b4fe0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* comarca *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Com acento, como na coluna `comarca`: `Vitória`.
+Como na coluna `comarca` (`Vitória`), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
 
 #### *field* ordenacao *: OrdenacaoCJPG | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

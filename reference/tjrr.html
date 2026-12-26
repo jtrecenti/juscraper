@@ -706,11 +706,11 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjrr.schemas.InputCJSGTJRR.relator">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NomeOuLista</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrr.schemas.InputCJSGTJRR.relator" title="Link para esta definição">¶</a></dt>
-<dd><p>Nome regimental, como na coluna <code class="docutils literal notranslate"><span class="pre">relator</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;ALMIRO</span> <span class="pre">PADILHA&quot;</span></code>); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.</p>
+<dd><p>Nome regimental, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como na coluna <code class="docutils literal notranslate"><span class="pre">relator</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;ALMIRO</span> <span class="pre">PADILHA&quot;</span></code>); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fac040c8d60&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7ff17cec4d60&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -720,11 +720,11 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjrr.schemas.InputCJSGTJRR.orgao_julgador">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">orgao_julgador</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NomeOuLista</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrr.schemas.InputCJSGTJRR.orgao_julgador" title="Link para esta definição">¶</a></dt>
-<dd><p>Nome como no formulário (<code class="docutils literal notranslate"><span class="pre">&quot;Primeira</span> <span class="pre">Turma</span> <span class="pre">Cível&quot;</span></code>) ou código (<code class="docutils literal notranslate"><span class="pre">&quot;PRIMEIRA_TURMA_CIVEL&quot;</span></code>).</p>
+<dd><p>Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) (<code class="docutils literal notranslate"><span class="pre">&quot;Primeira</span> <span class="pre">Turma</span> <span class="pre">Cível&quot;</span></code>), ou código (<code class="docutils literal notranslate"><span class="pre">&quot;PRIMEIRA_TURMA_CIVEL&quot;</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fac040c8d60&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7ff17cec4d60&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -734,7 +734,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjrr.schemas.InputCJSGTJRR.classe">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrr.schemas.InputCJSGTJRR.classe" title="Link para esta definição">¶</a></dt>
-<dd><p>Espécie de recurso como no formulário, como <code class="docutils literal notranslate"><span class="pre">Apelação</span> <span class="pre">Cível</span></code>, que a coluna <code class="docutils literal notranslate"><span class="pre">classe</span></code> traz como <code class="docutils literal notranslate"><span class="pre">AC</span> <span class="pre">-</span> <span class="pre">Apelação</span> <span class="pre">Cível</span></code>.</p>
+<dd><p>Espécie de recurso, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como <code class="docutils literal notranslate"><span class="pre">Apelação</span> <span class="pre">Cível</span></code>, que a coluna <code class="docutils literal notranslate"><span class="pre">classe</span></code> traz como <code class="docutils literal notranslate"><span class="pre">AC</span> <span class="pre">-</span> <span class="pre">Apelação</span> <span class="pre">Cível</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
