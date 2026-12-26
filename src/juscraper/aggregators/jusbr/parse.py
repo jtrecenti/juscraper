@@ -41,19 +41,19 @@ def parse_process_details_response(
     }
 
 
-def _lista_de_documentos(objeto: object, local: str, numero_processo: str) -> list[Any]:
-    """A lista ``documentos`` do ``objeto``; vazia sem ela, e com aviso no log quando não é lista.
+def _lista(objeto: object, chave: str, local: str, numero_processo: str) -> list[Any]:
+    """A lista ``chave`` do ``objeto``; vazia sem ela, e com aviso no log quando não é lista.
 
     A lista lida da pasta da retomada volta como ``np.ndarray``.
     """
-    metadados = objeto.get('documentos') if isinstance(objeto, dict) else None
-    if isinstance(metadados, np.ndarray):
-        metadados = metadados.tolist()
-    if metadados is None or isinstance(metadados, list):
-        return metadados or []
+    lista = objeto.get(chave) if isinstance(objeto, dict) else None
+    if isinstance(lista, np.ndarray):
+        lista = lista.tolist()
+    if lista is None or isinstance(lista, list):
+        return lista or []
     logger.warning(
         "Metadados em %s não são uma lista para o processo %s. Conteúdo: %s",
-        local, numero_processo, str(metadados)[:100],
+        local, numero_processo, str(lista)[:100],
     )
     return []
 
@@ -72,23 +72,41 @@ def _objetos(itens: list[Any], numero_processo: str) -> list[dict[str, Any]]:
     return objetos
 
 
+def _grau(objeto: object) -> str | None:
+    """A sigla do grau da tramitação (``"G1"``, ``"G2"``); ``None`` no objeto que não a traz."""
+    grau = objeto.get('grau') if isinstance(objeto, dict) else None
+    return grau.get('sigla') if isinstance(grau, dict) else None
+
+
 def documentos_do_detalhe(detalhes: dict[str, Any], numero_processo: str) -> list[dict[str, Any]]:
-    """Os metadados dos documentos da primeira lista com objeto, na precedência do JusBR."""
-    candidatas = (
+    """Os metadados dos documentos de todas as tramitações, a atual primeiro, com ``grau`` e sem repetir o uuid.
+
+    Os detalhes gravados só têm documentos em ``tramitacaoAtual`` e em ``tramitacoes`` (as demais tramitações).
+    """
+    tramitacoes = _lista(detalhes, 'tramitacoes', 'tramitacoes', numero_processo)
+    fontes = (
+        ('tramitacaoAtual.documentos', detalhes.get('tramitacaoAtual')),
+        *((f'tramitacoes[{i}].documentos', tramitacao) for i, tramitacao in enumerate(tramitacoes)),
         ('dadosBasicos.documentos', detalhes.get('dadosBasicos')),
         ('documentos', detalhes),
-        ('tramitacaoAtual.documentos', detalhes.get('tramitacaoAtual')),
     )
-    for local, objeto in candidatas:
-        documentos = _objetos(_lista_de_documentos(objeto, local, numero_processo), numero_processo)
-        if documentos:
-            return documentos
-    logger.warning(
-        "Lista válida de metadados de documentos não encontrada para o processo %s. "
-        "Conteúdo de 'detalhes' (início): %s",
-        numero_processo, str(detalhes)[:200],
-    )
-    return []
+    documentos: list[dict[str, Any]] = []
+    vistos: set[str] = set()
+    for local, objeto in fontes:
+        for metadado in _objetos(_lista(objeto, 'documentos', local, numero_processo), numero_processo):
+            uuid = uuid_do_documento(metadado)
+            if uuid in vistos:
+                continue
+            if uuid:
+                vistos.add(uuid)
+            documentos.append({**metadado, 'grau': _grau(objeto)})
+    if not documentos:
+        logger.warning(
+            "Lista válida de metadados de documentos não encontrada para o processo %s. "
+            "Conteúdo de 'detalhes' (início): %s",
+            numero_processo, str(detalhes)[:200],
+        )
+    return documentos
 
 
 def uuid_do_href(href: object) -> str | None:
