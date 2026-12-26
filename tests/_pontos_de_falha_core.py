@@ -511,6 +511,6 @@ PONTOS: dict[str, Ponto] = {
     "utils/divisao/coleta.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
     "utils/divisao/entrada.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
     "utils/divisao/entrada.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),
-    "utils/vinculos.py:_nos_graus": Ponto(esperado_na_pagina, _segunda_consulta_do_vinculos),
+    "utils/vinculos.py:coletar_nos_graus": Ponto(esperado_na_pagina, _segunda_consulta_do_vinculos),
     "utils/janelas.py:_pedir_janela": Ponto(esperado_nas_janelas, _juntar_janelas),
 }

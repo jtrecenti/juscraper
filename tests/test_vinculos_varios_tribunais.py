@@ -7,8 +7,6 @@ raspadores de verdade sobre os samples. O roteamento, comum a ``jus.cpopg`` e ``
 from __future__ import annotations
 
 import datetime
-import inspect
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -18,21 +16,16 @@ import requests
 import responses
 
 import juscraper as jus
-from juscraper import _SCRAPERS
-from juscraper.common.cnj import TRIBUNAL_DO_SEGMENTO, cnj_formatado
+from juscraper.common.cnj import cnj_formatado
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.schemas import OutputVinculos
-from juscraper.utils.processos_em_varios import rotear
 from juscraper.utils.vinculos import tabela_de_vinculos
+from tests._amostras_de_falha import parcial_aninhado
 from tests._esaj._cpopg_familia_contract import registrar_busca
-from tests._helpers import classe_da_sigla, load_sample_bytes, valores_das_linhas
+from tests._helpers import classe_da_sigla, falsificar_metodo, load_sample_bytes, valores_das_linhas
 from tests._trf._vinculos import DERIVADO, PRINCIPAL, registrar_portal
 from tests.tjmg._helpers import MULTI, RESULTADO_URL, add_captcha_cposg, add_cposg
 from tests.tjsp._cposg_contract import registrar_busca_do_cposg
-
-COM_VINCULOS = {
-    "TJAC", "TJAL", "TJAM", "TJCE", "TJMS", "TJSP", "TJMG", "TJPE", "TRF1", "TRF3", "TRF5", "TRF6",
-}
 
 TJSP = "1000149-71.2024.8.26.0346"
 TJSP_2 = "0000607-71.2011.8.26.0246"
@@ -47,7 +40,7 @@ def _linha(cnj: str, tribunal: str, fonte: str, **colunas: object) -> dict[str, 
     return {"id_cnj": cnj_formatado(cnj), "tribunal": tribunal, "fonte": fonte, "situacao": "nao_informado", **colunas}
 
 
-def _tjsp(cnjs: list[str]) -> pd.DataFrame:
+def _tjsp(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
     """Um cumprimento no 1º grau e o número ausente do 2º."""
     return tabela_de_vinculos([
         linha
@@ -60,43 +53,12 @@ def _tjsp(cnjs: list[str]) -> pd.DataFrame:
     ])
 
 
-def _trf5(cnjs: list[str]) -> pd.DataFrame:
+def _trf5(cnjs: list[str], **_kwargs: object) -> pd.DataFrame:
     return tabela_de_vinculos([_linha(cnj, "TRF5", "cpopg") for cnj in cnjs])
 
 
-def _falsificar(mocker, respostas: dict[str, Callable[[list[str]], pd.DataFrame] | Exception]) -> dict[str, Any]:
-    """Troca o ``vinculos`` de cada sigla pela função dos números (ou pela exceção) e devolve os mocks."""
-    def efeito(resposta: Any) -> Any:
-        return resposta if isinstance(resposta, Exception) else lambda _self, cnjs, **_kwargs: resposta(cnjs)
-
-    return {
-        sigla: mocker.patch.object(classe_da_sigla(sigla), "vinculos", autospec=True, side_effect=efeito(resposta))
-        for sigla, resposta in respostas.items()
-    }
-
-
-def test_todo_tribunal_vai_ao_vinculos_dele_ou_sai_sem_consulta():
-    numeros = [f"0000001-00.2024.{segmento}.{tribunal}.0001" for segmento, tribunal in TRIBUNAL_DO_SEGMENTO]
-
-    roteamento = rotear(jus.scraper, "vinculos", numeros)
-
-    assert set(roteamento.raspadores) == COM_VINCULOS
-    sem = {p.tribunal for p in roteamento.pedidos if p.motivo_falha == "sem_consulta"}
-    assert sem == set(TRIBUNAL_DO_SEGMENTO.values()) - COM_VINCULOS
-
-
-def test_todo_raspador_com_vinculos_entra_no_roteamento_com_a_mesma_assinatura():
-    metodo = "vinculos"
-    com_o_metodo = {sigla for sigla in _SCRAPERS if hasattr(classe_da_sigla(sigla), metodo)}
-
-    assert {sigla.upper() for sigla in com_o_metodo} == COM_VINCULOS
-    for sigla in com_o_metodo:
-        parametros = inspect.signature(getattr(classe_da_sigla(sigla), metodo)).parameters
-        assert {"processos", "retomada"} <= set(parametros), sigla
-
-
 def test_numeros_misturados_todo_numero_na_tabela_na_ordem_dos_pedidos(mocker):
-    mocks = _falsificar(mocker, {"tjsp": _tjsp, "trf5": _trf5})
+    mocks = falsificar_metodo(mocker, "vinculos", {"tjsp": _tjsp, "trf5": _trf5})
     pedidos: list[Any] = [TJSP, TRF5, "abc", TRT2, TJSP_2.replace("-", "").replace(".", ""), TJRS, None, ["x"], TJSP]
 
     aviso = r"jus.vinculos\(\): números sem pedido: 3 inválido.*TRT2.*vinculos do TJRS.*situacao nao_informado"
@@ -139,7 +101,7 @@ def test_lista_vazia_da_a_tabela_vazia_com_as_colunas():
 
 
 def test_falha_de_um_tribunal_nao_descarta_os_outros(mocker):
-    _falsificar(mocker, {"tjsp": requests.ConnectionError("caiu"), "trf5": _trf5})
+    falsificar_metodo(mocker, "vinculos", {"tjsp": requests.ConnectionError("caiu"), "trf5": _trf5})
 
     with pytest.raises(ColetaParcialError, match=r"jus.vinculos\(\): falhou TJSP.*completos: TRF5") as erro:
         jus.vinculos([TJSP, TRF5])
@@ -149,12 +111,6 @@ def test_falha_de_um_tribunal_nao_descarta_os_outros(mocker):
         [TRF5, "TRF5", "cpopg", "nao_informado", None],
     ]
     assert "jus.vinculos(): falha no TJSP." in erro.value.falhas[0][2].__notes__
-
-
-def _parcial(resultado: pd.DataFrame, causa: Exception) -> ColetaParcialError:
-    parcial = ColetaParcialError("parou", resultado=resultado, falhas=[])
-    parcial.__cause__ = causa
-    return parcial
 
 
 @pytest.mark.parametrize(
@@ -187,7 +143,7 @@ def test_grau_que_parou_sai_em_cada_numero_com_o_motivo_dele(mocker, primeiro_gr
     )
     mocker.patch.object(
         classe_da_sigla("tjsp"), "_vinculos_do_cposg", return_value=do_segundo,
-        side_effect=segundo_grau and _parcial(do_segundo.iloc[:1], segundo_grau),
+        side_effect=segundo_grau and parcial_aninhado(segundo_grau, do_segundo.iloc[:1]),
     )
 
     with pytest.raises(ColetaParcialError, match="o parcial de TJSP") as erro:
@@ -197,8 +153,8 @@ def test_grau_que_parou_sai_em_cada_numero_com_o_motivo_dele(mocker, primeiro_gr
 
 
 def test_numero_que_falta_no_parcial_sai_com_o_motivo_da_falha(mocker):
-    parcial = _parcial(_trf5([TRF5]), requests.ConnectionError("caiu"))
-    _falsificar(mocker, {"trf5": parcial})
+    parcial = parcial_aninhado(requests.ConnectionError("caiu"), _trf5([TRF5]))
+    falsificar_metodo(mocker, "vinculos", {"trf5": parcial})
     outro = PRINCIPAL["trf5"]
 
     with pytest.raises(ColetaParcialError) as erro:
@@ -214,7 +170,8 @@ def test_parcial_que_nao_pode_ser_lido_deixa_os_numeros_com_o_motivo(mocker):
     def ler() -> pd.DataFrame:
         raise FileNotFoundError("a pasta foi apagada")
 
-    _falsificar(mocker, {"tjsp": ColetaParcialError("parou", resultado=ler, falhas=[]), "trf5": _trf5})
+    parcial = ColetaParcialError("parou", resultado=ler, falhas=[])
+    falsificar_metodo(mocker, "vinculos", {"tjsp": parcial, "trf5": _trf5})
 
     with pytest.raises(ColetaParcialError) as erro:
         jus.vinculos([TJSP, TRF5])
@@ -226,7 +183,7 @@ def test_parcial_que_nao_pode_ser_lido_deixa_os_numeros_com_o_motivo(mocker):
 
 
 def test_retomada_numa_subpasta_por_tribunal(mocker, tmp_path: Path):
-    mocks = _falsificar(mocker, {"tjsp": _tjsp, "trf5": _trf5})
+    mocks = falsificar_metodo(mocker, "vinculos", {"tjsp": _tjsp, "trf5": _trf5})
 
     jus.vinculos([TJSP, TRF5], retomada=tmp_path)
 

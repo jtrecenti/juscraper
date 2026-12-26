@@ -70,17 +70,15 @@ class Pedido:
 
 @dataclass
 class Roteamento:
-    """Os números pedidos, um por número, na ordem, e o raspador e o formato de cada tribunal com a consulta.
+    """Os números pedidos, um por número, na ordem, e o raspador de cada tribunal com a consulta.
 
     ``sem_consulta`` leva a sigla do tribunal sem a consulta ao motivo, para o aviso; ``falhas``, a sigla
-    do tribunal que falhou ao motivo, para os números dele que não vieram. ``padroes`` fica vazio no
-    ``vinculos``, que não precisa de formato comum.
+    do tribunal que falhou ao motivo, para os números dele que não vieram.
     """
 
     metodo: Metodo
     pedidos: list[Pedido] = field(default_factory=list)
     raspadores: dict[str, Any] = field(default_factory=dict)
-    padroes: dict[str, Padronizar] = field(default_factory=dict)
     sem_consulta: dict[str, str] = field(default_factory=dict)
     falhas: dict[str, str] = field(default_factory=dict)
 
@@ -194,7 +192,7 @@ def _numeros(processos: object, metodo: Metodo) -> list[object]:
 
 
 def _abrir_raspador(fabrica: Callable[[str], Any], metodo: Metodo, sigla: str, roteamento: Roteamento) -> None:
-    """Guarda o raspador e o formato da sigla, ou o motivo de ela ficar sem consulta: sem raspador ou sem ``metodo``."""
+    """Guarda o raspador da sigla, ou o motivo de ela ficar sem consulta: sem raspador ou sem ``metodo``."""
     try:
         raspador = fabrica(sigla.lower())
     except ValueError:
@@ -202,13 +200,11 @@ def _abrir_raspador(fabrica: Callable[[str], Any], metodo: Metodo, sigla: str, r
         roteamento.sem_consulta[sigla] = f"o juscraper não tem raspador do {sigla}"
         return
     consultar = getattr(raspador, metodo, None)
-    padronizar = getattr(type(raspador), "PADRAO_DA_CONSULTA", {}).get(metodo)
     # ``PADRAO_DA_CONSULTA`` lista só os métodos que consultam: o ``sem_cpopg`` e o ``cpopg`` do TJBA, que só
     # levantam, ficam fora dele (``tests/test_processos_varios_tribunais.py`` confere).
-    if callable(consultar) and (padronizar is not None or metodo == "vinculos"):
+    # O ``vinculos`` só existe onde consulta, e já dá a mesma tabela em todos.
+    if callable(consultar) and (metodo == "vinculos" or metodo in getattr(raspador, "PADRAO_DA_CONSULTA", {})):
         roteamento.raspadores[sigla] = raspador
-        if padronizar is not None:
-            roteamento.padroes[sigla] = padronizar
         return
     roteamento.sem_consulta[sigla] = f"o juscraper não tem o {metodo} do {sigla}"
     fechar(raspador)
@@ -264,7 +260,8 @@ def juntar(roteamento: Roteamento, resultados: list[Resultado]) -> Tabelas:
         saida: object = lido(roteamento.rotulo, resultado, dict)
         if isinstance(saida, dict) and not saida:
             continue
-        for nome, padronizada in roteamento.padroes[sigla](saida).items():
+        padronizar: Padronizar = type(roteamento.raspadores[sigla]).PADRAO_DA_CONSULTA[roteamento.metodo]
+        for nome, padronizada in padronizar(saida).items():
             por_tabela.setdefault(nome, []).append(
                 com_tribunal(padronizada, sigla).assign(_ordem=padronizada["id_cnj"].map(posicao))
             )
@@ -318,12 +315,10 @@ def _linhas_que_faltam(pedido: Pedido, lidas: set[str], parados: dict[str, str],
     ``lidas`` são as fontes que já têm linha dele; ``parados``, o motivo de cada grau que parou no tribunal.
     """
     consulta = {"id_cnj": _id_cnj(pedido), "tribunal": pedido.tribunal}
-    faltam = [
-        linha_sem_informacao({**consulta, "fonte": fonte}, do_grau)
-        for fonte, do_grau in parados.items()
-        if fonte not in lidas
-    ]
-    return faltam if lidas or faltam else [linha_sem_informacao({**consulta, "fonte": None}, motivo)]
+    faltam: dict[Any, str] = {fonte: do_grau for fonte, do_grau in parados.items() if fonte not in lidas}
+    if not lidas and not faltam:
+        faltam = {None: motivo}
+    return [linha_sem_informacao({**consulta, "fonte": fonte}, do_grau) for fonte, do_grau in faltam.items()]
 
 
 def _posicoes(roteamento: Roteamento) -> dict[object, int]:
