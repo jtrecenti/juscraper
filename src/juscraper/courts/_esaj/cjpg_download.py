@@ -235,7 +235,7 @@ def _avisar_repeticao(tribunal: str, inp: InputCJPGEsaj) -> None:
 
 
 def _datas(inp: InputCJPGEsaj) -> str:
-    inicio, fim = inp.data_julgamento_inicio, inp.data_julgamento_fim
+    inicio, fim = inp.data_disponibilizacao_inicio, inp.data_disponibilizacao_fim
     return f" de {inicio or '...'} a {fim or '...'}" if inicio or fim else ""
 
 
@@ -263,8 +263,8 @@ def _query_da_busca(inp: InputCJPGEsaj) -> dict[str, str | None]:
         'dadosConsulta.nuProcesso': id_processo_str,
         'classeTreeSelection.values': inp.classe,
         'assuntoTreeSelection.values': inp.assunto,
-        'dadosConsulta.dtInicio': inp.data_julgamento_inicio,
-        'dadosConsulta.dtFim': inp.data_julgamento_fim,
+        'dadosConsulta.dtInicio': inp.data_disponibilizacao_inicio,
+        'dadosConsulta.dtFim': inp.data_disponibilizacao_fim,
         'varasTreeSelection.values': inp.vara,
         **MAGISTRADOS_CJPG.campos_indexados(inp.relator),
         'dadosConsulta.ordenacao': 'DESC',

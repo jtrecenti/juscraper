@@ -79,7 +79,6 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
-- TJSP e TJMS `cjpg`: a documentação passa a dizer que `data_julgamento_*` filtra pela data da disponibilização da sentença (a coluna `data_disponibilizacao`), que pode vir dias depois da data em que ela foi dada (#1469). Com o filtro em 17/04/2024, a primeira página de "dano moral" trazia, no TJSP, uma sentença de 10/04 e outra de 15/04 e, no TJMS, uma de 12/04. No eproc do TJSP, o filtro é o da data do julgamento. A busca não muda.
 - Todos os raspadores com `retomada`: o `*_parse` recusa com `PastaRecusadaError` a pasta de metadados inválidos, como a coleta já fazia.
 - TJBA e TSE `cjsg` e `cjsg_download`: com os avisos tratados como erro (`-W error`), o aviso de que as passadas pelas páginas não trouxeram todo o total sai como `ColetaParcialError`, com o que foi baixado em `.resultado`. Antes, o que tinha vindo se perdia, fora da pasta de `retomada`.
 - Raspadores que usam o `RequestPolicy`: a resposta com status HTTP de 600 em diante levanta `RetryExhaustedError` no primeiro pedido. Antes, o pedido se repetia sem pausa e terminava em `RuntimeError`.
@@ -246,6 +245,13 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Leitura de páginas HTML, conversão de datas e normalização de tabelas ficaram mais rápidas, com saída idêntica: nos parsers HTML pesados (`stm`, `tjms`, `tjpr`, `trf3`, `tjsp` `cposg`), o ganho vai de 1,16x a 1,30x; na leitura das árvores de classes e assuntos do eSAJ (`parse_arvore`), 1,75x; na conversão de colunas de data, 2,2x a 2,7x; e na normalização de valores ausentes na saída dos raspadores, 1,8x a 2,1x.
 
 ### Deprecated
+
+- TJSP e TJMS `cjpg` e `cjpg_download`: `data_julgamento_*` passa a nome antigo de `data_disponibilizacao_*`, a data que o eSAJ filtra de fato (#1469): faz a mesma busca de antes e emite `DeprecationWarning`. Com o filtro em 17/04/2024, a primeira página de "dano moral" trazia, no TJSP, uma sentença dada em 10/04 e outra em 15/04 e, no TJMS, uma de 12/04. Junto de `data_disponibilizacao_*`, levanta `ValueError`. Deprecado na versão seguinte à 0.7.0, com remoção prevista na 0.9.0. No eproc do TJSP, que filtra pelo julgamento, o filtro continua `data_julgamento_*`, sem aviso, e com `fonte="ambos"` cada fonte recebe a sua data. `jus.cjpg` não muda, e a pasta de `retomada=` começada com o nome antigo continua com o novo.
+
+  | Uso antigo | Uso canônico |
+  | --- | --- |
+  | TJSP e TJMS `cjpg` `data_julgamento_inicio` | `data_disponibilizacao_inicio` |
+  | TJSP e TJMS `cjpg` `data_julgamento_fim` | `data_disponibilizacao_fim` |
 
 - eSAJ `cjsg` e `cjsg_download`: `baixar_sg` (TJSP) e `origem` (TJAC, TJAL, TJAM, TJCE e TJMS) passam a nomes antigos de `segundo_grau` e `turmas_recursais`: fazem a mesma busca de antes e emitem `DeprecationWarning` (parte da #1457). Junto de um dos nomes novos, levantam `ValidationError`. Deprecados na versão seguinte à 0.7.0, com remoção prevista na 0.9.0.
 

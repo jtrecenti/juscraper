@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.sob_demanda import np, pd
 
+from ...common.avisos import avisar
 from ...core.exceptions import ColetaParcialError
 from ...core.tabelas import sem_repetidos
 from .base import EsajSearchScraper
@@ -35,6 +36,36 @@ cjpg (sentença e embargos de declaração, réus sentenciados em datas
 diferentes). Na medição de #1089, 530 decisões de 04/09/2023 eram de 523
 processos, e nenhum ``cd_documento`` se repetia entre processos diferentes.
 """
+
+
+_DATAS_RENOMEADAS = {
+    "data_julgamento_inicio": "data_disponibilizacao_inicio",
+    "data_julgamento_fim": "data_disponibilizacao_fim",
+}
+"""O nome antigo do filtro de data, que nunca foi o do julgamento (#1469). Fora do schema; sai na 0.9.0."""
+
+
+def trocar_datas_renomeadas(kwargs: dict[str, Any], tribunal: str) -> None:
+    """Passa ``data_julgamento_*`` a ``data_disponibilizacao_*`` em ``kwargs``, com ``DeprecationWarning``.
+
+    Raises:
+        ValueError: Os dois nomes na mesma chamada.
+    """
+    antigas = [nome for nome in _DATAS_RENOMEADAS if kwargs.get(nome) is not None]
+    if not antigas:
+        return
+    if any(kwargs.get(nome) is not None for nome in _DATAS_RENOMEADAS.values()):
+        raise ValueError(
+            f"{tribunal} cjpg: data_julgamento_* é o nome antigo de data_disponibilizacao_* e não combina com ele: "
+            "use só data_disponibilizacao_*."
+        )
+    for nome in antigas:
+        kwargs[_DATAS_RENOMEADAS[nome]] = kwargs.pop(nome)
+    avisar(
+        f"{tribunal} cjpg: data_julgamento_* está deprecado no eSAJ e sai na 0.9.0: use data_disponibilizacao_*, que "
+        "faz a mesma busca. O eSAJ só filtra as sentenças pela data da disponibilização.",
+        DeprecationWarning,
+    )
 
 
 def sem_decisoes_repetidas(tabela: pd.DataFrame) -> pd.DataFrame:
@@ -141,9 +172,11 @@ class EsajCjpgScraper(EsajSentencaScraper):
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
-        ``data_julgamento_*`` filtra pela data da disponibilização da sentença
-        (a coluna ``data_disponibilizacao``), a única que o portal dá, e não
-        pela data em que ela foi dada, que pode ser de dias antes.
+        ``data_disponibilizacao_*`` filtra pela data em que a sentença foi
+        disponibilizada (a coluna ``data_disponibilizacao``), a única que o
+        portal dá, e não pela data em que ela foi dada, que pode ser de dias
+        antes. ``data_julgamento_*``, o nome antigo do mesmo filtro, faz a
+        mesma busca, com ``DeprecationWarning``, e sai na 0.9.0.
 
         Baixa e lê como :meth:`cjpg_download` e :meth:`cjpg_parse` e remove o
         diretório temporário antes de retornar; se a leitura falha, ou o
@@ -153,8 +186,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
         ainda faltam decisões depois de ``max_passadas``, um ``UserWarning``
         diz quantas.
 
-        O eSAJ aceita até 1 ano entre ``data_julgamento_inicio`` e
-        ``data_julgamento_fim``. Com ``auto_chunk`` (o default), o intervalo
+        O eSAJ aceita até 1 ano entre ``data_disponibilizacao_inicio`` e
+        ``data_disponibilizacao_fim``. Com ``auto_chunk`` (o default), o intervalo
         maior é dividido em janelas; com ``count_only=True``, o total é a soma
         das janelas, com as decisões repetidas.
 
@@ -179,8 +212,10 @@ class EsajCjpgScraper(EsajSentencaScraper):
             ValidationError: Quando um filtro tem formato inválido, ou sem
                 termo nem filtro: o eSAJ recusa a busca com "Preencha ao menos
                 um campo de pesquisa.".
-            ValueError: Quando o intervalo de julgamento passa de 1 ano com
-                ``paginas`` (fora de ``count_only``) ou com ``auto_chunk=False``.
+            ValueError: Quando o intervalo de datas passa de 1 ano com
+                ``paginas`` (fora de ``count_only``) ou com ``auto_chunk=False``,
+                ou quando vêm ``data_julgamento_*``, o nome antigo, e
+                ``data_disponibilizacao_*``.
             BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
                 mensagem do portal vai no erro.
             ColetaParcialError: Quando a coleta para depois de baixar parte
@@ -202,12 +237,13 @@ class EsajCjpgScraper(EsajSentencaScraper):
             >>> df = tjms.cjpg("dano moral", paginas=range(1, 3))
             >>> # Só filtros, sem termo:
             >>> df = tjms.cjpg(paginas=1, classe=12728, assunto=[3607, 5885],
-            ...                data_julgamento_inicio="01/01/2024",
-            ...                data_julgamento_fim="31/03/2024")
+            ...                data_disponibilizacao_inicio="01/01/2024",
+            ...                data_disponibilizacao_fim="31/03/2024")
             >>> n = tjms.cjpg("dano moral", count_only=True)
         """
         # Orquestracao (probe count_only -> auto-chunk -> download -> parse
         # -> cleanup) compartilhada com ``cjsg`` via ``_run_search`` (#205).
+        trocar_datas_renomeadas(kwargs, self.tribunal_name)
         return self._run_search(self._busca_cjpg(), pesquisa=pesquisa, paginas=paginas, kwargs=kwargs)
 
     def _busca_cjpg(self) -> BuscaDoEsaj:
@@ -258,9 +294,11 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 a pasta dela, que :meth:`cjpg_parse` lê.
 
         Raises:
-            ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
-                qualquer pedido.
+            ValueError: Antes de qualquer pedido, quando ``diretorio`` e
+                ``retomada`` vêm juntos, ou ``data_julgamento_*``, o nome
+                antigo, com ``data_disponibilizacao_*``.
         """
+        trocar_datas_renomeadas(kwargs, self.tribunal_name)
         return self._baixar_busca(self._busca_cjpg(), pesquisa, paginas, diretorio, kwargs)
 
     def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | Path | None = None) -> str:

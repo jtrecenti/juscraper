@@ -31,7 +31,8 @@ EMBARALHADA = {1: list(range(10)), 2: [9, *range(10, 19)], 3: [20]}
 
 def _cjpg(tribunal: str, tmp_path, **kwargs) -> pd.DataFrame:
     scraper = jus.scraper(tribunal, download_path=str(tmp_path), sleep_time=0)
-    df = scraper.cjpg(classe=8657, data_julgamento_inicio="04/09/2023", data_julgamento_fim="04/09/2023", **kwargs)
+    dia = {"data_disponibilizacao_inicio": "04/09/2023", "data_disponibilizacao_fim": "04/09/2023"}
+    df = scraper.cjpg(classe=8657, **dia, **kwargs)
     assert isinstance(df, pd.DataFrame)
     return df
 

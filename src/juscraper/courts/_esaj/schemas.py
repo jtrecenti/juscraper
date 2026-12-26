@@ -179,13 +179,15 @@ DataDoCjpg = Annotated[
 
 
 class InputCJPGEsaj(
-    SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
+    SearchBase, AutoChunkMixin, CountOnlyMixin, RetomadaMixin, FiltrosComunsEsajMixin,
 ):
     """Filtros de :meth:`EsajCjpgScraper.cjpg` (TJSP e TJMS)."""
 
+    FILTRO_DE_DATA: ClassVar[str] = "data_disponibilizacao"
+
     pesquisa: str = ""  # o eSAJ busca só pelos filtros, sem termo
-    data_julgamento_inicio: DataDoCjpg = None
-    data_julgamento_fim: DataDoCjpg = None
+    data_disponibilizacao_inicio: DataDoCjpg = None
+    data_disponibilizacao_fim: DataDoCjpg = None
     classe: IdFiltro = Field(
         default=None, description='A coluna ``id`` de ``listar_classes(grau="1")``; com lista, as de qualquer uma.'
     )
@@ -278,8 +280,8 @@ class InputCJPGEsaj(
             relator=self.relator,
             # O download manda só os dígitos (``clean_cnj``): sem eles, o campo vai vazio.
             id_processo=clean_cnj(self.id_processo) if self.id_processo else None,
-            data_julgamento_inicio=self.data_julgamento_inicio,
-            data_julgamento_fim=self.data_julgamento_fim,
+            data_disponibilizacao_inicio=self.data_disponibilizacao_inicio,
+            data_disponibilizacao_fim=self.data_disponibilizacao_fim,
         )
 
 

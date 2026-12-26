@@ -40,7 +40,7 @@ from juscraper.courts.tjsp.eproc.busca import (
 )
 from juscraper.courts.tjsp.eproc.parse import PaginaDoEprocInesperadaError, ler_pagina
 from juscraper.utils.pagination.pasta import BANCO
-from tests._helpers import corpo_enviado, gravar_instancia_como_a_0_7_0, load_sample_bytes
+from tests._helpers import corpo_enviado, datas_da_fonte, gravar_instancia_como_a_0_7_0, load_sample_bytes
 from tests.tjsp._eproc import enviado as _corpo_enviado
 from tests.tjsp._eproc import responder as _responder
 
@@ -412,7 +412,7 @@ def test_fonte_invalida_e_recusada(tjsp, metodo):
 ])
 def test_filtro_so_do_esaj_e_recusado(tjsp, metodo, filtro, fonte):
     with pytest.raises(ValueError, match="só o eSAJ entende"):
-        getattr(tjsp, metodo)("dano moral", fonte=fonte, **filtro, **DATAS_DO_DIA)
+        getattr(tjsp, metodo)("dano moral", fonte=fonte, **filtro, **datas_da_fonte(metodo, fonte, DATAS_DO_DIA))
     assert len(responses.calls) == 0
 
 
@@ -540,6 +540,10 @@ def test_ambos_com_retomada_em_outro_dia_cobre_o_mesmo_intervalo_nas_duas_fontes
     assert set(df["fonte"]) == {"esaj", "eproc"}
 
 
+def _ambos_desde_novembro(metodo: str) -> dict[str, Any]:
+    return datas_da_fonte(metodo, "ambos", {"data_julgamento_inicio": "01/11/2026"})
+
+
 @pytest.mark.parametrize("busca", [("cjpg", "cd_documento"), ("cjsg", "cd_acordao")], ids=["cjpg", "cjsg"])
 @pytest.mark.parametrize("com_retomada", [False, True], ids=["sem-retomada", "com-retomada"])
 def test_ambos_sem_data_fim_emite_aviso_do_fim_aberto_uma_vez(tjsp, mocker, tmp_path, busca, com_retomada):
@@ -554,7 +558,7 @@ def test_ambos_sem_data_fim_emite_aviso_do_fim_aberto_uma_vez(tjsp, mocker, tmp_
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
-        getattr(tjsp, metodo)("plano de saúde", fonte="ambos", data_julgamento_inicio="01/11/2026", **extras)
+        getattr(tjsp, metodo)("plano de saúde", fonte="ambos", **_ambos_desde_novembro(metodo), **extras)
 
     abertos = [str(aviso.message) for aviso in avisos if "data_julgamento_fim" in str(aviso.message)]
     assert len(abertos) == 1
@@ -573,7 +577,7 @@ def test_ambos_count_only_e_download_sem_data_fim_avisam_uma_vez(tjsp, mocker, t
     with warnings.catch_warnings(record=True) as avisos_count:
         warnings.simplefilter("always")
         total = getattr(tjsp, metodo)(
-            "plano de saúde", fonte="ambos", paginas=1, count_only=True, data_julgamento_inicio="01/11/2026",
+            "plano de saúde", fonte="ambos", paginas=1, count_only=True, **_ambos_desde_novembro(metodo),
         )
     assert total == 5
     abertos_count = [str(a.message) for a in avisos_count if "data_julgamento_fim" in str(a.message)]
@@ -583,7 +587,7 @@ def test_ambos_count_only_e_download_sem_data_fim_avisam_uma_vez(tjsp, mocker, t
     with warnings.catch_warnings(record=True) as avisos_dl:
         warnings.simplefilter("always")
         getattr(tjsp, f"{metodo}_download")(
-            "plano de saúde", fonte="ambos", diretorio=tmp_path, data_julgamento_inicio="01/11/2026",
+            "plano de saúde", fonte="ambos", diretorio=tmp_path, **_ambos_desde_novembro(metodo),
         )
     abertos_dl = [str(a.message) for a in avisos_dl if "data_julgamento_fim" in str(a.message)]
     assert len(abertos_dl) == 1
@@ -596,9 +600,10 @@ def test_auto_chunk_nao_muda_a_identidade_da_pasta_do_esaj(tjsp, mocker, tmp_pat
     mocker.patch.object(TJSPScraper, "_cjpg_parse", return_value=pd.DataFrame({"cd_documento": ["0"]}))
     mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=pd.DataFrame({"id_jurisprudencia": ["y"]}))
     pasta = str(tmp_path / "coleta")
+    datas = datas_da_fonte("cjpg", fonte, DATAS_DO_DIA)
 
-    tjsp.cjpg("usucapião", fonte=fonte, retomada=pasta, auto_chunk=False, **DATAS_DO_DIA)
-    tjsp.cjpg("usucapião", fonte=fonte, retomada=pasta, **DATAS_DO_DIA)  # sem PastaRecusadaError
+    tjsp.cjpg("usucapião", fonte=fonte, retomada=pasta, auto_chunk=False, **datas)
+    tjsp.cjpg("usucapião", fonte=fonte, retomada=pasta, **datas)  # sem PastaRecusadaError
 
     assert [chamada.args[0].auto_chunk for chamada in baixar.call_args_list] == [True, True]
 
@@ -610,7 +615,8 @@ def test_ambos_preserva_max_passadas_e_recusa_janela_longa_sem_auto_chunk(tjsp, 
     mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=pd.DataFrame({"id_jurisprudencia": ["y"]}))
     mocker.patch("juscraper.courts._esaj.janelas.shutil.rmtree")
 
-    tjsp.cjpg("usucapião", fonte="ambos", max_passadas=5, tentativas_no_zero=2, **DATAS_DO_DIA)
+    datas = datas_da_fonte("cjpg", "ambos", DATAS_DO_DIA)
+    tjsp.cjpg("usucapião", fonte="ambos", max_passadas=5, tentativas_no_zero=2, **datas)
     inp = baixar.call_args.args[0]
     assert inp.max_passadas == 5
     assert inp.tentativas_no_zero == 2
@@ -647,7 +653,9 @@ def test_parte_do_esaj_nao_volta_ao_fonte(tjsp, mocker, metodo, chave, fonte):
     publicos = [mocker.spy(TJSPScraper, f"{metodo}_{passo}") for passo in ("download", "parse")]
 
     df = getattr(tjsp, metodo)(
-        "dano moral", fonte=fonte, data_julgamento_inicio="01/01/2023", data_julgamento_fim="30/06/2024",
+        "dano moral",
+        fonte=fonte,
+        **datas_da_fonte(metodo, fonte, {"data_julgamento_inicio": "01/01/2023", "data_julgamento_fim": "30/06/2024"}),
     )
 
     assert baixar.call_count == 2  # uma por janela
@@ -714,7 +722,8 @@ def test_download_e_parse_de_ambos(tjsp, mocker, tmp_path):
     mocker.patch.object(EsajCjpgScraper, "_cjpg_baixar", autospec=True, side_effect=baixar_no_esaj)
     mocker.patch.object(EsajCjpgScraper, "_cjpg_parse", return_value=pd.DataFrame({"processo": ["x"]}))
     _responder("cjpg/eproc_resultados.html")
-    pasta = Path(tjsp.cjpg_download("usucapião", fonte="ambos", diretorio=tmp_path, **DATAS_DO_DIA))
+    datas = datas_da_fonte("cjpg", "ambos", DATAS_DO_DIA)
+    pasta = Path(tjsp.cjpg_download("usucapião", fonte="ambos", diretorio=tmp_path, **datas))
     assert sorted(p.name for p in pasta.iterdir()) == ["eproc", "esaj"]
     df = tjsp.cjpg_parse(pasta)
     assert df["fonte"].value_counts().to_dict() == {"eproc": 49, "esaj": 1}

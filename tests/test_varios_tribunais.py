@@ -295,8 +295,9 @@ def test_cjpg_junta_com_as_colunas_comuns_das_sentencas(mocker):
     assert df["tribunal"].tolist() == ["TJSP", "TJES"]
     assert df["inteiro_teor"].tolist() == ["SENTENÇA ..."] * 2
     assert df["data_julgamento"].tolist() == [pd.NaT] * 2
-    for mock in mocks.values():
-        assert mock.call_args.kwargs == {"paginas": 1, "data_julgamento_inicio": "01/01/2025"}
+    # O período vai à data que cada portal filtra: no eSAJ, a da disponibilização (#1469).
+    assert mocks["tjsp"].call_args.kwargs == {"paginas": 1, "data_disponibilizacao_inicio": "01/01/2025"}
+    assert mocks["tjes"].call_args.kwargs == {"paginas": 1, "data_julgamento_inicio": "01/01/2025"}
 
 
 @pytest.mark.parametrize(

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Literal, Self
+from typing import ClassVar, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -24,6 +24,9 @@ class SearchBase(PaginasMixin):
     # ``data_julgamento_*`` ou ``data_publicacao_*``. Quem tem compõe
     # :class:`DataJulgamentoMixin` e :class:`DataPublicacaoMixin`, de
     # :mod:`juscraper.schemas.mixins`.
+
+    FILTRO_DE_DATA: ClassVar[str] = "data_julgamento"
+    """O par de datas do período da busca, sem sufixo: o que divide a coleta do eSAJ e o que ``jus.cjpg`` preenche."""
 
     pesquisa: str
 

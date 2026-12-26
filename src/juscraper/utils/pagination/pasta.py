@@ -37,7 +37,7 @@ else:
 from juscraper.common.sob_demanda import pd
 
 from ...common.avisos import avisar, listar_com_resto
-from ...common.identidade import atualizar_busca_gravada, diferencas_da_busca
+from ...common.identidade import atualizar_busca_gravada, diferencas_da_busca, renomear_campos
 from ...core.exceptions import PastaRecusadaError
 from ...core.failures import descrever_erro
 from . import _tabelas
@@ -201,7 +201,10 @@ def metodo_da_pasta(pasta: PastaDeRetomada) -> str | None:
 def fins_abertos_da_pasta(pasta: PastaDeRetomada | None) -> dict[str, str]:
     """Os ``*_fim`` preenchidos com hoje na primeira sessão da ``pasta``; vazio sem banco legível."""
     fins = _meta_da_pasta(pasta, "fins_abertos")
-    return {str(chave): str(valor) for chave, valor in fins.items()} if isinstance(fins, dict) else {}
+    identidade = _meta_da_pasta(pasta, "identidade")
+    if not isinstance(fins, dict) or not isinstance(identidade, dict):
+        return {}
+    return {str(chave): str(valor) for chave, valor in renomear_campos(identidade, fins).items()}
 
 
 def anotacao_da_pasta(pasta: PastaDeRetomada) -> object:

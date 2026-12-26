@@ -141,7 +141,7 @@ específico desse erro), com os parâmetros que satisfazem o portal. Uma
 
 | Tribunal e método | O que o portal exige |
 |---|---|
-| `cjpg` do TJSP e do TJMS | um de `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` ou uma data de julgamento |
+| `cjpg` do TJSP e do TJMS | um de `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` ou uma data de disponibilização |
 | `cjsg` do TJMG | `pesquisa`, `orgao_julgador` ou `relator` (datas, `classe` e `assunto` não bastam); com `base` diferente de `"acordaos"`, `pesquisa` |
 | `cjpg` do TJMG | `pesquisa` |
 | `cjsg` do TJPE | `pesquisa`, `relator`, `classe`, `assunto` ou uma data de julgamento (`meio_tramitacao` e `tipo_decisao` não bastam: sem um critério, a busca devolve o acervo inteiro) |
@@ -333,9 +333,9 @@ incluem as duas pontas e cobrem dias inteiros:
   Brasília entra na janela do dia seguinte e sai com o próprio dia.
 - No TJDFT, `data_julgamento_*` traz só acórdãos, com um aviso: a API não
   preenche essa data nas monocráticas. Para tê-las, use `data_publicacao_*`.
-- No `cjpg` do eSAJ (TJSP e TJMS), `data_julgamento_*` filtra pela data da
-  disponibilização da sentença (`data_disponibilizacao`), que pode vir dias
-  depois da data em que ela foi dada.
+- No `cjpg` do eSAJ (TJSP e TJMS), o filtro é `data_disponibilizacao_*`: a data
+  em que a sentença foi disponibilizada, que pode vir dias depois da data em
+  que ela foi dada. No eproc do TJSP, é `data_julgamento_*`.
 - No PDPJ, `data_atualizacao_*` e `data_primeiro_ajuizamento_*` são data e
   hora (`yyyy-MM-dd'T'HH:mm:ss.SSS`) enviadas como foram escritas. Para
   cobrir um dia inteiro, escreva a hora final por extenso.
@@ -465,7 +465,8 @@ saiu na 0.7.0 e levanta `TypeError`:
 | Parâmetro | TJSP (cjsg/cjpg) | TJDFT | TJPR | TJRS |
 |-----------|-------------------|-------|------|------|
 | `pesquisa` | Sim | Sim | Sim | Sim |
-| `data_julgamento_inicio/fim` | Sim | Sim | Sim | Sim |
+| `data_julgamento_inicio/fim` | Sim (no `cjpg`, só no eproc) | Sim | Sim | Sim |
+| `data_disponibilizacao_inicio/fim` | Só no `cjpg`, no eSAJ | Não | Não | Não |
 | `data_publicacao_inicio/fim` | Não | Sim | Sim | Sim |
 | `paginas` (todos os tipos) | Sim | Sim | Sim | Sim |
 | `paginas=None` (todas as páginas) | Sim | Sim | Sim | Sim |
@@ -657,6 +658,40 @@ A pasta de `retomada` começada na 0.7.0 guarda a busca numa instância só.
 Repetir a chamada sem dizer a instância levanta `PastaRecusadaError`, para não
 juntar duas buscas diferentes na mesma pasta: passe `turmas_recursais=False`
 para continuar a coleta ou use outra pasta para a busca nova.
+
+### TJSP e TJMS `cjpg`: de `data_julgamento_*` para `data_disponibilizacao_*` (depois da 0.7.0)
+
+O eSAJ só filtra as sentenças pela data em que foram disponibilizadas, e o
+juscraper oferecia esse filtro com o nome de data de julgamento. A busca é a
+mesma; só o nome mudou:
+
+| Antes | Agora |
+| --- | --- |
+| `data_julgamento_inicio` | `data_disponibilizacao_inicio` |
+| `data_julgamento_fim` | `data_disponibilizacao_fim` |
+
+```python
+# Antes
+tjsp.cjpg("dano moral", data_julgamento_inicio="01/03/2024", data_julgamento_fim="31/03/2024")
+
+# Depois: a mesma busca
+tjsp.cjpg("dano moral", data_disponibilizacao_inicio="01/03/2024", data_disponibilizacao_fim="31/03/2024")
+```
+
+O nome antigo continua valendo no eSAJ, com `DeprecationWarning`, e sai na
+0.9.0. Se você o usou para escolher sentenças pela data em que foram dadas, o
+recorte foi feito pela disponibilização.
+
+No eproc do TJSP, o filtro é mesmo o da data do julgamento: com
+`fonte="eproc"`, use `data_julgamento_*`, sem aviso. Com `fonte="ambos"`, passe
+as duas datas, uma para cada fonte; `data_julgamento_*` sozinho ainda vale para
+as duas, com o aviso.
+
+`jus.cjpg` não muda: `data_julgamento_*` é nele o período da busca, que cada
+portal aplica à data que filtra (ver
+[Buscar em vários tribunais](varios-tribunais.md)).
+
+A pasta de `retomada` começada com o nome antigo continua com o novo.
 
 ### TJPA, TJRJ e TJTO: turmas recursais no `cjsg`, sentenças no `cjpg` (depois da 0.7.0)
 
@@ -1594,7 +1629,7 @@ tjsp.cjsg("dano moral", paginas=1, data_julgamento_inicio=dt.date(2024, 3, 1))
 
 Vários endpoints do eSAJ (`cjpg`/`cjsg` no TJSP e no TJMS, e `cjsg` no TJAC,
 no TJAL, no TJAM e no TJCE) aceitam, em cada pedido, uma janela de no máximo
-um ano em `data_julgamento_*`. Quando você pede um intervalo maior, o
+um ano em `data_julgamento_*` (no `cjpg`, em `data_disponibilizacao_*`). Quando você pede um intervalo maior, o
 raspador divide o pedido **automaticamente** em janelas de um ano do
 calendário, busca cada uma e junta os resultados.
 
@@ -1605,8 +1640,8 @@ decisões em janelas diferentes. Uma linha sem a chave é mantida.
 
 Cada janela termina no dia anterior à mesma data um ano depois
 (`01/01/2013` a `31/12/2013`, depois `01/01/2014` a `31/12/2014`). O
-servidor do eSAJ só aceita `data_julgamento_fim` estritamente antes de
-`data_julgamento_inicio` mais um ano do calendário, e responde HTTP 404 nos
+servidor do eSAJ só aceita a data final estritamente antes da
+inicial mais um ano do calendário, e responde HTTP 404 nos
 outros casos. Por isso, uma contagem fixa de dias ou sairia do compasso ou
 produziria janelas que o servidor recusa.
 
@@ -2260,8 +2295,8 @@ tjsp = jus.scraper("tjsp")
 # Um POST e um GET. Devolve um int.
 n = tjsp.cjpg(
     pesquisa="dano moral",
-    data_julgamento_inicio="01/01/2024",
-    data_julgamento_fim="31/12/2024",
+    data_disponibilizacao_inicio="01/01/2024",
+    data_disponibilizacao_fim="31/12/2024",
     count_only=True,
 )
 print(f"Tempo estimado da coleta completa: {n * 2 / 3600:.1f}h")

@@ -599,6 +599,17 @@ def assert_unknown_kwarg_raises(
 _MOJIBAKE_RE = re.compile("[\u00c3\u00c2][\u0080-\u00bf]")
 
 
+def datas_da_fonte(metodo: str, fonte: str, datas: dict[str, Any]) -> dict[str, Any]:
+    """As ``data_julgamento_*`` de ``datas`` nos filtros de data do ``metodo`` do TJSP com a ``fonte``.
+
+    No ``cjpg``, o eSAJ filtra a disponibilização, o eproc, o julgamento, e ``"ambos"`` pede as duas (#1469).
+    """
+    if metodo.startswith("cjsg") or fonte == "eproc":
+        return dict(datas)
+    no_esaj = {nome.replace("data_julgamento", "data_disponibilizacao"): valor for nome, valor in datas.items()}
+    return {**datas, **no_esaj} if fonte == "ambos" else no_esaj
+
+
 def assert_no_mojibake(texto: str, *, contexto: str = "") -> None:
     """Falha se ``texto`` tiver mojibake de UTF-8 lido como latin-1.
 

@@ -451,10 +451,15 @@ class EprocTJSPMixin(EsajSearchScraper):
         ``retomada`` passa à subpasta ``esaj``, e ``fins_abertos`` vai só com
         ela. ``auto_chunk`` volta ao default, como na busca só do eSAJ, que o
         tira antes do schema: a identidade da subpasta não muda com ele, e a
-        divisão segue o da chamada (:meth:`_buscar_por_fonte`).
+        divisão segue o da chamada (:meth:`_buscar_por_fonte`). No ``cjpg``, a
+        data do julgamento, que só o eproc filtra, fica fora dela.
         """
+        so_do_eproc = (
+            {} if inp.FILTRO_DE_DATA == "data_julgamento"
+            else {"data_julgamento_inicio": None, "data_julgamento_fim": None}
+        )
         entrada = inp.model_copy(
-            update={"retomada": subpasta(inp.retomada, "esaj"), "fonte": "esaj", "auto_chunk": True},
+            update={"retomada": subpasta(inp.retomada, "esaj"), "fonte": "esaj", "auto_chunk": True, **so_do_eproc},
         )
         entrada.registrar_fins_abertos(inp.fins_abertos if inp.retomada is not None else {})
         return entrada
@@ -543,9 +548,12 @@ def fins_da_chamada(retomada: str | Path | None) -> dict[str, str]:
     da ``eproc`` (a pasta começada com ``fonte="eproc"``). Lido de cada
     subpasta para a sua fonte, a parte do eSAJ e a do eproc podiam cobrir
     intervalos diferentes: a sessão seguinte que só achasse o fim numa delas
-    completaria a outra com a data de hoje.
+    completaria a outra com a data de hoje. No ``cjpg``, o filtro de cada fonte
+    tem o seu nome, e o fim que a pasta guarda com um só vale para os dois.
     """
-    return fins_abertos_da_pasta(subpasta(retomada, "esaj")) or fins_abertos_da_pasta(subpasta(retomada, "eproc"))
+    fins = fins_abertos_da_pasta(subpasta(retomada, "esaj")) or fins_abertos_da_pasta(subpasta(retomada, "eproc"))
+    fim = next(iter(fins.values()), None)
+    return {"data_disponibilizacao_fim": fim, "data_julgamento_fim": fim, **fins} if fim else {}
 
 
 def _ler_resposta(arquivo: Path) -> pd.DataFrame:

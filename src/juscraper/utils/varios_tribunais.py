@@ -104,7 +104,9 @@ def buscar_em_varios(
         rotulo,
         classes,
         lambda sigla: classes[sigla](),
-        lambda sigla, raspador: getattr(raspador, metodo)(pesquisa, **filtros, **pasta(retomada, sigla)),
+        lambda sigla, raspador: getattr(raspador, metodo)(
+            pesquisa, **_filtros_do_tribunal(_schema(metodo, classes[sigla]), filtros), **pasta(retomada, sigla)
+        ),
     )
     if not falhas:
         return _juntar(metodo, tabelas)
@@ -205,6 +207,15 @@ def _schema(metodo: Metodo, classe: type) -> type[BaseModel]:
     return schema
 
 
+def _filtros_do_tribunal(schema: type[BaseModel], filtros: Mapping[str, object]) -> dict[str, object]:
+    """Os ``filtros`` com as datas de ``data_julgamento_*``, o período, no filtro do tribunal (``FILTRO_DE_DATA``).
+
+    Em ``jus.cjpg``, o período vai à data que cada portal filtra: no eSAJ, a da disponibilização (#1469).
+    """
+    rotulo = getattr(schema, "FILTRO_DE_DATA", "data_julgamento")
+    return {nome.replace("data_julgamento", rotulo): valor for nome, valor in filtros.items()}
+
+
 def _recusar_ou_tirar(metodo: Metodo, classes: dict[str, type], recusa: _Recusa, *, todos: bool) -> None:
     """``ValueError`` com a recusa; com ``"todos"``, os tribunais que recusam saem, com aviso, se algum aceita."""
     if not recusa.siglas:
@@ -225,7 +236,12 @@ def faltas(nomes: Iterable[str], aceitos: Mapping[str, Container[str]]) -> tuple
 
 def _filtros_que_faltam(metodo: Metodo, classes: dict[str, type], filtros: dict[str, object]) -> _Recusa:
     """Os tribunais cujo schema não tem algum dos ``filtros``, agrupados pelo filtro."""
-    siglas, descricao = faltas(filtros, {s: _schema(metodo, classe).model_fields for s, classe in classes.items()})
+    aceitos = {}
+    for sigla, classe in classes.items():
+        schema = _schema(metodo, classe)
+        no_tribunal = zip(filtros, _filtros_do_tribunal(schema, filtros), strict=True)
+        aceitos[sigla] = {nome for nome, campo in no_tribunal if campo in schema.model_fields}
+    siglas, descricao = faltas(filtros, aceitos)
     return _Recusa(
         siglas,
         f"filtro que algum tribunal pedido não tem: {descricao}. "
@@ -250,13 +266,14 @@ def _conferir_nos_schemas(
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         for sigla, classe in classes.items():
+            schema = _schema(metodo, classe)
             try:
                 apply_input_pipeline_search(
-                    _schema(metodo, classe),
+                    schema,
                     f"jus.{metodo}() no {sigla}",
                     pesquisa=pesquisa,
                     paginas=filtros.get("paginas"),
-                    kwargs={**datas, **pasta(retomada, sigla)},
+                    kwargs={**_filtros_do_tribunal(schema, datas), **pasta(retomada, sigla)},
                     conferir_pesquisa=True,
                 )
             except (TypeError, ValueError) as erro:

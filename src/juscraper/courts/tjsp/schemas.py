@@ -29,7 +29,7 @@ from ...common.cnj import clean_cnj
 from ...schemas import SaidaAberta
 from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.lote import OutputBaixarAcordaosBase
-from ...schemas.types import REGRA_DA_DATA
+from ...schemas.types import REGRA_DA_DATA, DataConvertida
 from .._esaj.schemas import (
     ConsultaPorCnjEsaj,
     DataDoCjpg,
@@ -176,8 +176,15 @@ class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
 DataDoCjpgTJSP = Annotated[
     DataDoCjpg,
     Field(
-        description="No eSAJ, a data da disponibilização da sentença (a coluna ``data_disponibilizacao``), que pode "
-        f"vir dias depois da data em que ela foi dada; no eproc, a do julgamento. {REGRA_DA_DATA}"
+        description="Só do eSAJ: a data da disponibilização da sentença (a coluna ``data_disponibilizacao``), que "
+        f"pode vir dias depois da data em que ela foi dada. {REGRA_DA_DATA}"
+    ),
+]
+JulgamentoNoEproc = Annotated[
+    DataConvertida,
+    Field(
+        description="Só do eproc: a data do julgamento. Com ``fonte=\"esaj\"``, é o nome antigo de "
+        f"``data_disponibilizacao_*`` e sai na 0.9.0. {REGRA_DA_DATA}"
     ),
 ]
 
@@ -191,12 +198,30 @@ class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDa
     FILTROS_SO_DO_EPROC: ClassVar[tuple[str, ...]] = (*CAMPOS_DOS_FILTROS["cjpg"], "tipo_decisao")
     NUMERO_NO_EPROC: ClassVar[str] = "id_processo"
 
-    data_julgamento_inicio: DataDoCjpgTJSP = None
-    data_julgamento_fim: DataDoCjpgTJSP = None
+    data_disponibilizacao_inicio: DataDoCjpgTJSP = None
+    data_disponibilizacao_fim: DataDoCjpgTJSP = None
+    data_julgamento_inicio: JulgamentoNoEproc = None
+    data_julgamento_fim: JulgamentoNoEproc = None
     id_processo: str | None = Field(
         default=None,
         description="Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em ``txtProcesso``.",
     )
+
+    @model_validator(mode="after")
+    def _data_da_fonte(self) -> Self:
+        """Cada fonte filtra a sua data: a do julgamento no eproc, a da disponibilização no eSAJ (#1469)."""
+        no_esaj = self._usados(("data_disponibilizacao_inicio", "data_disponibilizacao_fim"))
+        no_eproc = self._usados(("data_julgamento_inicio", "data_julgamento_fim"))
+        if self.fonte == "eproc" and no_esaj:
+            raise ValueError("o eproc não filtra pela disponibilização: com fonte='eproc', use data_julgamento_*.")
+        if self.fonte == "esaj" and no_eproc:
+            raise ValueError("o eSAJ não filtra pelo julgamento: com fonte='esaj', use data_disponibilizacao_*.")
+        if self.fonte == "ambos" and bool(no_esaj) != bool(no_eproc):
+            raise ValueError(
+                "com fonte='ambos', o período vai às duas fontes, cada uma com a sua data: passe "
+                "data_disponibilizacao_* (eSAJ) e data_julgamento_* (eproc)."
+            )
+        return self
 
     def _exigir_criterio(self) -> None:
         """A recusa do portal do eSAJ sem campo; só no eproc, a de :class:`_FonteDaBusca`."""

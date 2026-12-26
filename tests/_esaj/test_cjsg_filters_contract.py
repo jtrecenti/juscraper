@@ -218,7 +218,7 @@ def test_janela_longa_preserva_publicacao_e_instancia_em_cada_pedido():
 def test_aliases_recusados_antes_da_primeira_janela(sigla, metodo, janela):
     assert_unknown_kwarg_raises(
         getattr(jus.scraper(sigla), metodo), ALIASES_REMOVIDOS, "dano moral", valor="01/01/2023",
-        rotulo=f"{sigla.upper()}Scraper.{metodo}()", **janela,
+        rotulo=f"{sigla.upper()}Scraper.{metodo}()", **datas_da_fonte(metodo, "esaj", janela),
     )
     assert not responses.calls
 

@@ -232,14 +232,15 @@ def test_cjpg_tjsp_auto_chunk_janelas_de_calendario(fora_do_ar, n_ok, tmp_path, 
     mocker.patch("time.sleep")
     janelas = _registrar_servidor_cjpg(fora_do_ar)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+    datas = {"data_disponibilizacao_inicio": "01/01/2010", "data_disponibilizacao_fim": "31/12/2016"}
 
     with warnings.catch_warnings():
         warnings.simplefilter("error", UserWarning)
         if fora_do_ar is None:
-            df = scraper.cjpg("dano moral", data_julgamento_inicio="01/01/2010", data_julgamento_fim="31/12/2016")
+            df = scraper.cjpg("dano moral", **datas)
         else:
             with pytest.raises(ColetaParcialError, match="1 de 7 janela") as exc_info:
-                scraper.cjpg("dano moral", data_julgamento_inicio="01/01/2010", data_julgamento_fim="31/12/2016")
+                scraper.cjpg("dano moral", **datas)
             df = exc_info.value.resultado
 
     assert janelas == [(f"01/01/{ano}", f"31/12/{ano}") for ano in range(2010, 2017)]

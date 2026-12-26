@@ -34,7 +34,7 @@ from .pagination import fins_abertos_da_pasta
 
 
 def pop_datas_canonicas(kwargs: dict) -> None:
-    """Tira de ``kwargs`` as quatro datas canônicas que :func:`normalize_datas` já leu.
+    """Tira de ``kwargs`` as datas canônicas que :func:`normalize_datas` já leu.
 
     :func:`normalize_datas` lê da própria cópia de ``kwargs`` (a que o Python
     monta no ``**``), e o dicionário de quem chama continua com as datas. Quem
@@ -81,14 +81,15 @@ def normalize_pesquisa(pesquisa: str | None = None) -> str:
 
 
 def normalize_datas(**kwargs: Any) -> dict[str, Any]:
-    """Separa as quatro datas canônicas de ``kwargs``.
+    """Separa as datas canônicas de ``kwargs``.
 
     Nomes canônicos: ``data_julgamento_inicio``, ``data_julgamento_fim``,
-    ``data_publicacao_inicio`` e ``data_publicacao_fim``. Outro nome de data
-    fica em ``kwargs`` e o schema o recusa com ``TypeError``.
+    ``data_publicacao_inicio``, ``data_publicacao_fim``,
+    ``data_disponibilizacao_inicio`` e ``data_disponibilizacao_fim``. Outro
+    nome de data fica em ``kwargs`` e o schema o recusa com ``TypeError``.
 
     Returns:
-        Dicionário com as quatro chaves canônicas (valores podem ser ``None``).
+        Dicionário com as chaves canônicas (valores podem ser ``None``).
     """
     return {key: kwargs.get(key) for key in DATE_CANONICAL}
 
@@ -102,7 +103,7 @@ class OpcoesDeDatasAbertas:
 
     Attributes:
         formato: Formato ``strftime`` do backend (``"%d/%m/%Y"`` no eSAJ, ``"%Y-%m-%d"`` nos backends ISO).
-        rotulo: ``"data_julgamento"`` ou ``"data_publicacao"``.
+        rotulo: ``"data_julgamento"``, ``"data_publicacao"`` ou ``"data_disponibilizacao"``.
         fim_da_retomada: O ``_fim`` que a primeira sessão da pasta de ``retomada`` preencheu, usado no lugar de
             hoje: a retomada em outro dia repete a mesma busca.
         piso: A data mais antiga que o portal aceita, do ``PISO_DA_DATA`` do schema (TJRR: 01/01/2006), no
@@ -281,7 +282,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
        :func:`normalize_pesquisa` raises :class:`TypeError` when ``pesquisa``
        is missing (unless ``nullable_pesquisa``). Default is ``False`` for the
        clients that check it in their own bodies.
-    2. :func:`normalize_datas` — read the four canonical date keys from ``kwargs``.
+    2. :func:`normalize_datas` — read the canonical date keys from ``kwargs``.
        Any other date name stays there and the schema rejects it.
     3. :func:`pop_datas_canonicas` — strip the canonical date keys from
        ``kwargs``, so the same value isn't propagated twice into the schema.
@@ -396,7 +397,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     schema_field_names = set(schema_cls.model_fields.keys())
     fins_da_retomada = fins_da_retomada_ou_da_pasta(fins_da_retomada, kwargs)
     fins_abertos: dict[str, str] = {}
-    for rotulo in ("data_julgamento", "data_publicacao"):
+    for rotulo in ("data_julgamento", "data_publicacao", "data_disponibilizacao"):
         if not {f"{rotulo}_inicio", f"{rotulo}_fim"}.issubset(schema_field_names):
             continue
         converter_intervalo_usuario(datas, rotulo, date_format)
