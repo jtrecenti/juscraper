@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from juscraper.courts.tjsc.download import RESULTS_PER_PAGE, _contagem
+from juscraper.courts.tjsc.download import _contagem
 from juscraper.utils.pagination import Contagem
 from tests._helpers import load_sample
 
@@ -14,9 +14,7 @@ def _sample(name: str) -> str:
 
 def test_contagem_results_normal():
     html = _sample("results_normal_page_01.html")
-    total_docs = 231089
-    expected = max(1, (total_docs + RESULTS_PER_PAGE - 1) // RESULTS_PER_PAGE)
-    assert _contagem(html).n_pags == expected
+    assert _contagem(html) == Contagem(n_pags=23109, n_resultados=231089, resultados_por_pagina=10)
 
 
 def test_contagem_single_page():
@@ -37,9 +35,7 @@ def test_contagem_pagina_alem_do_total_traz_o_total_da_busca():
 
 def test_contagem_resilient_to_h2_class_change():
     html = '<div><h2 class="qualquer-classe">75 documentos encontrados</h2></div>'
-    assert _contagem(html).n_pags == max(
-        1, (75 + RESULTS_PER_PAGE - 1) // RESULTS_PER_PAGE
-    )
+    assert _contagem(html).n_pags == 8
 
 
 def test_sem_contagem_levanta():

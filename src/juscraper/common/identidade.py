@@ -88,8 +88,8 @@ _FILTROS_DO_EPROC_2G = dict.fromkeys(("assunto_eproc", "classe_eproc", "orgao_ju
 CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # O TJRS só procurava na ementa até a 0.7.0.
     ("TJRS", "cjsg"): {"buscar_em": "ementa"},
-    # O TJSC não tinha filtro de tipo até a #1332: vinham todos.
-    ("TJSC", "cjsg"): {"tipo_documento": None},
+    # O TJSC não tinha filtro de tipo até a #1332: vinham todos, em páginas de 10.
+    ("TJSC", "cjsg"): {"tipo_documento": None, "tamanho_pagina": 10},
     # O padrão antigo do ``tipo`` do TJRO, tirado por :data:`CAMPOS_RETIRADOS`, e as páginas de 10.
     ("TJRO", "cjsg"): {"tipo": ["EMENTA"], "tamanho_pagina": 10},
     # O tamanho das páginas que a versão anterior pedia: a página 5 de 20 não é a página 5 de 100, e a pasta

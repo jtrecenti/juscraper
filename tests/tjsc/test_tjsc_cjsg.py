@@ -44,7 +44,16 @@ class TestCJSGTJSC(CJSGComum):
         tipo = "Decisões Monocráticas do Tribunal de Justiça"
         df = scraper.cjsg(TERMO, paginas=1, buscar_em="inteiro_teor", tipo_documento=tipo)
         assert set(df["tipo_documento"]) == {tipo}
-        assert len(df) == 10
+        assert len(df) == 100
+
+    def test_dia_inteiro_sem_repetidas(self, scraper: TJSCScraper) -> None:
+        """A busca de mais de uma página sai inteira: 171 documentos em 26/12/2026, em 2 pedidos ou mais."""
+        paginas = scraper.cjsg_download(
+            "dano moral", data_julgamento_inicio="2025-03-11", data_julgamento_fim="2025-03-11"
+        )
+        ids = scraper.cjsg_parse(paginas)["id_jurisprudencia"]
+        assert ids.is_unique
+        assert len(ids) == total_da_pagina_1(_contagem, paginas) > 100
 
     def test_baixar_acordaos(self, scraper: TJSCScraper, tmp_path: Path) -> None:
         """O inteiro teor sai pelas duas rotas: o id do eproc, da busca, e o de uma monocrática de 2010."""
