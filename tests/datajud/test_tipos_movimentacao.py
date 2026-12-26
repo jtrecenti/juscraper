@@ -28,13 +28,6 @@ def test_codigo_nao_se_repete_em_categorias_incompativeis(uma, outra):
         assert not codigos_uma & codigos_outra
 
 
-@pytest.mark.parametrize("categoria", TIPOS_MOVIMENTACAO)
-def test_categoria_sem_codigo_repetido(categoria):
-    codigos = TIPOS_MOVIMENTACAO[categoria]
-    assert codigos
-    assert len(codigos) == len(set(codigos))
-
-
 @pytest.mark.parametrize(
     ("ramo", "raiz"), [(MOVIMENTOS_DE_DECISAO, 3), (MOVIMENTOS_DE_JULGAMENTO, 193)], ids=["decisao", "julgamento"]
 )

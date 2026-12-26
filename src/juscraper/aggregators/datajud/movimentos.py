@@ -654,7 +654,9 @@ MOVIMENTOS_DE_JULGAMENTO: dict[int, tuple[int, str]] = {
 
 #: Os movimentos do ramo "Julgamento" que não registram sentença. A TPU não separa sentença de acórdão: a escolha
 #: segue o nome e o glossário de cada movimento. A pronúncia (10953) fica em ``sentenca`` porque o glossário a
-#: descreve como "sentenças de pronúncia".
+#: descreve como "sentenças de pronúncia"; os nós
+#: gerais (193, 218 e 385) também, porque não dizem de que julgamento se trata. O código daqui leva junto os que
+#: estão abaixo dele na árvore.
 JULGAMENTOS_QUE_NAO_SAO_SENTENCA: frozenset[int] = frozenset({
     # Julgam recurso, segundo o nome ou o glossário ("Exclusivo para julgamentos em INSTÂNCIA RECURSAL", no 237).
     230,  # Recurso prejudicado
@@ -671,16 +673,6 @@ JULGAMENTOS_QUE_NAO_SAO_SENTENCA: frozenset[int] = frozenset({
     901,  # Negação Monocrática de Provimento
     972,  # Provimento Monocrático
     12433,  # Conjunto Agravo e Recurso Especial
-    12434,  # Conhecimento para dar provimento ao Recurso Especial
-    12435,  # Conhecimento para negar provimento ao recurso especial
-    12436,  # Conhecimento para não conhecer do Recurso Especial
-    12437,  # Conhecimento para determinar sua autuação como Recurso Especial
-    12438,  # conhecimento para dar parcial provimento ao recurso especial
-    12439,  # conhecimento para conhecer em parte o recurso especial e dar provimento
-    12440,  # conhecimento para conhecer em parte o recurso especial e negar provimento
-    12441,  # Conhecimento para conhecer o recurso especial
-    12442,  # conhecimento para conhecer em parte o recurso especial
-    12443,  # conhecimento em parte para dar provimento ao recurso especial
     # Conferem ou refazem a decisão já dada (remessa necessária, anulação, retratação) ou fixam tese.
     11373,  # Anulação de sentença/acórdão
     12252,  # Sentença confirmada
@@ -696,22 +688,6 @@ JULGAMENTOS_QUE_NAO_SAO_SENTENCA: frozenset[int] = frozenset({
     # Registro de candidatura em recurso: o resultado do recurso com a situação do registro. O glossário não os
     # descreve; a leitura é pelo nome.
     12709,  # Registro de Candidatura
-    12710,  # Anulação de Acórdão (Registro Deferido)
-    12711,  # Anulação de Acórdao (Registro Indeferido)
-    12712,  # Anulação de Acórdão (Registro Cancelado)
-    12713,  # Anulação de Acórdão (Registro Cassado)
-    12714,  # Anulação de Acórdão (Registro Sem Julgamento)
-    12715,  # Não Conhecimento (Registro Deferido)
-    12716,  # Não Conhecimento (Registro Indeferido)
-    12717,  # Não Conhecimento (Registro Cancelado)
-    12718,  # Não Conhecimento (Registro Cassado)
-    12719,  # Não Conhecimento (Registro Sem Julgamento)
-    12720,  # Negação de Seguimento (Registro Deferido)
-    12721,  # Negação de Seguimento (Registro Indeferido)
-    12722,  # Negação de Seguimento (Registro Cancelado)
-    12723,  # Negação de Seguimento (Registro Cassado)
-    12724,  # Negação de Seguimento (Registro Sem Julgamento)
-    14218,  # Anulação de Sentença (Registro Sem Julgamento)
     12679,  # Provimento (Registro Deferido)
     12680,  # Provimento (Registro Indeferido)
     12681,  # Provimento (Registro Cancelado)
@@ -759,12 +735,7 @@ JULGAMENTOS_QUE_NAO_SAO_SENTENCA: frozenset[int] = frozenset({
     14778,  # Sentença Estrangeira
     # Pareceres e consultas do CNJ e resoluções.
     12321,  # Parecer
-    12322,  # Favorável
-    12323,  # Favorável em parte
-    12324,  # Desfavorável
     12326,  # Consulta
-    12327,  # Respondida
-    12328,  # Respondida em parte
     15165,  # Resolução Aprovada
     15166,  # Resolução Desaprovada
     # Suspende o processo, sem sentença: o código ativo do mesmo ato, 264, está no ramo "Decisão".
@@ -772,6 +743,16 @@ JULGAMENTOS_QUE_NAO_SAO_SENTENCA: frozenset[int] = frozenset({
     # Homologa o acordo sem extinguir a execução, que "somente se extinguirá com sentença" (glossário), a do 196.
     14099,  # Homologação de Acordo em Execução ou em Cumprimento de Sentença
 })
+
+
+def _registra_sentenca(codigo: int) -> bool:
+    """Se nem o movimento nem um dos que estão acima dele no ramo "Julgamento" é dos que não registram sentença."""
+    while codigo in MOVIMENTOS_DE_JULGAMENTO:
+        if codigo in JULGAMENTOS_QUE_NAO_SAO_SENTENCA:
+            return False
+        codigo = MOVIMENTOS_DE_JULGAMENTO[codigo][0]
+    return True
+
 
 #: Categoria de ``tipos_movimentacao`` -> códigos de movimento da TPU, que vão ao ``terms`` de ``movimentos.codigo``.
 #:
@@ -781,7 +762,7 @@ JULGAMENTOS_QUE_NAO_SAO_SENTENCA: frozenset[int] = frozenset({
 #: aceita qualquer código.
 TIPOS_MOVIMENTACAO: dict[str, list[int]] = {
     "decisao": list(MOVIMENTOS_DE_DECISAO),
-    "sentenca": [codigo for codigo in MOVIMENTOS_DE_JULGAMENTO if codigo not in JULGAMENTOS_QUE_NAO_SAO_SENTENCA],
+    "sentenca": [codigo for codigo in MOVIMENTOS_DE_JULGAMENTO if _registra_sentenca(codigo)],
     "julgamento": list(MOVIMENTOS_DE_JULGAMENTO),
     "tutela": [
         332,  # Concessão > Tutela Provisória

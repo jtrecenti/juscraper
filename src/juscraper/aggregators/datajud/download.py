@@ -112,7 +112,8 @@ def codigos_na_identidade(inp: InputListarProcessosDataJud) -> dict[str, str] | 
     """
     if not inp.tipos_movimentacao:
         return None
-    return {"codigos_de_tipos_movimentacao": impressao_dos_itens(_resolve_movimentos_codigo(inp) or [])}
+    codigos = {codigo for tipo in inp.tipos_movimentacao for codigo in TIPOS_MOVIMENTACAO[tipo]}
+    return {"codigos_de_tipos_movimentacao": impressao_dos_itens(sorted(codigos))}
 
 
 def _condicao_data_ajuizamento(
