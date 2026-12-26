@@ -171,7 +171,7 @@ def test_manifesto_guarda_a_impressao_dos_ids_e_nao_a_lista(
         warnings.filterwarnings("ignore", r".*consulta\(s\) (de \w+ )?falharam", UserWarning)
         getattr(raspador, mapeado.endpoint)(**{campo: _IDS, "retomada": tmp_path})
 
-    # O ``vinculos`` do TJSP tem uma pasta por grau, em subpastas da pedida.
+    # O ``vinculos`` que consulta os dois graus tem uma pasta por grau, em subpastas da pedida.
     pastas = [banco.parent for banco in tmp_path.rglob(BANCO)]
     assert pastas
     for pasta in pastas:

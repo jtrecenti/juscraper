@@ -90,6 +90,12 @@ MODULOS_DA_FAMILIA: dict[str, tuple[str, ...]] = {
     "_pje_api": ("base",),
 }
 
+#: Modulos do pacote do raspador, alem dos candidatos de sempre, com o parser de outra pagina do mesmo endpoint.
+MODULOS_DO_RASPADOR: dict[str, tuple[str, ...]] = {
+    # As listas do TJMG que nao sao a de acordaos: ``cjsg(base=...)`` e ``cjpg``.
+    "tjmg": ("decisoes_parse",),
+}
+
 
 def _parser_sources(par: SchemaMapeado) -> str:
     """Concatena o source dos modulos de parser que existem para ``par``.
@@ -107,6 +113,7 @@ def _parser_sources(par: SchemaMapeado) -> str:
       pacote do raspador (``stm.modais``, de ``baixar_modais``)
     - ``<subpacote>.parse`` de cada subpacote do raspador no MRO dele (o
       ``tjsp.eproc``, outra fonte do mesmo tribunal)
+    - os modulos de :data:`MODULOS_DO_RASPADOR`
     - os modulos de :data:`MODULOS_DA_FAMILIA`, que acrescentam colunas fora
       do parser
     - ``<familia>.parse`` do pacote de familia em que o Output mora, para o
@@ -118,6 +125,7 @@ def _parser_sources(par: SchemaMapeado) -> str:
     """
     pacote = par.raspador.__module__.rpartition(".")[0]
     candidatos = [f"{pacote}.parse", f"{pacote}.{par.endpoint}_parse", f"{pacote}.client", f"{pacote}.linhas"]
+    candidatos += [f"{pacote}.{modulo}" for modulo in MODULOS_DO_RASPADOR.get(par.sigla, ())]
     if par.endpoint.startswith("baixar_"):
         candidatos.append(f"{pacote}.{par.endpoint.removeprefix('baixar_')}")
     if par.endpoint.startswith("listar_"):

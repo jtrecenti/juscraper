@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pandas as pd
 
-from ...common.texto import normalizar_texto
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente, juntar_tabelas
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
@@ -149,7 +148,7 @@ def _extrair_dados_processo(tabela_dados: HtmlElement) -> dict:
     div_sentenca = css_first(tabela_dados, "div[align='justify'][style='display: none;']")
     if div_sentenca is not None:
         spans = list(div_sentenca.iter('span'))
-        dados_processo['inteiro_teor'] = normalizar_texto(element_text(spans[-1], " ", strip=True)) if spans else ''
+        dados_processo['inteiro_teor'] = element_text(spans[-1], " ", strip=True) if spans else ''
     return dados_processo
 
 

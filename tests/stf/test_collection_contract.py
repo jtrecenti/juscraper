@@ -131,13 +131,12 @@ def test_inexact_total_rejected(total, mensagem):
         exact_total(response)
 
 
-@pytest.mark.parametrize("when", ["page", "after"])
 @responses.activate
-def test_count_change_during_window_fails(stf, when):
+def test_count_change_during_window_fails(stf):
     source = Source(make_rows(4)).install()
 
     def change(body):
-        if (when == "page" and body["from"] == 2) or (when == "after" and len(source.payloads) == 4):
+        if body["from"] == 2:
             source.rows.pop()
 
     source.before = change

@@ -1,4 +1,4 @@
-"""Schemas do ``cjsg`` do TJPI."""
+"""Schemas do ``cjsg`` e do ``baixar_acordaos`` do TJPI."""
 from __future__ import annotations
 
 import unicodedata
@@ -8,6 +8,7 @@ from pydantic import Field, field_validator, model_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.cjsg import exigir_algum_criterio
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.mixins import DataJulgamentoMixin, OutputDataPublicacaoMixin, RetomadaMixin
 
 TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"]
@@ -53,5 +54,16 @@ class OutputCJSGTJPI(OutputCJSGBase, OutputDataPublicacaoMixin):
     tipo: str | None = None
     resumo: str | None = None
     inteiro_teor: str | None = None
+    id_documento: str | None = None
     classe: str | None = None
     assunto: str | None = None
+    relator: str | None = None
+    orgao_julgador: str | None = None
+
+
+class InputBaixarAcordaosTJPI(InputBaixarDoCjsgBase):
+    """Filtros de :meth:`TJPIScraper.baixar_acordaos`."""
+
+
+class OutputBaixarAcordaosTJPI(OutputBaixarAcordaosBase, OutputCJSGTJPI):
+    """Colunas de :meth:`TJPIScraper.baixar_acordaos`: as do :class:`OutputCJSGTJPI`, o HTML e o motivo."""

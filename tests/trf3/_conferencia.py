@@ -15,6 +15,7 @@ from tests._conferencia import (
     trocar_o_ultimo,
     um_item_a_menos,
 )
+from tests.trf3._cjsg_mock import TAMANHO_DOS_SAMPLES
 
 
 def _movimentacoes(pagina: int):
@@ -44,7 +45,7 @@ CASOS = (
         texto_do_sample("trf3", "cjsg/results_normal_page_01.html"),
         trocar_o_ultimo('<li class="acordao-retorno"', '<li class="outro-retorno"'),
         lambda html: cjsg_download_manager(
-            InputCJSGTRF3(pesquisa="medicamento", paginas=[1]),
+            InputCJSGTRF3(pesquisa="medicamento", paginas=[1], tamanho_pagina=TAMANHO_DOS_SAMPLES),
             request_fn=responder("", html),
             session=build_cjsg_session(),
             sleep_time=0,

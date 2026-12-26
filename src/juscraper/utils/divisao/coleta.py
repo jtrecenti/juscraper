@@ -323,7 +323,7 @@ class _Coleta(Generic[_Pagina]):
         if filhas and not self.dividiu:
             self.total_da_busca = total
             if nova:
-                anunciar_divisao(busca, total)
+                anunciar_divisao(busca, total, _dias_entre(filhas))
         elif not filhas and self._sem_lista(total):
             self.dias_cortados.append((self._dia(janela), total, ""))
         if nova:
@@ -332,6 +332,9 @@ class _Coleta(Generic[_Pagina]):
 
     def _janelas_filhas(self, janela: IntervaloDeDatas, total: int) -> list[IntervaloDeDatas]:
         """As janelas que substituem ``janela`` se ela passa do alcance, a mais antiga primeiro; vazio se é baixada.
+
+        Com ``busca.por_dia``, a que cabe no alcance também pode ser partida, em dias, salvo se a pasta da
+        retomada já tem páginas dela inteira (de uma versão anterior): os dias repetiriam as decisões.
 
         O limite aberto é fechado em ``self.fim`` (o fixado na retomada) ou
         hoje, e em ``busca.piso``. Com o total real, a janela é cortada de uma
@@ -343,6 +346,8 @@ class _Coleta(Generic[_Pagina]):
         (:meth:`avisando_dias_cortados`).
         """
         busca = self.busca
+        if busca.divide_em_dias(total, *janela) and janela[0] and janela[1] and not self._ja_em_paginas(janela):
+            return list(partir_em(janela[0], janela[1], (janela[1] - janela[0]).days + 1))
         if not busca.passa_do_alcance(total):
             return []
         janela = (janela[0], janela[1] or self.fim)
@@ -351,6 +356,9 @@ class _Coleta(Generic[_Pagina]):
             proporcional = not busca.contagem_parou(total)
             return list(partir_em(inicio, fim, busca.partes_do_corte(total) if proporcional else 2))
         return [(inicio, fim)] if None in janela else []
+
+    def _ja_em_paginas(self, janela: IntervaloDeDatas) -> bool:
+        return self.retomada is not None and bool(self.retomada.gravadas(_chave(janela)))
 
     @contextlib.contextmanager
     def avisando_dias_cortados(self) -> Generator[None, None, None]:
@@ -633,6 +641,12 @@ def fechar_janela(janela: IntervaloDeDatas, piso: date) -> tuple[date, date]:
     fim = janela[1] or hoje()
     # Só o fim pedido, antes do piso: a janela começa nele, em vez de inverter.
     return janela[0] or min(piso, fim), fim
+
+
+def _dias_entre(janelas: list[IntervaloDeDatas]) -> int:
+    """Os dias que as ``janelas`` fechadas cobrem, da primeira (a mais antiga) à última."""
+    inicio, fim = janelas[0][0], janelas[-1][1]
+    return 0 if inicio is None or fim is None else (fim - inicio).days + 1
 
 
 def _data(valor: str | None) -> date | None:

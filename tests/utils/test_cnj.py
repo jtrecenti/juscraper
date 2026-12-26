@@ -8,6 +8,7 @@ from juscraper.common.cnj import (
     TRIBUNAL_DO_SEGMENTO,
     clean_cnj,
     cnj_formatado,
+    comecou_no_tribunal,
     format_cnj,
     split_cnj,
     tribunal_do_cnj,
@@ -168,3 +169,12 @@ def test_tribunal_do_segmento_tem_todos_os_tribunais_estaduais_e_eleitorais():
     assert len(estaduais) == len(eleitorais) == 27
     assert {"TJDFT", "TJSP", "TJTO"} <= estaduais
     assert {"TRE-DF", "TRE-SP", "TRE-TO"} <= eleitorais
+
+
+@pytest.mark.parametrize(("numero", "esperado"), [
+    ("1045907-05.2026.4.01.0000", True),  # agravo de instrumento, dado no tribunal
+    ("00159878620268179000", True),  # turma recursal
+    ("1008828-35.2021.4.01.3502", False),
+])
+def test_comecou_no_tribunal(numero, esperado):
+    assert comecou_no_tribunal(numero) is esperado

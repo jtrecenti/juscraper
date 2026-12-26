@@ -84,7 +84,7 @@ TESTES_COMUNS_TRIBUNAIS = [
     "tests/test_retomada_contract.py",
     "tests/test_retomada_pasta_completa.py",
     "tests/test_sleep_time_configuravel.py",
-    "tests/test_texto_normalizado.py",
+    "tests/test_texto_na_saida.py",
     "tests/test_tipo_unico_por_coluna.py",
 ]
 
@@ -111,7 +111,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/propriedades",
             "tests/schemas",
             "tests/test_filtros_so_nomeados.py",
-            "tests/test_texto_normalizado.py",
+            "tests/test_texto_na_saida.py",
             "tests/test_ementa_paragrafos.py",
             "tests/test_sleep_time_configuravel.py",
             "tests/test_http_profiles_migration.py",
@@ -228,6 +228,8 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "src/juscraper/courts/tjrj/*",
             "src/juscraper/courts/tjrs/*",
             "src/juscraper/courts/tjsc/*",
+            # O inteiro teor do eproc, comum ao TJSC e ao TJSP.
+            "src/juscraper/courts/_eproc.py",
         ],
         testes=[
             "tests/tjes",
@@ -236,6 +238,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/tjrj",
             "tests/tjrs",
             "tests/tjsc",
+            "tests/tjsp/test_eproc_acordao_contract.py",
         ],
         fora=(
             # Confere o arquivo apontado pelo aviso (stacklevel).

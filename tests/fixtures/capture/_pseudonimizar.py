@@ -301,8 +301,9 @@ CPF_SOLTO = re.compile(rf"(\b(?i:cpf)(?:\\?/MF)?{_SEPARADOR}(?:{_NUMERO}{_SEPARA
 _CONSELHO = r"OAB|CRM|CRO|CRP|COREN|CREFITO|CRN|CREA|CRESS|CRMV|CREF|CRBM"
 # Número de registro profissional: "(OAB 123/SP)", "OAB GO11125-A", "OAB/PE nº 43.210", "OAB/PA N.º 29.825",
 # "OAB: MG 12.345", "OAB SP-123456", "OAB/PA: 12.345", "OAB/PA sob o nº 12.345", "CRM/DF 31.520", "CRM-SP 85020".
+# A sigla colada na UF é o login do perito na coluna de usuário do eproc: "CRMMG12345".
 REGISTRO = re.compile(
-    rf"(\b(?:{_CONSELHO})\b{_SEPARADOR}(?:[A-Z]{{2}}\b{_SEPARADOR})?(?:(?:sob(?:{_ESPACO}+o)?{_ESPACO}*)?{_NUMERO}{_SEPARADOR})?"
+    rf"(\b(?:{_CONSELHO})(?:\b|(?=[A-Z]{{2}}\d)){_SEPARADOR}(?:[A-Z]{{2}}\b{_SEPARADOR})?(?:(?:sob(?:{_ESPACO}+o)?{_ESPACO}*)?{_NUMERO}{_SEPARADOR})?"
     rf"(?:[A-Z]{{2}}{_SEPARADOR})?)(\d[\d.]*)"
 )
 _UF = "AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO"

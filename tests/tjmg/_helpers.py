@@ -1,9 +1,10 @@
 """Helpers compartilhados pelos contratos cjsg do TJMG.
 
-As três respostas pré-busca (formulário, captcha, DWR) são idênticas em todo
-cenário (``add_sessao``); o GET de ``pesquisaPalavrasEspelhoAcordao.do`` muda
-entre testes e vem de ``add_busca``. ``FALHAS_DE_REDE`` e ``add_captcha``/``add_dwr``
-servem também ao ``cposg``, cujas páginas do ``www4`` vêm de ``add_cposg``.
+As duas respostas pré-busca (captcha e DWR) são idênticas em todo cenário
+(``add_sessao``); o formulário (``add_form``) só é pedido com filtro por nome.
+O GET de ``pesquisaPalavrasEspelhoAcordao.do`` muda entre testes e vem de ``add_busca``.
+``FALHAS_DE_REDE`` e ``add_captcha``/``add_dwr`` servem também ao ``cposg``, cujas
+páginas do ``www4`` vêm de ``add_cposg``.
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from tests._helpers import load_sample_bytes, query_param_subset_matcher, trocar
 
 BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
+IMAGEM_URL = f"{BASE}/captcha.svl"
 SEARCH_URL = f"{BASE}/pesquisaPalavrasEspelhoAcordao.do"
 
 CPOSG_BASE = "https://www4.tjmg.jus.br/juridico/sf"
@@ -79,8 +81,7 @@ def add_dwr(base: str = BASE, pasta: str = "cjsg", body: bytes | None = None) ->
 
 
 def add_sessao() -> None:
-    """Formulário, captcha e DWR, iguais em toda busca."""
-    add_form()
+    """Captcha e DWR, iguais em toda busca."""
     add_captcha()
     add_dwr()
 

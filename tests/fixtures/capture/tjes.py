@@ -45,8 +45,14 @@ _TRUNCAR = dict.fromkeys(
 )
 
 
+#: Resultados por página dos samples: menos que o padrão do raspador, para o arquivo ficar pequeno.
+TAMANHO_DA_PAGINA = 20
+
+
 def _baixar(session: requests.Session, inp: InputCJSGTJES | InputCJPGTJES, pagina: int) -> bytes:
-    """O corpo da página ``pagina`` da busca ``inp``."""
+    """O corpo da página ``pagina`` da busca ``inp``; sem ``tamanho_pagina``, com :data:`TAMANHO_DA_PAGINA`."""
+    if "tamanho_pagina" not in inp.model_fields_set:
+        inp = inp.model_copy(update={"tamanho_pagina": TAMANHO_DA_PAGINA})
     core = inp.core if isinstance(inp, InputCJSGTJES) else CJPG_CORE
     response = session.get(f"{BASE_URL}/search", params=_build_params(inp, pagina, core), timeout=30)
     response.raise_for_status()

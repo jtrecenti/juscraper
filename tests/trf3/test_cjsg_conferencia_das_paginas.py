@@ -21,7 +21,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.trf3.cjsg_download import BASE_URL, INDEX_URL, PAGE_URL, SEARCH_URL
 from tests._helpers import AKAMAI_ACCESS_DENIED, load_sample_bytes
-from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, corpo_busca, sample
+from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, TAMANHO_DOS_SAMPLES, add_page, add_search, corpo_busca, sample
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -31,7 +31,7 @@ URL_PAGINA_2 = PAGE_URL + "?np=2"
 
 def _causa_na_pagina_2() -> BaseException:
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("trf3").cjsg("medicamento", paginas=range(1, 3))
+        jus.scraper("trf3").cjsg("medicamento", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
     causa = exc_info.value.__cause__
     assert causa is not None
     return causa
@@ -78,7 +78,7 @@ def test_mesmos_processos_em_outra_posicao_da_busca_nao_sao_repeticao() -> None:
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "results_normal_page_01.html")
     add_page(2, corpo=pagina_2.encode("utf-8"))
 
-    df = jus.scraper("trf3").cjsg("medicamento", paginas=range(1, 3))
+    df = jus.scraper("trf3").cjsg("medicamento", paginas=range(1, 3), tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == 20
 
@@ -89,7 +89,7 @@ def test_pagina_1_que_nao_e_a_lista_aponta_a_pagina_1() -> None:
     add_search(corpo_busca(txtPesquisaLivre="medicamento"), "index_acordaos.html")
 
     with pytest.raises(PaginaInesperadaError) as exc_info:
-        jus.scraper("trf3").cjsg("medicamento", paginas=1)
+        jus.scraper("trf3").cjsg("medicamento", paginas=1, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert (exc_info.value.tribunal, exc_info.value.pagina, exc_info.value.url) == ("TRF3", 1, URL_PAGINA_1)
 

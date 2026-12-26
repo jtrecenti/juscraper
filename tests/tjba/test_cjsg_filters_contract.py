@@ -281,6 +281,15 @@ def test_sem_acordaos_e_sem_monocraticas_levanta_antes_da_busca():
     assert not responses.calls
 
 
+@responses.activate
+def test_sem_nenhuma_instancia_levanta_antes_da_busca():
+    """O portal ignora as duas instâncias desligadas juntas e devolve tudo (25/12/2026)."""
+    with pytest.raises(ValidationError, match="segundo_grau e turmas_recursais"):
+        jus.scraper("tjba").cjsg("dano moral", paginas=1, segundo_grau=False, turmas_recursais=False)
+
+    assert not responses.calls
+
+
 @pytest.mark.parametrize(
     ("filtros", "avisa"),
     [
@@ -319,15 +328,28 @@ _BUSCA_SEM_O_FILTRO: dict[str, object] = {
 def test_pasta_comecada_sem_o_filtro_continua_no_padrao_e_recusa_a_busca_sem_monocraticas(tmp_path):
     _add_busca()
     tjba = jus.scraper("tjba")
-    tjba.cjsg("dano moral", paginas=1, retomada=tmp_path)
+    tjba.cjsg("dano moral", paginas=1, retomada=tmp_path, tamanho_pagina=10)
     gravar_meta_da_retomada(
         tmp_path, "identidade", {"tribunal": "TJBA", "metodo": "cjsg", "busca": _BUSCA_SEM_O_FILTRO}
     )
 
-    tjba.cjsg("dano moral", paginas=1, retomada=tmp_path)
+    tjba.cjsg("dano moral", paginas=1, retomada=tmp_path, tamanho_pagina=10)
 
     assert len(responses.calls) == 1
     with pytest.raises(PastaRecusadaError, match="parâmetros que diferem: tipo_decisoes_monocraticas"):
         tjba.cjsg(
-            "dano moral", paginas=1, retomada=tmp_path, tipo_decisoes_monocraticas=False
+            "dano moral", paginas=1, retomada=tmp_path, tamanho_pagina=10, tipo_decisoes_monocraticas=False
         )
+
+
+@responses.activate
+def test_pasta_comecada_com_a_pagina_de_10_diz_o_parametro_que_mudou(tmp_path):
+    """O padrão era 10 até a 0.7.0: a pasta daquela época só continua com ``tamanho_pagina=10``."""
+    _add_busca()
+    tjba = jus.scraper("tjba")
+    tjba.cjsg("dano moral", paginas=1, retomada=tmp_path, tamanho_pagina=10)
+
+    with pytest.raises(PastaRecusadaError, match="parâmetros que diferem: tamanho_pagina"):
+        tjba.cjsg("dano moral", paginas=1, retomada=tmp_path)
+
+    assert len(responses.calls) == 1

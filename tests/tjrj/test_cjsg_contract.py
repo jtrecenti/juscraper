@@ -472,7 +472,7 @@ def test_cjsg_sem_totaldocs_levanta(mocker):
         # O portal ignorou ``numPagina`` e devolveu a página 1 de novo.
         ("xhr_page_01.json", "repete os itens da página 1"),
         # Página dentro do total (78.523 resultados) sem documentos.
-        ("xhr_no_results.json", "deveria trazer documentos"),
+        ("xhr_no_results.json", "deveria trazer processos"),
     ],
 )
 @responses.activate

@@ -16,7 +16,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.core.base import _texto_ausente_como_none
+from juscraper.core.base import _tabela_normalizada
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
 from juscraper.courts._esaj.acordao import EntradaInvalidaError
 from juscraper.courts._esaj.cjpg_parse import _codigos_inteiro_teor, cjpg_parse_single
@@ -26,8 +26,8 @@ from tests.tjsp._sentenca_contract import CD_DOCUMENTO, CD_FORO, CD_PROCESSO, ES
 
 
 def _cjpg():
-    """A tabela como ``cjpg()`` a devolve: o embrulho público troca o ausente por ``None``."""
-    return _texto_ausente_como_none(
+    """A tabela como ``cjpg()`` a devolve: o embrulho público limpa o texto e troca o ausente por ``None``."""
+    return _tabela_normalizada(
         cjpg_parse_single(caminho_do_sample("tjsp", "cjpg/results_normal_page_01.html"))
     )
 

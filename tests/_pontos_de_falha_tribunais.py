@@ -43,6 +43,7 @@ from juscraper.courts._esaj.parse import ler_diretorio
 from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_transporte_passageira
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
+from juscraper.courts.tjmg import decisoes as tjmg_decisoes
 from juscraper.courts.tjpr import client as tjpr_client
 from juscraper.courts.tjrr import download as tjrr_download
 from juscraper.courts.tjrr.download import _BaixarPdfs, _Monocratica
@@ -241,6 +242,15 @@ def _cposg_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypa
     return subiu or (LINHA if pedidos == numeros else ENCERRA)
 
 
+def _turmas_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """As turmas recursais: a 1ª página chega, e o pedido da 2ª levanta ``exc``."""
+    html = load_sample("tjmg", "cjsg/turmas_recursais_page_01.html", encoding="iso-8859-1")
+    monkeypatch.setattr(tjmg_decisoes, "validar_captcha", Mock())
+    monkeypatch.setattr(tjmg_decisoes, "fetch_page_revalidating", Mock(side_effect=[html, exc]))
+    scraper = jus.scraper("tjmg", sleep_time=0)
+    return sobe_ou(exc, lambda: scraper.cjsg_download("dano moral", base="turmas_recursais")) or LINHA
+
+
 def _lista_de_pecas_do_stf(
     exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> str:
@@ -314,7 +324,7 @@ def _documento_publico_do_tjsp(
     tmp_path: Path = request.getfixturevalue("tmp_path")
     documento = SimpleNamespace(cd_documento="D1", publico=True, url="/doc")
     monkeypatch.setattr(tjsp_cpopg, "documentos_vinculados", lambda _html: [documento])
-    monkeypatch.setattr(tjsp_cpopg, "baixar_pdf", levantar(exc))
+    monkeypatch.setattr(tjsp_cpopg, "baixar_arquivo", levantar(exc))
     pecas = _PecasPublicas(0.0, IntervaloEntrePedidos())
     subiu = sobe_ou(exc, lambda: pecas.baixar("<html></html>", Mock(), "https://esaj.exemplo", tmp_path, "1"))
     return subiu or (LINHA if pecas.falhas else "sem falha")
@@ -404,6 +414,7 @@ PONTOS: dict[str, Ponto] = {
     "courts/_esaj/parse.py:ler_diretorio": Ponto(esperado_sem_encerramento, _leitura_do_diretorio),
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
+    "courts/tjmg/decisoes.py:_baixar_ate_a_vazia": Ponto(esperado_na_pagina, _turmas_do_tjmg),
     "courts/tjpr/client.py:TJPRScraper._completar_paginas": Ponto(esperado_na_pagina, _parse_do_tjpr),
     "courts/_esaj/falhas_processo.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
     "courts/_esaj/tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),

@@ -133,7 +133,23 @@ def test_cjsg_filtro_tipo_monocratica(tjrj: TJRJScraper, brutos_1_e_2: list, bru
     """Sem as monocráticas ficam só os acórdãos: 87.872 em 18/12/2026; a página sem o filtro é de monocráticas."""
     com = brutos_so_acordaos
     assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
-    assert set(tjrj.cjsg_parse(com)["tipo_documento"]) == {"Acórdão"}
+    # A linha mostra a primeira decisão do processo, que pode ser uma monocrática; a que casou está em ``decisoes``.
+    for decisoes in tjrj.cjsg_parse(com)["decisoes"]:
+        assert "Acórdão" in {decisao["tipo_documento"] for decisao in decisoes}
+
+
+@pytest.mark.integration
+def test_cjsg_busca_inteira_traz_todos_os_processos(tjrj: TJRJScraper):
+    """A coleta soma o ``TotalDocs`` do portal, sem repetir processo: 58 em 7 páginas, em 25/12/2026.
+
+    O total dividido por 10 dá 6 páginas, que trazem 49 processos.
+    """
+    brutos = tjrj.cjsg_download("enfiteuse laudêmio", ano_inicio=2023, ano_fim=2024, tipo_monocratica=False)
+    total = total_da_pagina_1(_RESPOSTA, brutos)
+    assert len(brutos) > total / 10
+    df = tjrj.cjsg_parse(brutos)
+    assert df["cod_documento"].is_unique
+    assert len(df) == total
 
 
 @pytest.mark.integration

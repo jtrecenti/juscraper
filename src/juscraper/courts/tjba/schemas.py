@@ -3,14 +3,12 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-import pandas as pd
-from pydantic import ConfigDict, Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     AutoChunkMixin,
     DataPublicacaoMixin,
-    DiretorioMixin,
     NomeOuLista,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -20,6 +18,8 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
+from ...schemas.cjsg import exigir_alguma_ligada
+from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
@@ -44,8 +44,15 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     classe: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de classe, como na coluna ``classe_id``."
     )
-    segundo_grau: bool = True
-    turmas_recursais: bool = True
+    segundo_grau: bool = Field(
+        default=True,
+        description="``False`` deixa de fora as Câmaras. Com ``turmas_recursais=False``, levanta ``ValidationError``.",
+    )
+    turmas_recursais: bool = Field(
+        default=True,
+        description="``False`` deixa de fora as Turmas Recursais. Com ``segundo_grau=False``, levanta "
+        "``ValidationError``.",
+    )
     tipo_acordaos: bool = Field(
         default=True,
         description="``False`` traz só o que o portal rotula de ``DECISAO_MONOCRATICA`` em ``tipo_decisao``. O padrão "
@@ -62,17 +69,32 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     )
     # Valores do seletor "Ordenar por" do portal; outro valor dá erro interno no GraphQL.
     ordenado_por: OrdenadoPor = "dataPublicacao"
-    tamanho_pagina: TamanhoPagina = 10
+    # Medido em 25/12/2026, em "dano moral", a busca de texto mais pesado: 10 decisoes dao 0,4 MB; 100, 4 MB; 250,
+    # 11 MB em 23 s; 500, 22 MB em 37 s; e 1.000, 44 MB em 62 s. O primeiro byte vem em ate 4 s em todos.
+    tamanho_pagina: TamanhoPagina = Field(
+        default=250,
+        description="Decisões por página. O padrão poupa pedidos ao portal; para uma amostra pequena, use um valor "
+        "menor com ``paginas=1``. Acima de 500, a página pode passar de 20 MB.",
+    )
+
+    @model_validator(mode="after")
+    def _alguma_instancia(self) -> InputCJSGTJBA:
+        # Como nos tipos de decisao: em junho de 2025, as duas desligadas deram as mesmas 34.961 decisoes que as duas
+        # ligadas, e 3.185 com "dano moral" (25/12/2026).
+        exigir_alguma_ligada(
+            "as decisões das duas instâncias", segundo_grau=self.segundo_grau, turmas_recursais=self.turmas_recursais
+        )
+        return self
 
     @model_validator(mode="after")
     def _algum_tipo_de_decisao(self) -> InputCJSGTJBA:
         # Com as duas opcoes desligadas, o portal ignora ambas e devolve o mesmo que com as duas ligadas: em junho de
         # 2016 e de 2025, com e sem termo, os totais foram iguais (25/12/2026).
-        if not self.tipo_acordaos and not self.tipo_decisoes_monocraticas:
-            raise ValueError(
-                "tipo_acordaos e tipo_decisoes_monocraticas nao podem ser False ao mesmo tempo: o portal ignoraria "
-                "os dois e devolveria acordaos e monocraticas."
-            )
+        exigir_alguma_ligada(
+            "acórdãos e monocráticas",
+            tipo_acordaos=self.tipo_acordaos,
+            tipo_decisoes_monocraticas=self.tipo_decisoes_monocraticas,
+        )
         return self
 
     @field_validator("relatores")
@@ -99,16 +121,9 @@ class OutputCJSGTJBA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     inteiro_teor: str | None = None
 
 
-class InputBaixarAcordaosTJBA(DiretorioMixin, RetomadaMixin):
+class InputBaixarAcordaosTJBA(InputBaixarDoCjsgBase):
     """Filtros de :meth:`TJBAScraper.baixar_acordaos`."""
 
-    cjsg: pd.DataFrame
 
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
-
-
-class OutputBaixarAcordaosTJBA(OutputCJSGTJBA):
+class OutputBaixarAcordaosTJBA(OutputBaixarAcordaosBase, OutputCJSGTJBA):
     """Colunas de :meth:`TJBAScraper.baixar_acordaos`: as do :class:`OutputCJSGTJBA`, o arquivo e o motivo."""
-
-    caminho_acordao: str | None = None
-    motivo_falha: str | None = None

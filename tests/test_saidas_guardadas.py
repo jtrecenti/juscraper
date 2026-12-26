@@ -4,6 +4,7 @@ import pandas as pd
 import pytest
 
 from tests._saidas_guardadas import VARIAVEL_DA_MUTACAO, VARIAVEL_DAS_SAIDAS, saida_guardada
+from tests.schemas._output_columns import resultados_lidos
 
 _CONFTEST = "from tests.conftest import pytest_configure, pytest_unconfigure  # noqa: F401"
 _LE_DUAS_VEZES = """
@@ -54,6 +55,21 @@ def test_o_erro_sobe_em_toda_chamada_e_nao_fica_guardado(pasta):
             saida_guardada("tjxx.cjsg", quebrado)
 
     assert list(pasta.iterdir()) == []
+
+
+@pytest.mark.usefixtures("pasta")
+def test_a_entrada_trocada_nao_vem_da_saida_guardada():
+    """A saída guardada é a do sample como está: com ela, o teste que troca a entrada passaria sem conferir nada."""
+    trocadas = []
+
+    def trocar(entrada):
+        trocadas.append(entrada)
+        return entrada
+
+    lidos = resultados_lidos("tjdft", "cjsg")
+    resultados_lidos("tjdft", "cjsg", trocar=trocar)
+
+    assert len(trocadas) == len(lidos) > 0
 
 
 @pytest.mark.parametrize(("mutacao", "calculos"), [(None, 1), ("1", 2)])

@@ -14,7 +14,6 @@ from juscraper.aggregators.falcao.download import (
     verificar_resposta,
 )
 from juscraper.aggregators.falcao.parse import RESPOSTA, chave_do_documento, data_juntada, parse_documentos
-from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
 from juscraper.core.failures import motivo_falha
 from tests._helpers import load_sample, resposta_falsa
@@ -372,21 +371,6 @@ def test_orgao_julgador_sai_da_chave_de_cada_colecao(campos, orgao):
 
 def test_classe_do_documento_nao_e_sobrescrita():
     assert _documento("acordaos", classe="Própria", classeProcesso="Outra")["classe"] == "Própria"
-
-
-def test_campos_de_texto_corrido_do_sample_sao_normalizados():
-    r"""O sample de precedentes traz ``\r\n`` nos textos de admissão e mérito."""
-    brutos = _sample("precedentes")["documentos"]
-    docs = parse_documentos(_sample("precedentes"), "precedentes")
-    campos = ("textoDecisaoAdmissao", "textoEmentaAdmissao", "textoEmentaMerito")
-    pares = [
-        (bruto[campo], doc[campo])
-        for bruto, doc in zip(brutos, docs, strict=True)
-        for campo in campos
-        if isinstance(bruto.get(campo), str)
-    ]
-    assert all(lido == normalizar_texto(original) for original, lido in pares)
-    assert sum(lido != original for original, lido in pares) == 3
 
 
 def test_chave_do_documento_nao_depende_da_ordem_dos_campos():

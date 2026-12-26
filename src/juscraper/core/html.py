@@ -68,6 +68,7 @@ from cssselect import HTMLTranslator
 from lxml import etree
 
 from juscraper.common.avisos import avisar
+from juscraper.common.texto import traduzir_c1_cp1252
 from juscraper.core.exceptions import HtmlForaDosLimitesError
 
 HtmlElement = lxml.html.HtmlElement
@@ -168,7 +169,9 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     """
     _avisar_libxml2_antiga()
     _exigir_tamanho(len(origem))
-    texto = decodificar_html(origem)
+    # O controle C1 é o caractere do windows-1252 que o portal declarou latin-1 (o navegador o lê assim). Aqui, antes
+    # de qualquer ``split`` do parser, que comeria o ``\x85`` ("…") como espaço.
+    texto = traduzir_c1_cp1252(decodificar_html(origem))
     if "\x00" in texto:
         texto = texto.replace("\x00", "")
     # Só a página com ``&nbsp`` sem ponto e vírgula passa pela regex; o eSAJ

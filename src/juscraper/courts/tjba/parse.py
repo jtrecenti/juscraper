@@ -1,7 +1,7 @@
 """Lê as respostas da pesquisa de jurisprudência do TJBA."""
 import pandas as pd
 
-from juscraper.common.texto import campo_de_texto, normalizar_texto, texto_em_linhas, traduzir_c1_cp1252
+from juscraper.common.texto import campo_de_texto, texto_em_linhas
 from juscraper.core.tabelas import coerce_iso_date_columns
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
@@ -22,19 +22,14 @@ _CAMPO_DO_INTEIRO_TEOR = {
 }
 
 
-def _texto(decisao: dict, campo: str) -> str | None:
-    r"""O ``campo`` com as aspas e os travessões do windows-1252 no lugar dos controles C1 (``\x96``), comuns no SAJ."""
-    texto = campo_de_texto(decisao, campo, decisao.get("numeroProcesso"))
-    return texto and traduzir_c1_cp1252(texto)
-
-
 def _inteiro_teor(decisao: dict, ementa: str | None) -> str | None:
     """O texto inteiro da decisão, um parágrafo por linha; ``None`` quando a API só traz parte dele."""
     campo = _CAMPO_DO_INTEIRO_TEOR.get(decisao.get("source") or "")
     if campo is None:
         return None
     # A ementa vem já lida: lida de novo, repetiria o aviso do campo que não é texto.
-    return texto_em_linhas(ementa if campo == "ementa" else _texto(decisao, campo)) or None
+    texto = ementa if campo == "ementa" else campo_de_texto(decisao, campo, decisao.get("numeroProcesso"))
+    return texto_em_linhas(texto) or None
 
 
 def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
@@ -52,7 +47,7 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
             relator = d.get("relator") or {}
             orgao = d.get("orgaoJulgador") or {}
             classe = d.get("classe") or {}
-            ementa = _texto(d, "ementa")
+            ementa = campo_de_texto(d, "ementa", d.get("numeroProcesso"))
             rows.append({
                 "processo": d.get("numeroProcesso"),
                 "relator": relator.get("nome"),
@@ -63,7 +58,7 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
                 "classe_id": classe.get("id"),
                 "tipo_decisao": d.get("tipoDecisao"),
                 "data_publicacao": d.get("dataPublicacao"),
-                "ementa": normalizar_texto(ementa),
+                "ementa": ementa,
                 "hash": d.get("hash"),
                 "inteiro_teor": _inteiro_teor(d, ementa),
             })

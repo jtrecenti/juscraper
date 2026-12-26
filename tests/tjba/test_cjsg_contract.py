@@ -11,7 +11,7 @@ import juscraper as jus
 from juscraper.courts.tjba.download import COLUNAS_DA_DECISAO, _chave_da_decisao
 from juscraper.courts.tjba.exceptions import DecisoesNaoServidasWarning, DecisoesRepetidasWarning
 from tests._helpers import load_sample
-from tests.tjba._cjsg_contract import BASE, _payload
+from tests.tjba._cjsg_contract import BASE, TAMANHO_DOS_SAMPLES, _payload
 
 
 @pytest.mark.parametrize(
@@ -36,11 +36,13 @@ def test_cjsg_avisa_da_decisao_repetida_entre_paginas(mocker):
     segunda["data"]["filter"]["decisoes"][0] = primeira["data"]["filter"]["decisoes"][-1]
     for numero, pagina in enumerate((primeira, segunda)):
         responses.add(
-            responses.POST, BASE, json=pagina, match=[json_params_matcher(_payload("dano moral", numero))],
+            responses.POST, BASE, json=pagina,
+            match=[json_params_matcher(_payload("dano moral", numero, tamanho_pagina=TAMANHO_DOS_SAMPLES))],
         )
 
-    with pytest.warns(DecisoesRepetidasWarning, match="TJBA: 1 decisão veio repetida") as avisos:
-        df = jus.scraper("tjba").cjsg("dano moral", paginas=range(1, 3))
+    texto = "TJBA: 1 decisão veio repetida no resultado. 1 em outra página.* ter tomado o lugar de outra"
+    with pytest.warns(DecisoesRepetidasWarning, match=texto) as avisos:
+        df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES, paginas=range(1, 3))
 
     assert len(avisos) == 1
     assert len(df) == 20
@@ -74,7 +76,7 @@ def test_cjsg_completo_repassa_as_paginas_ate_somar_o_total(mocker):
     """A decisão que a ordem do portal trocou de página volta na segunda passada, e a tabela sai sem repetida."""
     pedidos = _portal_que_repete_na_primeira_passada(mocker, servir_a_decisao_que_falta=True)
 
-    df = jus.scraper("tjba").cjsg("dano moral")
+    df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert pedidos == [0, 1, 0, 1]
     assert len(df) == 20
@@ -87,11 +89,66 @@ def test_cjsg_completo_avisa_da_decisao_que_o_portal_nao_serve(mocker):
     pedidos = _portal_que_repete_na_primeira_passada(mocker, servir_a_decisao_que_falta=False)
 
     with pytest.warns(DecisoesNaoServidasWarning, match="3 passada.s. pelas páginas trouxeram 19 distintos"):
-        df = jus.scraper("tjba").cjsg("dano moral")
+        df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert pedidos == [0, 1] * 3
     assert len(df) == 19
     assert not df.duplicated(COLUNAS_DA_DECISAO).any()
+
+
+def _servir(mocker, pagina: dict[str, Any]) -> list[int]:
+    """Registra o portal que responde a todo pedido com ``pagina``; devolve as páginas pedidas."""
+    mocker.patch("time.sleep")
+    pedidos: list[int] = []
+
+    def responder(request):
+        pedidos.append(json.loads(request.body)["variables"]["pageNumber"])
+        return (200, {"Content-Type": "application/json"}, json.dumps(pagina))
+
+    responses.add_callback(responses.POST, BASE, callback=responder, content_type="application/json")
+    return pedidos
+
+
+def _pagina_com_copias(mocker) -> list[int]:
+    """Uma página só, como a do SAJ de 14/03/2018 (514 resultados, 257 decisões): 10 resultados, 5 em dobro."""
+    pagina = json.loads(load_sample("tjba", "cjsg/results_normal_page_01.json"))
+    decisoes = pagina["data"]["filter"]["decisoes"][:5]
+    pagina["data"]["filter"].update(itemCount=10, pageCount=1, decisoes=[*decisoes, *decisoes])
+    return _servir(mocker, pagina)
+
+
+@responses.activate
+def test_cjsg_completo_com_copias_na_mesma_pagina_nao_repassa_nem_avisa(mocker, recwarn):
+    pedidos = _pagina_com_copias(mocker)
+
+    df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
+
+    assert pedidos == [0]
+    assert len(df) == 5
+    assert not df.duplicated(COLUNAS_DA_DECISAO).any()
+    assert not [a for a in recwarn if issubclass(a.category, (DecisoesNaoServidasWarning, DecisoesRepetidasWarning))]
+
+
+@responses.activate
+def test_cjsg_com_paginas_mantem_as_copias_e_nao_diz_que_falta_decisao(mocker):
+    _pagina_com_copias(mocker)
+
+    with pytest.warns(DecisoesRepetidasWarning, match="5 na mesma página que a outra") as avisos:
+        df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES, paginas=1)
+
+    assert len(df) == 10
+    assert "outra página" not in str(avisos[0].message)
+
+
+@responses.activate
+def test_cjsg_da_pasta_nao_afirma_em_que_pagina_a_repetida_veio(mocker, tmp_path):
+    """A tabela da pasta não guarda a página de cada linha: o aviso diz as duas causas."""
+    _pagina_com_copias(mocker)
+
+    with pytest.warns(DecisoesRepetidasWarning, match="5 em página que a pasta não informa"):
+        jus.scraper("tjba").cjsg(
+            "dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES, paginas=1, retomada=tmp_path / "coleta"
+        )
 
 
 def _pagina_com_duas_decisoes_sem_hash() -> dict[str, Any]:
@@ -121,16 +178,9 @@ def test_chave_da_decisao_sem_hash_distingue_o_texto_e_a_com_hash_segue_a_mesma(
 @responses.activate
 def test_cjsg_completo_nao_descarta_a_decisao_sem_hash_do_mesmo_processo_dia_e_orgao(mocker, recwarn):
     """Duas decisões sem ``hash`` que só diferem no texto contam como duas: sem repasse inútil nem aviso falso."""
-    mocker.patch("time.sleep")
-    pedidos: list[int] = []
+    pedidos = _servir(mocker, _pagina_com_duas_decisoes_sem_hash())
 
-    def responder(request):
-        pedidos.append(json.loads(request.body)["variables"]["pageNumber"])
-        return (200, {"Content-Type": "application/json"}, json.dumps(_pagina_com_duas_decisoes_sem_hash()))
-
-    responses.add_callback(responses.POST, BASE, callback=responder, content_type="application/json")
-
-    df = jus.scraper("tjba").cjsg("dano moral")
+    df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert pedidos == [0]  # as 10 chaves distintas somam o total, sem passada extra
     assert len(df) == 10

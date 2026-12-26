@@ -20,11 +20,10 @@ import re
 
 import requests
 
-from juscraper.common.celula import texto_da_celula
 from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, tem_cabecalho_pdf
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 
 logger = logging.getLogger("juscraper.tjba")
 
@@ -61,13 +60,11 @@ def hash_da_linha(valor: object) -> str:
     Raises:
         EntradaInvalidaError: Célula vazia ou fora da forma do portal.
     """
-    texto = texto_da_celula(valor)
-    if texto is None or not _HASH.fullmatch(texto):
-        raise EntradaInvalidaError(
-            f"TJBA: hash {valor!r} fora da forma do portal (32 dígitos hexadecimais, com hífens). A coluna vem vazia "
-            "quando o portal não oferece o arquivo, como nas monocráticas do PJe, cujo texto já está em inteiro_teor."
-        )
-    return texto
+    erro = EntradaInvalidaError(
+        f"TJBA: hash {valor!r} fora da forma do portal (32 dígitos hexadecimais, com hífens). A coluna vem vazia "
+        "quando o portal não oferece o arquivo, como nas monocráticas do PJe, cujo texto já está em inteiro_teor."
+    )
+    return codigo_da_celula(valor, _HASH.fullmatch, erro)
 
 
 def conferir_encontrado(resposta: requests.Response, hash_: str) -> None:

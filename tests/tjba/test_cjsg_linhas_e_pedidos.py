@@ -10,7 +10,7 @@ import juscraper as jus
 from juscraper.courts.tjba.download import _chave_da_decisao
 from juscraper.courts.tjba.exceptions import DecisoesRepetidasWarning
 from tests._helpers import load_sample
-from tests.tjba._cjsg_contract import _add_page
+from tests.tjba._cjsg_contract import TAMANHO_DOS_SAMPLES, _add_page
 
 
 def _pagina(nome: str) -> dict[str, Any]:
@@ -96,8 +96,10 @@ def test_busca_sem_termo_vai_com_assunto_vazio(mocker):
     """Sem ``pesquisa``, o ``assunto`` vai vazio, com o número do recurso."""
     mocker.patch("time.sleep")
     numero = "8000948-61.2020.8.05.0041"
-    _add_page("", 0, "cjsg/single_page.json", numero_recurso=numero)
+    _add_page("", 0, "cjsg/single_page.json", numero_recurso=numero, tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
-    brutos = jus.scraper("tjba").cjsg_download("", paginas=1, numero_recurso=numero)
+    brutos = jus.scraper("tjba").cjsg_download(
+        "", paginas=1, numero_recurso=numero, tamanho_pagina=TAMANHO_DOS_SAMPLES
+    )
 
     assert len(brutos) == 1

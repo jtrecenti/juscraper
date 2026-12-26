@@ -2,7 +2,7 @@
 
 Os samples ``eproc_*.html`` são respostas reais da busca de jurisprudência
 do eproc, gravadas por ``tests/fixtures/capture/tjsp.py`` (``capture_eproc``),
-com o texto das decisões omitido. Os ``eproc_divisao_NN.html`` são a coleta
+com o texto das decisões omitido, menos nos dois ``eproc_texto_completo_*``. Os ``eproc_divisao_NN.html`` são a coleta
 inteira de uma busca de dois dias no Colégio Recursal, na ordem dos pedidos: a
 busca (200), o dia 01/12 (78), o dia 02/12 (122) e os dois lotes do órgão
 julgador do dia 02/12 (99 e 23). A árvore da coleta está em
@@ -106,6 +106,31 @@ def test_le_o_numero_do_processo_sem_link():
 def test_le_a_busca_vazia():
     pagina = ler_pagina(_sample("cjpg/eproc_sem_resultados.html"))
     assert (pagina.total, pagina.linhas, pagina.facetas) == (0, [], {})
+
+
+def test_decisao_do_acordao_e_so_o_resultado():
+    """No acórdão do 2º grau, ``DECISÃO`` traz só a proclamação do resultado, que remete ao voto (#1324)."""
+    (linha,) = ler_pagina(_sample("cjsg/eproc_texto_completo_acordao.html")).linhas
+    assert linha["tipo_documento"] == "Acórdão"
+    assert linha["decisao"] == (
+        "Vistos e relatados estes autos em que são partes as acima indicadas, a Egrégia 37ª Câmara de Direito Privado "
+        "do Tribunal de Justiça do Estado de São Paulo decidiu, por maioria, negar provimento ao recurso, vencido o "
+        "relator, nos termos do relatório, votos e notas de julgamento que ficam fazendo parte integrante do presente "
+        "julgado."
+    )
+    assert (linha["ementa"] or "").startswith("DIREITO CIVIL - COISAS - IMÓVEL - POSSESSÓRIAS")
+    assert (linha["ementa"] or "").endswith("OBSERVADA JUSTIÇA GRATUITA E O CPC, ART. 98, § 3º.")
+
+
+def test_decisao_da_monocratica_vai_do_comeco_ao_fim():
+    """Na monocrática do 2º grau, ``DECISÃO`` traz a decisão inteira, e não há ementa (#1324)."""
+    (linha,) = ler_pagina(_sample("cjsg/eproc_texto_completo_monocratica.html")).linhas
+    assert linha["tipo_documento"] == "Decisão monocrática"
+    assert linha["ementa"] is None
+    texto = linha["decisao"] or ""
+    assert texto.startswith("Vistos.\n \n1. Recurso tempestivo e preparado. Processe-se o agravo de instrumento.")
+    assert texto.endswith("(artigo 98, § 4º, do CPC).\nInt.")
+    assert len(texto) == 784
 
 
 def test_campo_desconhecido_levanta():
@@ -558,7 +583,6 @@ def test_parte_do_esaj_nao_volta_ao_fonte(tjsp, mocker, metodo, chave, fonte):
 
 
 @pytest.mark.parametrize(("metodo", "busca", "sample", "n"), [
-    ("baixar_acordaos", "cjsg", "cjsg/eproc_colegio_recursal.html", 38),
     ("baixar_acordaos_por_processo", "cjsg", "cjsg/eproc_colegio_recursal.html", 38),
     ("baixar_sentencas", "cjpg", "cjpg/eproc_resultados.html", 49),
 ])

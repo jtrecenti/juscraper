@@ -73,7 +73,8 @@ class ExtrasDaUnidade:
     Attributes:
         janela: A janela da unidade (a parte da pasta); ``None`` grava na parte da própria ``Retomada``.
         motivo: O motivo da falha, quando a unidade guarda a tabela de uma falha.
-        cursor: O cursor da unidade seguinte, para a coleta por cursor.
+        cursor: O cursor da unidade seguinte, para a coleta por cursor. No laço de páginas com ``ha_mais``, o número da
+            página seguinte, ou :data:`~juscraper.utils.pagination.fim.SEM_SEGUINTE` na última.
     """
 
     janela: str | None = None

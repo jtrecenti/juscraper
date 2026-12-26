@@ -2,19 +2,27 @@
 import functools
 from urllib.parse import unquote
 
-import requests
-
-from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
+from juscraper.common.avisos import avisar
+from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
 from juscraper.core.corpo_json import exigir_json
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
+from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestFn
-from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.divisao import (
+    REQUISICOES_SEM_AVISO,
+    SEM_A_DATA,
+    BuscaComTeto,
+    OpcoesDaColeta,
+    baixar_com_teto,
+    leitores_json,
+)
 from juscraper.utils.pagination import RespostaJson, Retomada
 
-from .parse import cjsg_parse_manager
+from .acordao import BASE_URL, PERFIL_ACORDAO, DocumentoIndisponivelError, campo_do_registro, url_do_documento
+from .parse import DATA_DO_DOCUMENTO, cjsg_parse_manager
 from .schemas import InputCJSGTJPB
 
-BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 CLASSES_URL = f"{BASE_URL}/api/pje/classes/list"
 SEARCH_URL = f"{BASE_URL}/api/jurisprudencia/pesquisar"
 RESULTS_PER_PAGE = 10
@@ -26,9 +34,8 @@ RESULTS_PER_PAGE = 10
 MAX_RESULTS = 10_000
 # Início das janelas quando a busca dividida por data não informa
 # ``data_julgamento_inicio``: o mesmo piso que a biblioteca dá à busca que só
-# informa a data final (``OPEN_ENDED_DATE_FLOOR_DATE``). O filtro
-# ``dt_inicio``/``dt_fim`` age sobre uma data interna de disponibilização, não
-# sobre ``dt_ementa``. Medido em 29/11/2026, na busca sem termo: com
+# informa a data final (``OPEN_ENDED_DATE_FLOOR_DATE``). Medido em 29/11/2026, na
+# busca sem termo, que o portal filtra por ``dt_teor``: com
 # ``decisoes=True``, nada até 31/12/1999 e 11 resultados até 31/12/2009; com
 # ``decisoes=False``, nada até 31/12/2013, em cada ``id_origem``. Em "dano
 # moral", os 49.220 resultados caem todos entre 01/01/1900 e o dia da medição.
@@ -37,28 +44,6 @@ PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
 _RESPOSTA = RespostaJson(("total",), ("hits",), "_id")
-
-
-def conferir_bloqueio(resposta: requests.Response) -> None:
-    """Levanta :class:`BotChallengeBlockedError` no desafio do Cloudflare.
-
-    Vai em ``on_response=``, para valer antes das novas tentativas.
-    """
-    if resposta.headers.get("cf-mitigated") != "challenge":
-        return
-    # Em 24/12/2026, o Cloudflare desafiava a home, e não a API, no mesmo IP: a saída para o desafio na API não
-    # foi conferida.
-    raise BotChallengeBlockedError(
-        "TJPB",
-        resposta.url,
-        reference=resposta.headers.get("cf-ray"),
-        bot_manager="Cloudflare",
-        mensagem=(
-            f"O Cloudflare do TJPB respondeu com um desafio (HTTP {resposta.status_code}) em {resposta.url}. Ele só "
-            "se resolve num navegador que executa JavaScript, o que o raspador não faz. Aguarde antes de tentar de "
-            "novo, com sleep_time maior, o que pode não bastar enquanto o Cloudflare desafiar essa conexão."
-        ),
-    )
 
 
 def fetch_csrf_token(request_fn: RequestFn) -> str:
@@ -91,6 +76,16 @@ def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
     ``dt_fim`` em ``DD/MM/AAAA``. Medido em 29/11/2026: com a data em ISO, a
     API responde HTTP 500 ("Whoops, looks like something went wrong.").
 
+    O portal as compara com ``dt_ementa`` na busca com termo e com ``dt_teor``,
+    a data do documento, que só o registro dele traz, na busca sem termo. Medido
+    em 25/12/2026: 7 de 7 documentos com as duas datas diferentes, buscados pelo
+    número do processo, só vieram no dia da ``dt_ementa`` com termo e só no da
+    ``dt_teor`` sem termo. Em páginas sorteadas de três meses (03/2019, 05/2023
+    e 08/2025), a ``dt_ementa`` saiu da janela ou veio vazia em 0 de 201 linhas
+    com termo e, sem termo, em 69 de 120 acórdãos e 119 de 120 monocráticas (40
+    vazias). Na página 1 de cada ``id_origem``, o mesmo (com termo, ``8`` só
+    tinha 5 linhas).
+
     Args:
         inp: Filtros validados da busca; o filtro ausente vai como ``""``.
         page: Página pedida, a partir de 1.
@@ -115,6 +110,82 @@ def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
     }
 
 
+def filtra_pela_data_do_documento(pesquisa: str | None) -> bool:
+    """Se o portal aplica as datas à do documento, ``dt_teor``: a busca sem termo (:func:`build_cjsg_payload`).
+
+    O termo só de espaços conta como termo: em 25/12/2026, as monocráticas de
+    agosto de 2025 eram 3.039 com ``""`` e 1.126 com ``"   "``, estas com a
+    ``dt_ementa`` no mês.
+    """
+    return not pesquisa
+
+
+class _DatasDosDocumentos:
+    """Põe em cada decisão da página a data do documento, que a resposta da busca não traz.
+
+    Na busca de um dia só, sem termo, é o próprio dia. Na de vários dias, com
+    ``busca_inteira`` (as datas da busca baixada inteira; ``None`` nas demais),
+    sai do registro de cada documento, um pedido por decisão: ela só chega aqui
+    assim com menos decisões que dias, porque as outras são divididas em dias
+    (``BuscaComTeto.por_dia``).
+    """
+
+    def __init__(
+        self, request_fn: RequestFn, sleep_time: float, busca_inteira: tuple[str | None, str | None] | None
+    ) -> None:
+        self._request_fn = request_fn
+        self._sleep_time = sleep_time
+        self._busca_inteira = busca_inteira
+        self._entre_registros = IntervaloEntrePedidos()
+        # A decisão de cada janela sai da primeira página lida dela: o total pode mudar durante a coleta.
+        self._consulta: dict[tuple[str, str], bool] = {}
+
+    def completar(self, pagina: dict, inicio: str | None, fim: str | None) -> None:
+        """Grava a data em ``DATA_DO_DOCUMENTO`` de cada item de ``pagina``, no formato do portal."""
+        itens = _RESPOSTA.lista(pagina) or []
+        if inicio and inicio == fim:
+            for item in itens:
+                item[DATA_DO_DOCUMENTO] = to_br_date(inicio)
+        elif self._busca_inteira and inicio and fim and self._consultar(pagina, inicio, fim):
+            self._entre_registros.marcar_pedido()
+            for item in itens:
+                item[DATA_DO_DOCUMENTO] = self._do_registro(item["_id"])
+
+    def _consultar(self, pagina: dict, inicio: str, fim: str) -> bool:
+        """Se a janela tem menos decisões que dias; a que tem mais vai ser dividida em dias e não paga a consulta."""
+        janela = (inicio, fim)
+        if janela not in self._consulta:
+            total = _RESPOSTA.n_resultados(pagina)
+            primeiro, ultimo = ler_data_usuario(inicio), ler_data_usuario(fim)
+            if total is None or primeiro is None or ultimo is None:
+                return False  # sem o total, a coleta levanta ao conferir a página
+            self._consulta[janela] = total <= (ultimo - primeiro).days
+            # Na busca dividida, o aviso da divisão já conta estes pedidos.
+            if self._consulta[janela] and janela == self._busca_inteira and total > REQUISICOES_SEM_AVISO:
+                avisar(
+                    f"TJPB: a busca tem {total} resultados, e a data de cada documento custa um pedido: são cerca de "
+                    f"{total + total // RESULTS_PER_PAGE} requisições.{SEM_A_DATA}"
+                )
+        return self._consulta[janela]
+
+    def _do_registro(self, id_documento: str) -> str | None:
+        """A data no registro; ``None`` quando o portal responde sem ela, com ``UserWarning`` se a resposta falhou.
+
+        A falha de rede e o bloqueio (4xx, 429 inclusive) sobem: a coleta para e pode ser retomada.
+        """
+        try:
+            with self._entre_registros.pedido(self._sleep_time):
+                resposta = self._request_fn("GET", url_do_documento(id_documento), perfil=PERFIL_ACORDAO)
+            return campo_do_registro(resposta, id_documento, "dt_teor")
+        except DocumentoIndisponivelError:
+            return None
+        except (PaginaInesperadaError, RetryExhaustedError) as exc:
+            if isinstance(exc, RetryExhaustedError) and (exc.status_code is None or exc.status_code < 500):
+                raise
+            avisar(f"TJPB: a data do documento {id_documento} não pôde ser lida e sai vazia: {descrever_erro(exc)}.")
+            return None
+
+
 def cjsg_download_manager(
     inp: InputCJSGTJPB, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
 ) -> list:
@@ -136,6 +207,18 @@ def cjsg_download_manager(
     def headers() -> dict[str, str]:
         return {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": fetch_csrf_token(request_fn)}
 
+    pela_do_documento = filtra_pela_data_do_documento(inp.pesquisa)
+    # A busca inteira e com data; as páginas escolhidas a dedo não pagam os pedidos a mais.
+    inteira = (
+        pela_do_documento
+        and inp.auto_chunk
+        and inp.paginas_normalizadas is None
+        and bool(inp.data_julgamento_inicio and inp.data_julgamento_fim)
+    )
+    datas = _DatasDosDocumentos(
+        request_fn, sleep_time, (inp.data_julgamento_inicio, inp.data_julgamento_fim) if inteira else None
+    )
+
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
         janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
         payload = build_cjsg_payload(janela, page=pagina_1based)
@@ -146,7 +229,10 @@ def cjsg_download_manager(
             headers=headers(),
             perfil="cjsg",
         )
-        return exigir_json(resp, dict)
+        pagina: dict = exigir_json(resp, dict)
+        if pela_do_documento:
+            datas.completar(pagina, inicio, fim)
+        return pagina
 
     busca: BuscaComTeto[dict] = BuscaComTeto(
         **leitores_json(_RESPOSTA),
@@ -159,6 +245,7 @@ def cjsg_download_manager(
         parse=cjsg_parse_manager,
         sleep_time=sleep_time,
         nome_dos_itens="decisões",
+        por_dia=inteira,
     )
     return baixar_com_teto(
         busca,

@@ -16,7 +16,7 @@ from responses.matchers import query_param_matcher
 from juscraper.common.cnj import format_cnj
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._amostras_de_falha import levantar
-from tests._helpers import load_sample
+from tests._helpers import gravar_meta_da_retomada, load_sample, meta_da_retomada
 from tests.jusbr._retomada_contract import (
     CNJ_1,
     CNJ_2,
@@ -64,6 +64,25 @@ def test_documentos_de_outra_base_sao_recusados(tmp_path) -> None:
 
     with pytest.raises(PastaRecusadaError):
         jusbr.download_documents(tabela_base().iloc[::-1], retomada=pasta)
+    assert not responses.calls
+
+
+@responses.activate
+def test_pasta_com_o_binario_da_versao_anterior_so_segue_com_with_binary(tmp_path) -> None:
+    """A versão anterior baixava sempre o binário e não gravava a escolha: a pasta dela é a de ``with_binary=True``."""
+    jusbr = raspador_jusbr()
+    registrar_texto(CNJ_1, "uuid-1")
+    registrar_texto(CNJ_2, "uuid-2")
+    pasta = tmp_path / "docs"
+    jusbr.download_documents(tabela_base(), retomada=pasta)
+    identidade = meta_da_retomada(pasta, "identidade")
+    del identidade["busca"]["with_binary"]
+    gravar_meta_da_retomada(pasta, "identidade", identidade)
+    responses.reset()
+
+    with pytest.raises(PastaRecusadaError, match="with_binary"):
+        jusbr.download_documents(tabela_base(), retomada=pasta)
+    assert len(jusbr.download_documents(tabela_base(), retomada=pasta, with_binary=True)) == 2
     assert not responses.calls
 
 

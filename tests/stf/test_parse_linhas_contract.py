@@ -6,7 +6,8 @@ from typing import Any
 
 import pytest
 
-from juscraper.courts.stf.parse import parse_contagem, parse_decisoes, validate_search_response
+from juscraper.core.base import _tabela_normalizada
+from juscraper.courts.stf.parse import parse_contagem, parse_decisoes, tabela_de_decisoes, validate_search_response
 from tests._helpers import load_sample
 
 
@@ -14,9 +15,14 @@ def _resposta(sample: str) -> Any:
     return json.loads(load_sample("stf", sample))
 
 
+def _primeira_da_saida(sample):
+    """A primeira decisão do sample, limpa como na fachada do raspador."""
+    return _tabela_normalizada(tabela_de_decisoes(parse_decisoes([_resposta(sample)]))).iloc[0]
+
+
 def test_campos_de_texto_corrido_saem_sem_cr_e_os_html_como_vieram():
     r"""``*_texto`` (também em lista) perde o ``\r``; ``*_html``, que tem o mesmo texto, fica como veio."""
-    [primeira, *_] = parse_decisoes([_resposta("listar_decisoes/single_page.json")])
+    primeira = _primeira_da_saida("listar_decisoes/single_page.json")
 
     assert primeira["partes_lista_texto"] == (
         "RECLTE.(S)          : FLEURY S.A.\nADV.(A/S)           : Advogado Ficticio 1\n"
@@ -41,7 +47,7 @@ def test_campos_de_texto_corrido_saem_sem_cr_e_os_html_como_vieram():
 
 
 def test_ata_do_acordao_sai_sem_cr():
-    [primeira, *_] = parse_decisoes([_resposta("listar_decisoes/acordaos.json")])
+    primeira = _primeira_da_saida("listar_decisoes/acordaos.json")
 
     assert primeira["acordao_ata"].startswith(
         "Após o voto do Ministro Ricardo Lewandowski (Relator), que negava provimento ao agravo regimental, pediu "

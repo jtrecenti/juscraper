@@ -1,10 +1,9 @@
 """Regression tests for the TJPB cjsg local post-filter on ``data_julgamento``.
 
-The TJPB backend filters ``dt_inicio``/``dt_fim`` on an internal disponibilização
-date, not on ``dt_ementa``. The client therefore re-applies the user's window
-locally on the parsed ``data_julgamento`` column. Refs #195: that filter must
-work even when only one of the two dates is supplied, and must accept any of
-the canonical input formats (BR, ISO, ``date``).
+The TJPB backend may return rows whose ``dt_ementa`` is outside the window (see
+``build_cjsg_payload``), so the client re-applies the user's window locally. Refs
+#195: that filter must work even when only one of the two dates is supplied, and
+must accept any of the canonical input formats (BR, ISO, ``date``).
 """
 from datetime import date
 

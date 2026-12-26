@@ -10,7 +10,7 @@ import pandas as pd
 import requests
 
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import baixar_pdf
+from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
@@ -108,6 +108,14 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         O formulário filtra só pela data de publicação (``data_publicacao_*``);
         a data que a página mostra é a do julgamento.
 
+        O portal conta decisões que não lista. Em 25/12/2026, faltavam quase
+        todas as publicadas de 22/03/2021 a 27/10/2022, e a busca que chega a
+        uma página sem nenhuma levanta ``PaginaInesperadaError``: colete o
+        período até 21/03/2021 e o que começa em 28/10/2022 em buscas
+        separadas. Fora dele, as páginas também trazem um pouco menos
+        decisões que o tamanho pedido, e a tabela fica menor que o total do
+        portal, sem aviso.
+
         Args:
             pesquisa: Termo de busca livre; aspas duplas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` baixa todas.
@@ -131,7 +139,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 portal no lugar da busca, sai a subclasse ``BuscaRecusadaError``.
 
         Returns:
-            Uma linha por decisão. ``ementa`` e ``texto`` trazem o mesmo
+            Uma linha por decisão. ``processo`` sai no formato CNJ, também nas
+                decisões antigas, que o portal mostra com ponto no lugar do
+                hífen; sem número reconhecível, sai ``None``, com
+                ``UserWarning``. ``ementa`` e ``texto`` trazem o mesmo
                 texto, a ementa que a página mostra; ``data_julgamento`` vem
                 do "Julgado em" da página; ``id_arquivo`` é o do inteiro
                 teor, que :meth:`baixar_acordaos` baixa em PDF.
@@ -191,7 +202,7 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 return self._request_with_retry("POST", SEARCH_URL, params=params, perfil="acordao")
 
         gerar_token = self._gerador_de_token(TURNSTILE_DO_TJGO)
-        return baixar_pdf(destino, lambda: baixar_inteiro_teor(codigo, pedir, gerar_token))
+        return baixar_arquivo(destino, lambda: baixar_inteiro_teor(codigo, pedir, gerar_token))
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

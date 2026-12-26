@@ -128,7 +128,7 @@ class OutputCnjConsultaBase(BaseModel):
 
 
 class InputVinculos(RetomadaMixin):
-    """Filtros de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos`."""
+    """Filtros de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos` e do ``vinculos`` dos demais."""
 
     processos: Annotated[
         list[Any],
@@ -147,7 +147,7 @@ class InputVinculos(RetomadaMixin):
 
 
 class OutputVinculos(BaseModel):
-    """Colunas de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos`."""
+    """Colunas de :meth:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper.vinculos` e do ``vinculos`` dos demais."""
 
     # A mesma tabela em todo tribunal: uma linha por processo ligado ao pedido ou, sem nenhum, uma por fonte.
     id_cnj: str | None  # None na linha entrada_invalida da célula vazia
@@ -158,7 +158,7 @@ class OutputVinculos(BaseModel):
     # O que o outro processo é para o pedido: "derivado", "principal" ou "relacionado" (a fonte não diz).
     sentido: str | None = None
     tipo: str | None = None  # "cumprimento", "recurso" ou "outro", só pela classe
-    processo_vinculado: str | None = None  # o CNJ ou, no 2º grau do TJSP, o número antigo como a página o traz
+    processo_vinculado: str | None = None  # o CNJ ou, no 2º grau do TJSP e do TJMG, o número antigo da página
     id_vinculado: str | None = None
     classe: str | None = None
     relacao: str | None = None
