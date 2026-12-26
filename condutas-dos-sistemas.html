@@ -1416,7 +1416,32 @@
 </tbody>
 </table>
 </div>
-<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1332">#1332</a>. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJSC procura na ementa, e no inteiro teor com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>; o filtro <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> recebe os nomes da tabela.</p>
+<p>No TJPR, a busca também começa na ementa, e o formulário oferece “INTEIRO TEOR” e “AMBAS”. Ficam de fora as decisões monocráticas publicadas sem ementa e os acórdãos que só trazem o termo no voto. A opção “INTEIRO TEOR” não resolve sozinha, porque deixa de fora as decisões com o termo só na ementa. Registros da busca “dano moral” julgada em março de 2025, medidos em 26/12/2026 (os totais do portal incluem os precedentes da Corte Interamericana que ele mistura à lista):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tipo de decisão</p></th>
+<th class="head text-right"><p>“EMENTA”</p></th>
+<th class="head text-right"><p>“INTEIRO TEOR”</p></th>
+<th class="head text-right"><p>“AMBAS”</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Todas</p></td>
+<td class="text-right"><p>4.013</p></td>
+<td class="text-right"><p>8.732</p></td>
+<td class="text-right"><p>8.792</p></td>
+</tr>
+<tr class="row-odd"><td><p>Só monocráticas</p></td>
+<td class="text-right"><p>275</p></td>
+<td class="text-right"><p>não medido</p></td>
+<td class="text-right"><p>778</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a lista da busca no inteiro teor mostra ainda o começo da decisão no lugar da ementa que não existe, sem dizer que não é uma ementa; o juscraper deixa a coluna <code class="docutils literal notranslate"><span class="pre">ementa</span></code> vazia nessas linhas.</p>
+<p><em>Fontes:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1461">#1461</a> (TJPR; o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> procura na ementa, e nas duas com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>) e <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1332">#1332</a> (TJSC). O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJSC procura na ementa, e no inteiro teor com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>; o filtro <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> recebe os nomes da tabela.</p>
 </section>
 <section id="resposta-que-pesa-mais-que-o-conteudo">
 <h3>Resposta que pesa mais que o conteúdo<a class="headerlink" href="#resposta-que-pesa-mais-que-o-conteudo" title="Link para este cabeçalho">¶</a></h3>

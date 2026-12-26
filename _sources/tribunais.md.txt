@@ -125,7 +125,7 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJPI | Acórdão | Só a ementa | `baixar_acordaos`, em HTML |  |
 | TJPI | Decisão terminativa (monocrática) e tese de uniformização | Texto inteiro | Coluna `inteiro_teor`, em texto; a página da decisão, por `baixar_acordaos` (HTML) |  |
 | TJPI | Súmula | Texto inteiro | Coluna `inteiro_teor`, em texto | O portal não abre a página das súmulas, e `baixar_acordaos` não as baixa. |
-| TJPR | Acórdão e monocrática | Ementa nos acórdãos; nenhum texto nas monocráticas | Coluna `inteiro_teor`, em texto, com `incluir_inteiro_teor=True`; o arquivo, por `baixar_acordaos` (PDF ou ZIP) | Segredo de justiça vem sem texto e sem arquivo. As antigas podem não ter arquivo. |
+| TJPR | Acórdão e monocrática | Ementa nos acórdãos; nenhum texto em parte das monocráticas | Coluna `inteiro_teor`, em texto, com `incluir_inteiro_teor=True`; o arquivo, por `baixar_acordaos` (PDF ou ZIP) | As monocráticas sem ementa só aparecem na busca com termo com `buscar_em="inteiro_teor"`. Segredo de justiça vem sem texto e sem arquivo. As antigas podem não ter arquivo. |
 | TJRJ | Acórdão e monocrática | Ementa | `baixar_acordaos`, em PDF, pela `arq_ged` | Segredo de justiça e Tribunais de Alçada não têm o documento. Na Turma Recursal, o PDF é o do voto. PDFs antigos podem ser imagem, sem texto. |
 | TJRN | Acórdão | Ementa e texto inteiro | Coluna `inteiro_teor`, em texto | Nos do SAJ, a `ementa` vem cortada em 2.000 caracteres. |
 | TJRN | Monocrática e sentença | Texto inteiro | Coluna `inteiro_teor`, em texto | Em geral sem ementa: busque com `buscar_em="inteiro_teor"`. |

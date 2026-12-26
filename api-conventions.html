@@ -576,7 +576,7 @@ e as sentenças:</p>
 </pre></div>
 </div>
 <p>Todo raspador que deixa escolher o campo usa <code class="docutils literal notranslate"><span class="pre">buscar_em</span></code>: o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do STM,
-do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
+do TJSC, do TJPR, do TJRN, do TJRS, do TJDFT e do TSE, e o
 <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>/<code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code>/<code class="docutils literal notranslate"><span class="pre">listar_facetas</span></code> do STF.</p>
 <ul class="simple">
 <li><p>O STM aceita também <code class="docutils literal notranslate"><span class="pre">&quot;numero&quot;</span></code> (o número do processo), que só o portal
@@ -3841,8 +3841,13 @@ em <code class="docutils literal notranslate"><span class="pre">decisao_texto</s
 <section id="tjpr-cjsg">
 <h3>TJPR <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjpr-cjsg" title="Link para este cabeçalho">¶</a></h3>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">ementa</span></code> é <code class="docutils literal notranslate"><span class="pre">None</span></code> em dois casos.</strong> As decisões monocráticas não têm
-ementa no portal. As decisões cuja ementa o portal ainda não liberou
+<li><p><strong>O termo é procurado na ementa.</strong> Ficam de fora as monocráticas sem ementa
+e os acórdãos que só trazem o termo no voto. <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>
+procura no texto e na ementa (a opção “AMBAS” do portal; a opção “INTEIRO
+TEOR” dele deixa de fora as decisões com o termo só na ementa).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">ementa</span></code> é <code class="docutils literal notranslate"><span class="pre">None</span></code> em dois casos.</strong> Parte das decisões, em geral
+monocráticas, não tem ementa no portal, que na busca no inteiro teor mostra
+o texto no lugar dela; o texto vem com <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=True</span></code>. As decisões cuja ementa o portal ainda não liberou
 mostram o aviso “Conteúdo pendente de análise e liberação para consulta
 pública.” no lugar do texto. Isso é comum, e não só em decisões recentes
 (79 das 100 primeiras linhas de <code class="docutils literal notranslate"><span class="pre">cjsg('&quot;apostas</span> <span class="pre">online&quot;')</span></code> em 30/11/2026;
@@ -3854,7 +3859,7 @@ segundo.</p></li>
 Corte Interamericana de Direitos Humanos, fora do filtro de data. Eles
 ficam de fora por padrão; <code class="docutils literal notranslate"><span class="pre">incluir_corte_idh=True</span></code> os mantém, com a coluna
 <code class="docutils literal notranslate"><span class="pre">fonte</span></code>.</p></li>
-<li><p><strong>O texto da decisão é opcional.</strong> A busca do portal só mostra a ementa.
+<li><p><strong>O texto da decisão é opcional.</strong> A lista do portal mostra a ementa.
 <code class="docutils literal notranslate"><span class="pre">cjsg(...,</span> <span class="pre">incluir_inteiro_teor=True)</span></code> traz o texto inteiro na coluna
 <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, também nas monocráticas, sem pedido a mais: vem na mesma
 página das ementas completas (cerca de 1 MB). É a transcrição que o portal

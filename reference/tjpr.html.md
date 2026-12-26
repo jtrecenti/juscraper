@@ -98,11 +98,16 @@ uma versão anterior.
 Pesquisa jurisprudência do TJPR.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado no campo de `buscar_em`.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` busca todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjpr) de `InputCJSGTJPR`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+Por padrão o termo é procurado só na ementa, como no site, e ficam de
+fora as monocráticas que o portal publica sem ementa e os acórdãos que
+só trazem o termo no voto. `buscar_em="inteiro_teor"` procura no
+texto e na ementa. A busca sem termo traz todas.
 
 O portal mistura à tabela até 10 precedentes da Corte IDH por página.
 Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
@@ -114,10 +119,10 @@ São 2 pedidos por página: a lista, que corta as ementas longas, e a
 página que traz todas elas inteiras. As da Corte IDH vêm uma por
 pedido, até 10 por página.
 
-A busca não traz o texto das decisões. Com `incluir_inteiro_teor`,
+O texto das decisões é opcional. Com `incluir_inteiro_teor`,
 ele vem na coluna `inteiro_teor`, em texto puro e um parágrafo por
 linha, no mesmo pedido das ementas (cerca de 1 MB por página), também
-nas monocráticas, que o portal publica sem ementa. É a
+nas monocráticas sem ementa. É a
 transcrição que o portal mostra, sem as imagens e sem o voto vencido;
 o documento original é o de [`baixar_acordaos()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos). Na busca de
 muitas páginas, use `retomada`, que não guarda as páginas na memória.
@@ -148,8 +153,8 @@ muitas páginas, use `retomada`, que não guarda as páginas na memória.
   : `caso` com `incluir_corte_idh=True`; nas linhas da Corte IDH, `processo`,
     `orgao_julgador`, `relator`, `id_documento`,
     `tipo_decisao` e `url_documento` vêm vazios. `ementa` é `None`
-    na decisão monocrática, que o portal publica sem ementa, e na que
-    tem a ementa pendente. `tipo_decisao` é `"Acórdão"` ou
+    na decisão que o portal publica sem ementa, em geral
+    monocrática, e na que tem a ementa pendente. `tipo_decisao` é `"Acórdão"` ou
     `"Decisão monocrática"`, `id_documento` serve a
     [`baixar_acordaos()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos) e `url_documento` abre a decisão no
     portal. `inteiro_teor`, só com `incluir_inteiro_teor=True`,
@@ -170,6 +175,7 @@ muitas páginas, use `retomada`, que não guarda as páginas na memória.
 >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_corte_idh=True)
 >>> corte_idh = df[df["fonte"] == "Corte IDH"]
 >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_inteiro_teor=True)
+>>> df = tjpr.cjsg("dano moral", paginas=1, buscar_em="inteiro_teor")
 ```
 
 #### baixar_acordao(id_documento, diretorio=None)
@@ -307,6 +313,10 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 Base: `SearchBase`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `RetomadaMixin`
 
 Filtros de `TJPRScraper.cjsg()`.
+
+#### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
+
+`inteiro_teor` procura no texto da decisão e na ementa, e é o que acha as monocráticas sem ementa; `None` usa o padrão.
 
 #### *field* incluir_corte_idh *: StrictBool* *= False*
 

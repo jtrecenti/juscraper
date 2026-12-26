@@ -107,7 +107,7 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 ```
 
 Todo raspador que deixa escolher o campo usa `buscar_em`: o `cjsg` do STM,
-do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
+do TJSC, do TJPR, do TJRN, do TJRS, do TJDFT e do TSE, e o
 `listar_decisoes`/`contar_decisoes`/`listar_facetas` do STF.
 
 - O STM aceita também `"numero"` (o número do processo), que só o portal
@@ -2926,8 +2926,13 @@ aviso.
 
 ### TJPR `cjsg`
 
-- **`ementa` é `None` em dois casos.** As decisões monocráticas não têm
-  ementa no portal. As decisões cuja ementa o portal ainda não liberou
+- **O termo é procurado na ementa.** Ficam de fora as monocráticas sem ementa
+  e os acórdãos que só trazem o termo no voto. `buscar_em="inteiro_teor"`
+  procura no texto e na ementa (a opção “AMBAS” do portal; a opção “INTEIRO
+  TEOR” dele deixa de fora as decisões com o termo só na ementa).
+- **`ementa` é `None` em dois casos.** Parte das decisões, em geral
+  monocráticas, não tem ementa no portal, que na busca no inteiro teor mostra
+  o texto no lugar dela; o texto vem com `incluir_inteiro_teor=True`. As decisões cuja ementa o portal ainda não liberou
   mostram o aviso “Conteúdo pendente de análise e liberação para consulta
   pública.” no lugar do texto. Isso é comum, e não só em decisões recentes
   (79 das 100 primeiras linhas de `cjsg('"apostas online"')` em 30/11/2026;
@@ -2939,7 +2944,7 @@ aviso.
   Corte Interamericana de Direitos Humanos, fora do filtro de data. Eles
   ficam de fora por padrão; `incluir_corte_idh=True` os mantém, com a coluna
   `fonte`.
-- **O texto da decisão é opcional.** A busca do portal só mostra a ementa.
+- **O texto da decisão é opcional.** A lista do portal mostra a ementa.
   `cjsg(..., incluir_inteiro_teor=True)` traz o texto inteiro na coluna
   `inteiro_teor`, também nas monocráticas, sem pedido a mais: vem na mesma
   página das ementas completas (cerca de 1 MB). É a transcrição que o portal

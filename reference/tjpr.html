@@ -604,7 +604,7 @@ completa; só muda o destaque, que o texto descarta.</p></li>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre, procurado no campo de <code class="docutils literal notranslate"><span class="pre">buscar_em</span></code>.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> busca todas.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgtjpr"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPR</span></code>.</p></li>
 </ul>
@@ -613,6 +613,10 @@ completa; só muda o destaque, que o texto descarta.</p></li>
 <dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
 </dd>
 </dl>
+<p>Por padrão o termo é procurado só na ementa, como no site, e ficam de
+fora as monocráticas que o portal publica sem ementa e os acórdãos que
+só trazem o termo no voto. <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code> procura no
+texto e na ementa. A busca sem termo traz todas.</p>
 <p>O portal mistura à tabela até 10 precedentes da Corte IDH por página.
 Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
 contagem do portal soma as duas fontes. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta só
@@ -621,10 +625,10 @@ não serve às duas opções.</p>
 <p>São 2 pedidos por página: a lista, que corta as ementas longas, e a
 página que traz todas elas inteiras. As da Corte IDH vêm uma por
 pedido, até 10 por página.</p>
-<p>A busca não traz o texto das decisões. Com <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor</span></code>,
+<p>O texto das decisões é opcional. Com <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor</span></code>,
 ele vem na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, em texto puro e um parágrafo por
 linha, no mesmo pedido das ementas (cerca de 1 MB por página), também
-nas monocráticas, que o portal publica sem ementa. É a
+nas monocráticas sem ementa. É a
 transcrição que o portal mostra, sem as imagens e sem o voto vencido;
 o documento original é o de <a class="reference internal" href="#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos" title="juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>. Na busca de
 muitas páginas, use <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, que não guarda as páginas na memória.</p>
@@ -661,8 +665,8 @@ muitas páginas, use <code class="docutils literal notranslate"><span class="pre
 <dt>Uma linha por decisão, sem <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, mais <code class="docutils literal notranslate"><span class="pre">fonte</span></code> e</dt><dd><p><code class="docutils literal notranslate"><span class="pre">caso</span></code> com <code class="docutils literal notranslate"><span class="pre">incluir_corte_idh=True</span></code>; nas linhas da Corte IDH, <code class="docutils literal notranslate"><span class="pre">processo</span></code>,
 <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">id_documento</span></code>,
 <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> e <code class="docutils literal notranslate"><span class="pre">url_documento</span></code> vêm vazios. <code class="docutils literal notranslate"><span class="pre">ementa</span></code> é <code class="docutils literal notranslate"><span class="pre">None</span></code>
-na decisão monocrática, que o portal publica sem ementa, e na que
-tem a ementa pendente. <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> é <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code> ou
+na decisão que o portal publica sem ementa, em geral
+monocrática, e na que tem a ementa pendente. <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> é <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code> ou
 <code class="docutils literal notranslate"><span class="pre">&quot;Decisão</span> <span class="pre">monocrática&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> serve a
 <a class="reference internal" href="#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos" title="juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a> e <code class="docutils literal notranslate"><span class="pre">url_documento</span></code> abre a decisão no
 portal. <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, só com <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=True</span></code>,
@@ -689,6 +693,7 @@ portal. <code class="docutils literal notranslate"><span class="pre">inteiro_teo
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpr</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">incluir_corte_idh</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">corte_idh</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"fonte"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Corte IDH"</span><span class="p">]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpr</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">incluir_inteiro_teor</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpr</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">buscar_em</span><span class="o">=</span><span class="s2">"inteiro_teor"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -861,6 +866,12 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataJulgamentoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJPRScraper.cjsg()</span></code>.</p>
 <dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjpr.schemas.InputCJSGTJPR.buscar_em">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">buscar_em</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NoneUsaOPadrao</span><span class="p"><span class="pre">[</span></span><span class="pre">BuscarEm</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'ementa'</span></span><a class="headerlink" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.buscar_em" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> procura no texto da decisão e na ementa, e é o que acha as monocráticas sem ementa; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa o padrão.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjpr.schemas.InputCJSGTJPR.incluir_corte_idh">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">incluir_corte_idh</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">StrictBool</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.incluir_corte_idh" title="Link para esta definição">¶</a></dt>
 <dd><p>Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os filtros de data não valem. Só no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>.</p>
@@ -1010,6 +1021,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.buscar_em"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR.buscar_em</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.incluir_corte_idh"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR.incluir_corte_idh</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.incluir_inteiro_teor"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR.incluir_inteiro_teor</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR.model_post_init()</span></code></a></li>
