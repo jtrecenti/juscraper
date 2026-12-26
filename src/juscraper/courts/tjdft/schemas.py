@@ -4,8 +4,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import ClassVar
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
+from ...common.avisos import avisar
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
@@ -18,6 +19,7 @@ from ...schemas import (
     SearchBase,
     TamanhoPagina,
 )
+from .exceptions import MonocraticasSemDataDeJulgamentoWarning
 
 # Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400. É também o
 # padrão: menos pedidos ao portal (25/12/2026: 0,7 s, com 1,6 MB).
@@ -41,6 +43,18 @@ class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retom
         le=MAX_TAMANHO_PAGINA,
         description="Acima do máximo, a API responde HTTP 400. ``None`` usa o padrão.",
     )
+
+    @model_validator(mode="after")
+    def _avisa_do_filtro_de_julgamento(self) -> InputCJSGTJDFT:
+        # A medição está em docs/condutas-dos-sistemas.md (#1453).
+        if self.data_julgamento_inicio or self.data_julgamento_fim:
+            avisar(
+                "TJDFT: o filtro por data de julgamento deixa de fora todas as decisões monocráticas, porque a API "
+                "não preenche essa data nelas. Para tê-las, filtre só por data_publicacao_inicio e "
+                "data_publicacao_fim.",
+                MonocraticasSemDataDeJulgamentoWarning,
+            )
+        return self
 
 
 class OutputCJSGTJDFT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
