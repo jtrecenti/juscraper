@@ -76,6 +76,34 @@ Quando um método precisa de um extra que não está instalado, ele levanta
 falta instalar. A versão 0.7.0 trocou o nome de alguns extras; veja o
 [guia de migração](api-conventions.html.md#extras-opcionais-renomeados-na-0-7-0).
 
+### Extra `captcha` sem os pacotes de placa de vídeo
+
+No Linux, o PyTorch do PyPI traz junto os pacotes da NVIDIA (CUDA), e o extra
+`captcha` ocupa cerca de 6 GB instalado, em vez de 1,1 GB. O juscraper lê o CAPTCHA no
+processador, então quem não usa a placa de vídeo para outra coisa pode instalar a
+versão do PyTorch só para CPU. Declare o índice dela no `pyproject.toml` do seu
+projeto:
+
+```toml
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+```
+
+E instale:
+
+```bash
+uv add 'juscraper[captcha]' torch torchvision
+```
+
+Num ambiente virtual sem projeto, basta
+`uv pip install --torch-backend cpu 'juscraper[captcha]'`.
+
 ## Login no JusBR e no PDPJ
 
 O JusBR e o PDPJ usam a mesma chave de acesso: um *token* JWT (uma credencial

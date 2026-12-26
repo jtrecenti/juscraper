@@ -550,6 +550,30 @@ uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'juscraper
 <code class="docutils literal notranslate"><span class="pre">ExtraAusenteError</span></code> (uma subclasse de <code class="docutils literal notranslate"><span class="pre">ImportError</span></code>) com o nome do extra que
 falta instalar. A versão 0.7.0 trocou o nome de alguns extras; veja o
 <a class="reference internal" href="api-conventions.html#extras-opcionais-renomeados-na-0-7-0"><span class="std std-ref">guia de migração</span></a>.</p>
+<section id="extra-captcha-sem-os-pacotes-de-placa-de-video">
+<h3>Extra <code class="docutils literal notranslate"><span class="pre">captcha</span></code> sem os pacotes de placa de vídeo<a class="headerlink" href="#extra-captcha-sem-os-pacotes-de-placa-de-video" title="Link para este cabeçalho">¶</a></h3>
+<p>No Linux, o PyTorch do PyPI traz junto os pacotes da NVIDIA (CUDA), e o extra
+<code class="docutils literal notranslate"><span class="pre">captcha</span></code> ocupa cerca de 6 GB instalado, em vez de 1,1 GB. O juscraper lê o CAPTCHA no
+processador, então quem não usa a placa de vídeo para outra coisa pode instalar a
+versão do PyTorch só para CPU. Declare o índice dela no <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> do seu
+projeto:</p>
+<div class="highlight-toml notranslate"><div class="highlight"><pre><span></span><span class="k">[tool.uv.sources]</span>
+<span class="n">torch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"pytorch-cpu"</span><span class="w"> </span><span class="p">}</span>
+<span class="n">torchvision</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"pytorch-cpu"</span><span class="w"> </span><span class="p">}</span>
+
+<span class="k">[[tool.uv.index]]</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"pytorch-cpu"</span>
+<span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://download.pytorch.org/whl/cpu"</span>
+<span class="n">explicit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+</pre></div>
+</div>
+<p>E instale:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'juscraper[captcha]'</span><span class="w"> </span>torch<span class="w"> </span>torchvision
+</pre></div>
+</div>
+<p>Num ambiente virtual sem projeto, basta
+<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">--torch-backend</span> <span class="pre">cpu</span> <span class="pre">'juscraper[captcha]'</span></code>.</p>
+</section>
 </section>
 <section id="login-no-jusbr-e-no-pdpj">
 <h2>Login no JusBR e no PDPJ<a class="headerlink" href="#login-no-jusbr-e-no-pdpj" title="Link para este cabeçalho">¶</a></h2>
@@ -1128,7 +1152,10 @@ no seu navegador, o bloqueio acabou, e o <code class="docutils literal notransla
 <li><a class="reference internal" href="#stm">STM</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#extras-opcionais">Extras opcionais</a></li>
+<li><a class="reference internal" href="#extras-opcionais">Extras opcionais</a><ul>
+<li><a class="reference internal" href="#extra-captcha-sem-os-pacotes-de-placa-de-video">Extra <code class="docutils literal notranslate"><span class="pre">captcha</span></code> sem os pacotes de placa de vídeo</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#login-no-jusbr-e-no-pdpj">Login no JusBR e no PDPJ</a></li>
 <li><a class="reference internal" href="#portais-bloqueados">Portais bloqueados</a><ul>
 <li><a class="reference internal" href="#captchas-por-fonte">CAPTCHAs por fonte</a></li>
