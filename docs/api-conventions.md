@@ -2915,7 +2915,7 @@ aviso.
   Corte Interamericana de Direitos Humanos, fora do filtro de data. Eles
   ficam de fora por padrão; `incluir_corte_idh=True` os mantém, com a coluna
   `fonte`.
-- **O texto da decisão é opcional.** A busca do portal só mostra a ementa.
+- **O texto da decisão é opcional.** A lista do portal mostra a ementa.
   `cjsg(..., incluir_inteiro_teor=True)` traz o texto inteiro na coluna
   `inteiro_teor`, também nas monocráticas, sem pedido a mais: vem na mesma
   página das ementas completas (cerca de 1 MB). É a transcrição que o portal

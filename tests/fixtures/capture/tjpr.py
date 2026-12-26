@@ -39,10 +39,11 @@ classifies each response by URL/scenario. Files produced:
 - ``decisao_com_arquivo.html`` and ``decisao_em_segredo.html`` — the decision
   page that ``baixar_acordao`` opens to find the link of the file.
 
-``python -m tests.fixtures.capture.tjpr inteiro_teor`` captures only the last
-three (3 requests), ``... tjpr ementas`` only ``ementas_das_selecionadas.html``
-(1 request, for the rows of the saved ``single_page.html``), and
-``... tjpr busca_no_inteiro_teor`` only the two of that search (3 requests).
+``python -m tests.fixtures.capture.tjpr inteiro_teor`` captures only
+``inteiro_teor_completo.html`` and the two ``decisao_*.html`` (3 requests),
+``... tjpr ementas`` only ``ementas_das_selecionadas.html`` (1 request, for the
+rows of the saved ``single_page.html``), and ``... tjpr busca_no_inteiro_teor``
+only the two of that search (3 requests).
 
 Not captured here: ``ementa_completa_cidh.html`` (Corte IDH case 120,
 ``actionType=exibirTextoCompletoCidh``), ``parser_edge_cases.html``

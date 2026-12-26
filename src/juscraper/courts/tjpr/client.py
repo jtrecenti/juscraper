@@ -231,10 +231,10 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         página que traz todas elas inteiras. As da Corte IDH vêm uma por
         pedido, até 10 por página.
 
-        A busca não traz o texto das decisões. Com ``incluir_inteiro_teor``,
+        O texto das decisões é opcional. Com ``incluir_inteiro_teor``,
         ele vem na coluna ``inteiro_teor``, em texto puro e um parágrafo por
         linha, no mesmo pedido das ementas (cerca de 1 MB por página), também
-        nas monocráticas, que o portal publica sem ementa. É a
+        nas monocráticas sem ementa. É a
         transcrição que o portal mostra, sem as imagens e sem o voto vencido;
         o documento original é o de :meth:`baixar_acordaos`. Na busca de
         muitas páginas, use ``retomada``, que não guarda as páginas na memória.
