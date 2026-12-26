@@ -40,7 +40,7 @@ ABAS = {"turmas_recursais": "index_turmas_recursais.html"}
 
 def add_search(
     payload: dict[str, str],
-    first_page: str,
+    first_page: str | bytes,
     *,
     base: str = "acordaos",
     aba: str | bytes | None = None,
@@ -51,12 +51,14 @@ def add_search(
     ``aba`` troca o formulário servido no GET de abertura, para simular uma
     aba que perdeu o dropdown de órgão; sem ele vale o de :data:`ABAS`. Em
     ``bytes``, é o próprio corpo do formulário, montado no teste.
+    ``first_page`` em ``bytes`` também é o próprio corpo.
     ``documentos`` completa a página 1 até esse número
     (:func:`pagina_com_documentos`), para o ``tamanho_pagina`` diferente do
     da captura.
     """
     indice = BASES[base][0]
     formulario = ABAS.get(base, "index_acordaos.html") if aba is None else aba
+    corpo_1 = first_page if isinstance(first_page, bytes) else sample(first_page)
     corpo_aba = formulario if isinstance(formulario, bytes) else sample(formulario)
     responses.add(
         responses.GET,
@@ -75,9 +77,7 @@ def add_search(
     responses.add(
         responses.GET,
         FIRST_PAGE_URL,
-        body=sample(first_page)
-        if documentos is None
-        else pagina_com_documentos(sample(first_page).decode(), documentos),
+        body=corpo_1 if documentos is None else pagina_com_documentos(corpo_1.decode(), documentos),
         status=200,
         content_type=HTML,
         match=[query_param_matcher({"np": "0"})],

@@ -8,6 +8,7 @@ ementa e o inteiro teor de cada documento.
 """
 from __future__ import annotations
 
+import hashlib
 import logging
 import math
 import re
@@ -37,6 +38,7 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
+from ...utils.pagination.conferencia import ItensDaPagina
 from ...utils.pagination.laco import OpcoesDoLaco
 from .._pje_api.download import guarda_anti_bot
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
@@ -359,6 +361,26 @@ def _chaves(documentos: list[HtmlElement]) -> list[tuple[str | None, str | None]
     return [chave for chave in chaves if chave != (None, None)]
 
 
+def _itens(documentos: list[HtmlElement]) -> ItensDaPagina:
+    """Quantos são os documentos da página e a chave de cada um, para o aviso do que veio em duas páginas.
+
+    O portal não dá código à decisão, e um processo tem várias: a chave é o texto dela sem o contador "i/TOTAL)",
+    que é a posição na busca e muda quando a mesma decisão volta noutra página. Sem o processo, o markup é outro,
+    e a chave sai ``None``.
+    """
+    return len(documentos), [_chave_sem_a_posicao(documento) for documento in documentos]
+
+
+def _chave_sem_a_posicao(documento: HtmlElement) -> str | None:
+    if css_first(documento, "div.processo > span.info") is None:
+        return None
+    texto = _texto(documento) or ""
+    contador = _texto(css_first(documento, ".contagem"))
+    if contador:
+        texto = texto.replace(contador, "", 1)
+    return hashlib.sha256(" ".join(texto.split()).encode()).hexdigest()
+
+
 def cjsg_n_results(html: str | HtmlElement) -> int | None:
     """Total de documentos da busca, pelo resumo ``section.secao-total`` ou pelo contador do primeiro item.
 
@@ -474,6 +496,8 @@ def cjsg_download_manager(
         resultados_por_pagina=inp.tamanho_pagina,
     )
     conferencia.conferir(1, len(documentos), chaves=_chaves(documentos), url=resp.url)
+    # Lidos com a página, para o laço não abrir o HTML outra vez; saem daqui quando ele os confere.
+    itens = {primeira: _itens(documentos)}
 
     def buscar(pagina: int) -> str:
         page = request_fn("GET", PAGE_URL, params={"np": pagina}, **comum)
@@ -481,7 +505,9 @@ def cjsg_download_manager(
         _check_sessao(page)
         documentos = _check_lista(page.text, page.url, pagina=pagina)
         conferencia.conferir(pagina, len(documentos), chaves=_chaves(documentos), url=page.url)
-        return page.text
+        html = page.text
+        itens[html] = _itens(documentos)
+        return html
 
     # A página 1 é a resposta do POST e só entra no retorno se foi pedida.
     return baixar_paginas_pedidas(
@@ -493,6 +519,10 @@ def cjsg_download_manager(
             ler_parcial=cjsg_parse_manager,
             sleep_time=sleep_time,
             pagina_1=primeira,
+            itens_da_pagina=itens.pop,
+            # Sem o total lido, o de páginas é o que se pediu, e a página vazia pode ser o fim da busca.
+            aceita_vazia=lambda _pagina, _html: total is None,
+            itens="decisões",
             retomada=retomada,
         ),
     )
