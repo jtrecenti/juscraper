@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
+from pydantic import ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
@@ -17,6 +17,7 @@ from ...schemas import (
     OutputCJSGBase,
     PaginasMixin,
     RetomadaMixin,
+    SaidaAberta,
     TabelaDeEntrada,
     TamanhoPagina,
 )
@@ -114,14 +115,12 @@ class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPu
     inteiro_teor_url: str | None = None
 
 
-class OutputListarFacetasSTF(BaseModel):
+class OutputListarFacetasSTF(SaidaAberta):
     """Colunas de :meth:`STFScraper.listar_facetas`."""
 
     faceta: str
     valor: str | None = None
     n: int
-
-    model_config = ConfigDict(extra="allow")
 
 
 def _dica_do_incidente_solto(valor: object) -> str:
@@ -146,10 +145,8 @@ class InputListarPecasSTF(RetomadaMixin):
         ImpressaoNaIdentidade(),
     ]
 
-    model_config = ConfigDict(extra="forbid")
 
-
-class OutputListarPecasSTF(BaseModel):
+class OutputListarPecasSTF(SaidaAberta):
     """Colunas de :meth:`STFScraper.listar_pecas`."""
 
     processo: str | None = None
@@ -161,15 +158,11 @@ class OutputListarPecasSTF(BaseModel):
     url_peca: str | None = None
     motivo_falha: str | None = None
 
-    model_config = ConfigDict(extra="allow")
-
 
 class InputBaixarPecasSTF(DiretorioMixin, RetomadaMixin):
     """Filtros de :meth:`STFScraper.baixar_pecas`."""
 
     pecas: TabelaDeEntrada
-
-    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
 
 
 class OutputBaixarPecasSTF(OutputListarPecasSTF):

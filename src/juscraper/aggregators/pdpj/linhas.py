@@ -14,7 +14,7 @@ from juscraper.common.sob_demanda import pd
 
 from ...common.celula import celula_vazia, texto_da_celula
 from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos, linha_com_colunas
-from ...core.tabelas import tabela
+from ...core.tabelas import colunas_na_ordem, tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
 
 
@@ -71,16 +71,8 @@ def ordenar_colunas(rows: list[dict[str, Any]], colunas: tuple[str, ...]) -> pd.
     """
     if not rows:
         return pd.DataFrame(columns=[*colunas, COLUNA_MOTIVO_FALHA])
-    df = pd.DataFrame(rows)
-    ordem = list(dict.fromkeys(
-        coluna
-        for row in rows if row[COLUNA_MOTIVO_FALHA] is None
-        for coluna in row if coluna != COLUNA_MOTIVO_FALHA
-    ))
-    ordem += [c for c in df.columns if c not in ordem and c != COLUNA_MOTIVO_FALHA]
-    if COLUNA_MOTIVO_FALHA in df.columns:
-        ordem.append(COLUNA_MOTIVO_FALHA)
-    return df[ordem]
+    de_sucesso = dict.fromkeys(coluna for row in rows if row[COLUNA_MOTIVO_FALHA] is None for coluna in row)
+    return colunas_na_ordem(pd.DataFrame(rows), de_sucesso, [COLUNA_MOTIVO_FALHA])
 
 
 def na_ordem_das_colunas(df: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
@@ -90,11 +82,7 @@ def na_ordem_das_colunas(df: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataF
     retomada, que junta as tabelas de cada processo na ordem em que as
     colunas aparecem: as ``colunas`` são as da linha de sucesso.
     """
-    ordem = [coluna for coluna in colunas if coluna in df.columns]
-    ordem += [coluna for coluna in df.columns if coluna not in ordem and coluna != COLUNA_MOTIVO_FALHA]
-    if COLUNA_MOTIVO_FALHA in df.columns:
-        ordem.append(COLUNA_MOTIVO_FALHA)
-    return df[ordem]
+    return colunas_na_ordem(df, colunas, [COLUNA_MOTIVO_FALHA])
 
 
 def _processo_do_documento(linha: Mapping[str, Any]) -> object:

@@ -9,7 +9,7 @@ barras naquele instante. Na suíte, com ``filterwarnings = error``, o pytest rep
 A barra é segura no ``with`` (``with tqdm(...) as barra:``) ou iterada direto num ``for`` (``for x in tqdm(...)``,
 que solta o iterador ao desempilhar a exceção). O laço de itens comum abre a própria barra:
 ``consultar_em_lote(..., descricao=...)``. O gate só vê onde a barra nasce: o gerador que a segura precisa, ele
-também, se fechar na saída (``closing``, como as tarefas de ``utils/pagination/laco.py``).
+também, se fechar na saída (``contextlib.closing``).
 """
 import ast
 

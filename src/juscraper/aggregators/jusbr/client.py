@@ -9,7 +9,6 @@ from itertools import groupby
 from typing import Any, ClassVar, Literal
 
 import requests
-from pydantic import ValidationError
 
 from juscraper.common.sob_demanda import pd
 
@@ -29,7 +28,7 @@ from ...core.http import STATUS_PASSAGEIROS, HTTPScraper, RequestPolicy
 from ...utils.consulta_em_lote import LoteDeItens
 from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...utils.pagination import Chamada
-from ...utils.params import raise_on_extra_kwargs
+from ...utils.params import validar_entrada
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.ausencia import motivo_do_documento
 from .download import (
@@ -180,11 +179,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             >>> jusbr = jus.scraper("jusbr")
             >>> jusbr.auth("eyJhbGciOi...")
         """
-        try:
-            inp = self.INPUT_AUTH(token=token, **kwargs)
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, "JusbrScraper.auth()", schema_cls=self.INPUT_AUTH)
-            raise
+        inp = validar_entrada(self.INPUT_AUTH, "JusbrScraper.auth()", {"token": token, **kwargs})
         token = inp.token
         claims = validar_jwt(token)
         # Só depois da validação: um ``auth()`` que falha mantém o token anterior.
@@ -259,11 +254,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             >>> jusbr.auth_govbr()
             >>> df = jusbr.cpopg("0000000-00.0000.0.00.0000")
         """
-        try:
-            inp = self.INPUT_CPOPG.model_validate({"id_cnj": id_cnj, **kwargs})
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, "JusbrScraper.cpopg()", schema_cls=self.INPUT_CPOPG)
-            raise
+        inp = validar_entrada(self.INPUT_CPOPG, "JusbrScraper.cpopg()", {"id_cnj": id_cnj, **kwargs})
         self._check_auth()
 
         falhas: list[str] = []
@@ -483,15 +474,11 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             >>> docs = jusbr.download_documents(processos, max_docs_per_process=5)
             >>> com_pdf = jusbr.download_documents(processos, with_binary=True)
         """
-        try:
-            inp = self.INPUT_DOWNLOAD_DOCUMENTS(
-                base_df=base_df, max_docs_per_process=max_docs_per_process, **kwargs
-            )
-        except ValidationError as exc:
-            raise_on_extra_kwargs(
-                exc, "JusbrScraper.download_documents()", schema_cls=self.INPUT_DOWNLOAD_DOCUMENTS
-            )
-            raise
+        inp = validar_entrada(
+            self.INPUT_DOWNLOAD_DOCUMENTS,
+            "JusbrScraper.download_documents()",
+            {"base_df": base_df, "max_docs_per_process": max_docs_per_process, **kwargs},
+        )
         base_df = inp.base_df
         max_docs_per_process = inp.max_docs_per_process
         self._check_auth()

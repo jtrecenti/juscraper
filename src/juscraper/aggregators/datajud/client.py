@@ -7,7 +7,6 @@ from collections.abc import Callable, Iterator, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar
 
 import requests
-from pydantic import ValidationError
 from tqdm.auto import tqdm
 
 from juscraper.common.sob_demanda import np, pd
@@ -30,7 +29,7 @@ from ...utils.pagination import (
     tabela_da_retomada,
 )
 from ...utils.pagination.retomada import OpcoesDaPasta
-from ...utils.params import normalize_paginas, raise_on_extra_kwargs
+from ...utils.params import normalize_paginas, validar_entrada
 from .chave import aliases_nao_consultados, anotar_chave_recusada
 from .contagem import linha_da_contagem, linha_de_falha
 from .download import (
@@ -242,11 +241,7 @@ class DatajudScraper(HTTPScraper):
               tribunal             alias  count relation error
             0     TJSP  api_publica_tjsp  12345       eq   None
         """
-        try:
-            inp = InputContarProcessosDataJud(**kwargs)
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, "DatajudScraper.contar_processos()")
-            raise
+        inp = validar_entrada(InputContarProcessosDataJud, "DatajudScraper.contar_processos()", kwargs)
 
         # Como em ``listar_processos``, o ``numero_processo`` que cruza tribunais vai a cada um só com os seus.
         target_aliases = aliases_da_busca(inp.tribunal, inp.numero_processo)
@@ -356,12 +351,11 @@ class DatajudScraper(HTTPScraper):
             ...     paginas=1,
             ... )
         """
-        paginas_norm = normalize_paginas(paginas)
-        try:
-            inp = InputListarProcessosDataJud(paginas=paginas_norm, **kwargs)
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, "DatajudScraper.listar_processos()")
-            raise
+        inp = validar_entrada(
+            InputListarProcessosDataJud,
+            "DatajudScraper.listar_processos()",
+            {"paginas": normalize_paginas(paginas), **kwargs},
+        )
         aliases = aliases_da_busca(inp.tribunal, inp.numero_processo)
         coletado = baixar_com_retomada(
             inp,

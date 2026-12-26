@@ -13,7 +13,7 @@ from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, Retomada
 
 from .acordao import LOTE_ACORDAOS, baixar_inteiro_teor, id_da_linha
@@ -79,13 +79,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
     def _baixar_cjsg(self, inp: InputCJSGTJGO, retomada: Retomada | None) -> list:
         # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return cjsg_download(
-                inp,
-                request_fn=self._request_with_retry,
-                gerar_token=self._gerador_de_token(TURNSTILE_DO_TJGO),
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            )
+            gerar_token = self._gerador_de_token(TURNSTILE_DO_TJGO)
+            return self._com_pedidos(cjsg_download, inp, gerar_token=gerar_token)(retomada)
 
     def cjsg(
         self,
@@ -250,10 +245,4 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
             ...     df = tjgo.baixar_acordaos(df, diretorio="tjgo")
         """
         inp = InputBaixarAcordaosTJGO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.id_arquivo, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJGO", "TJGOScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJGO", "TJGOScraper.baixar_acordaos"))

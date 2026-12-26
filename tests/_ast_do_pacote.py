@@ -214,14 +214,14 @@ def importa_modulo(no: ast.AST, modulo: str) -> TypeGuard[ast.Import | ast.Impor
 
 
 #: As dataclasses que levam a opção de um laço (``OpcoesDaColeta`` e as dos próximos laços).
-OPCOES_DOS_LACOS = frozenset({"OpcoesDaColeta", "OpcoesDoLaco", "OpcoesDaPasta", "ExtrasDaUnidade"})
+OPCOES_DOS_LACOS = frozenset({"OpcoesDaColeta", "OpcoesDoLaco", "OpcoesDaPasta"})
 
 
 def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:
     """O valor passado em ``nome=`` na chamada; ``None`` quando ela não passa ``nome`` por nome.
 
-    A opção que o helper recebe numa dataclass de opções (``OpcoesDaColeta(retomada=...)``, ``ExtrasDaUnidade``)
-    conta como passada à chamada que a recebe.
+    A opção que o helper recebe numa dataclass de opções (``OpcoesDaColeta(retomada=...)``) conta como passada
+    à chamada que a recebe.
     """
     if (direto := next((kw.value for kw in chamada.keywords if kw.arg == nome), None)) is not None:
         return direto

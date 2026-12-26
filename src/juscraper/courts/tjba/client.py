@@ -14,7 +14,7 @@ from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_com_extensao
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
-from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, OpcoesDaPasta, PastaDeRetomada
 
 from . import parse
@@ -312,10 +312,4 @@ class TJBAScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJBA]):
             >>> df = tjba.baixar_acordaos(df, diretorio="tjba", retomada="tjba_acordaos")
         """
         inp = InputBaixarAcordaosTJBA(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.hash, inp.diretorio),
-            LOTE_ACORDAOS,
-            Chamada("TJBA", "TJBAScraper.baixar_acordaos"),
-            inp=inp,
-        )
+        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJBA", "TJBAScraper.baixar_acordaos"))

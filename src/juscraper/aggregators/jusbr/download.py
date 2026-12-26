@@ -8,7 +8,6 @@ documento sai de :func:`~juscraper.aggregators._pdpj_sso.ausencia.motivo_do_docu
 """
 
 import logging
-from collections.abc import Callable
 from typing import Any
 
 import requests
@@ -18,13 +17,9 @@ from ...common.logging_cfg import redact_headers
 from ...core.corpo_json import exigir_json
 from ...core.exceptions import InvalidJSONResponseError
 from ...core.failures import e_status
+from ...core.http import RequestFn
 
 logger = logging.getLogger(__name__)
-
-
-# Type alias: contrato mínimo do callable usado pelos fetch_*. Mesma assinatura
-# de ``HTTPScraper._request_with_retry`` (method, url, **kwargs) -> Response.
-RequestFn = Callable[..., requests.Response]
 
 
 USER_AGENT = (
@@ -102,11 +97,9 @@ def fetch_document_text(
 ) -> str:
     """Baixa o texto bruto de um documento, em UTF-8 ou no encoding que o ``requests`` detectar."""
     # Recebe o CNJ limpo na URL, mas espera o CNJ original (com máscara) para a query string
-    numero_processo_url = clean_cnj(numero_processo)
-    numero_processo_param = numero_processo  # original, pode estar com máscara
     doc_url = (
-        f"{base_api_url_docs.rstrip('/')}/{numero_processo_url}/documentos/{id_documento}/texto"
-        f"?numeroProcesso={numero_processo_param}&idDocumento={id_documento}"
+        f"{base_api_url_docs.rstrip('/')}/{clean_cnj(numero_processo)}/documentos/{id_documento}/texto"
+        f"?numeroProcesso={numero_processo}&idDocumento={id_documento}"
     )
 
     # O ``Authorization`` não entra aqui: quem o põe em toda requisição é o
@@ -143,10 +136,8 @@ def fetch_document_binary(
     base_api_url_docs: str
 ) -> bytes:
     """Baixa o binário de um documento."""
-    numero_processo_param = numero_processo  # original, pode estar com máscara
-    doc_url = (
-        f"{base_api_url_docs.rstrip('/')}/{numero_processo_param}/documentos/{id_documento}/binario"
-    )
+    # O número vai como veio, com ou sem máscara.
+    doc_url = f"{base_api_url_docs.rstrip('/')}/{numero_processo}/documentos/{id_documento}/binario"
     logger.debug("Buscando o binário do documento em %s", doc_url)
     response = request_fn("GET", doc_url, perfil="documento")
     content: bytes = response.content

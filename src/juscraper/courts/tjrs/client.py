@@ -7,18 +7,19 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 
 from .download import PERFIL_CJSG, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRS
 
 
-class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
+class TJRSScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRS]):
     """Raspador do Tribunal de Justiça do Rio Grande do Sul."""
 
     cpopg = sem_cpopg
     cposg = sem_cposg
+    TRIBUNAL_NAME = "TJRS"
     INPUT_CJSG = InputCJSGTJRS
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
@@ -54,18 +55,6 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
             expect_json=True,
         ),
     }
-
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
-        """Cria o raspador.
-
-        Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira.
-            politica: Ajustes por campo do perfil HTTP ``"cjsg"`` (ver
-                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
-                ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
-        """
-        super().__init__("TJRS", sleep_time=sleep_time, politica=politica)
 
     def cjsg(
         self,
