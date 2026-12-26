@@ -40,7 +40,7 @@ def test_todos_os_filtros_chegam_ao_corpo(stf, mocker):
         **{**TODOS_OS_FILTROS, **DATAS_NO_PAYLOAD},
     )
 
-    stf.listar_decisoes(PESQUISA, paginas=1, tamanho_pagina=100, **TODOS_OS_FILTROS)
+    stf.listar_decisoes(PESQUISA, paginas=1, tamanho_pagina=100, **{**TODOS_OS_FILTROS, "classe": ["RCL", "are"]})
 
     assert len(responses.calls) == 1
     # O matcher deriva do builder; os nomes de campo do Elasticsearch ficam pinados aqui.
