@@ -200,7 +200,6 @@ def main() -> None:
                 arquivos |= capturar_com_filtros(chrome, pedido)
     for nome, conteudo in inteiro_teor.items():
         dump(samples_dir_for("tjgo", "inteiro_teor") / nome, conteudo)
-    # Cada página cita as partes de decisões diferentes: um lote por arquivo.
     dump_juntos(samples_dir_for("tjgo", "cjsg"), arquivos)
 
 

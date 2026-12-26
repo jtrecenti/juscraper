@@ -285,8 +285,8 @@ def capture_cjpg() -> None:
         logger.warning("[tjsp] cjpg disponibilizacao_1899 FAILED: %s", exc)
 
 
-#: O que fica no lugar do texto cortado do sample, que o contrato não lê.
-TEXTO_OMITIDO = "[texto omitido no sample]"
+#: O que fica no lugar do texto cortado do sample, que o contrato não lê (o mesmo dos samples gravados).
+TEXTO_OMITIDO = "[texto omitido no sample: cita pessoas]"
 # O texto da sentença no cjpg: a prévia e o texto inteiro, cada um num ``<span>`` de ``div align="justify"``.
 _SENTENCA_DO_CJPG = re.compile(r'(<div align="justify"[^>]*>\s*<span>).*?(</span>)', re.S)
 
