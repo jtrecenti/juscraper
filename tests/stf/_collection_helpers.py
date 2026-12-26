@@ -21,8 +21,8 @@ def filtros(pesquisa=None, **kwargs):
     ``model_construct`` não valida: ``pesquisa=None`` é a busca por tudo, e os
     demais campos ficam com o default do schema. A ``classe`` solta vira lista, como no schema.
     """
-    if isinstance(kwargs.get("classe"), str):
-        kwargs["classe"] = [kwargs["classe"]]
+    if isinstance(classe := kwargs.get("classe"), str):
+        kwargs["classe"] = [classe] if classe else None
     return InputContarDecisoesSTF.model_construct(pesquisa=pesquisa, **kwargs)
 
 
