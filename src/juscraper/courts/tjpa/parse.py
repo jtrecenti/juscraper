@@ -8,10 +8,12 @@ from juscraper.common.sob_demanda import pd
 from juscraper.core.tabelas import coerce_iso_date_columns, esvaziar_data_ausente
 from juscraper.utils.pagination import RespostaJson
 
+from .schemas import ORIGEM_DA_INSTANCIA
+
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "tipo", "classe", "assunto", "relator", "orgao_julgador_colegiado",
-    "data_julgamento", "data_publicacao", "ementa", "id", "area", "origem",
+    "data_julgamento", "data_publicacao", "ementa", "id", "area", "origem", "instancia",
     "id_classe", "id_assunto", "orgao_julgador", "competencia", "data_documento",
     "sentido_decisao", "especie", "sistema_origem", "hash_storage",
 ]
@@ -40,6 +42,9 @@ DATA_AUSENTE = date(1970, 1, 1)
 #: Onde a resposta do BFF traz a contagem, os itens e o id de cada item (download e subdivisão do dia).
 RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
 
+# O portal escreve a origem com maiúsculas na resposta e sem elas no filtro.
+_INSTANCIA_DA_ORIGEM = {origem: instancia for instancia, origem in ORIGEM_DA_INSTANCIA.items()}
+
 
 def _ementa(item: dict) -> str | None:
     """Ementa em texto puro; a decisão monocrática sem ementa vem com ``""`` e sai ``None``."""
@@ -67,6 +72,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "tipo": item.get("tipo"),
                 "area": item.get("area"),
                 "origem": item.get("origem"),
+                "instancia": _INSTANCIA_DA_ORIGEM.get(str(item.get("origem")).lower()),
                 "classe": _extract_nested(item.get("classe")),
                 "id_classe": _extract_nested(item.get("classe"), "codigo"),
                 "assunto": _extract_assuntos(item.get("assuntos")),

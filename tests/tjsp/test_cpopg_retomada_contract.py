@@ -357,3 +357,25 @@ def test_cpopg_parse_abre_o_banco_da_pasta_uma_vez(tjsp, tmp_path, mocker):
     tabelas = tjsp.cpopg_parse(pasta)
     assert validar.call_count == 1
     assert list(tabelas) == TABELAS
+
+
+@responses.activate
+def test_pasta_gravada_antes_da_identidade_ganha_as_colunas_na_leitura(tjsp, tmp_path, mocker):
+    """As tabelas gravadas sem ``id_cnj`` e ``cd_processo`` os ganham do ``file_path`` que guardam (#1467)."""
+    for cnj in IDS:
+        _registrar(cnj)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        esperado = tjsp.cpopg(IDS, retomada=tmp_path / "nova")
+    ler = cpopg_esaj.tabelas_do_processo
+
+    def sem_identidade(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
+        return {n: t.drop(columns=["id_cnj", "cd_processo"]) for n, t in ler(arquivos, sem_arquivo).items()}
+
+    mocker.patch.object(cpopg_esaj, "tabelas_do_processo", sem_identidade)
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        antiga = tjsp.cpopg(IDS, retomada=tmp_path / "antiga")
+
+    assert esperado["basicos"]["id_cnj"].tolist() == IDS
+    assert esperado["basicos"]["cd_processo"].notna().tolist() == [False, False, True, True]
+    for nome, tabela in _sem_caminhos(antiga).items():
+        pd.testing.assert_frame_equal(tabela, _sem_caminhos(esperado)[nome])

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -401,6 +402,16 @@ def cnj_da_pasta(arquivo: Path) -> str | None:
     """CNJ formatado da pasta do processo (``<download>/<cnj limpo>/<arquivo>.html``); ``None`` fora dela."""
     nome = arquivo.parent.name
     return format_cnj(nome) if nome.isdigit() and len(nome) == 20 else None
+
+
+# O download nomeia ``<cnj limpo>_<código>.html`` no cpopg e ``<cnj limpo>_cd_processo_<código>.html`` no cposg.
+_NOME_DO_ARQUIVO = re.compile(r"\d{20}_(?:cd_processo_)?(.+)")
+
+
+def codigo_do_arquivo(arquivo: Path) -> str | None:
+    """O código do processo no eSAJ (``cdProcesso``), do nome que o download deu ao arquivo; ``None`` em outro nome."""
+    nome = _NOME_DO_ARQUIVO.fullmatch(arquivo.stem)
+    return nome.group(1) if nome is not None else None
 
 
 def com_linhas_de_falha(tabela: pd.DataFrame, falhas: list[dict]) -> pd.DataFrame:

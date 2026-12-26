@@ -57,8 +57,8 @@ def _form_and_postback(
     get_resp.raise_for_status()
     default_year = extract_default_year(exigir_pagina(get_resp.text, _FORMULARIO, url=FORM_URL))
     body = build_cjsg_payload(
-        extract_viewstate_fields(get_resp.text), InputCJSGTJRJ.model_validate({"pesquisa": pesquisa, "origem": origem}),
-        ano_inicio=ano or default_year, ano_fim=ano or default_year,
+        extract_viewstate_fields(get_resp.text), InputCJSGTJRJ(pesquisa=pesquisa), origem=origem,
+        ano=ano or default_year,
     )
     postback_resp = None
     if origem != "1":

@@ -451,7 +451,7 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
         "consulta crua do Elasticsearch, que vai como veio; não há campo do portal a conferir",
     ),
     **dict.fromkeys(
-        ("tjsp.cjsg.baixar_sg", *(f"{nome}.cjsg.origem" for nome in ("tjac", "tjal", "tjam", "tjce", "tjms"))),
+        ("tjsp.cjsg.baixar_sg", *(f"{nome}.cjsg.origem" for nome in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjpa"))),
         "nome antigo de segundo_grau e turmas_recursais, que têm teste ao vivo; o teste offline confere o mesmo corpo",
     ),
 }

@@ -77,10 +77,13 @@ _LITERAL_CASES = [
     _literal(InputCJSGTJTO, "ordenacao", ["ASC", "DESC", "RELEV"], ["RANDOM"]),
     _literal(InputCJSGTJTO, "tipo_documento", ["acordaos", "decisoes", "sentencas"], ["liminares"]),
     _literal(InputCJPGTJTO, "ordenacao", ["ASC", "DESC", "RELEV"], ["random"]),
-    _literal(InputCJPGTJTO, "tipo_documento", ["acordaos", "decisoes", "sentencas"], ["liminares"]),
+    _literal(InputCJPGTJTO, "tipo_documento", ["decisoes", "sentencas"], ["acordaos", "liminares"]),
     _literal(InputCJSGTJBA, "ordenado_por", ["dataPublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     _literal(InputCJSGTJMT, "tipo_consulta", ["Acordao", "DecisaoMonocratica"], ["Decisao", "acordao"]),
-    _literal(InputCJSGTJRJ, "competencia", ["1", "2", "3", 1, 3], ["4", 9]),
+    # A competência 3 com as duas instâncias avisa (``tests/tjrj/test_instancias_contract.py``).
+    _literal(
+        InputCJSGTJRJ, "competencia", ["1", "2", "3", 1, 3], ["4", 9], base={**_COM_TERMO, "segundo_grau": False}
+    ),
     _literal(InputCJSGTJRJ, "origem", ["1", "5", 4], ["6", 0]),
     _literal(InputCJSGTJPA, "sort_by", ["datajulgamento", "datapublicacao", "relevancia"], ["dataJulgamento", "xyz"]),
     # ``buscar_em`` aceita só os valores canônicos que o portal tem. Os valores

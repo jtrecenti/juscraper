@@ -11,6 +11,7 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.courts.tjto.download import PRIMEIRO_GRAU, TODAS_AS_INSTANCIAS
 from tests._helpers import corpo_form_enviado, load_sample
 from tests.tjto._cjsg_contract import _add_post
 
@@ -21,11 +22,17 @@ def tjto(mocker):
     return jus.scraper("tjto")
 
 
-@pytest.mark.parametrize(("metodo", "instancia", "linhas"), [("cjsg", "2", 9), ("cjpg", "1", 10)])
+@pytest.mark.parametrize(
+    ("metodo", "filtros", "linhas"),
+    [
+        ("cjsg", {"escopo": TODAS_AS_INSTANCIAS}, 9),
+        ("cjpg", {"escopo": PRIMEIRO_GRAU, "tipo_documento": "sentencas"}, 11),
+    ],
+)
 @responses.activate
-def test_paginas_alem_do_total_nao_geram_requisicao(tjto, caplog, metodo, instancia, linhas):
+def test_paginas_alem_do_total_nao_geram_requisicao(tjto, caplog, metodo, filtros, linhas):
     """``single_page.html`` cabe numa página: as páginas 2 e 3 saem no aviso, sem POST."""
-    _add_post('"alimentos avoengos"', start=0, sample_path=f"{metodo}/single_page.html", instancia=instancia)
+    _add_post('"alimentos avoengos"', start=0, sample_path=f"{metodo}/single_page.html", **filtros)
 
     with caplog.at_level(logging.WARNING, logger="juscraper.tjto"):
         df = getattr(tjto, metodo)('"alimentos avoengos"', paginas=3)
@@ -78,7 +85,7 @@ def test_cjpg_sentencas_le_o_total_da_aba_de_sentencas(tjto):
     pagina_1 = load_sample("tjto", "cjpg/sentencas_page_01.html")
     for start, corpo in ((0, pagina_1), (20, re.sub(r'data-id="([0-9a-f]+)"', r'data-id="\1-p2"', pagina_1))):
         _add_post('"despejo"', start=start, sample_path="cjpg/sentencas_page_01.html",
-                  instancia="1", tipo_documento="sentencas", corpo=corpo)
+                  escopo=PRIMEIRO_GRAU, tipo_documento="sentencas", corpo=corpo)
 
     df = tjto.cjpg('"despejo"', paginas=range(1, 3), tipo_documento="sentencas")
 
