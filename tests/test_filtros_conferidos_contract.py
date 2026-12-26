@@ -335,17 +335,14 @@ def test_nome_do_tjro_com_minuscula_na_lista_vai_como_esta_nela():
     assert corpo_json_enviado(pedido)["fields"]["ds_nome.raw"] == "PJe - Usuário de Remessa"
 
 
-@pytest.mark.parametrize("filtro", ["relator", "classe"])
 @responses.activate
-def test_so_digitos_em_filtro_sem_id_do_tjro_tambem_e_conferido(filtro):
+def test_so_digitos_em_filtro_sem_id_do_tjro_tambem_e_conferido():
     _TJRO.registrar()
 
-    if filtro == "relator":
-        with pytest.raises(ValueError, match="relator '123' não está"):
-            _TJRO.fazer(relator="123")
-    else:
-        with pytest.warns(UserWarning, match="classe '123' não está"):
-            _TJRO.fazer(classe="123")
+    with pytest.raises(ValueError, match="relator '123' não está"):
+        _TJRO.fazer(relator="123")
+    with pytest.warns(UserWarning, match="classe '123' não está"):
+        _TJRO.fazer(classe="123")
 
 
 def test_instancia_do_tjro_com_espaco_levanta():

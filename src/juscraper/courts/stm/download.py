@@ -4,7 +4,7 @@ from __future__ import annotations
 import functools
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import requests
@@ -184,7 +184,7 @@ def build_cjsg_params(
         params |= {"search_filter": "busca_avancada", "q": consulta, "q_or": ""}
     params |= {"start": str((pagina - 1) * RESULTS_PER_PAGE), "rows": str(RESULTS_PER_PAGE)}
     for nome, valor in filtros.items():
-        if valor and valor.strip():
+        if valor:
             params[FILTROS_DO_CJSG[nome]] = valor_do_filtro(valor)
     return params
 
@@ -231,7 +231,7 @@ def _ler_catalogo(request_fn: RequestFn, aba: Aba) -> dict[str, Opcoes[str]]:
     doc = parse_html(baixar_pagina(request_fn, params_do_catalogo(aba.params), aba.perfil))
     links = [link.attrib["href"] for link in css_select(doc, "ul.dropdown-menu a[href]")]
     # O filtro é o último parâmetro do link, com o valor sem codificação (também o "&").
-    return {
+    listas = {
         filtro: opcoes_do_portal(
             [link.split(f"&{campo}=", 1)[1] for link in links if f"&{campo}=" in link],
             rotulo="STM",
@@ -240,6 +240,7 @@ def _ler_catalogo(request_fn: RequestFn, aba: Aba) -> dict[str, Opcoes[str]]:
         )
         for filtro, campo in aba.campos.items()
     }
+    return {filtro: replace(opcoes, ignora_espaco=True) for filtro, opcoes in listas.items()}
 
 
 @dataclass(frozen=True)
@@ -259,15 +260,15 @@ class Aba:
 
 def conferir_filtros(
     filtros: Mapping[str, str | None], aba: Aba, request_fn: RequestFn, catalogos: CatalogosLidos | None
-) -> dict[str, str]:
-    """Os ``filtros`` informados, com o valor como o menu "Filtrar por" da aba o escreve.
+) -> dict[str, str | None]:
+    """Os filtros da ``aba``, com o valor como o menu "Filtrar por" dela o escreve.
 
     O menu custa um pedido, só quando algum filtro vem, e uma vez por aba em cada raspador. O portal aceita um valor
     só, e guarda o nome de alguns relatores do acórdão também com espaço nas pontas (26/12/2026: 1 ou 2 documentos
     em cada um, contra 14 a 117 no nome sem ele): vai o nome sem o espaço, com um aviso do que ficou de fora.
 
     Args:
-        filtros: O valor de cada filtro de ``aba.campos``; ``None`` ou vazio fica de fora.
+        filtros: O valor de cada filtro de ``aba.campos``; ``None`` ou em branco volta como ``None``.
         aba: A aba da busca.
         request_fn: Função HTTP com retry e ``raise_for_status``.
         catalogos: As listas já lidas pela instância do raspador; com ``None``, são lidas nesta busca.
@@ -287,7 +288,7 @@ def conferir_filtros(
                 f"STM: o portal guarda {filtro} {nome!r} também como {outros}, com outro espaço, e aceita um nome por "
                 "busca: os documentos desses nomes ficaram de fora. Para trazê-los, repita a busca com cada um."
             )
-    return {filtro: nome for filtro, [nome] in nomes.items()}
+    return {filtro: nomes[filtro][0] if filtro in nomes else None for filtro in aba.campos}
 
 
 def _no_trecho(html: str, ancora: str, **cascata: Any) -> int | None:
@@ -380,8 +381,8 @@ def cjsg_download_manager(
             tabelas ficam na pasta.
     """
     # O menu é lido no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
-    catalogos: CatalogosLidos | None = busca.pop("catalogos", None)
     request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
+    catalogos: CatalogosLidos | None = busca.pop("catalogos", None)
     aba = Aba("cjsg", build_cjsg_params("*"), FILTROS_DO_CJSG)
     conferido = functools.cache(lambda: busca | conferir_filtros(busca, aba, request_fn, catalogos))
     return baixar_paginas_pedidas(

@@ -122,7 +122,7 @@ def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str, nomes: Mapping[str, list[s
 
 
 def _build_params(
-    inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str, nomes: Mapping[str, list[str]] | None = None
+    inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str, nomes: Mapping[str, list[str]]
 ) -> dict[str, Any]:
     """A query string da busca, na ordem da URL, com a ``pagina`` 1-based e o ``core`` consultado.
 
@@ -130,7 +130,7 @@ def _build_params(
     """
     params = {
         "core": core,
-        "q": _q(inp, core, nomes or {}),
+        "q": _q(inp, core, nomes),
         "page": pagina,
         "per_page": inp.tamanho_pagina,
     }

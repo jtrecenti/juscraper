@@ -112,6 +112,9 @@ class Opcoes(Generic[_V]):
         completa: ``False`` quando o portal também filtra por nomes que não
             estão na lista (as facetas do TJES param em 100 nomes): o nome fora
             dela não é erro, e :meth:`grafias` diz o que dela mandar junto.
+        ignora_espaco: As opções que só diferem por espaço sobrando não são
+            ambíguas em :meth:`valor`: vale a sem ele. Quem liga avisa das
+            demais (:meth:`com_outro_espaco`), que trazem outros documentos.
     """
 
     opcoes: list[Opcao[_V]]
@@ -123,6 +126,7 @@ class Opcoes(Generic[_V]):
     dica: str = ""
     com_valor: bool = False
     completa: bool = True
+    ignora_espaco: bool = False
     _por_nome: dict[str, list[Opcao[_V]]] = field(init=False, repr=False, default_factory=dict)
     _por_atalho: dict[str, list[Opcao[_V]]] = field(init=False, repr=False, default_factory=dict)
 
@@ -158,8 +162,7 @@ class Opcoes(Generic[_V]):
         Raises:
             ValueError: Como em :meth:`valores`, e também quando ``nome``
                 casa com mais de uma opção e não é exatamente o nome de uma
-                delas. As que só diferem por espaço sobrando não são
-                ambíguas: vale a sem ele (:meth:`com_outro_espaco` diz as demais).
+                delas.
         """
         if not (candidatas := self._candidatas(nome)):
             raise self._desconhecidos([nome])
@@ -242,7 +245,7 @@ class Opcoes(Generic[_V]):
         if all(op.valor == candidatas[0].valor for op in candidatas):
             return candidatas[0].valor
         exatas = [op for op in candidatas if op.nome == nome]
-        if not exatas and len({tuple(op.nome.split()) for op in candidatas}) == 1:
+        if self.ignora_espaco and not exatas and len({tuple(op.nome.split()) for op in candidatas}) == 1:
             exatas = [op for op in candidatas if op.nome == " ".join(op.nome.split())]
         if exatas and all(op.valor == exatas[0].valor for op in exatas):
             return exatas[0].valor

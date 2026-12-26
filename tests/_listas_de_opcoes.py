@@ -75,7 +75,6 @@ def e_lista(url: str | None) -> bool:
         or url == URL_DO_TJRO
         or f"q={TERMO_DO_CATALOGO}" in url
         or (url.startswith(URL_DO_STM) and url.endswith("rows=1"))
-        or "&rows=1&" in url
     )
 
 

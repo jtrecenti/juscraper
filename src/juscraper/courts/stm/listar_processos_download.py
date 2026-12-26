@@ -67,7 +67,7 @@ def build_processos_params(pesquisa: str, pagina: int = 1, **filtros: str | None
         "rows": str(PROCESSOS_POR_PAGINA),
     }
     for nome, valor in filtros.items():
-        if valor and valor.strip():
+        if valor:
             params[FILTROS[nome]] = valor_do_filtro(valor)
     return params
 
@@ -122,8 +122,8 @@ def processos_download_manager(
             tabelas ficam na pasta.
     """
     # O menu é lido no primeiro pedido da busca, e não antes: a retomada completa não pede nada.
-    catalogos: CatalogosLidos | None = filtros.pop("catalogos", None)
     request_fn = IntervaloEntrePedidos().em_cada(sleep_time, request_fn)  # a lista de opções também espera
+    catalogos: CatalogosLidos | None = filtros.pop("catalogos", None)
     aba = Aba("processos", build_processos_params(""), {f: campo for f, campo in FILTROS.items() if f != "meio"})
     conferido = functools.cache(lambda: filtros | conferir_filtros(filtros, aba, request_fn, catalogos))
     return baixar_paginas_pedidas(
