@@ -42,8 +42,8 @@ SEARCH_CASES = [par for par in TODOS if issubclass(par.schema, PaginasMixin)]
 
 #: ``listar_*`` sem paginas: a lista vem inteira, num pedido por item da entrada ou, nas facetas, num so.
 _LISTA_INTEIRA = {"listar_facetas", "listar_pecas"}
-#: Busca no índice local, sem páginas a pedir ao portal.
-_BUSCA_LOCAL = {"stj.listar_decisoes"}
+#: Arquivos inteiros guardados no computador, sem páginas a pedir ao portal.
+_BUSCA_LOCAL = {"stf.listar_dados_abertos", "stj.listar_decisoes"}
 
 
 def _e_busca(endpoint: str) -> bool:

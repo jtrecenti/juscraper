@@ -157,6 +157,9 @@ def _linhas_com_accept_encoding(arvore: ast.Module) -> list[int]:
 
 #: O módulo que declara ``Accept-Encoding`` -> por quê.
 ACCEPT_ENCODING_JUSTIFICADO = {
+    "courts/stf/corte_aberta.py": (
+        "identity, no pedido de um byte que informa o tamanho do arquivo: com gzip, o portal não responde ao Range"
+    ),
     "utils/cache_de_arquivos.py": (
         "identity, no pedido que continua um download: o Range conta bytes do arquivo, e não os do corpo comprimido"
     ),

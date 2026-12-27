@@ -98,7 +98,7 @@ Passe a sigla do tribunal a `jus.scraper()`. Por exemplo, `jus.scraper("tjms").c
 
 <!-- tabela-cobertura:fim -->
 
-- No [STF](https://jtrecenti.github.io/juscraper/stf.html), use `contar_decisoes` e `listar_decisoes` para pesquisar jurisprudência (os acórdãos ou, com `base="decisoes"`, as monocráticas), e `listar_pecas` e `baixar_pecas` para as peças dos autos (petição inicial, decisões, manifestações).
+- No [STF](https://jtrecenti.github.io/juscraper/stf.html), use `contar_decisoes` e `listar_decisoes` para pesquisar jurisprudência (os acórdãos ou, com `base="decisoes"`, as monocráticas), e `listar_pecas` e `baixar_pecas` para as peças dos autos (petição inicial, decisões, manifestações). `listar_dados_abertos` traz as tabelas do Corte Aberta (acervo, decisões, repercussão geral, controle concentrado).
 - No [STJ](https://jtrecenti.github.io/juscraper/stj.html), use `listar_decisoes` e `contar_decisoes` para pesquisar os acórdãos dos dados abertos do tribunal, que ficam copiados no seu computador, e `baixar_acordaos` para os PDFs.
 - Na [Justiça Eleitoral](https://jtrecenti.github.io/juscraper/tribunais/tse.html), use `jus.scraper("tse")` para baixar o inteiro teor de decisões do TSE e dos TREs pelo código.
 - No [STM](https://jtrecenti.github.io/juscraper/tribunais/stm.html), você também pode consultar sessões de julgamento e pautas com `listar_sessoes` e `pautas`.

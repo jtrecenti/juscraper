@@ -17,6 +17,7 @@ Tabelas geradas em 2026-12-27.
 | STF | `listar_pecas` | Não verificado | - | - |
 | STF | `baixar_peca` | Não verificado | - | - |
 | STF | `baixar_pecas` | Não verificado | - | - |
+| STF | `listar_dados_abertos` | Não verificado | - | - |
 | STJ | `listar_decisoes` | Não verificado | - | - |
 | STJ | `contar_decisoes` | Não verificado | - | - |
 | STJ | `atualizar_espelhos` | Não verificado | - | - |

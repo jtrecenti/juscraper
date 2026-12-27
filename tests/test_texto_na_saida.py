@@ -82,7 +82,12 @@ def _texto_com_troca(texto: str, troca: str) -> str:
 def _arquivo_com_troca(arquivo: Path, troca: str, pasta: Path) -> Path:
     copia = pasta / arquivo.parent.name / arquivo.name  # o eSAJ lê o número do processo no nome da pasta
     copia.parent.mkdir(parents=True, exist_ok=True)
-    copia.write_text(_texto_com_troca(decodificar_html(arquivo.read_bytes()), troca), encoding="utf-8")
+    texto = decodificar_html(arquivo.read_bytes())
+    if arquivo.suffix == ".csv":  # os nomes das colunas ficam, e nada vai às pontas, onde seria outra linha
+        cabecalho, fim, linhas = texto.partition("\n")
+        copia.write_text(f"{cabecalho}{fim}{_ENTRE_PALAVRAS.sub(troca, linhas)}", encoding="utf-8")
+        return copia
+    copia.write_text(_texto_com_troca(texto, troca), encoding="utf-8")
     return copia
 
 

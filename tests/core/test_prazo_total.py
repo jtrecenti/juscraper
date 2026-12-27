@@ -234,6 +234,9 @@ def _pedidos_sem_prazo(arvore: ast.Module) -> list[int]:
 
 #: O módulo com um pedido em streaming, e só um -> por que o corpo é lido fora do prazo total.
 STREAMING_JUSTIFICADO = {
+    "courts/stf/corte_aberta.py": (
+        "a tabela de dados abertos passa de 70 MB, pelo mesmo caminho do STJ (utils/cache_de_arquivos.py)"
+    ),
     "courts/stj/client.py": (
         "o arquivo de espelhos passa de 100 MB: não cabe na memória nem no prazo total de uma conexão lenta. O prazo "
         "vale por leitura, e o que já veio fica no disco (utils/cache_de_arquivos.py)"

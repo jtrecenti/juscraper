@@ -36,7 +36,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Tribunal | Funcionalidades Disponíveis |
 |----------|-----------------------------|
-| STF      | baixar_peca, baixar_pecas, contar_decisoes, listar_decisoes, listar_facetas, listar_pecas |
+| STF      | baixar_peca, baixar_pecas, contar_decisoes, listar_dados_abertos, listar_decisoes, listar_facetas, listar_pecas |
 | STJ      | atualizar_espelhos, baixar_acordao, baixar_acordaos, contar_decisoes, listar_decisoes |
 | TSE      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores |
 | STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |

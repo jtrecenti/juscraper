@@ -1,0 +1,28 @@
+{
+ "versao": "2026-12-27T09:11:54.845Z",
+ "linhas": 2,
+ "tipos": {
+  "idFatoDecisao": "texto",
+  "Processo": "texto",
+  "Relator atual": "texto",
+  "Nome Ministro (a)": "texto",
+  "Meio Processo": "texto",
+  "Origem decisão": "texto",
+  "Ambiente julgamento": "texto",
+  "Data de autuação": "data",
+  "Data baixa": "texto",
+  "Indicador colegiado": "texto",
+  "Ano da decisão": "numero",
+  "Data da decisão": "data",
+  "Tipo decisão": "texto",
+  "Andamento decisão": "texto",
+  "Observação do andamento": "texto",
+  "Ramo direito": "texto",
+  "Assuntos do processo": "texto",
+  "Indicador de tramitação": "texto",
+  "Órgão julgador": "texto",
+  "Descrição Procedência Processo": "texto",
+  "Descrição Órgão Origem": "texto",
+  "Qde decisões": "numero"
+ }
+}

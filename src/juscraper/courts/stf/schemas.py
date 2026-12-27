@@ -12,6 +12,7 @@ from ...schemas import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     DiretorioMixin,
+    EntradaEstrita,
     NomeOuLista,
     NoneUsaOPadrao,
     OutputCJSGBase,
@@ -169,3 +170,16 @@ class OutputBaixarPecasSTF(OutputListarPecasSTF):
     """Colunas de :meth:`STFScraper.baixar_pecas`: as do :class:`OutputListarPecasSTF` e o PDF."""
 
     caminho_peca: str | None = None
+
+
+class InputListarDadosAbertosSTF(EntradaEstrita):
+    """Filtros de :meth:`STFScraper.listar_dados_abertos`."""
+
+    tabela: str = Field(
+        description=f"Tabela do painel, como ``decisoes_2026``, {PELO_NOME_DA_OPCAO}."
+    )
+    atualizar: bool = Field(default=True, description="``False`` lê a cópia local, sem nenhum pedido.")
+
+
+class OutputListarDadosAbertosSTF(SaidaAberta):
+    """Colunas de :meth:`STFScraper.listar_dados_abertos`: as da tabela pedida."""
