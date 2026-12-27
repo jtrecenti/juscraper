@@ -11,7 +11,7 @@ from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto, texto_em_linhas
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.html import decodificar_html
-from juscraper.core.tabelas import coerce_iso_date_columns
+from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, coerce_iso_date_columns
 from juscraper.schemas.cjsg import Instancia
 
 
@@ -115,7 +115,8 @@ def _processo_e_numero_do_themis(numero: object, documento: object) -> tuple[obj
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
-    'processo', 'numero_themis', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
+    'processo', 'numero_themis', 'relator', 'orgao_julgador', 'data_julgamento', 'data_hora_julgamento',
+    'data_publicacao',
     'classe', 'assunto', 'nome_tribunal', 'instancia', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
     'documento_text', 'documento_tiff', 'ementa_text', 'mes_ano_publicacao', 'origem',
     'secao', 'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
@@ -171,5 +172,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     df = pd.DataFrame(resultados, columns=_COLUNAS)
     # O portal manda só os 20 dígitos; ``processo`` sai no formato CNJ, como nos outros tribunais.
     df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
-    coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
+    # ``data_julgamento`` traz a hora em alguma decisão do Themis; as demais datas são a meia-noite de Brasília.
+    coerce_iso_date_and_datetime_columns(df, ["data_julgamento"])
+    coerce_iso_date_columns(df, ["data_publicacao"], com_hora=True)
     return df

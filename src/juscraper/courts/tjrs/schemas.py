@@ -1,6 +1,7 @@
 """Schemas do ``cjsg`` do TJRS."""
 from __future__ import annotations
 
+from datetime import datetime
 from numbers import Integral
 from typing import ClassVar, Literal
 
@@ -107,6 +108,7 @@ class OutputCJSGTJRS(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     # O número do Themis, o sistema anterior ao eproc (``70068814219``); ``processo`` traz o CNJ do
     # cabeçalho do texto, ou o mesmo número quando o texto não o traz (#12).
     numero_themis: str | None = None
+    data_hora_julgamento: datetime | None = None
     classe: str | None = None
     assunto: str | None = None
     nome_tribunal: str | None = None

@@ -45,7 +45,7 @@ _MAIN_FIELDS = [
 # o primeiro de ``_MAIN_FIELDS``), a instância (depois do órgão), a hora da juntada e as datas dos cores legados.
 _ORDEM_COLUNAS = [
     "processo", "numero_antigo", *_MAIN_FIELDS[1:4], "instancia", *_MAIN_FIELDS[4:],
-    "data_hora_juntada", "data_julgamento", "data_publicacao",
+    "data_hora_juntada", "data_julgamento", "data_hora_julgamento", "data_publicacao",
 ]
 
 _EXTRA_FIELDS = [
@@ -195,6 +195,8 @@ def _colunas_do_core(core: str) -> dict[str, None]:
     colunas = dict.fromkeys(_campos_do_core(core).values())
     if core == "legado":
         colunas["numero_antigo"] = None
+    if core == "turma_recursal_legado":
+        colunas["data_hora_julgamento"] = None
     if core != CJPG_CORE:
         colunas["instancia"] = None
     return colunas
@@ -234,9 +236,12 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
     df = pd.DataFrame(linhas, columns=list(colunas or _colunas_do_core(core_sem_pagina)))
     df = colunas_na_ordem(df, _ORDEM_COLUNAS)
 
-    # ``dt_juntada`` traz a hora; as datas dos cores legados são só a meia-noite de Brasília.
-    coerce_iso_date_and_datetime_columns(df, ["dt_juntada"])
-    coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
+    # ``dt_juntada`` traz a hora, e ``data_julgamento``, só no ``turma_recursal_legado``: as datas do ``legado`` são
+    # a meia-noite de Brasília.
+    com_hora, sem_hora = ["dt_juntada"], ["data_publicacao"]
+    (com_hora if "data_hora_julgamento" in df.columns else sem_hora).append("data_julgamento")
+    coerce_iso_date_and_datetime_columns(df, com_hora)
+    coerce_iso_date_columns(df, sem_hora, com_hora=True)
     return df
 
 

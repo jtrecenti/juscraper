@@ -610,6 +610,9 @@ tabelas de tribunais diferentes pela mesma coluna dependia disso.
 | TJRN | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
 | TJES | `cjsg`, `cjsg_parse`, `cjpg`, `cjpg_parse` | (já em `date`) | `data_hora_juntada` |
 | TJDFT | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_publicacao` |
+| TJGO | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_publicacao` |
+| TJES | `cjsg`, `cjsg_parse` com `core="turma_recursal_legado"` | (já em `date`) | `data_hora_julgamento` |
+| TJRS | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, 00:00 onde o portal só grava o dia |
 | STM | `listar_processos` | `data_autuacao` (era `datetime`) | `data_hora_autuacao` |
 | STM | `movimentacoes` | `data` (era `datetime`) | `data_hora` |
 | PDPJ | `cpopg`, `pesquisa` | `data_atualizacao`; em `pesquisa`, também `data_ultimo_movimento` e `data_primeiro_ajuizamento` | `data_hora_*` de cada uma |
@@ -674,8 +677,8 @@ seguinte. O exemplo acima é 22:30 de 19/11 em Brasília, e saía 20/11.
 | TJMT | `data_julgamento`, `data_publicacao`, quando gravadas com fuso | `data_hora_julgamento`, `data_hora_publicacao` |
 
 A meia-noite de Brasília escrita em UTC (`T03:00:00Z`, ou `T02:00:00Z` no
-horário de verão), como gravam o TJRS, o TJBA, o TJDFT e os cores legados do
-TJES, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
+horário de verão), como gravam o TJBA, o core `legado` do TJES, quase sempre o
+TJRS e, no julgamento, o TJDFT, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
 UTC (ver "Filtros de data"). No TJRN, a assinatura sem hora (1º grau) é o dia
 em UTC, e `data_julgamento` pode vir um dia depois de `data_publicacao` na
 mesma linha. Para ter o dia em UTC da 0.7.0 no TJRN, no TJES e no TJDFT,

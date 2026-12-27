@@ -39,6 +39,7 @@ def test_cjsg_parse_linha_inteira_do_sample():
         "relator": "José Conrado Kurtz de Souza",
         "orgao_julgador": "Primeira Câmara Criminal",
         "data_julgamento": datetime.date(2026, 11, 4),
+        "data_hora_julgamento": datetime.datetime.fromisoformat("2026-11-04T00:00"),
         "data_publicacao": datetime.date(2026, 11, 5),
         "classe": "Embargos Infringentes e de Nulidade",
         "assunto": "Execução Penal",
