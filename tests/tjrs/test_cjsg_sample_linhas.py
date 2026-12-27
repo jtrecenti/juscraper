@@ -6,6 +6,7 @@ só em ``processo``, ``relator`` e ``url``, e as mensagens de erro não eram con
 import datetime
 import json
 
+import pandas as pd
 import pytest
 import responses
 from responses.matchers import urlencoded_params_matcher
@@ -39,6 +40,7 @@ def test_cjsg_parse_linha_inteira_do_sample():
         "relator": "José Conrado Kurtz de Souza",
         "orgao_julgador": "Primeira Câmara Criminal",
         "data_julgamento": datetime.date(2026, 11, 4),
+        "data_hora_julgamento": pd.NaT,
         "data_publicacao": datetime.date(2026, 11, 5),
         "classe": "Embargos Infringentes e de Nulidade",
         "assunto": "Execução Penal",
@@ -110,6 +112,15 @@ def test_cjsg_parse_todas_as_linhas_dos_samples_trazem_os_campos_lidos():
     assert df[cheias].notna().all().all(), df[cheias].isna().sum()
     assert all(isinstance(valor, datetime.date) for valor in df["data_julgamento"])
     assert all(isinstance(valor, datetime.date) for valor in df["data_publicacao"])
+
+
+@pytest.mark.parametrize("sample", ["turmas_recursais.json", "tribunal_de_alcada.json", "single_page.json"])
+def test_data_sem_hora_deixa_a_data_hora_vazia_tambem_no_horario_de_verao(sample):
+    """O portal grava só o dia como ``T03:00:00Z``, que no horário de verão até 2019 viraria 01:00."""
+    df = jus.scraper("tjrs").cjsg_parse([_bruto(sample)])
+
+    assert df["data_julgamento"].notna().all()
+    assert df["data_hora_julgamento"].isna().all()
 
 
 # --- envelope de erro do Solr ---

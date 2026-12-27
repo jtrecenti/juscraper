@@ -275,6 +275,8 @@ class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
 
     instancia: Instancia | None = None
     tipo_decisao: TipoDaDecisao | None = None
+    # Só no core ``turma_recursal_legado``: o ``legado`` não dá a hora.
+    data_hora_julgamento: datetime | None = None
     # Só no core ``legado``: os números que a fonte junta ao CNJ com " | ".
     numero_antigo: str | None = None
 

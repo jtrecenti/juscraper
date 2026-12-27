@@ -5,6 +5,7 @@ antigo (``70068814219``). O CNJ aparece no cabeçalho do texto, ``Nº 7006881421
 (Nº CNJ: 0091615-08.2016.8.21.7000)``, nas decisões de 2011 em diante.
 """
 import json
+from datetime import date, datetime
 from typing import Any
 
 import pytest
@@ -64,6 +65,14 @@ def test_sem_o_cabecalho_do_proprio_numero_processo_fica_com_o_numero_antigo(tex
     linha = _ler(_com_texto(texto))
 
     assert (linha["processo"], linha["numero_themis"]) == (THEMIS, THEMIS)
+
+
+def test_a_hora_do_julgamento_sai_no_horario_de_brasilia():
+    """``2016-03-31T19:58:32Z`` é 16:58:32 em Brasília."""
+    linha = _ler(_bruto())
+
+    assert linha["data_julgamento"] == date(2016, 3, 31)
+    assert linha["data_hora_julgamento"] == datetime.fromisoformat("2016-03-31T16:58:32")
 
 
 def test_decisao_do_eproc_nao_tem_numero_themis():

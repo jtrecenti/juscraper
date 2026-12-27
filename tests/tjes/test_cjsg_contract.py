@@ -66,7 +66,11 @@ def test_cjsg_core_turma_recursal_legado_preenche_colunas_canonicas(mocker):
     assert primeira["relator"] == "PAULA CHEIM JORGE"
     assert primeira["classe"] == "Recurso Inominado"
     assert "ACÓRDÃO" in primeira["ementa"]
+    # "2017-02-16T16:59:43Z", no horário de verão (UTC-2).
     assert primeira["data_julgamento"] == datetime.date(2017, 2, 16)
+    assert primeira["data_hora_julgamento"] == datetime.datetime.fromisoformat("2017-02-16T14:59:43")
+    colunas = list(df.columns)
+    assert colunas[colunas.index("data_julgamento") + 1] == "data_hora_julgamento"
 
 
 @responses.activate
