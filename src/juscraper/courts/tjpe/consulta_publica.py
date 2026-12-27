@@ -26,6 +26,8 @@ if TYPE_CHECKING:
     from juscraper.core import waf as _waf
 
     from .._trf import download as _trf_download
+
+    obter_waf_token = _waf.obter_waf_token
 else:
     _waf = modulo_sob_demanda("juscraper.core.waf")
     _trf_download = modulo_sob_demanda("juscraper.courts._trf.download")

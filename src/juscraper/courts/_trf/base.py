@@ -63,6 +63,12 @@ if TYPE_CHECKING:
     from .derivados import PaginaDeDerivados
     from .download import FormFieldIds, SessaoRenovadaExpiradaError
     from .schemas import InputCpopgTRF
+
+    build_search_payload = _download_mod.build_search_payload
+    ca_da_busca = _download_mod.ca_da_busca
+    fetch_detail = _download_mod.fetch_detail
+    parse_detail = _parse_mod.parse_detail
+    submit_search = _download_mod.submit_search
 else:
     _schemas_gerais = modulo_sob_demanda("juscraper.schemas")
     _cnj = modulo_sob_demanda("juscraper.common.cnj")

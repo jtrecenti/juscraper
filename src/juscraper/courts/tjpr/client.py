@@ -28,6 +28,8 @@ if TYPE_CHECKING:
     from . import schemas as _schemas_mod
     from .schemas import InputCJSGTJPR
 
+    completar_pagina = _download_mod.completar_pagina
+
     _BaseTJPR = CjsgDownloadScraper[InputCJSGTJPR]
 else:
     _core_download = modulo_sob_demanda("juscraper.core.download")

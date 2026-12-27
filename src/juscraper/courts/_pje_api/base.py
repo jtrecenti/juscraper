@@ -43,6 +43,11 @@ if TYPE_CHECKING:
     from . import parse as _parse_mod
     from . import vinculos as _pje_vinculos
     from .schemas import CnjInputPJe
+
+    baixar_dados_do_numero = _download_mod.baixar_dados_do_numero
+    baixar_documento = _download_mod.baixar_documento
+    parse_processo = _parse_mod.parse_processo
+    token_valido = _download_mod.token_valido
 else:
     _schemas_gerais = modulo_sob_demanda("juscraper.schemas")
     _cnj = modulo_sob_demanda("juscraper.common.cnj")

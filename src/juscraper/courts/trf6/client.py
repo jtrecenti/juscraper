@@ -48,6 +48,8 @@ if TYPE_CHECKING:
     from . import parse as _parse_mod
     from . import schemas as _schemas_mod
     from .schemas import InputCpopgTRF6
+
+    parse_detail = _parse_mod.parse_detail
 else:
     _schemas_gerais = modulo_sob_demanda("juscraper.schemas")
     _cnj = modulo_sob_demanda("juscraper.common.cnj")
