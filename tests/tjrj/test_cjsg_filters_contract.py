@@ -6,6 +6,7 @@ The TJRJ ASPX backend exposes only year-level granularity (``cmbAnoInicio``
 ``extra="forbid"`` (refs #93, #143). Code that previously relied on the
 silent ``warn_unsupported`` behaviour now receives a :class:`TypeError`.
 """
+import re
 import warnings
 
 import pandas as pd
@@ -126,8 +127,46 @@ def _codigos_enviados(filtro: str) -> list[str]:
     ]
 
 
+#: Órgãos que cada origem só mostra com a competência escolhida (27/12/2026).
+_ORGAOS_DA_COMPETENCIA = {
+    ("1", "2"): {"449": "PRIMEIRA CÂMARA CRIMINAL", "17902": "NONA CAMARA CRIMINAL"},
+    ("4", "2"): {"682": "CAPITAL 1a. TURMA RECURSAL DOS JUI ESP CRIMINAIS"},
+    ("4", "3"): {"6740": "Segunda Turma Recursal Fazendária"},
+}
+
+
+def _add_postbacks_de_competencia() -> None:
+    """O formulário com a lista de órgãos de cada competência, na resposta ao postback de ``cmbCompetencia``."""
+    for (origem, competencia), orgaos in _ORGAOS_DA_COMPETENCIA.items():
+        opcoes = "".join(f'<option value="{codigo}">{nome}</option>' for codigo, nome in orgaos.items())
+        html, trocas = re.subn(
+            r'(<select[^>]*cmbOrgaoJulgador"[^>]*>).*?(</select>)', rf"\g<1>{opcoes}\g<2>", form_html(), flags=re.DOTALL
+        )
+        assert trocas == 1
+        p = "ctl00$ContentPlaceHolder1$"
+        corpo = {
+            "__EVENTTARGET": f"{p}cmbCompetencia", f"{p}cmbCompetencia": competencia, f"{p}cmbOrigem": origem,
+            f"{p}hfCodOrgs": "",
+        }
+        responses.add(
+            responses.POST, FORM_URL, body=html, content_type="text/html; charset=utf-8",
+            match=[urlencoded_body_subset_matcher(corpo)],
+        )
+
+
+def _competencias_abertas() -> list[tuple[str, str]]:
+    """A origem e a competência de cada postback de ``cmbCompetencia``, na ordem."""
+    p = "ctl00$ContentPlaceHolder1$"
+    corpos = [corpo_form_enviado(c.request) for c in responses.calls if c.request.url == FORM_URL and c.request.body]
+    return [
+        (corpo[f"{p}cmbOrigem"], corpo[f"{p}cmbCompetencia"])
+        for corpo in corpos if corpo["__EVENTTARGET"] == f"{p}cmbCompetencia"
+    ]
+
+
 def _add_busca(*, origem_4: bool = False) -> None:
     """O formulário e as buscas, sem conferir o corpo; com ``origem_4``, também o postback da Turma Recursal."""
+    _add_postbacks_de_competencia()
     add_form_get()
     if origem_4:
         responses.add(
@@ -204,7 +243,6 @@ def test_codigo_com_um_nome_em_cada_instancia_vale_pelos_dois(mocker, nome, codi
 @pytest.mark.parametrize(
     ("filtro", "nomes", "mensagem"),
     [
-        ("orgao_codigo", "Primeira Câmara Criminal", r"mais parecidos: \['.*câmaras criminais.*passe o código"),
         ("magistrado_codigo", "13772;Ana Maria Pereira", r"'Ana Maria Pereira' não está.*'13772: ANA MARIA PEREIRA DE"),
         ("magistrado_codigo", "Fulano Xpto;Beltrano Xpto", r"\['Fulano Xpto', 'Beltrano Xpto'\] não estão"),
     ],
@@ -217,6 +255,54 @@ def test_nome_inexistente_levanta_antes_da_busca(mocker, filtro, nomes, mensagem
         jus.scraper("tjrj").cjsg("dano moral", paginas=1, ano_inicio=2024, **{filtro: nomes})
 
     assert len(responses.calls) == 2  # os formulários das duas instâncias
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("nome", "busca", "codigo", "abertas"),
+    [
+        ("primeira camara criminal", {"turmas_recursais": False}, "449", [("1", "2")]),
+        ("Nona Câmara Criminal;431;Segunda Câmara Cível", {"turmas_recursais": False}, "431;17902;432", [("1", "2")]),
+        ("Primeira Câmara Criminal", {"competencia": 2}, "449", [("1", "2")]),
+        ("segunda turma recursal fazendaria", {"competencia": 3, "segundo_grau": False}, "6740", [("4", "3")]),
+        ("Segunda Turma Recursal Fazendária", {}, "6740", [("1", "2"), ("4", "2"), ("4", "3")]),
+    ],
+)
+def test_orgao_de_outra_competencia_pelo_nome_le_a_lista_dela_uma_vez_por_raspador(
+    mocker, nome, busca, codigo, abertas
+):
+    mocker.patch("time.sleep")
+    _add_busca(origem_4=True)
+    tjrj = jus.scraper("tjrj")
+
+    for _ in range(2):
+        tjrj.cjsg("dano moral", paginas=1, ano_inicio=2024, orgao_codigo=nome, **busca)
+
+    enviados = {frozenset(enviado.split(";")) for enviado in _codigos_enviados("orgao_codigo") if enviado}
+    assert enviados == {frozenset(codigo.split(";"))}
+    assert _competencias_abertas() == abertas
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("busca", "abertas"),
+    [
+        ({"competencia": 1}, []),  # só se procura nas competências da busca
+        ({"turmas_recursais": False}, [("1", "2")]),
+        ({}, [("1", "2"), ("4", "2"), ("4", "3")]),
+    ],
+)
+def test_orgao_inexistente_levanta_depois_das_listas_das_competencias_da_busca(mocker, busca, abertas):
+    mocker.patch("time.sleep")
+    _add_busca(origem_4=True)
+
+    with pytest.raises(ValueError, match=r"mais parecidos: \['.*competências e das instâncias da busca"):
+        jus.scraper("tjrj").cjsg(
+            "dano moral", paginas=1, ano_inicio=2024, orgao_codigo="Vigésima Câmara Criminal", **busca
+        )
+
+    assert _competencias_abertas() == abertas
+    assert not any("ProcessarConsJuris" in str(c.request.url) for c in responses.calls)
 
 
 @responses.activate

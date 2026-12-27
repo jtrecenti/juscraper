@@ -263,8 +263,9 @@ TJES, do TJPI, do TJRN e do TJRO, o órgão e o relator do TJPB, o magistrado e 
   (`"Gabinete 06 - Des. Fulano"`, `"Des. Fulano"` ou `"Fulano"`). O portal aceita um id só, e alguns relatores têm
   mais de um: o nome deles levanta `ValueError` com as opções, e o id ou o nome inteiro escolhe uma.
 - No TJRJ, vários nomes e códigos vão num texto só, separados por `;`, e o título (`Des(a).`, `JDS. DES.`) não conta. O
-  nome é conferido no formulário das instâncias da busca, que abre com os órgãos da competência cível: as câmaras criminais
-  só vão pelo código.
+  órgão é procurado nas competências e nas instâncias da busca. O nome das câmaras criminais e das turmas recursais
+  criminais e fazendárias, que o formulário só mostra com a competência escolhida, custa de um a três pedidos a mais, uma
+  vez por raspador, assim como o nome que não existe; o código não custa nenhum.
 - Na `classe` do TSE, valem o nome e a sigla, e os dois levam a todas as siglas
   da classe: `"Consulta"`, `"CTA"` e `"CtaEl"` trazem as mesmas decisões, das
   siglas `CTA`, `CTA_` e `CtaEl`. Para ficar com uma só, filtre a coluna `siglaClasse`.

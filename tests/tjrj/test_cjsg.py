@@ -221,6 +221,27 @@ def test_cjsg_orgao_pelo_nome_nas_duas_instancias(tjrj: TJRJScraper):
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize(
+    ("busca", "codigo", "nome"),
+    [
+        ({"competencia": "2"}, "449", "Primeira Câmara Criminal"),
+        (
+            {"competencia": "3", "segundo_grau": False, "turmas_recursais": True},
+            "6739", "Capital 1 Turma Recursal dos Jui Esp Fazenda Pub.",
+        ),
+    ],
+)
+def test_cjsg_orgao_de_outra_competencia_pelo_nome(tjrj: TJRJScraper, busca: dict[str, Any], codigo: str, nome: str):
+    """O órgão que o formulário só mostra com a competência escolhida dá o mesmo pelo nome e pelo código."""
+    pelo_codigo = tjrj.cjsg_download(**BUSCA_2025 | busca, orgao_codigo=codigo, paginas=1)
+    pelo_nome = tjrj.cjsg_download(**BUSCA_2025 | busca, orgao_codigo=nome, paginas=1)
+    assert total_da_pagina_1(_RESPOSTA, pelo_nome) == total_da_pagina_1(_RESPOSTA, pelo_codigo) > 0
+    df = tjrj.cjsg_parse(pelo_nome)
+    assert df["orgao_julgador"].nunique() == 1
+    pd.testing.assert_frame_equal(df, tjrj.cjsg_parse(pelo_codigo))
+
+
+@pytest.mark.integration
 def test_cjsg_codigo_que_nao_existe_avisa(tjrj: TJRJScraper):
     """O portal devolve zero, sem erro, para o código que não existe (26/12/2026)."""
     with pytest.warns(UserWarning, match="orgao_codigo 999999 não está no combo"):
