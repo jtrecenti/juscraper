@@ -26,7 +26,7 @@ As aspas duplas buscam a frase exata.
 ```ipython3
 df = tjgo.cjsg('"dano moral"', paginas=range(1, 3))
 print(df.shape)
-df[["processo", "orgao_julgador", "relator", "data_julgamento"]].head()
+df[["processo", "orgao_julgador", "relator", "data_publicacao"]].head()
 ```
 
 ```myst-ansi
@@ -72,7 +72,7 @@ df_criminal["orgao_julgador"].value_counts()
 ```ipython3
 brutos = tjgo.cjsg_download("usucapião extraordinária", paginas=1)
 print(type(brutos), len(brutos), "página(s);", len(brutos[0]), "caracteres na primeira")
-tjgo.cjsg_parse(brutos)[["processo", "orgao_julgador", "data_julgamento"]].head(3)
+tjgo.cjsg_parse(brutos)[["processo", "orgao_julgador", "data_publicacao"]].head(3)
 ```
 
 ```myst-ansi

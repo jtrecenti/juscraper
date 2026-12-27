@@ -489,7 +489,7 @@
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s1">'"dano moral"'</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
-<span class="n">df</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"orgao_julgador"</span><span class="p">,</span> <span class="s2">"relator"</span><span class="p">,</span> <span class="s2">"data_julgamento"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+<span class="n">df</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"orgao_julgador"</span><span class="p">,</span> <span class="s2">"relator"</span><span class="p">,</span> <span class="s2">"data_publicacao"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
@@ -521,7 +521,7 @@
       <th>processo</th>
       <th>orgao_julgador</th>
       <th>relator</th>
-      <th>data_julgamento</th>
+      <th>data_publicacao</th>
     </tr>
   </thead>
   <tbody>
@@ -614,7 +614,7 @@ Name: count, dtype: int64
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">brutos</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg_download</span><span class="p">(</span><span class="s2">"usucapião extraordinária"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">brutos</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">brutos</span><span class="p">),</span> <span class="s2">"página(s);"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">brutos</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="s2">"caracteres na primeira"</span><span class="p">)</span>
-<span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg_parse</span><span class="p">(</span><span class="n">brutos</span><span class="p">)[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"orgao_julgador"</span><span class="p">,</span> <span class="s2">"data_julgamento"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg_parse</span><span class="p">(</span><span class="n">brutos</span><span class="p">)[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"orgao_julgador"</span><span class="p">,</span> <span class="s2">"data_publicacao"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -642,7 +642,7 @@ Name: count, dtype: int64
       <th></th>
       <th>processo</th>
       <th>orgao_julgador</th>
-      <th>data_julgamento</th>
+      <th>data_publicacao</th>
     </tr>
   </thead>
   <tbody>

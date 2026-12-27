@@ -719,10 +719,11 @@
 </section>
 <section id="julgado-em-que-nao-e-o-dia-do-julgamento">
 <h3>“Julgado em” que não é o dia do julgamento<a class="headerlink" href="#julgado-em-que-nao-e-o-dia-do-julgamento" title="Link para este cabeçalho">¶</a></h3>
-<p><strong>O que o sistema faz.</strong> Na busca de jurisprudência do TJGO, cada decisão traz “Julgado em”, com dia e hora. Em dois acórdãos conferidos no inteiro teor, essa data não era a do julgamento: a página dizia 07/03/2024, às 23:05 e às 23:06, e o texto, “04 de março de 2024”.</p>
-<p><strong>Por que passa despercebido.</strong> O rótulo diz “Julgado”, e a diferença é de poucos dias. Só a hora, perto da meia-noite, destoa.</p>
-<p><strong>O efeito na pesquisa.</strong> O tempo até o julgamento sai maior, e decisões do fim de um mês podem ir para o seguinte.</p>
-<p><em>Fonte:</em> quatro inteiros teores baixados em 26/12/2026 (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1470">#1470</a>). Os dois que trazem a data por extenso são os de cima; os outros dois não a trazem. É pouco para dizer que a diferença existe sempre, ou de quantos dias é. No juscraper, a coluna <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> do TJGO traz o “Julgado em” da página.</p>
+<p><strong>O que o sistema faz.</strong> Na busca de jurisprudência do TJGO, cada decisão traz “Julgado em”, com dia e hora. Essa data é a da publicação, e não a do julgamento. Até novembro de 2026, a página mostrava a mesma data com o rótulo “Publicado em”. O filtro “data de publicação” do formulário é o que a compara: em seis buscas de um dia só, de 2020 a 2026, as 257 decisões listadas (50 delas de turmas recursais) traziam em “Julgado em” o dia pedido.</p>
+<p><strong>Por que passa despercebido.</strong> O rótulo diz “Julgado”, e a diferença é de poucos dias.</p>
+<p><strong>O efeito na pesquisa.</strong> O tempo até o julgamento sai maior, e decisões do fim de um mês podem ir para o seguinte. Em 18 acórdãos de câmaras, de 2020 a 2026, que trazem no texto o dia do julgamento, “Julgado em” era o mesmo dia em 2, um dia depois em 4, dois dias depois em 9 e três dias depois em 3. Nunca vinha antes.</p>
+<p><strong>O que ainda não se sabe.</strong> De quantos dias é a diferença nas turmas recursais e nas monocráticas. Os 14 inteiros teores de turmas recursais conferidos não trazem a data do julgamento, só “datado e assinado digitalmente” ou algo parecido, e as buscas não acharam nenhuma monocrática para conferir.</p>
+<p><em>Fonte:</em> inteiros teores e buscas de 26/12/2026 (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1470">#1470</a>). O juscraper põe essa data na coluna <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, e a tabela do TJGO não tem <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>: o dia do julgamento, quando existe, está no inteiro teor.</p>
 </section>
 </section>
 <section id="sucesso-que-esconde-uma-falha">

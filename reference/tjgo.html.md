@@ -78,8 +78,9 @@ páginas vêm por pedidos HTTP comuns. Precisa do Chrome, do Chromium ou
 do Edge instalado e de um computador com tela: não roda no Google Colab nem em CI. Se o Turnstile mostrar
 a caixa “Confirme que é humano” na janela, a coleta para.
 
-O formulário filtra só pela data de publicação (`data_publicacao_*`);
-a data que a página mostra é a do julgamento.
+O formulário filtra só pela data de publicação (`data_publicacao_*`),
+e é ela que a página mostra, com o rótulo “Julgado em”. A busca não dá
+a data do julgamento.
 
 O portal conta decisões que não lista. Em 25/12/2026, faltavam quase
 todas as publicadas de 22/03/2021 a 27/10/2022, e a busca que chega a
@@ -128,9 +129,11 @@ compare com um termo muito comum antes de ler uma queda.
   : decisões antigas, que o portal mostra com ponto no lugar do
     hífen; sem número reconhecível, sai `None`, com
     `UserWarning`. `ementa` e `texto` trazem o mesmo
-    texto, a ementa que a página mostra; `data_julgamento` vem
-    do “Julgado em” da página, que pode ser dias depois do
-    julgamento (o dia dele está no inteiro teor); `instancia`, do nome do órgão,
+    texto, a ementa que a página mostra; `data_publicacao` vem
+    do “Julgado em” da página, que é a data da publicação (até 3 dias
+    depois do julgamento em 18 acórdãos de câmaras; nas turmas
+    recursais, não se sabe). A do julgamento só está no
+    inteiro teor, e nem sempre; `instancia`, do nome do órgão,
     diz de quem é a decisão (`"segundo_grau"` ou
     `"turma_recursal"`); `id_arquivo` é o do inteiro
     teor, que [`baixar_acordaos()`](#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) baixa em PDF.
