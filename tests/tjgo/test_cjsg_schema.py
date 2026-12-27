@@ -5,7 +5,7 @@ As tabelas que cruzam tribunais ficam em ``tests/schemas/test_domain_rejection.p
 from __future__ import annotations
 
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 import pytest
@@ -98,6 +98,7 @@ def test_tjgo_output_accepts_parser_shape():
         "orgao_julgador": "1a Vara",
         "relator": "Fulano",
         "data_publicacao": date(2024, 1, 15),
+        "data_hora_publicacao": datetime.fromisoformat("2024-01-15T17:02:23"),
         "texto": "EMENTA: ...",
         "ementa": "EMENTA: ...",
     }

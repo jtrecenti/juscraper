@@ -1,6 +1,7 @@
 """Schemas pydantic do ``cjsg`` e do ``baixar_acordaos`` do TJGO."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import BeforeValidator, Field, field_validator, model_validator
@@ -134,6 +135,7 @@ class OutputCJSGTJGO(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
 
     # ``orgao_julgador`` é a "serventia" do portal, a câmara ou turma (#12).
 
+    data_hora_publicacao: datetime | None = None
     instancia: Instancia | None = None
     id_arquivo: str | None = None
     # A ementa, com o nome que a coluna já tinha; ``ementa`` traz o mesmo texto.
