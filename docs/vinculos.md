@@ -75,7 +75,7 @@ A coluna `situacao` separa três respostas:
 - **Taxas não se comparam entre tribunais.** Como cada portal mostra uma parte, a diferença entre dois tribunais pode ser só a do que cada um publica.
 - **No TJMS, o 1º grau abre o Chrome.** A busca de 1º grau pede um reCAPTCHA, como no `cpopg`; a de 2º grau, não. O número antigo do próprio processo, que as páginas de 2º grau do TJMS e do TJSP também citam, não vira vínculo; nos outros quatro, ele pode aparecer como `relacionado`.
 - **No TJSP, a consulta é a do eSAJ.** O processo que corre no eproc sai `nao_encontrado`.
-- **No TRF5, a consulta é a do PJe 2.x.** O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai `nao_encontrado`, embora o `cpopg` o ache.
+- **No TRF5, os vínculos são só os do PJe 2.x.** O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai `nao_informado`, com `motivo_falha` vazio: o juscraper confere que ele existe, mas não traz os vínculos. Se algum derivado dele estiver no 2.x, saem só as linhas `vinculado`. Os embargos e cumprimentos que ficaram no 1.x também não aparecem a partir do principal, mesmo que ele esteja no 2.x. A conferência pede o extra `captcha`; sem ele, o número sai `nao_encontrado`, e um aviso diz por quê. O motivo do limite está em [Condutas dos sistemas](condutas-dos-sistemas.md#processo-encerrado-que-ficou-so-no-sistema-antigo).
 
 ## Quando um tribunal falha
 

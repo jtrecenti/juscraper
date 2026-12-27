@@ -2917,7 +2917,7 @@ No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
 `nao_encontrado` é o processo que a consulta pública não devolve: o que não
 existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
 grau. O portal não diz qual dos casos é. No TRF5, o `cpopg`
-procura também no PJe antigo (1.x), onde ficaram os baixados que não foram
+(e o `vinculos`) procura também no PJe antigo (1.x), onde ficaram os baixados que não foram
 migrados em 2025 ([Condutas dos sistemas](condutas-dos-sistemas.md)). Sem o
 extra `captcha`, ele não consegue: o aviso diz isso, e a `retomada` feita depois
 com o extra procura de novo os que ficaram `nao_encontrado`.
@@ -3400,7 +3400,10 @@ usam `HTTPScraper`, e os dois seguem a mesma regra:
   tentativa.
 - No `cpopg`, um documento já baixado numa tentativa (a sua página, as
   movimentações e, com `download_pecas=True`, os seus PDFs) não é pedido de
-  novo na tentativa seguinte; no `cposg`, só as movimentações são mantidas.
+  novo na tentativa seguinte; no `cposg`, também não. No
+  TJSP, no TJAL e no TJMS, onde as movimentações do `cposg` vêm à parte e só
+  depois de todos os processos do número abertos, o que ainda estava sem elas
+  é aberto de novo.
 
 O `cjpg` do eSAJ (TJSP e TJMS) aplica a mesma regra de transporte às
 páginas da 2 em diante, com até cinco pedidos por página.
