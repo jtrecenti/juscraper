@@ -617,6 +617,7 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("tjdft", "cjsg"): "repassa cada registro do JSON da API com 5 chaves renomeadas; extra='allow' é o contrato",
     ("tse", "cjsg"): "repassa cada registro do JSON da API com 7 chaves renomeadas; extra='allow' é o contrato",
     ("stf", "listar_decisoes"): "repassa o _source da API com 6 chaves renomeadas; extra='allow' é o contrato",
+    ("stf", "baixar_acordaos"): "repassa a tabela do listar_decisoes, com o _source da API; extra='allow' é o contrato",
     ("datajud", "listar_processos"): "repassa o _source do Elasticsearch; extra='allow' é o contrato",
     ("comunica_cnj", "listar_comunicacoes"): "repassa os itens do JSON da API; extra='allow' é o contrato",
     ("jusbr", "cpopg"): "repassa os detalhes do PDPJ-CNJ; extra='allow' é o contrato",

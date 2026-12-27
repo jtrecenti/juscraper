@@ -83,6 +83,19 @@ def test_sem_o_inteiro_teor_ao_vivo(stf):
     assert set(com_texto.columns) - set(sem_texto.columns) == {"inteiro_teor"}
 
 
+def test_baixar_acordaos_ao_vivo(stf, tmp_path):
+    """Um acórdão antigo, sem o texto na busca: o PDF vem com o cookie das peças."""
+    pytest.importorskip("playwright")
+    df = stf.listar_decisoes(classe="HC", data_julgamento_fim="31/12/1950", paginas=1, tamanho_pagina=1)
+
+    baixados = stf.baixar_acordaos(df, tmp_path)
+
+    assert len(baixados) == 1
+    assert baixados["motivo_falha"].isna().all()
+    # O PDF já gravado volta sem pedido.
+    assert stf.baixar_acordao(df["inteiro_teor_url"].iloc[0], tmp_path) == baixados["caminho_acordao"].iloc[0]
+
+
 def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):
     """A ADI 3220 pela classe e número e a ADPF 623 pelo incidente: a lista e um PDF de cada."""
     pytest.importorskip("playwright")

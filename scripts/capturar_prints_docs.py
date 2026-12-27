@@ -249,6 +249,14 @@ ENTRADAS: list[Entrada] = [
         "mostra ao lado dos filtros, por classe, ministro, UF e órgão.",
         mesmo_que="stf-listar_decisoes",
     ),
+    *(
+        Entrada(
+            "stf", metodo, "https://jurisprudencia.stf.jus.br/pages/search", "formulário",
+            f"Pesquisa de jurisprudência do STF, de onde sai o endereço do PDF que o método {metodo} baixa.",
+            mesmo_que="stf-listar_decisoes",
+        )
+        for metodo in ("baixar_acordao", "baixar_acordaos")
+    ),
     Entrada(
         "stf", "listar_pecas",
         "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/"

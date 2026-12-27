@@ -113,6 +113,9 @@ def _acordao_por_processo(sigla: str, cenario: str, cnj: str, julgamento: str) -
     return registrar
 
 
+_STF_INTEIRO_TEOR = "https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp"
+
+
 def _tjsp_baixar_acordaos(_mocker) -> Chamada:
     """O acórdão pelo ``cd_acordao`` do cjsg (``cjsg/getArquivo.do``): um pedido por linha."""
     raspador = jus.scraper("tjsp", sleep_time=0)
@@ -121,6 +124,17 @@ def _tjsp_baixar_acordaos(_mocker) -> Chamada:
     )
     tabela = pd.DataFrame({"cd_acordao": ["1001", "1002"], "cd_foro": ["0", "0"]})
     return lambda pasta: raspador.baixar_acordaos(tabela, pasta.parent / "baixados", retomada=pasta)
+
+
+def _stf_baixar_acordaos(_mocker) -> Chamada:
+    """O PDF pelo endereço da busca, que avisa dos repetidos antes de entregar a tabela ao lote."""
+    enderecos = [f"{_STF_INTEIRO_TEOR}?idDocumento={numero}" for numero in (1, 2)]
+    for url in enderecos:
+        responses.add(responses.GET, url, body=PDF_FALSO, content_type="application/pdf")
+    tabela = pd.DataFrame({"inteiro_teor_url": enderecos})
+    return lambda pasta: jus.scraper("stf", sleep_time=0).baixar_acordaos(
+        tabela, pasta.parent / "baixados", retomada=pasta
+    )
 
 
 def _tse_inteiros_teores(_mocker) -> Chamada:
@@ -139,6 +153,7 @@ DOWNLOADS_EM_LOTE: dict[tuple[str, str], Callable[[Any], Chamada]] = {
         "tjac", "dois_acordaos", TJAC_PROCESSO, "13/04/2026"
     ),
     ("tjsp", "baixar_acordaos"): _tjsp_baixar_acordaos,
+    ("stf", "baixar_acordaos"): _stf_baixar_acordaos,
     ("tse", "baixar_inteiros_teores"): _tse_inteiros_teores,
 }
 

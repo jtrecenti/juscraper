@@ -2426,7 +2426,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `baixar_sentencas` (TJSP, TJMS);
   - `baixar_sentencas` do TJMG;
   - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
-    do TJRJ, do TJSC, do TJTO e do TRF3;
+    do TJRJ, do TJSC, do TJTO, do TRF3 e do STF;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -2460,7 +2460,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
     e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
-    do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
+    do TJPR, do TJRJ, do TJSC, do TJTO, do TRF3 e do STF,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
