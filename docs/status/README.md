@@ -19,6 +19,7 @@ Tabelas geradas em 2026-12-27.
 | STF | `baixar_pecas` | Não verificado | - | - |
 | STF | `listar_informativos` | Não verificado | - | - |
 | STF | `listar_estatisticas` | Não verificado | - | - |
+| STF | `listar_noticias` | Não verificado | - | - |
 | STM | `cjsg` | Não verificado | - | - |
 | STM | `listar_processos` | Não verificado | - | - |
 | STM | `movimentacoes` | Não verificado | - | - |

@@ -170,6 +170,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "InputBaixarPecasSTF"),
     ("stf", "listar_estatisticas"): ("juscraper.courts.stf.schemas", "InputListarEstatisticasSTF"),
     ("stf", "listar_informativos"): ("juscraper.courts.stf.schemas", "InputListarInformativosSTF"),
+    ("stf", "listar_noticias"): ("juscraper.courts.stf.schemas", "InputListarNoticiasSTF"),
     # Downloads em lote (``juscraper.utils.lote.baixar_em_lote``). Acordao:
     # ``baixar_acordaos`` pelo ``cd_acordao`` (``_esaj/acordao_cjsg.py``) e
     # ``baixar_acordaos_por_processo`` pela movimentacao (``_esaj/acordao.py``),
@@ -303,6 +304,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "OutputBaixarPecasSTF"),
     ("stf", "listar_estatisticas"): ("juscraper.courts.stf.schemas", "OutputListarEstatisticasSTF"),
     ("stf", "listar_informativos"): ("juscraper.courts.stf.schemas", "OutputListarInformativosSTF"),
+    ("stf", "listar_noticias"): ("juscraper.courts.stf.schemas", "OutputListarNoticiasSTF"),
     # Downloads em lote: as colunas da tabela de entrada (herdadas do Output do
     # cjsg/cjpg), mais a do caminho e ``motivo_falha``.
     **dict.fromkeys(

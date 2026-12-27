@@ -1,7 +1,7 @@
 """Schemas da busca de decisões e das peças do STF."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, ClassVar, Literal, Self
 
 from pydantic import ConfigDict, Field, StrictBool, field_validator, model_validator
@@ -192,6 +192,41 @@ class OutputListarEstatisticasSTF(SaidaAberta):
     resultado: str | None = None
     n: int
     ano_em_curso: bool
+
+
+class InputListarNoticiasSTF(PaginasMixin, DataPublicacaoMixin, RetomadaMixin):
+    """Filtros de :meth:`STFScraper.listar_noticias`."""
+
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
+
+    # Fora da identidade da pasta: o termo só escolhe linhas do que já foi baixado.
+    pesquisa: NoneUsaOPadrao[str] = Field(
+        default="",
+        exclude=True,
+        description="Palavras seguidas a procurar no título, no resumo e no texto, sem diferença de acento, caixa nem "
+        "pontuação. A busca é feita depois de baixar o período: não diminui os pedidos.",
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("pesquisa")
+    @classmethod
+    def _com_letra_ou_numero(cls, valor: str) -> str:
+        if valor and not any(c.isalnum() for c in valor):
+            raise ValueError("pesquisa precisa de alguma letra ou número; None traz todas as notícias do período")
+        return valor
+
+
+class OutputListarNoticiasSTF(SaidaAberta):
+    """Colunas de :meth:`STFScraper.listar_noticias`."""
+
+    id_noticia: int
+    data_publicacao: date | None = None
+    data_hora_publicacao: datetime | None = None
+    titulo: str
+    resumo: str | None = None
+    texto: str | None = None
+    url: str
 
 
 class InputListarInformativosSTF(EntradaEstrita):

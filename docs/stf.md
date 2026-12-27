@@ -288,6 +288,32 @@ informativos[recente & tributario & (informativos["repercussao_geral"] == "Sim")
   184, 199, 420, 447, 653, 683 e 685), e um julgado está sem data (RE 1.417.155).
   O mesmo processo pode aparecer em vários informativos.
 
+## Notícias
+
+`listar_noticias` traz as notícias do portal do STF, com o texto inteiro, da mais nova
+para a mais antiga. A primeira é de 22/01/2001; em 27/12/2026, eram 65.550.
+
+```python
+noticias = stf.listar_noticias(
+    "ADI 3510", data_publicacao_inicio="01/05/2008", data_publicacao_fim="31/05/2008"
+)
+```
+
+- **Informe o período.** Vêm 100 notícias por pedido. Um trimestre de 2021 levou 10
+  segundos (573 notícias, 6 pedidos); o portal inteiro são mais de 650 pedidos, cerca de
+  20 minutos no intervalo padrão.
+- **O termo é procurado aqui.** A busca do portal não acha o processo pelo número. Por
+  isso, `pesquisa` é aplicada depois de baixar o período, no título, no resumo e no texto,
+  e não diminui os pedidos. As palavras têm de aparecer inteiras e seguidas, sem diferença
+  de acento, caixa nem pontuação: `"ADI 3510"` acha `(ADI) 3510` e `ADI 3.510`.
+- **Vários processos numa frase.** `"ADPF 931"` não acha `(ADPFs) 930 e 931`. Para não
+  perder esses casos, procure só o número (`"931"`) e confira o que veio.
+- **Vários termos.** Com `retomada="pasta"`, a segunda chamada no mesmo período, com outro
+  termo, lê a pasta e não pede nada ao portal.
+- **A agenda do presidente vem junto.** O portal a publicava como notícia, desde 2001. Em
+  2021, cada compromisso é um item, muitos só com o título "Despachos." e sem texto: 147
+  das 573 do último trimestre. Tire essas linhas antes de contar notícias.
+
 ## Estatísticas oficiais
 
 `listar_estatisticas` traz os números que o STF publica por ano, uma série por

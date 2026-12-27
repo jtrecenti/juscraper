@@ -35,6 +35,7 @@ COBERTOS: dict[tuple[str, str], str] = {
     ("stf", "listar_decisoes"): (
         "stf/test_listar_decisoes_retomada_contract.py::test_interrupcao_e_retomada_sem_repetir_paginas"
     ),
+    ("stf", "listar_noticias"): "stf/test_noticias_contract.py::test_retomada_serve_a_outro_termo_sem_pedido_novo",
     ("falcao", "listar_decisoes"): (
         "falcao/test_listar_decisoes_retomada_contract.py::"
         "test_interrupcao_e_retomada_sem_repetir_dao_a_coleta_sem_retomada"

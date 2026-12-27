@@ -142,13 +142,14 @@ def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
 
 
 class STFScraper(PastaDeDownloadMixin, PublicacoesMixin):
-    """Raspador do STF: a busca de jurisprudência, as peças dos autos, os informativos e as estatísticas."""
+    """Raspador do STF: jurisprudência, peças dos autos, informativos, estatísticas e notícias."""
 
     BASE_URL = BASE_URL
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
         "pecas": RequestPolicy(timeout=60),
+        "noticias": RequestPolicy(timeout=60, expect_json=True),
         # O volume digitalizado passa de 6 MB, e a planilha dos informativos, de 9 MB.
         "documento": RequestPolicy(timeout=(30, 180)),
     }

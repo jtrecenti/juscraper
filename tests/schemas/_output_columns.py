@@ -36,6 +36,7 @@ from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
 from juscraper.courts.stf.estatisticas import COLUNAS_ESTATISTICAS, parse_estatisticas
 from juscraper.courts.stf.informativos import parse_informativos
+from juscraper.courts.stf.noticias import tabela_de_noticias
 from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
@@ -529,6 +530,9 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         lambda conteudo, serie: tabela(parse_estatisticas(conteudo, serie), COLUNAS_ESTATISTICAS),
     ),
     ("stf", "listar_informativos"): Leitura(lambda arquivo: (arquivo.read_bytes(),), parse_informativos),
+    ("stf", "listar_noticias"): Leitura(
+        _json_solto, lambda lista: tabela_de_noticias([{"noticias": lista}]),
+    ),
     ("stf", "listar_pecas"): Leitura(
         lambda arquivo: (_texto(arquivo), "2224694"),
         lambda html, incidente: tabela(parse_pecas(html, incidente), COLUNAS_PECAS),
