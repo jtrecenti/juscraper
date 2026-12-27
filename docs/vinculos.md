@@ -75,6 +75,7 @@ A coluna `situacao` separa três respostas:
 - **Nada é deduzido.** Dois processos com as mesmas partes ou o mesmo assunto só aparecem ligados quando a fonte os liga.
 - **Taxas não se comparam entre tribunais.** Como cada portal mostra uma parte, a diferença entre dois tribunais pode ser só a do que cada um publica.
 - **No TJSP, a consulta é a do eSAJ.** O processo que corre no eproc sai `nao_encontrado`.
+- **No TRF5, a consulta é a do PJe 2.x.** O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai `nao_encontrado`.
 
 ## Quando um tribunal falha
 

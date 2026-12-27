@@ -251,12 +251,12 @@ def consultas_da_tabela(motivos: Sequence[object], pecas_falhas: Sequence[object
     return consultas
 
 
-def avisar_falhas_da_tabela(df: pd.DataFrame, rotulo: str) -> None:
+def avisar_falhas_da_tabela(df: pd.DataFrame, rotulo: str, *, sinal_nao_encontrado: str | None = None) -> None:
     """Os avisos do lote lidos da tabela do ``cpopg``: os processos e, com ``pecas_falhas``, as peças."""
     if df.empty:
         return
     cnjs = df["id_cnj"].tolist()
     motivos = [m if isinstance(m, str) else None for m in df[COLUNA_MOTIVO_FALHA]]
-    avisar_falhas_de_processos(cnjs, motivos, rotulo)
+    avisar_falhas_de_processos(cnjs, motivos, rotulo, sinal_nao_encontrado=sinal_nao_encontrado)
     if "pecas_falhas" in df.columns:
         avisar_falhas_de_pecas(cnjs, consultas_da_tabela(motivos, df["pecas_falhas"].tolist()), rotulo)

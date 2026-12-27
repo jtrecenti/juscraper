@@ -119,6 +119,19 @@ def test_cpopg_missing_process_keeps_detail_columns_empty() -> None:
     assert df.iloc[0]["motivo_falha"] == "nao_encontrado"
 
 
+@pytest.mark.parametrize("pasta", [None, "retomada"])
+@pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download", "vinculos"])
+@responses.activate
+def test_aviso_do_ausente_aponta_o_pje_antigo(metodo: str, pasta: str | None, tmp_path) -> None:
+    """O processo que ficou no PJe 1.x tem a mesma resposta do que não existe: o aviso diz onde procurá-lo."""
+    _formulario()
+    _busca("search_no_results.html")
+
+    onde = r"PJe 1\.x.*https://www\.trf5\.jus\.br/index\.php/pje\."
+    with pytest.warns(UserWarning, match=rf"^TRF5Scraper\.{metodo}: .*: nao_encontrado\. .*{onde}"):
+        getattr(jus.scraper("trf5", sleep_time=0), metodo)(CNJ_AUSENTE, retomada=pasta and tmp_path / pasta)
+
+
 @responses.activate
 def test_cpopg_lote_sem_nenhuma_resposta_mantem_colunas_do_detalhe() -> None:
     """Falha de requisição em todo o lote: colunas do detalhe vazias, motivo na linha."""
