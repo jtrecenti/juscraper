@@ -3,19 +3,36 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
 
-from .download import cjsg_download_manager
-from .parse import TIPOS_DA_PASTA_ANTIGA, cjsg_parse_manager
-from .schemas import InputCJSGTJRN
+if TYPE_CHECKING:
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from .schemas import InputCJSGTJRN
+
+    _CatalogosTJRN = CjsgComCatalogos[InputCJSGTJRN]
+    _BaseTJRN = CjsgScraper[InputCJSGTJRN]
+else:
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjrn.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjrn.parse")
+    _CatalogosTJRN = CjsgComCatalogos
+    _BaseTJRN = CjsgScraper
 
 
-class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[InputCJSGTJRN]):
+def _cjsg_download_tjrn(*args: Any, **kwargs: Any) -> list:
+    return _download_mod.cjsg_download_manager(*args, **kwargs)
+
+
+def _cjsg_parse_tjrn(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_parse_manager(raw_pages)
+
+
+class TJRNScraper(ConstrutorMixin, _CatalogosTJRN, _BaseTJRN):
     """Raspador do Tribunal de Justiça do Rio Grande do Norte (TJRN).
 
     Usa a API JSON do TJRN, sobre Elasticsearch, em ``jurisprudencia.tjrn.jus.br``.
@@ -24,7 +41,12 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRN"
-    INPUT_CJSG = InputCJSGTJRN
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJRN]
+        _tipos_da_pasta_antiga: ClassVar[Mapping[str, str | None]]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjrn.schemas:InputCJSGTJRN")
+        _tipos_da_pasta_antiga = atributo_sob_demanda("juscraper.courts.tjrn.parse:TIPOS_DA_PASTA_ANTIGA")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos "
         "(`buscar_em`)",
@@ -36,7 +58,7 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
         procura="ementa",
         padrao={"buscar_em": "ementa"},
     )
-    _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _cjsg_parse = staticmethod(_cjsg_parse_tjrn)
 
     BASE_URL = "https://jurisprudencia.tjrn.jus.br"
 
@@ -44,8 +66,7 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
-    _cjsg_download = staticmethod(cjsg_download_manager)
-    _tipos_da_pasta_antiga = TIPOS_DA_PASTA_ANTIGA
+    _cjsg_download = staticmethod(_cjsg_download_tjrn)
 
     def cjsg(
         self,

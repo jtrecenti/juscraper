@@ -3,25 +3,47 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
 
-from .download import PERFIL_CJSG, cjsg_download_manager
-from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJRS
+if TYPE_CHECKING:
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from .schemas import InputCJSGTJRS
+
+    _CatalogosTJRS = CjsgComCatalogos[InputCJSGTJRS]
+    _BaseTJRS = CjsgScraper[InputCJSGTJRS]
+else:
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjrs.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjrs.parse")
+    _CatalogosTJRS = CjsgComCatalogos
+    _BaseTJRS = CjsgScraper
+
+_PERFIL_CJSG = "cjsg"
 
 
-class TJRSScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRS], CjsgScraper[InputCJSGTJRS]):
+def _cjsg_download_tjrs(*args: Any, **kwargs: Any) -> list:
+    return _download_mod.cjsg_download_manager(*args, **kwargs)
+
+
+def _cjsg_parse_tjrs(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_parse_manager(raw_pages)
+
+
+class TJRSScraper(ConstrutorMixin, _CatalogosTJRS, _BaseTJRS):
     """Raspador do Tribunal de Justiça do Rio Grande do Sul."""
 
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRS"
-    INPUT_CJSG = InputCJSGTJRS
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJRS]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjrs.schemas:InputCJSGTJRS")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo "
         "Tribunal de Alçada, separados em `instancia` e em `nome_tribunal`",
@@ -30,8 +52,8 @@ class TJRSScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRS], CjsgScraper[
         monocraticas=True,
         procura="ementa",
     )
-    _cjsg_download = staticmethod(cjsg_download_manager)
-    _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _cjsg_download = staticmethod(_cjsg_download_tjrs)
+    _cjsg_parse = staticmethod(_cjsg_parse_tjrs)
 
     BASE_URL = "https://www.tjrs.jus.br/buscas/jurisprudencia/ajax.php"
     DEFAULT_PARAMS: ClassVar[dict[str, str]] = {
@@ -57,7 +79,7 @@ class TJRSScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRS], CjsgScraper[
     #: Perfil HTTP da busca de jurisprudência: nova tentativa em timeout e erro
     #: de conexão, e prazo de conexão curto para o portal fora do ar falhar logo.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        PERFIL_CJSG: RequestPolicy(
+        _PERFIL_CJSG: RequestPolicy(
             timeout=(10, 30),
             retry_on_timeout=True,
             retry_on_connection_error=True,

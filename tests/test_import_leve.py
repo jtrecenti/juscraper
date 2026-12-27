@@ -10,9 +10,9 @@ Cada teste roda um subprocesso Python limpo e confere ``sys.modules`` depois do
   assim como manter uma já eliminada.
 - ``juscraper.scraper(sigla)`` não carrega o ``pandas``, o ``numpy``, o ``lxml``,
   o ``cssselect`` nem o ``tqdm``; nos raspadores já migrados (``datajud``,
-  ``stf``, ``stm``, ``tjba``, ``tjrj``, ``tjsp`` e os demais eSAJ sem reCAPTCHA),
-  a criação também não carrega ``requests``, ``urllib3``, ``pydantic``, ``jwt``
-  nem ``importlib.metadata``.
+  ``stf``, ``stm``, ``tjba``, ``tjdft``, ``tjes``, ``tjrj``, ``tjrn``, ``tjrr``,
+  ``tjrs`` e toda a família eSAJ), a criação também não carrega ``requests``,
+  ``urllib3``, ``pydantic``, ``jwt``, ``websockets`` nem ``importlib.metadata``.
 - Todos os módulos L0 (``src/juscraper/common/``) têm orçamento vazio: zero
   dependências pesadas no import.
 """
@@ -145,7 +145,13 @@ _RASPADORES_SEM_PESADAS: tuple[str, ...] = (
     "tjam",
     "tjba",
     "tjce",
+    "tjdft",
+    "tjes",
+    "tjms",
     "tjrj",
+    "tjrn",
+    "tjrr",
+    "tjrs",
     "tjsp",
 )
 _PESADAS_SEMPRE_ADIADAS: frozenset[str] = frozenset({"pandas", "numpy", "lxml", "cssselect", "tqdm"})
