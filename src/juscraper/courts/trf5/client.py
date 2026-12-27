@@ -17,21 +17,19 @@ from typing import TYPE_CHECKING, Any
 from juscraper.common.sob_demanda import modulo_sob_demanda, pd
 
 from ...common.avisos import avisar
+from ...common.celula import celula_vazia
+from ...common.cnj import clean_cnj
 from ...core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_CONSULTA, exemplos_do_aviso
 from ...core.pecas import ConsultaComPecas
 from .._trf.base import TRFConsultaScraper
 
 if TYPE_CHECKING:
-    from ...common import celula as _celula
-    from ...common import cnj as _cnj
     from ...core import captcha as _captcha
     from ...utils.vinculos import VinculosLidos
     from . import pje1x as _pje1x
     from . import pje1x_parse as _pje1x_parse
     from .pje1x import PJe1xDaSecao
 else:
-    _celula = modulo_sob_demanda("juscraper.common.celula")
-    _cnj = modulo_sob_demanda("juscraper.common.cnj")
     _captcha = modulo_sob_demanda("juscraper.core.captcha")
     _pje1x = modulo_sob_demanda("juscraper.courts.trf5.pje1x")
     _pje1x_parse = modulo_sob_demanda("juscraper.courts.trf5.pje1x_parse")
@@ -104,7 +102,7 @@ class TRF5Scraper(TRFConsultaScraper):
         termina em erro ou bloqueio depois de 60 s em parte das seções (ver ``docs/condutas-dos-sistemas.md``).
         """
         lidos = super()._ler_vinculos(numero)
-        cnj = _cnj.clean_cnj(numero)
+        cnj = clean_cnj(numero)
         consulta = self._ou_no_1x(
             cnj, ConsultaComPecas(None, lidos.motivo, [], []), lambda secao: secao.procurar(cnj)
         )
@@ -159,7 +157,7 @@ class TRF5Scraper(TRFConsultaScraper):
                 df["id_cnj"], df["jurisdicao"], df["movimentacoes"], strict=True
             )
             # Só o detalhe do 1.x não traz a jurisdição: no 2.x, o mesmo evento é parte da história do processo.
-            if _celula.celula_vazia(jurisdicao)
+            if celula_vazia(jurisdicao)
             and isinstance(movimentacoes, list)
             and movimentacoes
             and str(movimentacoes[0]["descricao"]).startswith(_pje1x_parse.EVENTO_DA_MIGRACAO)

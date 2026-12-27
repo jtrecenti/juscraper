@@ -9,19 +9,17 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, ClassVar
 
-from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda
+from juscraper.common.sob_demanda import atributo_sob_demanda
 
 from ...common.avisos import avisar
+from ...common.cnj import da_justica_federal_de_minas
 from ...core.http import RequestPolicy
 from .._pje_api.aplicacao import AplicacaoPJe
 from .._pje_api.base import PJeAPIScraper
 from .exceptions import ProcessosDeMinasNoTRF6Warning
 
 if TYPE_CHECKING:
-    from ...common import cnj as _cnj
     from .._pje_api.schemas import CnjInputPJe
-else:
-    _cnj = modulo_sob_demanda("juscraper.common.cnj")
 
 #: Raiz da API da consulta pública de 1º grau.
 API_URL_1G = "https://pje1g-consultapublica.trf1.jus.br/consultapublica/api"
@@ -61,7 +59,7 @@ class TRF1Scraper(PJeAPIScraper):
 
     def _avisar_dos_numeros(self, cnjs: Sequence[object], metodo: str) -> None:
         """Avisa dos números da Justiça Federal de Minas, que passaram ao TRF6."""
-        de_minas = sum(_cnj.da_justica_federal_de_minas(cnj) for cnj in cnjs)
+        de_minas = sum(da_justica_federal_de_minas(cnj) for cnj in cnjs)
         if de_minas:
             avisar(
                 f"TRF1Scraper.{metodo}: {de_minas} de {len(cnjs)} número(s) são da Justiça Federal de Minas Gerais "

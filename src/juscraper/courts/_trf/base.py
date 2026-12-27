@@ -26,6 +26,7 @@ from juscraper.common.sob_demanda import (
 )
 
 from ...common.avisos import avisar
+from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido, split_cnj
 from ...core.base import PastaDeDownloadMixin, exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -43,7 +44,6 @@ from ...utils.pagination._chamada import PastaDeRetomada
 
 if TYPE_CHECKING:
     from ... import schemas as _schemas_gerais
-    from ...common import cnj as _cnj
     from ...core import anti_bot as _anti_bot
     from ...core import tabelas as _tabelas
     from ...utils import consulta_em_lote as _consulta_em_lote
@@ -71,7 +71,6 @@ if TYPE_CHECKING:
     submit_search = _download_mod.submit_search
 else:
     _schemas_gerais = modulo_sob_demanda("juscraper.schemas")
-    _cnj = modulo_sob_demanda("juscraper.common.cnj")
     _anti_bot = modulo_sob_demanda("juscraper.core.anti_bot")
     _tabelas = modulo_sob_demanda("juscraper.core.tabelas")
     _consulta_em_lote = modulo_sob_demanda("juscraper.utils.consulta_em_lote")
@@ -306,7 +305,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         except pydantic.ValidationError as exc:
             _params.raise_on_extra_kwargs(exc, rotulo, schema_cls=self.INPUT_CPOPG)
             raise
-        return inp, [_cnj.cnj_da_entrada(c) for c in inp.id_cnj]
+        return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _fetch_one(self, id_cnj_clean: str) -> str | None:
         """HTML do detalhe de um CNJ, com todas as páginas das tabelas; ``None`` se a consulta não o traz."""
@@ -326,7 +325,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         """Busca, detalhe e páginas extras de um CNJ na sessão atual (abre a sessão se preciso)."""
         ca_fn = globals().get("ca_da_busca") or _download_mod.ca_da_busca
         detalhe_fn = globals().get("fetch_detail") or _download_mod.fetch_detail
-        ca = ca_fn(self._buscar(numero=_cnj.format_cnj(id_cnj_clean)), self.TRIBUNAL_NAME)
+        ca = ca_fn(self._buscar(numero=format_cnj(id_cnj_clean)), self.TRIBUNAL_NAME)
         if not ca:
             return None
         detail = detalhe_fn(self, self.BASE_URL, ca)
@@ -375,7 +374,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
                 # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
                 sem_dados=sem_o_processo,
-                valido=_cnj.numero_de_processo_valido,
+                valido=numero_de_processo_valido,
                 # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
                 refazer=None if pecas_dir is None else partial(_lote.arquivo_sumiu, "pecas"),
             ),
@@ -722,7 +721,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             return _vinculos_mod.VinculosLidos([], motivo=motivos[-1])
         fim = _divisao_coleta.hoje()
         # O derivado é autuado depois do principal; os lados abertos da divisão cobrem a exceção.
-        inicio = date(min(max(int(_cnj.split_cnj(numero)["ano"]), 1900), fim.year), 1, 1)
+        inicio = date(min(max(int(split_cnj(numero)["ano"]), 1900), fim.year), 1, 1)
         achados, completos = _derivados.dividir_por_data(inteira, buscar, inicio, fim)
         em_ordem = (achados[codigo] for codigo in sorted(achados, key=int))
         return _vinculos_mod.VinculosLidos(

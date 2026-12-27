@@ -19,26 +19,20 @@ from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
 from juscraper.common.sob_demanda import modulo_sob_demanda, requests
+from juscraper.core.waf import (
+    USER_AGENT,
+    WAF_COOKIE,
+    WafDoPortal,
+    obter_waf_token,
+    requisitar_com_renovacao,
+)
 
 from .._trf.base import TRFConsultaScraper
 
 if TYPE_CHECKING:
-    from juscraper.core import waf as _waf
-
     from .._trf import download as _trf_download
-
-    obter_waf_token = _waf.obter_waf_token
 else:
-    _waf = modulo_sob_demanda("juscraper.core.waf")
     _trf_download = modulo_sob_demanda("juscraper.courts._trf.download")
-
-    def __getattr__(nome: str) -> object:
-        """Mantém ``obter_waf_token`` acessível para patches em testes sem carregar ``core.waf`` no import."""
-        if nome == "obter_waf_token":
-            valor = _waf.obter_waf_token
-            globals()[nome] = valor
-            return valor
-        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 
 class TJPEConsultaPublicaScraper(TRFConsultaScraper):
@@ -50,12 +44,11 @@ class TJPEConsultaPublicaScraper(TRFConsultaScraper):
     def _configure_session(self, session: requests.Session) -> None:
         super()._configure_session(session)
         # O WAF amarra o cookie ao user agent do navegador que resolveu o desafio.
-        session.headers["User-Agent"] = _waf.USER_AGENT
+        session.headers["User-Agent"] = USER_AGENT
 
     def _renovar_cookie_waf(self) -> None:
-        obter = globals().get("obter_waf_token") or _waf.obter_waf_token
-        token = obter(self.BASE_URL + _trf_download.LISTVIEW_PATH, tribunal=self.TRIBUNAL_NAME)
-        self.session.cookies.set(_waf.WAF_COOKIE, token, domain=urlparse(self.BASE_URL).hostname)
+        token = obter_waf_token(self.BASE_URL + _trf_download.LISTVIEW_PATH, tribunal=self.TRIBUNAL_NAME)
+        self.session.cookies.set(WAF_COOKIE, token, domain=urlparse(self.BASE_URL).hostname)
 
     def _request_with_retry(
         self,
@@ -73,11 +66,11 @@ class TJPEConsultaPublicaScraper(TRFConsultaScraper):
         ``on_response`` da família (o 403 do Akamai) roda depois da conferência
         do desafio.
         """
-        return _waf.requisitar_com_renovacao(
+        return requisitar_com_renovacao(
             super()._request_with_retry,
             method,
             url,
-            _waf.WafDoPortal(self._renovar_cookie_waf, self.TRIBUNAL_NAME),
+            WafDoPortal(self._renovar_cookie_waf, self.TRIBUNAL_NAME),
             on_response=on_response,
             **kwargs,
         )

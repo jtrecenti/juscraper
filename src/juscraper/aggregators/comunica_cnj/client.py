@@ -10,13 +10,13 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 
+from ...core.corpo_json import exigir_json
 from ...core.http import HTTPScraper, RequestPolicy
 
 if TYPE_CHECKING:
     from ...common import datas as _datas_mod
     from ...common import opcoes as _opcoes_mod
     from ...common.opcoes import CatalogosLidos, Opcoes
-    from ...core import corpo_json as _corpo_json
     from ...utils import catalogo as _catalogo
     from ...utils import divisao as _divisao
     from ...utils import pagination as _pagination
@@ -30,7 +30,6 @@ if TYPE_CHECKING:
 else:
     _datas_mod = modulo_sob_demanda("juscraper.common.datas")
     _opcoes_mod = modulo_sob_demanda("juscraper.common.opcoes")
-    _corpo_json = modulo_sob_demanda("juscraper.core.corpo_json")
     _catalogo = modulo_sob_demanda("juscraper.utils.catalogo")
     _divisao = modulo_sob_demanda("juscraper.utils.divisao")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
@@ -214,7 +213,7 @@ class ComunicaCNJScraper(HTTPScraper):
         def ler() -> dict[str, Opcoes[str]]:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 resp = self._request_with_retry("GET", _download_mod.TRIBUNAIS_URL, perfil="listagem")
-            return _download_mod.ler_siglas(_corpo_json.exigir_json(resp, list))
+            return _download_mod.ler_siglas(exigir_json(resp, list))
 
         return _catalogo.ler_lista(self._catalogos, "tribunais", "sigla_tribunal", ler)
 

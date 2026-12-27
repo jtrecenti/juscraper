@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from juscraper.common.sob_demanda import modulo_sob_demanda, pd, pydantic, requests, valor_sob_demanda
 
 from ...common.avisos import avisar
+from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -28,7 +29,6 @@ from .aplicacao import AplicacaoPJe
 
 if TYPE_CHECKING:
     from ... import schemas as _schemas_gerais
-    from ...common import cnj as _cnj
     from ...core import tls as _tls
     from ...schemas import InputVinculos
     from ...utils import consulta_em_lote as _consulta_em_lote
@@ -50,7 +50,6 @@ if TYPE_CHECKING:
     token_valido = _download_mod.token_valido
 else:
     _schemas_gerais = modulo_sob_demanda("juscraper.schemas")
-    _cnj = modulo_sob_demanda("juscraper.common.cnj")
     _tls = modulo_sob_demanda("juscraper.core.tls")
     _consulta_em_lote = modulo_sob_demanda("juscraper.utils.consulta_em_lote")
     _consulta_padrao = modulo_sob_demanda("juscraper.utils.consulta_padrao")
@@ -170,7 +169,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         except pydantic.ValidationError as exc:
             _params.raise_on_extra_kwargs(exc, rotulo, schema_cls=schema)
             raise
-        return inp, [_cnj.cnj_da_entrada(c) for c in inp.id_cnj]
+        return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _alvo(self, endpoint: str) -> tuple[type[CnjInputPJe], AplicacaoPJe]:
         """Schema de entrada e instalação que atendem ``cpopg`` ou ``cposg``."""
@@ -195,7 +194,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         def consultar(cnj: str) -> _Consulta:
             consulta = self._consultar(cnj, app, pecas_dir)
             if consulta.bruto is not None and _download_mod.PROCESSOS_COM_O_NUMERO in consulta.bruto:
-                repetidos[_cnj.format_cnj(cnj)] = consulta.bruto[_download_mod.PROCESSOS_COM_O_NUMERO]
+                repetidos[format_cnj(cnj)] = consulta.bruto[_download_mod.PROCESSOS_COM_O_NUMERO]
             return consulta
 
         consultar_em_lote = _consulta_em_lote.consultar_em_lote
@@ -210,7 +209,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
                     motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
                     # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
                     sem_dados=sem_o_processo,
-                    valido=_cnj.numero_de_processo_valido,
+                    valido=numero_de_processo_valido,
                     # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
                     refazer=None if pecas_dir is None else partial(_lote.arquivo_sumiu, "pecas"),
                 ),
@@ -222,7 +221,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         """A consulta de um CNJ (peças só com ``pecas_dir``)."""
         bruto, motivo = _consulta_em_lote.consultar_processo(
             lambda c: _download_mod.baixar_processo(
-                self._request_with_retry, app, _cnj.format_cnj(c), sleep_time=self.sleep_time
+                self._request_with_retry, app, format_cnj(c), sleep_time=self.sleep_time
             ),
             cnj,
             tribunal=self.TRIBUNAL_NAME,

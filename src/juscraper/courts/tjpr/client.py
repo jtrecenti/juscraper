@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from juscraper.common.escopo import EscopoDoCjsg
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
+from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
@@ -17,7 +18,6 @@ from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
 
 if TYPE_CHECKING:
     from juscraper.core import download as _core_download
-    from juscraper.core import failures as _failures
     from juscraper.utils import pagination as _pagination
     from juscraper.utils import params as _params
     from juscraper.utils.pagination import Retomada
@@ -33,7 +33,6 @@ if TYPE_CHECKING:
     _BaseTJPR = CjsgDownloadScraper[InputCJSGTJPR]
 else:
     _core_download = modulo_sob_demanda("juscraper.core.download")
-    _failures = modulo_sob_demanda("juscraper.core.failures")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
     _params = modulo_sob_demanda("juscraper.utils.params")
     _download_mod = modulo_sob_demanda("juscraper.courts.tjpr.download")
@@ -206,7 +205,7 @@ class TJPRScraper(ConstrutorComPastaMixin, _BaseTJPR):
             n = len(completas)
             mensagem = (
                 f"TJPR: a leitura parou na {n + 1}ª de {len(brutas)} páginas, ao pedir uma ementa "
-                f"({_failures.descrever_erro(exc)}). As anteriores estão, já lidas, no atributo .resultado do erro; "
+                f"({descrever_erro(exc)}). As anteriores estão, já lidas, no atributo .resultado do erro; "
                 f"para continuar, leia resultados_brutos[{n}:]."
             )
             _pagination.levantar_coleta_parcial(

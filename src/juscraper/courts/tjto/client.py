@@ -20,13 +20,13 @@ from juscraper.common.sob_demanda import (
 )
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestPolicy
+from juscraper.core.waf import USER_AGENT
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
 from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
 
 if TYPE_CHECKING:
     from juscraper.core import download as _core_download
-    from juscraper.core import waf as _waf
     from juscraper.utils import pagination as _pagination
     from juscraper.utils import params as _params
     from juscraper.utils.pagination import retomada as _retomada_mod
@@ -42,7 +42,6 @@ if TYPE_CHECKING:
     _BaseTJTO = CjsgScraper[InputCJSGTJTO]
 else:
     _core_download = modulo_sob_demanda("juscraper.core.download")
-    _waf = modulo_sob_demanda("juscraper.core.waf")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
     _retomada_mod = modulo_sob_demanda("juscraper.utils.pagination.retomada")
     _params = modulo_sob_demanda("juscraper.utils.params")
@@ -113,7 +112,7 @@ class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
     def _configure_session(self, session: requests.Session) -> None:
         super()._configure_session(session)
         # O AWS WAF do portal responde 403 ao user agent que não é de navegador.
-        session.headers["User-Agent"] = _waf.USER_AGENT
+        session.headers["User-Agent"] = USER_AGENT
 
     def _levantar_bloqueio_waf(self, resp: requests.Response) -> None:
         """Levanta quando o AWS WAF desafia (HTTP 202 vazio) ou pede CAPTCHA (HTTP 405).

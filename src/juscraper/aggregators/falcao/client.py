@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 
 from ...core.base import PastaDeDownloadMixin, mensagem_de_kwargs_inesperados
+from ...core.corpo_json import corpo_json, exigir_json
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
 
@@ -27,7 +28,6 @@ if TYPE_CHECKING:
     from ...common import datas as _datas_mod
     from ...common import opcoes as _opcoes_mod
     from ...common.opcoes import CatalogosLidos, Opcoes
-    from ...core import corpo_json as _corpo_json
     from ...utils import catalogo as _catalogo
     from ...utils import divisao as _divisao
     from ...utils import pagination as _pagination
@@ -45,7 +45,6 @@ if TYPE_CHECKING:
 else:
     _datas_mod = modulo_sob_demanda("juscraper.common.datas")
     _opcoes_mod = modulo_sob_demanda("juscraper.common.opcoes")
-    _corpo_json = modulo_sob_demanda("juscraper.core.corpo_json")
     _catalogo = modulo_sob_demanda("juscraper.utils.catalogo")
     _divisao = modulo_sob_demanda("juscraper.utils.divisao")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
@@ -413,7 +412,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         def ler() -> dict[str, Opcoes[str]]:
             params = _download_mod.params_das_listas(inp.colecao, session_id=self.session_id)
             resp = self._pedir_repetindo_a_falha_passageira(_download_mod.FILTROS_URL, params)
-            return _download_mod.ler_listas(_corpo_json.exigir_json(resp, dict), inp.colecao)
+            return _download_mod.ler_listas(exigir_json(resp, dict), inp.colecao)
 
         return _catalogo.conferir_nomes(
             {filtro: _schemas_mod.valores_do_filtro(getattr(inp, filtro)) for filtro in _download_mod.LISTAS},
@@ -576,7 +575,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         # O perfil ``listagem`` já retenta o corpo que não é JSON (``expect_json``); ``corpo_json`` cobre a
         # política que desliga essa retentativa. A página reconhecida é um objeto JSON com a lista ``documentos``.
         pagina_lida = _pagination.exigir_pagina(
-            _corpo_json.corpo_json(resp), _pesquisa_esperada(), pagina=pagina, url=resp.url
+            corpo_json(resp), _pesquisa_esperada(), pagina=pagina, url=resp.url
         )
         return cast(dict, pagina_lida)
 

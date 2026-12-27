@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple
 from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd, requests, valor_sob_demanda
 
 from ...common.avisos import avisar
+from ...common.cnj import cnj_da_entrada, cnj_formatado, format_cnj, numero_de_processo_valido
 from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumentos_desconhecidos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -32,7 +33,6 @@ from ...utils.pagination._chamada import PastaDeRetomada
 
 if TYPE_CHECKING:
     from ... import schemas as _schemas_gerais
-    from ...common import cnj as _cnj
     from ...core import sessao as _sessao_mod
     from ...core import tabelas as _tabelas
     from ...schemas import InputVinculos
@@ -52,7 +52,6 @@ if TYPE_CHECKING:
     parse_detail = _parse_mod.parse_detail
 else:
     _schemas_gerais = modulo_sob_demanda("juscraper.schemas")
-    _cnj = modulo_sob_demanda("juscraper.common.cnj")
     _sessao_mod = modulo_sob_demanda("juscraper.core.sessao")
     _tabelas = modulo_sob_demanda("juscraper.core.tabelas")
     _consulta_em_lote = modulo_sob_demanda("juscraper.utils.consulta_em_lote")
@@ -180,11 +179,11 @@ class TRF6Scraper(BaseScraper):
         inp = _params.validar_entrada(
             _schemas_mod.InputCpopgTRF6, f"TRF6Scraper.{metodo}", {"id_cnj": id_cnj, **kwargs}
         )
-        return inp, [_cnj.cnj_da_entrada(c) for c in inp.id_cnj]
+        return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _fetch_one(self, id_cnj_clean: str) -> str | None:
         """HTML do detalhe de um CNJ; ``None`` se a consulta não o traz."""
-        formatted = _cnj.format_cnj(id_cnj_clean)
+        formatted = format_cnj(id_cnj_clean)
         return _download_mod.fetch_detail(
             self.session,
             formatted,
@@ -207,7 +206,7 @@ class TRF6Scraper(BaseScraper):
                 tabela_do_item=lambda cnj, consulta: _TABELAS[metodo]([consulta], [cnj]),
                 # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
                 sem_dados=sem_o_processo,
-                valido=_cnj.numero_de_processo_valido,
+                valido=numero_de_processo_valido,
             ),
             retomada=retomada,
             descricao=f"TRF6 {metodo}",
@@ -431,7 +430,7 @@ class TRF6Scraper(BaseScraper):
             >>> df[["processo_vinculado", "relacao"]]
         """
         inp = _schemas_gerais.InputVinculos.model_validate({"processos": processos, "retomada": retomada})
-        cnjs = list(dict.fromkeys(_cnj.cnj_da_entrada(processo) for processo in inp.processos))
+        cnjs = list(dict.fromkeys(cnj_da_entrada(processo) for processo in inp.processos))
         df = self._coletar(inp, cnjs, "vinculos")
         avisar_falhas(
             falhas_de_processos(df, "id_cnj"),
@@ -496,7 +495,7 @@ def _tabela_de_vinculos(consultas: list[_Consulta], cnjs: list[str]) -> pd.DataF
     )
     linhas = []
     for lida in lidas:
-        consulta = {"id_cnj": _cnj.cnj_formatado(lida["id_cnj"]), "tribunal": "TRF6", "fonte": "cpopg"}
+        consulta = {"id_cnj": cnj_formatado(lida["id_cnj"]), "tribunal": "TRF6", "fonte": "cpopg"}
         if "relacionados" in lida:
             # Sem relacionados, a página omite a seção, sem dizer que não há.
             linhas += _vinculos_mod.linhas_do_processo(consulta, lida["relacionados"], sem_vinculo=False)

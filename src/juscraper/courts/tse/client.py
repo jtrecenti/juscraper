@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 from juscraper.common.escopo import EscopoDoCjsg
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR
+from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_LIMITE_DE_REQUISICOES,
@@ -26,7 +26,6 @@ from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.utils.pagination._chamada import Chamada
 
 if TYPE_CHECKING:
-    from juscraper.core import download as _core_download
     from juscraper.utils.pagination.retomada import Retomada
 
     from . import download as _download_mod
@@ -37,7 +36,6 @@ if TYPE_CHECKING:
     _CatalogosTSE = CjsgComCatalogos[InputCJSGTSE]
     _BaseTSE = CjsgScraper[InputCJSGTSE]
 else:
-    _core_download = modulo_sob_demanda("juscraper.core.download")
     _download_mod = modulo_sob_demanda("juscraper.courts.tse.download")
     _parse_mod = modulo_sob_demanda("juscraper.courts.tse.parse")
     _schemas_mod = modulo_sob_demanda("juscraper.courts.tse.schemas")
@@ -427,7 +425,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
                 )
             return _download_mod.pdf_da_resposta(resposta, codigo)
 
-        return _core_download.baixar_arquivo(destino, pedir)
+        return baixar_arquivo(destino, pedir)
 
     def baixar_inteiros_teores(
         self,

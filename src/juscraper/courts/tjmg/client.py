@@ -7,6 +7,7 @@ from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from juscraper.common.cnj import cnj_da_entrada
 from juscraper.common.escopo import EscopoDoCjsg
 from juscraper.common.sob_demanda import (
     atributo_sob_demanda,
@@ -18,7 +19,7 @@ from juscraper.common.sob_demanda import (
     valor_sob_demanda,
 )
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import COLUNA_CAMINHO_SENTENCA
+from juscraper.core.download import COLUNA_CAMINHO_SENTENCA, baixar_arquivo, baixar_com_extensao
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
@@ -26,8 +27,6 @@ from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, recusar_monocra
 from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
 
 if TYPE_CHECKING:
-    from juscraper.common import cnj as _cnj
-    from juscraper.core import download as _core_download
     from juscraper.utils import pagination as _pagination
     from juscraper.utils import params as _params
     from juscraper.utils.pagination.retomada import Retomada
@@ -54,8 +53,6 @@ if TYPE_CHECKING:
 
     _BaseTJMG = CjsgDownloadScraper[InputCJSGTJMG]
 else:
-    _cnj = modulo_sob_demanda("juscraper.common.cnj")
-    _core_download = modulo_sob_demanda("juscraper.core.download")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
     _retomada_mod = modulo_sob_demanda("juscraper.utils.pagination.retomada")
     _params = modulo_sob_demanda("juscraper.utils.params")
@@ -372,7 +369,7 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
                 )
             return _acordao.conteudo_do_pdf(resposta, chave)
 
-        return _core_download.baixar_arquivo(pasta / f"{chave}.pdf", pedir)
+        return baixar_arquivo(pasta / f"{chave}.pdf", pedir)
 
     def _baixar_documento(self, chave: str, pedido: tuple[str, dict[str, str]], pasta: Path) -> str:
         """O caminho do arquivo de ``chave`` em ``pasta``, pedido só se ainda não está lá; a resposta diz a extensão."""
@@ -383,7 +380,7 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
                 resposta = self._request_with_retry("GET", rota, params=params, perfil=_PERFIL_ACORDAO)
             return resposta.content, _documento_mod.extensao_do_documento(resposta, chave)
 
-        return _core_download.baixar_com_extensao(pasta, chave, _documento_mod.EXTENSOES, pedir)
+        return baixar_com_extensao(pasta, chave, _documento_mod.EXTENSOES, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -624,7 +621,7 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         except pydantic.ValidationError as exc:
             _params.raise_on_extra_kwargs(exc, "TJMGScraper.cposg")
             raise
-        numeros = [_cnj.cnj_da_entrada(c, _schemas_mod.DIGITOS_TJMG) for c in inp.id_cnj]
+        numeros = [cnj_da_entrada(c, _schemas_mod.DIGITOS_TJMG) for c in inp.id_cnj]
         if inp.retomada is None:
             return _cposg_download_mod.cposg_download(
                 numeros,
@@ -798,7 +795,7 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         """
         inp = _schemas_gerais.InputVinculos.model_validate({"processos": processos, "retomada": retomada})
         # Pelo repr: a entrada inválida da coleção pode ser de qualquer tipo.
-        numeros = list({repr(numero): numero for numero in map(_cnj.cnj_da_entrada, inp.processos)}.values())
+        numeros = list({repr(numero): numero for numero in map(cnj_da_entrada, inp.processos)}.values())
         sem_consulta = 0
         consulta = _consulta_vinculos()
 
