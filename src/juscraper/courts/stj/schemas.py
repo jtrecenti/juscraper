@@ -7,6 +7,7 @@ from typing import ClassVar
 from pydantic import Field, StrictBool, field_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
+from ...common.texto import chave_de_comparacao
 from ...schemas import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
@@ -28,7 +29,7 @@ _ORDINAIS = ("Primeira", "Segunda", "Terceira", "Quarta", "Quinta", "Sexta")
 
 def _numerado(ordem: int, tipo: str) -> Opcao[str]:
     nome = f"{_ORDINAIS[ordem - 1]} {tipo}"
-    slug = nome.lower().replace("ç", "c").replace("ã", "a").replace(" ", "-")
+    slug = chave_de_comparacao(nome).replace(" ", "-")
     return Opcao(nome, slug, apelidos=(slug, f"{ordem}ª {tipo}", f"{ordem}. {tipo}", f"{ordem} {tipo}"))
 
 

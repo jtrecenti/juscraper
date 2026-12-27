@@ -6,11 +6,12 @@ import json
 import sqlite3
 import zipfile
 import zlib
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import date
+from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.utils.cache_de_arquivos import ArquivoRemoto, CacheDeArquivos
@@ -105,12 +106,16 @@ class IndiceDeEspelhos:
         return self._indexados() == [_chave(arquivo) for arquivo in self._arquivos()]
 
     def atualizar(self) -> None:
-        """Põe no índice os arquivos do cache; chamar com a pasta travada.
+        """Põe no índice os arquivos do cache, com a pasta travada.
 
         Do espelho repetido entre arquivos vale o do arquivo publicado por
         último. O arquivo mais novo que todos os do índice só acrescenta; o que
         mudou ou sumiu refaz o índice inteiro, a partir dos arquivos locais.
         """
+        with self.cache.atualizando():
+            self._atualizar_travado()
+
+    def _atualizar_travado(self) -> None:
         arquivos = self._arquivos()
         desejados, indexados = [_chave(arquivo) for arquivo in arquivos], self._indexados()
         if indexados == desejados:
@@ -152,7 +157,7 @@ class IndiceDeEspelhos:
             for (registro,) in conn.execute(f"SELECT registro {condicao}", valores):
                 yield json.loads(zlib.decompressobj(zdict=dicionario).decompress(registro))
 
-    def valores(self, coluna: str) -> list[str]:
+    def valores(self, coluna: Literal["classe", "relator"]) -> list[str]:
         """Os valores de ``classe`` ou ``relator`` que o órgão tem."""
         with self._lendo() as conn:
             return [valor for (valor,) in conn.execute(_VALORES[coluna])]
@@ -173,21 +178,23 @@ class IndiceDeEspelhos:
         except sqlite3.DatabaseError:
             return None
 
-    @contextlib.contextmanager
-    def _lendo(self) -> Iterator[sqlite3.Connection]:
-        with contextlib.closing(sqlite3.connect(self.caminho)) as conn:
-            yield conn
+    def _lendo(self) -> contextlib.closing[sqlite3.Connection]:
+        return contextlib.closing(sqlite3.connect(self.caminho))
 
     def _acrescentar(self, conn: sqlite3.Connection, arquivo: ArquivoRemoto) -> list[str]:
         """Põe os espelhos do arquivo no índice; devolve os nomes dos JSON dele que não se leem."""
-        ilegiveis = []
-        for nome, conteudo in _meses(self.cache.caminho(arquivo)):
-            espelhos = _espelhos(conteudo)
-            if espelhos is None:
-                ilegiveis.append(nome)
-            elif espelhos:
-                _inserir(conn, espelhos)
-        return ilegiveis
+        return [nome for nome, ler in _meses(self.cache.caminho(arquivo)) if not _indexar(conn, ler)]
+
+
+def _indexar(conn: sqlite3.Connection, ler: Callable[[], bytes]) -> bool:
+    """Põe um JSON no índice, ou devolve ``False`` se ele não se lê.
+
+    Lê aqui dentro, para o mês sair da memória antes de o seguinte entrar.
+    """
+    espelhos = _espelhos(ler())
+    if espelhos:
+        _inserir(conn, espelhos)
+    return espelhos is not None
 
 
 def _inserir(conn: sqlite3.Connection, espelhos: list[dict[str, Any]]) -> None:
@@ -195,9 +202,10 @@ def _inserir(conn: sqlite3.Connection, espelhos: list[dict[str, Any]]) -> None:
         # O começo do primeiro arquivo como dicionário do zlib: o registro sai com menos da metade do tamanho.
         dicionario = b"".join(map(_em_bytes, espelhos[:_AMOSTRA_DO_DICIONARIO]))[-_TAMANHO_DO_DICIONARIO:]
         conn.execute("INSERT INTO meta VALUES ('dicionario', ?)", (dicionario,))
+    modelo = zlib.compressobj(zdict=dicionario)
     for espelho in espelhos:
         linha = linha_do_espelho(espelho)
-        compressor = zlib.compressobj(zdict=dicionario)
+        compressor = modelo.copy()  # montar o dicionário de novo a cada registro custa mais que comprimi-lo
         n = conn.execute(
             "INSERT OR REPLACE INTO acordaos (id, classe, relator, data_julgamento, data_publicacao, registro) "
             "VALUES (?, ?, ?, ?, ?, ?)",
@@ -225,16 +233,16 @@ def _em_bytes(espelho: dict[str, Any]) -> bytes:
     return json.dumps(espelho, ensure_ascii=False, separators=(",", ":")).encode()
 
 
-def _meses(caminho: Path) -> Iterator[tuple[str, bytes]]:
-    """O nome e o conteúdo de cada JSON do arquivo do STJ: o do mês, ou os do histórico, que vêm num ``.zip``."""
+def _meses(caminho: Path) -> Iterator[tuple[str, Callable[[], bytes]]]:
+    """O nome e o leitor de cada JSON do arquivo do STJ: o do mês, ou os do histórico, que vêm num ``.zip``."""
     if caminho.suffix != ".zip":
-        yield caminho.name, caminho.read_bytes()
+        yield caminho.name, caminho.read_bytes  # sem os parênteses: quem indexa é que lê
         return
     try:
         with zipfile.ZipFile(caminho) as pacote:
             for nome in sorted(pacote.namelist()):
                 if nome.lower().endswith(".json"):
-                    yield f"{caminho.name}/{nome}", pacote.read(nome)
+                    yield f"{caminho.name}/{nome}", partial(pacote.read, nome)
     except zipfile.BadZipFile as exc:
         raise PastaRecusadaError(f"O arquivo {caminho} está corrompido: apague-o para baixá-lo de novo.") from exc
 

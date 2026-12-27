@@ -166,7 +166,7 @@ class Coleta:
             "pesquisa": traduzir_operadores(entrada.pesquisa),
             "classe": sorted(entrada.classe) if entrada.classe else None,
         })
-        # Eixo e limites da divisão saem só dos limites do usuário, já lidos como ``date`` por ``search_input``.
+        # Eixo e limites da divisão saem só dos limites do usuário, já lidos como ``date`` na validação da entrada.
         self.eixo = "publicacao" if any(limites["publicacao"]) else "julgamento"
         self.inicio, self.fim = limites[self.eixo]
         self._tabela = partial(tabela_de_decisoes, com_inteiro_teor=entrada.incluir_inteiro_teor)

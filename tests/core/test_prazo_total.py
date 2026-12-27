@@ -232,7 +232,7 @@ def _pedidos_sem_prazo(arvore: ast.Module) -> list[int]:
     return linhas
 
 
-#: O módulo que pede em streaming -> por que o corpo é lido fora do prazo total.
+#: O módulo com um pedido em streaming, e só um -> por que o corpo é lido fora do prazo total.
 STREAMING_JUSTIFICADO = {
     "courts/stj/client.py": (
         "o arquivo de espelhos passa de 100 MB: não cabe na memória nem no prazo total de uma conexão lenta. O prazo "
@@ -245,7 +245,7 @@ def test_pedidos_do_pacote_com_prazo():
     """O pacote não pede em streaming nem pela sessão sem ``timeout=``: todo pedido tem o prazo total inteiro."""
     reprovados = achados_no_pacote(_pedidos_sem_prazo, pistas=("stream", "session", "sessao", "sess"))
     assert set(STREAMING_JUSTIFICADO) <= set(reprovados), "exceção que já não pede em streaming"
-    reprovados = {rel: linhas for rel, linhas in reprovados.items() if rel not in STREAMING_JUSTIFICADO}
+    reprovados = {rel: linhas for rel, linhas in reprovados.items() if len(linhas) > (rel in STREAMING_JUSTIFICADO)}
     assert not reprovados, (
         "Pedido sem o prazo total: passe timeout= e leia o corpo sem stream=True "
         f"(com stream=True o corpo seria lido fora do prazo da SessaoComPrazo): {reprovados}"

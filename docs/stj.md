@@ -55,7 +55,7 @@ Medido em 26/12/2026, num Mac e com uma conexão residencial:
 | Segunda Seção | 13.636 | 16 MB | 41 MB | 2 s |
 | Quinta Turma | 211.485 | 284 MB | 728 MB | menos de 1 s |
 
-Na Quinta Turma, montar o índice levou 66 segundos e 800 MB de memória; baixar os 56 arquivos
+Na Quinta Turma, montar o índice levou 36 segundos e 670 MB de memória; baixar os 56 arquivos
 mensais (169 MB), com a pausa de um segundo entre eles, pouco mais de um minuto. O arquivo do
 histórico, de 115 MB, ficou fora dessa medida de tempo. Os dez órgãos juntos somam cerca de
 1,2 GB de download e, se a proporção for a da Quinta Turma, uns 3 GB em disco.

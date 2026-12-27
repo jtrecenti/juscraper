@@ -17,10 +17,11 @@ import json
 import logging
 import sys
 
-from juscraper.courts.stj.catalogo import CATALOGO_URL
+from juscraper.courts.stj.catalogo import CATALOGO_URL, arquivos_do_catalogo, conjunto_do_orgao
 from juscraper.courts.stj.client import STJScraper
 from juscraper.courts.stj.indice import _espelhos, _meses
 from juscraper.courts.stj.inteiro_teor import INTEIRO_TEOR_URL
+from juscraper.utils.cache_de_arquivos import CacheDeArquivos
 
 from ._util import dump, dump_juntos, samples_dir_for, truncar_campos
 
@@ -55,26 +56,18 @@ def _recortar(espelhos: list[dict], ids: list[str]) -> bytes:
 
 def _capturar_espelhos(stj: STJScraper) -> None:
     stj.atualizar_espelhos("Segunda Seção")
-    catalogo = stj.session.get(
-        CATALOGO_URL, params={"id": "espelhos-de-acordaos-segunda-secao"}, timeout=60
-    ).json()
+    resposta = stj.session.get(CATALOGO_URL, params={"id": conjunto_do_orgao("segunda-secao")}, timeout=60)
+    catalogo = resposta.json()
     usados = (*_RECORTES, _SEM_LANCAMENTOS)
-    recursos = [
-        recurso for recurso in catalogo["result"]["resources"]
-        if recurso["url"].endswith((*usados, ".csv"))
+    catalogo["result"]["resources"] = [
+        recurso for recurso in catalogo["result"]["resources"] if recurso["url"].endswith((*usados, ".csv"))
     ]
-    catalogo["result"]["resources"] = recursos
     samples = {"catalogo.json": json.dumps(catalogo, ensure_ascii=False, indent=1).encode("utf-8")}
-    for recurso in recursos:
-        nome, extensao = recurso["url"].rsplit("/", 1)[1].rsplit(".", 1)
-        if extensao == "csv":
-            continue
-        caminho = stj.cache_path / "segunda-secao" / f"{nome}_{recurso['id'][:8]}.{extensao}"
-        if f"{nome}.{extensao}" == _SEM_LANCAMENTOS:
-            samples["sem_lancamentos.json"] = caminho.read_bytes()
-            continue
-        sample, ids = _RECORTES[f"{nome}.{extensao}"]
-        samples[sample] = _recortar([e for _, mes in _meses(caminho) for e in _espelhos(mes) or []], ids)
+    cache = CacheDeArquivos(stj.cache_path / "segunda-secao")
+    caminhos = {arquivo.url.rsplit("/", 1)[1]: cache.caminho(arquivo) for arquivo in arquivos_do_catalogo(resposta)}
+    samples["sem_lancamentos.json"] = caminhos[_SEM_LANCAMENTOS].read_bytes()
+    for nome, (sample, ids) in _RECORTES.items():
+        samples[sample] = _recortar([e for _, ler in _meses(caminhos[nome]) for e in _espelhos(ler()) or []], ids)
     dump_juntos(samples_dir_for("stj", "listar_decisoes"), samples)
 
 

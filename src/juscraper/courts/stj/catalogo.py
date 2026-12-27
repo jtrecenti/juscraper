@@ -62,7 +62,6 @@ def arquivos_do_catalogo(resposta: requests.Response) -> list[ArquivoRemoto]:
 
 def _inesperado(resposta: requests.Response, problema: str) -> PaginaInesperadaError:
     return PaginaInesperadaError(
-        f"STJ: o catálogo dos dados abertos veio {problema}. Para buscar no que já está no cache, passe "
-        "atualizar=False.",
+        f"STJ: o catálogo dos dados abertos veio {problema}.",
         tribunal="STJ", etapa="catálogo", url=resposta.url,
     )

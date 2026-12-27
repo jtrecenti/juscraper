@@ -21,6 +21,7 @@ from ..common.datas import (
     DATE_CANONICAL,
     FORMATO_DATA_BR,
     OPEN_ENDED_DATE_FLOOR_DATE,
+    IntervaloDeDatas,
     OpcoesDoIntervalo,
     coerce_brazilian_date,
     converter_intervalo_usuario,
@@ -215,6 +216,26 @@ def validar_entrada(schema: type[_Modelo], metodo: str, dados: Mapping[str, Any]
     except ValidationError as exc:
         raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(metodo), schema_cls=schema)
         raise
+
+
+def validar_busca_de_datas_abertas(
+    schema: type[_Modelo], metodo: str, pesquisa: str | None, kwargs: dict[str, Any]
+) -> tuple[_Modelo, dict[str, IntervaloDeDatas]]:
+    """:func:`validar_entrada` da busca que aceita o intervalo sem início ou sem fim (STF e STJ), sem completá-lo.
+
+    Devolve também os limites lidos, em ``date``, por eixo (``julgamento`` e
+    ``publicacao``): quem os usa não relê o texto já convertido para o
+    ``BACKEND_DATE_FORMAT`` do schema.
+    """
+    datas = normalize_datas(**kwargs)
+    pop_datas_canonicas(kwargs)
+    formato = getattr(schema, "BACKEND_DATE_FORMAT", FORMATO_DATA_BR)
+    limites = {
+        eixo: converter_intervalo_usuario(datas, f"data_{eixo}", formato)
+        for eixo in ("julgamento", "publicacao")
+    }
+    informadas = {nome: valor for nome, valor in datas.items() if valor is not None}
+    return validar_entrada(schema, metodo, {"pesquisa": pesquisa, **informadas, **kwargs}), limites
 
 
 def raise_on_extra_kwargs(
@@ -488,5 +509,6 @@ __all__ = [
     "pop_datas_canonicas",
     "raise_on_extra_kwargs",
     "trocar_datas_renomeadas",
+    "validar_busca_de_datas_abertas",
     "validar_entrada",
 ]

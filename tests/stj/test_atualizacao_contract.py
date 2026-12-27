@@ -301,7 +301,7 @@ def test_recurso_vazio_e_nome_repetido_no_catalogo(servidor, tmp_path):
 def test_catalogo_sem_arquivos_levanta_e_nao_apaga_o_cache(servidor, tmp_path, recursos):
     _contar(tmp_path)
     servidor.recursos = recursos
-    with pytest.raises(PaginaInesperadaError, match="atualizar=False"):
+    with pytest.raises(PaginaInesperadaError, match="catálogo dos dados abertos"):
         _contar(tmp_path)
     assert _contar(tmp_path, atualizar=False) == 6
 
@@ -309,7 +309,7 @@ def test_catalogo_sem_arquivos_levanta_e_nao_apaga_o_cache(servidor, tmp_path, r
 @pytest.mark.usefixtures("servidor")
 def test_pasta_em_uso_por_outra_execucao(tmp_path):
     cache = CacheDeArquivos(tmp_path / PASTA)
-    with cache.atualizando(), pytest.raises(PastaRecusadaError, match="A pasta do cache"):
+    with cache.atualizando(), pytest.raises(PastaRecusadaError, match="já está em uso"):
         _contar(tmp_path)
 
 

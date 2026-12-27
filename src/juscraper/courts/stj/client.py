@@ -6,25 +6,24 @@ import logging
 from collections.abc import Iterator, Mapping
 from itertools import chain
 from pathlib import Path
-from typing import Any, ClassVar, NamedTuple, TypeVar
+from typing import Any, ClassVar, Literal
 
 import requests
 from tqdm import tqdm
 
 from juscraper.common.avisos import avisar
 from juscraper.common.caminhos import pasta_de_cache
-from juscraper.common.datas import converter_intervalo_usuario, ler_data_e_hora_iso
+from juscraper.common.datas import ler_data_e_hora_iso
 from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.common.sob_demanda import pd
 from juscraper.core.anti_bot import conferir_desafio_cloudflare
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.tabelas import tabela
 from juscraper.utils.cache_de_arquivos import ArquivoRemoto, CacheDeArquivos
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.utils.pagination import Chamada
-from juscraper.utils.params import normalize_datas, pop_datas_canonicas, validar_entrada
+from juscraper.utils.params import validar_busca_de_datas_abertas
 
 from .catalogo import BASE_URL, CATALOGO_URL, arquivos_do_catalogo, conjunto_do_orgao
 from .exceptions import OrgaoForaDoCacheError, PrimeiroDownloadWarning
@@ -43,10 +42,6 @@ from .schemas import (
 
 logger = logging.getLogger("juscraper.stj")
 
-COLUNAS_DA_ATUALIZACAO = [
-    "orgao_julgador", "arquivo", "tamanho", "data_atualizacao", "data_hora_atualizacao", "situacao",
-]
-
 _LOTE_ACORDAOS = DownloadEmLote(
     origem="listar_decisoes",
     colunas=("numero_registro", "data_publicacao"),
@@ -57,21 +52,14 @@ _LOTE_ACORDAOS = DownloadEmLote(
 
 _NOMES = {opcao.valor: opcao.nome for opcao in ORGAOS.opcoes}
 
-_Input = TypeVar("_Input", bound=_InputFiltrosSTJ)
-
-
-class _Busca(NamedTuple):
-    """A busca pronta: os índices dos órgãos pedidos e o que filtrar em cada um."""
-
-    indices: list[IndiceDeEspelhos]
-    filtros: Filtros
-
 
 def _em_mb(tamanho: int) -> str:
     return f"{tamanho / 1e6:.0f} MB" if tamanho >= 1e6 else f"{tamanho / 1e3:.0f} kB"
 
 
-def _do_indice(indices: list[IndiceDeEspelhos], filtro: str, nomes: list[str] | None) -> list[str] | None:
+def _do_indice(
+    indices: list[IndiceDeEspelhos], filtro: Literal["classe", "relator"], nomes: list[str] | None
+) -> list[str] | None:
     """Os ``nomes`` digitados como o STJ os escreve nos órgãos pedidos."""
     if nomes is None:
         return None
@@ -168,8 +156,8 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
             ...                          data_julgamento_inicio="01/01/2024")
         """
         kwargs["orgao_julgador"] = orgao_julgador
-        busca = self._preparar(InputListarDecisoesSTJ, "STJScraper.listar_decisoes()", pesquisa, kwargs)
-        return tabela_de_espelhos(chain.from_iterable(indice.buscar(busca.filtros) for indice in busca.indices))
+        indices, filtros = self._preparar(InputListarDecisoesSTJ, "STJScraper.listar_decisoes()", pesquisa, kwargs)
+        return tabela_de_espelhos(chain.from_iterable(indice.buscar(filtros) for indice in indices))
 
     def contar_decisoes(
         self, pesquisa: str | None = None, *, orgao_julgador: str | list[str], **kwargs: Any
@@ -196,8 +184,8 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
             >>> stj.contar_decisoes("terceiriz$", orgao_julgador="todos")["acordaos"]
         """
         kwargs["orgao_julgador"] = orgao_julgador
-        busca = self._preparar(InputContarDecisoesSTJ, "STJScraper.contar_decisoes()", pesquisa, kwargs)
-        return {"acordaos": sum(indice.contar(busca.filtros) for indice in busca.indices)}
+        indices, filtros = self._preparar(InputContarDecisoesSTJ, "STJScraper.contar_decisoes()", pesquisa, kwargs)
+        return {"acordaos": sum(indice.contar(filtros) for indice in indices)}
 
     def atualizar_espelhos(self, orgao_julgador: str | list[str]) -> pd.DataFrame:
         """Baixa os espelhos novos ou alterados dos órgãos, sem buscar nada.
@@ -226,7 +214,7 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
         """
         inp = InputAtualizarEspelhosSTJ.model_validate({"orgao_julgador": orgao_julgador})
         conferir_sqlite()
-        return tabela(self._atualizar(inp.orgao_julgador), COLUNAS_DA_ATUALIZACAO)
+        return pd.DataFrame(self._atualizar(inp.orgao_julgador))
 
     def baixar_acordao(
         self, numero_registro: str, data_publicacao: object, diretorio: str | Path | None = None
@@ -317,26 +305,20 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
             inp=inp,
         )
 
-    def _preparar(self, schema: type[_Input], metodo: str, pesquisa: str | None, kwargs: dict[str, Any]) -> _Busca:
-        """Valida a entrada, põe os órgãos em dia e resolve os nomes; nada é pedido se a entrada não serve."""
-        datas = normalize_datas(**kwargs)
-        pop_datas_canonicas(kwargs)
-        limites = {
-            eixo: converter_intervalo_usuario(datas, f"data_{eixo}", schema.BACKEND_DATE_FORMAT)
-            for eixo in ("julgamento", "publicacao")
-        }
-        informadas = {nome: valor for nome, valor in datas.items() if valor is not None}
-        inp = validar_entrada(schema, metodo, {"pesquisa": pesquisa, **informadas, **kwargs})
+    def _preparar(
+        self, schema: type[_InputFiltrosSTJ], metodo: str, pesquisa: str | None, kwargs: dict[str, Any]
+    ) -> tuple[list[IndiceDeEspelhos], Filtros]:
+        """Os índices dos órgãos pedidos, em dia, e o que filtrar neles; nada é pedido se a entrada não serve."""
+        inp, limites = validar_busca_de_datas_abertas(schema, metodo, pesquisa, kwargs)
         conferir_sqlite()
         expressao = traduzir(inp.pesquisa) if inp.pesquisa else None
         indices = self._indices(inp.orgao_julgador, atualizar=inp.atualizar)
-        filtros = Filtros(
+        return indices, Filtros(
             expressao=expressao,
             classe=_do_indice(indices, "classe", inp.classe),
             relator=_do_indice(indices, "relator", inp.relator),
             **limites,
         )
-        return _Busca(indices, filtros)
 
     def _cache(self, orgao: str) -> CacheDeArquivos:
         return CacheDeArquivos(self.cache_path / orgao)
@@ -349,15 +331,14 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
         if atualizar:
             self._atualizar([orgao for orgao in orgaos if orgao not in self._conferidos])
         indices = [self._indice(orgao) for orgao in orgaos]
-        if faltam := [_NOMES[indice.cache.pasta.name] for indice in indices if not indice.pronto()]:
+        if faltam := [_NOMES[orgao] for orgao, indice in zip(orgaos, indices, strict=True) if not indice.pronto()]:
             raise OrgaoForaDoCacheError(
                 f"STJ: os espelhos de {', '.join(faltam)} ainda não estão completos em {self.cache_path}. Busque sem "
                 "atualizar=False para baixar o que falta."
             )
         for indice in indices:
             if not indice.em_dia():  # chegou arquivo novo, e a sessão caiu antes do índice
-                with indice.cache.atualizando():
-                    indice.atualizar()
+                indice.atualizar()
         if ilegiveis := [str(indice.cache.pasta / nome) for indice in indices for nome in indice.ilegiveis()]:
             avisar(
                 f"STJ: o portal publicou arquivo que não se lê, e os espelhos dele ficam fora da busca: "
@@ -368,10 +349,7 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
     def _atualizar(self, orgaos: list[str]) -> list[dict[str, Any]]:
         """Baixa e indexa o que falta de cada órgão; devolve uma linha por arquivo do portal."""
         do_portal = {orgao: self._arquivos_do_portal(orgao) for orgao in orgaos}
-        pendentes = {orgao: self._cache(orgao).pendentes(arquivos) for orgao, arquivos in do_portal.items()}
-        faltam = {
-            orgao: sum(map(self._cache(orgao).falta_baixar, arquivos)) for orgao, arquivos in pendentes.items()
-        }
+        faltam = {orgao: self._cache(orgao).falta_baixar(arquivos) for orgao, arquivos in do_portal.items()}
         if novos := [orgao for orgao in orgaos if faltam[orgao] and not self._indice(orgao).pronto()]:
             avisar(
                 f"STJ: o primeiro uso de {', '.join(_NOMES[orgao] for orgao in novos)} baixa "
@@ -392,15 +370,22 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
             pendentes, antes = cache.pendentes(arquivos), {arquivo.nome for arquivo in cache.gravados()}
             for arquivo in pendentes:
                 cache.baixar(arquivo, self._pedir_arquivo, barra.update)
-            IndiceDeEspelhos(cache).atualizar()
+        self._indice(orgao).atualizar()
         self._conferidos.add(orgao)
 
         def linha(arquivo: ArquivoRemoto) -> dict[str, Any]:
             situacao = "inalterado"
             if arquivo in pendentes:
                 situacao = "alterado" if arquivo.nome in antes else "novo"
-            valores = (_NOMES[orgao], arquivo.nome, arquivo.tamanho, *ler_data_e_hora_iso(arquivo.versao), situacao)
-            return dict(zip(COLUNAS_DA_ATUALIZACAO, valores, strict=True))
+            data, data_hora = ler_data_e_hora_iso(arquivo.versao)
+            return {
+                "orgao_julgador": _NOMES[orgao],
+                "arquivo": arquivo.nome,
+                "tamanho": arquivo.tamanho,
+                "data_atualizacao": data,
+                "data_hora_atualizacao": data_hora,
+                "situacao": situacao,
+            }
 
         return list(map(linha, arquivos))
 

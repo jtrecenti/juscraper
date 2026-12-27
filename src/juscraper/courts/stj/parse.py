@@ -1,4 +1,4 @@
-"""Leitura dos espelhos de acórdãos e do catálogo dos dados abertos do STJ."""
+"""Leitura dos espelhos de acórdãos dos dados abertos do STJ."""
 from __future__ import annotations
 
 import re
@@ -10,8 +10,8 @@ from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import normalizar_texto
 from juscraper.core.tabelas import tabela
 
-# Os campos do espelho que passam com outro nome e sem outra mudança. ``numeroDocumento`` e ``classePadronizada``,
-# que só os arquivos reeditados em 2026 trazem, vêm sempre vazios e ficam de fora.
+# Os campos do espelho que passam sem mudança no valor, com o nome da coluna. ``numeroDocumento`` e
+# ``classePadronizada``, que só os arquivos reeditados em 2026 trazem, vêm sempre vazios e ficam de fora.
 _RENOMEAR = {
     "numeroRegistro": "numero_registro",
     "ementa": "ementa",

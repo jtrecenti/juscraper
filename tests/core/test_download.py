@@ -312,7 +312,7 @@ def test_temporario_so_pelo_helper():
 GRAVACOES_PROPRIAS = {
     "core/captcha.py::decifrar_captcha": "a imagem do captcha para o txtcaptcha, apagada depois; não é saída",
     "aggregators/_pdpj_sso/cache.py::salvar_credencial": "o token vai por mkstemp (0o600) e replace, atômico",
-    "utils/cache_de_arquivos.py::_aberto": "o .parcial do download em pedaços, renomeado só depois de completo",
+    "utils/cache_de_arquivos.py::_continuar": "o .parcial do download em pedaços, renomeado só depois de completo",
     "utils/pagination/pasta.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
 }
 

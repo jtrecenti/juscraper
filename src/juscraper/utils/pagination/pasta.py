@@ -117,17 +117,14 @@ class TravaDaPasta:
             fcntl.flock(self._arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB if travar else fcntl.LOCK_UN)
 
 
-def travar_pasta(pasta: Path, *, descricao: str = "de retomada") -> TravaDaPasta:
-    """Trava ``pasta`` contra outra execução; levanta ``PastaRecusadaError`` se já estiver em uso.
-
-    ``descricao`` diz na mensagem que pasta é: a de retomada ou a do cache de arquivos.
-    """
+def travar_pasta(pasta: Path) -> TravaDaPasta:
+    """Trava ``pasta`` contra outra execução; levanta ``PastaRecusadaError`` se já estiver em uso."""
     arquivo = (pasta / TRAVA).open("a", encoding="utf-8")
     try:
         return TravaDaPasta(arquivo)
     except OSError as exc:
         arquivo.close()
-        raise PastaRecusadaError(f"A pasta {descricao} {pasta} já está em uso por outra execução.") from exc
+        raise PastaRecusadaError(f"A pasta {pasta} já está em uso por outra execução.") from exc
 
 
 def arquivos_alheios(pasta: Path) -> list[str]:
