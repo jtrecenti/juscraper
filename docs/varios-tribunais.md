@@ -78,11 +78,11 @@ A coluna `tipo_decisao` diz o que é cada documento, com os mesmos valores em to
 | `monocratica` | Decisão de um só relator, no 2º grau, nas turmas recursais ou nos tribunais eleitorais | Quase todos |
 | `sentenca` | Sentença do 1º grau | TJRN, TJRO, TJSC, TJTO e TSE |
 | `decisao_primeiro_grau` | Decisão do juiz de 1º grau que não é sentença. No TJSC, inclui os despachos, que o portal não separa | TJRN, TJRO e TJSC |
-| `decisao_presidencia` | Decisão da Presidência ou da Vice-Presidência do tribunal, que o portal põe à parte das monocráticas | TJDFT, TJMG e TJSC |
+| `decisao_presidencia` | Decisão da Presidência ou da Vice-Presidência do tribunal, que o portal põe à parte das monocráticas. No TJSC, também inclui os despachos | TJDFT, TJMG e TJSC |
 | `admissibilidade` | Decisão que admite ou não um recurso | TJRS |
 | `termo_audiencia` | Termo de audiência do 1º grau | TJSC |
-| `resolucao` | "Resolução" | TSE |
 | `decisao_sem_resolucao` | "Decisão sem resolução", o nome que o portal do TSE dá | TSE |
+| `resolucao` | "Resolução" | TSE |
 | `sumula` | Enunciado de súmula do tribunal | TJPI |
 | `tese` | Tese de turma de uniformização | TJPI |
 | `ementa` | Só a ementa de um julgamento, num documento à parte | TJRO e turmas recursais do TJMG |
@@ -90,11 +90,13 @@ A coluna `tipo_decisao` diz o que é cada documento, com os mesmos valores em to
 | `voto` | Só um voto, inclusive o vencedor | TJRO e turmas recursais do TJMG |
 | `ata` | Ata da sessão de julgamento | Turmas recursais do TJMG |
 
-Os quatro últimos são partes de um julgamento, e o mesmo acórdão pode ocupar mais de uma linha. No TJRO, a busca padrão traz a ementa e o acórdão em linhas separadas. Para contar decisões, fique só com os tipos que são decisão:
+Os quatro últimos são partes de um julgamento, e o mesmo acórdão pode ocupar mais de uma linha. No TJRO, a busca padrão traz a ementa e o acórdão em linhas separadas. A súmula, a tese e o termo de audiência também não são decisão de um processo. Escolha os tipos que a pesquisa conta ou tire os que ela não conta:
 
 ```python
-df[df["tipo_decisao"] == "acordao"]                    # só os acórdãos
-df[~df["tipo_decisao"].isin(["ementa", "relatorio", "voto", "ata"])]  # sem as partes de julgamento
+df[df["tipo_decisao"] == "acordao"]  # só os acórdãos
+
+fora = ["ementa", "relatorio", "voto", "ata", "sumula", "tese", "termo_audiencia"]
+df[~df["tipo_decisao"].isin(fora)]  # só decisões, e as linhas sem tipo
 ```
 
 O juscraper não deduz o tipo pela classe nem pelo texto. A coluna sai vazia quando o portal não o diz, e o segundo filtro acima mantém essas linhas, que o primeiro perde:

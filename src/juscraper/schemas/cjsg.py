@@ -26,13 +26,14 @@ _DOS_JUIZADOS = (
 TipoDaDecisao = Literal[
     "acordao", "monocratica", "sentenca",
     "decisao_primeiro_grau", "decisao_presidencia", "admissibilidade", "termo_audiencia",
-    "resolucao", "decisao_sem_resolucao", "sumula", "tese",
+    "decisao_sem_resolucao", "resolucao",
+    "sumula", "tese",
     "ementa", "relatorio", "voto", "ata",
 ]
 """A coluna ``tipo_decisao`` do ``cjsg``, a mesma em todo tribunal, pelo que o portal declara: o rótulo ou a base.
 
-Os da segunda linha são decisões e atos fora dos três primeiros; os da terceira, normas e enunciados; os da última,
-partes de um julgamento, que o portal publica como documento à parte. O sentido de cada um está em
+De ``decisao_primeiro_grau`` a ``resolucao``, são decisões e atos fora dos três primeiros; ``sumula`` e ``tese``,
+enunciados; os quatro últimos, partes de um julgamento, que o portal publica à parte. O sentido de cada um está em
 ``docs/varios-tribunais.md``. Vazia quando o portal não diz.
 """
 

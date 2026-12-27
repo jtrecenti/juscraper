@@ -81,6 +81,14 @@ def test_a_documentacao_explica_cada_valor():
     assert re.findall(r"^\| `(\w+)` \|", secao, re.MULTILINE) == list(TIPOS)
 
 
+@pytest.mark.parametrize(
+    ("etiqueta", "esperado"),
+    [("Súmula de 2º Grau", "sumula"), ("Tese de Turma de Uniformização de 2º Grau", "tese"), ("Outra", None)],
+)
+def test_tjpi_le_o_tipo_da_etiqueta_da_linha(etiqueta, esperado):
+    assert tipo_no_tjpi(etiqueta) == esperado
+
+
 @pytest.mark.parametrize("sigla", ["tjpi", "tjro", "tjsc", "tse"])
 def test_todo_tipo_que_o_filtro_do_portal_aceita_tem_valor(sigla):
     """Tipo novo na lista do formulário pede um valor na coluna."""
@@ -116,6 +124,7 @@ def _tipos_por(tabela: pd.DataFrame, coluna: str) -> dict[object, set[object]]:
         ("tjpi", "acordaos.html", "tipo", {"Acórdão de 2º Grau": ACORDAO}),
         ("tjmg", "vice_presidencia.html", "base", {"vice_presidencia": "decisao_presidencia"}),
         ("tjmg", "turmas_recursais_2012.html", "tipo_documento", {"Voto de Sessão": "voto", "Ata de Sessão": "ata"}),
+        ("tjmg", "turmas_recursais_pje_page_01.html", "tipo_documento", {"Ementa": "ementa"}),
         ("tjrs", "results_normal_page_02.json", "tipo_documento", {"Admissibilidade": "admissibilidade"}),
         (
             "tse", "decisoes_antigas.json", "tipo_decisao_portal",
