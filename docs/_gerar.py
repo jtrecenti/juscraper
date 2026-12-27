@@ -35,6 +35,7 @@ from tests._tooling import carregar_script  # noqa: E402 - depende do sys.path a
 #: Nome completo de cada raspador registrado, como o leitor o conhece.
 NOMES: dict[str, str] = {
     "stf": "Supremo Tribunal Federal",
+    "stj": "Superior Tribunal de Justiça",
     "tse": "Tribunal Superior Eleitoral",
     "stm": "Superior Tribunal Militar",
     "tjac": "Tribunal de Justiça do Acre",
@@ -76,6 +77,8 @@ NOMES: dict[str, str] = {
 PAGINA_PROPRIA: dict[str, str] = {
     # A coleta do STF leva horas e se retoma de uma pasta; um notebook com saídas gravadas não mostra isso.
     "stf": "stf",
+    # O exemplo do STJ baixa dezenas de megabytes na primeira vez.
+    "stj": "stj",
 }
 
 
@@ -119,6 +122,7 @@ METODOS: dict[str, tuple[str, str]] = {
     "contar_decisoes": ("Quantas decisões", "contagem"),
     "listar_facetas": ("Quantas por classe, ministro e UF", "contagem"),
     "contar_processos": ("Quantos processos", "contagem"),
+    "atualizar_espelhos": ("Cópia local dos espelhos", "arquivo"),
     "baixar_acordao": ("PDF de um acórdão", "arquivo"),
     "baixar_acordaos": ("PDFs de acórdãos", "arquivo"),
     "baixar_acordao_eproc": ("HTML de um acórdão do eproc", "arquivo"),

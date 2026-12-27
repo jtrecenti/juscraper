@@ -5,7 +5,7 @@ Estas tabelas reúnem os últimos testes de cada consulta. Os [relatos dos teste
 <!-- status:inicio -->
 Cada resultado vale para a consulta e a data indicadas. Após 30 dias, a próxima atualização marca a consulta como não verificada e preserva o resultado anterior entre parênteses. Um traço na coluna de verificação indica que ainda não há teste registrado.
 
-Tabelas geradas em 2026-12-26.
+Tabelas geradas em 2026-12-27.
 
 ## Tribunais
 
@@ -17,6 +17,11 @@ Tabelas geradas em 2026-12-26.
 | STF | `listar_pecas` | Não verificado | - | - |
 | STF | `baixar_peca` | Não verificado | - | - |
 | STF | `baixar_pecas` | Não verificado | - | - |
+| STJ | `listar_decisoes` | Não verificado | - | - |
+| STJ | `contar_decisoes` | Não verificado | - | - |
+| STJ | `atualizar_espelhos` | Não verificado | - | - |
+| STJ | `baixar_acordao` | Não verificado | - | - |
+| STJ | `baixar_acordaos` | Não verificado | - | - |
 | STM | `cjsg` | Não verificado | - | - |
 | STM | `listar_processos` | Não verificado | - | - |
 | STM | `movimentacoes` | Não verificado | - | - |

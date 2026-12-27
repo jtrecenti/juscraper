@@ -28,7 +28,7 @@ BUSCAS = {"cjsg", "cjpg", "listar_decisoes"}
 FORA_DO_TEXTO = {"stf": {"baixar_pecas"}}
 #: Colunas que a API entrega com o nome dela e que o ``Output`` não declara.
 REPASSADAS = {"tjdft": {"decisao"}}
-_SIGLA = re.compile(r"\b(?:STF|STM|TSE|TJ[A-Z]+|TRF\d|Falcão)")
+_SIGLA = re.compile(r"\b(?:STF|STJ|STM|TSE|TJ[A-Z]+|TRF\d|Falcão)")
 _NOME = re.compile(r"`([a-z_]+)(?:=[^`]*)?`")
 
 

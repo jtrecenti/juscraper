@@ -40,6 +40,7 @@ EXCECOES = {
     ),
     "datajud": "fora das sessões do #812: contagem própria (contagem_da_resposta) e cursor que só avança",
     "stf": "fora das sessões do #812: laço próprio com checkpoint por janela de data",
+    "stj": "sem páginas: baixa os arquivos dos dados abertos, conferidos pelo tamanho, e busca no índice local",
     "jusbr": _SEM_BUSCA_PAGINADA,
     "trf6": f"{_SEM_BUSCA_PAGINADA} (eproc, que já reconhece detalhe e formulário)",
     "tse": _SEM_BUSCA_PAGINADA,

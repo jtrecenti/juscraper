@@ -621,6 +621,18 @@ O número de fevereiro de 2024 é a diferença entre o de janeiro e fevereiro ju
 
 *Fonte:* medições de 26/12/2026, no [#1514](https://github.com/jtrecenti/juscraper/pull/1514). O `cjsg` do juscraper devolve o que o portal traz, sem aviso: a tabela vazia desses meses não se distingue da busca sem resultado.
 
+### Base aberta que só tem os acórdãos com novidade
+
+**O que o sistema faz.** Nos dados abertos, o STJ publica o espelho (a ficha com ementa, relator e datas) só dos acórdãos que trazem novidade à jurisprudência. Os de mesmo teor ficam sem ficha própria, e alguns aparecem só como número, no campo "acórdãos similares". Em 26/12/2026, a Segunda Seção tinha 13.636 espelhos, de 1989 a 2026, e um em cada cinco anotava algum similar. Há ainda acórdãos com duas fichas, de mesmo registro e mesma data de publicação: 81 casos nessa seção.
+
+Os arquivos também mudam de forma. O mesmo acórdão pode estar em dois arquivos, com textos diferentes. No mês sem espelhos, a Segunda Seção publicou, em fevereiro de 2024, um arquivo com o aviso "Sem lançamentos" em formato inválido, que faz falhar o programa que o lê.
+
+**Por que passa despercebido.** O conjunto se chama "Espelhos de Acórdãos", tem milhares de linhas por órgão e chega aos dias de hoje. Parece a lista de tudo o que foi julgado.
+
+**O efeito na pesquisa.** A contagem de espelhos não mede quantos casos o tribunal julgou, nem quantas vezes decidiu num sentido. As questões repetidas, que são as mais frequentes, são as que mais ficam de fora. Serve para achar as teses e os acórdãos em que foram discutidas; não serve de denominador.
+
+*Fonte:* medições de 26/12/2026, na [#372](https://github.com/jtrecenti/juscraper/issues/372). O `listar_decisoes` traz os similares em `acordaos_similares`. Do acórdão que está em dois arquivos, vale o publicado por último; o mês sem lançamentos não conta como erro, e outro arquivo que não se leia sai num aviso. As fichas em dobro ficam na tabela ([STJ: acórdãos pelos dados abertos](stj.md)).
+
 ### Decisão na lista, sem o texto e sem o arquivo
 
 **O que o sistema faz.** Na busca de jurisprudência do TJPR, as decisões em segredo de justiça aparecem na lista, com processo, relator, órgão julgador e data, mas a página delas não traz o texto nem o arquivo. Parte das decisões de 1998 também vem com o espaço do texto vazio, sem aviso. Em 24/12/2026, de 40 decisões da busca "recurso" em cada um de 9 anos, de 1998 a 2026, 32 das 360 estavam em segredo e 25, todas de 1998, tinham o texto vazio. O arquivo original (PDF ou ZIP) só apareceu nas decisões de 2012 em diante, e não nas de 1998, 2004 e 2008.

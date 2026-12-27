@@ -86,6 +86,12 @@ motivo = "Retornou 52 linhas de total e facetas; o total foi positivo."
 cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('stf').contar_decisoes(pesquisa='pejotização', classe='Rcl'). O método se chamava contar_decisoes e via só as monocráticas, hoje base='decisoes'. Somente os parâmetros informados, sem validar outros processos ou filtros"
 
 [[fontes]]
+sigla = "stj"
+nome = "STJ"
+tipo = "tribunal"
+endpoints = ["listar_decisoes", "contar_decisoes", "atualizar_espelhos", "baixar_acordao", "baixar_acordaos"]
+
+[[fontes]]
 sigla = "stm"
 nome = "STM"
 tipo = "tribunal"

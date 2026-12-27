@@ -124,6 +124,10 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjpe", "cjsg"): ("juscraper.courts.tjpe.schemas", "InputCJSGTJPE"),
     ("tjpi", "cjsg"): ("juscraper.courts.tjpi.schemas", "InputCJSGTJPI"),
     ("tjpi", "baixar_acordaos"): ("juscraper.courts.tjpi.schemas", "InputBaixarAcordaosTJPI"),
+    ("stj", "listar_decisoes"): ("juscraper.courts.stj.schemas", "InputListarDecisoesSTJ"),
+    ("stj", "contar_decisoes"): ("juscraper.courts.stj.schemas", "InputContarDecisoesSTJ"),
+    ("stj", "atualizar_espelhos"): ("juscraper.courts.stj.schemas", "InputAtualizarEspelhosSTJ"),
+    ("stj", "baixar_acordaos"): ("juscraper.courts.stj.schemas", "InputBaixarAcordaosSTJ"),
     ("stm", "cjsg"): ("juscraper.courts.stm.schemas", "InputCJSGSTM"),
     ("stm", "baixar_inteiros_teores"): ("juscraper.courts.stm.schemas", "InputBaixarInteirosTeoresSTM"),
     ("stm", "baixar_modais"): ("juscraper.courts.stm.schemas", "InputBaixarModaisSTM"),
@@ -265,6 +269,9 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjpe", "cjsg"): ("juscraper.courts.tjpe.schemas", "OutputCJSGTJPE"),
     ("tjpi", "cjsg"): ("juscraper.courts.tjpi.schemas", "OutputCJSGTJPI"),
     ("tjpi", "baixar_acordaos"): ("juscraper.courts.tjpi.schemas", "OutputBaixarAcordaosTJPI"),
+    ("stj", "listar_decisoes"): ("juscraper.courts.stj.schemas", "OutputListarDecisoesSTJ"),
+    ("stj", "atualizar_espelhos"): ("juscraper.courts.stj.schemas", "OutputAtualizarEspelhosSTJ"),
+    ("stj", "baixar_acordaos"): ("juscraper.courts.stj.schemas", "OutputBaixarAcordaosSTJ"),
     ("stm", "cjsg"): ("juscraper.courts.stm.schemas", "OutputCJSGSTM"),
     ("stm", "baixar_inteiros_teores"): ("juscraper.courts.stm.schemas", "OutputBaixarInteirosTeoresSTM"),
     ("stm", "baixar_modais"): ("juscraper.courts.stm.schemas", "OutputBaixarModaisSTM"),
@@ -536,6 +543,7 @@ def aceita_kwargs(metodo: Callable[..., object]) -> bool:
 _CNJ = "1000000-00.2024.8.26.0100"
 _VALORES_POR_NOME: dict[str, Any] = {
     "pesquisa": "termo",
+    "orgao_julgador": "Terceira Turma",
     "token": "tok",
     "uuid": "abc-123",
     "ementa": "Texto da ementa.",

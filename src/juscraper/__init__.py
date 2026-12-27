@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from juscraper.aggregators.jusbr.client import JusbrScraper
     from juscraper.aggregators.pdpj.client import PdpjScraper
     from juscraper.courts.stf.client import STFScraper
+    from juscraper.courts.stj.client import STJScraper
     from juscraper.courts.stm.client import STMScraper
     from juscraper.courts.tjac.client import TJACScraper
     from juscraper.courts.tjal.client import TJALScraper
@@ -87,6 +88,7 @@ _SCRAPERS: dict[str, str] = {
     "trf5":  "juscraper.courts.trf5.client:TRF5Scraper",
     "trf6":  "juscraper.courts.trf6.client:TRF6Scraper",
     "stf":   "juscraper.courts.stf.client:STFScraper",
+    "stj":   "juscraper.courts.stj.client:STJScraper",
     "tse":   "juscraper.courts.tse.client:TSEScraper",
     "stm":   "juscraper.courts.stm.client:STMScraper",
     "datajud": "juscraper.aggregators.datajud.client:DatajudScraper",
@@ -266,6 +268,10 @@ def scraper(sigla: Literal["trf6"], *args: Any, **kwargs: Any) -> TRF6Scraper: .
 
 @overload
 def scraper(sigla: Literal["stf"], *args: Any, **kwargs: Any) -> STFScraper: ...
+
+
+@overload
+def scraper(sigla: Literal["stj"], *args: Any, **kwargs: Any) -> STJScraper: ...
 
 
 @overload

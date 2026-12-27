@@ -79,7 +79,9 @@ def test_item_vazio_na_lista_e_recusado(schema: type[BaseModel], campo: str):
 
 
 def _lista_vazia_e_sem_filtro(schema: type[BaseModel], campo: str) -> bool:
-    """Fora ``paginas`` e ``InputBaixarModaisSTM.tipos``, cujo contrato próprio recusa a lista vazia por desenho."""
+    """Fora o campo obrigatório, ``paginas`` e ``InputBaixarModaisSTM.tipos``, que recusam a lista vazia por desenho."""
+    if schema.model_fields[campo].is_required():
+        return False
     return campo != "paginas" and (schema.__name__, campo) != ("InputBaixarModaisSTM", "tipos")
 
 
@@ -89,7 +91,7 @@ def _aceita_texto_solto(schema: type[BaseModel], campo: str) -> bool:
 
 
 _SEM_FILTRO_COM_LISTA_VAZIA = [caso for caso in CAMPOS_DE_LISTA if _lista_vazia_e_sem_filtro(*caso.values)]
-_COM_TEXTO_SOLTO = [caso for caso in CAMPOS_DE_LISTA if _aceita_texto_solto(*caso.values)]
+_COM_TEXTO_SOLTO = [caso for caso in _SEM_FILTRO_COM_LISTA_VAZIA if _aceita_texto_solto(*caso.values)]
 
 
 @pytest.mark.parametrize(("schema", "campo"), _SEM_FILTRO_COM_LISTA_VAZIA)
