@@ -1,8 +1,10 @@
 """Scraper for the Tribunal de Justiça de Mato Grosso do Sul (TJMS)."""
+from dataclasses import replace
 from typing import Any
 
 from ...core.token_no_navegador import TokenNoNavegadorMixin
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
+from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.cpopg import EsajCpopgScraper
 from .._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_do_cpopg
@@ -39,6 +41,7 @@ class TJMSScraper(  # pylint: disable=too-many-ancestors
     CPOPG_PATH = "cpopg5/"
     # O cjsg do TJMS serve 100 decisões por página, nas abas de acórdãos e de monocráticas (medido em 28/11/2026).
     CJSG_RESULTADOS_POR_PAGINA = 100
+    ESCOPO_CJSG = replace(EsajSearchScraper.ESCOPO_CJSG, por_pagina=str(CJSG_RESULTADOS_POR_PAGINA))
 
     def __init__(
         self,

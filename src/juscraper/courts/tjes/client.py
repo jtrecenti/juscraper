@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.params import apply_input_pipeline_search, trocar_datas_renomeadas
 
@@ -24,6 +25,15 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJES"
     INPUT_CJSG = InputCJSGTJES
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só acórdãos do PJe, do 2º grau e das turmas recursais (`core`, `segundo_grau`, `turmas_recursais`)",
+        por_pagina="250",
+        le_o_termo="Qualquer uma das palavras; `AND` exige todas, e aspas (ou `busca_exata`) buscam a frase exata. `E` "
+        "não liga as palavras",
+        monocraticas=False,
+        palavras="qualquer",
+        padrao={"core": "pje2g"},
+    )
     INPUT_CJPG = InputCJPGTJES
     _cjsg_parse = staticmethod(parse.cjsg_parse)
 
@@ -73,10 +83,13 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência do 2º grau e das turmas recursais no TJES.
+        """Busca acórdãos do PJe no TJES, com as turmas recursais; monocráticas e bases antigas, só com ``core``.
 
         Args:
-            pesquisa: Termo de busca.
+            pesquisa: Termo de busca. Palavras soltas trazem as decisões com
+                qualquer uma delas; para exigir todas, ligue-as com ``AND``
+                (``"dano AND moral"``); aspas buscam a frase exata, como
+                ``busca_exata``. ``E`` não liga as palavras.
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJES) de :class:`InputCJSGTJES`.
 

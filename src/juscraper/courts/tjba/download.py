@@ -30,6 +30,7 @@ import functools
 from datetime import date
 
 from juscraper.common.avisos import avisar
+from juscraper.common.exceptions import MonocraticasDeForaWarning
 from juscraper.common.identidade import impressao_dos_itens
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
@@ -65,6 +66,9 @@ REPASSADAS = 4
 # O período de publicação das decisões do SAJ, em ``AAAA-MM-DD``. Medido em 25/12/2026: até 30/06/2012, o portal não
 # tem nenhuma decisão rotulada de monocrática, e, das de julho de 2022 a dezembro de 2024, nenhuma é do SAJ.
 PERIODO_DO_SAJ = ("2012-07-01", "2022-06-30")
+
+# As monocráticas do PJe começam em 2020: em 24/12/2026, junho de 2016 só tinha as do SAJ.
+INICIO_DAS_MONOCRATICAS_DO_PJE = "2020-01-01"
 
 FILTER_QUERY = """
 query filter(
@@ -226,6 +230,19 @@ def _avisar_do_saj(inp: InputCJSGTJBA) -> None:
     )
 
 
+def _avisar_das_monocraticas(inp: InputCJSGTJBA) -> None:
+    """Avisa que a busca com termo e os dois tipos ligados perde as monocráticas do PJe, se o período as alcança."""
+    if not (inp.pesquisa.strip() and inp.tipo_acordaos and inp.tipo_decisoes_monocraticas):
+        return
+    if (inp.data_publicacao_fim or INICIO_DAS_MONOCRATICAS_DO_PJE) < INICIO_DAS_MONOCRATICAS_DO_PJE:
+        return
+    avisar(
+        "TJBA: na busca com termo, o portal deixa de fora as decisões monocráticas do PJe, publicadas de 2020 em "
+        "diante, mesmo com os dois tipos ligados. Para tê-las, busque também com tipo_acordaos=False.",
+        MonocraticasDeForaWarning,
+    )
+
+
 def _to_iso(date_str: str | None) -> str | None:
     """O instante ISO 8601 da data ``AAAA-MM-DD`` (o ``BACKEND_DATE_FORMAT`` do schema), com o fuso."""
     if not date_str:
@@ -319,6 +336,7 @@ def cjsg_download(
             com as decisões de outra.
     """
     _avisar_do_saj(inp)
+    _avisar_das_monocraticas(inp)
 
     # A lista é lida antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
     conferido = functools.cache(lambda: conferir_opcoes(inp, request_fn, catalogos or CatalogosLidos()))

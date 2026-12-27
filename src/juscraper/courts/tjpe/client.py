@@ -10,6 +10,7 @@ from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
 
 from ...utils.consulta_padrao import Padronizar, padronizar_pje
@@ -26,6 +27,13 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGTJPE]):
 
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJPE
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só acórdãos, do 2º grau e das turmas recursais (`tipo_decisao`)",
+        por_pagina="100",
+        le_o_termo="Todas as palavras; `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres",
+        monocraticas=False,
+        padrao={"tipo_decisao": "acordaos"},
+    )
     _cjsg_download = staticmethod(cjsg_download)
 
     BASE_URL = _CJSG_URL
@@ -270,11 +278,16 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGTJPE]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no +Jurisprudência do TJPE.
+        """Busca acórdãos no TJPE; decisões monocráticas, só com ``tipo_decisao``.
+
+        Vêm as decisões do 2º grau e das turmas recursais, e ``instancia`` diz de
+        quem é cada uma. ``tipo_decisao="todos"`` traz os dois tipos.
 
         Args:
             pesquisa: Termo livre, até 100 caracteres, com os operadores do
                 portal (``E``, ``OU``, ``NAO``, ``PROX``, aspas e ``*``).
+                Palavras soltas trazem as decisões com todas elas; aspas buscam
+                a frase exata.
             paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. A
                 página além da 100 (o teto de 10.000 decisões) levanta
                 ``ValueError`` antes da requisição.

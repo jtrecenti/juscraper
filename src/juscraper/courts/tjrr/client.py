@@ -10,6 +10,7 @@ from requests.cookies import remove_cookie_by_name
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.pagination.retomada import Retomada
 
 from .download import cjsg_download_manager
@@ -28,6 +29,13 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRR"
     INPUT_CJSG = InputCJSGTJRR
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Acórdãos e monocráticas, também da Turma Recursal",
+        por_pagina="até 20",
+        le_o_termo="Na ementa; todas as palavras; aspas buscam a frase exata",
+        monocraticas=True,
+        procura="ementa",
+    )
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
@@ -44,10 +52,12 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca acórdãos e decisões monocráticas no TJRR.
+        """Busca acórdãos e decisões monocráticas do 2º grau e da Turma Recursal no TJRR.
 
         Args:
-            pesquisa: Termo de busca livre, procurado na ementa.
+            pesquisa: Termo de busca livre, procurado na ementa. Palavras
+                soltas trazem as decisões com todas elas; aspas buscam a frase
+                exata.
             paginas: Páginas 1-based; ``None`` baixa todas. Acórdãos e
                 monocráticas têm paginação própria no portal: a página ``n``
                 traz a página ``n`` de cada tabela (até 10 + 10 linhas), e

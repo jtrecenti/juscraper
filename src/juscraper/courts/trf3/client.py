@@ -20,6 +20,7 @@ from juscraper.common.sob_demanda import np, pd
 
 from ...core.download import baixar_com_extensao
 from ...core.http import RequestPolicy
+from ...schemas.cjsg import EscopoDoCjsg
 from ...utils.lote import baixar_em_lote, recusar_monocratica
 from ...utils.pagination import (
     Chamada,
@@ -107,6 +108,15 @@ class TRF3Scraper(PJeAPIScraper):
     INPUT_CPOPG: type[CnjInputPJe] = InputCpopgTRF3
     INPUT_CPOSG: type[CnjInputPJe] = InputCposgTRF3
     INPUT_CJSG: type[InputCJSGTRF3] = InputCJSGTRF3
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só acórdãos (`base`), do TRF3 e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma "
+        "busca para cada",
+        por_pagina="50",
+        le_o_termo="No documento; todas as palavras; aspas buscam a frase exata, e valem os operadores do portal",
+        monocraticas=False,
+        procura="inteiro teor",
+        padrao={"base": "acordaos"},
+    )
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = _PERFIS_HTTP
 
     def cjsg(
@@ -115,7 +125,7 @@ class TRF3Scraper(PJeAPIScraper):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Pesquisa jurisprudência do TRF3 e das Turmas Recursais dos JEFs (``web.trf3.jus.br/jurisprudencia``).
+        """Busca acórdãos do TRF3 e das Turmas Recursais dos JEFs; decisões monocráticas, só com ``base``.
 
         O portal guarda as Turmas Recursais numa aba à parte: a pesquisa faz
         uma busca no TRF3 e outra nelas, nessa ordem, e ``turmas_recursais=False``
@@ -130,9 +140,10 @@ class TRF3Scraper(PJeAPIScraper):
         resposta até o timeout.
 
         Args:
-            pesquisa: Texto da pesquisa livre, com os operadores do
-                portal (operador padrão ``e``). Pode ficar vazio quando outro
-                critério for informado.
+            pesquisa: Texto da pesquisa livre, com os operadores do portal
+                (operador padrão ``e``). Palavras soltas trazem as decisões com
+                todas elas; aspas buscam a frase exata. Pode ficar vazio quando
+                outro critério for informado.
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Valem para cada busca: ``paginas=1`` traz a primeira
                 de cada instância. Páginas além do total são ignoradas sem requisição.

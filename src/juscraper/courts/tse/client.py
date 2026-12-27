@@ -21,6 +21,7 @@ from juscraper.core.http import STATUS_PASSAGEIROS, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.consulta_em_lote import seguidos
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.utils.pagination import Chamada
@@ -131,6 +132,15 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
     """
 
     INPUT_CJSG = InputCJSGTSE
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só o TSE, sem os TREs (`tribunal`): acórdãos e resoluções (`tipo_decisao`)",
+        por_pagina="250",
+        le_o_termo="Na ementa; todas as palavras; `AND`, `OR`, `NOT` e aspas",
+        monocraticas=False,
+        turmas_recursais=None,
+        procura="ementa",
+        padrao={"tipo_decisao": None, "tribunal": "tse"},
+    )
     _cjsg_parse = staticmethod(cjsg_tabela)
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
@@ -176,7 +186,7 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência do TSE ou dos TREs no portal ``jurisprudencia.tse.jus.br``.
+        """Busca acórdãos e resoluções do TSE; monocráticas, só com ``tipo_decisao``, e TREs, com ``tribunal``.
 
         A busca exige um token do hCaptcha do portal a cada página. O
         raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
@@ -190,9 +200,10 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
 
         Args:
             pesquisa: Termo de busca, com os operadores do Elasticsearch
-                (``AND``, ``OR``, ``NOT``, aspas para a frase exata). ``E``,
-                ``OU`` e ``NÃO``, que o formulário do portal traduz, aqui são
-                palavras comuns.
+                (``AND``, ``OR``, ``NOT``, aspas para a frase exata). Palavras
+                soltas trazem as decisões com todas elas. ``E``, ``OU`` e
+                ``NÃO``, que o formulário do portal traduz, aqui são palavras
+                comuns.
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTSE) de :class:`InputCJSGTSE`.
 
