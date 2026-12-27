@@ -164,8 +164,8 @@ seção seguinte explica.
 | TJMS | `cpopg` | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca | `cpopg` gera o token num Chrome comum, um a cada 3 s | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada |
 | TJAP | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
 | TJSE | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | como no TJAP |
-| TRF2 | consulta processual (eproc) | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | como no TJAP |
-| TRF4 | consulta processual unificada | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | não testado: o portal respondia erro do servidor (HTTP 500) |
+| TRF2 | consulta processual (eproc) | Cloudflare Turnstile, conferido | um token a cada busca | `cpopg` e `cposg` não implementados; a jurisprudência não tem CAPTCHA | como no TJAP |
+| TRF4 | consulta processual unificada | Cloudflare Turnstile, conferido | um token a cada busca | `cpopg` e `cposg` não implementados; a jurisprudência não tem CAPTCHA | não testado: o portal respondia erro do servidor (HTTP 500) |
 | TJBA | `cpopg` (PJe de 1º grau) | Tencent Captcha, de arrastar a peça de um quebra-cabeça, conferido | um arrasto a cada busca | `cpopg` não implementado | o quebra-cabeça aparece; o arrasto de uma pessoa passa e vale para aquela busca só |
 | TJAC e TJAM | acórdão pelo código (`cd_acordao`) | Google reCAPTCHA v2 com a caixa "Não sou um robô" | uma validação libera 20 documentos no TJAC e 10 no TJAM | contornado: o acórdão vem pela movimentação do processo | a caixa aparece |
 | TJMG | `cjsg`, `cjpg` e, em parte do dia, `cposg` | imagem com 5 dígitos | uma leitura por busca e outra a cada 15 páginas de resultado | resolvido pelo extra `captcha` | não se aplica |
@@ -505,7 +505,9 @@ conferido pelo servidor. Sem um token válido, o portal responde "Código da
 imagem (captcha) incorreto.". O desafio pede o clique de uma pessoa mesmo num
 navegador controlado por programa (verificado de novo em 10 de dezembro de
 2026) e num Chrome comum, a cada busca (22 de dezembro de 2026).
-`jus.scraper("trf2")` levanta `ValueError` com esta explicação. O
+O `cpopg` e o
+`cposg` do TRF2 levantam `NotImplementedError` com esta explicação. A pesquisa de
+jurisprudência não tem captcha, e o `cjsg` e o `baixar_acordaos` funcionam. O
 diagnóstico completo está em
 [`docs/captcha/trf2_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf2_captcha.md);
 veja também a [issue #373](https://github.com/jtrecenti/juscraper/issues/373).
@@ -520,7 +522,9 @@ conferido pelo servidor. Com um token inválido, o portal responde "Captcha
 inválido.". O desafio pede o clique de uma pessoa mesmo num navegador
 controlado por programa (verificado de novo em 10 de dezembro de 2026). Em
 22 de dezembro de 2026, a consulta unificada respondia erro do servidor
-(HTTP 500) em todos os endereços. `jus.scraper("trf4")` levanta `ValueError` com esta explicação. O diagnóstico
+(HTTP 500) em todos os endereços. O `cpopg` e o `cposg` do TRF4
+levantam `NotImplementedError` com esta explicação. A pesquisa de jurisprudência não
+tem captcha, e o `cjsg`, o `cjpg` e o `baixar_acordaos` funcionam. O diagnóstico
 completo está em
 [`docs/captcha/trf4_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf4_captcha.md);
 veja também a [issue #374](https://github.com/jtrecenti/juscraper/issues/374).

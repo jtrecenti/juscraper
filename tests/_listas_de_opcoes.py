@@ -4,6 +4,9 @@ O raspador as lê na primeira busca com filtro pelo nome (:mod:`juscraper.utils.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from functools import partial
+
 import requests
 import responses
 from responses.matchers import json_params_matcher, query_param_matcher
@@ -26,6 +29,7 @@ from juscraper.courts.tjpi.download import TERMO_DO_CATALOGO
 from juscraper.courts.tjrn.download import CATALOGOS_URL as URLS_DO_TJRN
 from juscraper.courts.tjro.download import AGREGACOES_URL as URL_DO_TJRO
 from juscraper.courts.tjrs.download import BASE_URL as URL_DO_TJRS
+from tests._eproc.trf import adicionar_listas, url_das_listas
 from tests._helpers import corpo_enviado, load_sample
 from tests.tjpb._helpers import add_get_classes, add_get_lista
 from tests.tjpe._helpers import registrar_catalogo
@@ -109,14 +113,16 @@ def _tjpe() -> None:
         registrar_catalogo(url)
 
 
-_REGISTRAR = {
+_REGISTRAR: dict[str, Callable[[], object]] = {
     "falcao": _falcao, "comunica_cnj": _comunica_cnj,
     "tjrn": _tjrn, "tjes": _tjes, "tjro": _tjro, "tjpi": _tjpi, "stm": _stm,
     "tjba": _tjba, "tjpa": _tjpa, "tjpb": _tjpb, "tjpe": _tjpe, "tjrs": _tjrs,
+    "trf2": partial(adicionar_listas, "trf2"), "trf4": partial(adicionar_listas, "trf4"),
 }
 
 _URLS = {
     *URLS_DO_TJRN.values(), URL_DO_TJRO, URL_DO_TJPA, URL_DO_COMUNICA,
+    *(url_das_listas(sigla) for sigla in ("trf2", "trf4")),
     *(url for url, *_ in LISTAS_DO_TJPE.values()), *(url for url, _ in LISTAS_DO_TJPB.values()),
 }
 

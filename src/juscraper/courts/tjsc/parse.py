@@ -2,23 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from datetime import date
 
-from juscraper.common.avisos import avisar
-from juscraper.common.cnj import format_cnj
 from juscraper.common.sob_demanda import pd
-from juscraper.common.texto import html_para_texto, sem_acento
-from juscraper.core.html import (
-    HtmlElement,
-    css_first,
-    css_select,
-    element_classes,
-    element_text,
-    inner_html,
-    parse_html,
-)
+from juscraper.common.texto import sem_acento
+from juscraper.core.html import HtmlElement
 from juscraper.core.tabelas import coerce_br_date_columns, colunas_na_ordem, esvaziar_data_ausente
+from juscraper.courts._eproc.parse import (
+    avisar_campos_vazios,
+    id_do_resultado,
+    ler_campos,
+    resultados,
+    tipo_do_resultado,
+)
 
 from .schemas import instancia_do_tipo, tipo_da_decisao
 
@@ -37,27 +33,7 @@ _FIELD_MAP = {
     "DECISAO": "decisao",
 }
 
-# Campos de texto longo. O portal os mostra com ``white-space: pre-line``
-# (classe ``quebraLinha``): o ``\r\n`` do texto separa os parágrafos.
 _CAMPOS_TEXTO_LONGO = frozenset({"ementa", "decisao"})
-
-
-def _valor_do_rotulo(rotulo: HtmlElement) -> HtmlElement | None:
-    """O ``resValue`` que segue ``rotulo``, antes do próximo rótulo.
-
-    A DECISÃO vem em dois: o ``limitado``, que o portal recorta na tela, e o
-    ``completo``, com o mesmo texto; vale o ``completo``. Parear rótulos e
-    valores pela posição deslocaria os campos seguintes.
-    """
-    valores: list[HtmlElement] = []
-    for irmao in rotulo.itersiblings("div"):
-        classes = element_classes(irmao)
-        if "resLabel" in classes:
-            break
-        if "resValue" in classes:
-            valores.append(irmao)
-    completos = [valor for valor in valores if "completo" in element_classes(valor)]
-    return next(iter(completos or valores), None)
 
 
 def _resolve_field(label: str) -> str | None:
@@ -73,105 +49,23 @@ def _resolve_field(label: str) -> str | None:
     return None
 
 
-def _extract_class(value: HtmlElement) -> str | None:
-    """Classe do campo PROCESSO, lida do ``<span>`` da segunda coluna do ``div.row``.
-
-    O ``<span>`` traz ``<código> - <classe>`` (``ApCiv - Apelação``, ``HC TR -
-    Habeas Corpus Criminal TR``, ``422070 - Recurso Administrativo``). A classe é
-    o texto depois do primeiro `` - ``, como o portal a escreve, ou o texto
-    inteiro sem `` - ``. Sem a segunda coluna ou sem o ``<span>``, não há classe.
-    """
-    linha = css_first(value, "div.row")
-    colunas = [filho for filho in linha if filho.tag == "div"] if linha is not None else []
-    span = colunas[1].find(".//span") if len(colunas) > 1 else None
-    if span is None:
-        return None
-    texto = " ".join(element_text(span, " ").split())
-    return texto.partition(" - ")[2] or texto or None
-
-
-def _raw_process_number(value: HtmlElement) -> str | None:
-    """O número do processo sem o sufixo ``/TJSC`` ou ``/SC``; ``None`` sem ele.
-
-    O número costuma vir no link ``a.numero-processo``; alguns registros (do
-    Conselho da Magistratura, por exemplo) trazem só o texto ``<número>/TJSC``.
-    O sufixo sai antes de formatar, também nos números fora do padrão CNJ.
-    """
-    link = css_first(value, "a.numero-processo")
-    if link is not None:
-        return element_text(link, strip=True).removesuffix("/TJSC").removesuffix("/SC")
-    for raw in value.itertext():
-        text = raw.strip()
-        if text.endswith("/TJSC"):
-            return text.removesuffix("/TJSC")
-    return None
-
-
-def _extract_process_fields(value: HtmlElement) -> dict[str, str]:
-    """O número do processo e a classe do campo PROCESSO."""
-    fields = {}
-    raw_process = _raw_process_number(value)
-    if raw_process:
-        fields["processo"] = format_cnj(raw_process, strict=False) or raw_process
-    process_class = _extract_class(value)
-    if process_class is not None:
-        fields["classe"] = process_class
-    return fields
-
-
-def _parse_result_item(item: HtmlElement) -> dict:
-    """Os campos de um ``div.resultadoItem``."""
-    result = {}
-    for label in css_select(item, "div.resLabel"):
-        key = _resolve_field(element_text(label, strip=True).upper())
-        value = _valor_do_rotulo(label)
-        if not key or value is None:
-            continue
-
-        if key == "processo":
-            result.update(_extract_process_fields(value))
-            continue
-        if key in _CAMPOS_TEXTO_LONGO:
-            result[key] = html_para_texto(inner_html(value), preservar_quebras=True) or ""
-        else:
-            result[key] = element_text(value, strip=True)
-
-    if "decisao" in result:
-        result.setdefault("ementa", result["decisao"])
-
-    return result
+def _parse_result_item(item: HtmlElement) -> dict[str, str]:
+    """Os campos de um ``div.resultadoItem``; o que só tem a ``decisao`` a repete em ``ementa``."""
+    campos = ler_campos(item, _resolve_field, _CAMPOS_TEXTO_LONGO)
+    if "decisao" in campos:
+        campos.setdefault("ementa", campos["decisao"])
+    return campos
 
 
 def _id_e_tipo(item: HtmlElement) -> dict[str, str | None]:
-    """O código do documento (``id="resultado<código>"``), o tipo, sem rótulo acima do processo, e a instância."""
-    tipo = element_text(css_first(item, "div.resValueTipoJurisprudencia"), strip=True) or None
+    """O código do documento, o tipo e a instância."""
+    tipo = tipo_do_resultado(item)
     return {
-        "id_jurisprudencia": (item.get("id") or "").removeprefix("resultado") or None,
+        "id_jurisprudencia": id_do_resultado(item),
         "tipo_documento": tipo,
         "instancia": instancia_do_tipo(tipo),
         "tipo_decisao": tipo_da_decisao(tipo),
     }
-
-
-def _iter_result_items(resultados_brutos: list) -> Iterator[HtmlElement]:
-    """Os resultados de todas as páginas."""
-    for html in resultados_brutos:
-        doc = parse_html(html)
-        yield from css_select(doc, "div.resultadoItem")
-
-
-def _avisar_campos_vazios(registros: list[dict]) -> None:
-    """Avisa os registros sem número de processo e os com processo e sem classe."""
-    vazios = {
-        ("número de processo", "processo"): sum("processo" not in r for r in registros),
-        ("classe", "classe"): sum("processo" in r and "classe" not in r for r in registros),
-    }
-    for (descricao, coluna), quantos in vazios.items():
-        if quantos:
-            avisar(
-                f"TJSC cjsg: {quantos} registro(s) sem {descricao} reconhecível; "
-                f"a coluna '{coluna}' fica vazia nessas linhas."
-            )
 
 
 #: Como o portal grava a data de julgamento que falta: 01/01/1900, o "zero" de data do SQL Server.
@@ -196,12 +90,12 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         resultados_brutos: Páginas HTML, uma string por página.
     """
     registros = []
-    for item in _iter_result_items(resultados_brutos):
+    for item in resultados(resultados_brutos):
         registro = _parse_result_item(item)
         if registro and ("ementa" in registro or "processo" in registro):
             registros.append({**registro, **_id_e_tipo(item)})
 
-    _avisar_campos_vazios(registros)
+    avisar_campos_vazios("TJSC cjsg", registros)
 
     if not registros:
         return pd.DataFrame(columns=_COLUNAS)

@@ -11,8 +11,8 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL
 from tests._helpers import load_sample, trocar
+from tests.tjsc._cjsg_contract import AJAX_URL, SEARCH_URL
 
 pytestmark = pytest.mark.usefixtures("pausas")
 

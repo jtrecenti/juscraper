@@ -80,6 +80,13 @@ _TURMAS_DO_TJSC = (
     ),
 )
 
+_ANTERIORES_DO_TRF4 = (
+    Excecao(
+        r"(\d{4}\.\d{2}\.\d{2}\.\d{6}|\d{2}\.\d{2}\.\d{5})-\d",
+        f"número da Justiça Federal anterior ao CNJ (2001.04.01.012045-6; 98.04.00932-3); {_SEM_CNJ}",
+    ),
+)
+
 _RECURSO_DO_TJBA = (
     Excecao(
         r"\d{7}-\d{2}\.\d{4}\.8\.05\.\d{4}/\d{5}",
@@ -130,6 +137,8 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
     ),
     ("tjsc", "cjsg"): _TURMAS_DO_TJSC,
     ("tjsc", "baixar_acordaos"): _TURMAS_DO_TJSC,
+    ("trf4", "cjsg"): _ANTERIORES_DO_TRF4,
+    ("trf4", "baixar_acordaos"): _ANTERIORES_DO_TRF4,
 }
 
 

@@ -499,6 +499,16 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "search_no_results.html": "formulário de volta (CNJ não achado), lido no download",
         },
     ),
+    **{
+        (sigla, "cjsg"): Leitura(
+            ignorar={
+                "listas.json": _LISTA_DE_OPCOES,
+                "documento_*.html": "inteiro teor, do baixar_acordaos",
+            },
+        )
+        for sigla in ("trf2", "trf4")
+    },
+    ("trf4", "cjpg"): _PAGINAS,
     ("trf3", "cjsg"): Leitura(
         ignorar={
             "index_*.html": "página inicial da pesquisa, não chega ao parser",

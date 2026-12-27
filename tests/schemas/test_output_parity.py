@@ -88,6 +88,8 @@ SKIP_REASONS: dict[tuple[str, str], str] = {
 MODULOS_DA_FAMILIA: dict[str, tuple[str, ...]] = {
     # ``pecas``, ``pecas_falhas`` e ``motivo_falha`` do cpopg/cposg (TRF1, TRF3).
     "_pje_api": ("base",),
+    # O parser do TRF2 e do TRF4; o ``parse`` da familia le um resultado, com os rotulos de cada tribunal.
+    "_eproc": ("trf_parse",),
 }
 
 #: Modulos do pacote do raspador, alem dos candidatos de sempre, com o parser de outra pagina do mesmo endpoint.

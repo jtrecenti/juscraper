@@ -8,7 +8,8 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
-from juscraper.courts.tjsc.download import cjsg_url_for_page
+from juscraper.courts._eproc.busca import endereco_da_pagina
+from juscraper.courts.tjsc.download import CONTROLADOR_URL
 from juscraper.courts.tjsc.parse import cjsg_parse_manager
 from juscraper.courts.tjsc.schemas import TIPOS_DOCUMENTO, InputCJSGTJSC, instancia_do_tipo
 from tests._helpers import corpo_enviado, load_sample, load_sample_bytes
@@ -21,7 +22,9 @@ from tests._helpers import corpo_enviado, load_sample, load_sample_bytes
 @responses.activate
 def test_cada_escolha_custa_uma_busca_com_os_tipos_dela(filtros, instancia):
     """Sem escolha, nenhum tipo vai ao portal, que devolve todos."""
-    responses.add(responses.POST, cjsg_url_for_page(1), body=load_sample_bytes("tjsc", "cjsg/no_results.html"))
+    responses.add(
+        responses.POST, endereco_da_pagina(CONTROLADOR_URL, 1), body=load_sample_bytes("tjsc", "cjsg/no_results.html")
+    )
 
     jus.scraper("tjsc").cjsg("dano moral", paginas=1, **filtros)
 

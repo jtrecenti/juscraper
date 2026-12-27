@@ -618,6 +618,7 @@ def extra_ausente(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
 #: Tamanho de página dos samples, por constante do ``download``. As páginas reais guardadas são menores que as que o
 #: raspador pede: no TJRO, a página de 100 decisões pesa 4,5 MB.
 _TAMANHO_DOS_SAMPLES = {
+    "juscraper.courts._eproc.trf_download.RESULTS_PER_PAGE": 10,
     "juscraper.courts.stm.download.RESULTS_PER_PAGE": 100,
     "juscraper.courts.stm.sessoes_download.RESULTADOS_POR_PAGINA": 100,
     "juscraper.courts.tjro.download.RESULTS_PER_PAGE": 10,

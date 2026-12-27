@@ -7,7 +7,7 @@ redirecionam à página inicial, também num navegador, com a sessão da busca
 aberta. O ``eproc2g.tjsp.jus.br`` tem a mesma busca, também sem login nem
 CAPTCHA, e nele o mesmo link entrega o documento, do 2º grau e do Colégio
 Recursal (sondas de 25/12/2026). O formato da resposta está em
-:mod:`juscraper.courts._eproc`.
+:mod:`juscraper.courts._eproc.inteiro_teor`.
 """
 from __future__ import annotations
 
@@ -16,7 +16,13 @@ import logging
 import requests
 
 from ....utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
-from ..._eproc import ACAO_INTEIRO_TEOR, e_documento_do_eproc, e_id_do_eproc, erro_de_id, erro_sem_documento
+from ..._eproc.inteiro_teor import (
+    ACAO_INTEIRO_TEOR,
+    e_documento_do_eproc,
+    e_id_do_eproc,
+    erro_de_id,
+    erro_sem_documento,
+)
 from .parse import TRIBUNAL
 
 URL_DO_DOCUMENTO = (

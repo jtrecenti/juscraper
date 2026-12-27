@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="pt-br" >
+<head >
+<link rel="shortcut icon" href="/eproc2trf4/imagens/icons/favicons/favicon_trf4.ico" /><meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no"><input id="url_log_erro_javascript" name="url_log_erro_javascript" type="hidden" value="controlador_ajax.php?acao_ajax=log_erro_javascript&acao_origem=jurisprudencia%40jurisprudencia%2Flistar_resultados" />
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1"/>
+<meta name="robots" content="noindex"/>
+<title>:: eproc - Jurisprudência ::</title>
+<link rel="stylesheet" href="css/dist/bundle-bs4.98eadd765a2c45c4.css">
+<link rel="stylesheet" href="css/dist/bundle-bs4-contrast.8d48516f0a23dc41.css">
+<link rel="stylesheet" href="css/dist/bundle-global.b2da91f9a97c86b5.css">
+<link rel="stylesheet" href="css/dist/bundle-infra.17cf3676df1752da.css">
+<link rel="stylesheet" href="css/dist/bundle-infra-contrast.e683f7ced054fdb1.css">
+<link href="infra_js/multiple-select/multiple-select.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all" />
+<link href="modulos/jurisprudencia/css/jurisprudencia.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all"/>
+<link href="?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all"/>
+<script>var INFRA_PATH_CSS = "infra_css",
+    INFRA_PATH_IMAGENS = "infra_css\/imagens",
+    INFRA_PATH_JS = "infra_js",
+    INFRA_PATH_SVG = "infra_css\/svg",
+    INFRA_LUPA_TIPO_JANELA = 1,
+    INFRA_BARRA_TIPO_JANELA = 1,
+    INFRA_TIPO_ALERTA = 1,
+    ENV = "prod",
+    LOGAR_ERROS_JS = false;</script>				<!-- src file: web/js/src/shared--><script type="text/javascript" charset="utf-8" src="js/dist/runtime.3a058a1015cc859a.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.jquery-ui.991072b27130d0e8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.jquery.3c85fad1473d6c34.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.js-cookie.88ec4cf49862c928.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.jquery-contextmenu.1e42b213ac91b3a0.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.expose-loader.8f47314a28c829a1.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/shared.af0803e4818f0c12.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6627.0b47543301cd062b.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/websocket.9cade40fe37494a1.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.lodash.9008180eda6752a2.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.sse.js.97dea7c9866b6903.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.hotwired.e047e9a4f60c3b62.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.trf4.f44a58d67e4d7372.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.unorm.85eb96a644b37fa8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.imask.9b13a1b6b8585974.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.lodash.debounce.ae3f868f76600115.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.style-loader.10649209aba96a1c.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.css-loader.2e59b234c0873632.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.core-js.f560ddec4120bff7.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.flatpickr.9ff0366fed3d9782.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.bootstrap-fileinput.a78c4aa19a335dfa.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.local-storage-fallback.cbd1ff7294a606ec.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.yaireo.41731fc5ff83b87a.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.moment.abe05900db5b15c3.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.bootstrap-select.2cc20dc601ad1c9d.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.axios.90e685ac4849ec9f.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.tempusdominus-bootstrap-4.5df3ea378ca31d89.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.regenerator-runtime.b33acc3619ff0862.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.popper.js.4e1b7856216b5158.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.lodash.throttle.181da99a6d29d397.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.jstree.bd8c5e1f6382f075.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.cookie.cfe3279a75295bbb.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.bs-custom-file-input.e5b1203dcf00f797.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.bootstrap.b92ce0fbf45b9be9.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.abortcontroller-polyfill.50239eff54000064.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/3447.36fe8592bccded6b.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/4725.554a947a8d5b15b8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/3948.22224840aa298da4.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8973.ed4805b1bf4879fa.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8128.747aa22e282f4e75.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/3423.9f5d6cf500f37481.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9179.ad60a48c39da3dd8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/5390.f987131eb3413f8a.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/70.229cdcdfb39d41b8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6198.6a057ef5428f56f1.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/600.e911df049a85cbdf.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9330.3b3b57059ebba82c.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/5051.94a432e24a003781.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6306.8cd2c0bd98d25ab3.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/2857.e57cfb8382471be4.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/2132.4c21f219e6f0c0d6.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9205.926038501471eaea.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9576.5fb7e273182131a6.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8846.a3d8d44a808a4495.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6901.596054a173b6e15b.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/868.54e9a88a0ceea35a.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/7794.479d7879c72365f6.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8229.9400e38e02fad48f.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6410.ff28cb9fdc2553e6.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8205.c0840bd788561160.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9012.cb9f1e4ee846e864.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6763.b78ed430b0b50f2b.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/1784.6f3e43e360185f1c.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8013.fcee7705721cb2c7.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/main.aa5613cb6a417098.js"></script>
+
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraUtil.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraCookie.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraUpload.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraMenu.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraBotaoMenu.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraAcaoMenu.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraTabelaDinamica.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraLupas.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraSelectEditavel.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraAjax.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraTooltip.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraPagina.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/calendario/v1/InfraCalendario.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/arvore/InfraArvore.js?9.24.11-3.6.5"></script>
+                <script type="text/javascript" charset="utf-8" src="js/exibir-aviso.js?9.24.11-3.6.5"></script><script type="text/javascript" charset="iso-8859-1" src="infra_js/infra_pagina_renderer/bs4/main.js?9.24.11-3.6.5"></script><script type="text/javascript" charset="iso-8859-1" src="modulos/jurisprudencia/js/jurisprudencia.js?9.24.11-3.6.5" ></script>
+</head>
+<body class="bootstrap-styles instancia-2g" onload="infraProcessarMouseDown();" class=&quot;bg-light&quot;>
+
+    
+
+    <div id="divInfraAreaGlobal">
+        
+        
+                    <div>
+        
+                            <div id='page-content-wrapper' role="main" class="p-3 bootstrap-styles">
+                <div id='divInfraAreaTela' class='infraAreaTela mt-2'>
+                    <div id='divInfraAreaTelaD' class="container-fluid">
+                                                    <div class='bootstrap-styles' id='divInfraBarraLocalizacao'>
+				<div class='pl-0 pr-0 pt-1 col-md-12 justify-content-between d-flex'>
+					<h1>Jurisprudência</h1>
+				</div>
+			</div>
+                                                                        <script>
+                            $(document).ready(function () {
+                                $('#menu-btn').on('click', function () {
+                                    var isExpanded = $(this).attr('aria-expanded') === 'true';
+                                    $(this).attr('aria-expanded', !isExpanded);
+
+                                    $('#sidebar-wrapper').attr('aria-expanded', !isExpanded);
+                                });
+                            });
+                        </script>
+                        
+
+<nav class="fixed-nav-bar">
+    <div>
+                    <img class="logoJurisprudencia"
+                 src="modulos/jurisprudencia/imagens/brasao_jf4r.png"
+                 alt="">
+                <span class="mb-0 tituloOrgao">Justiça Federal da 4ª Região</span>
+    </div>
+    <div>
+                    <a href="modulos/jurisprudencia/ajuda/doc/Manual_Jurisprudência_TRF4.pdf" download="tutorial_jurisprudencia.pdf"  class="text-dark" title="Baixar tutorial em PDF">
+                <i class="material-icons pr-0 icon-aligned-sm" style="font-size: 1.3rem">help_outline</i>
+                <span style="font-size: 1rem">Ajuda</span>
+            </a>
+            </div>
+</nav>
+<form id="frmJurisprudenciaResultado" class="mt-5 pt-2" method="post" action="externo_controlador.php?acao=jurisprudencia@jurisprudencia/listar_resultados">
+        <div class="img-logo-sm mb-2">
+        <img title="Página inicial" style="cursor: pointer" onclick="location.href='externo_controlador.php?acao=jurisprudencia@jurisprudencia/pesquisar'" src="modulos/jurisprudencia/imagens/jurisprudencia.png" alt="" class="img-fluid">
+    </div>
+    <div id="wrapper-jurisprudencia" class="d-flex" style="height: calc(100vh - 134px)">
+        <div class="filtros-backdrop"></div>
+        <div class="pr-2 bg-light" id="divBarraLateral" style="height: 100%">
+            <div class="text-right">
+                <a href="#/" id="btn-fechar-modal-filtros" class="d-none"><i class="material-icons">close</i></a>
+            </div>
+            <div id="divPesquisa" class="card px-3 py-2 mt-2 mb-3">
+                <h3 class="text-primary mt-2">Termo de busca</h3>
+                <div class="">
+                    
+
+
+
+
+    <div id="divFiltros" class="mt-2">
+        <div class="pl-2">
+            <div class="">
+                <div class="d-flex align-items-start pb-1"
+                     style="min-height: 35px;">
+                    <button class="btn btn-link "
+                            id="btnOperadores" type="button"
+                            style=""
+                            title="Visualizar operadores que podem ser usados no texto informado para melhorar o resultado da pesquisa"
+                            data-toggle="tooltip"
+                            data-placement="bottom"
+                    >
+                        <small class="font-italic">Operadores
+                            <i id="iconOperadoresMaximizado" class="material-icons justify-content-between iconeComTexto" style="display:none;">arrow_left</i>
+                            <i id="iconOperadoresMinimizado" class="material-icons justify-content-between iconeComTexto">arrow_right</i>
+                        </small>
+                    </button>
+                    <div id="divOperadores" class="ml-2 "
+                         style="display: none;">
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' &quot; &quot;');" title="Pesquisa documentos que contenham a expressão informada.<br>Ex.: &quot;faixa de fronteira&quot;" type="button">"..."</button>
+
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' e ');" title="Pesquisa documentos que contenham todas as palavras ou expressões informadas.<br>Ex.: crime e &quot;faixa de fronteira&quot;" type="button">e</button>
+
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' ou ');" title="Pesquisa documentos que contenham pelo menos uma das palavras ou expressões informadas.<br>Ex.: drogas ou entorpecentes" type="button">ou</button>
+
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' não ');" title="Pesquisa documentos que contenham a primeira palavra ou expressão informada mas que não contenham a segunda palavra ou expressão informada.<br>Ex.: crime não &quot;sonegação fiscal&quot;" type="button">não</button>
+
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' prox ');" title="Pesquisa documentos onde as palavras ou expressões informadas encontram-se próximas no texto.<br>Ex.: aposentadoria prox contribuição" type="button">prox</button>
+
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' &quot; *&quot;');" title="Pesquisa documentos que contenham o início da palavra ou expressão informada.<br>Ex.: &quot;embarg*&quot; (retornará registros com as palavras embargo, embargou, embargante)" type="button">*</button>
+
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex "
+                 style="">
+                <input type="text"
+                       id="txtPesquisa" name="txtPesquisa"
+                       class="form-control campoPesquisa"
+                       value="juscraper_probe_zero_hits_xyzqwe"
+                       placeholder="Informe o texto para pesquisa"
+                       aria-label="Texto para pesquisa"
+                       aria-describedby="btnConsultar"
+                       style="">
+                            </div>
+        </div>
+        <div class="d-flex justify-content-center mt-2">
+            <a href="#/" id="btnPesquisaAvancada"
+               class="collapsed "
+               data-toggle="collapse" data-target="#divPesquisaAvancada"
+               title="Visualizar outros filtros que podem ser usados para melhorar o resultado da pesquisa"
+               style="">
+                Pesquisa avançada
+                <i id="iconPesquisaAvancadaMinimizado" class="material-icons justify-content-between iconeComTexto">arrow_drop_down</i>
+            </a>
+            <input id="hdnExibirPesquisaAvancada" name="hdnExibirPesquisaAvancada" type="hidden" />
+
+            <input id="hdnUrlCarregarListasCombobox" name="hdnUrlCarregarListasCombobox" type="hidden" value="externo_controlador.php?acao=jurisprudencia@jurisprudencia/ajax_carregar_listas_pesquisa" />
+
+        </div>
+        <div id="divPesquisaAvancada" class="collapse">
+            <div class="">
+                <h3 class="text-primary">Base</h3>
+                <div id="filtroBase" class="pl-2">
+                    <div class="row mt-2">
+                        <div class="col-6">
+                                                        <div class="form-group"><label class="d-flex" for="selOrigem">Origem</label>
+<span class="uic-input-wrapper"><select class="w-100" data-actions-box="true" data-selected-text-format="values" id="selOrigem" multiple="true" name="selOrigem[]"><option selected="selected" value="1">TRF4</option>
+<option selected="selected" value="2">TRU4</option>
+<option selected="selected" value="3">Turmas Recursais</option>
+<option value="4">Varas Federais</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selOrigem', "");</script>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group"><label class="d-flex" for="selTipoDocumento">                <span class="d-flex">Tipo Documento</span>
+                <span id='selTipoDocumento-spinner' style="display:none;">
+                    <div class="d-flex text-primary ml-2 badge badge-light align-content-center badge-pill">
+                        <span class="mr-2">Carregando...</span>
+                        <div class="spinner-border spinner-border-sm" role="status">
+                            <span class="sr-only">Loading...</span>
+                        </div>
+                    </div>
+                </span></label>
+<span class="uic-input-wrapper"><select class="w-100" data-actions-box="true" data-selected-text-format="values" id="selTipoDocumento" multiple="true" name="selTipoDocumento[]"><option value="1">Acórdão</option>
+<option value="2">Decisão monocrática</option>
+<option value="4">Despacho/Decisão da Vice-Presidência</option>
+</select>
+</span>
+<div class="dependency-feedback-message danger" id="selTipoDocumento-feedbackMessage"></div>
+</div>
+            <script>
+
+            (function(){
+                var origem = document.getElementById("selOrigem");
+
+                UI.PHPHelper.select.addDependency(
+                    'origem',
+                    "selOrigem",
+                    "selTipoDocumento-spinner",
+                    "selTipoDocumento",
+                    {
+    "method": "post",
+    "url": "externo_controlador.php?acao=jurisprudencia@jurisprudencia\/ajax_listar_tipo_documento",
+    "paramsFn": function() {
+        return {
+            "origem": getOrigemSelecionada()
+        };
+    },
+    "labelFormatFn": function(k, v) {
+        return v.descricao;
+    },
+    "valueFormatFn": function(k, v) {
+        return v.id;
+    },
+    "dataAttributesMap": {}
+},
+                    null,
+                    "Selecione uma Origem",
+                    false
+                );
+            })();
+            </script><script>UI.PHPHelper.select.init('selTipoDocumento', "");</script>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="custom-control custom-checkbox mb-0 form-group"><input class="custom-control-input" id="chkPrecedenteRelevante" name="chkPrecedenteRelevante" type="checkbox" />
+<label class="custom-control-label" for="chkPrecedenteRelevante">Somente jurisprudência selecionada (Precedentes relevantes)</label>
+</div>
+
+                        </div>
+                        <div class="col-12">
+                            <div class="custom-control custom-checkbox  form-group"><input class="custom-control-input" id="chkAgruparResultados" name="chkAgruparResultados" type="checkbox" />
+<label class="custom-control-label" for="chkAgruparResultados">Agrupar Resultados</label>
+</div>
+
+                        </div>
+                    </div>
+                    <div class="row mt-2 col-12">
+                        <div class="d-flex align-items-center">
+                            <div class="form-group"><span class="d-flex">Pesquisar em</span>
+<span class="uic-input-wrapper"><div class="d-xl-inline custom-control custom-radio"><input checked="checked" class="custom-control-input" id="optInteiroTeor" name="rdoCampo" type="radio" value="I" />
+<label class="custom-control-label" for="optInteiroTeor">Inteiro teor</label>
+</div>
+<div class="d-xl-inline custom-control custom-radio"><input class="custom-control-input" id="optEmenta" name="rdoCampo" type="radio" value="E" />
+<label class="custom-control-label" for="optEmenta">Ementa</label>
+</div>
+</span>
+</div>
+
+                            <div class="custom-control custom-checkbox d-none chkCaput d-xl-inline mt-4 form-group"><input class="custom-control-input" id="chkCaput" name="chkCaput" type="checkbox" />
+<label class="custom-control-label" for="chkCaput">Somente Caput da Ementa</label>
+</div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-2">
+                <h3 class="text-primary">Campos específicos</h3>
+                <div id="filtroEspecifica" class="mt-2 pl-2">
+                    <div class="row mt-2">
+                        <div class="col-12">
+                            <div class="form-group mb-2"><label class="d-flex" for="txtProcesso">Processo</label>
+<span class="uic-input-wrapper"><input class="w-100 campoPesquisa form-control form-control-sm" id="txtProcesso" name="txtProcesso" placeholder="Número do processo" type="text" />
+</span>
+</div>
+
+                        </div>
+                        <div class="col-12">
+                            <div class="form-group"><label class="d-flex" for="selClasse">Classe processual</label>
+<span class="uic-input-wrapper"><select class="menu-adjust w-100" data-actions-box="true" data-live-search="true" data-live-search-normalize="true" data-selected-text-format="count > 3" data-size="5" id="selClasse" multiple="true" name="selClasse[]"><option value="ACORDO DE NÃO PERSECUÇÃO PENAL">ACORDO DE NÃO PERSECUÇÃO PENAL</option>
+<option value="ACORDO DE NÃO PERSECUÇÃO PENAL (Turma)">ACORDO DE NÃO PERSECUÇÃO PENAL (TURMA)</option>
+<option value="APELAÇÃO CRIMINAL">APELAÇÃO CRIMINAL</option>
+<option value="APELAÇÃO EM MANDADO DE SEGURANÇA">APELAÇÃO EM MANDADO DE SEGURANÇA</option>
+<option value="ARGUIÇÃO DE INCONSTITUCIONALIDADE">ARGUIÇÃO DE INCONSTITUCIONALIDADE</option>
+<option value="ARRESTO/HIPOTECA LEGAL - MEDIDAS ASSECURATÓRIAS">ARRESTO/HIPOTECA LEGAL - MEDIDAS ASSECURATÓRIAS</option>
+<option value="Agr. de Instr. de Decisão Denegatória de Rec. Especial">AGR. DE INSTR. DE DECISÃO DENEGATÓRIA DE REC. ESPECIAL</option>
+<option value="Agr. de Instr. de Decisão Denegatória de Rec. Extraordinário">AGR. DE INSTR. DE DECISÃO DENEGATÓRIA DE REC. EXTRAORDINÁRIO</option>
+<option value="Agravo - JEF">AGRAVO - JEF</option>
+<option value="Agravo de Execução Penal">AGRAVO DE EXECUÇÃO PENAL</option>
+<option value="Agravo de Instrumento">AGRAVO DE INSTRUMENTO</option>
+<option value="Agravo de Petição">AGRAVO DE PETIÇÃO</option>
+<option value="Alienação Judicial Criminal (Seção)">ALIENAÇÃO JUDICIAL CRIMINAL (SEÇÃO)</option>
+<option value="Apelação Criminal">APELAÇÃO CRIMINAL</option>
+<option value="Apelação Cível">APELAÇÃO CÍVEL</option>
+<option value="Apelação/Remessa Necessária">APELAÇÃO/REMESSA NECESSÁRIA</option>
+<option value="Assistência Judiciária (Presidência)">ASSISTÊNCIA JUDICIÁRIA (PRESIDÊNCIA)</option>
+<option value="Assistência Judiciária (Seção)">ASSISTÊNCIA JUDICIÁRIA (SEÇÃO)</option>
+<option value="Assistência Judiciária (Turma)">ASSISTÊNCIA JUDICIÁRIA (TURMA)</option>
+<option value="Assistência Judiciária (Vice-Presidência)">ASSISTÊNCIA JUDICIÁRIA (VICE-PRESIDÊNCIA)</option>
+<option value="Avocatória">AVOCATÓRIA</option>
+<option value="AÇÃO PENAL">AÇÃO PENAL</option>
+<option value="AÇÃO POPULAR">AÇÃO POPULAR</option>
+<option value="AÇÃO RESCISÓRIA">AÇÃO RESCISÓRIA</option>
+<option value="Ação Civil Coletiva">AÇÃO CIVIL COLETIVA</option>
+<option value="Ação Civil de Improbidade Administrativa">AÇÃO CIVIL DE IMPROBIDADE ADMINISTRATIVA</option>
+<option value="Ação Rescisória (Corte Especial)">AÇÃO RESCISÓRIA (CORTE ESPECIAL)</option>
+<option value="Ação Rescisória (Seção)">AÇÃO RESCISÓRIA (SEÇÃO)</option>
+<option value="CLASSES ANTIGAS">CLASSES ANTIGAS</option>
+<option value="COMUNICAÇÃO">COMUNICAÇÃO</option>
+<option value="CONFLITO DE COMPETÊNCIA">CONFLITO DE COMPETÊNCIA</option>
+<option value="CORREIÇÃO PARCIAL">CORREIÇÃO PARCIAL</option>
+<option value="CRIMES AMBIENTAIS">CRIMES AMBIENTAIS</option>
+<option value="CUMPRIMENTO DE SENTENÇA">CUMPRIMENTO DE SENTENÇA</option>
+<option value="CUMPRIMENTO PROVISÓRIO DE SENTENÇA">CUMPRIMENTO PROVISÓRIO DE SENTENÇA</option>
+<option value="Carta Precatória (Seção)">CARTA PRECATÓRIA (SEÇÃO)</option>
+<option value="Carta Testemunhável">CARTA TESTEMUNHÁVEL</option>
+<option value="Carta de Ordem (Seção)">CARTA DE ORDEM (SEÇÃO)</option>
+<option value="Cautelar Inominada (Turma)">CAUTELAR INOMINADA (TURMA)</option>
+<option value="Cautelar Inominada (Vice-Presidência)">CAUTELAR INOMINADA (VICE-PRESIDÊNCIA)</option>
+<option value="Cautelar Inominada Criminal (Seção)">CAUTELAR INOMINADA CRIMINAL (SEÇÃO)</option>
+<option value="Cautelar Inominada Criminal (Turma)">CAUTELAR INOMINADA CRIMINAL (TURMA)</option>
+<option value="Cautelar Inominada Criminal (Vice)">CAUTELAR INOMINADA CRIMINAL (VICE)</option>
+<option value="Cautelar Inominada Incidental (Seção)">CAUTELAR INOMINADA INCIDENTAL (SEÇÃO)</option>
+<option value="Cautelar de Arresto (Turma)">CAUTELAR DE ARRESTO (TURMA)</option>
+<option value="Cautelar de Interpelação (Seção)">CAUTELAR DE INTERPELAÇÃO (SEÇÃO)</option>
+<option value="Cautelar de Notificação (Seção)">CAUTELAR DE NOTIFICAÇÃO (SEÇÃO)</option>
+<option value="Conflito de Competência (Corte Especial)">CONFLITO DE COMPETÊNCIA (CORTE ESPECIAL)</option>
+<option value="Conflito de Competência (Seção)">CONFLITO DE COMPETÊNCIA (SEÇÃO)</option>
+<option value="Conflito de Competência (TRU)">CONFLITO DE COMPETÊNCIA (TRU)</option>
+<option value="Conflito de Jurisdição">CONFLITO DE JURISDIÇÃO</option>
+<option value="Conflito de Jurisdição (Corte Especial)">CONFLITO DE JURISDIÇÃO (CORTE ESPECIAL)</option>
+<option value="Conflito de Jurisdição (Seção)">CONFLITO DE JURISDIÇÃO (SEÇÃO)</option>
+<option value="Correição Parcial (Turma)">CORREIÇÃO PARCIAL (TURMA)</option>
+<option value="Cumprimento de Sentença (Corte Especial)">CUMPRIMENTO DE SENTENÇA (CORTE ESPECIAL)</option>
+<option value="Cumprimento de Sentença (Seção)">CUMPRIMENTO DE SENTENÇA (SEÇÃO)</option>
+<option value="Cumprimento de Sentença (Turma)">CUMPRIMENTO DE SENTENÇA (TURMA)</option>
+<option value="Cumprimento de Sentença contra Fazenda Pública (Seção)">CUMPRIMENTO DE SENTENÇA CONTRA FAZENDA PÚBLICA (SEÇÃO)</option>
+<option value="Cumprimento de Sentença contra Fazenda Pública (Turma)">CUMPRIMENTO DE SENTENÇA CONTRA FAZENDA PÚBLICA (TURMA)</option>
+<option value="DESAFORAMENTO DE JULGAMENTO">DESAFORAMENTO DE JULGAMENTO</option>
+<option value="EMBARGOS DE TERCEIRO">EMBARGOS DE TERCEIRO</option>
+<option value="EMBARGOS À EXECUÇÃO">EMBARGOS À EXECUÇÃO</option>
+<option value="EXCECAO DE IMPEDIMENTO">EXCECAO DE IMPEDIMENTO</option>
+<option value="EXCEÇÃO DE IMPEDIMENTO">EXCEÇÃO DE IMPEDIMENTO</option>
+<option value="EXCEÇÃO DE IMPEDIMENTO CRIMINAL">EXCEÇÃO DE IMPEDIMENTO CRIMINAL</option>
+<option value="EXCEÇÃO DE INCOMPETÊNCIA">EXCEÇÃO DE INCOMPETÊNCIA</option>
+<option value="EXCEÇÃO DE SUSPEIÇÃO">EXCEÇÃO DE SUSPEIÇÃO</option>
+<option value="EXCEÇÃO DE SUSPEIÇÃO CRIMINAL">EXCEÇÃO DE SUSPEIÇÃO CRIMINAL</option>
+<option value="EXECUCAO PROVISORIA DE SENTENCA">EXECUCAO PROVISORIA DE SENTENCA</option>
+<option value="EXECUÇÃO DE ACORDO DE NÃO PERSECUÇÃO PENAL (Seção)">EXECUÇÃO DE ACORDO DE NÃO PERSECUÇÃO PENAL (SEÇÃO)</option>
+<option value="Embargos Infringentes">EMBARGOS INFRINGENTES</option>
+<option value="Embargos Infringentes e de Nulidade">EMBARGOS INFRINGENTES E DE NULIDADE</option>
+<option value="Embargos de Terceiro Criminal (Seção)">EMBARGOS DE TERCEIRO CRIMINAL (SEÇÃO)</option>
+<option value="Embargos à Execução (Seção)">EMBARGOS À EXECUÇÃO (SEÇÃO)</option>
+<option value="Exceção da Verdade">EXCEÇÃO DA VERDADE</option>
+<option value="Exceção de Impedimento (Turma)">EXCEÇÃO DE IMPEDIMENTO (TURMA)</option>
+<option value="Exceção de Impedimento Criminal (Turma)">EXCEÇÃO DE IMPEDIMENTO CRIMINAL (TURMA)</option>
+<option value="Exceção de Incompetência de Juízo (Seção)">EXCEÇÃO DE INCOMPETÊNCIA DE JUÍZO (SEÇÃO)</option>
+<option value="Exceção de Suspeição (Seção)">EXCEÇÃO DE SUSPEIÇÃO (SEÇÃO)</option>
+<option value="Exceção de Suspeição (Turma)">EXCEÇÃO DE SUSPEIÇÃO (TURMA)</option>
+<option value="Exceção de Suspeição Criminal (Seção)">EXCEÇÃO DE SUSPEIÇÃO CRIMINAL (SEÇÃO)</option>
+<option value="Exceção de Suspeição Criminal (Turma)">EXCEÇÃO DE SUSPEIÇÃO CRIMINAL (TURMA)</option>
+<option value="HABEAS CORPUS TR">HABEAS CORPUS TR</option>
+<option value="HABEAS DATA">HABEAS DATA</option>
+<option value="Habeas Corpus">HABEAS CORPUS</option>
+<option value="Habeas Data (Seção)">HABEAS DATA (SEÇÃO)</option>
+<option value="IMPUGNAÇÃO AO VALOR DA CAUSA">IMPUGNAÇÃO AO VALOR DA CAUSA</option>
+<option value="IMPUGNAÇÃO DO DIREITO A ASSISTÊNCIA JUDICIÁRIA">IMPUGNAÇÃO DO DIREITO A ASSISTÊNCIA JUDICIÁRIA</option>
+<option value="INCIDENTE DE EDIÇÃO DE SÚMULA">INCIDENTE DE EDIÇÃO DE SÚMULA</option>
+<option value="INCIDENTE DE FALSIDADE">INCIDENTE DE FALSIDADE</option>
+<option value="INCIDENTE DE FALSIDADE CRIMINAL">INCIDENTE DE FALSIDADE CRIMINAL</option>
+<option value="INCIDENTE DE INSANIDADE MENTAL">INCIDENTE DE INSANIDADE MENTAL</option>
+<option value="INCIDENTE DE RESTITUIÇÃO DE COISAS APREENDIDAS">INCIDENTE DE RESTITUIÇÃO DE COISAS APREENDIDAS</option>
+<option value="INCIDENTE DE UNIFORMIZAÇÃO DE JURISPRUDÊNCIA">INCIDENTE DE UNIFORMIZAÇÃO DE JURISPRUDÊNCIA</option>
+<option value="INQUÉRITO POLICIAL">INQUÉRITO POLICIAL</option>
+<option value="INTERPELAÇÃO">INTERPELAÇÃO</option>
+<option value="Impugnação a Assistência Judiciária (Seção)">IMPUGNAÇÃO A ASSISTÊNCIA JUDICIÁRIA (SEÇÃO)</option>
+<option value="Impugnação a Assistência Judiciária (Turma)">IMPUGNAÇÃO A ASSISTÊNCIA JUDICIÁRIA (TURMA)</option>
+<option value="Impugnação ao Valor da Causa (Seção)">IMPUGNAÇÃO AO VALOR DA CAUSA (SEÇÃO)</option>
+<option value="Incidente de Arguição de Inconstitucionalidade">INCIDENTE DE ARGUIÇÃO DE INCONSTITUCIONALIDADE</option>
+<option value="Incidente de Assunção de Competência (Corte Especial)">INCIDENTE DE ASSUNÇÃO DE COMPETÊNCIA (CORTE ESPECIAL)</option>
+<option value="Incidente de Assunção de Competência (Seção)">INCIDENTE DE ASSUNÇÃO DE COMPETÊNCIA (SEÇÃO)</option>
+<option value="Incidente de Falsidade (Turma)">INCIDENTE DE FALSIDADE (TURMA)</option>
+<option value="Incidente de Impedimento (Corte Especial)">INCIDENTE DE IMPEDIMENTO (CORTE ESPECIAL)</option>
+<option value="Incidente de Impedimento (Seção)">INCIDENTE DE IMPEDIMENTO (SEÇÃO)</option>
+<option value="Incidente de Impedimento (Turma)">INCIDENTE DE IMPEDIMENTO (TURMA)</option>
+<option value="Incidente de Resolução de Demandas Repetitivas (Corte Especial)">INCIDENTE DE RESOLUÇÃO DE DEMANDAS REPETITIVAS (CORTE ESPECIAL)</option>
+<option value="Incidente de Resolução de Demandas Repetitivas (Presidência)">INCIDENTE DE RESOLUÇÃO DE DEMANDAS REPETITIVAS (PRESIDÊNCIA)</option>
+<option value="Incidente de Resolução de Demandas Repetitivas (Seção)">INCIDENTE DE RESOLUÇÃO DE DEMANDAS REPETITIVAS (SEÇÃO)</option>
+<option value="Incidente de Suspeição (Corte Especial)">INCIDENTE DE SUSPEIÇÃO (CORTE ESPECIAL)</option>
+<option value="Incidente de Suspeição (Seção)">INCIDENTE DE SUSPEIÇÃO (SEÇÃO)</option>
+<option value="Incidente de Suspeição (Turma)">INCIDENTE DE SUSPEIÇÃO (TURMA)</option>
+<option value="Liquidação Provisória de Sentença pelo Procedimento Comum">LIQUIDAÇÃO PROVISÓRIA DE SENTENÇA PELO PROCEDIMENTO COMUM</option>
+<option value="Liquidação Provisória por Arbitramento">LIQUIDAÇÃO PROVISÓRIA POR ARBITRAMENTO</option>
+<option value="Liquidação de Sentença pelo Procedimento Comum">LIQUIDAÇÃO DE SENTENÇA PELO PROCEDIMENTO COMUM</option>
+<option value="Liquidação por Arbitramento">LIQUIDAÇÃO POR ARBITRAMENTO</option>
+<option value="MANDADO DE SEGURANÇA">MANDADO DE SEGURANÇA</option>
+<option value="MANDADO DE SEGURANÇA JEF">MANDADO DE SEGURANÇA JEF</option>
+<option value="MANDADO DE SEGURANÇA TR">MANDADO DE SEGURANÇA TR</option>
+<option value="MEDIDA CAUTELAR DE ARRESTO">MEDIDA CAUTELAR DE ARRESTO</option>
+<option value="MEDIDA CAUTELAR INOMINADA">MEDIDA CAUTELAR INOMINADA</option>
+<option value="Mandado de Segurança (Corte Especial)">MANDADO DE SEGURANÇA (CORTE ESPECIAL)</option>
+<option value="Mandado de Segurança (Seção)">MANDADO DE SEGURANÇA (SEÇÃO)</option>
+<option value="Mandado de Segurança (TRU)">MANDADO DE SEGURANÇA (TRU)</option>
+<option value="Mandado de Segurança (Turma)">MANDADO DE SEGURANÇA (TURMA)</option>
+<option value="Notificação para Explicações (Seção)">NOTIFICAÇÃO PARA EXPLICAÇÕES (SEÇÃO)</option>
+<option value="PEDIDO DE ARQUIVAMENTO EM REPRESENTAÇÃO CRIMINAL">PEDIDO DE ARQUIVAMENTO EM REPRESENTAÇÃO CRIMINAL</option>
+<option value="PEDIDO DE BUSCA E APREENSÃO CRIMINAL">PEDIDO DE BUSCA E APREENSÃO CRIMINAL</option>
+<option value="PEDIDO DE EFEITO SUSPENSIVO À APELAÇÃO (TURMA)">PEDIDO DE EFEITO SUSPENSIVO À APELAÇÃO (TURMA)</option>
+<option value="PEDIDO DE LIBERDADE PROVISÓRIA COM OU SEM FIANÇA">PEDIDO DE LIBERDADE PROVISÓRIA COM OU SEM FIANÇA</option>
+<option value="PEDIDO DE MEDIDAS ASSECURATÓRIAS">PEDIDO DE MEDIDAS ASSECURATÓRIAS</option>
+<option value="PEDIDO DE PRISÃO PREVENTIVA">PEDIDO DE PRISÃO PREVENTIVA</option>
+<option value="PEDIDO DE PRISÃO TEMPORÁRIA">PEDIDO DE PRISÃO TEMPORÁRIA</option>
+<option value="PEDIDO DE QUEBRA DE SIGILO DE DADOS E/OU TELEFÔNIC">PEDIDO DE QUEBRA DE SIGILO DE DADOS E/OU TELEFÔNIC</option>
+<option value="PETIÇÃO">PETIÇÃO</option>
+<option value="PETIÇÃO TR">PETIÇÃO TR</option>
+<option value="PROCED.INVESTIGATÓRIO DO MP (PEÇAS DE INFORMAÇÃO)">PROCED.INVESTIGATÓRIO DO MP (PEÇAS DE INFORMAÇÃO)</option>
+<option value="PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL">PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL</option>
+<option value="Pedido de Uniformização de Interpretação de Lei (TRU)">PEDIDO DE UNIFORMIZAÇÃO DE INTERPRETAÇÃO DE LEI (TRU)</option>
+<option value="Petição (Corte Especial)">PETIÇÃO (CORTE ESPECIAL)</option>
+<option value="Petição (Presidência)">PETIÇÃO (PRESIDÊNCIA)</option>
+<option value="Petição (Seção)">PETIÇÃO (SEÇÃO)</option>
+<option value="Petição (TRU)">PETIÇÃO (TRU)</option>
+<option value="Petição (Turma)">PETIÇÃO (TURMA)</option>
+<option value="Petição (Vice-Presidência)">PETIÇÃO (VICE-PRESIDÊNCIA)</option>
+<option value="Petição - JEF">PETIÇÃO - JEF</option>
+<option value="Petição Cível - Conflitos Fundiários">PETIÇÃO CÍVEL - CONFLITOS FUNDIÁRIOS</option>
+<option value="Precatório">PRECATÓRIO</option>
+<option value="Precatório - Outros Orçamentos">PRECATÓRIO - OUTROS ORÇAMENTOS</option>
+<option value="Procedimento de Justiça Restaurativa Pré-Processual">PROCEDIMENTO DE JUSTIÇA RESTAURATIVA PRÉ-PROCESSUAL</option>
+<option value="RECLAMAÇÃO">RECLAMAÇÃO</option>
+<option value="RECLAMAÇÃO PRÉ-PROCESSUAL">RECLAMAÇÃO PRÉ-PROCESSUAL</option>
+<option value="RECURSO CÍVEL">RECURSO CÍVEL</option>
+<option value="RECURSO DE MEDIDA CAUTELAR">RECURSO DE MEDIDA CAUTELAR</option>
+<option value="RECURSO EM SENTIDO ESTRITO">RECURSO EM SENTIDO ESTRITO</option>
+<option value="REMESSA EX OFFICIO CRIMINAL">REMESSA EX OFFICIO CRIMINAL</option>
+<option value="REMESSA EX OFFICIO EM AÇÃO CÍVEL">REMESSA EX OFFICIO EM AÇÃO CÍVEL</option>
+<option value="REMESSA EX OFFICIO EM MANDADO DE SEGURANÇA">REMESSA EX OFFICIO EM MANDADO DE SEGURANÇA</option>
+<option value="RESTAURAÇÃO DE AUTOS">RESTAURAÇÃO DE AUTOS</option>
+<option value="REVISÃO CRIMINAL">REVISÃO CRIMINAL</option>
+<option value="Reclamação (Corte Especial)">RECLAMAÇÃO (CORTE ESPECIAL)</option>
+<option value="Reclamação (Seção)">RECLAMAÇÃO (SEÇÃO)</option>
+<option value="Reclamação (TRU)">RECLAMAÇÃO (TRU)</option>
+<option value="Reclamação (Turma)">RECLAMAÇÃO (TURMA)</option>
+<option value="Recurso Criminal em Sentido Estrito">RECURSO CRIMINAL EM SENTIDO ESTRITO</option>
+<option value="Remessa Necessária Criminal">REMESSA NECESSÁRIA CRIMINAL</option>
+<option value="Remessa Necessária Cível">REMESSA NECESSÁRIA CÍVEL</option>
+<option value="Representação Criminal/Notícia de Crime (Seção)">REPRESENTAÇÃO CRIMINAL/NOTÍCIA DE CRIME (SEÇÃO)</option>
+<option value="Requisição de Pequeno Valor">REQUISIÇÃO DE PEQUENO VALOR</option>
+<option value="Requisição de Pequeno Valor - JEF">REQUISIÇÃO DE PEQUENO VALOR - JEF</option>
+<option value="Restituição de Coisas Apreendidas (Seção)">RESTITUIÇÃO DE COISAS APREENDIDAS (SEÇÃO)</option>
+<option value="Restituição de Coisas Apreendidas (Turma)">RESTITUIÇÃO DE COISAS APREENDIDAS (TURMA)</option>
+<option value="Revisão Criminal (Corte Especial)">REVISÃO CRIMINAL (CORTE ESPECIAL)</option>
+<option value="Revisão Criminal (Seção)">REVISÃO CRIMINAL (SEÇÃO)</option>
+<option value="SEQÜESTRO - MEDIDAS ASSECURATÓRIAS">SEQÜESTRO - MEDIDAS ASSECURATÓRIAS</option>
+<option value="SUSPENSÃO DE LIMINAR">SUSPENSÃO DE LIMINAR</option>
+<option value="SUSPENSÃO DE SEGURANÇA">SUSPENSÃO DE SEGURANÇA</option>
+<option value="Suspensão de Execução de Sentença">SUSPENSÃO DE EXECUÇÃO DE SENTENÇA</option>
+<option value="Suspensão de Liminar e de Sentença">SUSPENSÃO DE LIMINAR E DE SENTENÇA</option>
+<option value="Suspensão de Liminar ou Antecipação de Tutela">SUSPENSÃO DE LIMINAR OU ANTECIPAÇÃO DE TUTELA</option>
+<option value="TERMO CIRCUNSTANCIADO">TERMO CIRCUNSTANCIADO</option>
+<option value="Tutela Antecipada Antecedente (Corte Especial)">TUTELA ANTECIPADA ANTECEDENTE (CORTE ESPECIAL)</option>
+<option value="Tutela Antecipada Antecedente (Seção)">TUTELA ANTECIPADA ANTECEDENTE (SEÇÃO)</option>
+<option value="Tutela Antecipada Antecedente (Turma)">TUTELA ANTECIPADA ANTECEDENTE (TURMA)</option>
+<option value="Tutela Antecipada Antecedente (Vice)">TUTELA ANTECIPADA ANTECEDENTE (VICE)</option>
+<option value="Tutela Cautelar Antecedente (Corte Especial)">TUTELA CAUTELAR ANTECEDENTE (CORTE ESPECIAL)</option>
+<option value="Tutela Cautelar Antecedente (Seção)">TUTELA CAUTELAR ANTECEDENTE (SEÇÃO)</option>
+<option value="Tutela Cautelar Antecedente (Turma)">TUTELA CAUTELAR ANTECEDENTE (TURMA)</option>
+<option value="Tutela Cautelar Antecedente (Vice)">TUTELA CAUTELAR ANTECEDENTE (VICE)</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selClasse', "");</script>
+                        </div>
+                    </div>
+                    <div class="row mt-2">
+                        <div class="col-12">
+                            <div class="form-group w-100 uic-date"><label class="d-flex" for="dtDecisaoInicio">Data da decisão / julgamento</label>
+<span class="uic-input-wrapper"><div aria-label="Data da decisão / julgamento" class="d-flex" role="group">            <div class='input-group input-group-sm datepicker'>
+                <input aria-label="Data Inicial" class="form-control datetimepicker-input" data-target="#dtDecisaoInicio" id="dtDecisaoInicio" name="dtDecisaoInicio" placeholder="__/__/____" type="text" />
+
+                <div class="input-group-append" data-target="#dtDecisaoInicio" data-toggle="datetimepicker">
+                
+                    <span class="input-group-text" id="inputGroup-sizing-sm">
+                        <i aria-hidden="true" class="material-icons m-0">date_range</i>
+                    </span>
+                </div>
+                
+            </div>            <div class='input-group input-group-sm datepicker'>
+                <input aria-label="Data Final" class="form-control datetimepicker-input" data-target="#dtDecisaoFim" id="dtDecisaoFim" name="dtDecisaoFim" placeholder="__/__/____" type="text" />
+
+                <div class="input-group-append" data-target="#dtDecisaoFim" data-toggle="datetimepicker">
+                
+                    <span class="input-group-text" id="inputGroup-sizing-sm">
+                        <i aria-hidden="true" class="material-icons m-0">date_range</i>
+                    </span>
+                </div>
+                
+            </div></div>
+</span>
+</div>
+
+<script>
+    UI.PHPHelper.dateInterval.init('dtDecisaoInicio', 'dtDecisaoFim', false, []);
+</script>
+                            <input id="hdnDecisaoInicio" name="hdnDecisaoInicio" type="hidden" />
+
+                            <input id="hdnDecisaoFim" name="hdnDecisaoFim" type="hidden" />
+
+                        </div>
+                        <div class="col-12">
+                            <div class="form-group w-100 uic-date"><label class="d-flex" for="dtPublicacaoInicio">Data da disponibilização / publicação</label>
+<span class="uic-input-wrapper"><div aria-label="Data da disponibilização / publicação" class="d-flex" role="group">            <div class='input-group input-group-sm datepicker'>
+                <input aria-label="Data Inicial" class="form-control datetimepicker-input" data-target="#dtPublicacaoInicio" id="dtPublicacaoInicio" name="dtPublicacaoInicio" placeholder="__/__/____" type="text" />
+
+                <div class="input-group-append" data-target="#dtPublicacaoInicio" data-toggle="datetimepicker">
+                
+                    <span class="input-group-text" id="inputGroup-sizing-sm">
+                        <i aria-hidden="true" class="material-icons m-0">date_range</i>
+                    </span>
+                </div>
+                
+            </div>            <div class='input-group input-group-sm datepicker'>
+                <input aria-label="Data Final" class="form-control datetimepicker-input" data-target="#dtPublicacaoFim" id="dtPublicacaoFim" name="dtPublicacaoFim" placeholder="__/__/____" type="text" />
+
+                <div class="input-group-append" data-target="#dtPublicacaoFim" data-toggle="datetimepicker">
+                
+                    <span class="input-group-text" id="inputGroup-sizing-sm">
+                        <i aria-hidden="true" class="material-icons m-0">date_range</i>
+                    </span>
+                </div>
+                
+            </div></div>
+</span>
+</div>
+
+<script>
+    UI.PHPHelper.dateInterval.init('dtPublicacaoInicio', 'dtPublicacaoFim', false, []);
+</script>
+                            <input id="hdnPublicacaoInicio" name="hdnPublicacaoInicio" type="hidden" />
+
+                            <input id="hdnPublicacaoFim" name="hdnPublicacaoFim" type="hidden" />
+
+                        </div>
+                    </div>
+                    <div class="row mt-1">
+                        <div class="col-12">
+                            <div class="form-group"><label class="d-flex" for="selRelator">Relator / Relatora</label>
+<span class="uic-input-wrapper"><select class="menu-adjust w-100" data-actions-box="true" data-live-search="true" data-live-search-normalize="true" data-selected-text-format="count > 3" data-size="5" id="selRelator" multiple="true" name="selRelator[]"><option value="ADAMASTOR NICOLAU TURNES">ADAMASTOR NICOLAU TURNES</option>
+<option value="ADEL AMERICO DIAS DE OLIVEIRA">ADEL AMERICO DIAS DE OLIVEIRA</option>
+<option value="ADEL AMÉRICO DIAS DE OLIVEIRA">ADEL AMÉRICO DIAS DE OLIVEIRA</option>
+<option value="ADRIANE BATTISTI">ADRIANE BATTISTI</option>
+<option value="ADRIANO COPETTI">ADRIANO COPETTI</option>
+<option value="ADRIANO ENIVALDO DE OLIVEIRA">ADRIANO ENIVALDO DE OLIVEIRA</option>
+<option value="ADRIANO JOSE PINHEIRO">ADRIANO JOSE PINHEIRO</option>
+<option value="ADRIANO VITALINO DOS SANTOS">ADRIANO VITALINO DOS SANTOS</option>
+<option value="ALBERI AUGUSTO SOARES DA SILVA">ALBERI AUGUSTO SOARES DA SILVA</option>
+<option value="ALCIDES VETTORAZZI">ALCIDES VETTORAZZI</option>
+<option value="ALESSANDRA GÜNTHER FAVARO">ALESSANDRA GÜNTHER FAVARO</option>
+<option value="ALEX PERES ROCHA">ALEX PERES ROCHA</option>
+<option value="ALEXANDRE GONÇALVES LIPPEL">ALEXANDRE GONÇALVES LIPPEL</option>
+<option value="ALEXANDRE MOREIRA GAUTÉ">ALEXANDRE MOREIRA GAUTÉ</option>
+<option value="ALEXANDRE PEREIRA DUTRA">ALEXANDRE PEREIRA DUTRA</option>
+<option value="ALEXANDRE ROSSATO DA SILVA ÁVILA">ALEXANDRE ROSSATO DA SILVA ÁVILA</option>
+<option value="ALEXANDRE ZANIN NETO">ALEXANDRE ZANIN NETO</option>
+<option value="ALINE LAZZARON">ALINE LAZZARON</option>
+<option value="ALTAIR ANTONIO GREGORIO">ALTAIR ANTONIO GREGORIO</option>
+<option value="ALTAIR ANTONIO GREGÓRIO">ALTAIR ANTONIO GREGÓRIO</option>
+<option value="AMAURY CHAVES DE ATHAYDE">AMAURY CHAVES DE ATHAYDE</option>
+<option value="AMIR JOSÉ FINOCCHIARO SARTI">AMIR JOSÉ FINOCCHIARO SARTI</option>
+<option value="AMIR SARTI">AMIR SARTI</option>
+<option value="ANA BEATRIZ VIEIRA DA LUZ">ANA BEATRIZ VIEIRA DA LUZ</option>
+<option value="ANA BEATRIZ VIEIRA DA LUZ PALUMBO">ANA BEATRIZ VIEIRA DA LUZ PALUMBO</option>
+<option value="ANA CARINE BUSATO DAROS">ANA CARINE BUSATO DAROS</option>
+<option value="ANA CRISTINA FERRO BLASI">ANA CRISTINA FERRO BLASI</option>
+<option value="ANA CRISTINA MONTEIRO DE ANDRADE SILVA">ANA CRISTINA MONTEIRO DE ANDRADE SILVA</option>
+<option value="ANA INÉS ALGORTA LATORRE">ANA INÉS ALGORTA LATORRE</option>
+<option value="ANA PAULA DE BORTOLI">ANA PAULA DE BORTOLI</option>
+<option value="ANA RAQUEL PINTO DE LIMA">ANA RAQUEL PINTO DE LIMA</option>
+<option value="ANDERSON FURLAN FREIRE DA SILVA">ANDERSON FURLAN FREIRE DA SILVA</option>
+<option value="ANDRE DE SOUZA FISCHER">ANDRE DE SOUZA FISCHER</option>
+<option value="ANDREI GUSTAVO PAULMICH">ANDREI GUSTAVO PAULMICH</option>
+<option value="ANDREI PITTEN VELLOSO">ANDREI PITTEN VELLOSO</option>
+<option value="ANDREIA MOMOLLI">ANDREIA MOMOLLI</option>
+<option value="ANDRÉ DE SOUZA FISCHER">ANDRÉ DE SOUZA FISCHER</option>
+<option value="ANDRÉ LUÍS MEDEIROS JUNG">ANDRÉ LUÍS MEDEIROS JUNG</option>
+<option value="ANDRÉIA CASTRO DIAS">ANDRÉIA CASTRO DIAS</option>
+<option value="ANDRÉIA CASTRO DIAS MOREIRA">ANDRÉIA CASTRO DIAS MOREIRA</option>
+<option value="ANDRÉIA MOMOLLI">ANDRÉIA MOMOLLI</option>
+<option value="ANNE KARINA STIPP AMADOR COSTA">ANNE KARINA STIPP AMADOR COSTA</option>
+<option value="ANTONIO ALBINO RAMOS DE OLIVEIRA">ANTONIO ALBINO RAMOS DE OLIVEIRA</option>
+<option value="ANTONIO CESAR BOCHENEK">ANTONIO CESAR BOCHENEK</option>
+<option value="ANTONIO FERNANDO SCHENKEL DO AMARAL E SILVA">ANTONIO FERNANDO SCHENKEL DO AMARAL E SILVA</option>
+<option value="ANTÔNIO CÉSAR BOCHENEK">ANTÔNIO CÉSAR BOCHENEK</option>
+<option value="ARI PARGENDLER">ARI PARGENDLER</option>
+<option value="ARTUR CÉSAR DE SOUZA">ARTUR CÉSAR DE SOUZA</option>
+<option value="BIANCA GEORGIA CRUZ ARENHART">BIANCA GEORGIA CRUZ ARENHART</option>
+<option value="BRUNO HENRIQUE SILVA SANTOS">BRUNO HENRIQUE SILVA SANTOS</option>
+<option value="CAIO ROBERTO SOUTO DE MOURA">CAIO ROBERTO SOUTO DE MOURA</option>
+<option value="CAL GARCIA">CAL GARCIA</option>
+<option value="CARLA EVELISE JUSTINO HENDGES">CARLA EVELISE JUSTINO HENDGES</option>
+<option value="CARLA FERNANDA FRITSCH MARTINS">CARLA FERNANDA FRITSCH MARTINS</option>
+<option value="CARLOS ALBERTO DA COSTA DIAS">CARLOS ALBERTO DA COSTA DIAS</option>
+<option value="CARLOS ANTÔNIO RODRIGUES SOBRINHO">CARLOS ANTÔNIO RODRIGUES SOBRINHO</option>
+<option value="CARLOS EDUARDO THOMPSON FLORES LENZ">CARLOS EDUARDO THOMPSON FLORES LENZ</option>
+<option value="CATARINA VOLKART PINTO">CATARINA VOLKART PINTO</option>
+<option value="CELSO KIPPER">CELSO KIPPER</option>
+<option value="CLARIDES RAHMEIER">CLARIDES RAHMEIER</option>
+<option value="CLAUDIA CRISTINA CRISTOFANI">CLAUDIA CRISTINA CRISTOFANI</option>
+<option value="CLAUDIO GONSALES VALERIO">CLAUDIO GONSALES VALERIO</option>
+<option value="CLÁUDIA CRISTINA CRISTOFANI">CLÁUDIA CRISTINA CRISTOFANI</option>
+<option value="CLÁUDIA MARIA DADICO">CLÁUDIA MARIA DADICO</option>
+<option value="CRISTIANE FREIER CERON">CRISTIANE FREIER CERON</option>
+<option value="CRISTINA DE ALBUQUERQUE VIEIRA">CRISTINA DE ALBUQUERQUE VIEIRA</option>
+<option value="CÂNDIDO ALFREDO SILVA LEAL JUNIOR">CÂNDIDO ALFREDO SILVA LEAL JUNIOR</option>
+<option value="DANIEL ANTONIAZZI FREITAG">DANIEL ANTONIAZZI FREITAG</option>
+<option value="DANIEL MACHADO DA ROCHA">DANIEL MACHADO DA ROCHA</option>
+<option value="DANIEL RAUPP">DANIEL RAUPP</option>
+<option value="DANIELA TOCCHETTO CAVALHEIRO">DANIELA TOCCHETTO CAVALHEIRO</option>
+<option value="DANILO PEREIRA JUNIOR">DANILO PEREIRA JUNIOR</option>
+<option value="DANILO PEREIRA JÚNIOR">DANILO PEREIRA JÚNIOR</option>
+<option value="DESA. FEDERAL SALISE MONTEIRO SANCHOTENE">DESA. FEDERAL SALISE MONTEIRO SANCHOTENE</option>
+<option value="DIENYFFER BRUM DE MORAES FONTES">DIENYFFER BRUM DE MORAES FONTES</option>
+<option value="DIOGO EDELE PIMENTEL">DIOGO EDELE PIMENTEL</option>
+<option value="DIRCEU DE ALMEIDA SOARES">DIRCEU DE ALMEIDA SOARES</option>
+<option value="DÉCIO JOSÉ DA SILVA">DÉCIO JOSÉ DA SILVA</option>
+<option value="EDGARD ANTÔNIO LIPPMANN JÚNIOR">EDGARD ANTÔNIO LIPPMANN JÚNIOR</option>
+<option value="EDUARDO CORREIA DA SILVA">EDUARDO CORREIA DA SILVA</option>
+<option value="EDUARDO FERNANDO APPIO">EDUARDO FERNANDO APPIO</option>
+<option value="EDUARDO GOMES PHILIPPSEN">EDUARDO GOMES PHILIPPSEN</option>
+<option value="EDUARDO TONETTO PICARELLI">EDUARDO TONETTO PICARELLI</option>
+<option value="EDUARDO VANDRÉ O L GARCIA">EDUARDO VANDRÉ O L GARCIA</option>
+<option value="EDUARDO VANDRÉ OLIVEIRA LEMA GARCIA">EDUARDO VANDRÉ OLIVEIRA LEMA GARCIA</option>
+<option value="EDVALDO MENDES DA SILVA">EDVALDO MENDES DA SILVA</option>
+<option value="EDVALDO MENDES DA SILVA DOURADO">EDVALDO MENDES DA SILVA DOURADO</option>
+<option value="ELI GORAIEB">ELI GORAIEB</option>
+<option value="ELIANA PAGGIARIN MARINHO">ELIANA PAGGIARIN MARINHO</option>
+<option value="ELLEN GRACIE NORTHFLEET">ELLEN GRACIE NORTHFLEET</option>
+<option value="ELOY BERNST JUSTO">ELOY BERNST JUSTO</option>
+<option value="ENRIQUE FELDENS RODRIGUES">ENRIQUE FELDENS RODRIGUES</option>
+<option value="ERIKA GIOVANINI REUPKE">ERIKA GIOVANINI REUPKE</option>
+<option value="ERIVALDO RIBEIRO DOS SANTOS">ERIVALDO RIBEIRO DOS SANTOS</option>
+<option value="EZIO TEIXEIRA">EZIO TEIXEIRA</option>
+<option value="FABIO HASSEN ISMAEL">FABIO HASSEN ISMAEL</option>
+<option value="FABIO NUNES DE MARTINO">FABIO NUNES DE MARTINO</option>
+<option value="FERNANDO QUADROS DA SILVA">FERNANDO QUADROS DA SILVA</option>
+<option value="FERNANDO TONDING ETGES">FERNANDO TONDING ETGES</option>
+<option value="FERNANDO ZANDONA">FERNANDO ZANDONA</option>
+<option value="FERNANDO ZANDONÁ">FERNANDO ZANDONÁ</option>
+<option value="FLAVIA DA SILVA XAVIER">FLAVIA DA SILVA XAVIER</option>
+<option value="FLÁVIA DA SILVA XAVIER">FLÁVIA DA SILVA XAVIER</option>
+<option value="FRANCISCO DONIZETE GOMES">FRANCISCO DONIZETE GOMES</option>
+<option value="FREDERICO VALDEZ PEREIRA">FREDERICO VALDEZ PEREIRA</option>
+<option value="FRIEDMANN ANDERSON WENDPAP">FRIEDMANN ANDERSON WENDPAP</option>
+<option value="FÁBIO BITTENCOURT DA ROSA">FÁBIO BITTENCOURT DA ROSA</option>
+<option value="FÁBIO HASSEN ISMAEL">FÁBIO HASSEN ISMAEL</option>
+<option value="FÁBIO NUNES DE MARTINO">FÁBIO NUNES DE MARTINO</option>
+<option value="FÁBIO ROSA">FÁBIO ROSA</option>
+<option value="FÁBIO VITÓRIO MATTIELLO">FÁBIO VITÓRIO MATTIELLO</option>
+<option value="GABRIEL DE JESUS TEDESCO WEDY">GABRIEL DE JESUS TEDESCO WEDY</option>
+<option value="GABRIELA HARDT">GABRIELA HARDT</option>
+<option value="GABRIELA PIETSCH SERAFIN">GABRIELA PIETSCH SERAFIN</option>
+<option value="GERMANO ALBERTON JUNIOR">GERMANO ALBERTON JUNIOR</option>
+<option value="GERSON G. DA COSTA">GERSON G. DA COSTA</option>
+<option value="GERSON GODINHO DA COSTA">GERSON GODINHO DA COSTA</option>
+<option value="GERSON LUIZ ROCHA">GERSON LUIZ ROCHA</option>
+<option value="GILSON DIPP">GILSON DIPP</option>
+<option value="GILSON JACOBSEN">GILSON JACOBSEN</option>
+<option value="GILSON LANGARO DIPP">GILSON LANGARO DIPP</option>
+<option value="GILSON LUIZ INACIO">GILSON LUIZ INACIO</option>
+<option value="GILSON LUIZ INÁCIO">GILSON LUIZ INÁCIO</option>
+<option value="GIOVANI BIGOLIN">GIOVANI BIGOLIN</option>
+<option value="GIOVANNA MAYER">GIOVANNA MAYER</option>
+<option value="GISELE LEMKE">GISELE LEMKE</option>
+<option value="GRAZIELA CRISTINE BÜNDCHEN">GRAZIELA CRISTINE BÜNDCHEN</option>
+<option value="GRAZIELA SOARES">GRAZIELA SOARES</option>
+<option value="GUEVERSON ROGÉRIO FARIAS">GUEVERSON ROGÉRIO FARIAS</option>
+<option value="GUILHERME BELTRAMI">GUILHERME BELTRAMI</option>
+<option value="GUILHERME MAINES CAON">GUILHERME MAINES CAON</option>
+<option value="GUILHERME PINHO MACHADO">GUILHERME PINHO MACHADO</option>
+<option value="GUSTAVO CHIES CIGNACHI">GUSTAVO CHIES CIGNACHI</option>
+<option value="GUSTAVO PEDROSO SEVERO">GUSTAVO PEDROSO SEVERO</option>
+<option value="GUSTAVO SCHNEIDER ALVES">GUSTAVO SCHNEIDER ALVES</option>
+<option value="GUY VANDERLEY MARCUZZO">GUY VANDERLEY MARCUZZO</option>
+<option value="GYSELE MARIA SEGALA DA CRUZ">GYSELE MARIA SEGALA DA CRUZ</option>
+<option value="HELDER TEIXEIRA DE OLIVEIRA">HELDER TEIXEIRA DE OLIVEIRA</option>
+<option value="HENRIQUE LUIZ HARTMANN">HENRIQUE LUIZ HARTMANN</option>
+<option value="HERALDO GARCIA VITTA">HERALDO GARCIA VITTA</option>
+<option value="HERLON SCHVEITZER TRISTÃO">HERLON SCHVEITZER TRISTÃO</option>
+<option value="HERMES SIEDLER DA CONCEICAO JUNIOR">HERMES SIEDLER DA CONCEICAO JUNIOR</option>
+<option value="HERMES SIEDLER DA CONCEIÇÃO JÚNIOR">HERMES SIEDLER DA CONCEIÇÃO JÚNIOR</option>
+<option value="INGRID SCHRODER SLIWKA">INGRID SCHRODER SLIWKA</option>
+<option value="IRACEMA LONGHI">IRACEMA LONGHI</option>
+<option value="IVANISE CORREA RODRIGUES">IVANISE CORREA RODRIGUES</option>
+<option value="IVANISE CORREA RODRIGUES PEROTONI">IVANISE CORREA RODRIGUES PEROTONI</option>
+<option value="IVANISE CORRÊA RODRIGUES">IVANISE CORRÊA RODRIGUES</option>
+<option value="IVANISE CORRÊA RODRIGUES PEROTINI">IVANISE CORRÊA RODRIGUES PEROTINI</option>
+<option value="IVANISE CORRÊA RODRIGUES PEROTONI">IVANISE CORRÊA RODRIGUES PEROTONI</option>
+<option value="IVO TOLOMINI">IVO TOLOMINI</option>
+<option value="IVORI LUÍS DA SILVA SCHEFFER">IVORI LUÍS DA SILVA SCHEFFER</option>
+<option value="JACQUELINE MICHELS BILHALVA">JACQUELINE MICHELS BILHALVA</option>
+<option value="JAIRO GILBERTO SCHAFER">JAIRO GILBERTO SCHAFER</option>
+<option value="JAIRO GILBERTO SCHÄFER">JAIRO GILBERTO SCHÄFER</option>
+<option value="JARDIM DE CAMARGO">JARDIM DE CAMARGO</option>
+<option value="JOANE UNFER CALDERARO">JOANE UNFER CALDERARO</option>
+<option value="JOAO BATISTA BRITO OSORIO">JOAO BATISTA BRITO OSORIO</option>
+<option value="JOEL ILAN PACIORNIK">JOEL ILAN PACIORNIK</option>
+<option value="JOEL LUIS BORSUK">JOEL LUIS BORSUK</option>
+<option value="JORGE ANTONIO MAURIQUE">JORGE ANTONIO MAURIQUE</option>
+<option value="JORGE LUIZ LEDUR BRITO">JORGE LUIZ LEDUR BRITO</option>
+<option value="JOSE FRANCISCO ANDREOTTI SPIZZIRRI">JOSE FRANCISCO ANDREOTTI SPIZZIRRI</option>
+<option value="JOSEANO MACIEL CORDEIRO">JOSEANO MACIEL CORDEIRO</option>
+<option value="JOSÉ ALMADA DE SOUZA">JOSÉ ALMADA DE SOUZA</option>
+<option value="JOSÉ ANTONIO SAVARIS">JOSÉ ANTONIO SAVARIS</option>
+<option value="JOSÉ CAETANO ZANELLA">JOSÉ CAETANO ZANELLA</option>
+<option value="JOSÉ CARLOS CAL GARCIA">JOSÉ CARLOS CAL GARCIA</option>
+<option value="JOSÉ CARLOS FABRI">JOSÉ CARLOS FABRI</option>
+<option value="JOSÉ FERNANDO JARDIM DE CAMARGO">JOSÉ FERNANDO JARDIM DE CAMARGO</option>
+<option value="JOSÉ FRANCISCO ANDREOTTI SPIZZIRRI">JOSÉ FRANCISCO ANDREOTTI SPIZZIRRI</option>
+<option value="JOSÉ JACOMO GIMENES">JOSÉ JACOMO GIMENES</option>
+<option value="JOSÉ LUIS LUVIZETTO TERRA">JOSÉ LUIS LUVIZETTO TERRA</option>
+<option value="JOSÉ LUIZ BORGES GERMANO DA SILVA">JOSÉ LUIZ BORGES GERMANO DA SILVA</option>
+<option value="JOSÉ MORSCHBACHER">JOSÉ MORSCHBACHER</option>
+<option value="JOSÉ PAULO BALTAZAR JUNIOR">JOSÉ PAULO BALTAZAR JUNIOR</option>
+<option value="JOSÉ RIBEIRO">JOSÉ RIBEIRO</option>
+<option value="JOSÉ RICARDO PEREIRA">JOSÉ RICARDO PEREIRA</option>
+<option value="JOÃO BATISTA BRITO OSÓRIO">JOÃO BATISTA BRITO OSÓRIO</option>
+<option value="JOÃO BATISTA LAZZARI">JOÃO BATISTA LAZZARI</option>
+<option value="JOÃO BATISTA PINTO SILVEIRA">JOÃO BATISTA PINTO SILVEIRA</option>
+<option value="JOÃO PEDRO GEBRAN NETO">JOÃO PEDRO GEBRAN NETO</option>
+<option value="JOÃO SURREAUX CHAGAS">JOÃO SURREAUX CHAGAS</option>
+<option value="JULIO GUILHERME BEREZOSKI SCHATTSCHNEIDER">JULIO GUILHERME BEREZOSKI SCHATTSCHNEIDER</option>
+<option value="JURANDI BORGES PINHEIRO">JURANDI BORGES PINHEIRO</option>
+<option value="JUíZA FEDERAL GABRIELA PIETSCH SERAFIN">JUÍZA FEDERAL GABRIELA PIETSCH SERAFIN</option>
+<option value="LADEMIRO DORS FILHO">LADEMIRO DORS FILHO</option>
+<option value="LEANDRO CADENAS PRADO">LEANDRO CADENAS PRADO</option>
+<option value="LEANDRO PAULSEN">LEANDRO PAULSEN</option>
+<option value="LEDA DE OLIVEIRA PINHO">LEDA DE OLIVEIRA PINHO</option>
+<option value="LEONARDO CASTANHO MENDES">LEONARDO CASTANHO MENDES</option>
+<option value="LEONARDO MÜLLER TRAININI">LEONARDO MÜLLER TRAININI</option>
+<option value="LORACI FLORES DE LIMA">LORACI FLORES DE LIMA</option>
+<option value="LUCAS FERNANDES CALIXTO">LUCAS FERNANDES CALIXTO</option>
+<option value="LUCIANA DIAS BAUER">LUCIANA DIAS BAUER</option>
+<option value="LUCIANE A. CORRÊA MÜNCH">LUCIANE A. CORRÊA MÜNCH</option>
+<option value="LUCIANE AMARAL CORRÊA MÜNCH">LUCIANE AMARAL CORRÊA MÜNCH</option>
+<option value="LUCIANE MERLIN CLEVE">LUCIANE MERLIN CLEVE</option>
+<option value="LUCIANE MERLIN CLÈVE">LUCIANE MERLIN CLÈVE</option>
+<option value="LUCIANE MERLIN CLÈVE KRAVETZ">LUCIANE MERLIN CLÈVE KRAVETZ</option>
+<option value="LUIS HUMBERTO ESCOBAR ALVES">LUIS HUMBERTO ESCOBAR ALVES</option>
+<option value="LUISA HICKEL GAMBA">LUISA HICKEL GAMBA</option>
+<option value="LUIZ ANTONIO BONAT">LUIZ ANTONIO BONAT</option>
+<option value="LUIZ CARLOS CANALLI">LUIZ CARLOS CANALLI</option>
+<option value="LUIZ CARLOS CERVI">LUIZ CARLOS CERVI</option>
+<option value="LUIZ CARLOS DE CASTRO LUGON">LUIZ CARLOS DE CASTRO LUGON</option>
+<option value="LUIZ CLOVIS NUNES BRAGA">LUIZ CLOVIS NUNES BRAGA</option>
+<option value="LUIZ DÓRIA FURQUIM">LUIZ DÓRIA FURQUIM</option>
+<option value="LUIZ FERNANDO WOWK PENTEADO">LUIZ FERNANDO WOWK PENTEADO</option>
+<option value="LUIZA DIAS CASSALES">LUIZA DIAS CASSALES</option>
+<option value="LUÍS ALBERTO D AZEVEDO AURVALLE">LUÍS ALBERTO D AZEVEDO AURVALLE</option>
+<option value="LUÍS ALBERTO D'AZEVEDO AURVALLE">LUÍS ALBERTO D'AZEVEDO AURVALLE</option>
+<option value="LUÍSA HICKEL GAMBA">LUÍSA HICKEL GAMBA</option>
+<option value="LÍLIA CÔRTES DE CARVALHO DE MARTINO">LÍLIA CÔRTES DE CARVALHO DE MARTINO</option>
+<option value="MANOEL EUGÊNIO MARQUES MUNHOZ">MANOEL EUGÊNIO MARQUES MUNHOZ</option>
+<option value="MANOEL LAURO VOLKMER DE CASTILHO">MANOEL LAURO VOLKMER DE CASTILHO</option>
+<option value="MARCEL CITRO DE AZEVEDO">MARCEL CITRO DE AZEVEDO</option>
+<option value="MARCELO ADRIANO MICHELOTI">MARCELO ADRIANO MICHELOTI</option>
+<option value="MARCELO CARDOZO DA SILVA">MARCELO CARDOZO DA SILVA</option>
+<option value="MARCELO DE NARDI">MARCELO DE NARDI</option>
+<option value="MARCELO FURTADO PEREIRA MORALES">MARCELO FURTADO PEREIRA MORALES</option>
+<option value="MARCELO KRÁS BORGES">MARCELO KRÁS BORGES</option>
+<option value="MARCELO MALUCELLI">MARCELO MALUCELLI</option>
+<option value="MARCELO ROBERTO DE OLIVEIRA">MARCELO ROBERTO DE OLIVEIRA</option>
+<option value="MARCIA VOGEL VIDAL DE OLIVEIRA">MARCIA VOGEL VIDAL DE OLIVEIRA</option>
+<option value="MARCIANE BONZANINI">MARCIANE BONZANINI</option>
+<option value="MARCOS CESAR ROMEIRA MORAES">MARCOS CESAR ROMEIRA MORAES</option>
+<option value="MARCOS CÉSAR ROMEIRA MORAES">MARCOS CÉSAR ROMEIRA MORAES</option>
+<option value="MARCOS JOSEGREI DA SILVA">MARCOS JOSEGREI DA SILVA</option>
+<option value="MARCOS ROBERTO ARAUJO DOS SANTOS">MARCOS ROBERTO ARAUJO DOS SANTOS</option>
+<option value="MARCUS HOLZ">MARCUS HOLZ</option>
+<option value="MARGA INGE BARTH TESSLER">MARGA INGE BARTH TESSLER</option>
+<option value="MARIA CRISTINA SARAIVA FERREIRA E SILVA">MARIA CRISTINA SARAIVA FERREIRA E SILVA</option>
+<option value="MARIA DE FÁTIMA FREITAS LABARRÈRE">MARIA DE FÁTIMA FREITAS LABARRÈRE</option>
+<option value="MARIA HELENA RAU DE SOUZA">MARIA HELENA RAU DE SOUZA</option>
+<option value="MARIA ISABEL PEZZI KLEIN">MARIA ISABEL PEZZI KLEIN</option>
+<option value="MARIA LUCIA GERMANO TITTON">MARIA LUCIA GERMANO TITTON</option>
+<option value="MARIA LÚCIA LUZ LEIRIA">MARIA LÚCIA LUZ LEIRIA</option>
+<option value="MARINA VASQUES DUARTE">MARINA VASQUES DUARTE</option>
+<option value="MARTA WEIMER">MARTA WEIMER</option>
+<option value="MELINA FAUCZ KLETEMBERG">MELINA FAUCZ KLETEMBERG</option>
+<option value="MOSER VHOSS">MOSER VHOSS</option>
+<option value="MURILO BRIÃO DA SILVA">MURILO BRIÃO DA SILVA</option>
+<option value="Melina Faucz Kletemberg">MELINA FAUCZ KLETEMBERG</option>
+<option value="MÁRCIA VOGEL VIDAL DE OLIVEIRA">MÁRCIA VOGEL VIDAL DE OLIVEIRA</option>
+<option value="MÁRCIO ANTONIO ROCHA">MÁRCIO ANTONIO ROCHA</option>
+<option value="MÁRCIO ANTÔNIO ROCHA">MÁRCIO ANTÔNIO ROCHA</option>
+<option value="NARENDRA BORGES MORALES">NARENDRA BORGES MORALES</option>
+<option value="NELSON GUSTAVO MESQUITA RIBEIRO ALVES">NELSON GUSTAVO MESQUITA RIBEIRO ALVES</option>
+<option value="NICOLAU KONKEL JÚNIOR">NICOLAU KONKEL JÚNIOR</option>
+<option value="NIVALDO BRUNONI">NIVALDO BRUNONI</option>
+<option value="NYLSON PAIM DE ABREU">NYLSON PAIM DE ABREU</option>
+<option value="NÉFI CORDEIRO">NÉFI CORDEIRO</option>
+<option value="Não informado">NÃO INFORMADO</option>
+<option value="OSCAR ALBERTO MEZZAROBA TOMAZONI">OSCAR ALBERTO MEZZAROBA TOMAZONI</option>
+<option value="OSCAR VALENTE CARDOSO">OSCAR VALENTE CARDOSO</option>
+<option value="OSNI CARDOSO FILHO">OSNI CARDOSO FILHO</option>
+<option value="OSVALDO MOACIR ALVAREZ">OSVALDO MOACIR ALVAREZ</option>
+<option value="OSÓRIO ÀVILA NETO">OSÓRIO ÀVILA NETO</option>
+<option value="OSÓRIO ÁVILA NETO">OSÓRIO ÁVILA NETO</option>
+<option value="OTÁVIO ROBERTO PAMPLONA">OTÁVIO ROBERTO PAMPLONA</option>
+<option value="PAIM FALCÃO">PAIM FALCÃO</option>
+<option value="PATRICK LUCCA DA ROS">PATRICK LUCCA DA ROS</option>
+<option value="PAULA BECK BOHN">PAULA BECK BOHN</option>
+<option value="PAULO AFONSO BRUM VAZ">PAULO AFONSO BRUM VAZ</option>
+<option value="PAULO HENRIQUE DE CARVALHO">PAULO HENRIQUE DE CARVALHO</option>
+<option value="PAULO PAIM DA SILVA">PAULO PAIM DA SILVA</option>
+<option value="PAULO VIEIRA AVELINE">PAULO VIEIRA AVELINE</option>
+<option value="PEDRO CARVALHO AGUIRRE FILHO">PEDRO CARVALHO AGUIRRE FILHO</option>
+<option value="PEDRO MÁXIMO PAIM FALCÃO">PEDRO MÁXIMO PAIM FALCÃO</option>
+<option value="PEPITA DURSKI TRAMONTINI">PEPITA DURSKI TRAMONTINI</option>
+<option value="RAFAEL MARTINS COSTA MOREIRA">RAFAEL MARTINS COSTA MOREIRA</option>
+<option value="RAFAEL SELAU CARMONA">RAFAEL SELAU CARMONA</option>
+<option value="RAFAEL WOLFF">RAFAEL WOLFF</option>
+<option value="RAPHAEL DE BARROS PETERSEN">RAPHAEL DE BARROS PETERSEN</option>
+<option value="RAQUEL KUNZLER BATISTA">RAQUEL KUNZLER BATISTA</option>
+<option value="RICARDO NÜSKE">RICARDO NÜSKE</option>
+<option value="RICARDO RACHID DE OLIVEIRA">RICARDO RACHID DE OLIVEIRA</option>
+<option value="RICARDO TEIXEIRA DO VALLE PEREIRA">RICARDO TEIXEIRA DO VALLE PEREIRA</option>
+<option value="ROBERTA GABRIELA SUCOLOTTI DE ANDRADE">ROBERTA GABRIELA SUCOLOTTI DE ANDRADE</option>
+<option value="ROBERTO ADIL BOZZETTO">ROBERTO ADIL BOZZETTO</option>
+<option value="ROBERTO FERNANDES JUNIOR">ROBERTO FERNANDES JUNIOR</option>
+<option value="ROBERTO FERNANDES JÚNIOR">ROBERTO FERNANDES JÚNIOR</option>
+<option value="RODRIGO BECKER PINTO">RODRIGO BECKER PINTO</option>
+<option value="RODRIGO DE SOUZA CRUZ">RODRIGO DE SOUZA CRUZ</option>
+<option value="RODRIGO KOEHLER RIBEIRO">RODRIGO KOEHLER RIBEIRO</option>
+<option value="RODRIGO KRAVETZ">RODRIGO KRAVETZ</option>
+<option value="RODRIGO MACHADO COUTINHO">RODRIGO MACHADO COUTINHO</option>
+<option value="ROGER DE CURTIS CANDEMIL">ROGER DE CURTIS CANDEMIL</option>
+<option value="ROGER RAUPP RIOS">ROGER RAUPP RIOS</option>
+<option value="ROGERIO FAVRETO">ROGERIO FAVRETO</option>
+<option value="RONALDO LUIZ PONZI">RONALDO LUIZ PONZI</option>
+<option value="RONY FERREIRA">RONY FERREIRA</option>
+<option value="RUBENS RAIMUNDO HADAD VIANNA">RUBENS RAIMUNDO HADAD VIANNA</option>
+<option value="RÔMULO PIZZOLATTI">RÔMULO PIZZOLATTI</option>
+<option value="SALISE MONTEIRO SANCHOTENE">SALISE MONTEIRO SANCHOTENE</option>
+<option value="SEBASTIÃO OGÊ MUNIZ">SEBASTIÃO OGÊ MUNIZ</option>
+<option value="SELMAR SARAIVA DA SILVA FILHO">SELMAR SARAIVA DA SILVA FILHO</option>
+<option value="SERGIO FERNANDO MORO">SERGIO FERNANDO MORO</option>
+<option value="SERGIO RENATO TEJADA GARCIA">SERGIO RENATO TEJADA GARCIA</option>
+<option value="SILVIA MARIA GONÇALVES GORAIEB">SILVIA MARIA GONÇALVES GORAIEB</option>
+<option value="SILVIA REGINA SALAU BROLLO">SILVIA REGINA SALAU BROLLO</option>
+<option value="SILVIO DOBROWOLSKI">SILVIO DOBROWOLSKI</option>
+<option value="SIMONE BARBISAN FORTES">SIMONE BARBISAN FORTES</option>
+<option value="SOPHIA BOMFIM DE CARVALHO">SOPHIA BOMFIM DE CARVALHO</option>
+<option value="SUSANA SBROGIO GALIA">SUSANA SBROGIO GALIA</option>
+<option value="SUSANA SBROGIO' GALIA">SUSANA SBROGIO' GALIA</option>
+<option value="SÉRGIO EDUARDO CARDOSO">SÉRGIO EDUARDO CARDOSO</option>
+<option value="SÉRGIO RENATO TEJADA GARCIA">SÉRGIO RENATO TEJADA GARCIA</option>
+<option value="TADAAQUI HIROSE">TADAAQUI HIROSE</option>
+<option value="TAIS SCHILLING FERRAZ">TAIS SCHILLING FERRAZ</option>
+<option value="TANI MARIA WURSTER">TANI MARIA WURSTER</option>
+<option value="TAÍS SCHILLING FERRAZ">TAÍS SCHILLING FERRAZ</option>
+<option value="TEORI ALBINO ZAVASCKI">TEORI ALBINO ZAVASCKI</option>
+<option value="THAIS SAMPAIO DA SILVA MACHADO">THAIS SAMPAIO DA SILVA MACHADO</option>
+<option value="TIAGO DO CARMO MARTINS">TIAGO DO CARMO MARTINS</option>
+<option value="TIAGO SCHERER">TIAGO SCHERER</option>
+<option value="TÂNIA TEREZINHA CARDOSO ESCOBAR">TÂNIA TEREZINHA CARDOSO ESCOBAR</option>
+<option value="VALDEMAR CAPELETTI">VALDEMAR CAPELETTI</option>
+<option value="VERA LÚCIA FEIL">VERA LÚCIA FEIL</option>
+<option value="VERA LÚCIA FEIL PONCIANO">VERA LÚCIA FEIL PONCIANO</option>
+<option value="VICENTE DE PAULA ATAIDE JUNIOR">VICENTE DE PAULA ATAIDE JUNIOR</option>
+<option value="VICENTE DE PAULA ATAÍDE JUNIOR">VICENTE DE PAULA ATAÍDE JUNIOR</option>
+<option value="VICTOR LUIZ DOS SANTOS LAUS">VICTOR LUIZ DOS SANTOS LAUS</option>
+<option value="VILIAN BOLLMANN">VILIAN BOLLMANN</option>
+<option value="VILSON DARÓS">VILSON DARÓS</option>
+<option value="VIRGÍNIA AMARAL DA CUNHA SCHEIBE">VIRGÍNIA AMARAL DA CUNHA SCHEIBE</option>
+<option value="VIRGÍNIA SCHEIBE">VIRGÍNIA SCHEIBE</option>
+<option value="VIVIAN JOSETE PANTALEÃO CAMINHA">VIVIAN JOSETE PANTALEÃO CAMINHA</option>
+<option value="VLADIMIR PASSOS DE FREITAS">VLADIMIR PASSOS DE FREITAS</option>
+<option value="VÂNIA HACK DE ALMEIDA">VÂNIA HACK DE ALMEIDA</option>
+<option value="WELLINGTON MENDES DE ALMEIDA">WELLINGTON MENDES DE ALMEIDA</option>
+<option value="WESLEY SCHNEIDER COLLYER">WESLEY SCHNEIDER COLLYER</option>
+<option value="ZENILDO BODNAR">ZENILDO BODNAR</option>
+<option value="ZUUDI SAKAKIHARA">ZUUDI SAKAKIHARA</option>
+<option value="ÁLVARO EDUARDO JUNQUEIRA">ÁLVARO EDUARDO JUNQUEIRA</option>
+<option value="ÂNGELO ROBERTO ILHA DA SILVA">ÂNGELO ROBERTO ILHA DA SILVA</option>
+<option value="ÉLCIO PINHEIRO DE CASTRO">ÉLCIO PINHEIRO DE CASTRO</option>
+<option value="ÉRIKA GIOVANINI REUPKE">ÉRIKA GIOVANINI REUPKE</option>
+<option value="ÉZIO TEIXEIRA">ÉZIO TEIXEIRA</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selRelator', "");</script>
+                        </div>
+                                                    <div class="col-12">
+                                <div class="form-group"><label class="d-flex" for="selOrgao">Órgão julgador</label>
+<span class="uic-input-wrapper"><select class="menu-adjust w-100" data-actions-box="true" data-live-search="true" data-live-search-normalize="true" data-selected-text-format="count > 3" data-size="5" id="selOrgao" multiple="true" name="selOrgao[]"><option value="10ª Turma">10ª TURMA</option>
+<option value="11ª Turma">11ª TURMA</option>
+<option value="12ª Turma">12ª TURMA</option>
+<option value="1ª Seção">1ª SEÇÃO</option>
+<option value="1ª Turma">1ª TURMA</option>
+<option value="1ª Turma Recursal de Santa Catarina">1ª TURMA RECURSAL DE SANTA CATARINA</option>
+<option value="1ª Turma Recursal do Paraná">1ª TURMA RECURSAL DO PARANÁ</option>
+<option value="1ª Turma Recursal do Rio Grande do Sul">1ª TURMA RECURSAL DO RIO GRANDE DO SUL</option>
+<option value="1ª Turma Suplementar">1ª TURMA SUPLEMENTAR</option>
+<option value="2ª Seção">2ª SEÇÃO</option>
+<option value="2ª Turma">2ª TURMA</option>
+<option value="2ª Turma Recursal de Santa Catarina">2ª TURMA RECURSAL DE SANTA CATARINA</option>
+<option value="2ª Turma Recursal do Paraná">2ª TURMA RECURSAL DO PARANÁ</option>
+<option value="2ª Turma Recursal do Rio Grande do Sul">2ª TURMA RECURSAL DO RIO GRANDE DO SUL</option>
+<option value="2ª Turma Suplementar">2ª TURMA SUPLEMENTAR</option>
+<option value="3ª Seção">3ª SEÇÃO</option>
+<option value="3ª Turma">3ª TURMA</option>
+<option value="3ª Turma Recursal de Santa Catarina">3ª TURMA RECURSAL DE SANTA CATARINA</option>
+<option value="3ª Turma Recursal do Paraná">3ª TURMA RECURSAL DO PARANÁ</option>
+<option value="3ª Turma Recursal do Rio Grande do Sul">3ª TURMA RECURSAL DO RIO GRANDE DO SUL</option>
+<option value="4ª Seção">4ª SEÇÃO</option>
+<option value="4ª Turma">4ª TURMA</option>
+<option value="4ª Turma Recursal de Santa Catarina">4ª TURMA RECURSAL DE SANTA CATARINA</option>
+<option value="4ª Turma Recursal do Paraná">4ª TURMA RECURSAL DO PARANÁ</option>
+<option value="4ª Turma Recursal do Rio Grande do Sul">4ª TURMA RECURSAL DO RIO GRANDE DO SUL</option>
+<option value="5ª Turma">5ª TURMA</option>
+<option value="5ª Turma Recursal do Rio Grande do Sul">5ª TURMA RECURSAL DO RIO GRANDE DO SUL</option>
+<option value="6ª Turma">6ª TURMA</option>
+<option value="7ª Turma">7ª TURMA</option>
+<option value="8ª Turma">8ª TURMA</option>
+<option value="9ª Turma">9ª TURMA</option>
+<option value="Central Digital de Auxílio 1">CENTRAL DIGITAL DE AUXÍLIO 1</option>
+<option value="Central Digital de Auxílio 2">CENTRAL DIGITAL DE AUXÍLIO 2</option>
+<option value="Comissão de Soluções Fundiárias">COMISSÃO DE SOLUÇÕES FUNDIÁRIAS</option>
+<option value="Comitê Conflitos Fundiários">COMITÊ CONFLITOS FUNDIÁRIOS</option>
+<option value="Corte Especial">CORTE ESPECIAL</option>
+<option value="NÚCLEO DE JUSTIÇA RESTAURATIVA - TRF4">NÚCLEO DE JUSTIÇA RESTAURATIVA - TRF4</option>
+<option value="PRESIDÊNCIA">PRESIDÊNCIA</option>
+<option value="Plenário">PLENÁRIO</option>
+<option value="Presidência da Turma Regional de Uniformização">PRESIDÊNCIA DA TURMA REGIONAL DE UNIFORMIZAÇÃO</option>
+<option value="SECRETARIA DA PRESIDÊNCIA DA TURMA REGIONAL DE UNIFORMIZAÇÃO">SECRETARIA DA PRESIDÊNCIA DA TURMA REGIONAL DE UNIFORMIZAÇÃO</option>
+<option value="SECRETARIA DE RECURSOS AOS TRIBUNAIS SUPERIORES">SECRETARIA DE RECURSOS AOS TRIBUNAIS SUPERIORES</option>
+<option value="SISTEMA CONCILIAÇÃO - TRF4">SISTEMA CONCILIAÇÃO - TRF4</option>
+<option value="Secretaria de Precatórios">SECRETARIA DE PRECATÓRIOS</option>
+<option value="Sistema Conciliação - TRF4">SISTEMA CONCILIAÇÃO - TRF4</option>
+<option value="Turma Especial">TURMA ESPECIAL</option>
+<option value="Turma Recursal Suplementar de Equalização do Rio Grande do Sul">TURMA RECURSAL SUPLEMENTAR DE EQUALIZAÇÃO DO RIO GRANDE DO SUL</option>
+<option value="Turma Recursal Suplementar de Santa Catarina">TURMA RECURSAL SUPLEMENTAR DE SANTA CATARINA</option>
+<option value="Turma Recursal Suplementar do Paraná">TURMA RECURSAL SUPLEMENTAR DO PARANÁ</option>
+<option value="Turma Recursal Suplementar do Rio Grande do Sul">TURMA RECURSAL SUPLEMENTAR DO RIO GRANDE DO SUL</option>
+<option value="Turma Regional de Uniformização">TURMA REGIONAL DE UNIFORMIZAÇÃO</option>
+<option value="Turma Regional de Uniformização - Cível">TURMA REGIONAL DE UNIFORMIZAÇÃO - CÍVEL</option>
+<option value="Turma Regional de Uniformização - Previdenciária">TURMA REGIONAL DE UNIFORMIZAÇÃO - PREVIDENCIÁRIA</option>
+<option value="Turma Suplementar">TURMA SUPLEMENTAR</option>
+<option value="Turma de Férias">TURMA DE FÉRIAS</option>
+<option value="Turmas Reunidas">TURMAS REUNIDAS</option>
+<option value="VICE-PRESIDÊNCIA">VICE-PRESIDÊNCIA</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selOrgao', "");</script>
+                            </div>
+                                            </div>
+                </div>
+            </div>
+
+                    </div>
+
+                                <hr class="my-2">
+    
+    <div class="d-flex justify-content-between mt-2">
+                    
+    <button class="btn btn-link" type="button" id="btnLimparFiltros"
+            title="Limpa os filtros de pesquisa">
+        <small class="">
+            <i class="material-icons icon-aligned-sm" style="font-size:1.3rem">refresh</i>
+            Limpar filtros
+        </small>
+    </button>
+
+        <button style="height: 37px"
+                class="btn btn-sm btn-primary pr-3 pl-2 btnConsultar d-flex align-items-center ml-2"
+                type="submit" title="Consultar" id="btnConsultar">
+            <i class="material-icons icon-aligned">search</i>
+            <span class="d-none d-lg-block">Pesquisar</span>
+        </button>
+    </div>
+
+            </div>
+                </div>
+            </div>
+            <div id="divFiltros" class="mb-3">
+                <div class="">
+                    <h2 class="mb-0">
+                        <i class="material-icons" style="vertical-align: bottom">tune</i>
+                        Filtros
+                    </h2>
+                </div>
+
+                <div id="filtrosConteudo" class="py-2">
+                    
+
+                                                                                                                                                                    
+    <div id="divOrdenacao" class="mt-3">
+        <div class="form-group"><label class="mb-0 d-flex" for="selOrdenacao"><h2 class='mb-3'><i class='bi bi-sort-down mr-2'></i>Critério de ordenação</h2></label>
+<span class="uic-input-wrapper"><select class="w-100 form-control" id="selOrdenacao" name="selOrdenacao"><option selected="selected" value="1">mais recentes</option>
+<option value="2">mais antigos</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selOrdenacao', "");</script>
+    </div>
+
+
+                </div>
+            </div>
+        </div>
+        <input id="hdnUrlPaginar" name="hdnUrlPaginar" type="hidden" value="externo_controlador.php?acao=jurisprudencia@jurisprudencia/ajax_paginar_resultado" />
+
+        <div class="" id="divResultados">
+            <div class="resultadosAguarde text-center mt-2 mb-2" style="display: none;">
+                <span class="spinner-border text-primary-new" role="status" style="width: 20px;height: 20px;"></span>
+                <div><label class="text-primary-new">Pesquisando</label></div>
+            </div>
+            <div class="resultadosConteudo">
+                
+<div class="" style="height: calc(100vh - 158px)">
+    <div class="" id="headerResultados">
+        
+
+    <div>
+                <div class="row">
+            <div class="col-auto">
+                <div class="d-flex align-items-center">
+                    <a id="btn-sidebar-filtros" class="btnExibirMenu mr-2"
+                       title="Visualizar ou ocultar critérios de pesquisa">
+                        <i class="material-icons icon-aligned iconeComTexto" style="font-size: 2rem;">manage_search</i>
+                    </a>
+                    <a id="btn-modal-filtros" class="btn-modal-filtros mr-2"
+                       title="Visualizar ou ocultar critérios de pesquisa">
+                        <i class="material-icons icon-aligned iconeComTexto" style="font-size: 2rem;">manage_search</i>
+                    </a>
+                    <h2 class="mb-0 mr-3">0 documentos encontrados</h2>
+                                            <div id="filtroSelecionados" class="mr-2" style="display: none;">
+                            <a href="#/" class="btnFiltrarSelecionados"
+                               title="Filtrar pelos resultados selecionados">
+                                <i class="material-icons iconeComTexto">filter_alt</i>
+                                <span class="d-none d-lg-inline-flex">Filtrar selecionados</span>
+                            </a>
+                        </div>
+                                            <div id="visualizarSelecionados" style="display: none;">
+                            <a href="#/" class="btnVisualizarSelecionados" onclick="visualizarSelecionados(); return false;"
+                               title="Visualizar resultados selecionados">
+                                <i class="material-icons iconeComTexto">picture_as_pdf</i>
+                                <span class="d-none d-lg-inline-flex">Visualizar selecionados</span>
+                            </a>
+                        </div>
+                </div>
+            </div>
+                            <div class="col d-flex justify-content-start justify-content-md-end align-items-center text-nowrap">
+                    <div class="mr-3">
+                                                                        
+                        <i class="material-icons iconeComTexto paginaPrimeira iconeNavegacao iconeDesativado"
+                           title="Ir para primeira página">first_page</i>
+                        <i class="material-icons iconeComTexto paginaAnterior iconeNavegacao iconeDesativado"
+                           title="Ir para página anterior">navigate_before</i>
+                        <i class="material-icons iconeComTexto paginaProxima iconeNavegacao iconeDesativado"
+                           title="Ir para próxima página">navigate_next</i>
+                        <i class="material-icons iconeComTexto paginaUltima iconeNavegacao iconeDesativado"
+                           title="Ir para última página">last_page</i>
+                    </div>
+                    <div class="d-flex align-items-center">
+                                                <div class="d-inline-flex selTamanhoPagina form-group"><label class="d-flex" for="selTamanhoPagina"></label>
+<span class="uic-input-wrapper"><select id="selTamanhoPagina" name="selTamanhoPagina"><option selected="selected" value="10">10</option>
+<option value="25">25</option>
+<option value="50">50</option>
+<option value="100">100</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selTamanhoPagina', "");</script>
+                        <span for="selTamanhoPagina" class="ml-1">resultados por página</span>
+                    </div>
+                </div>
+                <input id="hdnTotalPaginas" name="hdnTotalPaginas" type="hidden" />
+
+                <input id="hdnPaginaAtual" name="hdnPaginaAtual" type="hidden" value="1" />
+
+                <input id="hdnTotalResultado" name="hdnTotalResultado" type="hidden" />
+
+                                        <input id="hdnDocsSelecionados" name="hdnDocsSelecionados" type="hidden" />
+
+                    </div>
+    </div>
+    </div>
+
+    <div class="mt-1" id="bodyResultados" style="overflow-y: auto;height: 100%">
+        
+    <input id="hdnLinkGerarPDF" name="hdnLinkGerarPDF" type="hidden" value="externo_controlador.php?acao=jurisprudencia@jurisprudencia/ajax_gerar_pdf_documento" />
+
+        
+    
+    <div class="modal mt-3" id="modalCitacao" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title">
+                        Citação
+                    </h2>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="citacao" id="divConteudoCitacao">
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <a id="iconCopiarCitacao" href="#/" class="eproc-button text-success m-1" title="">
+                        <i class="material-icons icon-aligned-sm iconeComTexto" style="font-size: 1.2rem">content_paste</i>
+                        Copiar
+                    </a>
+                    <button class="btn btn-sm btn-secondary" data-dismiss="modal">Fechar</button>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    </div>
+</div>
+            </div>
+        </div>
+
+    </div>
+
+    </form>
+                <link rel="stylesheet" href="css/dist/bundle-jquery-ui.b84e613d579b13a6.css">
+
+                <!-- src file: web/js/src/main-pos--><script type="text/javascript" charset="utf-8" src="js/dist/npm.lodash.9008180eda6752a2.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.marked.8dcad89831443347.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.unorm.85eb96a644b37fa8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.lodash.debounce.ae3f868f76600115.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-buttons.63a639d1b4fe1c0d.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.pdfmake.e5c6dd1ef9fe38ee.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net.e933b73fd5abf4de.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-select.243ced0cf48da3bc.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-select-bs4.4d9cb64460ca1f64.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-rowgroup.9e5ec4624e894275.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-rowgroup-bs4.6123d5d65d0ea15f.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-responsive.0238034e5997a8d6.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-responsive-bs4.f88802b526590da2.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-buttons-bs4.817a43f21ebc27bf.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-bs4.209b781a7dd969cd.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.plupload.05bf8bb97cd81689.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.jszip.f67a37b31c5fa940.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.focus-within-polyfill.8019a4a58193245e.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/3447.36fe8592bccded6b.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/3948.22224840aa298da4.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8128.747aa22e282f4e75.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9286.251e0698bc8aa393.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/main-pos.4d098769a4a46829.js"></script>
+                
+			<link href="infra_css/infra-barra-progresso.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all" /><link href="infra_css/infra-impressao-global.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="print" />
+	<link href="infra_css/infra-ajax.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all" />
+				<link href="infra_js/calendario/v1/infra-calendario.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all" />
+				<link href="infra_js/mapa/infra-mapa.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all" />
+		                        <div class="bootstrap-styles">
+                            
+                        </div>
+                    </div>
+                </div>
+                            </div>
+        </div>
+    </div>
+
+    
+    <input type="hidden" id="hdnInfraPrefixoCookie" name="hdnInfraPrefixoCookie" value="TRF4_Eproc_"/>
+
+            <script>
+            $(function() {
+                if(window.ClienteWebsocket) {
+                    delete window.ClienteWebsocket;
+                }
+                var currentScript;
+                currentScript = document.currentScript || document.scripts[document.scripts.length - 1];
+                currentScript.parentNode.removeChild(currentScript);
+            })
+        </script>
+    
+    <div id="infraDivImpressao" class="infraImpressao"></div>
+    
+
+    <div class='bootstrap-styles' aria-live="polite">
+        <div id="toasts-container" class="d-block flex-column-reverse w-100 p-2 align-content-end h-100 w-100 fixed-bottom pe-none" style="pointer-events: none"></div>
+    </div>
+
+    <script src="js/siscom_desktop_icone.js"></script>
+</body>
+
+
+
+</html>

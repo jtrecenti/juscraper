@@ -64,7 +64,9 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_eproc, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas, vinculos |
 | TJTO     | cjsg, cjpg, baixar_acordao, baixar_acordaos, cjsg_ementa |
 | TRF1     | cpopg, cposg, vinculos |
+| TRF2     | cjsg, baixar_acordao, baixar_acordaos |
 | TRF3     | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos |
+| TRF4     | cjsg, cjpg, baixar_acordao, baixar_acordaos |
 | TRF5     | cpopg, vinculos |
 | TRF6     | cpopg, vinculos |
 
@@ -144,11 +146,34 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJSP (eproc) | Sentença | Texto inteiro | Coluna `inteiro_teor` do `cjpg`, em texto |  |
 | TJTO | Acórdão | Ementa | `baixar_acordaos`, em HTML | 120 s por documento, por causa do bloqueio do portal. |
 | TJTO | Monocrática e sentença | Texto inteiro | Coluna `inteiro_teor` do `cjsg` ou do `cjpg`, em texto | No `cjsg`, pede `tipo_documento="decisoes"` ou `"sentencas"`; no `cjpg`, as sentenças são o padrão. |
+| TRF2 | Acórdão | Ementa, quando há, e resultado, em `decisao` | `baixar_acordaos`, em HTML |  |
+| TRF2 | Monocrática e decisão da Vice-Presidência | Texto da decisão | Coluna `decisao`, em texto; o documento, por `baixar_acordaos` (HTML) | Sem ementa: só aparecem na busca no inteiro teor, o padrão. |
 | TRF3 | Acórdão | Ementa e, nos processos do PJe, texto inteiro | Coluna `inteiro_teor`, em texto; quando ela vem vazia, `baixar_acordaos` (HTML ou PDF) | Vazia em quase todos os julgados até 2016 e em parte dos de 2017 a 2023, em que só vem o resultado, em `decisao`. Até 2002, o PDF é imagem, sem texto. |
 | TRF3 | Monocrática | Texto inteiro | Coluna `inteiro_teor`, em texto |  |
+| TRF4 | Acórdão | Ementa e resultado, em `decisao`; nas turmas recursais, quase sempre só o resultado | `baixar_acordaos`, em HTML | Os acórdãos de 1989, 1995 e 2001 vistos não têm o documento; os de 2005 em diante, sim. Em 27/12/2026, os das turmas recursais de SC davam erro no portal. |
+| TRF4 | Monocrática e decisão da Vice-Presidência | Texto da decisão | Coluna `decisao`, em texto; o documento, por `baixar_acordaos` (HTML) | Sem ementa: só aparecem na busca no inteiro teor, o padrão. |
+| TRF4 | Sentença | Texto inteiro | Coluna `inteiro_teor` do `cjpg`, em texto; o documento, por `baixar_acordaos` (HTML) | São poucas: 279 em 26/12/2026. |
 | Falcão (TST e TRTs) | Acórdão, monocrática, sentença e recurso de revista | Texto inteiro; ementa, quando há | Coluna `inteiro_teor` do `listar_decisoes`, em texto | Com `colecao="precedentes"`, vêm enunciados, sem essa coluna. |
 
 O que o portal faz em cada caso, com as medições, está em [Condutas dos sistemas](condutas-dos-sistemas.md).
+
+## O que há na jurisprudência do TRF2 e do TRF4
+
+Os dois usam a pesquisa de jurisprudência do eproc, com o mesmo formulário e acervos bem diferentes. Os números são de 26/12/2026.
+
+| Acervo | TRF2 | TRF4 |
+| --- | ---: | ---: |
+| Documentos do tribunal | 933.677 | 5.518.071 |
+| Turma Regional de Uniformização | 2.521 | 61.721 |
+| Turmas recursais | 312.879 | 2.023.014 |
+| Varas federais (`cjpg`) | 0 | 279 |
+| Começo do acervo do tribunal | maio de 2018 | maio de 1989 |
+| Ano a partir do qual o volume é cheio | 2020 | 2007 |
+| Começo das turmas recursais | julho de 2018 | 2006 |
+
+No TRF2, 2018 tem 4.363 documentos e 2019, 66.991, contra mais de 127 mil em cada ano desde 2020: são os anos em que o tribunal passava ao eproc, e as decisões do sistema anterior não estão nesta pesquisa. Uma série que atravesse 2018 a 2020 mostra a troca de sistema, e não o movimento do tribunal.
+
+As 279 sentenças do TRF4 são de 23 varas e núcleos, e 266 são de 2026: não servem de amostra do primeiro grau. O TRF2 não publica sentenças das varas; as 18 que a pesquisa lista estão junto das turmas recursais e vêm no `cjsg`.
 
 ## Portais com bloqueio
 
@@ -166,9 +191,9 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 > ⚠️ **TJMA (sem raspador):** a busca de jurisprudência exige um captcha de texto e um reCAPTCHA v2, os dois validados no servidor, e `jus.scraper("tjma")` levanta um erro com a explicação. Ver [issue #375](https://github.com/jtrecenti/juscraper/issues/375).
 
-> ⚠️ **TRF2 (sem raspador):** a consulta processual pública do eproc exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e `jus.scraper("trf2")` levanta um erro com a explicação. Ver [issue #373](https://github.com/jtrecenti/juscraper/issues/373).
+> ⚠️ **TRF2 (sem consulta processual):** a jurisprudência (`cjsg` e `baixar_acordaos`) funciona, sem captcha. O CAPTCHA (Cloudflare Turnstile), que pede o clique de uma pessoa, vale só para a consulta pública de processos do eproc: `cpopg` e `cposg` levantam um erro com a explicação. Ver [issue #373](https://github.com/jtrecenti/juscraper/issues/373).
 
-> ⚠️ **TRF4 (sem raspador):** a consulta processual unificada exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e a do eproc está desativada; `jus.scraper("trf4")` levanta um erro com a explicação. Ver [issue #374](https://github.com/jtrecenti/juscraper/issues/374).
+> ⚠️ **TRF4 (sem consulta processual):** a jurisprudência (`cjsg`, `cjpg` e `baixar_acordaos`) funciona, sem captcha. O CAPTCHA (Cloudflare Turnstile), que pede o clique de uma pessoa, vale só para a consulta processual unificada; a do eproc está desativada, e `cpopg` e `cposg` levantam um erro com a explicação. Ver [issue #374](https://github.com/jtrecenti/juscraper/issues/374).
 
 > ⚠️ **TJBA (sem `cpopg`):** a consulta pública do PJe de 1º grau exige um captcha de arrastar (Tencent) validado no servidor, e o `cpopg` levanta um erro com a explicação; o `cjsg` funciona. Ver [issue #370](https://github.com/jtrecenti/juscraper/issues/370).
 

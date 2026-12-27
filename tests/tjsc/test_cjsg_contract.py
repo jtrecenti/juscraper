@@ -11,8 +11,7 @@ import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts.tjsc.download import SEARCH_URL
-from tests.tjsc._cjsg_contract import _add_page
+from tests.tjsc._cjsg_contract import SEARCH_URL, _add_page
 
 # Page 1 (``listar_resultados``) emits ``ORGAO JULGADOR`` per hit; the AJAX
 # paginator (``ajax_paginar_resultado``) does not. Pandas concat takes the

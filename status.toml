@@ -556,6 +556,12 @@ motivo = "Retornou 1 registro; colunas exigidas e preenchimento mínimo conferid
 cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf1').cpopg(id_cnj='10088283520214013502'). Somente os parâmetros informados, sem validar outros processos ou filtros"
 
 [[fontes]]
+sigla = "trf2"
+nome = "TRF2"
+tipo = "tribunal"
+endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+
+[[fontes]]
 sigla = "trf3"
 nome = "TRF3"
 tipo = "tribunal"
@@ -569,6 +575,12 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c
 motivo = "As duas consultas, às 12:31 e 12:34 UTC, receberam HTTP 403 do bot manager Akamai e levantaram BotChallengeBlockedError antes do formulário. O mesmo IP vinha fazendo dezenas de requisições ao TRF3 desde 11:28 UTC, e às 11:30 UTC o cpopg do portal JSF trouxe um processo completo, com HTTP 200 e sem bloqueio. O 403 indica bloqueio por uso intenso do IP, não indisponibilidade do endpoint. Em 03/10 o mesmo CNJ recebeu HTTP 200 e retornou só id_cnj; esta reamostra não chegou ao formulário e não esclarece aquele resultado."
 cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('trf3').cpopg(id_cnj='50059460920254036324'), executada duas vezes. Somente os parâmetros informados, sem validar outros processos ou filtros"
 excecao = "juscraper.core.exceptions.BotChallengeBlockedError"
+
+[[fontes]]
+sigla = "trf4"
+nome = "TRF4"
+tipo = "tribunal"
+endpoints = ["cjsg", "cjpg", "baixar_acordao", "baixar_acordaos"]
 
 [[fontes]]
 sigla = "trf5"

@@ -107,11 +107,13 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 ```
 
 Todo raspador que deixa escolher o campo usa `buscar_em`: o `cjsg` do STM,
-do TJSC, do TJPR, do TJRN, do TJRS, do TJDFT e do TSE, e o
+do TJSC, do TJPR, do TJRN, do TJRS, do TJDFT, do TSE, do TRF2 e do TRF4, e o
 `listar_decisoes`/`contar_decisoes`/`listar_facetas` do STF.
 
 - O STM aceita também `"numero"` (o número do processo), que só o portal
   dele oferece.
+- O TRF2 e o TRF4 aceitam também `"caput"`, só o começo da ementa, com as
+  palavras-chave, e procuram no inteiro teor por padrão.
 - No STF, no TJDFT e no TSE, `"inteiro_teor"` acrescenta o texto completo aos campos
   da busca padrão, como faz a opção do portal. Essa busca padrão já vai além
   da ementa: no STF, ela inclui o texto da decisão, a indexação e as partes;
@@ -245,7 +247,8 @@ Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores`, os `orgaos` e a
 `classe` do TJBA, a classe, o órgão, o relator e o `tipo_processo` do TJRS, a classe do TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud, o relator, a classe e o órgão do
-TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM, a classe do TSE. Todos seguem uma regra só:
+TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM, a classe do TSE, a classe, o relator, o órgão e o `tipo_documento`
+do TRF2 e do TRF4. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -767,7 +770,7 @@ tjsp.cjsg("dano moral", turmas_recursais=False)
 
 `jus.cjsg` não recebe os dois parâmetros: nele, filtre a tabela pela coluna
 `instancia`, ou chame o `cjsg` de cada tribunal. Todos os tribunais estaduais
-com `cjsg` e o TRF3 têm a coluna; o STM e o TSE, que não têm turma recursal,
+com `cjsg`, o TRF2, o TRF3 e o TRF4 têm a coluna; o STM e o TSE, que não têm turma recursal,
 não. Tire as decisões das turmas, em vez de escolher as do 2º grau:
 
 ```python
@@ -778,7 +781,7 @@ df[df["instancia"] != "turma_recursal"]
 Assim ficam as linhas em que a coluna sai vazia, porque a decisão não é de
 nenhuma das duas instâncias ou porque o portal não diz de quem ela é. São todas
 as do TJPB; as dos Tribunais de Alçada, já extintos, no TJPR, no TJRJ e no TJRS;
-as de 1º grau que a busca do TJGO, do TJRN, do TJRO e do TJSC pode trazer; as do
+as de 1º grau que a busca do TJGO, do TJRN, do TJRO e do TJSC pode trazer; as sentenças do TRF2; as do
 TJPI sem o órgão, como as súmulas; e as páginas que uma pasta de `retomada`
 guardou antes de a coluna existir. A pasta que já estava completa sai sem a
 coluna: para tê-la, colete numa pasta nova.
@@ -2257,8 +2260,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
 - **Onde funciona.** Em todo método cujas páginas passam pelo laço de
   páginas compartilhado ou pela divisão por data: o `cjsg` e o
   `listar_processos` do STM; o `cjsg` do TJBA, TJDFT, TJES, TJMG, TJMT,
-  TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO e
-  TRF3; o `cjpg` do TJES, do TJMG e do TJTO; o `listar_sessoes` do STM; o
+  TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJTO,
+  TRF2, TRF3 e TRF4; o `cjpg` do TJES, do TJMG, do TJTO e do TRF4; o `listar_sessoes` do STM; o
   `listar_comunicacoes` do ComunicaCNJ; e o `listar_decisoes` e o
   `listar_decisoes_download` do Falcão.
   - Funciona também na família eSAJ (`cjsg` do TJSP, TJAC, TJAL, TJAM, TJCE
@@ -2417,7 +2420,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `baixar_sentencas` (TJSP, TJMS);
   - `baixar_sentencas` do TJMG;
   - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
-    do TJRJ, do TJSC, do TJTO e do TRF3;
+    do TJRJ, do TJSC, do TJTO, do TRF2, do TRF3 e do TRF4;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
@@ -2451,7 +2454,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
     e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
-    do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
+    do TJPR, do TJRJ, do TJSC, do TJTO, do TRF2, do TRF3 e do TRF4,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -2902,7 +2905,7 @@ lido por inteiro). Isso vale para:
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
   tribunais do eSAJ, `baixar_sentencas` no TJMG, e `baixar_acordaos` no TJBA, no TJGO, no TJMG, no TJPB, no TJPI,
-  no TJPR, no TJRJ, no TJSC, no TJTO e no TRF3;
+  no TJPR, no TJRJ, no TJSC, no TJTO, no TRF2, no TRF3 e no TRF4;
 - os métodos em lote do JusBR e do PDPJ.
 
 As falhas de uma chamada vão para um único `UserWarning` no fim:
@@ -3370,7 +3373,7 @@ Os padrões:
 | Máximo de tentativas | `3` (contando a primeira) | `max_retries=` por chamada |
 | Espera entre tentativas (backoff) | `base_backoff ** attempt` → `2s` e depois `4s` (as esperas ficam entre as tentativas 1→2 e 2→3; a 3ª falha levanta `RetryExhaustedError` sem esperar, e por isso a espera padrão de `8s`, de `2 ** 3`, só aparece com `max_retries >= 4`); cada espera tem o teto de `max_backoff` (300 s) | `base_backoff` e `max_backoff` em `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
 | Conexão mantida aberta (keep-alive) fechada pelo servidor | Um `GET` ou `HEAD` que falha porque o servidor fechou a conexão reaproveitada no momento em que o pedido saía (`requests.ConnectionError` envolvendo `RemoteDisconnected`, `ConnectionResetError` ou `BrokenPipeError`) é repetido uma vez, na hora, sem espera e sem gastar uma tentativa; uma segunda falha seguida segue a linha abaixo. `POST` nunca é repetido | não configurável |
-| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca do TJSC (os dois), JusBR e PDPJ (só tempo esgotado) |
+| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca do TJSC, do TRF2 e do TRF4 (os dois), JusBR e PDPJ (só tempo esgotado) |
 | Prazo do pedido | `timeout` limita cada leitura do socket, como no `requests`. O pedido inteiro (conexão, cabeçalhos, corpo e redirecionamentos) também é limitado ao tempo de conexão mais quatro tempos de leitura (`timeout=30` dá 150 s), estendido enquanto a resposta continua chegando a 32 KB/s ou mais; assim, downloads grandes não são cortados. Um servidor que manda a resposta poucos bytes por vez não prende mais o pedido sem fim: passado o prazo, ele levanta `juscraper.core.exceptions.PrazoTotalEsgotadoError`, um `requests.Timeout`, tratado como qualquer tempo esgotado (`retry_on_timeout`, motivo de falha `timeout`). Perfis sem `timeout` declarado usam 60 s | `timeout` em `politica=` (o prazo o acompanha); `timeout=None` desliga os dois |
 | `Retry-After` (segundos) | Respeitado quando presente, com teto de `max_retry_after` (300 s); `inf` e `nan` voltam à espera padrão | `max_retry_after` em `politica=`, nos raspadores com perfis HTTP |
 | `Retry-After` (data HTTP) | Ignorado: volta à espera padrão (#201) | não se aplica |

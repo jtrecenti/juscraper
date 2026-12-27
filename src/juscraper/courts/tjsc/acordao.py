@@ -5,7 +5,7 @@ a origem do documento, e as duas devolvem HTML em ISO-8859-1 (sondas de
 24/12/2026):
 
 - ``download_inteiro_teor``, dos documentos do eproc, com id de 30 dígitos: a
-  página inteira, no formato descrito em :mod:`juscraper.courts._eproc`;
+  página inteira, no formato descrito em :mod:`juscraper.courts._eproc.inteiro_teor`;
 - ``tj_sc@jurisprudenciaInteiroTeor/inteiroTeor``, dos documentos dos sistemas
   anteriores e do Conselho da Magistratura, com id de 7 dígitos: um trecho de
   HTML, sem ``<html>``. O link do portal leva também o número do processo, que
@@ -25,7 +25,7 @@ import requests
 
 from juscraper.core.exceptions import BotChallengeBlockedError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
-from juscraper.courts._eproc import (
+from juscraper.courts._eproc.inteiro_teor import (
     ACAO_INTEIRO_TEOR,
     e_documento_do_eproc,
     e_id_do_eproc,

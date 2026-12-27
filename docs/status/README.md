@@ -5,7 +5,7 @@ Estas tabelas reúnem os últimos testes de cada consulta. Os [relatos dos teste
 <!-- status:inicio -->
 Cada resultado vale para a consulta e a data indicadas. Após 30 dias, a próxima atualização marca a consulta como não verificada e preserva o resultado anterior entre parênteses. Um traço na coluna de verificação indica que ainda não há teste registrado.
 
-Tabelas geradas em 2026-12-26.
+Tabelas geradas em 2026-12-27.
 
 ## Tribunais
 
@@ -119,12 +119,19 @@ Tabelas geradas em 2026-12-26.
 | TRF1 | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TRF1 | `cposg` | Não verificado | - | - |
 | TRF1 | `vinculos` | Não verificado | - | - |
+| TRF2 | `cjsg` | Não verificado | - | - |
+| TRF2 | `baixar_acordao` | Não verificado | - | - |
+| TRF2 | `baixar_acordaos` | Não verificado | - | - |
 | TRF3 | `cpopg` | Não verificado | 2026-10-14 | - |
 | TRF3 | `cposg` | Não verificado | - | - |
 | TRF3 | `cjsg` | Não verificado | - | - |
 | TRF3 | `baixar_acordao` | Não verificado | - | - |
 | TRF3 | `baixar_acordaos` | Não verificado | - | - |
 | TRF3 | `vinculos` | Não verificado | - | - |
+| TRF4 | `cjsg` | Não verificado | - | - |
+| TRF4 | `cjpg` | Não verificado | - | - |
+| TRF4 | `baixar_acordao` | Não verificado | - | - |
+| TRF4 | `baixar_acordaos` | Não verificado | - | - |
 | TRF5 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-14 | 2026-11-13 |
 | TRF5 | `vinculos` | Não verificado | - | - |
 | TRF6 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |

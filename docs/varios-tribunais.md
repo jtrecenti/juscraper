@@ -59,7 +59,7 @@ Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz um
 
 Mesmo nome não quer dizer mesmo valor. A classe sai "Apelação Cível" num tribunal, "APELAÇÃO CÍVEL" em outro e "AC - Apelação Cível" num terceiro, e a `ementa` de alguns portais traz a decisão inteira (o do TJBA, nas Turmas Recursais, por exemplo). Confira os valores antes de comparar tribunais.
 
-Quase toda busca mistura as decisões do tribunal com as das turmas recursais dos juizados. A coluna `instancia` diz de quem é cada uma, com os mesmos valores em todo tribunal estadual e no TRF3: `"segundo_grau"` ou `"turma_recursal"`. Para tirar as das turmas:
+Quase toda busca mistura as decisões do tribunal com as das turmas recursais dos juizados. A coluna `instancia` diz de quem é cada uma, com os mesmos valores em todo tribunal estadual, no TRF2, no TRF3 e no TRF4: `"segundo_grau"` ou `"turma_recursal"`. Para tirar as das turmas:
 
 ```python
 df = df[df["instancia"] != "turma_recursal"]
@@ -78,10 +78,10 @@ Ela só traz o que o portal diz, e sai vazia no resto; o filtro acima mantém es
 - em toda linha do TJGO e do STM, cuja busca não diz o tipo;
 - nas bases antigas do TJES (os `core` `legado` e `turma_recursal_legado`), que também não dizem;
 - nas decisões do TJBA que vieram do SAJ e que o portal chama de monocráticas: todas as conferidas eram acórdãos (ver [Condutas dos sistemas](condutas-dos-sistemas.md));
-- no documento que não é nenhum dos três, ou que é só uma parte do julgamento: a súmula e a tese do TJPI, a "Resolução" e a "Decisão sem resolução" do TSE, os despachos e termos de audiência do TJSC, as decisões de admissibilidade de recurso do TJRS, as da Presidência do TJDFT e as da Vice-Presidência do TJMG, a ementa, o voto e o relatório do TJRO;
+- no documento que não é nenhum dos três, ou que é só uma parte do julgamento: a súmula e a tese do TJPI, a "Resolução" e a "Decisão sem resolução" do TSE, os despachos e termos de audiência do TJSC, as decisões de admissibilidade de recurso do TJRS, as da Presidência do TJDFT e as da Vice-Presidência do TJMG, do TRF2 e do TRF4, a ementa, o voto e o relatório do TJRO;
 - na decisão do juiz de 1º grau que não é sentença, no TJRN e no TJRO.
 
-O nome que o portal dá ao documento continua na tabela, na coluna própria de cada tribunal: `tipo_decisao_portal` (TJBA, TJPR, TJRN e TSE), `tipo` (TJMT, TJPA, TJPI e TJRO) ou `tipo_documento` (TJMG, TJRJ, TJRS, TJSC e o eproc do TJSP).
+O nome que o portal dá ao documento continua na tabela, na coluna própria de cada tribunal: `tipo_decisao_portal` (TJBA, TJPR, TJRN e TSE), `tipo` (TJMT, TJPA, TJPI e TJRO) ou `tipo_documento` (TJMG, TJRJ, TJRS, TJSC, TRF2, TRF4 e o eproc do TJSP).
 
 No TJRS, a sigla cobre três origens, que a coluna `nome_tribunal`, a mesma do `cjsg` do TJRS, separa: "Tribunal de Justiça do RS" (`instancia` `"segundo_grau"`), "Turmas Recursais" (`"turma_recursal"`) e "Tribunal de Alçada do RS", o tribunal extinto em 1998, com `instancia` vazia. Numa busca por "dano" sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre `instancia == "segundo_grau"`.
 
@@ -162,7 +162,7 @@ O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o
 
 ## Sentenças: `jus.cjpg`
 
-`jus.cjpg` faz com o `cjpg` o que `jus.cjsg` faz com o `cjsg`: a mesma chamada em cada tribunal, um por vez, a coluna `tribunal`, a conferência antes do primeiro pedido, o `ColetaParcialError` quando um tribunal falha, a `retomada` com uma subpasta por tribunal e `"todos"`. Têm `cjpg` o TJSP, o TJMS, o TJES, o TJMG e o TJTO.
+`jus.cjpg` faz com o `cjpg` o que `jus.cjsg` faz com o `cjsg`: a mesma chamada em cada tribunal, um por vez, a coluna `tribunal`, a conferência antes do primeiro pedido, o `ColetaParcialError` quando um tribunal falha, a `retomada` com uma subpasta por tribunal e `"todos"`. Têm `cjpg` o TJSP, o TJMS, o TJES, o TJMG, o TJTO e o TRF4.
 
 ```python
 df = jus.cjpg(
@@ -198,6 +198,7 @@ Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da dispo
 | TJES | Decisões do PJe de 1º grau (core `pje1g`) | 250 | À juntada, o `data_juntada_*` do `cjpg` dele |
 | TJMG | Sentenças, quase só antigas (71.112 de "dano moral" publicadas em 2016 e 3 em 2025), sem o texto | 50 | À publicação, o `data_publicacao_*` do `cjpg` dele |
 | TJTO | Sentenças; as decisões do juiz fora da sentença, como as liminares, só com `tipo_documento="decisoes"` no `cjpg` do TJTO | 100 | À data do julgamento |
+| TRF4 | As poucas sentenças das varas federais que o portal publica (279 em 26/12/2026, 266 delas de 2026) | 500 | À data do julgamento |
 
 O portal do TJTO guarda as turmas recursais junto do 1º grau. O `cjpg` tira da tabela as poucas decisões delas que vêm com as sentenças, e por isso uma página pode ter menos de 100 linhas; elas saem no `cjsg` do TJTO, com `segundo_grau=False`.
 

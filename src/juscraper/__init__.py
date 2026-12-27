@@ -52,7 +52,9 @@ if TYPE_CHECKING:
     from juscraper.courts.tjsp.client import TJSPScraper
     from juscraper.courts.tjto.client import TJTOScraper
     from juscraper.courts.trf1.client import TRF1Scraper
+    from juscraper.courts.trf2.client import TRF2Scraper
     from juscraper.courts.trf3.client import TRF3Scraper
+    from juscraper.courts.trf4.client import TRF4Scraper
     from juscraper.courts.trf5.client import TRF5Scraper
     from juscraper.courts.trf6.client import TRF6Scraper
     from juscraper.courts.tse.client import TSEScraper
@@ -83,7 +85,9 @@ _SCRAPERS: dict[str, str] = {
     "tjgo":  "juscraper.courts.tjgo.client:TJGOScraper",
     "tjmg":  "juscraper.courts.tjmg.client:TJMGScraper",
     "trf1":  "juscraper.courts.trf1.client:TRF1Scraper",
+    "trf2":  "juscraper.courts.trf2.client:TRF2Scraper",
     "trf3":  "juscraper.courts.trf3.client:TRF3Scraper",
+    "trf4":  "juscraper.courts.trf4.client:TRF4Scraper",
     "trf5":  "juscraper.courts.trf5.client:TRF5Scraper",
     "trf6":  "juscraper.courts.trf6.client:TRF6Scraper",
     "stf":   "juscraper.courts.stf.client:STFScraper",
@@ -122,24 +126,6 @@ _SEM_RASPADOR: dict[str, str] = {
         "automação; sem o token, o portal responde 'Captcha inválido' (revalidado em 10/12/2026). "
         "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjse_captcha.md "
         "e na issue #376."
-    ),
-    "trf2": (
-        "O juscraper não tem raspador do TRF2: a consulta processual pública do eproc (2º grau e "
-        "1º grau da JFRJ e da JFES) exige um token do Cloudflare Turnstile, validado no servidor, "
-        "e o desafio pede o clique de uma pessoa, também num navegador controlado por automação; "
-        "sem o token, o portal responde 'Código da imagem (captcha) incorreto' (revalidado em "
-        "10/12/2026). "
-        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf2_captcha.md "
-        "e na issue #373."
-    ),
-    "trf4": (
-        "O juscraper não tem raspador do TRF4: a consulta pública do eproc está desativada, e a "
-        "consulta processual unificada (consulta.trf4.jus.br, 2º grau e 1º grau do RS, de SC e do "
-        "PR) exige um token do Cloudflare Turnstile, validado no servidor, e o desafio pede o "
-        "clique de uma pessoa, também num navegador controlado por automação; com token inválido, "
-        "o portal responde 'Captcha inválido' (revalidado em 10/12/2026). "
-        "Diagnóstico em https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf4_captcha.md "
-        "e na issue #374."
     ),
 }
 """Siglas de tribunais que o juscraper não cobre por bloqueio do portal, com o motivo.
@@ -253,7 +239,15 @@ def scraper(sigla: Literal["trf1"], *args: Any, **kwargs: Any) -> TRF1Scraper: .
 
 
 @overload
+def scraper(sigla: Literal["trf2"], *args: Any, **kwargs: Any) -> TRF2Scraper: ...
+
+
+@overload
 def scraper(sigla: Literal["trf3"], *args: Any, **kwargs: Any) -> TRF3Scraper: ...
+
+
+@overload
+def scraper(sigla: Literal["trf4"], *args: Any, **kwargs: Any) -> TRF4Scraper: ...
 
 
 @overload
@@ -319,7 +313,7 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
 
     Raises:
         ValueError: Quando a sigla não corresponde a nenhum raspador. Para
-            tribunal sem raspador por captcha do portal (TJAP, TJMA, TJSE, TRF2, TRF4), a
+            tribunal sem raspador por captcha do portal (TJAP, TJMA, TJSE), a
             mensagem diz o motivo.
         TypeError: Quando o construtor do raspador não aceita um dos
             argumentos repassados.
