@@ -168,6 +168,8 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "listar_facetas"): ("juscraper.courts.stf.schemas", "InputListarFacetasSTF"),
     ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "InputListarPecasSTF"),
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "InputBaixarPecasSTF"),
+    ("stf", "listar_estatisticas"): ("juscraper.courts.stf.schemas", "InputListarEstatisticasSTF"),
+    ("stf", "listar_informativos"): ("juscraper.courts.stf.schemas", "InputListarInformativosSTF"),
     # Downloads em lote (``juscraper.utils.lote.baixar_em_lote``). Acordao:
     # ``baixar_acordaos`` pelo ``cd_acordao`` (``_esaj/acordao_cjsg.py``) e
     # ``baixar_acordaos_por_processo`` pela movimentacao (``_esaj/acordao.py``),
@@ -299,6 +301,8 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "listar_facetas"): ("juscraper.courts.stf.schemas", "OutputListarFacetasSTF"),
     ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "OutputListarPecasSTF"),
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "OutputBaixarPecasSTF"),
+    ("stf", "listar_estatisticas"): ("juscraper.courts.stf.schemas", "OutputListarEstatisticasSTF"),
+    ("stf", "listar_informativos"): ("juscraper.courts.stf.schemas", "OutputListarInformativosSTF"),
     # Downloads em lote: as colunas da tabela de entrada (herdadas do Output do
     # cjsg/cjpg), mais a do caminho e ``motivo_falha``.
     **dict.fromkeys(
@@ -548,7 +552,8 @@ def _valor_neutro(anotacao: object) -> Any:
     if get_origin(anotacao) is list:
         return []
     tipos = get_args(anotacao) or (anotacao,)
-    for tipo, valor in ((pd.DataFrame, pd.DataFrame()), (int, 0), (float, 0.0), (date, date(2024, 1, 1))):
+    neutros = ((pd.DataFrame, pd.DataFrame()), (bool, False), (int, 0), (float, 0.0), (date, date(2024, 1, 1)))
+    for tipo, valor in neutros:
         if tipo in tipos and str not in tipos:
             return valor
     return "x"

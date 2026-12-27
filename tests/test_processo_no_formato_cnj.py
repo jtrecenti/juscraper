@@ -45,6 +45,7 @@ FORA_DO_GATE: dict[tuple[str, str], str] = {
     ("falcao", "listar_decisoes"): "na coleção precedentes, ``processo`` é a chave do precedente (TST-SUM-392)",
     ("stf", "baixar_pecas"): "o STF numera pela classe (ADI 3220), sem CNJ",
     ("stf", "listar_decisoes"): "o STF numera pela classe (Rcl 53688 AgR), sem CNJ",
+    ("stf", "listar_informativos"): "o STF numera pela classe (ADI 2945), sem CNJ",
     ("stf", "listar_pecas"): "o STF numera pela classe (ADI 3220), sem CNJ",
     ("stm", "listar_processos"): "o STM guarda os processos anteriores ao CNJ em várias formas (273/93, 7/93-1)",
     ("tjpe", "cpopg"): "a página que não é o detalhe sai com ``processo`` vazio e o número pedido em ``id_cnj``",

@@ -863,6 +863,16 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 *Fonte:* [#1337](https://github.com/jtrecenti/juscraper/issues/1337) (medições de 24/12/2026). O juscraper procura no inteiro teor com `buscar_em="inteiro_teor"` e traz o texto dos acórdãos na coluna `inteiro_teor`, que sai vazia quando o STF não tem o texto.
 
+### Estatística oficial com anos que faltam
+
+**O que o sistema faz.** O STF publica num arquivo o movimento de processos por ano, desde 1940. Em 27/12/2026, o arquivo ia até 2019 e pulava para 2024, sem 2020 a 2023. A linha de 2024 tem só os primeiros meses: 15.036 processos recebidos, contra 93.197 em 2019. O critério também muda no meio: em 2019, os processos distribuídos são 87.595, e a outra estatística do tribunal, por classe, dá 42.310 distribuídos e 45.306 registrados à Presidência, que somam 87.616. Nos anos anteriores, o arquivo parece contar só os primeiros (55.201 em 2018, contra 55.227 por classe).
+
+**Por que passa despercebido.** Os anos estão em três quadros separados, e nenhum aviso diz que faltam quatro. O quadro de 2024 se chama só "Ano Atual".
+
+**O efeito na pesquisa.** Um gráfico feito com a tabela mostra uma queda de mais de 80% entre 2019 e 2024 e um salto na distribuição em 2019. Nenhum dos dois aconteceu.
+
+*Fonte:* o [arquivo do STF](https://www.stf.jus.br/arquivo/cms/publicacaoBOInternet/anexo/movimentacao.mhtml), medido em 27/12/2026. O juscraper traz os números como estão no `listar_estatisticas`, com a coluna `ano_em_curso` para o ano incompleto.
+
 ### Decisões que a busca na ementa não mostra
 
 **O que o sistema faz.** O formulário de jurisprudência do TJSC deixa escolher entre procurar na ementa e procurar no inteiro teor, e tem um filtro com 11 tipos de documento, de acórdãos a sentenças. As decisões monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa. Na busca pela ementa, eles não aparecem, mesmo quando o tipo é escolhido no filtro.

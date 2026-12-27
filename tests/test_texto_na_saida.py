@@ -39,6 +39,10 @@ _ENTRE_PALAVRAS = re.compile(r"(?<=[a-zà-ú]{3}) (?=[a-zà-ú]{3})")
 _TEXTO_DO_HTML = re.compile(r">(?![^<>{}]*(?i:resultado|encontrados))[^<>{}]*<")
 
 
+#: Samples em que não há onde pôr o caractere: o arquivo comprimido, e a página de que o parser só tira rótulos fixos.
+_SEM_TROCA = {("stf", "listar_informativos"), ("stf", "listar_estatisticas")}
+
+
 def _saida(resultado: Any) -> dict[str, pd.DataFrame]:
     """As tabelas do parser como o usuário as recebe, pela fachada."""
     tabelas = _normalizar_saida(tabelas_do_resultado(resultado))
@@ -100,7 +104,7 @@ def _com_troca(entrada: Any, troca: str, pasta: Path) -> Any:
     return entrada
 
 
-@pytest.mark.parametrize(("tribunal", "endpoint"), CASOS)
+@pytest.mark.parametrize(("tribunal", "endpoint"), [caso for caso in CASOS if caso.values not in _SEM_TROCA])
 def test_controle_c1_sai_como_o_caractere_do_windows_1252(tribunal, endpoint, tmp_path):
     com_c1, com_caractere = (
         resultados_lidos(tribunal, endpoint, trocar=functools.partial(_com_troca, troca=troca, pasta=tmp_path / nome))

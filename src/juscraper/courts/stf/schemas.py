@@ -1,6 +1,7 @@
 """Schemas da busca de decisões e das peças do STF."""
 from __future__ import annotations
 
+from datetime import date
 from typing import Annotated, Any, ClassVar, Literal, Self
 
 from pydantic import ConfigDict, Field, StrictBool, field_validator, model_validator
@@ -12,6 +13,7 @@ from ...schemas import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     DiretorioMixin,
+    EntradaEstrita,
     NomeOuLista,
     NoneUsaOPadrao,
     OutputCJSGBase,
@@ -169,3 +171,58 @@ class OutputBaixarPecasSTF(OutputListarPecasSTF):
     """Colunas de :meth:`STFScraper.baixar_pecas`: as do :class:`OutputListarPecasSTF` e o PDF."""
 
     caminho_peca: str | None = None
+
+
+class InputListarEstatisticasSTF(EntradaEstrita):
+    """Filtros de :meth:`STFScraper.listar_estatisticas`."""
+
+    serie: Literal["movimento", "classes", "controle_concentrado"] = Field(
+        default="movimento",
+        description="``movimento`` é o total do tribunal por ano; ``classes``, o de cada classe; "
+        "``controle_concentrado``, o das ADI, ADC, ADO e ADPF.",
+    )
+
+
+class OutputListarEstatisticasSTF(SaidaAberta):
+    """Colunas de :meth:`STFScraper.listar_estatisticas`."""
+
+    ano: int
+    indicador: str
+    classe: str | None = None
+    resultado: str | None = None
+    n: int
+    ano_em_curso: bool
+
+
+class InputListarInformativosSTF(EntradaEstrita):
+    """Filtros de :meth:`STFScraper.listar_informativos`: nenhum, porque a planilha vem inteira."""
+
+
+class OutputListarInformativosSTF(SaidaAberta):
+    """Colunas de :meth:`STFScraper.listar_informativos`; a que o STF acrescentar à planilha sai com o nome dele."""
+
+    informativo: int
+    processo: str
+    classe: str
+    numero: int
+    incidente_julgamento: str | None = None
+    uf: str | None = None
+    observacao: str | None = None
+    data_julgamento: date | None = None
+    relator: str | None = None
+    relator_acordao: str | None = None
+    orgao_julgador: str | None = None
+    tipo_julgamento: str | None = None
+    situacao_julgamento: str | None = None
+    titulo: str | None = None
+    tese: str | None = None
+    resumo: str | None = None
+    noticia: str | None = None
+    ramo_direito: str | None = None
+    materia: str | None = None
+    repercussao_geral: str | None = None
+    tema_repercussao_geral: int | None = None
+    legislacao: str | None = None
+    ods: str | None = None
+    covid_19: str | None = None
+    noticia_completa: str | None = None

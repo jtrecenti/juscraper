@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd, requests
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import BuscaRecusadaError
-from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.http import RequestPolicy
 from juscraper.utils.lote import (
     ColetaPorItem,
     DownloadEmLote,
@@ -21,6 +21,8 @@ from juscraper.utils.lote import (
     rotulo_da_linha,
 )
 from juscraper.utils.pagination._chamada import Chamada
+
+from .publicacoes import PublicacoesMixin
 
 if TYPE_CHECKING:
     from juscraper.common import celula as _celula
@@ -139,15 +141,15 @@ def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
     )
 
 
-class STFScraper(PastaDeDownloadMixin, HTTPScraper):
-    """Raspador do STF: a busca de jurisprudência (acórdãos e monocráticas) e as peças dos autos eletrônicos."""
+class STFScraper(PastaDeDownloadMixin, PublicacoesMixin):
+    """Raspador do STF: a busca de jurisprudência, as peças dos autos, os informativos e as estatísticas."""
 
     BASE_URL = BASE_URL
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
         "pecas": RequestPolicy(timeout=60),
-        # O volume digitalizado passa de 6 MB.
+        # O volume digitalizado passa de 6 MB, e a planilha dos informativos, de 9 MB.
         "documento": RequestPolicy(timeout=(30, 180)),
     }
 
