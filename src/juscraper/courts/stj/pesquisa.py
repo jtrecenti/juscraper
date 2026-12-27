@@ -12,6 +12,7 @@ TOKENIZADOR = "unicode61 remove_diacritics 2"
 """Como o índice parte o texto em palavras: sem diferença de caixa nem de acento."""
 
 _PARTES = re.compile(r'"([^"]*)"(\$?)|([()])|([^\s()"]+)')
+_ASPAS = str.maketrans(dict.fromkeys("“”„‟«»", '"'))  # as que o Word e o teclado do Mac põem no lugar de "
 _OPERADORES = {"e": "AND", "and": "AND", "ou": "OR", "or": "OR", "não": "NOT", "nao": "NOT", "not": "NOT"}
 _DE_PROXIMIDADE = re.compile(r"(?:adj|prox)\d*", re.IGNORECASE)
 
@@ -90,7 +91,7 @@ def traduzir(pesquisa: str) -> str:
         >>> traduzir('"dano moral" (voo ou aére$) não bagagem')
         '"dano moral" AND ( "voo" OR "aére"* ) NOT "bagagem"'
     """
-    texto = normalizar_texto(pesquisa)
+    texto = normalizar_texto(pesquisa).translate(_ASPAS)
     if texto.count('"') % 2:
         raise ValueError(f"pesquisa: aspas sem par em {pesquisa!r}.")
     expressao = _com_e_implicito(_simbolos(texto))

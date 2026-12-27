@@ -44,6 +44,8 @@ _VALORES = {
     "relator": "SELECT DISTINCT relator FROM acordaos WHERE relator IS NOT NULL",
 }
 
+_OBRIGATORIOS = {"id", "siglaClasse", "numeroProcesso"}
+
 _MES_SEM_ESPELHOS = "Sem lançamentos para o mês".encode()
 
 _AMOSTRA_DO_DICIONARIO = 50
@@ -93,6 +95,10 @@ class IndiceDeEspelhos:
         """Aponta para o índice da pasta de ``cache``, que só existe depois de :meth:`atualizar`."""
         self.cache = cache
         self.caminho = cache.pasta / ARQUIVO
+
+    def pronto(self) -> bool:
+        """Se o órgão já foi baixado inteiro alguma vez: o índice só nasce no fim da primeira atualização."""
+        return self.caminho.is_file()
 
     def em_dia(self) -> bool:
         """Se o índice tem todos os arquivos do cache, nas versões de agora."""
@@ -234,10 +240,12 @@ def _meses(caminho: Path) -> Iterator[tuple[str, bytes]]:
 
 
 def _espelhos(conteudo: bytes) -> list[dict[str, Any]] | None:
-    """Os espelhos de um JSON do STJ; ``None`` quando ele não se lê."""
+    """Os espelhos de um JSON do STJ; ``None`` quando ele não se lê ou não é uma lista de espelhos."""
     try:
-        # O mês sem espelhos traz um registro com todos os campos vazios.
-        return [espelho for espelho in json.loads(conteudo) if espelho["id"]]
+        lidos = json.loads(conteudo)
     except ValueError:
-        # Um desses meses (Segunda Seção, 02/2024) foi publicado com uma chave a mais, que não é JSON.
+        # Um dos meses sem espelhos (Segunda Seção, 02/2024) foi publicado com uma chave a mais, que não é JSON.
         return [] if _MES_SEM_ESPELHOS in conteudo else None
+    if not isinstance(lidos, list) or not all(isinstance(um, dict) and um.keys() >= _OBRIGATORIOS for um in lidos):
+        return None
+    return [espelho for espelho in lidos if espelho["id"]]  # o mês sem espelhos traz um com os campos vazios

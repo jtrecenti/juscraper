@@ -38,8 +38,9 @@ TENTATIVAS_SEM_AVANCO = 3
 
 _PEDACO = 256 * 1024
 
-Pedir = Callable[[str, dict[str, str]], requests.Response]
-"""Faz o GET da URL com os cabeçalhos dados, com a pausa do raspador e ``stream=True``."""
+Pedir = Callable[[str, dict[str, str]], contextlib.AbstractContextManager[requests.Response]]
+"""Faz o GET da URL com os cabeçalhos dados e ``stream=True``; o pedido só acaba, e a pausa só conta, na saída do
+contexto, com o corpo lido."""
 
 
 @dataclass(frozen=True)
@@ -125,7 +126,8 @@ class CacheDeArquivos:
             ao_receber: Chamada com o número de bytes de cada pedaço gravado, para a barra de progresso.
 
         Raises:
-            requests.ConnectionError: O arquivo não chega inteiro. O que veio fica, e a próxima chamada continua dali.
+            requests.ConnectionError: O arquivo não chega inteiro: o que veio fica, e a próxima chamada continua dali.
+                Ou a fonte entrega inteiro um arquivo de outro tamanho, que é descartado.
             ErroDeGravacaoError: O ``OSError`` da gravação.
         """
         parcial = self._parcial(remoto)
@@ -155,9 +157,14 @@ class CacheDeArquivos:
                 if (veio := _tamanho(parcial)) == remoto.tamanho:
                     return
                 # A resposta acabou sem erro e não é o arquivo: uma página do portal, ou o arquivo já trocado.
-                motivo = f"a resposta completa levou a {veio} bytes, e a fonte informa {remoto.tamanho}"
+                motivo = f"veio com {veio} bytes, e a fonte informa {remoto.tamanho}"
                 parcial.unlink()
                 ao_receber(-veio)
+                if not inicio:  # do começo, pedir de novo traria o mesmo; do meio, a emenda pode ser o defeito
+                    raise requests.ConnectionError(
+                        f"{remoto.url} {motivo}; nada dele foi guardado. O portal pode estar em manutenção ou trocando "
+                        "o arquivo: repita a chamada mais tarde."
+                    )
             avancou = _tamanho(parcial) > maior
             quedas, maior = (0, _tamanho(parcial)) if avancou else (quedas + 1, maior)
             logger.warning("%s: download interrompido em %d bytes (%s).", remoto.url, _tamanho(parcial), motivo)
@@ -178,7 +185,7 @@ class CacheDeArquivos:
         """Pede o que falta de ``remoto`` e o grava; sem ``206``, a resposta é o arquivo inteiro e o recomeça."""
         # Do começo, o corpo pode vir comprimido (o JSON encolhe a um sexto); do meio, os bytes são os do arquivo.
         cabecalhos = {"Range": f"bytes={inicio}-", "Accept-Encoding": "identity"} if inicio else {}
-        with contextlib.closing(pedir(remoto.url, cabecalhos)) as resposta:
+        with pedir(remoto.url, cabecalhos) as resposta:
             continua = resposta.status_code == requests.codes.partial_content
             if inicio and not continua:
                 logger.info("%s: o servidor não continua o download; recomeçando.", remoto.url)

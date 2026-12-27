@@ -65,7 +65,8 @@ histórico, de 115 MB, ficou fora dessa medida de tempo. Os dez órgãos juntos 
 - **Download interrompido:** repita a chamada. Ela continua do ponto em que o arquivo
   parou.
 - **Sem internet, ou para repetir uma análise com os mesmos dados:**
-  `atualizar=False` busca no que já está no computador, sem nenhum pedido.
+  `atualizar=False` busca no que já está no computador, sem nenhum pedido. O órgão cujo primeiro
+  download não terminou é recusado, para a contagem não sair pela metade.
 - **Baixar antes de buscar:** `stj.atualizar_espelhos(["Terceira Turma", "Quarta Turma"])`
   devolve uma tabela com a situação de cada arquivo (`novo`, `alterado` ou `inalterado`).
 - **Liberar espaço:** apague a pasta do órgão. A próxima busca baixa tudo de novo.
@@ -78,7 +79,7 @@ sem diferença de maiúscula nem de acento, e **não** no inteiro teor.
 | Você escreve | O que vem |
 | --- | --- |
 | `plano saúde` | as duas palavras, em qualquer lugar |
-| `"dano moral"` | a expressão exata |
+| `"dano moral"` | a expressão exata; as aspas curvas do Word também valem |
 | `voo ou aéreo` | qualquer uma das duas |
 | `plano não saúde` | a primeira sem a segunda |
 | `terceiriz$` | palavras que começam assim |

@@ -1,6 +1,7 @@
 """Contratos do cache dos espelhos do STJ: o que é baixado, o que não é e o download interrompido."""
 from __future__ import annotations
 
+import contextlib
 import json
 import warnings
 
@@ -9,6 +10,7 @@ import requests
 import responses
 
 from juscraper.core.exceptions import PaginaInesperadaError, PastaRecusadaError
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts.stj.exceptions import OrgaoForaDoCacheError, PrimeiroDownloadWarning
 from juscraper.utils.cache_de_arquivos import CacheDeArquivos
 from tests.stj._portal import HISTORICO, MES, NOVOS, REPETIDO, SEM_LANCAMENTOS, Portal, espelhos, raspador
@@ -50,7 +52,9 @@ def test_primeira_busca_avisa_o_tamanho_e_baixa_so_o_orgao_pedido(servidor, tmp_
 def test_tabela_da_atualizacao(tmp_path):
     tabela = raspador(tmp_path).atualizar_espelhos(ORGAO)
 
-    assert list(tabela.columns) == ["orgao_julgador", "arquivo", "tamanho", "data_atualizacao", "situacao"]
+    assert list(tabela.columns) == [
+        "orgao_julgador", "arquivo", "tamanho", "data_atualizacao", "data_hora_atualizacao", "situacao",
+    ]
     assert set(tabela.orgao_julgador) == {ORGAO}
 
 
@@ -193,6 +197,41 @@ def test_resposta_de_outro_tamanho_nao_entra_no_cache(servidor, tmp_path):
     with pytest.raises(requests.ConnectionError, match=f"a fonte informa {len(servidor.conteudo[MES])}"):
         _contar(tmp_path)
     assert not list((tmp_path / PASTA).glob("20221130*"))
+    assert [nome for nome, _ in servidor.pedidos].count(MES) == 1, "a resposta inteira errada não é pedida de novo"
+
+
+def test_primeiro_download_pela_metade_nao_passa_por_completo(servidor, tmp_path):
+    servidor.no_lugar[MES] = b"<html>manutencao</html>"
+    with pytest.raises(requests.ConnectionError):
+        _contar(tmp_path)
+    with pytest.raises(OrgaoForaDoCacheError, match="ainda não estão completos"):
+        _contar(tmp_path, atualizar=False)
+
+    servidor.no_lugar.clear()
+    with pytest.warns(PrimeiroDownloadWarning):
+        assert _contar(tmp_path) == 6
+
+
+@pytest.mark.usefixtures("servidor")
+def test_a_pausa_conta_do_fim_do_download(tmp_path, mocker):
+    passos: list[str] = []
+    pedido = IntervaloEntrePedidos.pedido
+    ler = requests.Response.iter_content
+
+    @contextlib.contextmanager
+    def pedido_espiado(self, intervalo):
+        with pedido(self, intervalo):
+            yield
+        passos.append("fim do pedido")
+
+    def ler_espiado(resposta, *args, **kwargs):
+        yield from ler(resposta, *args, **kwargs)
+        passos.append("corpo lido")
+
+    mocker.patch.object(IntervaloEntrePedidos, "pedido", pedido_espiado)
+    mocker.patch.object(requests.Response, "iter_content", ler_espiado)
+    _contar(tmp_path)
+    assert passos == ["corpo lido", "fim do pedido"] * 6  # o catálogo e os cinco arquivos
 
 
 def test_arquivo_apagado_a_mao_e_baixado_de_novo(servidor, tmp_path):
@@ -221,6 +260,24 @@ def test_arquivo_que_o_portal_publicou_com_defeito_avisa_e_nao_trava_a_busca(ser
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert _contar(tmp_path) == 6
+
+
+@pytest.mark.parametrize("corpo", [b"null", b'{"error": "x"}', b'[{"foo": 1}]', b'[{"id": "1"}]'])
+def test_json_que_nao_e_lista_de_espelhos_avisa(servidor, tmp_path, corpo):
+    servidor.alterar(MES, corpo, "2026-12-26T10:00:00")
+    with pytest.warns(UserWarning, match=r"não se lê.*20221130"):
+        assert _contar(tmp_path) == 5
+
+
+def test_arquivo_sem_data_de_alteracao_usa_a_de_criacao(servidor, tmp_path):
+    servidor.recursos[MES] |= {"last_modified": None, "created": "2022-12-05T10:00:00"}
+    tabela = raspador(tmp_path).atualizar_espelhos(ORGAO).set_index("arquivo")
+    [hora] = tabela.loc[tabela.index.str.startswith("20221130"), "data_hora_atualizacao"]
+    assert str(hora) == "2022-12-05 10:00:00"
+
+    servidor.recursos[MES]["created"] = None
+    with pytest.raises(PaginaInesperadaError, match="last_modified"):
+        _contar(tmp_path)
 
 
 def test_zip_corrompido_levanta(servidor, tmp_path):

@@ -33,11 +33,13 @@ def _arquivo(recurso: dict[str, Any]) -> ArquivoRemoto | None:
     nome = PurePosixPath(urlsplit(url).path)
     if nome.suffix.lower() not in _EXTENSOES or not url.startswith(f"{BASE_URL}/"):
         return None
+    if not (versao := recurso["last_modified"] or recurso["created"]):
+        raise KeyError("last_modified")
     return ArquivoRemoto(
         nome=f"{nome.stem}_{recurso['id'][:8]}{nome.suffix.lower()}",
         url=url,
         tamanho=int(recurso["size"]),
-        versao=str(recurso["last_modified"]),
+        versao=versao,
     )
 
 

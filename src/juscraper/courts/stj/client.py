@@ -1,8 +1,9 @@
 """Raspador dos acórdãos do Superior Tribunal de Justiça (STJ), pelos dados abertos do tribunal."""
 from __future__ import annotations
 
+import contextlib
 import logging
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from itertools import chain
 from pathlib import Path
 from typing import Any, ClassVar, NamedTuple, TypeVar
@@ -12,7 +13,7 @@ from tqdm import tqdm
 
 from juscraper.common.avisos import avisar
 from juscraper.common.caminhos import pasta_de_cache
-from juscraper.common.datas import converter_intervalo_usuario, ler_data_iso
+from juscraper.common.datas import converter_intervalo_usuario, ler_data_e_hora_iso
 from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.common.sob_demanda import pd
 from juscraper.core.anti_bot import conferir_desafio_cloudflare
@@ -42,7 +43,9 @@ from .schemas import (
 
 logger = logging.getLogger("juscraper.stj")
 
-COLUNAS_DA_ATUALIZACAO = ["orgao_julgador", "arquivo", "tamanho", "data_atualizacao", "situacao"]
+COLUNAS_DA_ATUALIZACAO = [
+    "orgao_julgador", "arquivo", "tamanho", "data_atualizacao", "data_hora_atualizacao", "situacao",
+]
 
 _LOTE_ACORDAOS = DownloadEmLote(
     origem="listar_decisoes",
@@ -73,8 +76,8 @@ def _do_indice(indices: list[IndiceDeEspelhos], filtro: str, nomes: list[str] | 
     if nomes is None:
         return None
     valores = sorted(set(chain.from_iterable(indice.valores(filtro) for indice in indices)))
-    # "LÁZARO GUIMARÃES (DESEMBARGADOR CONVOCADO DO TRF 5ª REGIÃO)" também pelo nome sem o parêntese.
-    opcoes = [Opcao(valor, valor, atalhos=(valor.split(" (")[0],)) for valor in valores]
+    # O nome sem o parêntese leva também "LÁZARO GUIMARÃES (DESEMBARGADOR CONVOCADO DO TRF 5ª REGIÃO)".
+    opcoes = [Opcao(valor, valor, apelidos=(valor.split(" (")[0],)) for valor in valores]
     return Opcoes(opcoes, rotulo="STJ", filtro=filtro, onde="nos espelhos dos órgãos pedidos").valores(nomes)
 
 
@@ -146,7 +149,8 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
             ValueError: ``pesquisa`` que não se lê (também a com ``adj`` ou
                 ``prox``, que só existem no site); data inválida; classe ou
                 relator que os órgãos pedidos não têm, com os nomes mais parecidos.
-            OrgaoForaDoCacheError: ``atualizar=False`` com órgão nunca baixado.
+            OrgaoForaDoCacheError: ``atualizar=False`` com órgão nunca baixado, ou cujo
+                primeiro download não terminou.
             PastaRecusadaError: A pasta do cache está em uso por outra execução ou corrompida.
             requests.ConnectionError: O download não terminou; repetir a chamada o continua.
 
@@ -181,7 +185,7 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
             TypeError: Filtro desconhecido, ou falta ``orgao_julgador``.
             ValidationError: Filtro inválido.
             ValueError: Como em :meth:`listar_decisoes`.
-            OrgaoForaDoCacheError: ``atualizar=False`` com órgão nunca baixado.
+            OrgaoForaDoCacheError: Como em :meth:`listar_decisoes`.
 
         Returns:
             ``{"acordaos": n}``.
@@ -212,8 +216,8 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Returns:
             Uma linha por arquivo do portal: ``orgao_julgador``, ``arquivo``,
-                ``tamanho`` em bytes, ``data_atualizacao`` e ``situacao``: ``novo``,
-                ``alterado`` ou ``inalterado`` (que não foi baixado).
+                ``tamanho`` em bytes, ``data_atualizacao``, ``data_hora_atualizacao``
+                e ``situacao``: ``novo``, ``alterado`` ou ``inalterado`` (que não foi baixado).
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -337,18 +341,21 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
     def _cache(self, orgao: str) -> CacheDeArquivos:
         return CacheDeArquivos(self.cache_path / orgao)
 
+    def _indice(self, orgao: str) -> IndiceDeEspelhos:
+        return IndiceDeEspelhos(self._cache(orgao))
+
     def _indices(self, orgaos: list[str], *, atualizar: bool) -> list[IndiceDeEspelhos]:
         """O índice de cada órgão; com ``atualizar``, conferido no portal uma vez por raspador."""
         if atualizar:
             self._atualizar([orgao for orgao in orgaos if orgao not in self._conferidos])
-        indices = [IndiceDeEspelhos(self._cache(orgao)) for orgao in orgaos]
-        if faltam := [_NOMES[indice.cache.pasta.name] for indice in indices if not indice.cache.gravados()]:
+        indices = [self._indice(orgao) for orgao in orgaos]
+        if faltam := [_NOMES[indice.cache.pasta.name] for indice in indices if not indice.pronto()]:
             raise OrgaoForaDoCacheError(
-                f"STJ: nada baixado de {', '.join(faltam)} em {self.cache_path}. Busque sem atualizar=False para "
-                "baixar os espelhos."
+                f"STJ: os espelhos de {', '.join(faltam)} ainda não estão completos em {self.cache_path}. Busque sem "
+                "atualizar=False para baixar o que falta."
             )
         for indice in indices:
-            if not indice.em_dia():  # os arquivos chegaram, e a sessão caiu antes do índice
+            if not indice.em_dia():  # chegou arquivo novo, e a sessão caiu antes do índice
                 with indice.cache.atualizando():
                     indice.atualizar()
         if ilegiveis := [str(indice.cache.pasta / nome) for indice in indices for nome in indice.ilegiveis()]:
@@ -365,7 +372,7 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
         faltam = {
             orgao: sum(map(self._cache(orgao).falta_baixar, arquivos)) for orgao, arquivos in pendentes.items()
         }
-        if novos := [orgao for orgao in orgaos if faltam[orgao] and not self._cache(orgao).gravados()]:
+        if novos := [orgao for orgao in orgaos if faltam[orgao] and not self._indice(orgao).pronto()]:
             avisar(
                 f"STJ: o primeiro uso de {', '.join(_NOMES[orgao] for orgao in novos)} baixa "
                 f"{_em_mb(sum(faltam[orgao] for orgao in novos))} de espelhos para {self.cache_path}. As próximas "
@@ -388,21 +395,14 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
             IndiceDeEspelhos(cache).atualizar()
         self._conferidos.add(orgao)
 
-        def situacao(arquivo: ArquivoRemoto) -> str:
-            if arquivo not in pendentes:
-                return "inalterado"
-            return "alterado" if arquivo.nome in antes else "novo"
+        def linha(arquivo: ArquivoRemoto) -> dict[str, Any]:
+            situacao = "inalterado"
+            if arquivo in pendentes:
+                situacao = "alterado" if arquivo.nome in antes else "novo"
+            valores = (_NOMES[orgao], arquivo.nome, arquivo.tamanho, *ler_data_e_hora_iso(arquivo.versao), situacao)
+            return dict(zip(COLUNAS_DA_ATUALIZACAO, valores, strict=True))
 
-        return [
-            {
-                "orgao_julgador": _NOMES[orgao],
-                "arquivo": arquivo.nome,
-                "tamanho": arquivo.tamanho,
-                "data_atualizacao": ler_data_iso(arquivo.versao, com_hora=True),
-                "situacao": situacao(arquivo),
-            }
-            for arquivo in arquivos
-        ]
+        return list(map(linha, arquivos))
 
     def _arquivos_do_portal(self, orgao: str) -> list[ArquivoRemoto]:
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
@@ -411,6 +411,10 @@ class STJScraper(PastaDeDownloadMixin, HTTPScraper):
             )
         return arquivos_do_catalogo(resposta)
 
-    def _pedir_arquivo(self, url: str, cabecalhos: dict[str, str]) -> requests.Response:
-        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry("GET", url, headers=cabecalhos, stream=True, perfil="espelhos")
+    @contextlib.contextmanager
+    def _pedir_arquivo(self, url: str, cabecalhos: dict[str, str]) -> Iterator[requests.Response]:
+        with (
+            self.intervalo_entre_pedidos.pedido(self.sleep_time),
+            self._request_with_retry("GET", url, headers=cabecalhos, stream=True, perfil="espelhos") as resposta,
+        ):
+            yield resposta

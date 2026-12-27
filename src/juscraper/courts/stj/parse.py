@@ -62,7 +62,7 @@ def linha_do_espelho(espelho: dict[str, Any]) -> dict[str, Any]:
     classe, dia = _em_linha(espelho["siglaClasse"]), str(espelho.get("dataDecisao") or "")
     return {
         **{coluna: espelho.get(campo) for campo, coluna in _RENOMEAR.items()},
-        "processo": _em_linha(f"{classe or ''} {espelho['numeroProcesso']}"),
+        "processo": _em_linha(f"{classe or ''} {espelho['numeroProcesso'] or ''}"),
         "classe": classe,
         "descricao_classe": _em_linha(espelho.get("descricaoClasse")),
         "relator": _em_linha(espelho.get("ministroRelator")),

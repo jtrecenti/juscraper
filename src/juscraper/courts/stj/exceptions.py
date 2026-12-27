@@ -11,4 +11,4 @@ class PrimeiroDownloadWarning(UserWarning):
 
 
 class OrgaoForaDoCacheError(LookupError):
-    """A busca com ``atualizar=False`` pede um órgão cujos espelhos nunca foram baixados."""
+    """A busca com ``atualizar=False`` pede um órgão cujos espelhos ainda não foram todos baixados."""

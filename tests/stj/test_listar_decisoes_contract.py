@@ -8,6 +8,7 @@ import pytest
 import responses
 from pydantic import ValidationError
 
+from juscraper.courts.stj.client import _do_indice
 from juscraper.courts.stj.parse import COLUNAS, linha_do_espelho
 from juscraper.courts.stj.pesquisa import traduzir
 from tests._helpers import assert_unknown_kwarg_raises
@@ -91,6 +92,7 @@ def test_sintaxe_do_termo(stj, pesquisa, ids):
     ("pesquisa", "expressao"),
     [
         ("dano moral", '"dano" AND "moral"'),
+        ("“dano moral” voo$", '"dano moral" AND "voo"*'),
         ('"dano moral" voo$', '"dano moral" AND "voo"*'),
         ("a e não b", '"a" NOT "b"'),
         ("(a OU b) c", '( "a" OR "b" ) AND "c"'),
@@ -135,6 +137,18 @@ def test_busca_vazia_tem_as_mesmas_colunas(stj):
     tabela = stj.listar_decisoes("inexistente", orgao_julgador=ORGAO, atualizar=False)
     assert tabela.empty
     assert list(tabela.columns) == COLUNAS
+
+
+def test_nome_sem_o_parentese_leva_o_do_convocado(mocker):
+    nomes = ["FULANO", "FULANO (DESEMBARGADOR CONVOCADO DO TRF 1ª REGIÃO)", "FULANO DE TAL"]
+    indice = mocker.Mock(**{"valores.return_value": nomes})
+    assert _do_indice([indice], "relator", ["Fulano"]) == nomes[:2]
+    assert _do_indice([indice], "relator", [nomes[1]]) == nomes[1:2]
+
+
+def test_processo_sem_numero_fica_so_com_a_classe():
+    [espelho] = espelhos("mes.json")
+    assert linha_do_espelho({**espelho, "numeroProcesso": None})["processo"] == espelho["siglaClasse"].strip()
 
 
 def test_classe_e_relator_desconhecidos_sugerem_os_parecidos(stj):

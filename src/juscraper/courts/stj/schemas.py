@@ -1,7 +1,7 @@
 """Schemas da busca e dos downloads do STJ."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import ClassVar
 
 from pydantic import Field, StrictBool, field_validator
@@ -73,7 +73,11 @@ class _InputFiltrosSTJ(_InputOrgaos, DataJulgamentoMixin, DataPublicacaoMixin):
     classe: NomeOuLista = Field(
         default=None, description=f"Siglas das classes, como ``REsp`` e ``AgRg no HC``, {PELO_NOME_DA_OPCAO}."
     )
-    relator: NomeOuLista = Field(default=None, description=f"Como ``Nancy Andrighi``, {PELO_NOME_DA_OPCAO}.")
+    relator: NomeOuLista = Field(
+        default=None,
+        description=f"Como ``Nancy Andrighi``, {PELO_NOME_DA_OPCAO}. O nome sem o parêntese leva também o "
+        "``(DESEMBARGADOR CONVOCADO...)``.",
+    )
     atualizar: StrictBool = Field(
         default=True,
         description="Confere no portal, uma vez por raspador e por órgão, se há arquivo novo ou alterado, e baixa só "
@@ -120,6 +124,7 @@ class OutputAtualizarEspelhosSTJ(SaidaAberta):
     arquivo: str
     tamanho: int
     data_atualizacao: date | None = None
+    data_hora_atualizacao: datetime | None = None
     situacao: str
 
 
