@@ -4488,7 +4488,10 @@ para 1, 2, 4 e 8 segundos.</p></li>
 tentativa.</p></li>
 <li><p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, um documento já baixado numa tentativa (a sua página, as
 movimentações e, com <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code>, os seus PDFs) não é pedido de
-novo na tentativa seguinte; no <code class="docutils literal notranslate"><span class="pre">cposg</span></code>, só as movimentações são mantidas.</p></li>
+novo na tentativa seguinte; no <code class="docutils literal notranslate"><span class="pre">cposg</span></code>, também não. No
+TJSP, no TJAL e no TJMS, onde as movimentações do <code class="docutils literal notranslate"><span class="pre">cposg</span></code> vêm à parte e só
+depois de todos os processos do número abertos, o que ainda estava sem elas
+é aberto de novo.</p></li>
 </ul>
 <p>O <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do eSAJ (TJSP e TJMS) aplica a mesma regra de transporte às
 páginas da 2 em diante, com até cinco pedidos por página.</p>
