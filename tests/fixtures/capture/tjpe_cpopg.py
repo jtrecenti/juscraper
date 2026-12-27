@@ -32,7 +32,6 @@ import sys
 
 import requests
 
-from juscraper.common.cnj import format_cnj
 from juscraper.core.waf import eh_desafio_waf
 from juscraper.courts._trf.download import (
     DETAIL_PATH,
@@ -42,12 +41,8 @@ from juscraper.courts._trf.download import (
     MOVIMENTACOES,
     OUTROS_INTERESSADOS,
     MovsPagination,
-    ca_da_busca,
-    com_paginas_extras,
     conferir,
     extract_documento_urls,
-    fetch_detail,
-    linhas_da_tabela,
 )
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 
@@ -57,8 +52,8 @@ from ._util import (
     capturar_paginado,
     capturar_paginas_de_erro,
     capturar_pecas,
+    capturar_quadro_de_pessoas,
     dump_juntos,
-    respostas_da_sessao,
     respostas_do_cpopg,
     rotas,
     samples_dir_for,
@@ -184,30 +179,11 @@ def _main_vinculos() -> None:
 
 
 def _main_outros() -> None:
-    """Grava o detalhe de ``OUTROS_CNJ``, com 13 outros interessados, e a página 2 deles.
-
-    Para nesse quadro: o polo passivo e as 1.312 movimentações dele seriam mais de 100 pedidos.
-    """
-    scraper = TJPEConsultaPublicaScraper(sleep_time=3)
-    busca = scraper._buscar(numero=format_cnj(OUTROS_CNJ))  # noqa: SLF001 - a busca de produção, sem o lote
-    ca = ca_da_busca(busca, "TJPE")
-    if ca is None:
-        raise RuntimeError(f"[tjpe] {OUTROS_CNJ}: a busca não achou o processo")
-    with respostas_da_sessao(scraper.session) as todas:
-        detalhe = fetch_detail(scraper, scraper.BASE_URL, ca)
-        scraper.intervalo_entre_pedidos.marcar_pedido()
-        completo = com_paginas_extras(scraper, detalhe, OUTROS_INTERESSADOS, ca)
-    respostas = [r for r in todas if not eh_desafio_waf(r)]
-    pessoas = linhas_da_tabela(completo, OUTROS_INTERESSADOS) or []
-    if len(pessoas) != 13 or len(respostas) != 2:
-        raise RuntimeError(
-            f"[tjpe] {OUTROS_CNJ}: esperava 13 outros interessados em 2 respostas, "
-            f"veio {len(pessoas)} em {len(respostas)}"
-        )
+    """Grava o detalhe de ``OUTROS_CNJ``, com 13 outros interessados, e a página 2 deles."""
     nomes = ("detail_outros_interessados.html", "outros_interessados_page_2.html")
-    dump_juntos(
-        samples_dir_for("tjpe", "cpopg"), {nome: r.content for nome, r in zip(nomes, respostas, strict=True)}
-    )
+    scraper = TJPEConsultaPublicaScraper(sleep_time=3)
+    arquivos = capturar_quadro_de_pessoas(scraper, OUTROS_CNJ, OUTROS_INTERESSADOS, nomes, eh_desafio_waf)
+    dump_juntos(samples_dir_for("tjpe", "cpopg"), arquivos)
 
 
 CAPTURAS = {"cpopg": _main_cpopg, "vinculos": _main_vinculos, "outros": _main_outros}

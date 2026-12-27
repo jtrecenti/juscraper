@@ -27,6 +27,7 @@ import requests
 from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
+from juscraper.common.cnj import format_cnj
 from juscraper.core.download import MARCA_DO_CAS, tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
@@ -46,6 +47,8 @@ from juscraper.courts._trf.download import (
     MovsPagination,
     SessaoExpiradaError,
     TabelaPaginada,
+    ca_da_busca,
+    com_paginas_extras,
     conferir,
     extract_documento_urls,
     fetch_detail,
@@ -827,6 +830,32 @@ def capturar_busca_sem_resultado(
             f"numa sessão que já tem o formulário; veio {obtidas}"
         )
     return respostas[0].content, corpo_form_enviado(respostas[0].request)
+
+
+def capturar_quadro_de_pessoas(
+    scraper: TRFConsultaScraper,
+    cnj: str,
+    tabela: TabelaPaginada,
+    nomes: tuple[str, ...],
+    descartar: Callable[[requests.Response], bool] = lambda _resp: False,
+) -> dict[str, bytes]:
+    """O detalhe de ``cnj`` e as páginas 2..N só de ``tabela``, com os ``nomes`` dos arquivos nessa ordem.
+
+    Para nesse quadro: as outras tabelas de um processo com tanta gente seriam dezenas de pedidos.
+    """
+    rotulo = f"[{scraper.TRIBUNAL_NAME.lower()}] {cnj}"
+    busca = scraper._buscar(numero=format_cnj(cnj))  # noqa: SLF001 - a busca de produção, sem o lote
+    ca = ca_da_busca(busca, scraper.TRIBUNAL_NAME)
+    if ca is None:
+        raise RuntimeError(f"{rotulo}: a busca não achou o processo")
+    with respostas_da_sessao(scraper.session) as todas:
+        detalhe = fetch_detail(scraper, scraper.BASE_URL, ca)
+        scraper.intervalo_entre_pedidos.marcar_pedido()
+        com_paginas_extras(scraper, detalhe, tabela, ca)
+    respostas = [r for r in todas if not descartar(r)]
+    if len(respostas) != len(nomes):
+        raise RuntimeError(f"{rotulo}: esperava {tabela.itens} em {len(nomes)} respostas, veio {len(respostas)}")
+    return {nome: r.content for nome, r in zip(nomes, respostas, strict=True)}
 
 
 def capturar_paginado(

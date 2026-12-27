@@ -35,7 +35,6 @@ from __future__ import annotations
 import logging
 import sys
 
-from juscraper.common.cnj import format_cnj
 from juscraper.courts._trf.download import (
     DETAIL_PATH,
     DOCUMENTOS,
@@ -43,10 +42,6 @@ from juscraper.courts._trf.download import (
     MOVIMENTACOES,
     POLO_ATIVO,
     MovsPagination,
-    ca_da_busca,
-    com_paginas_extras,
-    fetch_detail,
-    linhas_da_tabela,
 )
 from juscraper.courts.trf5.client import TRF5Scraper
 
@@ -56,8 +51,8 @@ from ._util import (
     capturar_paginado,
     capturar_paginas_de_erro,
     capturar_pecas,
+    capturar_quadro_de_pessoas,
     dump_juntos,
-    respostas_da_sessao,
     respostas_do_cpopg,
     rotas,
     samples_dir_for,
@@ -144,24 +139,10 @@ def _main_vinculos() -> None:
 
 
 def _main_polos() -> None:
-    """Grava o detalhe de ``INCOMPLETO_CNJ``, com 28 partes no polo ativo, e as páginas 2 e 3 delas.
-
-    Para no polo: as 335 movimentações dele seriam mais 22 pedidos.
-    """
-    scraper = TRF5Scraper(sleep_time=3)
-    busca = scraper._buscar(numero=format_cnj(INCOMPLETO_CNJ))  # noqa: SLF001 - a busca de produção, sem o lote
-    ca = ca_da_busca(busca, "TRF5")
-    if ca is None:
-        raise RuntimeError(f"[trf5] {INCOMPLETO_CNJ}: a busca não achou o processo")
-    with respostas_da_sessao(scraper.session) as respostas:
-        completo = com_paginas_extras(scraper, fetch_detail(scraper, scraper.BASE_URL, ca), POLO_ATIVO, ca)
-    partes = linhas_da_tabela(completo, POLO_ATIVO) or []
-    if len(partes) != 28 or len(respostas) != 3:
-        raise RuntimeError(f"[trf5] {INCOMPLETO_CNJ}: esperava 28 partes em 3 páginas, veio {len(partes)}")
+    """Grava o detalhe de ``INCOMPLETO_CNJ``, com 28 partes no polo ativo, e as páginas 2 e 3 delas."""
     nomes = ("detail_polo_paginado.html", "polo_ativo_page_2.html", "polo_ativo_page_3.html")
-    dump_juntos(
-        samples_dir_for("trf5", "cpopg"), {nome: r.content for nome, r in zip(nomes, respostas, strict=True)}
-    )
+    arquivos = capturar_quadro_de_pessoas(TRF5Scraper(sleep_time=3), INCOMPLETO_CNJ, POLO_ATIVO, nomes)
+    dump_juntos(samples_dir_for("trf5", "cpopg"), arquivos)
 
 
 CAPTURAS = {"cpopg": _main_cpopg, "vinculos": _main_vinculos, "polos": _main_polos}

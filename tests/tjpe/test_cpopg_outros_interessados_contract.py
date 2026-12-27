@@ -11,10 +11,10 @@ import responses
 from responses import matchers
 
 import juscraper as jus
-from juscraper.courts._trf.download import MOVIMENTACOES, OUTROS_INTERESSADOS, POLO_PASSIVO
+from juscraper.courts._trf.download import MOVIMENTACOES
 from juscraper.utils.consulta_padrao import padronizar_pje
 from tests._helpers import load_sample_bytes
-from tests.tjpe._cpopg_contract import DETAIL_URL, registrar_busca, registrar_form
+from tests.tjpe._cpopg_contract import DETAIL_URL, registrar_busca, registrar_detalhe, registrar_form
 
 FORM = "j_id147:processoParteOutrosInteressadosResumidoList:j_id466"
 
@@ -22,13 +22,11 @@ FORM = "j_id147:processoParteOutrosInteressadosResumidoList:j_id466"
 def _so_os_outros_interessados_paginados() -> bytes:
     """O detalhe com as outras tabelas reduzidas à página 1, sem as demais páginas delas."""
     detalhe = load_sample_bytes("tjpe", "cpopg/detail_outros_interessados.html")
-    antes, painel, resto = detalhe.partition(OUTROS_INTERESSADOS.painel.encode())
-    quadro, movimentacoes, resto = resto.partition(MOVIMENTACOES.painel.encode())
-    assert POLO_PASSIVO.painel.encode() in antes
-    antes, passivo = re.subn(rb">344 resultados", b">10 resultados", antes)
+    quadros, painel, resto = detalhe.partition(MOVIMENTACOES.painel.encode())
+    quadros, passivo = re.subn(rb">344 resultados", b">10 resultados", quadros)
     resto, contagens = re.subn(rb">\d+ resultados", b">15 resultados", resto)
     assert (passivo, contagens) == (1, 2)
-    return antes + painel + quadro + movimentacoes + resto.replace(b"new Richfaces.Slider", b"new Richfaces.Outro")
+    return quadros + painel + resto.replace(b"new Richfaces.Slider", b"new Richfaces.Outro")
 
 
 @responses.activate
@@ -36,9 +34,7 @@ def test_cpopg_traz_os_outros_interessados_de_todas_as_paginas() -> None:
     """O quadro não saía em coluna nenhuma: o Ministério Público e os terceiros sumiam da tabela."""
     registrar_form()
     registrar_busca()
-    responses.add(
-        responses.GET, DETAIL_URL, body=_so_os_outros_interessados_paginados(), content_type="text/html"
-    )
+    registrar_detalhe(_so_os_outros_interessados_paginados())
     responses.add(
         responses.POST,
         DETAIL_URL,
