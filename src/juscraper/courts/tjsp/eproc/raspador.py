@@ -22,7 +22,6 @@ from juscraper.common.sob_demanda import modulo_sob_demanda, pd
 
 from ....common.avisos import avisar
 from ....common.contagem_previa import TotalDeResultados, avisar_dos_ignorados, avisar_se_inexato, somar_totais
-from ....common.datas import ler_data_usuario
 from ....core.exceptions import BotChallengeBlockedError, ColetaParcialError, PastaRecusadaError
 from ..._esaj.base import EsajSearchScraper
 from ..exceptions import DecisoesNoEprocWarning
@@ -31,6 +30,7 @@ if TYPE_CHECKING:
     import requests
     from pydantic import BaseModel
 
+    from ....common import datas as _datas
     from ....core import download as _core_download
     from ....utils import pagination as _pagination
     from ....utils import params as _params
@@ -53,6 +53,7 @@ if TYPE_CHECKING:
     from .parse import Endpoint, PaginaDoEproc
     from .schemas import InputCJPGEprocTJSP, InputCJSGEprocTJSP
 else:
+    _datas = modulo_sob_demanda("juscraper.common.datas")
     _core_download = modulo_sob_demanda("juscraper.core.download")
     _divisao_coleta = modulo_sob_demanda("juscraper.utils.divisao.coleta")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
@@ -221,7 +222,8 @@ class EprocTJSPMixin(EsajSearchScraper):
     @staticmethod
     def _julgamento_no_eproc(inp: InputCJPGEprocTJSP | InputCJSGEprocTJSP) -> Periodo:
         """O intervalo pedido, com o início levado ao :data:`~.busca.PISO`: antes dele, o eproc não tem decisão."""
-        inicio, fim = ler_data_usuario(inp.data_julgamento_inicio), ler_data_usuario(inp.data_julgamento_fim)
+        inicio = _datas.ler_data_usuario(inp.data_julgamento_inicio)
+        fim = _datas.ler_data_usuario(inp.data_julgamento_fim)
         return _eproc_busca.Periodo(None if inicio is None else max(inicio, _eproc_busca.PISO), fim)
 
     def _primeiras_do_eproc(self, busca: BuscaNoEproc, periodo: Periodo) -> PaginaDoEproc:

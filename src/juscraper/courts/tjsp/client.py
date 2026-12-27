@@ -15,7 +15,6 @@ from ...common.avisos import avisar
 from ...common.celula import texto_da_celula
 from ...common.contagem_previa import TotalDeResultados
 from ...common.escopo import EscopoDoCjsg
-from ...common.identidade import CAMPOS_RENOMEADOS
 from ...core.http import STATUS_PASSAGEIROS, RequestPolicy
 from ...utils.lote import baixar_em_lote
 from ...utils.pagination._chamada import Chamada
@@ -29,6 +28,7 @@ from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
 
 if TYPE_CHECKING:
+    from ...common import identidade as _identidade
     from .._esaj import classes as _esaj_classes
     from .._esaj import forms as _esaj_forms
     from .._esaj import schemas as _esaj_schemas
@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from .eproc.parse import Endpoint
     from .schemas import InputCJPGTJSP, InputCJSGTJSP
 else:
+    _identidade = modulo_sob_demanda("juscraper.common.identidade")
     _esaj_classes = modulo_sob_demanda("juscraper.courts._esaj.classes")
     _esaj_forms = modulo_sob_demanda("juscraper.courts._esaj.forms")
     _esaj_schemas = modulo_sob_demanda("juscraper.courts._esaj.schemas")
@@ -87,7 +88,7 @@ def _trocar_datas_da_fonte(kwargs: dict[str, Any], tribunal: str) -> None:
     if fonte == "esaj":
         trocar_data_do_cjpg(kwargs, tribunal)
     elif fonte == "ambos":
-        nomes = CAMPOS_RENOMEADOS[tribunal, "cjpg"]
+        nomes = _identidade.CAMPOS_RENOMEADOS[tribunal, "cjpg"]
         do_esaj = {novo: kwargs[antigo] for antigo, novo in nomes.items() if kwargs.get(antigo) is not None}
         if do_esaj and all(kwargs.get(novo) is None for novo in nomes.values()):
             kwargs.update(do_esaj)

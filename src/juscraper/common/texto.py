@@ -227,8 +227,11 @@ def chave_de_comparacao(texto: str) -> str:
     return " ".join(para_ascii(texto).split()).casefold()
 
 
-# Na chave de comparação, em que "Desª." já é "desa.": "Des.", "Des(a).", "Des.(a)", "Juíza", "Juiz(a)", "JDS. DES.".
-_TITULOS_RE = re.compile(r"^(?:(?:jds\.|desa?\.|des\.?\(a\)\.?|juiza?|juiz\(a\)) )+")
+# Na chave de comparação, em que "Desª." já é "desa." e "Des.ª", "des.a": "Des.", "Des(a).", "Des.(a)",
+# "Desembargadora", "Juíza", "Juiz(a) de Direito", "JDS. DES.".
+_TITULOS_RE = re.compile(
+    r"^(?:(?:jds\.?|des(?:a|\.a)?\.?|des\.?\(a\)\.?|desembargador(?:a|\(a\))?|juiz(?:a|\(a\))?(?: de direito)?) )+"
+)
 
 
 def chave_do_magistrado(nome: str) -> str:
@@ -242,6 +245,8 @@ def chave_do_magistrado(nome: str) -> str:
         'daniel vianna vargas'
         >>> chave_do_magistrado("Desª. Túlia Neves") == chave_do_magistrado("Des(a). TULIA NEVES")
         True
+        >>> {chave_do_magistrado(f"{t} Fulano") for t in ("Des", "Des.ª", "Desembargadora", "Juiz de Direito")}
+        {'fulano'}
     """
     return _TITULOS_RE.sub("", chave_de_comparacao(nome))
 

@@ -1,31 +1,63 @@
 """Raspador do Tribunal de Justiça de Goiás (TJGO)."""
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, ClassVar, Literal, overload
-
-import requests
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import baixar_arquivo
+from juscraper.core.failures import MOTIVO_CAPTCHA_ESGOTADO
 from juscraper.core.http import RequestPolicy
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.lote import baixar_do_cjsg
-from juscraper.utils.pagination import Chamada, Retomada
+from juscraper.utils.consulta_em_lote import seguidos
+from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
+from juscraper.utils.pagination._chamada import Chamada
 
-from .acordao import LOTE_ACORDAOS, baixar_inteiro_teor, id_da_linha
-from .download import cjsg_download
-from .parse import cjsg_parse
-from .schemas import InputBaixarAcordaosTJGO, InputCJSGTJGO
-from .turnstile import SEARCH_URL, TURNSTILE_DO_TJGO
+if TYPE_CHECKING:
+    from juscraper.core import download as _core_download
+    from juscraper.utils.pagination import Retomada
+
+    from . import acordao as _acordao
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from . import schemas as _schemas_mod
+    from . import turnstile as _turnstile
+    from .schemas import InputCJSGTJGO
+
+    _BaseTJGO = CjsgScraper[InputCJSGTJGO]
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _acordao = modulo_sob_demanda("juscraper.courts.tjgo.acordao")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjgo.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjgo.parse")
+    _schemas_mod = modulo_sob_demanda("juscraper.courts.tjgo.schemas")
+    _turnstile = modulo_sob_demanda("juscraper.courts.tjgo.turnstile")
+    _BaseTJGO = CjsgScraper
 
 
-class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[InputCJSGTJGO]):
+logger = logging.getLogger("juscraper.tjgo")
+
+# Arquivos seguidos com todos os tokens recusados que encerram o lote, como no ``cpopg`` do TJMS.
+_RECUSAS_SEGUIDAS = 2
+
+_LOTE_ACORDAOS = DownloadEmLote(
+    colunas=("id_arquivo",),
+    logger=logger,
+    encerrar=seguidos(MOTIVO_CAPTCHA_ESGOTADO, _RECUSAS_SEGUIDAS),
+    sinal_nao_encontrado='o Projudi respondeu "arquivo não disponível ou bloqueado"',
+)
+
+
+def _cjsg_parse_tjgo(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_parse(raw_pages)
+
+
+class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
     """Raspador do Tribunal de Justiça de Goiás.
 
     Cobre a busca de jurisprudência do Projudi (:meth:`cjsg`), que confere o
@@ -48,7 +80,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
 
     cpopg = sem_cpopg
     cposg = sem_cposg
-    INPUT_CJSG = InputCJSGTJGO
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJGO]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjgo.schemas:InputCJSGTJGO")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Todas as instâncias do seletor, com as turmas recursais (`segundo_grau`, `turmas_recursais`), sem "
         "dizer o tipo da decisão",
@@ -56,7 +91,7 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         le_o_termo="Todas as palavras; aspas buscam a frase exata",
         monocraticas=None,
     )
-    _cjsg_parse = staticmethod(cjsg_parse)
+    _cjsg_parse = staticmethod(_cjsg_parse_tjgo)
 
     USER_AGENT = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -88,8 +123,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
     def _baixar_cjsg(self, inp: InputCJSGTJGO, retomada: Retomada | None) -> list:
         # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            gerar_token = self._gerador_de_token(TURNSTILE_DO_TJGO)
-            return self._com_pedidos(cjsg_download, inp, gerar_token=gerar_token)(retomada)
+            gerar_token = self._gerador_de_token(_turnstile.TURNSTILE_DO_TJGO)
+            return self._com_pedidos(_download_mod.cjsg_download, inp, gerar_token=gerar_token)(retomada)
 
     @overload
     def cjsg(
@@ -236,15 +271,17 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
             >>> df = tjgo.cjsg("dano moral", paginas=1)
             >>> caminho = tjgo.baixar_acordao(df["id_arquivo"].iloc[0])
         """
-        codigo = id_da_linha(id_arquivo)
+        codigo = _acordao.id_da_linha(id_arquivo)
         destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.pdf"
 
         def pedir(params: dict[str, str]) -> requests.Response:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                return self._request_with_retry("POST", SEARCH_URL, params=params, perfil="acordao")
+                return self._request_with_retry("POST", _turnstile.SEARCH_URL, params=params, perfil="acordao")
 
-        gerar_token = self._gerador_de_token(TURNSTILE_DO_TJGO)
-        return baixar_arquivo(destino, lambda: baixar_inteiro_teor(codigo, pedir, gerar_token))
+        gerar_token = self._gerador_de_token(_turnstile.TURNSTILE_DO_TJGO)
+        return _core_download.baixar_arquivo(
+            destino, lambda: _acordao.baixar_inteiro_teor(codigo, pedir, gerar_token)
+        )
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -291,5 +328,7 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
             ...     df = tjgo.cjsg("dano moral", paginas=1)
             ...     df = tjgo.baixar_acordaos(df, diretorio="tjgo")
         """
-        inp = InputBaixarAcordaosTJGO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJGO", "TJGOScraper.baixar_acordaos"))
+        inp = _schemas_mod.InputBaixarAcordaosTJGO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_do_cjsg(
+            self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJGO", "TJGOScraper.baixar_acordaos")
+        )

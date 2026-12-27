@@ -10,7 +10,6 @@ e o laço do lote, com as linhas de falha, em :mod:`.falhas_processo`.
 """
 from __future__ import annotations
 
-import shutil
 from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from pathlib import Path
@@ -21,6 +20,8 @@ from juscraper.common.sob_demanda import modulo_sob_demanda, pd, valor_sob_deman
 from .cpopg import EsajCpopgScraper
 
 if TYPE_CHECKING:
+    import shutil as _shutil
+
     from ... import schemas as _root_schemas
     from ...core import tabelas as _core_tabelas
     from ...schemas import InputVinculos
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
     from .schemas import InputCPOSGEsaj
     from .vinculos_cposg import NumeroAntigo
 else:
+    _shutil = modulo_sob_demanda("shutil")
     _core_tabelas = modulo_sob_demanda("juscraper.core.tabelas")
     _root_schemas = modulo_sob_demanda("juscraper.schemas")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
@@ -142,7 +144,7 @@ class EsajCposgScraper(EsajCpopgScraper):
             # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
             self._baixar_cposg(ids, str(pasta))
             result = _cposg_parse.cposg_parse_manager(str(pasta), metodo=self._rotulo("cposg"), pedidos=ids)
-        shutil.rmtree(pasta)
+        _shutil.rmtree(pasta)
         return result
 
     def cposg_download(
@@ -381,7 +383,7 @@ class EsajCposgScraper(EsajCpopgScraper):
                 )
                 for numero in _falhas_proc.cnjs_unicos(inp.processos)
             ]
-        shutil.rmtree(pasta)
+        _shutil.rmtree(pasta)
         return _core_tabelas.juntar_tabelas(tabelas, _utils_vinculos.tabela_de_vinculos([]))
 
     def _vinculos_do_cposg(self, inp: InputVinculos) -> pd.DataFrame:

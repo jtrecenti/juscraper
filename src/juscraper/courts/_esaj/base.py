@@ -31,7 +31,6 @@ from juscraper.common.sob_demanda import (
 from ...common.avisos import avisar
 from ...common.celula import texto_da_celula
 from ...common.contagem_previa import TotalDeResultados, avisar_se_inexato
-from ...common.datas import ler_data_usuario, to_br_date
 from ...common.escopo import EscopoDoCjsg
 from ...core.base import PastaDeDownloadMixin
 from ...core.failures import EntradaInvalidaError
@@ -43,6 +42,7 @@ from .pessoas import ListasDosPopupsMixin
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
+    from ...common import datas as _datas
     from ...schemas import RetomadaMixin
     from ...utils import params as _params
     from ...utils.pagination.retomada import Retomada
@@ -55,6 +55,7 @@ if TYPE_CHECKING:
     from .janelas import BuscaDoEsaj, Janela
     from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 else:
+    _datas = modulo_sob_demanda("juscraper.common.datas")
     _params = modulo_sob_demanda("juscraper.utils.params")
     _classes = modulo_sob_demanda("juscraper.courts._esaj.classes")
     _download = modulo_sob_demanda("juscraper.courts._esaj.download")
@@ -93,12 +94,12 @@ def _avisar_datas_fora_do_intervalo(
     if (inicio is None and fim is None) or coluna not in df.columns:
         return
     # ``date``, ``NaT`` e o texto ``DD/MM/AAAA`` das páginas gravadas com ``retomada`` antes da 0.8 (#1272)
-    datas = [data for data in map(ler_data_usuario, df[coluna]) if data is not None]
+    datas = [data for data in map(_datas.ler_data_usuario, df[coluna]) if data is not None]
     antes = sum(data < inicio for data in datas) if inicio else 0
     depois = sum(data > fim for data in datas) if fim else 0
     if not antes + depois:
         return
-    pedido = " a ".join(to_br_date(d.isoformat() if d else None) or "…" for d in (inicio, fim))
+    pedido = " a ".join(_datas.to_br_date(d.isoformat() if d else None) or "…" for d in (inicio, fim))
     avisar(
         f"{tribunal}: {antes + depois} de {len(df)} linhas têm {coluna} fora do intervalo pedido ({pedido}): "
         f"{antes} antes do início e {depois} depois do fim. O filtro de data é aplicado pelo portal, que casa "

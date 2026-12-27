@@ -9,10 +9,12 @@ Cada teste roda um subprocesso Python limpo e confere ``sys.modules`` depois do
   pesadas (apenas ``pydantic``); qualquer nova dependência pesada reprova,
   assim como manter uma já eliminada.
 - ``juscraper.scraper(sigla)`` não carrega o ``pandas``, o ``numpy``, o ``lxml``,
-  o ``cssselect`` nem o ``tqdm``; nos raspadores já migrados (``datajud``,
-  ``stf``, ``stm``, ``tjba``, ``tjrj``, ``tjsp`` e os demais eSAJ sem reCAPTCHA),
-  a criação também não carrega ``requests``, ``urllib3``, ``pydantic``, ``jwt``
-  nem ``importlib.metadata``.
+  o ``cssselect`` nem o ``tqdm``; nos raspadores já migrados (``comunica_cnj``,
+  ``datajud``, ``falcao``, ``stf``, ``stm``, ``tjba``, ``tjdft``, ``tjes``,
+  ``tjgo``, ``tjmg``, ``tjpb``, ``tjpe``, ``tjpi``, ``tjpr``, ``tjrj``, ``tjrn``,
+  ``tjro``, ``tjrr``, ``tjrs``, ``tjto``, ``trf1``, ``trf3``, ``trf5``, ``trf6``,
+  ``tse`` e toda a família eSAJ), a criação também não carrega ``requests``,
+  ``urllib3``, ``pydantic``, ``jwt``, ``websockets`` nem ``importlib.metadata``.
 - Todos os módulos L0 (``src/juscraper/common/``) têm orçamento vazio: zero
   dependências pesadas no import.
 """
@@ -137,7 +139,9 @@ def test_import_schemas() -> None:
 
 
 _RASPADORES_SEM_PESADAS: tuple[str, ...] = (
+    "comunica_cnj",
     "datajud",
+    "falcao",
     "stf",
     "stm",
     "tjac",
@@ -145,8 +149,27 @@ _RASPADORES_SEM_PESADAS: tuple[str, ...] = (
     "tjam",
     "tjba",
     "tjce",
+    "tjdft",
+    "tjes",
+    "tjgo",
+    "tjmg",
+    "tjms",
+    "tjpb",
+    "tjpe",
+    "tjpi",
+    "tjpr",
     "tjrj",
+    "tjrn",
+    "tjro",
+    "tjrr",
+    "tjrs",
     "tjsp",
+    "tjto",
+    "trf1",
+    "trf3",
+    "trf5",
+    "trf6",
+    "tse",
 )
 _PESADAS_SEMPRE_ADIADAS: frozenset[str] = frozenset({"pandas", "numpy", "lxml", "cssselect", "tqdm"})
 

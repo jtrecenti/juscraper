@@ -3,27 +3,42 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar, Literal, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.pagination.retomada import Retomada
 
-from .download import cjsg_download
-from .parse import cjsg_tabela
-from .schemas import InputCJSGTJDFT
+if TYPE_CHECKING:
+    from juscraper.utils.pagination.retomada import Retomada
+
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from .schemas import InputCJSGTJDFT
+
+    _BaseTJDFT = CjsgScraper[InputCJSGTJDFT]
+else:
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjdft.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjdft.parse")
+    _BaseTJDFT = CjsgScraper
 
 
-class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
+def _cjsg_tabela(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_tabela(raw_pages)
+
+
+class TJDFTScraper(ConstrutorMixin, _BaseTJDFT):
     """Raspador do Tribunal de Justiça do Distrito Federal e dos Territórios (TJDFT)."""
 
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJDFT"
-    INPUT_CJSG = InputCJSGTJDFT
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJDFT]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjdft.schemas:InputCJSGTJDFT")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Acórdãos e monocráticas, também das turmas recursais; com `data_julgamento_*`, só acórdãos",
         por_pagina="40",
@@ -32,7 +47,7 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
         monocraticas_com_julgamento=False,
         procura="ementa",
     )
-    _cjsg_parse = staticmethod(cjsg_tabela)
+    _cjsg_parse = staticmethod(_cjsg_tabela)
 
     BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 
@@ -41,7 +56,7 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
     }
 
     def _baixar_cjsg(self, inp: InputCJSGTJDFT, retomada: Retomada | None) -> list:
-        return self._com_pedidos(cjsg_download, inp, base_url=self.BASE_URL)(retomada)
+        return self._com_pedidos(_download_mod.cjsg_download, inp, base_url=self.BASE_URL)(retomada)
 
     @overload
     def cjsg(

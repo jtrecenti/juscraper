@@ -2,43 +2,66 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, ClassVar, Literal, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only, contando
-from juscraper.common.sob_demanda import np, pd, requests
-from juscraper.core.download import baixar_com_extensao
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.lote import baixar_do_cjsg
-from juscraper.utils.pagination import (
-    Chamada,
-    PastaDeRetomada,
-    Retomada,
-    exigir_pagina,
-    levantar_coleta_parcial,
-    tabela_da_retomada,
+from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
+from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
+
+if TYPE_CHECKING:
+    from juscraper.core import download as _core_download
+    from juscraper.utils import pagination as _pagination
+    from juscraper.utils import params as _params
+    from juscraper.utils.pagination import Retomada
+
+    from . import download as _download_mod
+    from . import inteiro_teor as _inteiro_teor
+    from . import parse as _parse_mod
+    from . import schemas as _schemas_mod
+    from .schemas import InputCJSGTJPR
+
+    completar_pagina = _download_mod.completar_pagina
+
+    _BaseTJPR = CjsgDownloadScraper[InputCJSGTJPR]
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjpr.download")
+    _inteiro_teor = modulo_sob_demanda("juscraper.courts.tjpr.inteiro_teor")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjpr.parse")
+    _schemas_mod = modulo_sob_demanda("juscraper.courts.tjpr.schemas")
+    _BaseTJPR = CjsgDownloadScraper
+
+    def __getattr__(nome: str) -> object:
+        """Mantém ``completar_pagina`` acessível para patches em testes sem carregar ``download`` no import."""
+        if nome == "completar_pagina":
+            valor = _download_mod.completar_pagina
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+
+
+logger = logging.getLogger("juscraper.tjpr")
+
+_LOTE_ACORDAOS = DownloadEmLote(
+    colunas=("id_documento",),
+    descricao="download(s) de acórdão",
+    logger=logger,
+    sinal_nao_encontrado="o portal não oferece o arquivo da decisão",
 )
-from juscraper.utils.params import normalize_pesquisa
-
-from .download import baixar_paginas, completar_pagina
-from .inteiro_teor import (
-    LOTE_ACORDAOS,
-    conferir_bloqueio,
-    extensao_do_arquivo,
-    id_da_linha,
-    url_da_decisao,
-    url_do_arquivo,
-)
-from .parse import PAGINA_DE_RESULTADOS, ajustar_tabela_gravada, cjsg_parse
-from .schemas import InputBaixarAcordaosTJPR, InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
 
-class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
+class TJPRScraper(ConstrutorComPastaMixin, _BaseTJPR):
     """Raspador do Tribunal de Justiça do Paraná.
 
     ``sleep_time`` é a pausa entre um pedido e outro ao portal, dois por página
@@ -51,7 +74,10 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJPR"
-    INPUT_CJSG = InputCJSGTJPR
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJPR]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjpr.schemas:InputCJSGTJPR")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Acórdãos e monocráticas, também das turmas recursais, sem os precedentes da Corte IDH; com termo de "
         'busca, ficam de fora as monocráticas sem ementa (`buscar_em="inteiro_teor"`, no `cjsg` do TJPR, as '
@@ -105,10 +131,10 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         return super().cjsg_download(pesquisa, paginas, **kwargs)
 
     def _baixar_cjsg(self, inp: InputCJSGTJPR, retomada: Retomada | None) -> list:
-        return baixar_paginas(
+        return _download_mod.baixar_paginas(
             inp,
             request_fn=self._pedir,
-            ler_parcial=lambda paginas: cjsg_parse(
+            ler_parcial=lambda paginas: _parse_mod.cjsg_parse(
                 paginas,
                 incluir_corte_idh=inp.incluir_corte_idh,
                 incluir_inteiro_teor=inp.incluir_inteiro_teor,
@@ -119,7 +145,7 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
     def _pedir(self, method: str, url: str, **kwargs: Any) -> requests.Response:
         """Todo pedido ao portal: a ``sleep_time`` do anterior, com o bloqueio do CloudFront conferido."""
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry(method, url, on_response=conferir_bloqueio, **kwargs)
+            return self._request_with_retry(method, url, on_response=_inteiro_teor.conferir_bloqueio, **kwargs)
 
     def cjsg_parse(
         self,
@@ -158,7 +184,7 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             ValueError: ``incluir_corte_idh=True`` com uma pasta de ``retomada``
                 coletada sem a Corte IDH.
         """
-        exigir_bool_incluir_corte_idh(incluir_corte_idh)
+        _schemas_mod.exigir_bool_incluir_corte_idh(incluir_corte_idh)
         if not isinstance(resultados_brutos, (str, os.PathLike)):
             resultados_brutos = self._completar_paginas(
                 list(resultados_brutos), criterio or "", incluir_corte_idh=incluir_corte_idh
@@ -168,21 +194,22 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
     def _completar_paginas(self, brutas: list[str], criterio: str, *, incluir_corte_idh: bool) -> list[str]:
         """As páginas de :meth:`cjsg_parse` com as ementas que faltam."""
         for html in brutas:  # antes do primeiro pedido
-            exigir_pagina(html, PAGINA_DE_RESULTADOS)
+            _pagination.exigir_pagina(html, _parse_mod.PAGINA_DE_RESULTADOS)
+        completar = globals().get("completar_pagina") or _download_mod.completar_pagina
         completas: list[str] = []
         try:
             # Na falha, ``extend`` já pôs na lista as anteriores.
             completas.extend(
-                completar_pagina(html, self._pedir, criterio, incluir_corte_idh=incluir_corte_idh) for html in brutas
+                completar(html, self._pedir, criterio, incluir_corte_idh=incluir_corte_idh) for html in brutas
             )
         except Exception as exc:
             n = len(completas)
             mensagem = (
                 f"TJPR: a leitura parou na {n + 1}ª de {len(brutas)} páginas, ao pedir uma ementa "
-                f"({descrever_erro(exc)}). As anteriores estão, já lidas, no atributo .resultado do erro; para "
-                f"continuar, leia resultados_brutos[{n}:]."
+                f"({descrever_erro(exc)}). As anteriores estão, já lidas, no atributo .resultado do erro; "
+                f"para continuar, leia resultados_brutos[{n}:]."
             )
-            levantar_coleta_parcial(
+            _pagination.levantar_coleta_parcial(
                 lambda paginas: self._ler_paginas(paginas, incluir_corte_idh=incluir_corte_idh),
                 completas,
                 exc,
@@ -198,9 +225,10 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         incluir_corte_idh: bool,
         incluir_inteiro_teor: bool = False,
     ) -> pd.DataFrame:
+        tabela_da_retomada = _pagination.tabela_da_retomada
         tabela = tabela_da_retomada(
             resultados_brutos,
-            lambda paginas: cjsg_parse(
+            lambda paginas: _parse_mod.cjsg_parse(
                 paginas,
                 incluir_corte_idh=incluir_corte_idh,
                 incluir_inteiro_teor=incluir_inteiro_teor,
@@ -210,7 +238,7 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         )
         if isinstance(resultados_brutos, list):
             return tabela
-        return ajustar_tabela_gravada(tabela, incluir_corte_idh=incluir_corte_idh)
+        return _parse_mod.ajustar_tabela_gravada(tabela, incluir_corte_idh=incluir_corte_idh)
 
     @overload
     def cjsg(
@@ -317,7 +345,7 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_inteiro_teor=True)
             >>> df = tjpr.cjsg("dano moral", paginas=1, buscar_em="inteiro_teor")
         """
-        pesquisa = normalize_pesquisa(pesquisa)
+        pesquisa = _params.normalize_pesquisa(pesquisa)
         brutos = super().cjsg_download(pesquisa, paginas, **kwargs)
         return self._ler_paginas(
             brutos,
@@ -361,15 +389,15 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             >>> df = tjpr.cjsg("dano moral", paginas=1)
             >>> caminho = tjpr.baixar_acordao(df["id_documento"].iloc[0])
         """
-        codigo = id_da_linha(id_documento)
+        codigo = _inteiro_teor.id_da_linha(id_documento)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
 
         def pedir() -> tuple[bytes, str]:
-            pagina = self._pedir("GET", url_da_decisao(codigo), perfil="inteiro_teor")
-            arquivo = self._pedir("GET", url_do_arquivo(pagina, codigo), perfil="inteiro_teor")
-            return arquivo.content, extensao_do_arquivo(arquivo)
+            pagina = self._pedir("GET", _inteiro_teor.url_da_decisao(codigo), perfil="inteiro_teor")
+            arquivo = self._pedir("GET", _inteiro_teor.url_do_arquivo(pagina, codigo), perfil="inteiro_teor")
+            return arquivo.content, _inteiro_teor.extensao_do_arquivo(arquivo)
 
-        return baixar_com_extensao(pasta, codigo, (".pdf", ".zip"), pedir)
+        return _core_download.baixar_com_extensao(pasta, codigo, (".pdf", ".zip"), pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -411,5 +439,7 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             >>> df = tjpr.cjsg("dano moral", paginas=1)
             >>> df = tjpr.baixar_acordaos(df.head(5), diretorio="tjpr")
         """
-        inp = InputBaixarAcordaosTJPR(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJPR", "TJPRScraper.baixar_acordaos"))
+        inp = _schemas_mod.InputBaixarAcordaosTJPR(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_do_cjsg(
+            self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJPR", "TJPRScraper.baixar_acordaos")
+        )

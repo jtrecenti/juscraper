@@ -15,15 +15,24 @@ voltar sem resultado e este módulo precisa mudar.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
-import requests
-
-from juscraper.core.waf import USER_AGENT, WAF_COOKIE, WafDoPortal, obter_waf_token, requisitar_com_renovacao
+from juscraper.common.sob_demanda import modulo_sob_demanda, requests
+from juscraper.core.waf import (
+    USER_AGENT,
+    WAF_COOKIE,
+    WafDoPortal,
+    obter_waf_token,
+    requisitar_com_renovacao,
+)
 
 from .._trf.base import TRFConsultaScraper
-from .._trf.download import LISTVIEW_PATH
+
+if TYPE_CHECKING:
+    from .._trf import download as _trf_download
+else:
+    _trf_download = modulo_sob_demanda("juscraper.courts._trf.download")
 
 
 class TJPEConsultaPublicaScraper(TRFConsultaScraper):
@@ -38,7 +47,7 @@ class TJPEConsultaPublicaScraper(TRFConsultaScraper):
         session.headers["User-Agent"] = USER_AGENT
 
     def _renovar_cookie_waf(self) -> None:
-        token = obter_waf_token(self.BASE_URL + LISTVIEW_PATH, tribunal=self.TRIBUNAL_NAME)
+        token = obter_waf_token(self.BASE_URL + _trf_download.LISTVIEW_PATH, tribunal=self.TRIBUNAL_NAME)
         self.session.cookies.set(WAF_COOKIE, token, domain=urlparse(self.BASE_URL).hostname)
 
     def _request_with_retry(

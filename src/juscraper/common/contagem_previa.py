@@ -144,14 +144,14 @@ def com_count_only(metodo: Callable[..., Any]) -> Callable[..., Any]:
     Com a opção, o download corre com ``paginas=1`` até o total ser lido, e o método devolve o
     :class:`TotalDeResultados`. Sem ela, nada muda. A opção segue até o schema, que recusa o valor que não é ``bool``.
     """
-    nome, assinatura = metodo.__name__, inspect.signature(metodo)
+    nome = metodo.__name__
 
     @functools.wraps(metodo)
     def publico(self: object, *args: object, **kwargs: object) -> object:
         if not kwargs.get("count_only", False):
             return metodo(self, *args, **kwargs)
         retomada = kwargs.pop("retomada", None)
-        chamada = assinatura.bind(self, *args, **kwargs)
+        chamada = inspect.signature(metodo).bind(self, *args, **kwargs)
         avisar_dos_ignorados(paginas=chamada.arguments.get("paginas"), retomada=retomada)
         chamada.arguments["paginas"] = 1
         baixar = functools.partial(getattr(self, f"{nome}_download"), *chamada.args[1:], **chamada.kwargs)

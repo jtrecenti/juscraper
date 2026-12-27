@@ -1,85 +1,123 @@
 """Raspador do Tribunal de Justiça de Minas Gerais (TJMG)."""
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable, Mapping
+from functools import cache
 from pathlib import Path
-from typing import Any, ClassVar, Literal, overload
-
-import requests
-from pydantic import ValidationError
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.cnj import cnj_da_entrada
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import (
+    atributo_sob_demanda,
+    modulo_sob_demanda,
+    np,
+    pd,
+    pydantic,
+    requests,
+    valor_sob_demanda,
+)
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import baixar_arquivo, baixar_com_extensao
+from juscraper.core.download import COLUNA_CAMINHO_SENTENCA, baixar_arquivo, baixar_com_extensao
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.lote import baixar_em_lote, recusar_monocratica
-from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.pagination.retomada import Retomada
-from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs
+from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, recusar_monocratica, rotulo_da_linha
+from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
 
-from ...core.tabelas import juntar_tabelas
-from ...schemas import InputVinculos
-from ...utils.consulta_padrao import Padronizar
-from ...utils.pagination.retomada import OpcoesDaPasta
-from ...utils.vinculos import tabela_de_vinculos
-from .acordao import (
-    BASES_SEM_ACORDAO,
-    INTEIRO_TEOR_URL,
-    LOTE_ACORDAOS,
-    PERFIL_ACORDAO,
-    conteudo_do_pdf,
-    id_da_linha,
-    parametros_do_pdf,
-)
-from .cposg_download import (
-    PERFIL_CPOSG,
-    ConsultaDoTJMG,
-    avisar_falhas_do_lote,
-    baixar_numeros,
-    falhas_da_tabela,
-)
-from .cposg_download import cposg_download as _cposg_download
-from .cposg_parse import cposg_parse as _cposg_parse
-from .decisoes import Consulta, decisoes_download
-from .decisoes_parse import decisoes_parse, e_lista_de_decisoes, sem_documento_repetido, sentencas_parse
-from .documento import EXTENSOES, LOTE_SENTENCAS, extensao_do_documento, id_da_sentenca, pedido_do_documento
-from .download import PERFIL_CJSG
-from .download import cjsg_download as _cjsg_download
-from .padrao import padronizar_cposg
-from .parse import cjsg_parse as _cjsg_parse
-from .schemas import (
-    DIGITOS_TJMG,
-    InputBaixarAcordaosTJMG,
-    InputBaixarSentencasTJMG,
-    InputCJPGTJMG,
-    InputCJSGTJMG,
-    InputCPOSGTJMG,
-)
-from .vinculos_parse import vinculos_do_item
+if TYPE_CHECKING:
+    from juscraper.utils import pagination as _pagination
+    from juscraper.utils import params as _params
+    from juscraper.utils.pagination.retomada import Retomada
 
-_CONSULTA_VINCULOS = ConsultaDoTJMG(
-    nome="vinculos",
-    digitos=(20,),
-    com_partes=False,
-    tabela_do_item=vinculos_do_item,
-    onde_saem_as_falhas=f"Cada uma sai com situacao nao_informado e o motivo em {COLUNA_MOTIVO_FALHA}.",
+    from ... import schemas as _schemas_gerais
+    from ...core import tabelas as _tabelas
+    from ...utils import vinculos as _vinculos_mod
+    from ...utils.consulta_padrao import Padronizar
+    from ...utils.pagination import retomada as _retomada_mod
+    from . import acordao as _acordao
+    from . import cposg_download as _cposg_download_mod
+    from . import cposg_parse as _cposg_parse_mod
+    from . import decisoes as _decisoes_mod
+    from . import decisoes_parse as _decisoes_parse_mod
+    from . import documento as _documento_mod
+    from . import download as _download_mod
+    from . import padrao as _padrao_mod
+    from . import parse as _parse_mod
+    from . import schemas as _schemas_mod
+    from . import vinculos_parse as _vinculos_parse_mod
+    from .cposg_download import ConsultaDoTJMG
+    from .decisoes import Consulta
+    from .schemas import InputCJPGTJMG, InputCJSGTJMG
+
+    _BaseTJMG = CjsgDownloadScraper[InputCJSGTJMG]
+else:
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _retomada_mod = modulo_sob_demanda("juscraper.utils.pagination.retomada")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _schemas_gerais = modulo_sob_demanda("juscraper.schemas")
+    _tabelas = modulo_sob_demanda("juscraper.core.tabelas")
+    _vinculos_mod = modulo_sob_demanda("juscraper.utils.vinculos")
+    _acordao = modulo_sob_demanda("juscraper.courts.tjmg.acordao")
+    _cposg_download_mod = modulo_sob_demanda("juscraper.courts.tjmg.cposg_download")
+    _cposg_parse_mod = modulo_sob_demanda("juscraper.courts.tjmg.cposg_parse")
+    _decisoes_mod = modulo_sob_demanda("juscraper.courts.tjmg.decisoes")
+    _decisoes_parse_mod = modulo_sob_demanda("juscraper.courts.tjmg.decisoes_parse")
+    _documento_mod = modulo_sob_demanda("juscraper.courts.tjmg.documento")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjmg.download")
+    _padrao_mod = modulo_sob_demanda("juscraper.courts.tjmg.padrao")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjmg.parse")
+    _schemas_mod = modulo_sob_demanda("juscraper.courts.tjmg.schemas")
+    _vinculos_parse_mod = modulo_sob_demanda("juscraper.courts.tjmg.vinculos_parse")
+    _BaseTJMG = CjsgDownloadScraper
+
+_PERFIL_CJSG = "cjsg"
+_PERFIL_CPOSG = "cposg"
+_PERFIL_ACORDAO = "acordao"
+
+logger = logging.getLogger("juscraper.tjmg")
+
+_LOTE_ACORDAOS = DownloadEmLote(
+    colunas=("id_acordao",),
+    logger=logger,
+    # O id antes do processo, que é o mesmo nos acórdãos de um recurso.
+    rotulo=lambda linha: rotulo_da_linha(linha, "id_acordao", "processo"),
+    sinal_nao_encontrado='o portal respondeu "Acórdão não encontrado."',
+    opcionais=("base",),
 )
+
+_LOTE_SENTENCAS = DownloadEmLote(
+    origem="cjpg",
+    colunas=("id_sentenca",),
+    coluna_caminho=COLUNA_CAMINHO_SENTENCA,
+    descricao="download(s) de sentença",
+    logger=logger,
+    rotulo=lambda linha: rotulo_da_linha(linha, "id_sentenca", "processo"),
+)
+
+
+@cache
+def _consulta_vinculos() -> ConsultaDoTJMG:
+    return _cposg_download_mod.ConsultaDoTJMG(
+        nome="vinculos",
+        digitos=(20,),
+        com_partes=False,
+        tabela_do_item=_vinculos_parse_mod.vinculos_do_item,
+        onde_saem_as_falhas=f"Cada uma sai com situacao nao_informado e o motivo em {COLUNA_MOTIVO_FALHA}.",
+    )
 
 
 def _ler_cjsg(paginas: list) -> pd.DataFrame:
     """As páginas de uma busca do ``cjsg``: de acórdãos ou de uma das outras bases."""
-    formatos = {e_lista_de_decisoes(html) for html in paginas}
+    formatos = {_decisoes_parse_mod.e_lista_de_decisoes(html) for html in paginas}
     if len(formatos) > 1:
         raise ValueError("TJMG cjsg: as páginas são de acórdãos e de outra base; leia cada busca à parte.")
-    return decisoes_parse(paginas) if formatos == {True} else _cjsg_parse(paginas)
+    return _decisoes_parse_mod.decisoes_parse(paginas) if formatos == {True} else _parse_mod.cjsg_parse(paginas)
 
 
-class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
+class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
     """Raspador do Tribunal de Justiça de Minas Gerais.
 
     A busca de jurisprudência pede um captcha de 5 dígitos, que o raspador
@@ -94,10 +132,15 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
     """
 
     #: Leva a saída do ``cposg`` ao formato comum de ``jus.cposg`` (:mod:`juscraper.utils.consulta_padrao`).
-    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cposg": padronizar_cposg}
-
     cpopg = sem_cpopg
-    INPUT_CJSG = InputCJSGTJMG
+    if TYPE_CHECKING:
+        PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]]
+        INPUT_CJSG: type[InputCJSGTJMG]
+        INPUT_CJPG: type[InputCJPGTJMG]
+    else:
+        PADRAO_DA_CONSULTA = valor_sob_demanda(lambda: {"cposg": _padrao_mod.padronizar_cposg})
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjmg.schemas:InputCJSGTJMG")
+        INPUT_CJPG = atributo_sob_demanda("juscraper.courts.tjmg.schemas:InputCJPGTJMG")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Só acórdãos de 2º grau, com um aviso de que as turmas recursais ficam de fora; elas, as "
         "monocráticas e a Vice-Presidência, com `base` no `cjsg` do TJMG",
@@ -108,7 +151,6 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         procura="ementa",
         padrao={"base": "acordaos"},
     )
-    INPUT_CJPG = InputCJPGTJMG
 
     BASE_URL = "https://www5.tjmg.jus.br/jurisprudencia"
     USER_AGENT = (
@@ -119,17 +161,17 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
     #: Prazo de conexao curto para o portal fora do ar falhar logo; leitura
     #: longa porque a busca do cjsg chega a demorar mais de um minuto.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        PERFIL_CJSG: RequestPolicy(
+        _PERFIL_CJSG: RequestPolicy(
             timeout=(10, 120),
             retry_on_timeout=True,
             retry_on_connection_error=True,
         ),
-        PERFIL_CPOSG: RequestPolicy(
+        _PERFIL_CPOSG: RequestPolicy(
             timeout=(10, 30),
             retry_on_timeout=True,
             retry_on_connection_error=True,
         ),
-        PERFIL_ACORDAO: RequestPolicy(
+        _PERFIL_ACORDAO: RequestPolicy(
             timeout=(10, 60),
             retry_on_timeout=True,
             retry_on_connection_error=True,
@@ -163,11 +205,11 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
 
     def _baixar_cjsg(self, inp: InputCJSGTJMG, retomada: Retomada | None) -> list:
         if inp.base != "acordaos":
-            return self._baixar_decisoes(Consulta.do_cjsg(inp), retomada)
-        return self._com_pedidos(_cjsg_download, inp, session=self.session)(retomada)
+            return self._baixar_decisoes(_decisoes_mod.Consulta.do_cjsg(inp), retomada)
+        return self._com_pedidos(_download_mod.cjsg_download, inp, session=self.session)(retomada)
 
     def _baixar_decisoes(self, consulta: Consulta, retomada: Retomada | None) -> list[str]:
-        return self._com_pedidos(decisoes_download, consulta, session=self.session)(retomada)
+        return self._com_pedidos(_decisoes_mod.decisoes_download, consulta, session=self.session)(retomada)
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.
@@ -183,7 +225,10 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
             TJMGBuscaSemListaError: Página com erro de busca ou com a busca categorizada.
             BuscaRecusadaError: Página com a recusa do formulário ("Informe o(a) ...").
         """
-        return sem_documento_repetido(tabela_da_retomada(raw_pages, _ler_cjsg, tribunal="TJMG", metodo="cjsg"))
+        tabela_da_retomada = _pagination.tabela_da_retomada
+        return _decisoes_parse_mod.sem_documento_repetido(
+            tabela_da_retomada(raw_pages, _ler_cjsg, tribunal="TJMG", metodo="cjsg")
+        )
 
     @overload
     def cjsg(
@@ -329,17 +374,20 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
             ...                data_julgamento_fim="2025-01-31")
             >>> caminho = tjmg.baixar_acordao(df["id_acordao"].iloc[0])
         """
-        chave = id_da_linha(id_acordao)
+        chave = _acordao.id_da_linha(id_acordao)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
-        if pedido := pedido_do_documento(chave):
+        if pedido := _documento_mod.pedido_do_documento(chave):
             return self._baixar_documento(chave, pedido, pasta)
 
         def pedir() -> bytes:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 resposta = self._request_with_retry(
-                    "GET", INTEIRO_TEOR_URL, params=parametros_do_pdf(chave), perfil=PERFIL_ACORDAO
+                    "GET",
+                    _acordao.INTEIRO_TEOR_URL,
+                    params=_acordao.parametros_do_pdf(chave),
+                    perfil=_PERFIL_ACORDAO,
                 )
-            return conteudo_do_pdf(resposta, chave)
+            return _acordao.conteudo_do_pdf(resposta, chave)
 
         return baixar_arquivo(pasta / f"{chave}.pdf", pedir)
 
@@ -349,10 +397,10 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
 
         def pedir() -> tuple[bytes, str]:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                resposta = self._request_with_retry("GET", rota, params=params, perfil=PERFIL_ACORDAO)
-            return resposta.content, extensao_do_documento(resposta, chave)
+                resposta = self._request_with_retry("GET", rota, params=params, perfil=_PERFIL_ACORDAO)
+            return resposta.content, _documento_mod.extensao_do_documento(resposta, chave)
 
-        return baixar_com_extensao(pasta, chave, EXTENSOES, pedir)
+        return baixar_com_extensao(pasta, chave, _documento_mod.EXTENSOES, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -395,15 +443,15 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
             ...                data_julgamento_fim="2025-01-31")
             >>> df = tjmg.baixar_acordaos(df, diretorio="tjmg", retomada="tjmg_acordaos")
         """
-        inp = InputBaixarAcordaosTJMG(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        inp = _schemas_mod.InputBaixarAcordaosTJMG(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
             inp.cjsg,
             recusar_monocratica(
                 lambda linha: self.baixar_acordao(linha.id_acordao, inp.diretorio),
                 "TJMG",
-                BASES_SEM_ACORDAO.__contains__,
+                _acordao.BASES_SEM_ACORDAO.__contains__,
             ),
-            LOTE_ACORDAOS,
+            _LOTE_ACORDAOS,
             Chamada("TJMG", "TJMGScraper.baixar_acordaos"),
             inp=inp,
         )
@@ -421,7 +469,7 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         Returns:
             O HTML de cada página; com ``retomada``, a pasta, que :meth:`cjpg_parse` lê.
         """
-        inp = apply_input_pipeline_search(
+        inp = _params.apply_input_pipeline_search(
             self.INPUT_CJPG,
             "TJMGScraper.cjpg_download()",
             pesquisa=pesquisa,
@@ -429,11 +477,12 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
             kwargs=kwargs,
             conferir_pesquisa=True,
         )
+        baixar_com_retomada = _pagination.baixar_com_retomada
         return baixar_com_retomada(
             inp,
             tribunal="TJMG",
             metodo="cjpg",
-            baixar=lambda retomada: self._baixar_decisoes(Consulta.do_cjpg(inp), retomada),
+            baixar=lambda retomada: self._baixar_decisoes(_decisoes_mod.Consulta.do_cjpg(inp), retomada),
         )
 
     def cjpg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
@@ -445,7 +494,8 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         Returns:
             O DataFrame de :meth:`cjpg`.
         """
-        return tabela_da_retomada(raw_pages, sentencas_parse, tribunal="TJMG", metodo="cjpg")
+        tabela_da_retomada = _pagination.tabela_da_retomada
+        return tabela_da_retomada(raw_pages, _decisoes_parse_mod.sentencas_parse, tribunal="TJMG", metodo="cjpg")
 
     @overload
     def cjpg(
@@ -549,7 +599,7 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
             ...                data_publicacao_fim="2016-03-31")
             >>> caminho = tjmg.baixar_sentenca(df["id_sentenca"].iloc[0])
         """
-        chave, pedido = id_da_sentenca(id_sentenca)
+        chave, pedido = _documento_mod.id_da_sentenca(id_sentenca)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "sentencas"
         return self._baixar_documento(chave, pedido, pasta)
 
@@ -590,11 +640,11 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
             ...                data_publicacao_fim="2016-03-31")
             >>> df = tjmg.baixar_sentencas(df, diretorio="tjmg", retomada="tjmg_sentencas")
         """
-        inp = InputBaixarSentencasTJMG(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
+        inp = _schemas_mod.InputBaixarSentencasTJMG(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
             inp.cjpg,
             lambda linha: self.baixar_sentenca(linha.id_sentenca, inp.diretorio),
-            LOTE_SENTENCAS,
+            _LOTE_SENTENCAS,
             Chamada("TJMG", "TJMGScraper.baixar_sentencas"),
             inp=inp,
         )
@@ -606,13 +656,13 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         das linhas da pasta.
         """
         try:
-            inp = InputCPOSGTJMG.model_validate({"id_cnj": id_cnj, **kwargs})
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, "TJMGScraper.cposg")
+            inp = _schemas_mod.InputCPOSGTJMG.model_validate({"id_cnj": id_cnj, **kwargs})
+        except pydantic.ValidationError as exc:
+            _params.raise_on_extra_kwargs(exc, "TJMGScraper.cposg")
             raise
-        numeros = [cnj_da_entrada(c, DIGITOS_TJMG) for c in inp.id_cnj]
+        numeros = [cnj_da_entrada(c, _schemas_mod.DIGITOS_TJMG) for c in inp.id_cnj]
         if inp.retomada is None:
-            return _cposg_download(
+            return _cposg_download_mod.cposg_download(
                 numeros,
                 request_fn=self._request_with_retry,
                 sleep_time=self.sleep_time,
@@ -622,19 +672,26 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
 
         def baixar(retomada: Retomada | None) -> None:
             nonlocal sem_consulta
-            _itens, sem_consulta = baixar_numeros(
+            _itens, sem_consulta = _cposg_download_mod.baixar_numeros(
                 numeros,
                 self._request_with_retry,
                 sleep_time=self.sleep_time,
                 retomada=retomada,
             )
 
+        baixar_com_retomada = _pagination.baixar_com_retomada
         pasta = str(
             baixar_com_retomada(
-                inp, tribunal="TJMG", metodo="cposg", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar
+                inp,
+                tribunal="TJMG",
+                metodo="cposg",
+                opcoes=_retomada_mod.OpcoesDaPasta(unidade="item"),
+                baixar=baixar,
             )
         )
-        avisar_falhas_do_lote(falhas_da_tabela(self.cposg_parse(pasta)), sem_consulta, f"TJMGScraper.{metodo}")
+        _cposg_download_mod.avisar_falhas_do_lote(
+            _cposg_download_mod.falhas_da_tabela(self.cposg_parse(pasta)), sem_consulta, f"TJMGScraper.{metodo}"
+        )
         return pasta
 
     def cposg_download(self, id_cnj: str | Iterable[str], **kwargs: Any) -> list[dict] | str:
@@ -659,7 +716,8 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         Returns:
             Uma linha por recurso, como em :meth:`cposg`.
         """
-        return tabela_da_retomada(raw, _cposg_parse, tribunal="TJMG", metodo="cposg")
+        tabela_da_retomada = _pagination.tabela_da_retomada
+        return tabela_da_retomada(raw, _cposg_parse_mod.cposg_parse, tribunal="TJMG", metodo="cposg")
 
     def cposg(self, id_cnj: str | Iterable[str], **kwargs: Any) -> pd.DataFrame:
         """Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por recurso.
@@ -774,31 +832,40 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
             >>> df = tjmg.vinculos("5000344-57.2025.8.13.0461")
             >>> df[["sentido", "tipo", "id_vinculado", "classe"]]
         """
-        inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
+        inp = _schemas_gerais.InputVinculos.model_validate({"processos": processos, "retomada": retomada})
         # Pelo repr: a entrada inválida da coleção pode ser de qualquer tipo.
         numeros = list({repr(numero): numero for numero in map(cnj_da_entrada, inp.processos)}.values())
         sem_consulta = 0
+        consulta = _consulta_vinculos()
 
         def baixar(pasta: Retomada | None) -> list[dict]:
             nonlocal sem_consulta
-            itens, sem_consulta = baixar_numeros(
+            itens, sem_consulta = _cposg_download_mod.baixar_numeros(
                 numeros,
                 self._request_with_retry,
                 sleep_time=self.sleep_time,
                 retomada=pasta,
-                consulta=_CONSULTA_VINCULOS,
+                consulta=consulta,
             )
             return itens
 
+        baixar_com_retomada = _pagination.baixar_com_retomada
+        tabela_da_retomada = _pagination.tabela_da_retomada
         tabela = tabela_da_retomada(
             baixar_com_retomada(
-                inp, tribunal="TJMG", metodo="vinculos", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar
+                inp,
+                tribunal="TJMG",
+                metodo="vinculos",
+                opcoes=_retomada_mod.OpcoesDaPasta(unidade="item"),
+                baixar=baixar,
             ),
-            lambda itens: juntar_tabelas(map(vinculos_do_item, itens), tabela_de_vinculos([])),
+            lambda itens: _tabelas.juntar_tabelas(
+                map(_vinculos_parse_mod.vinculos_do_item, itens), _vinculos_mod.tabela_de_vinculos([])
+            ),
             tribunal="TJMG",
             metodo="vinculos",
         )
-        avisar_falhas_do_lote(
-            falhas_da_tabela(tabela), sem_consulta, "TJMGScraper.vinculos", consulta=_CONSULTA_VINCULOS
+        _cposg_download_mod.avisar_falhas_do_lote(
+            _cposg_download_mod.falhas_da_tabela(tabela), sem_consulta, "TJMGScraper.vinculos", consulta=consulta
         )
         return tabela

@@ -13,7 +13,8 @@ from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demand
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.courts._cjsg import CjsgComCatalogos, sem_cpopg, sem_cposg
 from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg, rotulo_da_linha
 from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
 
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
     from .download import ColetaDoCjsg
     from .schemas import InputCJSGTJRJ
 
-    _BaseTJRJ = CjsgDownloadScraper[InputCJSGTJRJ]
+    _BaseTJRJ = CjsgComCatalogos[InputCJSGTJRJ]
 else:
     _core_download = modulo_sob_demanda("juscraper.core.download")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
@@ -37,7 +38,7 @@ else:
     _download_mod = modulo_sob_demanda("juscraper.courts.tjrj.download")
     _parse_mod = modulo_sob_demanda("juscraper.courts.tjrj.parse")
     _schemas = modulo_sob_demanda("juscraper.courts.tjrj.schemas")
-    _BaseTJRJ = CjsgDownloadScraper
+    _BaseTJRJ = CjsgComCatalogos
 
     def __getattr__(nome: str) -> object:
         """Mantém ``abrir_formulario`` acessível para patches em testes sem carregar ``download`` no import."""
@@ -133,9 +134,11 @@ class TJRJScraper(PastaDeDownloadMixin, _BaseTJRJ):
 
         # O formulário é adiado: a coleta que a pasta já tem inteira não o abre.
         coletas: dict[str, ColetaDoCjsg] = {}
+        entre_pedidos = IntervaloEntrePedidos()
         for origem in inp.origens.values():
             coletas[origem] = _download_mod.ColetaDoCjsg(
-                inp, origem, formulario, self._request_with_retry, self.sleep_time, coletas
+                inp, origem, formulario, self._request_with_retry, self.sleep_time,
+                da_pesquisa=coletas, catalogos=self._catalogos, entre_pedidos=entre_pedidos,
             )
 
         def buscar(origem: str, da_busca: Retomada | None) -> list:
@@ -228,7 +231,8 @@ class TJRJScraper(PastaDeDownloadMixin, _BaseTJRJ):
             ValueError: ``ano_inicio``, ``ano_fim`` ou ``competencia`` que o
                 formulário da origem não oferece (como ``ano_inicio=2020``
                 com ``origem="2"``), que o portal responderia com HTTP 500; ou nome
-                de magistrado ou de órgão fora do formulário, com os mais parecidos.
+                de magistrado ou de órgão fora do formulário, com os mais parecidos
+                (o órgão é procurado nas competências e nas instâncias da busca).
                 Sai antes da busca.
             PaginaInesperadaError: Formulário sem ``__VIEWSTATE``, página sem
                 ``DocumentosConsulta`` ou ``ResultConsulta``, primeira sem

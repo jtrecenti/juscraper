@@ -2,37 +2,60 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, Literal, overload
-
-import requests
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
-from juscraper.common.datas import ler_data_usuario
-from juscraper.common.sob_demanda import np, pd
-from juscraper.core.anti_bot import conferir_desafio_cloudflare
-from juscraper.core.download import baixar_arquivo
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.lote import baixar_do_cjsg
-from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_em_sequencia, tabela_da_retomada
+from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
+from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
 
-from .acordao import (
-    LOTE_ACORDAOS,
-    PERFIL_ACORDAO,
-    html_do_documento,
-    id_da_linha,
-    nome_do_arquivo,
-    url_do_documento,
+if TYPE_CHECKING:
+    from juscraper.common import datas as _datas_mod
+    from juscraper.core import anti_bot as _anti_bot
+    from juscraper.core import download as _core_download
+    from juscraper.utils import pagination as _pagination
+    from juscraper.utils.pagination import Retomada
+
+    from . import acordao as _acordao
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from . import schemas as _schemas_mod
+    from .schemas import InputCJSGTJPB
+
+    _CatalogosTJPB = CjsgComCatalogos[InputCJSGTJPB]
+else:
+    _datas_mod = modulo_sob_demanda("juscraper.common.datas")
+    _anti_bot = modulo_sob_demanda("juscraper.core.anti_bot")
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _acordao = modulo_sob_demanda("juscraper.courts.tjpb.acordao")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjpb.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjpb.parse")
+    _schemas_mod = modulo_sob_demanda("juscraper.courts.tjpb.schemas")
+    _CatalogosTJPB = CjsgComCatalogos
+
+_PERFIL_ACORDAO = "acordao"
+
+logger = logging.getLogger("juscraper.tjpb")
+
+_LOTE_ACORDAOS = DownloadEmLote(
+    colunas=("id_documento",),
+    logger=logger,
+    sinal_nao_encontrado="o portal não tem o inteiro teor do id_documento",
 )
-from .download import cjsg_download_manager, filtra_pela_data_do_documento
-from .parse import cjsg_parse_manager
-from .schemas import InputBaixarAcordaosTJPB, InputCJSGTJPB
+
+
+def _cjsg_download_tjpb(*args: Any, **kwargs: Any) -> list:
+    return _download_mod.cjsg_download_manager(*args, **kwargs)
 
 
 def _to_date(value: object, fallback: date) -> date:
@@ -41,7 +64,7 @@ def _to_date(value: object, fallback: date) -> date:
     Devolve ``fallback`` quando a entrada é ``None``, vazia ou ilegível, para o
     ``DataFrame.between`` ficar aberto do lado que o usuário não informou.
     """
-    return ler_data_usuario(value) or fallback
+    return _datas_mod.ler_data_usuario(value) or fallback
 
 
 def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: object) -> pd.DataFrame:
@@ -59,7 +82,7 @@ def _na_janela_de_julgamento(df: pd.DataFrame, raw_inicio: object, raw_fim: obje
     return df[mask].reset_index(drop=True)
 
 
-class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
+class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
     """Raspador do Tribunal de Justiça da Paraíba (TJPB).
 
     Usa a busca de jurisprudência do PJe em ``pje-jurisprudencia.tjpb.jus.br``,
@@ -69,7 +92,10 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJPB"
-    INPUT_CJSG = InputCJSGTJPB
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJPB]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjpb.schemas:InputCJSGTJPB")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Só acórdãos (`decisoes`), das turmas recursais, do Pleno e das câmaras, sem dizer de quem é cada "
         "um; `ementa` cortada em 500 caracteres",
@@ -79,14 +105,14 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
         procura="ementa",
         padrao={"decisoes": False},
     )
-    _cjsg_download = staticmethod(cjsg_download_manager)
+    _cjsg_download = staticmethod(_cjsg_download_tjpb)
 
     BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "classes": RequestPolicy(timeout=30),
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
-        PERFIL_ACORDAO: RequestPolicy(timeout=60, expect_json=True),
+        _PERFIL_ACORDAO: RequestPolicy(timeout=60, expect_json=True),
     }
 
     def _baixar_cjsg(self, inp: InputCJSGTJPB, retomada: Retomada | None) -> list:
@@ -98,10 +124,12 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
             "acordaos": inp.model_copy(update={"decisoes": False}),
             "monocraticas": inp.model_copy(update={"decisoes": True}),
         }
-        return baixar_em_sequencia(buscas, baixar, cjsg_parse_manager, tribunal="TJPB", retomada=retomada)
+        return _pagination.baixar_em_sequencia(
+            buscas, baixar, _parse_mod.cjsg_parse_manager, tribunal="TJPB", retomada=retomada
+        )
 
     def _request_with_retry(self, method: str, url: str, **kwargs: Any) -> requests.Response:
-        kwargs.setdefault("on_response", partial(conferir_desafio_cloudflare, tribunal="TJPB"))
+        kwargs.setdefault("on_response", partial(_anti_bot.conferir_desafio_cloudflare, tribunal="TJPB"))
         return super()._request_with_retry(method, url, **kwargs)
 
     @overload
@@ -207,7 +235,7 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
         raw_fim = kwargs.get("data_julgamento_fim")
 
         def na_janela(tabela: pd.DataFrame) -> pd.DataFrame:
-            if filtra_pela_data_do_documento(pesquisa):
+            if _download_mod.filtra_pela_data_do_documento(pesquisa):
                 return tabela
             return _na_janela_de_julgamento(tabela, raw_inicio, raw_fim)
 
@@ -227,7 +255,8 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
         Returns:
             Uma linha por decisão, como em :meth:`cjsg`.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TJPB", metodo="cjsg")
+        tabela_da_retomada = _pagination.tabela_da_retomada
+        return tabela_da_retomada(resultados_brutos, _parse_mod.cjsg_parse_manager, tribunal="TJPB", metodo="cjsg")
 
     def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
         """Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML.
@@ -265,15 +294,15 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
             >>> df = tjpb.cjsg("dano moral", paginas=1)
             >>> caminho = tjpb.baixar_acordao(df["id_documento"].iloc[0])
         """
-        codigo = id_da_linha(id_documento)
+        codigo = _acordao.id_da_linha(id_documento)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
 
         def pedir() -> bytes:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                resposta = self._request_with_retry("GET", url_do_documento(codigo), perfil=PERFIL_ACORDAO)
-            return html_do_documento(resposta, codigo).encode()
+                resposta = self._request_with_retry("GET", _acordao.url_do_documento(codigo), perfil=_PERFIL_ACORDAO)
+            return _acordao.html_do_documento(resposta, codigo).encode()
 
-        return baixar_arquivo(pasta / nome_do_arquivo(codigo), pedir)
+        return _core_download.baixar_arquivo(pasta / _acordao.nome_do_arquivo(codigo), pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -312,5 +341,7 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
             >>> df = tjpb.cjsg("dano moral", paginas=1)
             >>> df = tjpb.baixar_acordaos(df, diretorio="tjpb", retomada="tjpb_acordaos")
         """
-        inp = InputBaixarAcordaosTJPB(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJPB", "TJPBScraper.baixar_acordaos"))
+        inp = _schemas_mod.InputBaixarAcordaosTJPB(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_do_cjsg(
+            self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJPB", "TJPBScraper.baixar_acordaos")
+        )

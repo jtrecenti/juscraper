@@ -117,9 +117,10 @@ class InputCJSGTJRJ(SearchBase, InstanciasMixin, CountOnlyMixin, RetomadaMixin):
         default=None,
         description=(
             f"Nome do órgão julgador, {PELO_NOME_DA_OPCAO}, ou o código, separados por ``;`` como em "
-            "``magistrado_codigo``: o ``value`` da opção no combo ``cmbOrgaoJulgador``. O nome é conferido na lista "
-            "com que o formulário de cada origem abre, a da competência cível: as câmaras criminais, que só aparecem "
-            "com a criminal escolhida no formulário, só vão pelo código."
+            "``magistrado_codigo``: o ``value`` da opção no combo ``cmbOrgaoJulgador``. O nome é procurado nas "
+            "competências e nas instâncias da busca. O das câmaras criminais e das turmas recursais criminais e "
+            "fazendárias, que o formulário só mostra com a competência escolhida, custa de um a três pedidos a mais, "
+            "uma vez por raspador; o código, nenhum."
         ),
     )
 

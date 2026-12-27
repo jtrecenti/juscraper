@@ -8,44 +8,56 @@ baixam o inteiro teor de ``web.trf3.jus.br/acordaos`` (:mod:`.acordao`).
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, Literal, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
-from juscraper.common.sob_demanda import np, pd, requests
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 
-from ...core.download import baixar_com_extensao
 from ...core.http import RequestPolicy
-from ...schemas.cjsg import EscopoDoCjsg
-from ...utils.lote import baixar_em_lote, recusar_monocratica
-from ...utils.pagination import (
-    Chamada,
-    PastaDeRetomada,
-    Retomada,
-    baixar_com_retomada,
-    baixar_em_sequencia,
-    tabela_da_retomada,
-)
-from ...utils.params import apply_input_pipeline_search
+from ...utils.lote import DownloadEmLote, baixar_em_lote, recusar_monocratica
+from ...utils.pagination._chamada import Chamada, PastaDeRetomada
+from .._pje_api.aplicacao import AplicacaoPJe
 from .._pje_api.base import PJeAPIScraper
-from .._pje_api.download import AplicacaoPJe, guarda_anti_bot
-from .._pje_api.schemas import CnjInputPJe
-from .acordao import (
-    LISTA_URL,
-    LOTE_ACORDAOS,
-    PERFIL_ACORDAO,
-    extensao_do_documento,
-    numero_da_linha,
-    publicacao_da_linha,
-    url_do_documento,
+
+if TYPE_CHECKING:
+    from ...core import download as _core_download
+    from ...utils import pagination as _pagination
+    from ...utils import params as _params
+    from ...utils.pagination import Retomada
+    from .._pje_api import download as _pje_download
+    from .._pje_api.schemas import CnjInputPJe
+    from . import acordao as _acordao
+    from . import cjsg_download as _cjsg_download_mod
+    from . import cjsg_parse as _cjsg_parse_mod
+    from . import cjsg_schemas as _cjsg_schemas_mod
+    from .cjsg_schemas import InputCJSGTRF3
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _pje_download = modulo_sob_demanda("juscraper.courts._pje_api.download")
+    _acordao = modulo_sob_demanda("juscraper.courts.trf3.acordao")
+    _cjsg_download_mod = modulo_sob_demanda("juscraper.courts.trf3.cjsg_download")
+    _cjsg_parse_mod = modulo_sob_demanda("juscraper.courts.trf3.cjsg_parse")
+    _cjsg_schemas_mod = modulo_sob_demanda("juscraper.courts.trf3.cjsg_schemas")
+
+_PERFIL_CJSG = "cjsg"
+_PERFIL_ACORDAO = "acordao"
+
+logger = logging.getLogger("juscraper.trf3.acordao")
+
+_LOTE_ACORDAOS = DownloadEmLote(
+    colunas=("processo", "data_publicacao"),
+    logger=logger,
+    descricao="download(s) de acórdão",
+    sinal_nao_encontrado="a Pesquisa de Acórdãos do portal não tem o processo",
 )
-from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager, nota_sem_tls
-from .cjsg_parse import cjsg_parse_manager
-from .cjsg_schemas import InputBaixarAcordaosTRF3, InputCJSGTRF3
-from .schemas import InputCpopgTRF3, InputCposgTRF3
 
 BASE_URL_1G = "https://pje1g-consultapublica.trf3.jus.br"
 BASE_URL_2G = "https://pje2g-consultapublica.trf3.jus.br"
@@ -76,9 +88,9 @@ _PERFIS_HTTP: dict[str, RequestPolicy] = {
         retry_on_timeout=True,
         retry_on_connection_error=True,
     ),
-    PERFIL_CJSG: _DO_PORTAL,
+    _PERFIL_CJSG: _DO_PORTAL,
     # Lista de acórdãos do processo e documento, no mesmo servidor da busca.
-    PERFIL_ACORDAO: _DO_PORTAL,
+    _PERFIL_ACORDAO: _DO_PORTAL,
 }
 
 
@@ -104,9 +116,14 @@ class TRF3Scraper(PJeAPIScraper):
     TRIBUNAL_NAME: str = APLICACAO_1G.tribunal
     APLICACAO_1G: ClassVar[AplicacaoPJe] = APLICACAO_1G
     APLICACAO_2G: ClassVar[AplicacaoPJe] = APLICACAO_2G
-    INPUT_CPOPG: type[CnjInputPJe] = InputCpopgTRF3
-    INPUT_CPOSG: type[CnjInputPJe] = InputCposgTRF3
-    INPUT_CJSG: type[InputCJSGTRF3] = InputCJSGTRF3
+    if TYPE_CHECKING:
+        INPUT_CPOPG: type[CnjInputPJe]
+        INPUT_CPOSG: type[CnjInputPJe]
+        INPUT_CJSG: type[InputCJSGTRF3]
+    else:
+        INPUT_CPOPG = atributo_sob_demanda("juscraper.courts.trf3.schemas:InputCpopgTRF3")
+        INPUT_CPOSG = atributo_sob_demanda("juscraper.courts.trf3.schemas:InputCposgTRF3")
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.trf3.cjsg_schemas:InputCJSGTRF3")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Só acórdãos (`base`), do TRF3 e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma "
         "busca para cada",
@@ -225,7 +242,7 @@ class TRF3Scraper(PJeAPIScraper):
             HTML de cada página baixada, na ordem pedida; com ``retomada``, a
                 pasta, que :meth:`cjsg_parse` lê.
         """
-        inp = apply_input_pipeline_search(
+        inp = _params.apply_input_pipeline_search(
             self.INPUT_CJSG,
             "TRF3Scraper.cjsg_download()",
             pesquisa=pesquisa,
@@ -236,8 +253,11 @@ class TRF3Scraper(PJeAPIScraper):
         )
 
         def buscar(da_instancia: InputCJSGTRF3, retomada: Retomada | None) -> list[str]:
-            with self.intervalo_entre_pedidos.pedido(self.sleep_time), build_cjsg_session() as session:
-                return cjsg_download_manager(
+            with (
+                self.intervalo_entre_pedidos.pedido(self.sleep_time),
+                _cjsg_download_mod.build_cjsg_session() as session,
+            ):
+                return _cjsg_download_mod.cjsg_download_manager(
                     da_instancia,
                     request_fn=self._request_with_retry,
                     session=session,
@@ -246,10 +266,11 @@ class TRF3Scraper(PJeAPIScraper):
                 )
 
         def baixar(retomada: Retomada | None) -> list[str]:
-            return baixar_em_sequencia(
-                inp.por_instancia, buscar, cjsg_parse_manager, tribunal="TRF3", retomada=retomada
+            return _pagination.baixar_em_sequencia(
+                inp.por_instancia, buscar, _cjsg_parse_mod.cjsg_parse_manager, tribunal="TRF3", retomada=retomada
             )
 
+        baixar_com_retomada = _pagination.baixar_com_retomada
         return baixar_com_retomada(inp, tribunal="TRF3", metodo="cjsg", baixar=baixar)
 
     def cjsg_parse(self, resultados_brutos: list[str] | PastaDeRetomada) -> pd.DataFrame:
@@ -262,7 +283,8 @@ class TRF3Scraper(PJeAPIScraper):
         Returns:
             Uma linha por documento; colunas descritas em :meth:`cjsg`.
         """
-        return tabela_da_retomada(resultados_brutos, cjsg_parse_manager, tribunal="TRF3", metodo="cjsg")
+        tabela_da_retomada = _pagination.tabela_da_retomada
+        return tabela_da_retomada(resultados_brutos, _cjsg_parse_mod.cjsg_parse_manager, tribunal="TRF3", metodo="cjsg")
 
     def baixar_acordao(
         self, processo: str, data_publicacao: str | date, diretorio: str | Path | None = None
@@ -306,7 +328,7 @@ class TRF3Scraper(PJeAPIScraper):
             >>> trf3 = jus.scraper("trf3")
             >>> caminho = trf3.baixar_acordao("0000164-41.2007.4.03.6000", "2012-12-19")
         """
-        numero, publicacao = numero_da_linha(processo), publicacao_da_linha(data_publicacao)
+        numero, publicacao = _acordao.numero_da_linha(processo), _acordao.publicacao_da_linha(data_publicacao)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
         nome = f"{numero}_{publicacao.isoformat()}"
 
@@ -317,17 +339,19 @@ class TRF3Scraper(PJeAPIScraper):
                     url,
                     params=params,
                     session=session,
-                    perfil=PERFIL_ACORDAO,
-                    on_response=partial(guarda_anti_bot, tribunal="TRF3"),
+                    perfil=_PERFIL_ACORDAO,
+                    on_response=partial(_pje_download.guarda_anti_bot, tribunal="TRF3"),
                 )
 
         def pedir_documento() -> tuple[bytes, str]:
-            with build_cjsg_session() as session, nota_sem_tls(session, LISTA_URL):
-                url = url_do_documento(pedir(session, LISTA_URL, processo=numero), numero, publicacao)
+            with _cjsg_download_mod.build_cjsg_session() as session, _cjsg_download_mod.nota_sem_tls(
+                session, _acordao.LISTA_URL
+            ):
+                url = _acordao.url_do_documento(pedir(session, _acordao.LISTA_URL, processo=numero), numero, publicacao)
                 documento = pedir(session, url)
-            return documento.content, extensao_do_documento(documento, url, numero)
+            return documento.content, _acordao.extensao_do_documento(documento, url, numero)
 
-        return baixar_com_extensao(pasta, nome, (".html", ".pdf"), pedir_documento)
+        return _core_download.baixar_com_extensao(pasta, nome, (".html", ".pdf"), pedir_documento)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -373,7 +397,7 @@ class TRF3Scraper(PJeAPIScraper):
             ...                data_julgamento_fim="2012-12-31")
             >>> df = trf3.baixar_acordaos(df, diretorio="trf3", retomada="trf3_acordaos")
         """
-        inp = InputBaixarAcordaosTRF3(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        inp = _cjsg_schemas_mod.InputBaixarAcordaosTRF3(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
 
         return baixar_em_lote(
             inp.cjsg,
@@ -383,7 +407,7 @@ class TRF3Scraper(PJeAPIScraper):
                 "TRF3",
                 lambda base: base.startswith("monocraticas"),
             ),
-            LOTE_ACORDAOS,
+            _LOTE_ACORDAOS,
             Chamada("TRF3", "TRF3Scraper.baixar_acordaos"),
             inp=inp,
         )

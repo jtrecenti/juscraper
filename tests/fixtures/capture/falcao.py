@@ -69,13 +69,13 @@ from typing import Any, NamedTuple
 
 import requests
 
+from juscraper.aggregators.falcao.client import gerar_session_id
 from juscraper.aggregators.falcao.download import (
     DEFAULT_HEADERS,
     FILTROS_URL,
     SEARCH_URL,
     FalhaPassageiraDoBackendError,
     build_pesquisa_params,
-    gerar_session_id,
     params_das_listas,
     verificar_resposta,
 )

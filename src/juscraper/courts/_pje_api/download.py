@@ -8,9 +8,7 @@ Nos recursos paginados, ``page`` é 0-based, e ``pageInfo.last`` é 1-based.
 from __future__ import annotations
 
 import json
-import logging
 import re
-from dataclasses import dataclass
 from typing import Any, TypeGuard
 
 import requests
@@ -23,25 +21,9 @@ from ...core.failures import falha_vira_linha, motivo_falha_ou_inesperada
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.pagination import ConferenciaDePaginas, RespostaJson, contagem_json
+from .aplicacao import AplicacaoPJe
 
-
-@dataclass(frozen=True)
-class AplicacaoPJe:
-    """Uma instalação da consulta pública: sigla do tribunal e raízes da API e da tela."""
-
-    #: Sigla usada nas mensagens de erro e no logger (``juscraper.<sigla>``).
-    tribunal: str
-    #: Raiz sob a qual ficam as rotas ``/v1/...``, sem barra no fim.
-    api_url: str
-    #: Raiz da tela que vai no cabeçalho ``x-pagina-origem`` (TRF3); ``None`` sem o cabeçalho (TRF1).
-    origem_url: str | None = None
-    #: Se a API só responde a TLS de navegador (extra ``juscraper[tls]``).
-    tls_navegador: bool = False
-
-    @property
-    def logger(self) -> logging.Logger:
-        """Logger do tribunal, ``juscraper.<sigla em minúsculas>``."""
-        return logging.getLogger(f"juscraper.{self.tribunal.lower()}")
+__all__ = ["AplicacaoPJe"]
 
 
 PROCESSOS_PATH = "/v1/processos"

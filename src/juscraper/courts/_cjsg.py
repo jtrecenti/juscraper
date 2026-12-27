@@ -6,7 +6,6 @@ import functools
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, NoReturn, TypeVar
 
-from juscraper.common.opcoes import CatalogosLidos
 from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import ColetaParcialError
@@ -15,11 +14,14 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination._chamada import PastaDeRetomada
 
 if TYPE_CHECKING:
+    from juscraper.common import opcoes as _opcoes
+    from juscraper.common.opcoes import CatalogosLidos
     from juscraper.schemas import SearchBase
     from juscraper.utils import pagination as _pagination
     from juscraper.utils import params as _params
     from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
 else:
+    _opcoes = modulo_sob_demanda("juscraper.common.opcoes")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
     _params = modulo_sob_demanda("juscraper.utils.params")
 
@@ -210,7 +212,7 @@ class CjsgComCatalogos(CjsgDownloadScraper[_Entrada]):
 
     @functools.cached_property
     def _catalogos(self) -> CatalogosLidos:
-        return CatalogosLidos()
+        return _opcoes.CatalogosLidos()
 
     def _com_catalogos(
         self, baixar: Callable[..., list], *args: Any, **kwargs: Any
