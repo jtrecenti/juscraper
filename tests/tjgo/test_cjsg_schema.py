@@ -97,7 +97,7 @@ def test_tjgo_output_accepts_parser_shape():
         "id_arquivo": "abc",
         "orgao_julgador": "1a Vara",
         "relator": "Fulano",
-        "data_julgamento": date(2024, 1, 15),
+        "data_publicacao": date(2024, 1, 15),
         "texto": "EMENTA: ...",
         "ementa": "EMENTA: ...",
     }
