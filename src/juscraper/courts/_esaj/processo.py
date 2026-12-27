@@ -13,8 +13,10 @@ primeira, que pode passar, e não na segunda, que daria o mesmo resultado.
 
 O fluxo da consulta de 2º grau (``search.do``, modal ou listagem, ``show.do``
 de cada processo e ``carregarMovimentacoesAjax.do``) também fica aqui, em
-:func:`processos_da_busca` e :func:`paginas_movimentacoes`: o cposg e o
-acórdão por processo o seguem do mesmo jeito.
+:func:`buscar_processos`, :func:`abrir_processo` e :func:`paginas_movimentacoes`:
+o cposg e o acórdão por processo o seguem do mesmo jeito. O acórdão junta os
+dois primeiros em :func:`processos_da_busca`; o cposg os chama um a um, para
+não reabrir numa nova tentativa a página que já veio.
 """
 
 from __future__ import annotations
@@ -186,20 +188,36 @@ def codigos_dos_links(
 
 
 def processos_da_busca(
+    get: Callable[..., requests.Response], url_cposg: str, cnj: str, tribunal: str,
+) -> list[tuple[str, str]] | None:
+    """``(cdProcesso, html)`` de cada processo que a busca do cposg devolve por número.
+
+    Junta :func:`buscar_processos` e :func:`abrir_processo`, com os argumentos,
+    o ``None`` e os erros das duas.
+    """
+    processos = buscar_processos(get, url_cposg, cnj, tribunal)
+    if processos is None:
+        return None
+    return [
+        (codigo, abrir_processo(get, url_cposg, codigo, tribunal) if html is None else html)
+        for codigo, html in processos.items()
+    ]
+
+
+def buscar_processos(
     get: Callable[..., requests.Response],
     url_cposg: str,
     cnj: str,
     tribunal: str,
     conferir_busca: Callable[[str], None] | None = None,
-) -> list[tuple[str, str]] | None:
-    """``(cdProcesso, html)`` de cada processo que a busca do cposg devolve por número.
+) -> dict[str, str | None] | None:
+    """``{cdProcesso: html}`` dos processos que a busca do cposg devolve por número.
 
     A busca devolve a página do processo, o modal de incidentes
     (``#modalIncidentes``, um ``cdProcesso`` por incidente) ou a listagem
     (``#listagemDeProcessos``, links com ``processo.codigo``). Nos dois
-    últimos, cada processo vem do próprio ``show.do``. Toda página é conferida
-    com :func:`pagina_do_processo` e com o ``cdProcesso`` que a identifica
-    antes de sair.
+    últimos, o html sai ``None``, e a página vem de :func:`abrir_processo`. A
+    página que a busca abre é conferida com :func:`pagina_do_processo`.
 
     Args:
         get: Faz o GET (``get(url, params=...)``) e devolve a resposta; o
@@ -221,8 +239,7 @@ def processos_da_busca(
         PaginaInesperadaError: A busca respondeu com outra mensagem do eSAJ
             ou com uma página que não é a do processo (página de erro com
             HTTP 200, formulário, outro processo). Lida ou gravada, daria
-            processo sem partes nem movimentações. Nenhum ``show.do`` sai
-            antes dessas conferências.
+            processo sem partes nem movimentações.
         MarcacaoInesperadaError: A listagem ou o modal sem nenhum processo,
             um link sem ``processo.codigo`` (ver :func:`codigos_dos_links`),
             um incidente sem ``value`` ou a página do processo sem
@@ -255,11 +272,10 @@ def processos_da_busca(
     codigos = _codigos_da_busca(doc, cnj, tribunal, resposta.url)
     esperada = pagina_do_processo(tribunal, _ETAPA_DA_BUSCA)
     if codigos is None and esperada.reconhece(resposta.text):
-        return [_processo_aberto_pela_busca(resposta, cnj, tribunal)]
+        return dict([_processo_aberto_pela_busca(resposta, cnj, tribunal)])
     if codigos:
-        # Todos validados antes do primeiro show.do; o código repetido abre uma vez.
-        seguros = [safe_path_component(codigo, field="processo.codigo") for codigo in dict.fromkeys(codigos)]
-        return [_abrir_pelo_codigo(get, url_cposg, codigo, tribunal) for codigo in seguros]
+        # Todos validados antes do primeiro show.do; o código repetido sai uma vez.
+        return {safe_path_component(codigo, field="processo.codigo"): None for codigo in codigos}
     if codigos is None or mensagem_do_esaj(doc) is not None:
         raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema_da_busca(doc, cnj, esperada), resposta.url)
     # Listagem ou modal vazios. O seletor na mensagem evita que a marcação
@@ -331,13 +347,11 @@ def _processo_aberto_pela_busca(resposta: requests.Response, cnj: str, tribunal:
     return cd_processo, resposta.text
 
 
-def _abrir_pelo_codigo(
-    get: Callable[..., requests.Response], url_cposg: str, codigo: str, tribunal: str
-) -> tuple[str, str]:
-    """``(cdProcesso, html)`` do ``show.do`` de um processo da listagem ou do modal, conferido pelo código."""
+def abrir_processo(get: Callable[..., requests.Response], url_cposg: str, codigo: str, tribunal: str) -> str:
+    """O html do ``show.do`` de um processo da listagem ou do modal, conferido pelo código."""
     resposta = get(f"{url_cposg}show.do", params={"processo.codigo": codigo})
     esperada = pagina_do_processo(tribunal, "cposg show.do", codigo)
-    return codigo, exigir_pagina(resposta.text, esperada, url=resposta.url)
+    return exigir_pagina(resposta.text, esperada, url=resposta.url)
 
 
 def linhas_movimentacao(html: str) -> list[HtmlElement]:

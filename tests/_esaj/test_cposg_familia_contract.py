@@ -8,12 +8,15 @@ tentativas, páginas recusadas, pasta de download) está em ``tests/tjsp/``.
 from __future__ import annotations
 
 from datetime import date
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 import requests
 import responses
+from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.courts._esaj.tentativas import TENTATIVAS
 from juscraper.courts._esaj.vinculos_cposg import linhas_das_paginas_do_cposg
 from tests._esaj._cpopg_familia_contract import registrar_busca, trocar_o_recaptcha
 from tests._esaj._cposg_familia_contract import PROCESSOS, registrar_cposg, registrar_sem_cposg, url_cposg
@@ -132,6 +135,82 @@ def test_numero_que_nao_existe_e_consulta_que_falha_saem_diferentes(sigla, com_r
     assert [(linha["id_cnj"], linha["motivo_falha"]) for linha in linhas_com_none(tabela)] == [
         *lidas, (ausente, "nao_encontrado"), (sem_resposta, "conexao"),
     ]
+
+
+def _registrar_com_falha(sigla: str, rota: str, params: dict[str, str], vezes: int) -> str:
+    """O número de ``sigla``, com HTTP 503 nas ``vezes`` primeiras respostas de ``rota`` a ``params``."""
+    for _ in range(vezes):
+        # Das respostas que casam com o pedido, o ``responses`` gasta a primeira registrada.
+        responses.add(
+            responses.GET, f"{url_cposg(sigla)}{rota}", status=503,
+            match=[query_param_matcher(params, strict_match=False)],
+        )
+    return registrar_cposg(sigla)
+
+
+def _pedidos_por_processo() -> list[tuple[str, str | None]]:
+    """``(rota, cdProcesso)`` de cada pedido, na ordem de envio; a busca não tem código."""
+    consultas = [parse_qs(urlparse(str(chamada.request.url)).query) for chamada in responses.calls]
+    codigos = [next(iter(c.get("processo.codigo") or c.get("cdProcesso") or []), None) for c in consultas]
+    return list(zip(rotas_enviadas(), codigos, strict=True))
+
+
+_BUSCA = ("search.do", None)
+
+
+@pytest.mark.parametrize("vezes", [1, TENTATIVAS], ids=["passageira", "persistente"])
+@responses.activate
+def test_nova_tentativa_nao_reabre_a_pagina_que_ja_traz_as_movimentacoes(vezes, tmp_path):
+    """O ``show.do`` que falha não faz pedir de novo os que vieram antes dele."""
+    primeiro, segundo, ultimo = (("show.do", linha[0]) for linha in LINHAS["tjam"])
+    cnj = _registrar_com_falha("tjam", "show.do", {"processo.codigo": ultimo[1]}, vezes)
+    raspador = jus.scraper("tjam", download_path=str(tmp_path))
+
+    if vezes < TENTATIVAS:
+        raspador.cposg_download(cnj)
+    else:
+        with pytest.warns(UserWarning, match=f"{cnj}: "):
+            raspador.cposg_download(cnj)
+
+    novas = min(vezes, TENTATIVAS - 1)
+    assert _pedidos_por_processo() == [_BUSCA, primeiro, segundo, ultimo, *[_BUSCA, ultimo] * novas]
+    # Com um processo faltando, os outros não vão para a pasta.
+    assert len(list(tmp_path.rglob("*.html"))) == (3 if vezes < TENTATIVAS else 0)
+
+
+@responses.activate
+def test_nova_tentativa_reabre_so_o_processo_sem_as_movimentacoes(tmp_path):
+    """No TJAL, o processo que falhou nas movimentações passa de novo pelo ``show.do``, que elas exigem."""
+    primeiro, segundo = (linha[0] for linha in LINHAS["tjal"])
+    cnj = _registrar_com_falha("tjal", AJAX, {"cdProcesso": segundo}, 1)
+
+    tabela = jus.scraper("tjal", download_path=str(tmp_path)).cposg(cnj)
+
+    assert _pedidos_por_processo() == [
+        _BUSCA, ("show.do", primeiro), ("show.do", segundo), *[(AJAX, primeiro)] * 9, (AJAX, segundo),
+        _BUSCA, ("show.do", segundo), *[(AJAX, segundo)] * 6,
+    ]
+    assert [(linha["cd_processo"], len(linha["movimentacoes"])) for linha in tabela.to_dict("records")] == [
+        (cd, movimentacoes) for cd, _, _, movimentacoes in LINHAS["tjal"]
+    ]
+
+
+@responses.activate
+def test_nova_tentativa_do_vinculos_nao_reabre_pagina_nenhuma(tmp_path, mocker):
+    """Sem as movimentações, a página do TJAL está completa ao sair do ``show.do``."""
+    trocar_o_recaptcha(mocker)
+    primeiro, segundo = (("show.do", linha[0]) for linha in LINHAS["tjal"])
+    cnj = _registrar_com_falha("tjal", "show.do", {"processo.codigo": segundo[1]}, 1)
+    registrar_busca("tjal", cnj, "cpopg/search_sem_informacoes.html")
+
+    tabela = jus.scraper("tjal", download_path=str(tmp_path)).vinculos(cnj)
+
+    do_segundo_grau = [
+        pedido for pedido, chamada in zip(_pedidos_por_processo(), responses.calls, strict=True)
+        if str(chamada.request.url).startswith(url_cposg("tjal"))
+    ]
+    assert do_segundo_grau == [_BUSCA, primeiro, segundo, _BUSCA, segundo]
+    assert (tabela["fonte"] == "cposg").sum() == len(VINCULOS["tjal"])
 
 
 @TRIBUNAIS
