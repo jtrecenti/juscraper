@@ -154,6 +154,8 @@ CENARIOS_CJSG = (
 
 def capturar_cjsg(session: requests.Session, arquivos: list[str]) -> None:
     """Capture the search scenarios (only ``arquivos``, if given), each page with a fresh token from the Chrome."""
+    if desconhecidos := set(arquivos) - {filename for filename, *_ in CENARIOS_CJSG}:
+        raise SystemExit(f"[tse] cenário desconhecido: {sorted(desconhecidos)}")
     dest = samples_dir_for("tse", "cjsg")
     with ChromeDoCaptcha(HCAPTCHA_DO_TSE) as chrome:
         for filename, filtros, pagina, confere in CENARIOS_CJSG:

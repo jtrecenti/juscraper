@@ -351,6 +351,18 @@ def test_classe_vai_com_todas_as_siglas_do_nome(classe, siglas):
 
 @responses.activate
 @pytest.mark.usefixtures("tokens")
+def test_sigla_sem_descricao_leva_so_a_ela():
+    """Nos TREs, siglas sem relação têm o mesmo nome, "Descrição inexistente"."""
+    _add_classes("tre-ac")
+    _add("classe_sem_termo.json", URL_TRES)
+
+    jus.scraper("tse").cjsg("", paginas=1, classe="I2", tribunal="tre-ac")
+
+    assert _siglas_enviadas(responses.calls[1]) == ["I2"]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
 def test_a_lista_de_classes_e_do_tribunal_e_lida_uma_vez():
     tse = jus.scraper("tse")
     for tribunal, url in (("tse", URL_TSE), ("tse", URL_TSE), ("tre-ac", URL_TRES)):

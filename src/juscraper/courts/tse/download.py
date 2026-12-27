@@ -245,16 +245,26 @@ def build_cjsg_payload(inp: InputCJSGTSE, pagina: int, token: str) -> dict[str, 
     }
 
 
+# O nome que o portal dá à sigla sem cadastro, comum a mais de 200 das listas dos TREs (27/12/2026).
+SEM_DESCRICAO = "Descrição inexistente"
+
+
 def _ler_classes(request_fn: RequestFn, tribunal: str) -> Opcoes[str]:
     """As classes do formulário de ``tribunal``: cada nome e cada sigla levam a todas as siglas daquele nome.
 
     O portal guarda a mesma classe com mais de uma sigla, conforme o sistema de
     origem: em 26/12/2026, das 92 consultas julgadas pelo TSE em 2020, 59 eram
-    ``CTA`` e 33, ``CtaEl``.
+    ``CTA`` e 33, ``CtaEl``. A sigla :data:`SEM_DESCRICAO` só leva a ela mesma.
+
+    A lista é completa: em 27/12/2026, tinha todas as siglas do acervo, contadas
+    pela própria busca, no TSE (141), nos TREs juntos (692) e no TRE-SP (129).
     """
     dados = exigir_json(request_fn("POST", catalogo_url("classes", tribunal), json=CATALOGO_BODY, perfil="catalogo"))
     tabela = parse_registros(dados, "classes", COLUNAS_CLASSES)
-    pares = list(zip(tabela["descricao_classe"], tabela["sigla_classe"], strict=True))
+    pares = [
+        (sigla if nome.strip() == SEM_DESCRICAO else nome, sigla)
+        for nome, sigla in zip(tabela["descricao_classe"], tabela["sigla_classe"], strict=True)
+    ]
 
     def _opcoes(opcoes: list[Opcao[str]]) -> Opcoes[str]:
         return Opcoes(opcoes, rotulo="TSE cjsg", filtro="classe", onde="na lista do formulário (listar_classes)")

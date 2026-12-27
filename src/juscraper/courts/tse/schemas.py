@@ -93,7 +93,8 @@ class InputCJSGTSE(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retomad
         default=None,
         description=f"Nomes ou siglas das classes, {PELO_NOME_DA_OPCAO} de :meth:`TSEScraper.listar_classes`. O portal "
         "guarda a mesma classe com mais de uma sigla: ``Consulta``, ``CTA`` ou ``CtaEl`` trazem as três da consulta "
-        "(``CTA``, ``CTA_`` e ``CtaEl``).",
+        "(``CTA``, ``CTA_`` e ``CtaEl``). Com ``tribunal=\"tres\"``, uma sigla pode ser outra classe em algum TRE "
+        "(``REC``, por exemplo): confira a coluna ``classe``.",
     )
     buscar_em: NoneUsaOPadrao[BuscarEm] = Field(
         default="ementa",
