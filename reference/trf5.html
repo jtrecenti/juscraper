@@ -474,6 +474,8 @@
 baixados que não foram migrados em 2025. Cada busca no 1.x exige ler um captcha de imagem, com o extra
 <code class="docutils literal notranslate"><span class="pre">juscraper[captcha]</span></code>; sem ele, só o 2.x é consultado, e o aviso diz isso. O <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> só confere se o número
 está no 1.x e não traz os vínculos de lá.</p>
+<p>O <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code> do 1.x de uma seção não encerra o lote: só ela deixa de receber pedidos, e os números dela
+que o 2.x não acha saem com esse motivo. O bloqueio do 2.x encerra o lote.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.trf5.client.TRF5Scraper.BASE_URL">
 <span class="sig-name descname"><span class="pre">BASE_URL</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'https://pje1g.trf5.jus.br/pjeconsulta/'</span></span><a class="headerlink" href="#juscraper.courts.trf5.client.TRF5Scraper.BASE_URL" title="Link para esta definição">¶</a></dt>
@@ -582,7 +584,8 @@ lido; o ausente ou sob sigilo sai numa linha só com <code class="docutils liter
 e <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>. As falhas saem num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim. O
 bloqueio anti-bot, o erro ao gravar uma peça e
 <code class="docutils literal notranslate"><span class="pre">max_renovacoes_falhas_seguidas</span></code> sessões renovadas que voltam
-expiradas encerram o lote, sem novos pedidos.</p>
+expiradas encerram o lote, sem novos pedidos; no TRF5, o
+bloqueio do PJe 1.x de uma seção judiciária para só ela.</p>
 </dd>
 </dl>
 </p>

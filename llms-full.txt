@@ -12535,7 +12535,8 @@ erro, qualquer que seja o método:
 - **Falhas que encerram o lote.** Um bloqueio anti-robô
   (`bloqueio_anti_bot`) e um erro de disco (`erro_de_gravacao`) encerram o
   lote: o item recebe o motivo, e os itens seguintes recebem o mesmo motivo
-  sem pedido.
+  sem pedido. A exceção é o bloqueio do PJe 1.x de uma seção judiciária, no
+  TRF5 (abaixo).
 - **Os demais erros.** Qualquer outro erro vira a linha do item, com o
   motivo da tabela abaixo. Um erro no próprio código do raspador (um
   `KeyError` ao ler uma página) vira `resposta_inesperada`, e o lote
@@ -12562,7 +12563,8 @@ erro, qualquer que seja o método:
 | `erro_de_gravacao`         | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE.                                       |
 
 **Bloqueio e erro de disco.** Um bloqueio anti-robô vale para a sessão
-inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
+inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE, salvo o
+PJe 1.x do TRF5, abaixo) e em
 `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` do
 eSAJ, o primeiro `bloqueio_anti_bot` encerra o lote: as linhas seguintes
 recebem o mesmo motivo sem pedido, e as linhas já lidas ficam no
@@ -12579,6 +12581,12 @@ Sempre que uma linha tem `bloqueio_anti_bot`, o aviso vem como
 `UserWarning`. Espere alguns minutos ou troque de rede, e peça de novo só
 as linhas que falharam. Os valores ficam em
 `juscraper.core.failures.MOTIVOS_FALHA`.
+
+No `cpopg` e no `vinculos` do TRF5, o PJe 1.x de cada seção judiciária é um
+servidor à parte. O bloqueio de uma seção não encerra o lote: ela não recebe
+mais pedidos, os números que só ela teria saem com `bloqueio_anti_bot`, e o
+PJe 2.x e as outras seções continuam a ser consultados. A `retomada` pede
+esses números de novo. O bloqueio do PJe 2.x encerra o lote.
 
 **Captcha que falha seguidamente.** Um captcha que falha seguidas vezes
 também encerra o lote:
@@ -13295,6 +13303,7 @@ Além da última página, o portal responde com erro do servidor (HTTP 500), e n
 - **eSAJ do TJSP, do TJAC, do TJAL e do TJCE.** Buscas de processo feitas ao mesmo tempo, na mesma sessão (a conexão que o programa mantém com o portal), recebem “Foram identificadas multiplas consultas simultâneas” no lugar do processo; no TJSP e no TJCE, também buscas seguidas, sem pausa. Em 22/12/2026, de 8 buscas ao mesmo tempo, 6 ou 7 voltaram com o aviso em cada um dos quatro; de 15 seguidas, 10 no TJSP e 9 no TJCE, depois das 4 ou 5 primeiras. O TJAM não deu o aviso, nem com 16 buscas ao mesmo tempo. Num teste anterior no TJSP, 0 de 5 processos criminais reais voltaram.
 - **CJPG do TJSP.** A consulta de sentenças de primeiro grau responde, às vezes, “Não foi encontrado nenhum resultado” a uma busca com centenas de sentenças, com os filtros preenchidos no formulário. Em 16/12/2026, 12 de 20 contagens das ações penais ordinárias de dias de setembro de 2023, com 527 a 590 sentenças cada, voltaram assim; o mesmo dia alternava entre zero e o total de uma rodada para outra, e minutos depois 12 de 12 contagens vieram certas. A pesquisadora do tjsp-criminal já tinha visto esses zeros em novembro de 2026 e passou a confirmar todo zero com uma segunda consulta. O pacote [tjsp](https://github.com/jjesusfilho/tjsp), de José de Jesus Filho, registrou o mesmo em novembro de 2026, com e sem login: a busca volta “nenhum resultado” depois de cerca de 30 segundos, ou a página vem sem sentenças. Por isso, o pacote repete a busca e cada página até cinco vezes. Na mesma tarde, a busca por “roubo” voltou zero em três de quatro sessões novas, e em duas delas a segunda consulta deu zero de novo. Numa dessas rajadas de consultas, as 16 respostas “nenhum resultado” a buscas com resultados levaram de 31 a 34 segundos. Das 13 novas consultas feitas 10 e 40 segundos depois, na mesma sessão ou em sessão nova, só uma trouxe o total. O tempo não basta para separar os dois zeros: com o portal lento, a resposta certa levou 31 segundos, e uma busca vazia de verdade, 33.
 - **PJe (TRF5, TJPE e, até novembro de 2026, TRF1).** Com a sessão expirada, o pedido de uma peça devolve a tela de login, também com sinal de sucesso.
+- **PJe 1.x do TRF5.** O firewall responde com a página “Requisição - Rejeitada” (“Por motivos de segurança, seu acesso ao serviço foi bloqueado”), também com sinal de sucesso. Em 26/12/2026, na seção de Alagoas, ela veio aos 60 segundos em duas buscas por processo associado, que o juscraper não faz. O juscraper marca o número como `bloqueio_anti_bot` e, até o fim do lote, não pede mais nada àquela seção.
 - **eSAJ do TJSP e do TJMS.** O link do inteiro teor do acórdão, aberto sem login, devolve com sinal de sucesso uma página que só manda o navegador conferir o login e voltar; o PDF não vem. O TJMS passou a fazer isso em dezembro de 2026, sem aviso. Um programa que grava o que chegou fica com uma página no lugar do acórdão.
 - **eSAJ do TJCE.** Em 23/12/2026, o link do inteiro teor do acórdão na jurisprudência de 2º grau devolvia, com sinal de sucesso, a página “Arquivo não econtrado, por favor tente novamente mais tarde” no lugar do PDF, para todos os acórdãos testados (dezenas, julgados de janeiro de 2024 a dezembro de 2026), também num navegador comum, depois de uma busca feita nele. Em 16/12/2026, o mesmo link entregava o PDF. No mesmo dia 23, a página do processo de 1º grau respondia erro do servidor (HTTP 500) a qualquer processo: a recusa do acórdão pode ser parte de uma instabilidade passageira, mas chega como página comum, e não como erro. O TJCE não tem consulta pública de processo de 2º grau no eSAJ, então não há outra rota sem login para o acórdão. O juscraper não grava a página e marca a linha como `nao_pdf`. Em 25/12/2026, a falha já era maior: qualquer endereço da jurisprudência do TJCE no eSAJ (`/cjsg` e `/cjpg`, inclusive o formulário de busca) levava, também com sinal de sucesso, à página inicial do portal, enquanto a consulta de processos seguia aberta. O juscraper interrompe a busca com erro, em vez de devolver uma tabela vazia.
 - **eSAJ do TJAC e do TJCE.** Parte dos documentos públicos do processo (`cdFormatoDoc=2`) responde erro 415 ao pedido do PDF, e o próprio eSAJ diz no navegador que não foi possível apresentar o documento. Não há outra rota sem login que entregue o arquivo.
@@ -30352,6 +30361,9 @@ baixados que não foram migrados em 2025. Cada busca no 1.x exige ler um captcha
 `juscraper[captcha]`; sem ele, só o 2.x é consultado, e o aviso diz isso. O `vinculos` só confere se o número
 está no 1.x e não traz os vínculos de lá.
 
+O `bloqueio_anti_bot` do 1.x de uma seção não encerra o lote: só ela deixa de receber pedidos, e os números dela
+que o 2.x não acha saem com esse motivo. O bloqueio do 2.x encerra o lote.
+
 #### BASE_URL *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'https://pje1g.trf5.jus.br/pjeconsulta/'*
 
 Raiz da instalação, `https://.../consultapublica/` (com a barra final).
@@ -30433,7 +30445,8 @@ uma só vale na sessão que abriu o detalhe.
     e `nao_encontrado`. As falhas saem num `UserWarning` ao fim. O
     bloqueio anti-bot, o erro ao gravar uma peça e
     `max_renovacoes_falhas_seguidas` sessões renovadas que voltam
-    expiradas encerram o lote, sem novos pedidos.
+    expiradas encerram o lote, sem novos pedidos; no TRF5, o
+    bloqueio do PJe 1.x de uma seção judiciária para só ela.
 * **Avisos:**
   **\`\`UserWarning\`\`** – `diretorio` sem `download_pecas=True`.
 * **Tipo de retorno:**

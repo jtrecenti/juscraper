@@ -2951,7 +2951,8 @@ erro, qualquer que seja o método:
 - **Falhas que encerram o lote.** Um bloqueio anti-robô
   (`bloqueio_anti_bot`) e um erro de disco (`erro_de_gravacao`) encerram o
   lote: o item recebe o motivo, e os itens seguintes recebem o mesmo motivo
-  sem pedido.
+  sem pedido. A exceção é o bloqueio do PJe 1.x de uma seção judiciária, no
+  TRF5 (abaixo).
 - **Os demais erros.** Qualquer outro erro vira a linha do item, com o
   motivo da tabela abaixo. Um erro no próprio código do raspador (um
   `KeyError` ao ler uma página) vira `resposta_inesperada`, e o lote
@@ -2978,7 +2979,8 @@ erro, qualquer que seja o método:
 | `erro_de_gravacao`         | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE.                                       |
 
 **Bloqueio e erro de disco.** Um bloqueio anti-robô vale para a sessão
-inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
+inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE, salvo o
+PJe 1.x do TRF5, abaixo) e em
 `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` do
 eSAJ, o primeiro `bloqueio_anti_bot` encerra o lote: as linhas seguintes
 recebem o mesmo motivo sem pedido, e as linhas já lidas ficam no
@@ -2995,6 +2997,12 @@ Sempre que uma linha tem `bloqueio_anti_bot`, o aviso vem como
 `UserWarning`. Espere alguns minutos ou troque de rede, e peça de novo só
 as linhas que falharam. Os valores ficam em
 `juscraper.core.failures.MOTIVOS_FALHA`.
+
+No `cpopg` e no `vinculos` do TRF5, o PJe 1.x de cada seção judiciária é um
+servidor à parte. O bloqueio de uma seção não encerra o lote: ela não recebe
+mais pedidos, os números que só ela teria saem com `bloqueio_anti_bot`, e o
+PJe 2.x e as outras seções continuam a ser consultados. A `retomada` pede
+esses números de novo. O bloqueio do PJe 2.x encerra o lote.
 
 **Captcha que falha seguidamente.** Um captcha que falha seguidas vezes
 também encerra o lote:

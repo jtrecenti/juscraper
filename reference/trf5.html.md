@@ -13,6 +13,9 @@ baixados que não foram migrados em 2025. Cada busca no 1.x exige ler um captcha
 `juscraper[captcha]`; sem ele, só o 2.x é consultado, e o aviso diz isso. O `vinculos` só confere se o número
 está no 1.x e não traz os vínculos de lá.
 
+O `bloqueio_anti_bot` do 1.x de uma seção não encerra o lote: só ela deixa de receber pedidos, e os números dela
+que o 2.x não acha saem com esse motivo. O bloqueio do 2.x encerra o lote.
+
 #### BASE_URL *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'https://pje1g.trf5.jus.br/pjeconsulta/'*
 
 Raiz da instalação, `https://.../consultapublica/` (com a barra final).
@@ -94,7 +97,8 @@ uma só vale na sessão que abriu o detalhe.
     e `nao_encontrado`. As falhas saem num `UserWarning` ao fim. O
     bloqueio anti-bot, o erro ao gravar uma peça e
     `max_renovacoes_falhas_seguidas` sessões renovadas que voltam
-    expiradas encerram o lote, sem novos pedidos.
+    expiradas encerram o lote, sem novos pedidos; no TRF5, o
+    bloqueio do PJe 1.x de uma seção judiciária para só ela.
 * **Avisos:**
   **\`\`UserWarning\`\`** – `diretorio` sem `download_pecas=True`.
 * **Tipo de retorno:**

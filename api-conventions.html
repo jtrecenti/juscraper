@@ -3934,7 +3934,8 @@ credencial: é uma falha do item como qualquer outro status (<code class="docuti
 <li><p><strong>Falhas que encerram o lote.</strong> Um bloqueio anti-robô
 (<code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code>) e um erro de disco (<code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code>) encerram o
 lote: o item recebe o motivo, e os itens seguintes recebem o mesmo motivo
-sem pedido.</p></li>
+sem pedido. A exceção é o bloqueio do PJe 1.x de uma seção judiciária, no
+TRF5 (abaixo).</p></li>
 <li><p><strong>Os demais erros.</strong> Qualquer outro erro vira a linha do item, com o
 motivo da tabela abaixo. Um erro no próprio código do raspador (um
 <code class="docutils literal notranslate"><span class="pre">KeyError</span></code> ao ler uma página) vira <code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code>, e o lote
@@ -4003,7 +4004,8 @@ continua; o traceback (o rastro do erro) fica no log.</p></li>
 </table>
 </div>
 <p><strong>Bloqueio e erro de disco.</strong> Um bloqueio anti-robô vale para a sessão
-inteira. No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>/<code class="docutils literal notranslate"><span class="pre">cposg</span></code> do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
+inteira. No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>/<code class="docutils literal notranslate"><span class="pre">cposg</span></code> do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE, salvo o
+PJe 1.x do TRF5, abaixo) e em
 <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do
 eSAJ, o primeiro <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code> encerra o lote: as linhas seguintes
 recebem o mesmo motivo sem pedido, e as linhas já lidas ficam no
@@ -4019,6 +4021,11 @@ e o <code class="docutils literal notranslate"><span class="pre">cposg</span></c
 <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. Espere alguns minutos ou troque de rede, e peça de novo só
 as linhas que falharam. Os valores ficam em
 <code class="docutils literal notranslate"><span class="pre">juscraper.core.failures.MOTIVOS_FALHA</span></code>.</p>
+<p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e no <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> do TRF5, o PJe 1.x de cada seção judiciária é um
+servidor à parte. O bloqueio de uma seção não encerra o lote: ela não recebe
+mais pedidos, os números que só ela teria saem com <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code>, e o
+PJe 2.x e as outras seções continuam a ser consultados. A <code class="docutils literal notranslate"><span class="pre">retomada</span></code> pede
+esses números de novo. O bloqueio do PJe 2.x encerra o lote.</p>
 <p><strong>Captcha que falha seguidamente.</strong> Um captcha que falha seguidas vezes
 também encerra o lote:</p>
 <ul class="simple">
