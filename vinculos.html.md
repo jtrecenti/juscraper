@@ -29,14 +29,13 @@ O tribunal sai do próprio número, como em [`jus.cpopg`](processos-varios-tribu
 
 Cada portal mostra uma parte das ligações. A coluna `fonte` diz de qual consulta veio a linha: `cpopg` é a de 1º grau, e `cposg`, a de 2º.
 
-| Tribunal                      | Consulta      | Do processo ao que saiu dele                                                      | De volta ao principal                                     | Declara que não há (`sem_vinculo`)   |
-|-------------------------------|---------------|-----------------------------------------------------------------------------------|-----------------------------------------------------------|--------------------------------------|
-| TJSP                          | 1º e 2º graus | cumprimentos, incidentes, apelação, agravos                                       | sim                                                       | sim                                  |
-| TJAC, TJAL, TJAM, TJCE e TJMS | só 1º grau    | cumprimentos e incidentes, sem os recursos do 2º grau                             | sim, do cumprimento e do incidente                        | sim, mas só do 1º grau               |
-| TJMG                          | só 2º grau    | recursos, sem os cumprimentos                                                     | sim, do agravo de instrumento                             | nunca                                |
-| TRF1 e TRF3                   | 1º e 2º graus | só o recurso que mantém o número, como a apelação                                 | sim, quando o campo “Processo referência” está preenchido | nunca                                |
-| TRF5 e TJPE                   | só 1º grau    | processos de 1º grau que citam o número em “Processo referência”, sem os recursos | sim, pelo mesmo campo                                     | nunca                                |
-| TRF6                          | só 1º grau    | os “Processos relacionados”, sem dizer qual é o principal                         | idem, como `relacionado`                                  | nunca                                |
+| Tribunal                            | Consulta      | Do processo ao que saiu dele                                                      | De volta ao principal                                     | Declara que não há (`sem_vinculo`)   |
+|-------------------------------------|---------------|-----------------------------------------------------------------------------------|-----------------------------------------------------------|--------------------------------------|
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | 1º e 2º graus | cumprimentos, incidentes, apelação, agravos                                       | sim                                                       | sim                                  |
+| TJMG                                | só 2º grau    | recursos, sem os cumprimentos                                                     | sim, do agravo de instrumento                             | nunca                                |
+| TRF1 e TRF3                         | 1º e 2º graus | só o recurso que mantém o número, como a apelação                                 | sim, quando o campo “Processo referência” está preenchido | nunca                                |
+| TRF5 e TJPE                         | só 1º grau    | processos de 1º grau que citam o número em “Processo referência”, sem os recursos | sim, pelo mesmo campo                                     | nunca                                |
+| TRF6                                | só 1º grau    | os “Processos relacionados”, sem dizer qual é o principal                         | idem, como `relacionado`                                  | nunca                                |
 
 Os exemplos e os detalhes de cada portal estão em [O que coletar](o-que-coletar.html.md), na parte “Do processo aos recursos e cumprimentos de sentença”.
 
@@ -73,12 +72,13 @@ A coluna `situacao` separa três respostas:
 - **O cumprimento nos mesmos autos não aparece.** O número do processo não muda, só a classe.
 - **Nada é deduzido.** Dois processos com as mesmas partes ou o mesmo assunto só aparecem ligados quando a fonte os liga.
 - **Taxas não se comparam entre tribunais.** Como cada portal mostra uma parte, a diferença entre dois tribunais pode ser só a do que cada um publica.
+- **No TJMS, o 1º grau abre o Chrome.** A busca de 1º grau pede um reCAPTCHA, como no `cpopg`; a de 2º grau, não. O número antigo do próprio processo, que as páginas de 2º grau do TJMS e do TJSP também citam, não vira vínculo; nos outros quatro, ele pode aparecer como `relacionado`.
 - **No TJSP, a consulta é a do eSAJ.** O processo que corre no eproc sai `nao_encontrado`.
 - **No TRF5, a consulta é a do PJe 2.x.** O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai `nao_encontrado`, embora o `cpopg` o ache.
 
 ## Quando um tribunal falha
 
-A falha de um tribunal não descarta os outros. A chamada segue para o próximo e, no fim, levanta `ColetaParcialError`. O `.resultado` dele é a tabela, com os números do tribunal que falhou como `nao_informado`, com o motivo. No TJSP, no TRF1 e no TRF3, se só um dos graus falha, as linhas do outro ficam, e a do grau que falhou traz o motivo:
+A falha de um tribunal não descarta os outros. A chamada segue para o próximo e, no fim, levanta `ColetaParcialError`. O `.resultado` dele é a tabela, com os números do tribunal que falhou como `nao_informado`, com o motivo. Nos tribunais em que `vinculos` consulta os dois graus, se só um deles falha, as linhas do outro ficam, e a do grau que falhou traz o motivo:
 
 ```python
 from juscraper.core.exceptions import ColetaParcialError

@@ -10,7 +10,8 @@ Na tabela abaixo, *Yes* quer dizer que o método está disponível, e *No*, que 
 | baixar_acordao / baixar_acordaos | Yes         |
 | cpopg                            | Yes         |
 | vinculos                         | Yes         |
-| cposg                            | No          |
+| cposg                            | Yes         |
+| cjpg                             | No          |
 
 ## Busca básica
 

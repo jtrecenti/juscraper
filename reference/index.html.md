@@ -327,10 +327,11 @@ TRF6, para onde quase todos foram em 2022, e, se ele não o tem, no TRF1.
 
 Consulta processos de segundo grau de vários tribunais, cada um no tribunal do número.
 
-Como [`cpopg()`](#juscraper.cpopg), com o `cposg` de cada raspador: o do TJSP, o do
-TJMG e o do TRF1 e do TRF3 (API do PJe). No TJMG, o número pedido traz
-todos os recursos dele, uma página de `processos` por recurso, com o
-número do recurso em `processo`. Os números da Justiça Federal de Minas
+Como [`cpopg()`](#juscraper.cpopg), com o `cposg` de cada raspador: o do eSAJ
+(TJSP, TJAC, TJAL, TJAM, TJCE e TJMS), o do TJMG e o do TRF1 e do TRF3
+(API do PJe). No TJMG, o número pedido traz todos os recursos dele, uma
+página de `processos` por recurso, com o número do recurso em
+`processo`; no eSAJ, os que a busca do número lista. Os números da Justiça Federal de Minas
 (`4.01.38xx`) vão ao TRF1, que avisa que eles passaram ao TRF6, cujo 2º
 grau o juscraper não consulta.
 
@@ -345,12 +346,12 @@ grau o juscraper não consulta.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Path* *|* *None*) – Onde gravar as peças, numa subpasta com a sigla de cada
     tribunal (`<diretorio>/trf1`). Só com `download_pecas=True`.
 * **Retorna:**
-  As tabelas de [`cpopg()`](#juscraper.cpopg). Do `cposg` do TJSP vêm também
+  As tabelas de [`cpopg()`](#juscraper.cpopg). Do `cposg` do eSAJ vêm também
   : `decisoes`, `composicao`, `primeira_inst` e `historico`.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: `download_pecas` sem
         `diretorio` (ou o contrário), ou `download_pecas` com número
-        do TJSP ou do TJMG, cujo `cposg` não baixa peças.
+        de tribunal cujo `cposg` não baixa peças (os do eSAJ e o TJMG).
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `processos` não é texto nem coleção de textos.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Algum tribunal falhou; como em [`cpopg()`](#juscraper.cpopg).
 * **Tipo de retorno:**

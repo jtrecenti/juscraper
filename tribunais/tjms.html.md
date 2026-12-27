@@ -1,6 +1,6 @@
 # TJMS: Tribunal de Justiça de Mato Grosso do Sul
 
-O que o juscraper coleta do TJMS: processo de 1ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos, PDF de uma sentença, PDFs de sentenças e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJMS: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos, PDF de uma sentença, PDFs de sentenças e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,16 +14,17 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                      | O que faz                                                                                            |
-|-----------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
-| [`cpopg`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cpopg)                       | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
-| [`cjsg`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cjsg)                         | Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.        |
-| [`cjpg`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cjpg)                         | Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).                                         |
-| [`baixar_acordao`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao)     | Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.                 |
-| [`baixar_acordaos`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordaos)   | Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver `baixar_acordao`.          |
-| [`baixar_sentenca`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.baixar_sentenca)   | Baixa o PDF da sentença de uma linha do cjpg.                                                        |
-| [`baixar_sentencas`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.baixar_sentencas) | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`.                                |
-| [`vinculos`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.vinculos)                 | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
+| Método                                                                                                                      | O que faz                                                                                          |
+|-----------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [`cpopg`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cpopg)                       | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                          |
+| [`cposg`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cposg)                       | Consulta processos de segundo grau pelo número CNJ.                                                |
+| [`cjsg`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cjsg)                         | Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.      |
+| [`cjpg`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cjpg)                         | Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).                                       |
+| [`baixar_acordao`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao)     | Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.               |
+| [`baixar_acordaos`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordaos)   | Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver `baixar_acordao`.        |
+| [`baixar_sentenca`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.baixar_sentenca)   | Baixa o PDF da sentença de uma linha do cjpg.                                                      |
+| [`baixar_sentencas`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.baixar_sentencas) | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`.                              |
+| [`vinculos`](../reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.vinculos)                 | Lista os processos ligados a cada número: recursos, cumprimentos de sentença, principal e apensos. |
 
 ## O site que o juscraper consulta
 

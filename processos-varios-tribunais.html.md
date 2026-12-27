@@ -21,7 +21,7 @@ O tribunal sai do próprio número: em `NNNNNNN-DD.AAAA.J.TR.OOOO`, o segmento `
 | Método   | Tribunais                                                                                                                 |
 |----------|---------------------------------------------------------------------------------------------------------------------------|
 | `cpopg`  | TJAC, TJAL, TJAM, TJCE, TJMS e TJSP (eSAJ); TJPE e TRF5 (consulta pública do PJe); TRF1 e TRF3 (API do PJe); TRF6 (eproc) |
-| `cposg`  | TJSP, TJMG, TRF1 e TRF3                                                                                                   |
+| `cposg`  | TJSP, TJAC, TJAL, TJAM, TJCE, TJMS, TJMG, TRF1 e TRF3                                                                     |
 
 O número de outro tribunal não é pedido: ele aparece na tabela `processos` com `motivo_falha` igual a `sem_consulta`, e um `UserWarning` diz quantos números de cada tribunal ficaram sem consulta e por quê. É o caso dos tribunais sem raspador no juscraper (os TRTs, os TREs, o TRF2 e o TRF4, entre outros) e dos que têm raspador mas não a consulta (no `cpopg`, o TJRS e o TJBA, por exemplo). O número inválido (letras, tamanho errado, célula vazia, segmento e tribunal que não existem) sai com `entrada_invalida`, também sem pedido.
 
@@ -59,7 +59,7 @@ Os números pedidos, e só eles, uma linha por página, na ordem da lista (sem r
 
 Seguem as demais colunas de cada tribunal, vazias nas linhas dos outros: `foro`, `juiz`, `valor_acao`, `situacao` e `cd_processo` (o código do processo no portal, que distingue as páginas do mesmo número) no eSAJ; `jurisdicao` e `endereco_orgao` no PJe; `relator` e `data_autuacao` no TRF6, e assim por diante. Nada do que o raspador devolve se perde.
 
-No `cposg` do TJMG, o número pedido traz todos os recursos dele: uma página por recurso, com o número pedido em `id_cnj` e o do recurso em `processo`.
+No `cposg`, o número pedido pode trazer mais de um recurso: uma página por recurso, com o número pedido em `id_cnj` e o do recurso em `processo`. O TJMG traz todos os recursos do número; o eSAJ, os que a busca dele lista (a apelação e os embargos, por exemplo).
 
 ### `partes`
 
@@ -68,15 +68,15 @@ Uma linha por parte, com `polo`, `tipo`, `nome`, `documento` e `advogados` na fr
 - `polo`: `ativo`, `passivo`, `outros`, `mpf` ou `perito` onde a página separa as partes por polo (PJe e eproc); `None` no eSAJ e no TJMG, que dizem só o tipo;
 - `tipo`: como o portal escreve (“Autor”, “APELANTE”, “EXECUTADO(A)”); o eproc do TRF6 não diz o tipo da parte no polo;
 - `documento`: o CPF ou CNPJ que a página mostra, muitas vezes mascarado (`"000.***.***-**"`); o eSAJ e o TJMG não mostram;
-- `advogados`: lista de `{"nome", "oab"}`. O advogado que o PJe lista como pessoa do polo, e o que o `cposg` do TJSP lista abaixo da parte, entra aqui, na parte que ele representa. A OAB vem onde a página a traz (PJe, TRF6, TJMG).
+- `advogados`: lista de `{"nome", "oab"}`. O advogado que o PJe lista como pessoa do polo, e o que o `cposg` do eSAJ lista abaixo da parte, entra aqui, na parte que ele representa. A OAB vem onde a página a traz (PJe, TRF6, TJMG).
 
 ### `movimentacoes`
 
-Uma linha por movimentação, com `data`, `data_hora`, `movimento` (o andamento: “Conclusos para sentença”) e `observacao` (o complemento, onde o portal o separa: eSAJ e `cposg` do TJSP) na frente. No PJe, `documento` diz o documento ligado à movimentação.
+Uma linha por movimentação, com `data`, `data_hora`, `movimento` (o andamento: “Conclusos para sentença”) e `observacao` (o complemento, onde o portal o separa: eSAJ) na frente. No PJe, `documento` diz o documento ligado à movimentação.
 
 ### As outras tabelas
 
-As listas que só parte dos tribunais tem viram tabelas com o nome delas, com `tribunal`, `id_cnj`, `processo` e `pagina` na frente: `documentos` (PJe), `pecas` e `pecas_falhas` (PJe, com `download_pecas`), `assuntos` (TRF6), `peticoes_diversas`, `audiencias`, `historico_classes`, `incidentes` e `delegacia` (eSAJ), e, no `cposg` do TJSP, `decisoes`, `composicao`, `primeira_inst` e `historico`.
+As listas que só parte dos tribunais tem viram tabelas com o nome delas, com `tribunal`, `id_cnj`, `processo` e `pagina` na frente: `documentos` (PJe), `pecas` e `pecas_falhas` (PJe, com `download_pecas`), `assuntos` (TRF6), `peticoes_diversas`, `audiencias`, `historico_classes`, `incidentes` e `delegacia` (eSAJ), e, no `cposg` do eSAJ, `decisoes`, `composicao`, `primeira_inst` e `historico`.
 
 Mesmo nome não quer dizer mesmo valor: a classe sai “Procedimento Comum Cível” no eSAJ e “PROCEDIMENTO COMUM CÍVEL (7)” no PJe. Confira os valores antes de comparar tribunais.
 
@@ -85,7 +85,7 @@ Mesmo nome não quer dizer mesmo valor: a classe sai “Procedimento Comum Cíve
 `jus.cpopg` e `jus.cposg` aceitam só os parâmetros que querem dizer o mesmo em todo tribunal:
 
 - `retomada`: a pasta da coleta retomável (ver abaixo);
-- `download_pecas` e `diretorio`: baixam as peças de cada processo, em `<diretorio>/<sigla>`. Os dois vão juntos. Só onde o raspador baixa peças: no `cpopg`, o TRF6 não baixa; no `cposg`, o TJSP e o TJMG não baixam.
+- `download_pecas` e `diretorio`: baixam as peças de cada processo, em `<diretorio>/<sigla>`. Os dois vão juntos. Só onde o raspador baixa peças: no `cpopg`, o TRF6 não baixa; no `cposg`, o eSAJ e o TJMG não baixam.
 
 O parâmetro que algum tribunal da lista não tem levanta `ValueError` antes de qualquer pedido, com os tribunais. Os parâmetros próprios de um portal, como o `baixar_movimentacoes` do eSAJ, ficam de fora: para eles, chame o raspador do tribunal.
 

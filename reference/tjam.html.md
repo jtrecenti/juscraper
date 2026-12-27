@@ -4,13 +4,13 @@ Referência completa do raspador do TJAM. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjam.client.TJAMScraper
 
-Base: `EsajCpopgScraper`, `EsajAcordaoScraper`
+Base: `EsajCposgScraper`, `EsajAcordaoScraper`
 
 Raspador do Tribunal de Justiça do Amazonas, na plataforma eSAJ.
 
 Oferece o `cjsg`, o `cpopg` (com os documentos públicos das
-movimentações por `download_pecas`; ver `juscraper.courts._esaj.cpopg`)
-e o PDF do acórdão pela movimentação do processo
+movimentações por `download_pecas`; ver `juscraper.courts._esaj.cpopg`),
+o `cposg` (`juscraper.courts._esaj.cposg`) e o PDF do acórdão pela movimentação do processo
 (`baixar_acordao_por_processo`). A consulta de 2º grau fica em
 `cposgcr/`: `cposg/open.do` responde 503 e `cposg5/open.do` leva ao
 login do portal. A rota direta do `cd_acordao` do cjsg pede reCAPTCHA,
@@ -21,9 +21,9 @@ com ou sem `casChecked` (sonda de 2026-12-15); ver
 
 apelido de [`InputCJSGEsajPuro`](tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
-#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_cpopg>}*
+#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_cpopg>, 'cposg': <function padronizar_cposg>}*
 
-Leva a saída do `cpopg` ao formato comum de `jus.cpopg` (`juscraper.utils.consulta_padrao`).
+Leva a saída do `cpopg` e do `cposg` ao formato comum de `jus.cpopg` e `jus.cposg`.
 
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
@@ -444,6 +444,107 @@ se lê sem aviso, que sai no download.
 * **Tipo de retorno:**
   [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)]
 
+#### cposg(id_cnj, `*`, retomada=None)
+
+Consulta processos de segundo grau pelo número CNJ.
+
+Baixa numa pasta nova de [`download_path`](#juscraper.courts.tjam.client.TJAMScraper.download_path)
+(`cposg_composto/<data>_<sufixo>`) e, ao terminar, apaga só ela: o
+que um `cposg_download` anterior ou o usuário deixou ali não é lido
+nem apagado.
+
+* **Parâmetros:**
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, como no [`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável, como no [`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `id_cnj` não é texto nem coleção, ou é a
+        tabela inteira, um dicionário ou `bytes`.
+  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Quando `retomada` guarda outra busca, está
+        corrompida, tem arquivos alheios ou é usada por outra
+        execução, antes de qualquer pedido. Subclasse de `ValueError`.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando a coleta para com
+        processo gravado; `.resultado` traz a tabela da pasta.
+* **Retorna:**
+  *Uma linha por processo que a busca de cada número lista* –
+
+  a
+  : apelação e cada incidente dela (embargos de declaração,
+    agravo interno) saem em linhas próprias, com o mesmo
+    `id_cnj`, o número pedido. `cd_processo`, o código do
+    processo no eSAJ, distingue as linhas; antes de um `merge`
+    pelo número, escolha a linha de cada um, pela `classe`, por
+    exemplo. Todo número pedido aparece, e só ele. `processo` é
+    o número da página (`None` na célula vazia), igual ao
+    pedido salvo no incidente cujo cabeçalho não o traz e no
+    recurso de número próprio. Vêm ainda os dados do processo
+    (`data` em `date` nas listas `movimentacoes` e
+    `decisoes`) e `motivo_falha`: `None` no processo
+    lido; no que falhou, os motivos do [`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg), em que
+    `nao_encontrado` quer dizer que a consulta de 2º grau não
+    mostra o número. As falhas saem num único `UserWarning`. Com
+    `retomada`, a tabela da pasta, na ordem de `id_cnj`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjal = jus.scraper("tjal")  # ou outro tribunal eSAJ, como o TJSP
+>>> df = tjal.cposg("0000000-00.0000.8.02.0001")
+```
+
+#### cposg_download(id_cnj, `*`, diretorio=None, retomada=None)
+
+Baixa as páginas HTML do CPOSG.
+
+* **Parâmetros:**
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, como no [`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta desta chamada, no lugar de [`download_path`](#juscraper.courts.tjam.client.TJAMScraper.download_path).
+    Não combina com `retomada`.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Como no [`cposg()`](#juscraper.courts.tjam.client.TJAMScraper.cposg); cada processo vai para a pasta
+    com as linhas do [`cposg()`](#juscraper.courts.tjam.client.TJAMScraper.cposg), e não em HTML.
+* **Retorna:**
+  `{CNJ formatado: motivo_falha}` dos processos que ficaram sem
+  : arquivo, com os motivos de [`cposg()`](#juscraper.courts.tjam.client.TJAMScraper.cposg); vazio quando todos
+    foram baixados. As falhas também saem num `UserWarning` e
+    ficam gravadas na pasta, e [`cposg_parse()`](#juscraper.courts.tjam.client.TJAMScraper.cposg_parse) as devolve no
+    DataFrame. Com `retomada`, a pasta dela, que
+    [`cposg_parse()`](#juscraper.courts.tjam.client.TJAMScraper.cposg_parse) lê.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `id_cnj` não é texto nem coleção, ou é a
+        tabela inteira, um dicionário ou `bytes`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `diretorio` e `retomada` vêm juntos, antes de
+        qualquer pedido.
+* **Tipo de retorno:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### cposg_parse(path)
+
+Lê os arquivos HTML baixados por [`cposg_download()`](#juscraper.courts.tjam.client.TJAMScraper.cposg_download).
+
+Com a coluna `motivo_falha`, como no [`cposg()`](#juscraper.courts.tjam.client.TJAMScraper.cposg): o arquivo que não
+pode ser lido e o processo que [`cposg_download()`](#juscraper.courts.tjam.client.TJAMScraper.cposg_download) não baixou nessa
+pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
+A pasta de `retomada` se lê sem aviso, que sai no download.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
+  subpasta `cposg` dela), ou a pasta de `retomada`.
+* **Retorna:**
+  Uma linha por arquivo, com `processo`, `id_cnj` (o número da
+  : pasta do arquivo, `None` no arquivo fora dela),
+    `cd_processo` (o código do nome do arquivo, `None` no
+    arquivo com outro nome e na pasta de `retomada` gravada
+    antes desta coluna), os dados do processo e
+    `motivo_falha`.
+* **Levanta:**
+  * [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – Quando `path` não existe.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando a pasta não tem arquivo de processo nem falha
+        de download registrada, como no [`cpopg_parse()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg_parse).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
 #### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
@@ -617,20 +718,30 @@ a raiz das páginas do `cpopg`.
 * **Type:**
   `BASE_URL` mais `CPOPG_PATH`
 
+#### *property* url_cposg *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+a raiz das páginas do `cposg`.
+
+* **Type:**
+  `BASE_URL` mais `CPOSG_PATH`
+
 #### vinculos(processos, `*`, retomada=None)
 
-Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos.
+Lista os processos ligados a cada número: recursos, cumprimentos de sentença, principal e apensos.
 
-Lê o que a página de 1º grau do processo aponta, com os mesmos pedidos do
-[`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg) sem as movimentações. Nada é inferido por partes ou assunto.
-O 2º grau não é consultado, e a apelação e o agravo de instrumento não
-costumam aparecer na página de 1º: a
-página pode dizer que não há recursos quando há. Segue um nível só:
-para os vínculos do processo encontrado, chame de novo com o número dele.
+Consulta cada número nos dois graus, e `fonte` diz de qual veio a
+linha: a página de 1º grau (`cpopg`) traz os cumprimentos de sentença
+e os incidentes; a de 2º grau (`cposg`), a apelação, que tem o mesmo
+número, o agravo de instrumento, que tem número próprio, e, a partir do
+agravo, o processo principal. Nada é inferido por partes ou assunto.
+Segue um nível só: os embargos de declaração de um agravo saem quando o
+número pedido é o do agravo. As movimentações não são baixadas.
 
 * **Parâmetros:**
   * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, como no [`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg).
-  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável, como no [`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável, como no [`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg), com uma
+    subpasta por consulta, `cpopg` e `cposg`: a chamada
+    repetida consulta de novo só o grau que falhou.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `processos` não é texto nem coleção, ou é a
         tabela inteira, um dicionário ou `bytes`.
@@ -638,29 +749,38 @@ para os vínculos do processo encontrado, chame de novo com o número dele.
         de qualquer pedido.
   * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Quando `retomada` guarda outra busca, está
         corrompida, tem arquivos alheios ou é usada por outra
-        execução, antes de qualquer pedido. Subclasse de `ValueError`.
-  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando a coleta para com
-        processo gravado; `.resultado` traz a tabela da pasta.
+        execução. Subclasse de `ValueError`.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando o lote de um grau para
+        com números sem consulta, ou, com ou sem ela, quando a segunda
+        consulta para por um erro inesperado; `.resultado` traz as
+        linhas dos dois graus já lidas.
 * **Retorna:**
-  Uma linha por vínculo; o número sem vínculo sai numa linha só, e
-  : todo número pedido aparece. `situacao` é `vinculado`;
+  Uma linha por vínculo em cada `fonte`, na ordem de `processos`;
+  : a consulta sem vínculo sai numa linha só, e todo número pedido
+    aparece nas duas. `situacao` é `vinculado`;
     `sem_vinculo`, quando a página declara que não há, o que
-    vale só para a consulta de `fonte` (`cpopg`); ou
-    `nao_informado`, quando a consulta não respondeu (o motivo
-    fica em `motivo_falha`), a página não traz a seção ou a busca
-    só listou processos de outro número, que saem ao lado.
+    vale só para a consulta de `fonte` (a de 1º grau pode dizer
+    que não há recursos quando a de 2º traz o agravo); ou
+    `nao_informado`, quando a consulta não respondeu ou não tem o
+    número (o motivo fica em `motivo_falha`) ou a página não traz
+    a seção. O número que só um dos graus tem sai no outro com
+    `nao_encontrado`: no `cposg`, a consulta pública não mostra
+    recurso, que pode não existir ou estar em segredo de justiça.
     `sentido` é o que o outro processo é para o pedido:
     `derivado`, `principal` ou `relacionado`, quando a página
-    não diz qual é o principal (apensos, distribuição por
-    dependência, “Outros números” e o outro processo que a busca do
-    número lista, sem apontar o pedido como principal). `tipo` é `cumprimento`, `recurso` ou
-    `outro`, só pelo nome da classe. `processo_vinculado` é o
-    CNJ do outro processo, vazio no incidente numerado (“Progressão
-    de Regime - 00001”), que tem só o código do eSAJ em
-    `id_vinculado`. `classe`, `relacao` (o lugar da página) e
+    não diz qual é o principal. `tipo` é `cumprimento`,
+    `recurso` ou `outro`, só pelo nome da classe.
+    `processo_vinculado` é o número do outro processo: o mesmo do
+    pedido na apelação; o antigo, sem o formato CNJ, quando a página
+    de 2º grau só traz esse (“533.01.2009.010301-0”), que no TJAC,
+    no TJAL, no TJAM e no TJCE pode ser o do próprio pedido; vazio no
+    incidente numerado (“Embargos de Declaração Cível - 50000”).
+    O código do eSAJ em `id_vinculado` separa os processos de
+    mesmo número. `classe`, `relacao` (o lugar da página) e
     `data` (a do recebimento ou do apensamento) são os da página.
-    O processo citado em mais de um lugar sai uma vez, com o lugar
-    que diz o sentido. As falhas saem também num `UserWarning`.
+    O processo citado em mais de um lugar da mesma fonte sai uma
+    vez; o citado nas duas, uma em cada. As falhas saem também num
+    `UserWarning`, menos o `nao_encontrado` num grau só.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -669,8 +789,8 @@ para os vínculos do processo encontrado, chame de novo com o número dele.
 ```pycon
 >>> import juscraper as jus
 >>> tjsp = jus.scraper("tjsp")
->>> df = tjsp.vinculos("1000149-71.2024.8.26.0346")
->>> df[["processo_vinculado", "sentido", "tipo"]]
+>>> df = tjsp.vinculos("0016674-44.2023.8.26.0100")
+>>> df[["fonte", "situacao", "processo_vinculado", "classe"]]
 ```
 
 ## Schemas de entrada
@@ -780,6 +900,18 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 #### *field* id_cnj *: IdCnjDoLote* *[Required]*
 
 #### *field* baixar_movimentacoes *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+### *pydantic model* juscraper.courts._esaj.schemas.InputCPOSGEsaj
+
+Base: `ConsultaPorCnjEsaj`
+
+Filtros de `EsajCposgScraper.cposg()` e `EsajCposgScraper.cposg_download()`.
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* id_cnj *: IdCnjDoLote* *[Required]*
 
 ### *pydantic model* juscraper.schemas.consulta.InputVinculos
 

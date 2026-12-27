@@ -1277,16 +1277,19 @@ continua pelos métodos do raspador (`jus.scraper("tjsp").cjsg_parse(...)` e os
 demais). Quem importava os nomes direto encontra o código nos módulos abaixo;
 os de `juscraper.courts._esaj` são de pacote interno, que pode mudar sem aviso.
 
-| Caminho removido                                           | Onde está o código                                                                                                                          |
-|------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
-| `juscraper.courts.tjsp.cjsg_parse`                         | `juscraper.courts._esaj.parse` (`cjsg_parse_single_page`, sem o `_` do nome antigo; `cjsg_n_pags(html)` virou `cjsg_contagem(html).n_pags`) |
-| `juscraper.courts.tjsp.cjpg_download`                      | `juscraper.courts._esaj.cjpg_download`; `QueryTooLongError` em `juscraper.courts.tjsp.exceptions`                                           |
-| `juscraper.courts.tjsp.cjpg_parse`                         | `juscraper.courts._esaj.cjpg_parse`                                                                                                         |
-| `juscraper.courts.tjsp.cpopg_download`                     | `juscraper.courts._esaj.cpopg_download`                                                                                                     |
-| `juscraper.courts.tjsp.cpopg_parse`                        | `juscraper.courts._esaj.cpopg_parse`, cujo `cpopg_parse_manager` exige o `metodo` (o do TJSP era `"TJSPScraper.cpopg_parse"`)               |
-| `juscraper.courts.tjce.cjsg_download`                      | `juscraper.courts.tjce.client`                                                                                                              |
-| `juscraper.courts.tjsp.schemas.OutputCPOPGTJSP`            | `juscraper.courts._esaj.schemas.OutputCPOPGEsaj`                                                                                            |
-| `juscraper.courts.tjsp.cposg_download.cposg_download_html` | `juscraper.courts.tjsp.cposg_download.baixar_cposg`                                                                                         |
+| Caminho removido                                                   | Onde está o código                                                                                                                          |
+|--------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
+| `juscraper.courts.tjsp.cjsg_parse`                                 | `juscraper.courts._esaj.parse` (`cjsg_parse_single_page`, sem o `_` do nome antigo; `cjsg_n_pags(html)` virou `cjsg_contagem(html).n_pags`) |
+| `juscraper.courts.tjsp.cjpg_download`                              | `juscraper.courts._esaj.cjpg_download`; `QueryTooLongError` em `juscraper.courts.tjsp.exceptions`                                           |
+| `juscraper.courts.tjsp.cjpg_parse`                                 | `juscraper.courts._esaj.cjpg_parse`                                                                                                         |
+| `juscraper.courts.tjsp.cpopg_download`                             | `juscraper.courts._esaj.cpopg_download`                                                                                                     |
+| `juscraper.courts.tjsp.cpopg_parse`                                | `juscraper.courts._esaj.cpopg_parse`, cujo `cpopg_parse_manager` exige o `metodo` (o do TJSP era `"TJSPScraper.cpopg_parse"`)               |
+| `juscraper.courts.tjce.cjsg_download`                              | `juscraper.courts.tjce.client`                                                                                                              |
+| `juscraper.courts.tjsp.schemas.OutputCPOPGTJSP`                    | `juscraper.courts._esaj.schemas.OutputCPOPGEsaj`                                                                                            |
+| `juscraper.courts.tjsp.cposg_download`                             | `juscraper.courts._esaj.cposg_download`, cujo `baixar_cposg` recebe o raspador (e substitui o antigo `cposg_download_html`)                 |
+| `juscraper.courts.tjsp.cposg_parse`                                | `juscraper.courts._esaj.cposg_parse`                                                                                                        |
+| `juscraper.courts.tjsp.schemas.InputCPOSGTJSP` e `OutputCPOSGTJSP` | `juscraper.courts._esaj.schemas.InputCPOSGEsaj` e `OutputCPOSGEsaj`                                                                         |
+| `TJSPScraper.u_base`                                               | `TJSPScraper.BASE_URL`                                                                                                                      |
 
 `juscraper.utils.params.run_chunked_search` e `OpcoesDaDivisao` saíram sem
 substituto direto: `iter_date_windows` divide o intervalo, e `juntar_janelas`
@@ -2350,7 +2353,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   número de processo e os downloads de documentos também aceitam
   `retomada`, um item por vez em vez de uma página:
   - o `cpopg` do TJSP, TJPE, TRF1, TRF3, TRF5, TRF6, JusBR e PDPJ;
-  - o `cposg` do TJSP, TJMG, TRF1 e TRF3;
+  - o `cposg` do TJSP, TJAC, TJAL, TJAM, TJCE, TJMS, TJMG, TRF1 e TRF3;
   - o `vinculos` do TJMG, TJPE, TRF1, TRF3, TRF5, TRF6 e do eSAJ (TJSP, TJAC,
     TJAL, TJAM, TJCE e TJMS);
   - `documentos`, `movimentos`, `partes` e `existe` do PDPJ;
@@ -2424,11 +2427,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `caminho_documento` que não está mais no caminho gravado é consultado
     de novo, e só os PDFs que faltam são baixados; no `cpopg` do eSAJ, com
     ou sem peças, a consulta refeita que falha ou não acha o processo
-    mantém as tabelas gravadas (ver abaixo), como no `cposg` do TJSP;
+    mantém as tabelas gravadas (ver abaixo), como no `cposg`;
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 
-  No `cpopg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) e no `cposg` do TJSP,
+  No `cpopg` e no `cposg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS),
   cada processo é baixado para uma pasta temporária, lido e gravado na
   pasta de `retomada` como tabelas, e não como arquivos HTML. O motivo de
   falha de cada processo vai para o índice da pasta, e não para
@@ -2834,8 +2837,8 @@ Os métodos em lote mantêm uma linha por item pedido, mesmo quando o item
 falha, e dizem o motivo na coluna `motivo_falha` (`None` quando o item foi
 lido por inteiro). Isso vale para:
 
-- o `cpopg` (tabela `basicos`) do TJSP, TJAC, TJAL, TJAM e TJCE, e o
-  `cposg` do TJSP;
+- o `cpopg` (tabela `basicos`) e o `cposg` do TJSP, TJAC, TJAL, TJAM, TJCE
+  e TJMS;
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
@@ -2864,7 +2867,7 @@ API diz não existir, menos no `existe`, em que a ausência é a resposta: a
 linha sai com `existe` `False` e sem motivo. O `download_documents` dos dois
 avisa quantas linhas da tabela do `cpopg` pulou por não terem o que baixar.
 
-No `cpopg` do eSAJ e no `cposg` do TJSP, `nao_encontrado` é também o
+No `cpopg` e no `cposg` do eSAJ, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
 pede a senha), e `cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
 `falhas_download.json`, na pasta `cpopg/` ou `cposg/`; assim,
@@ -2940,7 +2943,7 @@ resultado. Em `baixar_acordaos`, `baixar_acordaos_por_processo`,
 `erro_de_gravacao` encerra o lote do mesmo jeito, porque um erro de disco
 tende a se repetir no arquivo seguinte: corrija a pasta e peça de novo só
 as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, o `cpopg`
-do eSAJ e o `cposg` do TJSP também encerram o lote nos dois motivos.
+e o `cposg` do eSAJ também encerram o lote nos dois motivos.
 
 Sempre que uma linha tem `bloqueio_anti_bot`, o aviso vem como
 `juscraper.core.exceptions.BloqueioAntiBotWarning`, uma subclasse de
@@ -3318,7 +3321,7 @@ captcha numa sessão própria) e não tem perfis HTTP. O prazo de pedido dele é
 o argumento `timeout` do construtor (padrão 30 s), como em
 `jus.scraper("trf6", timeout=90)`, e `politica=` levanta `TypeError`.
 
-O `cpopg` do eSAJ e o `cposg` do TJSP (e os seus `*_download`) também não
+O `cpopg` e o `cposg` do eSAJ (e os seus `*_download`) também não
 usam `HTTPScraper`, e os dois seguem a mesma regra:
 
 - Cada processo é tentado até cinco vezes, e cada tentativa roda a busca de

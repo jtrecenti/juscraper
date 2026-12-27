@@ -1,6 +1,6 @@
 # TJAL: Tribunal de Justiça de Alagoas
 
-O que o juscraper coleta do TJAL: processo de 1ª instância, jurisprudência (acórdãos), acórdão pelo nº do processo, acórdãos pelos nºs dos processos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJAL: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), acórdão pelo nº do processo, acórdãos pelos nºs dos processos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,13 +14,14 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                                              | O que faz                                                                                            |
-|-----------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
-| [`cpopg`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
-| [`cjsg`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cjsg)                                                 | Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.        |
-| [`baixar_acordao_por_processo`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo)   | Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.  |
-| [`baixar_acordaos_por_processo`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo) | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`.                     |
-| [`vinculos`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.vinculos)                                         | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
+| Método                                                                                                                                              | O que faz                                                                                           |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| [`cpopg`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                           |
+| [`cposg`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cposg)                                               | Consulta processos de segundo grau pelo número CNJ.                                                 |
+| [`cjsg`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cjsg)                                                 | Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.       |
+| [`baixar_acordao_por_processo`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo)   | Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo. |
+| [`baixar_acordaos_por_processo`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo) | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`.                    |
+| [`vinculos`](../reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.vinculos)                                         | Lista os processos ligados a cada número: recursos, cumprimentos de sentença, principal e apensos.  |
 
 ## O site que o juscraper consulta
 

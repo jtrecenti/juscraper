@@ -4,7 +4,7 @@ Referência completa do raspador do TJSP. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjsp.client.TJSPScraper
 
-Base: `EprocTJSPMixin`, `EsajCpopgScraper`, `EsajCjpgScraper`, `EsajAcordaoCjsgScraper`, `EsajAcordaoScraper`
+Base: `EprocTJSPMixin`, `EsajCposgScraper`, `EsajCjpgScraper`, `EsajAcordaoCjsgScraper`, `EsajAcordaoScraper`
 
 Raspador principal do TJSP, pelas páginas do eSAJ e, no `cjpg`, no `cjsg` e no acórdão, também pelo eproc.
 
@@ -17,10 +17,6 @@ O do eproc sai por `baixar_acordao_eproc`, pelo `id_jurisprudencia`
 o `cd_acordao` e o `id_jurisprudencia` pela `fonte` de cada linha.
 O `fonte` do `cjpg` e do `cjsg` escolhe o eSAJ, o eproc
 (`juscraper.courts.tjsp.eproc`) ou os dois.
-
-#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_cpopg>, 'cposg': <function padronizar_cposg>}*
-
-Leva a saída do `cpopg` (do eSAJ) e do `cposg` ao formato comum de `jus.cpopg` e `jus.cposg`.
 
 #### INPUT_CJSG
 
@@ -272,174 +268,9 @@ A pasta com as subpastas `esaj` e `eproc` (de `fonte="eproc"` ou
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### cjpg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [int](https://docs.python.org/3/builtins/functions.html#int)
+#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_cpopg>, 'cposg': <function padronizar_cposg>}*
 
-#### cjpg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[False], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
-
-#### cjpg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: [bool](https://docs.python.org/3/builtins/functions.html#bool), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) | [int](https://docs.python.org/3/builtins/functions.html#int)
-
-#### cjpg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
-
-Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
-
-Cada fonte filtra a sua data. No eSAJ, `data_disponibilizacao_*` vai
-à data em que a sentença foi disponibilizada (a coluna
-`data_disponibilizacao`), a única que ele dá, e que pode vir dias
-depois da data em que ela foi dada. No eproc, `data_julgamento_*` vai
-à do julgamento. Com `fonte="ambos"`, passe as duas. No eSAJ,
-`data_julgamento_*` é o nome antigo do filtro: faz a mesma busca, com
-`DeprecationWarning`, e sai na 0.9.0.
-
-Com `fonte="esaj"` (o default), busca no eSAJ, como
-`EsajCjpgScraper.cjpg`. O eSAJ aceita até 1 ano entre
-`data_disponibilizacao_inicio` e `data_disponibilizacao_fim`; com
-`auto_chunk` (o default), o intervalo maior é dividido em janelas.
-
-No eSAJ, a busca sem resultados é repetida depois de 10 s, porque o
-portal às vezes responde zero a uma busca que tem decisões. O zero falso
-medido demora cerca de 30 s: enquanto a resposta vem demorada, a busca é
-repetida outras vezes, com pausas que somam até 190 s, em cada ano da
-busca dividida. Um
-`BuscaVaziaRepetidaWarning`
-avisa no começo, e `tentativas_no_zero` muda o número de consultas.
-
-Parte do primeiro grau já decide no eproc, e essas decisões não aparecem
-no eSAJ: o Juizado Especial Cível desde 31/03/2025, o cível desde
-21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026. `fonte="eproc"`
-busca só no eproc, e `fonte="ambos"`, nos dois. No eproc vêm as
-sentenças e as decisões monocráticas (`tipo_documento`). Com
-`fonte="esaj"`, a busca que chega a 31/03/2025, ou que não tem fim,
-emite `DecisoesNoEprocWarning`,
-uma vez por chamada. A medição está em `docs/condutas-dos-sistemas.md`.
-
-No eproc, a busca inteira (`paginas=None` e `auto_chunk=True`) é
-partida até cada pedaço caber numa resposta de 100 decisões, como no
-[`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg); sem `data_julgamento_inicio`, ela começa em 01/01/2025,
-e `paginas` acima de 1 levanta `ValueError` antes de qualquer
-pedido.
-
-Com `fonte="eproc"`, os filtros `assunto_eproc`, `classe_eproc`,
-`vara_eproc` e `relator_eproc` recebem um nome ou uma lista, e
-`tipo_decisao="sentenca"` deixa só as sentenças. O nome é conferido
-nas listas que a própria busca traz, num pedido a mais, e o que não
-tem nenhuma decisão nela levanta `ValueError` com os mais parecidos.
-[`listar_facetas_eproc()`](#juscraper.courts.tjsp.client.TJSPScraper.listar_facetas_eproc) mostra os nomes que existem, com as
-contagens: o mesmo tema costuma ter vários.
-
-* **Parâmetros:**
-  * **pesquisa** – Termo livre buscado na decisão. Vazio, a busca vai só
-    pelos filtros. Até 120 caracteres.
-  * **paginas** – Páginas 1-based; `None` baixa todas. Com `"ambos"`,
-    vale para cada fonte; ignorado com `count_only=True`, com
-    `UserWarning`.
-  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjpgtjsp) de `InputCJPGTJSP`.
-    `max_passadas` e `tentativas_no_zero` só valem no eSAJ.
-    Com `"ambos"`, `count_only` soma as duas fontes, e
-    `retomada` grava cada uma na sua subpasta, `eproc` e
-    `esaj`.
-* **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
-  * **ValidationError** – Quando um filtro tem formato inválido, um filtro
-        só do eSAJ vem com `fonte="eproc"` ou `"ambos"`, um só do
-        eproc com `fonte="esaj"` ou `"ambos"`, a data de uma fonte
-        só com `"ambos"`, ou sem termo nem
-        filtro: o eSAJ recusa a busca com “Preencha ao menos um campo
-        de pesquisa.”.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – No eSAJ, quando o intervalo de datas passa de 1
-        ano com `paginas` (fora de `count_only`) ou com
-        `auto_chunk=False`; com `fonte="eproc"` ou `"ambos"`,
-        quando `paginas` passa da página 1, ou quando um filtro
-        `*_eproc` não existe na busca. No eSAJ, também quando vêm
-        `data_julgamento_*`, o nome antigo, e `data_disponibilizacao_*`.
-  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o eproc recusa o pedido duas
-        vezes, com 5 minutos entre elas: o IP está bloqueado. Depois
-        de baixada alguma parte, sai como `ColetaParcialError`.
-  * [**BuscaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.BuscaRecusadaError) – Quando o eSAJ recusa a busca mesmo assim; a
-        mensagem do portal vai no erro.
-  * **QueryTooLongError** – Quando `pesquisa` passa de 120 caracteres.
-  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Com `fonte="eproc"` ou `"ambos"`, quando
-        `retomada` é a pasta de uma coleta só do eSAJ.
-  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Quando a coleta para depois de baixar parte
-        do resultado, ou parte das páginas baixadas não pode ser lida;
-        o que foi lido vai em `.resultado`. Com `"ambos"`, também
-        quando o eproc falha depois do eSAJ.
-* **Retorna:**
-  Uma linha por decisão (colunas de `OutputCJPGTJSP` —
-  : `processo`, `classe`, `relator`, `orgao_julgador` e
-    `inteiro_teor`, a sentença inteira, nas duas fontes; `cd_processo`, `assunto`,
-    `comarca`, `foro` e `data_disponibilizacao` nas do eSAJ;
-    `id_jurisprudencia`, `tipo_documento`,
-    `data_julgamento` e `data_publicacao` nas do eproc), com
-    `fonte` dizendo de onde veio cada linha; `int` com o
-    total de resultados quando `count_only=True`. Nas linhas do
-    eproc, como nas do eSAJ, `orgao_julgador` é a vara e
-    `relator`, o magistrado. As datas vêm em `date`; a que
-    falta, e a `data_disponibilizacao` que o eSAJ grava como
-    30/12/1899 no lugar dela, sai vazia (`NaT`).
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjsp = jus.scraper("tjsp")
->>> df = tjsp.cjpg("dano moral", paginas=range(1, 3), vara="1-1-1")
->>> # As duas fontes, num dia:
->>> df = tjsp.cjpg("dano moral", fonte="ambos",
-...                data_disponibilizacao_inicio="25/11/2026",
-...                data_disponibilizacao_fim="25/11/2026",
-...                data_julgamento_inicio="25/11/2026",
-...                data_julgamento_fim="25/11/2026")
->>> n = tjsp.cjpg("dano moral", fonte="eproc", count_only=True)
->>> # No eproc, só as sentenças de alguns assuntos:
->>> df = tjsp.cjpg('"dano moral" ou "danos morais"', fonte="eproc", tipo_decisao="sentenca",
-...                assunto_eproc=["Inclusão Indevida em Cadastro de Inadimplentes",
-...                               "Inclusão Indevida em Cadastro de Inadimplentes (Direito Civil)"],
-...                data_julgamento_inicio="01/11/2026", data_julgamento_fim="30/11/2026")
-```
-
-#### cjpg_download(pesquisa='', paginas=None, diretorio=None, \*\*kwargs)
-
-Baixa as páginas HTML brutas do CJPG do TJSP (sem parsear).
-
-Recebe os parâmetros de [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg). Com `fonte="eproc"` ou
-`"ambos"`, as respostas de cada fonte vão para a sua subpasta,
-`eproc` e `esaj`, que [`cjpg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse) lê; no eproc, uma
-resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso das decisões
-que só o eproc tem sai só de [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg).
-O download do eproc que para no meio pode deixar na pasta parte de um
-dia, do qual faltam decisões.
-
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo livre. Default `""`. Até 120 caracteres.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta desta chamada, no lugar de [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
-    Não combina com `retomada`.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Os filtros de [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg).
-* **Retorna:**
-  Caminho do diretório onde os HTMLs foram salvos; com `retomada`,
-  : a pasta dela, que [`cjpg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse) lê.
-* **Levanta:**
-  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido, quando `diretorio` e
-      `retomada` vêm juntos ou, no eSAJ, `data_julgamento_*`, o
-      nome antigo, com `data_disponibilizacao_*`.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-#### cjpg_parse(path)
-
-Lê os arquivos baixados por [`cjpg_download()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg_download), ou a pasta de `retomada`.
-
-A pasta com as subpastas `esaj` e `eproc` (de `fonte="eproc"` ou
-`"ambos"`) é lida fonte a fonte; a sem elas, como a do eSAJ
-(`EsajCjpgScraper.cjpg_parse`).
-
-* **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados, ou a
-  pasta de `retomada`.
-* **Retorna:**
-  Uma linha por decisão, com `fonte`.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+Leva a saída do `cpopg` e do `cposg` ao formato comum de `jus.cpopg` e `jus.cposg`.
 
 #### baixar_acordao(cd_acordao, cd_foro, diretorio=None)
 
@@ -941,9 +772,60 @@ nem apagado.
 
 ```pycon
 >>> import juscraper as jus
->>> tjsp = jus.scraper("tjsp")
->>> df = tjsp.cposg("0000000-00.0000.0.00.0000")
+>>> tjal = jus.scraper("tjal")  # ou outro tribunal eSAJ, como o TJSP
+>>> df = tjal.cposg("0000000-00.0000.8.02.0001")
 ```
+
+#### cposg_download(id_cnj, `*`, diretorio=None, retomada=None)
+
+Baixa as páginas HTML do CPOSG.
+
+* **Parâmetros:**
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, como no [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta desta chamada, no lugar de [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
+    Não combina com `retomada`.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Como no [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg); cada processo vai para a pasta
+    com as linhas do [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg), e não em HTML.
+* **Retorna:**
+  `{CNJ formatado: motivo_falha}` dos processos que ficaram sem
+  : arquivo, com os motivos de [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg); vazio quando todos
+    foram baixados. As falhas também saem num `UserWarning` e
+    ficam gravadas na pasta, e [`cposg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse) as devolve no
+    DataFrame. Com `retomada`, a pasta dela, que
+    [`cposg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse) lê.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `id_cnj` não é texto nem coleção, ou é a
+        tabela inteira, um dicionário ou `bytes`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `diretorio` e `retomada` vêm juntos, antes de
+        qualquer pedido.
+* **Tipo de retorno:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### cposg_parse(path)
+
+Lê os arquivos HTML baixados por [`cposg_download()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_download).
+
+Com a coluna `motivo_falha`, como no [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg): o arquivo que não
+pode ser lido e o processo que [`cposg_download()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_download) não baixou nessa
+pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
+A pasta de `retomada` se lê sem aviso, que sai no download.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
+  subpasta `cposg` dela), ou a pasta de `retomada`.
+* **Retorna:**
+  Uma linha por arquivo, com `processo`, `id_cnj` (o número da
+  : pasta do arquivo, `None` no arquivo fora dela),
+    `cd_processo` (o código do nome do arquivo, `None` no
+    arquivo com outro nome e na pasta de `retomada` gravada
+    antes desta coluna), os dados do processo e
+    `motivo_falha`.
+* **Levanta:**
+  * [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – Quando `path` não existe.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando a pasta não tem arquivo de processo nem falha
+        de download registrada, como no [`cpopg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 #### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -1174,56 +1056,12 @@ a raiz das páginas do `cpopg`.
 * **Type:**
   `BASE_URL` mais `CPOPG_PATH`
 
-#### cposg_download(id_cnj, `*`, diretorio=None, retomada=None)
+#### *property* url_cposg *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
-Baixa as páginas HTML do CPOSG.
+a raiz das páginas do `cposg`.
 
-* **Parâmetros:**
-  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, como no [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg).
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta desta chamada, no lugar de [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
-    Não combina com `retomada`.
-  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Como no [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg); cada processo vai para a pasta
-    com as linhas do [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg), e não em HTML.
-* **Retorna:**
-  `{CNJ formatado: motivo_falha}` dos processos que ficaram sem
-  : arquivo, com os motivos de [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg); vazio quando todos
-    foram baixados. As falhas também saem num `UserWarning` e
-    ficam gravadas na pasta, e [`cposg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse) as devolve no
-    DataFrame. Com `retomada`, a pasta dela, que
-    [`cposg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_parse) lê.
-* **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `id_cnj` não é texto nem coleção, ou é a
-        tabela inteira, um dicionário ou `bytes`.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `diretorio` e `retomada` vêm juntos, antes de
-        qualquer pedido.
-* **Tipo de retorno:**
-  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-#### cposg_parse(path)
-
-Lê os arquivos HTML baixados por [`cposg_download()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_download).
-
-Com a coluna `motivo_falha`, como no [`cposg()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg): o arquivo que não
-pode ser lido e o processo que [`cposg_download()`](#juscraper.courts.tjsp.client.TJSPScraper.cposg_download) não baixou nessa
-pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
-A pasta de `retomada` se lê sem aviso, que sai no download.
-
-* **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
-  subpasta `cposg` dela), ou a pasta de `retomada`.
-* **Retorna:**
-  Uma linha por arquivo, com `processo`, `id_cnj` (o número da
-  : pasta do arquivo, `None` no arquivo fora dela),
-    `cd_processo` (o código do nome do arquivo, `None` no
-    arquivo com outro nome e na pasta de `retomada` gravada
-    antes desta coluna), os dados do processo e
-    `motivo_falha`.
-* **Levanta:**
-  * [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – Quando `path` não existe.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando a pasta não tem arquivo de processo nem falha
-        de download registrada, como no [`cpopg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse).
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+* **Type:**
+  `BASE_URL` mais `CPOSG_PATH`
 
 #### vinculos(processos, `*`, retomada=None)
 
@@ -1272,7 +1110,8 @@ número pedido é o do agravo. As movimentações não são baixadas.
     `recurso` ou `outro`, só pelo nome da classe.
     `processo_vinculado` é o número do outro processo: o mesmo do
     pedido na apelação; o antigo, sem o formato CNJ, quando a página
-    de 2º grau só traz esse (“533.01.2009.010301-0”); vazio no
+    de 2º grau só traz esse (“533.01.2009.010301-0”), que no TJAC,
+    no TJAL, no TJAM e no TJCE pode ser o do próprio pedido; vazio no
     incidente numerado (“Embargos de Declaração Cível - 50000”).
     O código do eSAJ em `id_vinculado` separa os processos de
     mesmo número. `classe`, `relacao` (o lugar da página) e
@@ -1291,6 +1130,175 @@ número pedido é o do agravo. As movimentações não são baixadas.
 >>> df = tjsp.vinculos("0016674-44.2023.8.26.0100")
 >>> df[["fonte", "situacao", "processo_vinculado", "classe"]]
 ```
+
+#### cjpg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [int](https://docs.python.org/3/builtins/functions.html#int)
+
+#### cjpg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[False], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### cjpg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: [bool](https://docs.python.org/3/builtins/functions.html#bool), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) | [int](https://docs.python.org/3/builtins/functions.html#int)
+
+#### cjpg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
+
+Cada fonte filtra a sua data. No eSAJ, `data_disponibilizacao_*` vai
+à data em que a sentença foi disponibilizada (a coluna
+`data_disponibilizacao`), a única que ele dá, e que pode vir dias
+depois da data em que ela foi dada. No eproc, `data_julgamento_*` vai
+à do julgamento. Com `fonte="ambos"`, passe as duas. No eSAJ,
+`data_julgamento_*` é o nome antigo do filtro: faz a mesma busca, com
+`DeprecationWarning`, e sai na 0.9.0.
+
+Com `fonte="esaj"` (o default), busca no eSAJ, como
+`EsajCjpgScraper.cjpg`. O eSAJ aceita até 1 ano entre
+`data_disponibilizacao_inicio` e `data_disponibilizacao_fim`; com
+`auto_chunk` (o default), o intervalo maior é dividido em janelas.
+
+No eSAJ, a busca sem resultados é repetida depois de 10 s, porque o
+portal às vezes responde zero a uma busca que tem decisões. O zero falso
+medido demora cerca de 30 s: enquanto a resposta vem demorada, a busca é
+repetida outras vezes, com pausas que somam até 190 s, em cada ano da
+busca dividida. Um
+`BuscaVaziaRepetidaWarning`
+avisa no começo, e `tentativas_no_zero` muda o número de consultas.
+
+Parte do primeiro grau já decide no eproc, e essas decisões não aparecem
+no eSAJ: o Juizado Especial Cível desde 31/03/2025, o cível desde
+21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026. `fonte="eproc"`
+busca só no eproc, e `fonte="ambos"`, nos dois. No eproc vêm as
+sentenças e as decisões monocráticas (`tipo_documento`). Com
+`fonte="esaj"`, a busca que chega a 31/03/2025, ou que não tem fim,
+emite `DecisoesNoEprocWarning`,
+uma vez por chamada. A medição está em `docs/condutas-dos-sistemas.md`.
+
+No eproc, a busca inteira (`paginas=None` e `auto_chunk=True`) é
+partida até cada pedaço caber numa resposta de 100 decisões, como no
+[`cjsg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjsg); sem `data_julgamento_inicio`, ela começa em 01/01/2025,
+e `paginas` acima de 1 levanta `ValueError` antes de qualquer
+pedido.
+
+Com `fonte="eproc"`, os filtros `assunto_eproc`, `classe_eproc`,
+`vara_eproc` e `relator_eproc` recebem um nome ou uma lista, e
+`tipo_decisao="sentenca"` deixa só as sentenças. O nome é conferido
+nas listas que a própria busca traz, num pedido a mais, e o que não
+tem nenhuma decisão nela levanta `ValueError` com os mais parecidos.
+[`listar_facetas_eproc()`](#juscraper.courts.tjsp.client.TJSPScraper.listar_facetas_eproc) mostra os nomes que existem, com as
+contagens: o mesmo tema costuma ter vários.
+
+* **Parâmetros:**
+  * **pesquisa** – Termo livre buscado na decisão. Vazio, a busca vai só
+    pelos filtros. Até 120 caracteres.
+  * **paginas** – Páginas 1-based; `None` baixa todas. Com `"ambos"`,
+    vale para cada fonte; ignorado com `count_only=True`, com
+    `UserWarning`.
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjpgtjsp) de `InputCJPGTJSP`.
+    `max_passadas` e `tentativas_no_zero` só valem no eSAJ.
+    Com `"ambos"`, `count_only` soma as duas fontes, e
+    `retomada` grava cada uma na sua subpasta, `eproc` e
+    `esaj`.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
+  * **ValidationError** – Quando um filtro tem formato inválido, um filtro
+        só do eSAJ vem com `fonte="eproc"` ou `"ambos"`, um só do
+        eproc com `fonte="esaj"` ou `"ambos"`, a data de uma fonte
+        só com `"ambos"`, ou sem termo nem
+        filtro: o eSAJ recusa a busca com “Preencha ao menos um campo
+        de pesquisa.”.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – No eSAJ, quando o intervalo de datas passa de 1
+        ano com `paginas` (fora de `count_only`) ou com
+        `auto_chunk=False`; com `fonte="eproc"` ou `"ambos"`,
+        quando `paginas` passa da página 1, ou quando um filtro
+        `*_eproc` não existe na busca. No eSAJ, também quando vêm
+        `data_julgamento_*`, o nome antigo, e `data_disponibilizacao_*`.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – Quando o eproc recusa o pedido duas
+        vezes, com 5 minutos entre elas: o IP está bloqueado. Depois
+        de baixada alguma parte, sai como `ColetaParcialError`.
+  * [**BuscaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.BuscaRecusadaError) – Quando o eSAJ recusa a busca mesmo assim; a
+        mensagem do portal vai no erro.
+  * **QueryTooLongError** – Quando `pesquisa` passa de 120 caracteres.
+  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Com `fonte="eproc"` ou `"ambos"`, quando
+        `retomada` é a pasta de uma coleta só do eSAJ.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Quando a coleta para depois de baixar parte
+        do resultado, ou parte das páginas baixadas não pode ser lida;
+        o que foi lido vai em `.resultado`. Com `"ambos"`, também
+        quando o eproc falha depois do eSAJ.
+* **Retorna:**
+  Uma linha por decisão (colunas de `OutputCJPGTJSP` —
+  : `processo`, `classe`, `relator`, `orgao_julgador` e
+    `inteiro_teor`, a sentença inteira, nas duas fontes; `cd_processo`, `assunto`,
+    `comarca`, `foro` e `data_disponibilizacao` nas do eSAJ;
+    `id_jurisprudencia`, `tipo_documento`,
+    `data_julgamento` e `data_publicacao` nas do eproc), com
+    `fonte` dizendo de onde veio cada linha; `int` com o
+    total de resultados quando `count_only=True`. Nas linhas do
+    eproc, como nas do eSAJ, `orgao_julgador` é a vara e
+    `relator`, o magistrado. As datas vêm em `date`; a que
+    falta, e a `data_disponibilizacao` que o eSAJ grava como
+    30/12/1899 no lugar dela, sai vazia (`NaT`).
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsp = jus.scraper("tjsp")
+>>> df = tjsp.cjpg("dano moral", paginas=range(1, 3), vara="1-1-1")
+>>> # As duas fontes, num dia:
+>>> df = tjsp.cjpg("dano moral", fonte="ambos",
+...                data_disponibilizacao_inicio="25/11/2026",
+...                data_disponibilizacao_fim="25/11/2026",
+...                data_julgamento_inicio="25/11/2026",
+...                data_julgamento_fim="25/11/2026")
+>>> n = tjsp.cjpg("dano moral", fonte="eproc", count_only=True)
+>>> # No eproc, só as sentenças de alguns assuntos:
+>>> df = tjsp.cjpg('"dano moral" ou "danos morais"', fonte="eproc", tipo_decisao="sentenca",
+...                assunto_eproc=["Inclusão Indevida em Cadastro de Inadimplentes",
+...                               "Inclusão Indevida em Cadastro de Inadimplentes (Direito Civil)"],
+...                data_julgamento_inicio="01/11/2026", data_julgamento_fim="30/11/2026")
+```
+
+#### cjpg_download(pesquisa='', paginas=None, diretorio=None, \*\*kwargs)
+
+Baixa as páginas HTML brutas do CJPG do TJSP (sem parsear).
+
+Recebe os parâmetros de [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg). Com `fonte="eproc"` ou
+`"ambos"`, as respostas de cada fonte vão para a sua subpasta,
+`eproc` e `esaj`, que [`cjpg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse) lê; no eproc, uma
+resposta por pedaço da busca, de 1,5 a 3 MB cada. O aviso das decisões
+que só o eproc tem sai só de [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg).
+O download do eproc que para no meio pode deixar na pasta parte de um
+dia, do qual faltam decisões.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo livre. Default `""`. Até 120 caracteres.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta desta chamada, no lugar de [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
+    Não combina com `retomada`.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Os filtros de [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg).
+* **Retorna:**
+  Caminho do diretório onde os HTMLs foram salvos; com `retomada`,
+  : a pasta dela, que [`cjpg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg_parse) lê.
+* **Levanta:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido, quando `diretorio` e
+      `retomada` vêm juntos ou, no eSAJ, `data_julgamento_*`, o
+      nome antigo, com `data_disponibilizacao_*`.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### cjpg_parse(path)
+
+Lê os arquivos baixados por [`cjpg_download()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg_download), ou a pasta de `retomada`.
+
+A pasta com as subpastas `esaj` e `eproc` (de `fonte="eproc"` ou
+`"ambos"`) é lida fonte a fonte; a sem elas, como a do eSAJ
+(`EsajCjpgScraper.cjpg_parse`).
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados, ou a
+  pasta de `retomada`.
+* **Retorna:**
+  Uma linha por decisão, com `fonte`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ## Schemas de entrada
 
@@ -1510,11 +1518,11 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 #### *field* baixar_movimentacoes *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-### *pydantic model* juscraper.courts.tjsp.schemas.InputCPOSGTJSP
+### *pydantic model* juscraper.courts._esaj.schemas.InputCPOSGEsaj
 
 Base: `ConsultaPorCnjEsaj`
 
-Filtros de `TJSPScraper.cposg()` e `TJSPScraper.cposg_download()`.
+Filtros de `EsajCposgScraper.cposg()` e `EsajCposgScraper.cposg_download()`.
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

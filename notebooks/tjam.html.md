@@ -6,7 +6,7 @@ Raspador da consulta de jurisprudência de segundo grau e das turmas recursais (
 |------------------|--------------|
 | cjsg             | Sim          |
 | cpopg            | Sim          |
-| cposg            | Não          |
+| cposg            | Sim          |
 
 ## Busca básica
 

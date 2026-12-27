@@ -570,37 +570,31 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>TJSP</p></td>
+<tr class="row-even"><td><p>TJSP, TJAC, TJAL, TJAM, TJCE e TJMS</p></td>
 <td><p>1º e 2º graus</p></td>
 <td><p>cumprimentos, incidentes, apelação, agravos</p></td>
 <td><p>sim</p></td>
 <td><p>sim</p></td>
 </tr>
-<tr class="row-odd"><td><p>TJAC, TJAL, TJAM, TJCE e TJMS</p></td>
-<td><p>só 1º grau</p></td>
-<td><p>cumprimentos e incidentes, sem os recursos do 2º grau</p></td>
-<td><p>sim, do cumprimento e do incidente</p></td>
-<td><p>sim, mas só do 1º grau</p></td>
-</tr>
-<tr class="row-even"><td><p>TJMG</p></td>
+<tr class="row-odd"><td><p>TJMG</p></td>
 <td><p>só 2º grau</p></td>
 <td><p>recursos, sem os cumprimentos</p></td>
 <td><p>sim, do agravo de instrumento</p></td>
 <td><p>nunca</p></td>
 </tr>
-<tr class="row-odd"><td><p>TRF1 e TRF3</p></td>
+<tr class="row-even"><td><p>TRF1 e TRF3</p></td>
 <td><p>1º e 2º graus</p></td>
 <td><p>só o recurso que mantém o número, como a apelação</p></td>
 <td><p>sim, quando o campo “Processo referência” está preenchido</p></td>
 <td><p>nunca</p></td>
 </tr>
-<tr class="row-even"><td><p>TRF5 e TJPE</p></td>
+<tr class="row-odd"><td><p>TRF5 e TJPE</p></td>
 <td><p>só 1º grau</p></td>
 <td><p>processos de 1º grau que citam o número em “Processo referência”, sem os recursos</p></td>
 <td><p>sim, pelo mesmo campo</p></td>
 <td><p>nunca</p></td>
 </tr>
-<tr class="row-odd"><td><p>TRF6</p></td>
+<tr class="row-even"><td><p>TRF6</p></td>
 <td><p>só 1º grau</p></td>
 <td><p>os “Processos relacionados”, sem dizer qual é o principal</p></td>
 <td><p>idem, como <code class="docutils literal notranslate"><span class="pre">relacionado</span></code></p></td>
@@ -671,13 +665,14 @@
 <li><p><strong>O cumprimento nos mesmos autos não aparece.</strong> O número do processo não muda, só a classe.</p></li>
 <li><p><strong>Nada é deduzido.</strong> Dois processos com as mesmas partes ou o mesmo assunto só aparecem ligados quando a fonte os liga.</p></li>
 <li><p><strong>Taxas não se comparam entre tribunais.</strong> Como cada portal mostra uma parte, a diferença entre dois tribunais pode ser só a do que cada um publica.</p></li>
+<li><p><strong>No TJMS, o 1º grau abre o Chrome.</strong> A busca de 1º grau pede um reCAPTCHA, como no <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>; a de 2º grau, não. O número antigo do próprio processo, que as páginas de 2º grau do TJMS e do TJSP também citam, não vira vínculo; nos outros quatro, ele pode aparecer como <code class="docutils literal notranslate"><span class="pre">relacionado</span></code>.</p></li>
 <li><p><strong>No TJSP, a consulta é a do eSAJ.</strong> O processo que corre no eproc sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>.</p></li>
 <li><p><strong>No TRF5, a consulta é a do PJe 2.x.</strong> O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, embora o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> o ache.</p></li>
 </ul>
 </section>
 <section id="quando-um-tribunal-falha">
 <h2>Quando um tribunal falha<a class="headerlink" href="#quando-um-tribunal-falha" title="Link para este cabeçalho">¶</a></h2>
-<p>A falha de um tribunal não descarta os outros. A chamada segue para o próximo e, no fim, levanta <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>. O <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> dele é a tabela, com os números do tribunal que falhou como <code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>, com o motivo. No TJSP, no TRF1 e no TRF3, se só um dos graus falha, as linhas do outro ficam, e a do grau que falhou traz o motivo:</p>
+<p>A falha de um tribunal não descarta os outros. A chamada segue para o próximo e, no fim, levanta <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>. O <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> dele é a tabela, com os números do tribunal que falhou como <code class="docutils literal notranslate"><span class="pre">nao_informado</span></code>, com o motivo. Nos tribunais em que <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> consulta os dois graus, se só um deles falha, as linhas do outro ficam, e a do grau que falhou traz o motivo:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">juscraper.core.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ColetaParcialError</span>
 
 <span class="k">try</span><span class="p">:</span>

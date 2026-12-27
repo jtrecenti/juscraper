@@ -9,7 +9,7 @@ Raspador das buscas de jurisprudência do Tribunal de Justiça de Mato Grosso do
 | baixar_acordao / baixar_acordaos   | Sim                           |
 | baixar_sentenca / baixar_sentencas | Sim                           |
 | cpopg                              | Sim (com o Chrome da máquina) |
-| cposg                              | Não                           |
+| cposg                              | Sim                           |
 
 ## Busca básica
 
