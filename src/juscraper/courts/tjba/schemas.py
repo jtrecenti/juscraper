@@ -19,7 +19,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
-from ...schemas.cjsg import Instancia, InstanciasMixin, exigir_alguma_ligada
+from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao, exigir_alguma_ligada
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
@@ -70,9 +70,9 @@ class InputCJSGTJBA(SearchBase, InstanciasMixin, DataPublicacaoMixin, AutoChunkM
     )
     tipo_acordaos: bool = Field(
         default=True,
-        description="``False`` traz só o que o portal rotula de ``DECISAO_MONOCRATICA`` em ``tipo_decisao``. O padrão "
-        "traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, "
-        "também as monocráticas do PJe.",
+        description="``False`` traz só o que o portal rotula de ``DECISAO_MONOCRATICA`` em ``tipo_decisao_portal``. "
+        "O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem "
+        "termo, também as monocráticas do PJe.",
     )
     tipo_decisoes_monocraticas: bool = Field(
         default=True,
@@ -122,7 +122,8 @@ class OutputCJSGTJBA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     orgao_julgador_id: str | int | None = None
     classe: str | None = None
     classe_id: str | int | None = None
-    tipo_decisao: str | None = None
+    tipo_decisao: TipoDaDecisao | None = None
+    tipo_decisao_portal: str | None = None
     instancia: Instancia | None = None
     hash: str | None = None
     inteiro_teor: str | None = None

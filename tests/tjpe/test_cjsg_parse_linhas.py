@@ -114,9 +114,9 @@ def test_monocratica_traz_o_texto_em_decisao():
     assert len(linha["decisao"]) == 1221
 
 
-def test_tipo_de_decisao_fora_dos_conhecidos_sai_como_veio():
-    """``tipoSentenca`` diferente de ``A`` e ``D`` sai como a API o deu, como diz ``_TIPO_DECISAO``."""
-    assert _linha("monocraticas", 0, tipoSentenca="X")["tipo_decisao"] == "X"
+def test_tipo_de_decisao_fora_dos_conhecidos_sai_vazio():
+    """``tipoSentenca`` diferente de ``A`` e ``D`` não vira tipo nenhum, como diz ``_TIPO_DECISAO``."""
+    assert _linha("monocraticas", 0, tipoSentenca="X")["tipo_decisao"] is None
     assert _linha("monocraticas", 0, tipoSentenca=None)["tipo_decisao"] is None
 
 

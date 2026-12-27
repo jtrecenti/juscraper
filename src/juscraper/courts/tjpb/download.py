@@ -24,7 +24,7 @@ from juscraper.utils.divisao import (
 from juscraper.utils.pagination import RespostaJson, Retomada
 
 from .acordao import PERFIL_ACORDAO, DocumentoIndisponivelError, campo_do_registro, url_do_documento
-from .parse import DATA_DO_DOCUMENTO, cjsg_parse_manager
+from .parse import DATA_DO_DOCUMENTO, TIPO_DO_DOCUMENTO, cjsg_parse_manager
 from .schemas import BASE_URL, LISTAS_DE_IDS, InputCJSGTJPB
 
 CLASSES_URL = LISTAS_DE_IDS["id_classe"][0]
@@ -297,6 +297,8 @@ def cjsg_download_manager(
             perfil="cjsg",
         )
         pagina: dict = exigir_json(resp, dict)
+        for item in _RESPOSTA.lista(pagina) or []:
+            item[TIPO_DO_DOCUMENTO] = "monocratica" if inp.decisoes else "acordao"
         if pela_do_documento:
             datas.completar(pagina, inicio, fim)
         return pagina

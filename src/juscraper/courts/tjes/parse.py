@@ -13,7 +13,7 @@ from juscraper.core.tabelas import (
     coerce_iso_date_columns,
     colunas_na_ordem,
 )
-from juscraper.schemas.cjsg import instancia_do_orgao
+from juscraper.schemas.cjsg import TipoDaDecisao, instancia_do_orgao
 
 from .exceptions import DecisoesRepetidasWarning
 
@@ -44,7 +44,7 @@ _MAIN_FIELDS = [
 # Ordem das colunas: as principais primeiro, com o número antigo (logo depois de ``processo``,
 # o primeiro de ``_MAIN_FIELDS``), a instância (depois do órgão), a hora da juntada e as datas dos cores legados.
 _ORDEM_COLUNAS = [
-    "processo", "numero_antigo", *_MAIN_FIELDS[1:4], "instancia", *_MAIN_FIELDS[4:],
+    "processo", "numero_antigo", *_MAIN_FIELDS[1:4], "instancia", "tipo_decisao", *_MAIN_FIELDS[4:],
     "data_hora_juntada", "data_julgamento", "data_hora_julgamento", "data_publicacao",
 ]
 
@@ -144,6 +144,10 @@ _CAMPOS_POR_CORE = {
 _SEGMENTO_TJES: Final = "808"
 
 
+# Os cores legados não dizem o tipo da decisão, que neles sai vazio.
+_TIPO_DO_CORE: dict[object, TipoDaDecisao] = {"pje2g": "acordao", "pje2g_mono": "monocratica"}
+
+
 def _digito_verificador_confere(cnj: str) -> bool:
     """Diz se o CNJ de 20 dígitos tem o dígito verificador certo (módulo 97, Resolução CNJ 65/2008)."""
     return 98 - int(cnj[:7] + cnj[9:] + "00") % 97 == int(cnj[7:9])
@@ -198,7 +202,7 @@ def _colunas_do_core(core: str) -> dict[str, None]:
     if core == "turma_recursal_legado":
         colunas["data_hora_julgamento"] = None
     if core != CJPG_CORE:
-        colunas["instancia"] = None
+        colunas |= {"instancia": None, "tipo_decisao": None}
     return colunas
 
 
@@ -232,6 +236,7 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
             if core != CJPG_CORE:
                 # Os cores legados não têm ``jurisdicao``, e o nome do órgão deles diz a turma.
                 linha["instancia"] = instancia_do_orgao(linha.get("jurisdicao") or linha["orgao_julgador"])
+                linha["tipo_decisao"] = _TIPO_DO_CORE.get(core)
             linhas.append(linha)
     df = pd.DataFrame(linhas, columns=list(colunas or _colunas_do_core(core_sem_pagina)))
     df = colunas_na_ordem(df, _ORDEM_COLUNAS)

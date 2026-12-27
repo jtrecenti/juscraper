@@ -118,7 +118,8 @@ class TJMTScraper(ConstrutorMixin, CjsgDownloadScraper[InputCJSGTJMT]):
 
         Returns:
             Uma linha por documento, com ``instancia`` (``"segundo_grau"`` ou
-                ``"turma_recursal"``) e as datas em ``datetime.date``, vazias
+                ``"turma_recursal"``), ``tipo_decisao`` (``"acordao"`` ou
+                ``"monocratica"``; ``tipo`` é o nome da API) e as datas em ``datetime.date``, vazias
                 quando a API grava 01/01/0001 no lugar da que falta. ``id`` vem
                 ``0`` nas decisões monocráticas antigas (``origem="Proteus"``); para
                 deduplicar, use ``uuid``. ``inteiro_teor`` traz o texto inteiro, sem

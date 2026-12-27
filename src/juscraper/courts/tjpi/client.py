@@ -102,6 +102,9 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
                 ``classe``; nas súmulas, saem vazios. ``instancia``, do nome do
                 órgão, diz de quem é a decisão (``"segundo_grau"`` ou
                 ``"turma_recursal"``) e sai vazia sem ele.
+                ``tipo`` é a etiqueta do portal, e ``tipo_decisao``, ``"acordao"``,
+                ``"monocratica"`` (a "Decisão Terminativa") ou, nas súmulas e nas
+                teses, vazia.
                 Fora dos acórdãos, ``ementa`` é a da própria decisão, com ou sem o
                 rótulo "Ementa", e sai ``None`` quando não há uma, como nas súmulas,
                 ou quando o texto foge das formas que o parser reconhece.

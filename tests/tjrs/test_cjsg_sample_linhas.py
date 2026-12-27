@@ -46,6 +46,7 @@ def test_cjsg_parse_linha_inteira_do_sample():
         "assunto": "Execução Penal",
         "nome_tribunal": "Tribunal de Justiça do RS",
         "instancia": "segundo_grau",
+        "tipo_decisao": "acordao",
         "tipo_processo": "Embargos Infringentes e de Nulidade",
         "url": "https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo=80009491520268210001",
         "documento_tiff": 0,

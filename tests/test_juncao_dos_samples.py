@@ -41,6 +41,8 @@ TIPO_DAS_COMUNS: dict[Metodo, dict[str, type]] = {
         "classe": str,
         "assunto": str,
         "orgao_julgador": str,
+        "instancia": str,
+        "tipo_decisao": str,
         "relator": str,
         "ementa": str,
     },

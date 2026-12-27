@@ -45,7 +45,7 @@ def test_decisao_sem_ementa_sai_none_sem_pedido_so_dela():
     df = jus.scraper("tjpr").cjsg(paginas=1, **BUSCA_NO_INTEIRO_TEOR)
 
     assert len(responses.calls) == 3
-    assert sorted(df["tipo_decisao"]) == ["Acórdão"] * 4 + ["Decisão monocrática"]
+    assert sorted(df["tipo_decisao"]) == ["acordao"] * 4 + ["monocratica"]
     sem_ementa = df["id_documento"] == MONOCRATICA_SEM_EMENTA
     assert df["ementa"].isna().tolist() == sem_ementa.tolist()
     assert not df["ementa"].str.contains(r"\.\.\.$", na=False).any()

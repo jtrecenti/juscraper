@@ -9,6 +9,7 @@ from typing import Any, ClassVar, Generic, NoReturn, TypeVar
 from juscraper.common.opcoes import CatalogosLidos
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.schemas import SearchBase
@@ -82,6 +83,29 @@ class ConstrutorComPastaMixin(PastaDeDownloadMixin, HTTPScraper):
         self.set_download_path(download_path)
 
 
+def com_tipo_da_decisao(tabela: pd.DataFrame, tipos: Mapping[str, str | None]) -> pd.DataFrame:
+    """A tabela com o tipo comum também nas páginas que a pasta de ``retomada`` da 0.7.0 guardou com o rótulo do portal.
+
+    O rótulo delas passa para ``tipo_decisao_portal``, a coluna que as páginas novas já trazem.
+
+    Args:
+        tabela: A tabela do ``cjsg``.
+        tipos: O valor de ``tipo_decisao`` para cada rótulo do portal; ``None`` quando a página guardada não basta
+            para dizê-lo.
+    """
+    if not tipos or "tipo_decisao" not in tabela.columns:
+        return tabela
+    atual = tabela["tipo_decisao"]
+    antigas = atual.isin(list(tipos))
+    if not antigas.any():
+        return tabela
+    novos = [tipos.get(valor, valor) for valor in atual]
+    rotulos = atual.where(antigas, tabela.get("tipo_decisao_portal"))
+    return tabela.assign(
+        tipo_decisao=pd.Series(novos, index=tabela.index, dtype=object), tipo_decisao_portal=rotulos.astype(object)
+    )
+
+
 class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
     """Valida os filtros e abre a retomada antes de chamar o download do tribunal.
 
@@ -89,10 +113,13 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
     com ``staticmethod``. Se o portal exige outra assinatura, implemente ``_baixar_cjsg``.
     O tamanho fixo da página, que o schema não tem, vai em ``_opcoes_da_pasta``: se ele
     mudar, a pasta de ``retomada`` antiga é recusada.
+    ``_tipos_da_pasta_antiga`` diz o ``tipo_decisao`` de cada rótulo que a pasta da 0.7.0 guardou na coluna
+    (:func:`com_tipo_da_decisao`).
     """
 
     INPUT_CJSG: type[_Entrada]
     _opcoes_da_pasta: ClassVar[OpcoesDaPasta | None] = None
+    _tipos_da_pasta_antiga: ClassVar[Mapping[str, str | None]] = {}
     _cjsg_download: Callable[..., list]
 
     def cjsg_download(
@@ -113,6 +140,8 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
         Raises:
             TypeError: Quando os únicos erros são nomes de filtros desconhecidos.
             ValidationError: Para os demais erros do schema.
+            ColetaParcialError: Falha depois de outra página baixada, com o que
+                foi baixado em ``resultado``.
 
         Returns:
             Lista de respostas do portal ou, com ``retomada``, o caminho da
@@ -131,13 +160,20 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
             kwargs=kwargs,
             conferir_pesquisa=True,
         )
-        return baixar_com_retomada(
-            inp,
-            tribunal=self.tribunal_name,
-            metodo="cjsg",
-            baixar=lambda retomada: self._baixar_cjsg(inp, retomada),
-            opcoes=self._opcoes_da_pasta,
-        )
+        try:
+            return baixar_com_retomada(
+                inp,
+                tribunal=self.tribunal_name,
+                metodo="cjsg",
+                baixar=lambda retomada: self._baixar_cjsg(inp, retomada),
+                opcoes=self._opcoes_da_pasta,
+            )
+        except ColetaParcialError as erro:
+            erro.ajustar_resultado(self._com_tipo_da_decisao)
+            raise
+
+    def _com_tipo_da_decisao(self, tabela: pd.DataFrame) -> pd.DataFrame:
+        return com_tipo_da_decisao(tabela, self._tipos_da_pasta_antiga)
 
     def _com_pedidos(
         self, baixar: Callable[..., list], *args: Any, **kwargs: Any
@@ -187,4 +223,6 @@ class CjsgScraper(CjsgDownloadScraper[_Entrada]):
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
         """
-        return tabela_da_retomada(resultados_brutos, self._cjsg_parse, tribunal=self.tribunal_name, metodo="cjsg")
+        return self._com_tipo_da_decisao(
+            tabela_da_retomada(resultados_brutos, self._cjsg_parse, tribunal=self.tribunal_name, metodo="cjsg")
+        )

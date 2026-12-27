@@ -10,8 +10,9 @@ para defeito ou para mudar esta lista. Entre parênteses, o que confere cada um.
   páginas (``tests/tjba/test_cjsg_contract.py``).
 * Combinação de filtros que o portal ignora é recusada antes do pedido: os dois tipos e as duas instâncias desligados, o
   relator pelo id, e o relator, o órgão ou a classe fora da lista (``tests/tjba/test_cjsg_filters_contract.py``).
-* A tabela diz só o que a API sustenta: ``inteiro_teor`` vazio onde o texto vem pela metade, ``tipo_decisao`` com o
-  rótulo do portal e aviso quando ele tira os acórdãos do SAJ (``tests/tjba/test_inteiro_teor_parse.py``).
+* A tabela diz só o que a API sustenta: ``inteiro_teor`` vazio onde o texto vem pela metade, ``tipo_decisao``
+  vazio na "monocrática" do SAJ e aviso quando o rótulo do portal tira os acórdãos dele
+  (``tests/tjba/test_inteiro_teor_parse.py``).
 * Duas decisões que só diferem no texto são duas, com ou sem ``hash`` (``tests/tjba/test_cjsg_contract.py``), e a pasta
   de ``retomada`` começada com outra chave é recusada (``tests/tjba/test_cjsg_filters_contract.py``).
 

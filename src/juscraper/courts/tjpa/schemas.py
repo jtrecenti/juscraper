@@ -21,7 +21,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia, InstanciasMixin
+from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao
 from .exceptions import FiltroDeDataIncompletoWarning
 
 # Valores aceitos em ``sort_by``.
@@ -183,6 +183,7 @@ class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     origem: str | None = None
     # Pela ``origem`` da linha.
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
     classe: str | None = None
     id_classe: str | int | None = None
     assunto: str | None = None

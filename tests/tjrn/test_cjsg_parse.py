@@ -28,6 +28,7 @@ from tests._helpers import load_sample
 ])
 def test_cjsg_parse_preenche_relator_e_tipo_decisao(sample):
     """``relator`` vem de ``magistrado`` e ``tipo_decisao`` de ``tipo_teor``, linha a linha."""
+    tipos = {"Acórdão": "acordao", "Decisão": "monocratica", "Sentença": "sentenca"}
     bruto = json.loads(load_sample("tjrn", f"cjsg/{sample}.json"))
     fontes = [hit["_source"] for hit in bruto["hits"]["hits"]]
 
@@ -35,7 +36,8 @@ def test_cjsg_parse_preenche_relator_e_tipo_decisao(sample):
 
     assert fontes
     assert df["relator"].tolist() == [f["magistrado"] for f in fontes]
-    assert df["tipo_decisao"].tolist() == [f["tipo_teor"] for f in fontes]
+    assert df["tipo_decisao_portal"].tolist() == [f["tipo_teor"] for f in fontes]
+    assert df["tipo_decisao"].tolist() == [tipos[f["tipo_teor"]] for f in fontes]
     assert df[["relator", "tipo_decisao"]].notna().all().all()
 
 
@@ -118,7 +120,8 @@ def test_cjsg_parse_linha_inteira_do_pje():
         "colegiado": "1ª Turma Recursal",
         "instancia": "turma_recursal",
         "relator": "JOAO AFONSO MORAIS PORDEUS",
-        "tipo_decisao": "Acórdão",
+        "tipo_decisao": "acordao",
+        "tipo_decisao_portal": "Acórdão",
         "data_julgamento": date(2026, 4, 23),
         "data_hora_julgamento": pd.NaT,
         "data_publicacao": date(2026, 4, 23),
@@ -145,7 +148,8 @@ def test_cjsg_parse_linha_inteira_do_saj():
         "colegiado": None,
         "instancia": "segundo_grau",
         "relator": "Des. Claudio Santos",
-        "tipo_decisao": "Acórdão",
+        "tipo_decisao": "acordao",
+        "tipo_decisao_portal": "Acórdão",
         "data_julgamento": date(2020, 7, 7),
         "data_hora_julgamento": pd.NaT,
         "data_publicacao": date(2020, 7, 7),
