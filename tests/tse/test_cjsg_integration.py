@@ -68,6 +68,21 @@ def test_cjsg_de_um_tre_com_tipos_e_data_de_publicacao(tse):
         assert any(date(2025, 2, 1) <= data <= date(2025, 2, 28) for data in datas), datas
 
 
+def test_cjsg_sem_termo_lista_a_classe_inteira(tse):
+    """As consultas julgadas em 2020, 92 em 26/12/2026: o portal as guarda como ``CTA`` e ``CtaEl``."""
+    df = tse.cjsg(
+        "",
+        classe="Consulta",
+        tipo_decisao=["Acórdão", "Resolução", "Decisão monocrática", "Decisão sem resolução"],
+        data_julgamento_inicio="01/01/2020",
+        data_julgamento_fim="31/12/2020",
+    )
+
+    assert len(df) >= 90
+    assert df["codigo_decisao"].is_unique
+    assert set(df["siglaClasse"]) == {"CTA", "CtaEl"}
+
+
 def test_cjsg_sem_resultado(tse):
     df = tse.cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
 
