@@ -8,6 +8,7 @@ from pydantic import BeforeValidator, Field, field_validator, model_validator
 from ...schemas import (
     DataPublicacaoMixin,
     OutputCJSGBase,
+    OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
@@ -128,8 +129,10 @@ class InputCJSGTJGO(SearchBase, InstanciasMixin, DataPublicacaoMixin, RetomadaMi
         return self
 
 
-class OutputCJSGTJGO(OutputCJSGBase, OutputRelatoriaMixin):
-    """Colunas de :meth:`TJGOScraper.cjsg`; ``orgao_julgador`` é a "serventia" do portal, a câmara ou turma (#12)."""
+class OutputCJSGTJGO(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
+    """Colunas de :meth:`TJGOScraper.cjsg`, com ``data_publicacao`` e sem ``data_julgamento``."""
+
+    # ``orgao_julgador`` é a "serventia" do portal, a câmara ou turma (#12).
 
     instancia: Instancia | None = None
     id_arquivo: str | None = None
