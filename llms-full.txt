@@ -570,7 +570,7 @@ uv add 'juscraper[navegador,captcha]'
 |-------------|-----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `navegador` | Playwright      | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](), [TJGO]() e [TJMS]()). |
 | `tls`       | curl_cffi       | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite.                                                                                                                                                                                                                                                                                                                                                 |
-| `captcha`   | txtcaptcha      | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico) e `cpopg` e `vinculos` do TRF6.                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `captcha`   | txtcaptcha      | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico), `cpopg` e `vinculos` do TRF6, e `cpopg` do TRF5 para os processos que só o PJe 1.x tem.                                                                                                                                                                                                                                                                                                                                                                               |
 
 Quando um método precisa de um extra que não está instalado, ele levanta
 `ExtraAusenteError` (uma subclasse de `ImportError`) com o nome do extra que
@@ -657,22 +657,23 @@ CAPTCHA que o servidor não confere é só enfeite, e o juscraper o ignora. A
 última coluna traz o teste de 22 de dezembro de 2026 num Chrome comum, que a
 seção seguinte explica.
 
-| Fonte       | Onde                                       | CAPTCHA                                                              | O que o portal pede                                                                                               | Situação no juscraper                                                                     | Chrome comum (22/12/2026)                                                                   |
-|-------------|--------------------------------------------|----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| TSE e TREs  | busca de jurisprudência                    | hCaptcha invisível, conferido                                        | um token novo a cada busca                                                                                        | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA         | token sem desafio em 0,3 s                                                                  |
-| TJGO        | busca de jurisprudência e inteiro teor     | Cloudflare Turnstile, conferido                                      | um token a cada termo buscado; as páginas seguintes do mesmo termo e os arquivos que a busca listou vêm sem token | `cjsg` e, quando preciso, `baixar_acordaos` geram o token num Chrome comum, um a cada 3 s | token sem clique em uns 2 s                                                                 |
-| TJMA        | busca de jurisprudência                    | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca                                                                                              | raspador retirado                                                                         | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto              |
-| TJMS        | `cpopg`                                    | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca                                                                                             | `cpopg` gera o token num Chrome comum, um a cada 3 s                                      | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada                      |
-| TJAP        | busca de jurisprudência                    | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
-| TJSE        | busca de jurisprudência                    | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | como no TJAP                                                                                |
-| TRF2        | consulta processual (eproc)                | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | como no TJAP                                                                                |
-| TRF4        | consulta processual unificada              | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | não testado: o portal respondia erro do servidor (HTTP 500)                                 |
-| TJBA        | `cpopg` (PJe de 1º grau)                   | Tencent Captcha, de arrastar a peça de um quebra-cabeça, conferido   | um arrasto a cada busca                                                                                           | `cpopg` não implementado                                                                  | o quebra-cabeça aparece; o arrasto de uma pessoa passa e vale para aquela busca só          |
-| TJAC e TJAM | acórdão pelo código (`cd_acordao`)         | Google reCAPTCHA v2 com a caixa “Não sou um robô”                    | uma validação libera 20 documentos no TJAC e 10 no TJAM                                                           | contornado: o acórdão vem pela movimentação do processo                                   | a caixa aparece                                                                             |
-| TJMG        | `cjsg`, `cjpg` e, em parte do dia, `cposg` | imagem com 5 dígitos                                                 | uma leitura por busca e outra a cada 15 páginas de resultado                                                      | resolvido pelo extra `captcha`                                                            | não se aplica                                                                               |
-| TRF6        | `cpopg` e `vinculos`                       | imagem com texto                                                     | a cada consulta                                                                                                   | resolvido pelo extra `captcha`                                                            | não se aplica                                                                               |
-| TJRJ e TRF5 | busca                                      | Google reCAPTCHA que o servidor não confere                          | nada                                                                                                              | funciona                                                                                  | não se aplica                                                                               |
-| TJPE        | `cpopg`                                    | Google reCAPTCHA desligado no servidor                               | nada                                                                                                              | funciona                                                                                  | não se aplica                                                                               |
+| Fonte                 | Onde                                       | CAPTCHA                                                              | O que o portal pede                                                                                               | Situação no juscraper                                                                     | Chrome comum (22/12/2026)                                                                   |
+|-----------------------|--------------------------------------------|----------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| TSE e TREs            | busca de jurisprudência                    | hCaptcha invisível, conferido                                        | um token novo a cada busca                                                                                        | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA         | token sem desafio em 0,3 s                                                                  |
+| TJGO                  | busca de jurisprudência e inteiro teor     | Cloudflare Turnstile, conferido                                      | um token a cada termo buscado; as páginas seguintes do mesmo termo e os arquivos que a busca listou vêm sem token | `cjsg` e, quando preciso, `baixar_acordaos` geram o token num Chrome comum, um a cada 3 s | token sem clique em uns 2 s                                                                 |
+| TJMA                  | busca de jurisprudência                    | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca                                                                                              | raspador retirado                                                                         | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto              |
+| TJMS                  | `cpopg`                                    | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca                                                                                             | `cpopg` gera o token num Chrome comum, um a cada 3 s                                      | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada                      |
+| TJAP                  | busca de jurisprudência                    | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
+| TJSE                  | busca de jurisprudência                    | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | como no TJAP                                                                                |
+| TRF2                  | consulta processual (eproc)                | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | como no TJAP                                                                                |
+| TRF4                  | consulta processual unificada              | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                                                             | raspador retirado                                                                         | não testado: o portal respondia erro do servidor (HTTP 500)                                 |
+| TJBA                  | `cpopg` (PJe de 1º grau)                   | Tencent Captcha, de arrastar a peça de um quebra-cabeça, conferido   | um arrasto a cada busca                                                                                           | `cpopg` não implementado                                                                  | o quebra-cabeça aparece; o arrasto de uma pessoa passa e vale para aquela busca só          |
+| TJAC e TJAM           | acórdão pelo código (`cd_acordao`)         | Google reCAPTCHA v2 com a caixa “Não sou um robô”                    | uma validação libera 20 documentos no TJAC e 10 no TJAM                                                           | contornado: o acórdão vem pela movimentação do processo                                   | a caixa aparece                                                                             |
+| TJMG                  | `cjsg`, `cjpg` e, em parte do dia, `cposg` | imagem com 5 dígitos                                                 | uma leitura por busca e outra a cada 15 páginas de resultado                                                      | resolvido pelo extra `captcha`                                                            | não se aplica                                                                               |
+| TRF6                  | `cpopg` e `vinculos`                       | imagem com texto                                                     | a cada consulta                                                                                                   | resolvido pelo extra `captcha`                                                            | não se aplica                                                                               |
+| TRF5                  | `cpopg` no PJe 1.x das seções judiciárias  | imagem com 6 dígitos                                                 | uma leitura por busca                                                                                             | resolvido pelo extra `captcha`                                                            | não se aplica                                                                               |
+| TJRJ e TRF5 (PJe 2.x) | busca                                      | Google reCAPTCHA que o servidor não confere                          | nada                                                                                                              | funciona                                                                                  | não se aplica                                                                               |
+| TJPE                  | `cpopg`                                    | Google reCAPTCHA desligado no servidor                               | nada                                                                                                              | funciona                                                                                  | não se aplica                                                                               |
 
 Alguns portais bloqueiam o acesso automatizado sem CAPTCHA, com filtros que
 examinam o pedido. O juscraper passa por eles assim:
@@ -6669,7 +6670,7 @@ Consulta pública do PJe de 1º grau do TRF5, que o método cpopg preenche por v
 
 # TRF5: Tribunal Regional Federal da 5ª Região
 
-Consulta processual pública (`cpopg`) da Justiça Federal da 5ª Região (AL, CE, PB, PE, RN, SE), pelo sistema `ConsultaPublica` do PJe, em [pje1g.trf5.jus.br/pjeconsulta/](https://pje1g.trf5.jus.br/pjeconsulta/ConsultaPublica/listView.seam). Este notebook mostra a consulta de um ou vários processos, as movimentações, as partes e o download das peças.
+Consulta processual pública (`cpopg`) da Justiça Federal da 5ª Região (AL, CE, PB, PE, RN, SE), pelo sistema `ConsultaPublica` do PJe, em [pje1g.trf5.jus.br/pjeconsulta/](https://pje1g.trf5.jus.br/pjeconsulta/ConsultaPublica/listView.seam). O processo que esse sistema (o PJe 2.x) não acha é procurado no PJe 1.x da seção judiciária, onde ficaram os que não foram migrados em 2025, como os baixados; essa parte exige o extra `captcha` (`pip install 'juscraper[captcha]'`). Este notebook mostra a consulta de um ou vários processos, as movimentações, as partes e o download das peças.
 
 | Funcionalidade   | Disponível   |
 |------------------|--------------|
@@ -6766,7 +6767,7 @@ TRF5 cpopg: 100%|██████████| 2/2 [00:04<00:00,  2.04s/it]
 
 ## Processos que o portal público não devolve
 
-Quando um CNJ não aparece na consulta pública (não existe, está em segredo de justiça ou ficou no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025; veja [onde procurar](https://www.trf5.jus.br/index.php/pje)), a linha traz só `id_cnj` e `motivo_falha` igual a `nao_encontrado`, com um `UserWarning`. As outras colunas voltam como `None`/`NaN`, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
+Quando um CNJ não aparece na consulta pública (não existe ou está em segredo de justiça), a linha traz só `id_cnj` e `motivo_falha` igual a `nao_encontrado`, com um `UserWarning`. As outras colunas voltam como `None`/`NaN`, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
 
 ```ipython3
 import pandas as pd
@@ -6784,7 +6785,7 @@ motivo_falha: nao_encontrado
 ```myst-ansi
 TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  6.41it/s]
 
-/tmp/ipykernel.py:3: UserWarning: TRF5Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994050000: nao_encontrado. nao_encontrado: a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado no PJe 1.x, como os baixados que não foram migrados em 2025; procure-o na "Consulta Pública PJe 1.X" da seção judiciária, em https://www.trf5.jus.br/index.php/pje. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
+/tmp/ipykernel.py:3: UserWarning: TRF5Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994050000: nao_encontrado. nao_encontrado: nem a consulta do PJe 2.x nem a do PJe 1.x da seção judiciária do número, quando ele aponta uma, mostram o processo, que pode não existir ou estar em segredo de justiça. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
   df_missing = trf5.cpopg("00000000020994050000")
 ```
 
@@ -8466,7 +8467,7 @@ O JusBR e o PDPJ consultam processos de qualquer tribunal, mas pedem login; `jus
 
 No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc.
 
-No TRF5, a consulta é a do PJe 2.x. Os processos que não foram migrados para ele em 2025, como os baixados, continuam só no PJe 1.x da seção judiciária e saem com `nao_encontrado`. O aviso traz o endereço onde procurá-los.
+No TRF5, a consulta é a do PJe 2.x e, para o que ela não acha, a do PJe 1.x da seção judiciária do número, onde continuam os processos que não foram migrados em 2025, como os baixados. O PJe 1.x pede um captcha por busca, lido pelo extra `captcha` ([Instalação](setup.html.md)); sem ele, esses processos saem com `nao_encontrado`, e o aviso diz que faltou consultar o 1.x.
 
 Para os recursos e cumprimentos de sentença ligados a cada número, use [`jus.vinculos`](vinculos.html.md).
 
@@ -8621,7 +8622,7 @@ A coluna `situacao` separa três respostas:
 - **Nada é deduzido.** Dois processos com as mesmas partes ou o mesmo assunto só aparecem ligados quando a fonte os liga.
 - **Taxas não se comparam entre tribunais.** Como cada portal mostra uma parte, a diferença entre dois tribunais pode ser só a do que cada um publica.
 - **No TJSP, a consulta é a do eSAJ.** O processo que corre no eproc sai `nao_encontrado`.
-- **No TRF5, a consulta é a do PJe 2.x.** O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai `nao_encontrado`.
+- **No TRF5, a consulta é a do PJe 2.x.** O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai `nao_encontrado`, embora o `cpopg` o ache.
 
 ## Quando um tribunal falha
 
@@ -12333,9 +12334,11 @@ falhas = res["basicos"].query("motivo_falha.notna()")
 No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
 `nao_encontrado` é o processo que a consulta pública não devolve: o que não
 existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
-grau. O portal não diz qual dos casos é. No TRF5, é também o processo que ficou
-no PJe antigo (1.x), como os baixados que não foram migrados em 2025: o aviso
-diz onde procurá-lo ([Condutas dos sistemas](condutas-dos-sistemas.html.md)).
+grau. O portal não diz qual dos casos é. No TRF5, o `cpopg`
+procura também no PJe antigo (1.x), onde ficaram os baixados que não foram
+migrados em 2025 ([Condutas dos sistemas](condutas-dos-sistemas.html.md)). Sem o
+extra `captcha`, ele não consegue: o aviso diz isso, e a `retomada` feita depois
+com o extra procura de novo os que ficaram `nao_encontrado`.
 
 No `cpopg` do JusBR, é o que a listagem responde com 404. No PDPJ, é o que a
 API diz não existir, menos no `existe`, em que a ausência é a resposta: a
@@ -13589,17 +13592,17 @@ Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 2
 
 **O efeito na pesquisa.** Quem consulta uma lista de processos perde sobretudo os encerrados, e o que sobra parece mais lento e menos resolvido do que é. Em 26/12/2026, 13 de 13 ações civis públicas que o DataJud registra no 1º grau do TRF5 (sete com número de 2023 e seis com número mais antigo) não apareciam no PJe 2.x. No DataJud, todas tinham baixa definitiva.
 
-| Onde os números foram procurados (26/12/2026)                   | Resultado                                |
-|-----------------------------------------------------------------|------------------------------------------|
-| PJe 2.x, 15 números: os 13 e mais um de Alagoas e um de Sergipe | nenhum achado                            |
-| PJe 1.x, 6 dos 15, de cinco seções                              | os 6 achados                             |
-| PJe 1.x do Ceará                                                | fora do ar (erro 503) em duas tentativas |
+| Onde os números foram procurados (26/12/2026)                   | Resultado                                              |
+|-----------------------------------------------------------------|--------------------------------------------------------|
+| PJe 2.x, 15 números: os 13 e mais um de Alagoas e um de Sergipe | nenhum achado                                          |
+| PJe 1.x, 6 dos 15, de cinco seções                              | os 6 achados                                           |
+| PJe 1.x do Ceará                                                | erro 503 em quase todos os pedidos, em três tentativas |
 
 Dos 6, cinco tinham como último evento a baixa definitiva, e o de Alagoas, uma certidão de trânsito em julgado. Um deles veio da Justiça estadual e manteve o número do TJPE. O processo migrado também aparece no PJe 1.x, numa cópia que termina no envio ao “outro sistema eletrônico”; um processo baixado já no PJe 2.x aparece nele. No DataJud, 811.710 dos 1.442.610 processos de 1º grau no PJe do TRF5 (56%) têm baixa definitiva. É o máximo que pode estar nessa situação, e não a medida dela, porque a conta inclui os que foram baixados já no PJe 2.x.
 
 No TJPE, que usa o mesmo sistema, a consulta mostra processo arquivado: um de três consultados, todos com baixa no DataJud, apareceu. Os outros dois, de 2014 e 2015, não, e não sabemos por quê.
 
-*Fontes:* [consultas do PJe](https://www.trf5.jus.br/index.php/pje) e Atos 423 e [454/2025](https://www.jfal.jus.br/noticias/6482/Ato%20da%20Presidencia%20454-2025.%20Suspensa%CC%83o%20prazo%20-%20migrac%CC%A7a%CC%83o%20PJe%20(1).pdf) do TRF5; sondagens de 26/12/2026. O juscraper consulta só o PJe 2.x, e o aviso do `nao_encontrado` diz onde procurar o processo no 1.x.
+*Fontes:* [consultas do PJe](https://www.trf5.jus.br/index.php/pje) e Atos 423 e [454/2025](https://www.jfal.jus.br/noticias/6482/Ato%20da%20Presidencia%20454-2025.%20Suspensa%CC%83o%20prazo%20-%20migrac%CC%A7a%CC%83o%20PJe%20(1).pdf) do TRF5; sondagens de 26/12/2026. O `cpopg` do TRF5 procura no PJe 1.x da seção judiciária o que o 2.x não acha, com o extra `captcha`; sem ele, um aviso diz que o 1.x não foi consultado. O `vinculos` consulta só o 2.x.
 
 ### Decisões monocráticas que param numa data
 
@@ -13880,6 +13883,7 @@ Estes foram estudados em 25 e 26/12/2026 e continuam, porque tirá-los poria o r
 - **A primeira página pedida de novo no `cjsg` dos tribunais do eSAJ (TJAC, TJAM e TJMS).** A resposta da busca já traz a primeira página, e o raspador a pede outra vez. Aproveitá-la pouparia um pedido por busca. No TJAL, a resposta da busca deixou de trazer decisões; no TJMS, o total de decisões monocráticas nela é outro (38.264, contra 38.161 na página).
 - **A busca sem resultados repetida no `cjpg` do TJSP e do TJMS.** O portal às vezes responde zero a uma busca que tem decisões, e por isso o zero é confirmado com uma segunda consulta, 10 segundos depois, com um aviso antes da pausa. As seguintes, até cinco no total, só saem enquanto a resposta vazia demora 25 segundos ou mais, a marca do zero falso medido ([#1089](https://github.com/jtrecenti/juscraper/issues/1089)).
 - **O CAPTCHA de cada processo no TRF6.** O portal não aceita o segundo processo com o CAPTCHA do primeiro.
+- **A segunda consulta do `cpopg` do TRF5, no PJe 1.x.** Só é feita para o número que o PJe 2.x não acha. O número não diz em qual dos dois sistemas o processo está, e o 1.x pede a imagem do CAPTCHA a cada busca.
 - **As datas em que a divisão de uma busca grande começa, no Falcão (1900) e no ComunicaCNJ (2000), e o limite de oito partes no corte por data das buscas do eproc do TJSP.** Em simulações, mudá-los pouparia cerca de 10% dos pedidos, ou menos.
 - **Um pedido por chamada em alguns portais:** o código da sessão do CAPTCHA no TJMS, o código de segurança do formulário no TJPB, a página inicial no TJPR e a lista de acórdãos do processo que o `baixar_acordaos` do TRF3 às vezes repete.
 - **A segunda rodada do STM nos processos que não vieram na primeira.** Só repete o que faltou.
@@ -29258,10 +29262,11 @@ Referência completa do raspador do TRF5. Para uma visão geral, com exemplos e 
 
 Base: `TRFConsultaScraper`
 
-Raspador do TRF5: consulta pública do PJe 2.x (1º grau).
+Raspador do TRF5 (1º grau): consulta pública do PJe 2.x e, para o que ela não mostra, do PJe 1.x.
 
-O processo que ficou no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025, sai
-`nao_encontrado`, igual ao que não existe ou está em segredo de justiça; o aviso diz onde procurá-lo.
+O `cpopg` procura no PJe 1.x da seção judiciária, que o número indica, o processo que o 2.x não acha, como os
+baixados que não foram migrados em 2025. Cada busca no 1.x exige ler um captcha de imagem, com o extra
+`juscraper[captcha]`; sem ele, só o 2.x é consultado, e o aviso diz isso. O `vinculos` usa só o 2.x.
 
 #### BASE_URL *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'https://pje1g.trf5.jus.br/pjeconsulta/'*
 
@@ -29274,10 +29279,6 @@ log, barra de progresso e mensagens.
 * **Type:**
   Sigla (`"TRF5"`)
 
-#### SINAL_NAO_ENCONTRADO *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)]* *= 'a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado no PJe 1.x, como os baixados que não foram migrados em 2025; procure-o na "Consulta Pública PJe 1.X" da seção judiciária, em https://www.trf5.jus.br/index.php/pje'*
-
-O que `nao_encontrado` quer dizer nesta instalação, para o aviso; `None` usa o texto comum.
-
 #### CLASSE_FIELD_NAME *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'classeJudicial'*
 
 Campo de classe do formulário (o autocomplete `classeJudicial`).
@@ -29289,6 +29290,10 @@ apelido de [`InputCpopgTRF`](reference/tjpe.html.md#juscraper.courts._trf.schema
 #### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_pje>}*
 
 Leva a saída do `cpopg` ao formato comum de `jus.cpopg` (`juscraper.utils.consulta_padrao`).
+
+#### PARAMETRO_DO_DETALHE *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'ca'*
+
+Parâmetro do endereço do detalhe que leva o token da busca.
 
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, max_renovacoes_falhas_seguidas=2, \*\*kwargs)
 

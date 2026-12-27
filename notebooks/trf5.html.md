@@ -1,6 +1,6 @@
 # TRF5: Tribunal Regional Federal da 5ª Região
 
-Consulta processual pública (`cpopg`) da Justiça Federal da 5ª Região (AL, CE, PB, PE, RN, SE), pelo sistema `ConsultaPublica` do PJe, em [pje1g.trf5.jus.br/pjeconsulta/](https://pje1g.trf5.jus.br/pjeconsulta/ConsultaPublica/listView.seam). Este notebook mostra a consulta de um ou vários processos, as movimentações, as partes e o download das peças.
+Consulta processual pública (`cpopg`) da Justiça Federal da 5ª Região (AL, CE, PB, PE, RN, SE), pelo sistema `ConsultaPublica` do PJe, em [pje1g.trf5.jus.br/pjeconsulta/](https://pje1g.trf5.jus.br/pjeconsulta/ConsultaPublica/listView.seam). O processo que esse sistema (o PJe 2.x) não acha é procurado no PJe 1.x da seção judiciária, onde ficaram os que não foram migrados em 2025, como os baixados; essa parte exige o extra `captcha` (`pip install 'juscraper[captcha]'`). Este notebook mostra a consulta de um ou vários processos, as movimentações, as partes e o download das peças.
 
 | Funcionalidade   | Disponível   |
 |------------------|--------------|
@@ -97,7 +97,7 @@ TRF5 cpopg: 100%|██████████| 2/2 [00:04<00:00,  2.04s/it]
 
 ## Processos que o portal público não devolve
 
-Quando um CNJ não aparece na consulta pública (não existe, está em segredo de justiça ou ficou no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025; veja [onde procurar](https://www.trf5.jus.br/index.php/pje)), a linha traz só `id_cnj` e `motivo_falha` igual a `nao_encontrado`, com um `UserWarning`. As outras colunas voltam como `None`/`NaN`, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
+Quando um CNJ não aparece na consulta pública (não existe ou está em segredo de justiça), a linha traz só `id_cnj` e `motivo_falha` igual a `nao_encontrado`, com um `UserWarning`. As outras colunas voltam como `None`/`NaN`, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
 
 ```ipython3
 import pandas as pd
@@ -115,7 +115,7 @@ motivo_falha: nao_encontrado
 ```myst-ansi
 TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  6.41it/s]
 
-/tmp/ipykernel.py:3: UserWarning: TRF5Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994050000: nao_encontrado. nao_encontrado: a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado no PJe 1.x, como os baixados que não foram migrados em 2025; procure-o na "Consulta Pública PJe 1.X" da seção judiciária, em https://www.trf5.jus.br/index.php/pje. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
+/tmp/ipykernel.py:3: UserWarning: TRF5Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994050000: nao_encontrado. nao_encontrado: nem a consulta do PJe 2.x nem a do PJe 1.x da seção judiciária do número, quando ele aponta uma, mostram o processo, que pode não existir ou estar em segredo de justiça. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
   df_missing = trf5.cpopg("00000000020994050000")
 ```
 
