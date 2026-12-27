@@ -37,7 +37,14 @@ from ...schemas import (
     SearchBase,
     TabelaDeEntrada,
 )
-from ...schemas.cjsg import Instancia, InstanciasMixin, OutputCJPGBase, OutputCJSGBase, exigir_algum_criterio
+from ...schemas.cjsg import (
+    Instancia,
+    InstanciasMixin,
+    OutputCJPGBase,
+    OutputCJSGBase,
+    TipoDaDecisao,
+    exigir_algum_criterio,
+)
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.types import REGRA_DA_DATA, DataConvertida
 
@@ -193,8 +200,8 @@ class OutputCJSGEsajBase(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublica
     classe: str | None = None
     assunto: str | None = None
     comarca: str | None = None
-    # A aba da página de resultados, o filtro ``tipo_decisao`` da busca; vazio nas linhas do eproc do TJSP.
-    tipo_decisao: TipoDecisao | None = None
+    # A aba da página de resultados, o filtro ``tipo_decisao`` da busca.
+    tipo_decisao: TipoDaDecisao | None = None
 
 
 class OutputCJSGEsaj(OutputCJSGEsajBase):

@@ -17,7 +17,7 @@ from juscraper.core.html import (
     remover_elemento,
 )
 from juscraper.core.tabelas import coerce_br_date_columns
-from juscraper.schemas.cjsg import Instancia
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao
 
 
 def _extract_uuid(container: HtmlElement) -> str:
@@ -111,7 +111,8 @@ def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "uuid", "classe", "tipo_julgamento", "assunto", "competencia",
-    "instancia", "relator", "data_autuacao", "data_julgamento", "processo_link", "ementa", "inteiro_teor",
+    "instancia", "tipo_decisao", "relator", "data_autuacao", "data_julgamento",
+    "processo_link", "ementa", "inteiro_teor",
 ]
 
 #: A competência das decisões das turmas recursais, que o portal guarda junto das de 1º grau.
@@ -138,6 +139,10 @@ TYPE_MINUTA_MAP = {
     "decisoes": "2",
     "sentencas": "3",
 }
+
+
+#: O tipo de cada aba do ``cjsg``. No 1º grau, "decisoes" são as do juiz fora da sentença: o ``cjpg`` tira a coluna.
+_TIPO_DA_ABA: dict[str | None, TipoDaDecisao] = {"1": "acordao", "2": "monocratica", "3": "sentenca"}
 
 
 def _aba_ativa(doc: HtmlElement) -> str | None:
@@ -178,6 +183,7 @@ def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
             processo_link=_extract_processo_link(container),
         )
         resultado["instancia"] = _instancia(resultado)
+        resultado["tipo_decisao"] = _TIPO_DA_ABA.get(aba)
         # Nos acórdãos, o texto é a ementa; nas outras abas, a decisão inteira.
         # Sem a aba ativa, o rodapé de citação, que só os acórdãos têm, decide.
         conteudo = css_first(container, ".content_ementa")
@@ -219,4 +225,4 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 def cjpg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """As linhas de :func:`cjsg_parse_manager` sem as das turmas recursais, que o portal guarda junto do 1º grau."""
     df = cjsg_parse_manager(resultados_brutos)
-    return df[df["instancia"] != "turma_recursal"].drop(columns="instancia").reset_index(drop=True)
+    return df[df["instancia"] != "turma_recursal"].drop(columns=["instancia", "tipo_decisao"]).reset_index(drop=True)

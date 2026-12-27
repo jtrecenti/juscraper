@@ -20,7 +20,7 @@ from juscraper.core.html import (
 )
 from juscraper.core.tabelas import coerce_br_date_columns, colunas_na_ordem, esvaziar_data_ausente
 
-from .schemas import instancia_do_tipo
+from .schemas import instancia_do_tipo, tipo_da_decisao
 
 _FIELD_MAP = {
     "PROCESSO": "processo",
@@ -149,6 +149,7 @@ def _id_e_tipo(item: HtmlElement) -> dict[str, str | None]:
         "id_jurisprudencia": (item.get("id") or "").removeprefix("resultado") or None,
         "tipo_documento": tipo,
         "instancia": instancia_do_tipo(tipo),
+        "tipo_decisao": tipo_da_decisao(tipo),
     }
 
 
@@ -182,7 +183,7 @@ DATA_AUSENTE = date(1900, 1, 1)
 # Colunas da busca sem resultado, as mesmas da busca com resultados. Com
 # resultados, as colunas saem dos rótulos que cada decisão traz.
 _PRINCIPAIS = ["processo", "classe", "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa"]
-_DO_DOCUMENTO = ["id_jurisprudencia", "tipo_documento", "instancia"]
+_DO_DOCUMENTO = ["id_jurisprudencia", "tipo_documento", "instancia", "tipo_decisao"]
 _COLUNAS = [*_PRINCIPAIS, "uf", "decisao", *_DO_DOCUMENTO]
 
 

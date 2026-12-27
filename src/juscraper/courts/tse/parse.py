@@ -9,16 +9,21 @@ from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.exceptions import HTTPSemanticError
 from juscraper.core.tabelas import coerce_br_date_columns, tabela
+from juscraper.schemas.cjsg import TipoDaDecisao
 
 # Chaves da API com nome canônico no projeto. As demais saem como vêm
 # (``siglaClasse``, ``numeroUnico``, ``siglaTribunalJE``, ``partes``...).
 _RENOMEAR = {
     "descricaoClasse": "classe",
-    "descricaoTipoDecisao": "tipo_decisao",
+    "descricaoTipoDecisao": "tipo_decisao_portal",
     "dataDecisao": "data_julgamento",
     "textoEmenta": "ementa",
     "textoDecisao": "decisao",
     "codigoDecisao": "codigo_decisao",
+}
+# A "Resolução" e a "Decisão sem resolução" não são nenhum dos três, e o tipo sai vazio.
+_TIPO_DO_ROTULO: dict[object, TipoDaDecisao] = {
+    "Acórdão": "acordao", "Decisão monocrática": "monocratica", "Sentença": "sentenca",
 }
 # Os textos que a API manda em HTML.
 _HTML = frozenset({"textoEmenta", "textoDecisao"})
@@ -35,6 +40,7 @@ _COLUNAS_CANONICAS = [
     "classe",
     "assunto",
     "tipo_decisao",
+    "tipo_decisao_portal",
     "relator",
     "data_julgamento",
     "data_publicacao",
@@ -119,7 +125,7 @@ def _preenchidos(itens: object, chave: str) -> list[str]:
 
 def _inteiro_teor(linha: dict[str, Any]) -> str | None:
     """O texto de ``decisao``, nos tipos em que ele é a decisão inteira."""
-    return linha.get("decisao") if linha.get("tipo_decisao") in _TIPOS_COM_TEXTO_INTEIRO else None
+    return linha.get("decisao") if linha.get("tipo_decisao_portal") in _TIPOS_COM_TEXTO_INTEIRO else None
 
 
 def _linha(bruto: dict) -> dict:
@@ -139,6 +145,7 @@ def _linha(bruto: dict) -> dict:
         linha[_RENOMEAR.get(chave, chave)] = (
             html_para_texto(campo_de_texto(item, chave, linha["processo"])) if chave in _HTML else valor
         )
+    linha["tipo_decisao"] = _TIPO_DO_ROTULO.get(linha.get("tipo_decisao_portal"))
     linha["inteiro_teor"] = _inteiro_teor(linha)
     return {**{coluna: linha.get(coluna) for coluna in _COLUNAS_CANONICAS}, **linha}
 

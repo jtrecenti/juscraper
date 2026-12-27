@@ -8,7 +8,7 @@ from pydantic import Field, field_validator, model_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import OutputCJSGBase, SearchBase
-from ...schemas.cjsg import Instancia, exigir_algum_criterio
+from ...schemas.cjsg import Instancia, TipoDaDecisao, exigir_algum_criterio
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.mixins import DataPublicacaoMixin, OutputDataPublicacaoMixin, RetomadaMixin
 
@@ -61,6 +61,7 @@ class OutputCJSGTJPI(OutputCJSGBase, OutputDataPublicacaoMixin):
     relator: str | None = None
     orgao_julgador: str | None = None
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
 
 
 class InputBaixarAcordaosTJPI(InputBaixarDoCjsgBase):

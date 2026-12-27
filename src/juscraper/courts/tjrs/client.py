@@ -127,6 +127,9 @@ class TJRSScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRS], CjsgScraper[
                 três. ``instancia`` é ``"segundo_grau"`` na primeira,
                 ``"turma_recursal"`` na segunda e vazia na terceira, o tribunal
                 extinto em 1998.
+                ``tipo_decisao``, tirada de ``tipo_documento``, é ``"acordao"`` ou
+                ``"monocratica"``, e vazia na decisão de admissibilidade de recurso
+                (``"Admissibilidade"``).
 
         Examples: Exemplo
             >>> from datetime import date

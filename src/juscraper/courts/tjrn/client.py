@@ -7,11 +7,13 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
+from juscraper.core.tabelas import com_tipo_da_decisao
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.schemas.cjsg import EscopoDoCjsg
+from juscraper.utils.pagination import PastaDeRetomada
 
 from .download import cjsg_download_manager
-from .parse import cjsg_parse_manager
+from .parse import TIPOS_DA_PASTA_ANTIGA, cjsg_parse_manager
 from .schemas import InputCJSGTJRN
 
 
@@ -45,6 +47,18 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
     }
 
     _cjsg_download = staticmethod(cjsg_download_manager)
+
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
+        """Converte os resultados de :meth:`cjsg_download` em tabela.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download` ou
+                pasta de ``retomada``, cujas tabelas são juntadas.
+
+        Returns:
+            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+        """
+        return com_tipo_da_decisao(super().cjsg_parse(resultados_brutos), TIPOS_DA_PASTA_ANTIGA)
 
     def cjsg(
         self,
@@ -107,8 +121,10 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
                 relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
                 como o texto o traz (``Des. Joao Reboucas``,
                 ``Desembargador João Rebouças``), ou ``None`` sem ele. ``tipo_decisao``
-                é ``"Acórdão"``, ``"Decisão"``
-                (monocrática) ou ``"Sentença"``. O texto completo sai em
+                é ``"acordao"``, ``"monocratica"`` ou ``"sentenca"``, vazia na
+                decisão do 1º grau que não é sentença, e ``tipo_decisao_portal``
+                traz o rótulo do portal (``"Acórdão"``, ``"Decisão"`` ou
+                ``"Sentença"``). O texto completo sai em
                 ``inteiro_teor``, com um parágrafo por linha: nas monocráticas e
                 nas sentenças, que em geral não têm ``ementa``, é o único texto, e
                 nos acórdãos do SAJ, cuja ``ementa`` o portal corta em 2.000

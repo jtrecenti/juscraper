@@ -100,6 +100,9 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
                 órgão, diz de quem é a decisão: ``"segundo_grau"`` ou
                 ``"turma_recursal"``. O ``turmaRecursal`` da API falta nas
                 monocráticas e vem falso nas Turmas Recursais Reunidas.
+                ``tipo_decisao`` é ``"acordao"`` ou ``"monocratica"``, pela
+                base da API, e sai vazia nas decisões da Presidência
+                (``subbase == "decisoes-presidencia"``).
 
         Examples: Exemplo
             >>> import juscraper as jus

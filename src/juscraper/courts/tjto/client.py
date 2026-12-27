@@ -172,7 +172,9 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
                 a decisão inteira, até a assinatura, em ``inteiro_teor``, com um
                 parágrafo por linha. A outra coluna fica ``None``. ``instancia``
                 diz de quem é a decisão: ``"segundo_grau"`` ou
-                ``"turma_recursal"``.
+                ``"turma_recursal"``. ``tipo_decisao`` é ``"acordao"``,
+                ``"monocratica"`` ou ``"sentenca"``, pelo ``tipo_documento`` da
+                busca.
 
         Examples: Exemplo
             >>> import juscraper as jus

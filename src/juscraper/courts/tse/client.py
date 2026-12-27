@@ -249,7 +249,11 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
                 repetido em ``inteiro_teor``. Nos acórdãos, nas resoluções e nas decisões
                 sem resolução, é só o resultado do julgamento, e o texto inteiro
                 está no PDF; ``inteiro_teor`` sai vazio.
-                Sem ``tipo_decisao``, a busca segue o padrão do portal e deixa de
+                A coluna ``tipo_decisao`` é ``"acordao"``, ``"monocratica"`` ou
+                ``"sentenca"``, e vazia na "Resolução" e na "Decisão sem
+                resolução"; ``tipo_decisao_portal`` traz o rótulo do portal, que é
+                o que o filtro ``tipo_decisao`` recebe.
+                Sem o filtro ``tipo_decisao``, a busca segue o padrão do portal e deixa de
                 fora as monocráticas e as sentenças. ``relator`` junta os nomes
                 de ``relatores`` com ``competencia`` de relator, e
                 ``data_publicacao`` é a da primeira publicação; ``assunto``

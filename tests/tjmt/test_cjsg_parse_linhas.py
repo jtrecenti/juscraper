@@ -26,6 +26,7 @@ def _pagina(nome: str) -> dict:
 LINHA_JANELA = {
     "id": 274256380,
     "tipo": "Acordao",
+    "tipo_decisao": "acordao",
     "ementa": (
         "RECURSO INOMINADO. INDENIZAÇÃO POR DANOS MORAIS. PROTESTO INDEVIDO. DÉBITO PAGO. DANO MORAL IN RE IPSA. "
         "QUANTUM ARBITRADO EM ATENÇÃO AO CRITÉRIO DA RAZOABILIDADE. RECURSO CONHECIDO E DESPROVIDO.\n"
@@ -66,6 +67,7 @@ LINHA_JANELA = {
 LINHA_MONOCRATICA = {
     "id": 84541950,
     "tipo": "DecisaoMonocratica",
+    "tipo_decisao": "monocratica",
     "ementa": "",
     "inteiro_teor": None,
     "observacao": (

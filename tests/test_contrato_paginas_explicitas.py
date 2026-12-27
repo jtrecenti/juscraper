@@ -92,6 +92,8 @@ def test_menor_pagina_volta_na_posicao_pedida(tribunal, mocker):
 
     esperado = [corpos[5], pagina_2, corpos[4]]
     assert _paginas_pedidas(tribunal) == [2, 5, 4]
+    if tribunal == "tjpb":  # o download põe o tipo pedido em cada decisão, que o portal não repete
+        assert {hit.pop("tipo_decisao") for bruto in brutos for hit in bruto["hits"]} == {"acordao"}
     assert brutos == (esperado if BUSCAS[tribunal][2] == "html" else [json.loads(corpo) for corpo in esperado])
 
 

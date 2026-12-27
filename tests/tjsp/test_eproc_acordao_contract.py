@@ -130,10 +130,14 @@ def test_lote_so_do_eproc_com_o_motivo_e_a_pausa(pausas, tmp_path):
     registrar(ID_ACORDAO)
     registrar(DESCONHECIDO, documento("erro"))
 
+    # A coluna que o cjsg do eproc traz: o documento é achado pelo id, seja qual for o tipo.
+    linhas = tabela(ID_ACORDAO, None, DESCONHECIDO).assign(tipo_decisao=["acordao", "monocratica", "acordao"])
     with pytest.warns(UserWarning, match="2 download"):
-        df = _tjsp().baixar_acordaos(tabela(ID_ACORDAO, None, DESCONHECIDO), diretorio=tmp_path)
+        df = _tjsp().baixar_acordaos(linhas, diretorio=tmp_path)
 
-    assert list(df.columns) == ["processo", "id_jurisprudencia", "fonte", "caminho_acordao", "motivo_falha"]
+    assert list(df.columns) == [
+        "processo", "id_jurisprudencia", "fonte", "tipo_decisao", "caminho_acordao", "motivo_falha",
+    ]
     assert list(df["motivo_falha"]) == [None, MOTIVO_ENTRADA_INVALIDA, MOTIVO_RESPOSTA_INESPERADA]
     assert df["caminho_acordao"].tolist() == [str(tmp_path / "acordaos" / f"{ID_ACORDAO}.html"), None, None]
     assert pausas == [3.0]

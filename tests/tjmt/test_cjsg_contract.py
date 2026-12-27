@@ -139,6 +139,7 @@ def test_cjsg_no_results(mocker):
     assert list(df.columns) == [
         "id",
         "tipo",
+        "tipo_decisao",
         "ementa",
         "inteiro_teor",
         "observacao",

@@ -44,7 +44,7 @@ def test_cjsg_busca_inteira_do_tse_sem_decisao_repetida(tse):
     assert df["codigo_decisao"].is_unique
     assert set(df["siglaTribunalJE"]) == {"TSE"}
     assert all(date(2024, 1, 1) <= valor <= date(2024, 12, 31) for valor in df["data_julgamento"])
-    assert set(df["tipo_decisao"]) <= {"Acórdão", "Resolução", "Decisão sem resolução"}
+    assert set(df["tipo_decisao_portal"]) <= {"Acórdão", "Resolução", "Decisão sem resolução"}
 
 
 def test_cjsg_de_um_tre_com_tipos_e_data_de_publicacao(tse):
@@ -61,7 +61,7 @@ def test_cjsg_de_um_tre_com_tipos_e_data_de_publicacao(tse):
 
     assert len(df) > 0
     assert set(df["siglaTribunalJE"]) == {"TRE-SP"}
-    assert set(df["tipo_decisao"]) <= {"Acórdão", "Decisão monocrática"}
+    assert set(df["tipo_decisao_portal"]) <= {"Acórdão", "Decisão monocrática"}
     # O filtro vale para alguma das publicações; ``data_publicacao`` é a primeira delas.
     for publicacoes in df["publicacoes"]:
         datas = [data for p in publicacoes if (data := ler_data_br(p["dataPublicacao"]))]

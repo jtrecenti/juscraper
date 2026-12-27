@@ -1,0 +1,150 @@
+"""A coluna ``tipo_decisao`` em todo ``cjsg``, com os mesmos valores em todos os tribunais (#1463).
+
+``docs/varios-tribunais.md`` manda filtrar por ela a tabela do ``jus.cjsg``: o tribunal com outro nome no valor
+sumiria do filtro sem aviso. Vazia é o que o portal não diz, ou o que não é nenhum dos três tipos.
+"""
+from __future__ import annotations
+
+from typing import Any, get_args
+
+import pandas as pd
+import pytest
+
+import juscraper as jus
+from juscraper.core.tabelas import com_tipo_da_decisao
+from juscraper.courts.tjdft.parse import cjsg_parse as cjsg_parse_tjdft
+from juscraper.courts.tjsc.schemas import tipo_da_decisao as tipo_no_tjsc
+from juscraper.schemas.cjsg import TipoDaDecisao
+from tests.schemas._output_columns import resultado_lido, resultados_lidos, tabelas_do_resultado
+from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
+
+#: Raspadores com ``cjsg`` e sem a coluna, com o motivo.
+SEM_A_COLUNA: dict[str, str] = {
+    "stm": "a busca não diz o tipo do documento",
+    "tjgo": "a busca não diz o tipo do documento",
+}
+#: Tribunais em que a coluna sai vazia em toda linha dos samples, com o motivo.
+VAZIA_NOS_SAMPLES: dict[str, str] = {
+    "tjpb": "a resposta não diz o tipo; quem o põe é o download, pela busca pedida (tests/tjpb/)",
+}
+ACORDAO, MONOCRATICA, SENTENCA = get_args(TipoDaDecisao)
+
+SIGLAS = sorted(sigla for sigla, endpoint in OUTPUT_SCHEMAS if endpoint == "cjsg")
+
+
+@pytest.mark.parametrize("sigla", SIGLAS)
+def test_o_schema_declara_a_coluna(sigla):
+    campo = resolve(*OUTPUT_SCHEMAS[sigla, "cjsg"]).model_fields.get("tipo_decisao")
+
+    if sigla in SEM_A_COLUNA:
+        assert campo is None, f"tire {sigla} de SEM_A_COLUNA"
+    else:
+        assert campo is not None, f"{sigla}: o Output do cjsg não declara tipo_decisao"
+        assert get_args(campo.annotation) == (TipoDaDecisao, type(None))
+
+
+@pytest.mark.parametrize("sigla", [sigla for sigla in SIGLAS if sigla not in SEM_A_COLUNA])
+def test_toda_tabela_traz_a_coluna_com_os_valores_comuns(sigla):
+    valores = {
+        valor
+        for resultado in resultados_lidos(sigla, "cjsg").values()
+        for tabela in tabelas_do_resultado(resultado).values()
+        for valor in tabela["tipo_decisao"].dropna()
+    }
+
+    assert valores <= {ACORDAO, MONOCRATICA, SENTENCA}
+    assert bool(valores) != (sigla in VAZIA_NOS_SAMPLES)
+
+
+def test_as_excecoes_sao_de_raspadores_com_cjsg():
+    assert {*SEM_A_COLUNA, *VAZIA_NOS_SAMPLES} <= set(SIGLAS)
+
+
+def _tipos_por(tabela: pd.DataFrame, coluna: str) -> dict[object, set[object]]:
+    return {
+        origem: {None if pd.isna(tipo) else tipo for tipo in tipos}
+        for origem, tipos in tabela.groupby(coluna)["tipo_decisao"]
+    }
+
+
+@pytest.mark.parametrize(
+    ("sigla", "arquivo", "coluna", "esperado"),
+    [
+        ("tjes", "results_normal_page_01.json", "instancia", {"segundo_grau": ACORDAO, "turma_recursal": ACORDAO}),
+        ("tjro", "results_normal_page_01.json", "tipo", {"EMENTA": None}),
+        ("tjro", "acordaos_sistema_antigo.json", "tipo", {"ACÓRDÃO": ACORDAO}),
+        ("tjro", "sentencas.json", "tipo", {"SENTENÇA": SENTENCA}),
+        ("tjrn", "decisoes_decisao.json", "tipo_decisao_portal", {"Decisão": MONOCRATICA}),
+        # Do 1º grau: "Decisão" é a do juiz, que não é sentença nem monocrática de relator.
+        ("tjrn", "grau_1.json", "tipo_decisao_portal", {"Sentença": SENTENCA, "Decisão": None}),
+        ("tjba", "decisao_saj.json", "tipo_decisao_portal", {"DECISAO_MONOCRATICA": None}),
+        ("tjba", "decisao_pje_mono.json", "tipo_decisao_portal", {"DECISAO_MONOCRATICA": MONOCRATICA}),
+        ("tjpi", "acordaos.html", "tipo", {"Acórdão de 2º Grau": ACORDAO}),
+        ("tjmg", "vice_presidencia.html", "tipo_documento", {}),
+    ],
+)
+def test_cada_rotulo_do_portal_sai_com_o_tipo_dele(sigla, arquivo, coluna, esperado):
+    (tabela,) = tabelas_do_resultado(resultado_lido(sigla, "cjsg", arquivo)).values()
+
+    if esperado:
+        assert _tipos_por(tabela, coluna) == {rotulo: {tipo} for rotulo, tipo in esperado.items()}
+    else:
+        assert tabela["tipo_decisao"].isna().all()
+
+
+@pytest.mark.parametrize(
+    ("nome", "esperado"),
+    [
+        ("Acórdãos do Tribunal de Justiça", ACORDAO),
+        ("Decisões Monocráticas das Turmas Recursais", MONOCRATICA),
+        ("Sentenças", SENTENCA),
+        ("Despachos", None),
+        (None, None),
+    ],
+)
+def test_tjsc_le_o_tipo_do_nome_do_documento(nome, esperado):
+    assert tipo_no_tjsc(nome) == esperado
+
+
+def test_tjdft_deixa_a_decisao_da_presidencia_sem_tipo():
+    registros: list[dict[str, Any]] = [
+        {"base": "acordaos", "subbase": "acordaos-tr"},
+        {"base": "decisoes", "subbase": "decisoes-monocraticas"},
+        {"base": "decisoes", "subbase": "decisoes-presidencia"},
+    ]
+
+    assert [linha["tipo_decisao"] for linha in cjsg_parse_tjdft(registros)] == [ACORDAO, MONOCRATICA, None]
+
+
+@pytest.mark.parametrize(
+    ("sigla", "tipos"),
+    [
+        # A página guardada não diz o sistema de origem no TJBA, nem o grau no TJRN.
+        ("tjba", {"ACORDAO": ACORDAO, "DECISAO_MONOCRATICA": None}),
+        ("tjrn", {"Acórdão": ACORDAO, "Decisão": None, "Sentença": SENTENCA}),
+    ],
+)
+def test_pagina_da_pasta_da_0_7_0_sai_com_os_valores_de_hoje(sigla, tipos, mocker):
+    """A pasta guarda tabelas, e as da 0.7.0 têm o rótulo do portal em ``tipo_decisao``."""
+    (nova,) = tabelas_do_resultado(resultado_lido(sigla, "cjsg", "results_normal_page_01.json")).values()
+    antiga = nova.head(len(tipos)).assign(tipo_decisao=list(tipos)).drop(columns="tipo_decisao_portal")
+    mocker.patch(
+        "juscraper.courts._cjsg.CjsgScraper.cjsg_parse", return_value=pd.concat([antiga, nova], ignore_index=True)
+    )
+
+    lida = jus.scraper(sigla).cjsg_parse([])
+
+    assert lida["tipo_decisao"].tolist() == [*tipos.values(), *nova["tipo_decisao"]]
+    assert lida["tipo_decisao_portal"].tolist() == [*tipos, *nova["tipo_decisao_portal"]]
+
+
+def test_tabela_so_de_paginas_antigas_ganha_a_coluna_do_rotulo_e_a_nova_fica_como_veio():
+    antiga = pd.DataFrame({"tipo_decisao": ["ACORDAO", None]})
+    nova = pd.DataFrame({"tipo_decisao": ["acordao"], "tipo_decisao_portal": ["ACORDAO"]})
+
+    lida = com_tipo_da_decisao(antiga, {"ACORDAO": "acordao"})
+
+    assert lida.astype(object).where(lida.notna(), None).to_dict("list") == {
+        "tipo_decisao": ["acordao", None], "tipo_decisao_portal": ["ACORDAO", None],
+    }
+    assert com_tipo_da_decisao(nova, {"ACORDAO": "acordao"}) is nova

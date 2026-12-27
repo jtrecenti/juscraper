@@ -6,11 +6,11 @@ from juscraper.common.cnj import format_cnj
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_columns
-from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, instancia_do_orgao
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
-    "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado", "instancia",
+    "processo", "tipo", "tipo_decisao", "classe", "orgao_julgador", "orgao_julgador_colegiado", "instancia",
     "relator", "assunto", "data_julgamento", "data_publicacao", "ementa", "inteiro_teor",
     "grau_jurisdicao", "sistema_origem",
     "id_processo", "id_processo_documento", "id_documento_principal", "id_documento",
@@ -31,6 +31,23 @@ def _instancia(source: dict) -> Instancia | None:
     return instancia if instancia == "turma_recursal" or str(source.get("grau_jurisdicao")) == "2" else None
 
 
+def _tipo_da_decisao(source: dict) -> TipoDaDecisao | None:
+    """O tipo pelo ``tipo`` do documento; a decisão do 1º grau, que não é monocrática, sai ``None``.
+
+    Também a ementa, o voto e o relatório: são partes do julgamento, e com o tipo neles o mesmo acórdão contaria
+    mais de uma vez.
+    """
+    match source.get("tipo"):
+        case "ACÓRDÃO":
+            return "acordao"
+        case "SENTENÇA":
+            return "sentenca"
+        case "DECISÃO" if _instancia(source) is not None:
+            return "monocratica"
+        case _:
+            return None
+
+
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """Uma linha por documento das respostas JSON da API.
 
@@ -49,6 +66,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             registros.append({
                 "processo": source.get("nr_processo"),
                 "tipo": source.get("tipo"),
+                "tipo_decisao": _tipo_da_decisao(source),
                 "classe": source.get("ds_classe_judicial"),
                 "orgao_julgador": source.get("ds_orgao_julgador"),
                 "orgao_julgador_colegiado": source.get("ds_orgao_julgador_colegiado"),

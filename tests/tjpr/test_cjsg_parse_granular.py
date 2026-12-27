@@ -95,12 +95,12 @@ def test_cjsg_parse_preserves_row_variants_and_exact_dtypes():
         cjsg_parse([PAGINA_COM_BORDAS])
     )
 
-    colunas = [*EXPECTED_COLUMNS, "id_documento", "tipo_decisao", "url_documento"]
+    colunas = [*EXPECTED_COLUMNS, "id_documento", "tipo_decisao", "tipo_decisao_portal", "url_documento"]
     assert result.columns.tolist() == colunas
     assert result.dtypes.astype(str).to_dict() == dict.fromkeys(colunas, "object")
     # Sem o ``<input>`` ou sem o link da decisão, as colunas dela saem vazias.
     assert result["id_documento"].tolist() == ["link-id", "222", None, None, None]
-    assert result[["tipo_decisao", "url_documento"]].isna().all().all()
+    assert result[["tipo_decisao", "tipo_decisao_portal", "url_documento"]].isna().all().all()
     result = result[EXPECTED_COLUMNS]
     assert result.shape == (5, 6)
     assert result.loc[0].to_dict() == {

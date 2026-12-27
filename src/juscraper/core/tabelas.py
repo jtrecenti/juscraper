@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import functools
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import date, datetime
 
 from juscraper.common.sob_demanda import pd
@@ -262,6 +262,27 @@ def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.D
     """Junta as tabelas com linhas (a vazia mudaria tipo e ordem das colunas); sem nenhuma, devolve ``vazia``."""
     cheias = [tabela for tabela in tabelas if not tabela.empty]
     return pd.concat(cheias, ignore_index=True) if cheias else vazia
+
+
+def com_tipo_da_decisao(tabela: pd.DataFrame, tipos: Mapping[str, str | None]) -> pd.DataFrame:
+    """A tabela com o tipo comum também nas páginas que a pasta de ``retomada`` da 0.7.0 guardou com o rótulo do portal.
+
+    O rótulo delas passa para ``tipo_decisao_portal``, a coluna que as páginas novas já trazem.
+
+    Args:
+        tabela: A tabela do ``cjsg``, com a coluna ``tipo_decisao``.
+        tipos: O valor de ``tipo_decisao`` para cada rótulo do portal; ``None`` quando a página guardada não basta
+            para dizê-lo.
+    """
+    atual = tabela["tipo_decisao"]
+    antigas = atual.isin(list(tipos))
+    if not antigas.any():
+        return tabela
+    novos = [tipos[valor] if antiga else valor for antiga, valor in zip(antigas, atual, strict=True)]
+    rotulos = atual.where(antigas, tabela.get("tipo_decisao_portal"))
+    return tabela.assign(
+        tipo_decisao=pd.Series(novos, index=tabela.index, dtype=object), tipo_decisao_portal=rotulos.astype(object)
+    )
 
 
 def sem_repetidos(tabela: pd.DataFrame, chave: str | tuple[str, ...]) -> pd.DataFrame:

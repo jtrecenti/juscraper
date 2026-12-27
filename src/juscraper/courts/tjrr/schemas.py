@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
-from typing import ClassVar, Literal
+from typing import ClassVar
 
 from pydantic import Field, field_validator, model_validator
 
@@ -21,7 +21,7 @@ from ...schemas import (
     SearchBase,
     UmaDataSoMixin,
 )
-from ...schemas.cjsg import Instancia
+from ...schemas.cjsg import Instancia, TipoDaDecisao
 
 # Digitos com os separadores da mascara: o texto com letra nao vira busca so pelos digitos.
 _NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")
@@ -105,7 +105,7 @@ class OutputCJSGTJRR(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     classe: str | None = None
     instancia: Instancia | None = None
     inteiro_teor: str | None = None
-    tipo_decisao: Literal["acordao", "monocratica"] | None = None
+    tipo_decisao: TipoDaDecisao | None = None
     # Só com ``diretorio``: o PDF da monocrática e o motivo da falha dele.
     caminho_inteiro_teor: str | None = None
     motivo_falha: str | None = None

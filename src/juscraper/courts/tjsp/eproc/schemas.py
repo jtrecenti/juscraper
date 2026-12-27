@@ -23,7 +23,7 @@ from ....schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ....schemas.cjsg import Instancia, InstanciasMixin, OutputCJPGBase, OutputCJSGBase
+from ....schemas.cjsg import Instancia, InstanciasMixin, OutputCJPGBase, OutputCJSGBase, TipoDaDecisao
 
 _CAMPOS_COMUNS = {
     "assunto_eproc": "assunto_principal",
@@ -105,6 +105,7 @@ class OutputCJSGEprocTJSP(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublic
 
     id_jurisprudencia: str | None = None
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
     classe: str | None = None
     tipo_documento: str | None = None
     relator_para_acordao: str | None = None

@@ -19,7 +19,7 @@ from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
-from juscraper.utils.pagination import Chamada, PastaDeRetomada, tabela_da_retomada
+from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_em_sequencia, tabela_da_retomada
 
 from .acordao import (
     LOTE_ACORDAOS,
@@ -88,6 +88,17 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
         PERFIL_ACORDAO: RequestPolicy(timeout=60, expect_json=True),
     }
 
+    def _baixar_cjsg(self, inp: InputCJSGTJPB, retomada: Retomada | None) -> list:
+        baixar = super()._baixar_cjsg
+        if inp.decisoes != "todas":
+            return baixar(inp, retomada)
+        # O portal só busca um tipo por vez.
+        buscas = {
+            "acordaos": inp.model_copy(update={"decisoes": False}),
+            "monocraticas": inp.model_copy(update={"decisoes": True}),
+        }
+        return baixar_em_sequencia(buscas, baixar, cjsg_parse_manager, tribunal="TJPB", retomada=retomada)
+
     def _request_with_retry(self, method: str, url: str, **kwargs: Any) -> requests.Response:
         kwargs.setdefault("on_response", partial(conferir_desafio_cloudflare, tribunal="TJPB"))
         return super()._request_with_retry(method, url, **kwargs)
@@ -98,11 +109,11 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca acórdãos no TJPB; decisões monocráticas, só com ``decisoes=True``, e sem os acórdãos.
+        """Busca acórdãos no TJPB; monocráticas, só com ``decisoes=True`` ou, junto dos acórdãos, ``decisoes="todas"``.
 
         Vêm as decisões das câmaras, do Pleno e das turmas recursais, e a tabela
-        não diz de quem é cada uma. Para ter acórdãos e monocráticas, faça as duas
-        buscas e junte as tabelas.
+        não diz de quem é cada uma. ``tipo_decisao`` diz se a linha é acórdão ou
+        monocrática.
 
         Args:
             pesquisa: Termo livre, buscado na ementa. Palavras soltas trazem as
@@ -150,7 +161,8 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
         Returns:
             Uma linha por decisão, com ``processo``, ``ementa``,
                 ``data_julgamento``, ``data_documento`` (só na busca sem
-                ``pesquisa`` e com data) e ``id_documento``, que
+                ``pesquisa`` e com data), ``tipo_decisao`` (``"acordao"`` ou
+                ``"monocratica"``, o tipo pedido na busca) e ``id_documento``, que
                 :meth:`baixar_acordaos` recebe para trazer o texto inteiro. O
                 portal corta a ``ementa`` em 500 caracteres, com "..." no fim.
                 Nas monocráticas (``decisoes=True``) e em parte dos acórdãos,

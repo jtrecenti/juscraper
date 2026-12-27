@@ -10,6 +10,7 @@ from juscraper.common.avisos import avisar
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_com_extensao
 from juscraper.core.http import RequestPolicy
+from juscraper.core.tabelas import com_tipo_da_decisao
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin, sem_cposg
 from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
@@ -81,7 +82,7 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         Returns:
             Uma linha por decisão entregue, com as colunas descritas em :meth:`cjsg`.
         """
-        tabela = super().cjsg_parse(resultados_brutos)
+        tabela = com_tipo_da_decisao(super().cjsg_parse(resultados_brutos), parse.TIPOS_DA_PASTA_ANTIGA)
         # Sem o ``hash``, a chave (``_chave_da_decisao``) tem mais campos que ``COLUNAS_DA_DECISAO``.
         n_repetidas = int((tabela.duplicated(COLUNAS_DA_DECISAO) & tabela["hash"].notna()).sum())
         if n_repetidas:
@@ -207,6 +208,10 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         Returns:
             Uma linha por decisão. ``instancia`` diz de quem ela é,
                 ``"segundo_grau"`` (as Câmaras) ou ``"turma_recursal"``.
+                ``tipo_decisao`` é ``"acordao"`` ou ``"monocratica"``, e sai
+                vazia nas decisões do SAJ, que o portal rotula de monocráticas e
+                eram acórdãos em todas as conferidas; ``tipo_decisao_portal``
+                traz o rótulo dele (``"ACORDAO"`` ou ``"DECISAO_MONOCRATICA"``).
                 ``inteiro_teor`` traz o texto inteiro, um
                 parágrafo por linha, onde a API o entrega: nas decisões do
                 Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas

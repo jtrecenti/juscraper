@@ -5,13 +5,13 @@ from __future__ import annotations
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, texto_em_linhas
 from juscraper.core.tabelas import coerce_iso_date_columns
-from juscraper.schemas.cjsg import instancia_do_orgao
+from juscraper.schemas.cjsg import TipoDaDecisao, instancia_do_orgao
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "relator", "orgao_julgador", "instancia", "classe", "tipo_decisao",
     "data_publicacao", "ementa", "hash", "relator_id", "orgao_julgador_id",
-    "classe_id", "inteiro_teor",
+    "classe_id", "inteiro_teor", "tipo_decisao_portal",
 ]
 
 # O campo da API com o documento inteiro, em texto puro, pelo sistema de origem (``source``). Conferido em 24/12/2026
@@ -23,6 +23,23 @@ _CAMPO_DO_INTEIRO_TEOR = {
     # Sem ``conteudo`` nem ``hash``: conferido pelo fim do texto, que vai até a assinatura.
     "PJE_MONO": "ementa",
 }
+
+
+#: O tipo de cada rótulo nas páginas que a pasta da 0.7.0 guardou: sem o sistema de origem, a "monocrática" pode ser
+#: do SAJ.
+TIPOS_DA_PASTA_ANTIGA: dict[str, TipoDaDecisao | None] = {"ACORDAO": "acordao", "DECISAO_MONOCRATICA": None}
+
+
+def _tipo_da_decisao(decisao: dict) -> TipoDaDecisao | None:
+    """O tipo pelo rótulo do portal; ``None`` na "monocrática" do SAJ.
+
+    Das 210 decisões do SAJ com esse rótulo olhadas em 24 e 25/12/2026, todas eram acórdãos (ver
+    ``docs/condutas-dos-sistemas.md``). A amostra não prova que o sejam todas: o tipo fica vazio.
+    """
+    rotulo = decisao.get("tipoDecisao")
+    if rotulo == "ACORDAO":
+        return "acordao"
+    return "monocratica" if rotulo == "DECISAO_MONOCRATICA" and decisao.get("source") != "SAJ" else None
 
 
 def _inteiro_teor(decisao: dict, ementa: str | None) -> str | None:
@@ -60,7 +77,8 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
                 "instancia": instancia_do_orgao(orgao.get("nome")),
                 "classe": classe.get("descricao"),
                 "classe_id": classe.get("id"),
-                "tipo_decisao": d.get("tipoDecisao"),
+                "tipo_decisao": _tipo_da_decisao(d),
+                "tipo_decisao_portal": d.get("tipoDecisao"),
                 "data_publicacao": d.get("dataPublicacao"),
                 "ementa": ementa,
                 "hash": d.get("hash"),
