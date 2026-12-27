@@ -42,6 +42,8 @@ SEARCH_CASES = [par for par in TODOS if issubclass(par.schema, PaginasMixin)]
 
 #: ``listar_*`` sem paginas: a lista vem inteira, num pedido por item da entrada ou, nas facetas, num so.
 _LISTA_INTEIRA = {"listar_facetas", "listar_pecas"}
+#: Busca no índice local, sem páginas a pedir ao portal.
+_BUSCA_LOCAL = {"stj.listar_decisoes"}
 
 
 def _e_busca(endpoint: str) -> bool:
@@ -57,7 +59,8 @@ def test_endpoint_de_busca_e_paginado():
     metodo, sairia de ``SEARCH_CASES`` sem nenhum teste reprovar.
     """
     soltos = sorted(
-        par.id for par in TODOS if _e_busca(par.endpoint) and not issubclass(par.schema, PaginasMixin)
+        par.id for par in TODOS
+        if _e_busca(par.endpoint) and par.id not in _BUSCA_LOCAL and not issubclass(par.schema, PaginasMixin)
     )
     assert not soltos, f"Endpoints de busca sem PaginasMixin: {soltos}"
 

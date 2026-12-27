@@ -53,6 +53,7 @@ from tests._tooling import exigir_sem_sobra
 
 PDFS_REAIS = [
     ("tjms", "sentenca/getpdf.pdf"),
+    ("stj", "inteiro_teor/acordao.pdf"),
     ("stm", "inteiro_teor/pdf_eproc.pdf"),
     ("tse", "inteiro_teor/pdf_puro.bin"),
     ("trf1", "cpopg_pecas/documento.pdf"),
@@ -62,6 +63,7 @@ RESPOSTAS_SEM_PDF = [
     ("tjac", "acordao/getarquivo_recaptcha.html"),
     ("tjsp", "acordao/getarquivo_sem_caschecked.html"),
     ("tjms", "acordao/getarquivo_sem_caschecked.html"),
+    ("stj", "inteiro_teor/nao_encontrado.txt"),
     ("stm", "inteiro_teor/documento_nao_encontrado.html"),
     ("tse", "inteiro_teor/codigo_inexistente.txt"),
     ("tse", "inteiro_teor/excesso_requisicoes.txt"),
@@ -310,6 +312,7 @@ def test_temporario_so_pelo_helper():
 GRAVACOES_PROPRIAS = {
     "core/captcha.py::decifrar_captcha": "a imagem do captcha para o txtcaptcha, apagada depois; não é saída",
     "aggregators/_pdpj_sso/cache.py::salvar_credencial": "o token vai por mkstemp (0o600) e replace, atômico",
+    "utils/cache_de_arquivos.py::_continuar": "o .parcial do download em pedaços, renomeado só depois de completo",
     "utils/pagination/pasta.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
 }
 

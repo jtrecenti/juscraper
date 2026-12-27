@@ -152,8 +152,8 @@ def cobertura() -> dict[str, dict[str, list[str]]]:
 
 
 def _chave_tribunal(sigla: str) -> tuple[int, str]:
-    # STF, TSE e STM, depois os TJs e por fim os TRFs; sigla de outro ramo vai para o fim.
-    prefixos = ("stf", "tse", "stm", "tj", "trf")
+    # STF, STJ, TSE e STM, depois os TJs e por fim os TRFs; sigla de outro ramo vai para o fim.
+    prefixos = ("stf", "stj", "tse", "stm", "tj", "trf")
     for posicao, prefixo in enumerate(prefixos):
         if sigla.startswith(prefixo):
             return (posicao, sigla)

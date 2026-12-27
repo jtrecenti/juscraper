@@ -36,6 +36,7 @@ from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
 from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
+from juscraper.courts.stj.parse import tabela_de_espelhos
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
 from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
@@ -414,6 +415,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         ),
     ),
     ("tjpi", "cjsg"): Leitura(ignorar=_OPCOES),
+    ("stj", "listar_decisoes"): Leitura(
+        _json_solto,
+        tabela_de_espelhos,
+        ignorar={
+            "catalogo.json": "catálogo do portal, lido no download",
+            "sem_lancamentos.json": "mês sem espelhos, que o índice salta",
+        },
+    ),
     ("stm", "cjsg"): Leitura(
         ignorar=_OPCOES | {
             "waf_rejected.html": f"recusa do WAF, {PARSER_LEVANTA}",

@@ -76,6 +76,10 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de 
                retomada="coleta_protesto")
 ```
 
+## Espelhos do STJ guardados no computador
+
+Os espelhos dos acórdãos do STJ vêm em arquivos inteiros, dos dados abertos, e ficam no seu computador. A primeira busca num órgão custa um pedido pela lista de arquivos e um por arquivo, perto de 60. As seguintes custam um, o da lista, e mais um por arquivo que o tribunal publicou ou alterou. Em 26/12/2026, a segunda sessão com a Segunda Seção fez um pedido só; com `atualizar=False`, nenhum. O download interrompido continua do byte em que parou. Só são baixados os órgãos pedidos ([STJ: acórdãos pelos dados abertos](stj.md)).
+
 ## O que só vem se você pedir
 
 Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.

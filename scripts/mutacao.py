@@ -219,10 +219,11 @@ AREAS: dict[str, dict[str, list[str]]] = {
     "superiores": _area_de_tribunal(
         mutar=[
             "src/juscraper/courts/stf/*",
+            "src/juscraper/courts/stj/*",
             "src/juscraper/courts/stm/*",
             "src/juscraper/courts/tse/*",
         ],
-        testes=["tests/stf", "tests/stm", "tests/tse"],
+        testes=["tests/stf", "tests/stj", "tests/stm", "tests/tse"],
     ),
     "tj-sul-sudeste": _area_de_tribunal(
         mutar=[

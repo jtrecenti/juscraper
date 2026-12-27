@@ -190,9 +190,11 @@ def test_json(capsys):
         "baixar_peca", "baixar_pecas", "contar_decisoes", "listar_decisoes", "listar_facetas", "listar_pecas",
     ]
     assert saida["tribunais"][0] == {"sigla": "stf", "nome": "STF", "metodos": metodos_stf}
+    metodos_stj = ["atualizar_espelhos", "baixar_acordao", "baixar_acordaos", "contar_decisoes", "listar_decisoes"]
+    assert saida["tribunais"][1] == {"sigla": "stj", "nome": "STJ", "metodos": metodos_stj}
     # Os catálogos ``listar_*`` do TSE são auxiliares e ficam fora da linha.
     metodos_tse = ["cjsg", "baixar_inteiro_teor", "baixar_inteiros_teores"]
-    assert saida["tribunais"][1] == {"sigla": "tse", "nome": "TSE", "metodos": metodos_tse}
+    assert saida["tribunais"][2] == {"sigla": "tse", "nome": "TSE", "metodos": metodos_tse}
     metodos_stm = [
         "cjsg",
         "baixar_inteiro_teor",
@@ -203,7 +205,7 @@ def test_json(capsys):
         "movimentacoes",
         "pautas",
     ]
-    assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": metodos_stm}
+    assert saida["tribunais"][3] == {"sigla": "stm", "nome": "STM", "metodos": metodos_stm}
     assert saida["tribunais"][-1]["sigla"] == "trf6"
     metodos_trf3 = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos", "vinculos"]
     assert {"sigla": "trf3", "nome": "TRF3", "metodos": metodos_trf3} in saida["tribunais"]

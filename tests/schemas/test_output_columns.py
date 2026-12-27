@@ -86,6 +86,10 @@ SEM_LEITURA: dict[tuple[str, str], str] = {
         "a linha da contagem sai do client a partir de hits.total, sem parser; colunas fixas "
         "em datajud/client.py, conferidas por test_output_parity"
     ),
+    ("stj", "atualizar_espelhos"): (
+        "a linha sai do client, da lista de arquivos do catálogo, sem parser; colunas conferidas em "
+        "tests/stj/test_atualizacao_contract.py"
+    ),
     **{
         (sigla, "vinculos"): (
             "lê os samples do cpopg e do cposg com o CNJ da pasta do download; "

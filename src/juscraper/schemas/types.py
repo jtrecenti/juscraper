@@ -204,6 +204,14 @@ lista é recusado (:data:`SemItemVazio`).
 """
 
 
+NomesObrigatorios = Annotated[
+    list[str],
+    _ValidadorComum(_nome_vira_lista, json_schema_input_type=str | list[str]),
+    SemItemVazio,
+]
+"""Como :data:`NomeOuLista`, no filtro sem o qual não há busca (o ``orgao_julgador`` do STJ)."""
+
+
 _RECUSA_BOOL = _ValidadorComum(_reject_bool)
 InteiroSemBool = Annotated[int, _RECUSA_BOOL]
 # O piso vem antes da recusa de ``bool``, colado no ``int``: depois dela, o JSON schema sairia

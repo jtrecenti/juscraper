@@ -124,7 +124,7 @@ def travar_pasta(pasta: Path) -> TravaDaPasta:
         return TravaDaPasta(arquivo)
     except OSError as exc:
         arquivo.close()
-        raise PastaRecusadaError(f"A pasta de retomada {pasta} já está em uso por outra execução.") from exc
+        raise PastaRecusadaError(f"A pasta {pasta} já está em uso por outra execução.") from exc
 
 
 def arquivos_alheios(pasta: Path) -> list[str]:

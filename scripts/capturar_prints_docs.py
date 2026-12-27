@@ -228,6 +228,7 @@ def _cjsg(sigla: str, nome: str, url: str, portal: str, *, headless: bool = True
     )
 
 
+_STJ_DADOS = "https://dadosabertos.web.stj.jus.br/dataset/espelhos-de-acordaos-terceira-turma"
 _STM_JURIS = "https://jurisprudencia.stm.jus.br/consulta.php?search_filter_option=jurisprudencia"
 
 ENTRADAS: list[Entrada] = [
@@ -267,6 +268,25 @@ ENTRADAS: list[Entrada] = [
             mesmo_que="stf-listar_pecas",
         )
         for metodo, o_que in (("baixar_peca", "uma peça"), ("baixar_pecas", "as peças escolhidas"))
+    ),
+    # STJ
+    Entrada(
+        "stj", "listar_decisoes", _STJ_DADOS, "página do serviço",
+        "Dados abertos do STJ, com os arquivos de espelhos de acórdãos da Terceira Turma, que o método "
+        "listar_decisoes baixa e pesquisa por você.",
+    ),
+    *(
+        Entrada(
+            "stj", metodo, _STJ_DADOS, "página do serviço",
+            f"Dados abertos do STJ: o método {metodo} {o_que}.",
+            mesmo_que="stj-listar_decisoes",
+        )
+        for metodo, o_que in (
+            ("contar_decisoes", "conta os acórdãos destes arquivos que atendem à busca"),
+            ("atualizar_espelhos", "baixa os arquivos novos ou alterados de cada órgão"),
+            ("baixar_acordao", "baixa o PDF de um dos acórdãos destes arquivos"),
+            ("baixar_acordaos", "baixa os PDFs dos acórdãos escolhidos"),
+        )
     ),
     # TSE
     Entrada(

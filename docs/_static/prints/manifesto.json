@@ -64,6 +64,60 @@
     "mesmo_que": "stf-listar_pecas"
   },
   {
+    "sigla": "stj",
+    "metodo": "listar_decisoes",
+    "url": "https://dadosabertos.web.stj.jus.br/dataset/espelhos-de-acordaos-terceira-turma",
+    "arquivo": "stj-listar_decisoes.jpg",
+    "mostra": "página do serviço",
+    "legenda": "Dados abertos do STJ, com os arquivos de espelhos de acórdãos da Terceira Turma, que o método listar_decisoes baixa e pesquisa por você.",
+    "erro": null,
+    "data": "2026-12-27T03:08:58-03:00"
+  },
+  {
+    "sigla": "stj",
+    "metodo": "contar_decisoes",
+    "url": "https://dadosabertos.web.stj.jus.br/dataset/espelhos-de-acordaos-terceira-turma",
+    "arquivo": "stj-listar_decisoes.jpg",
+    "mostra": "página do serviço",
+    "legenda": "Dados abertos do STJ: o método contar_decisoes conta os acórdãos destes arquivos que atendem à busca.",
+    "erro": null,
+    "data": "2026-12-27T03:08:58-03:00",
+    "mesmo_que": "stj-listar_decisoes"
+  },
+  {
+    "sigla": "stj",
+    "metodo": "atualizar_espelhos",
+    "url": "https://dadosabertos.web.stj.jus.br/dataset/espelhos-de-acordaos-terceira-turma",
+    "arquivo": "stj-listar_decisoes.jpg",
+    "mostra": "página do serviço",
+    "legenda": "Dados abertos do STJ: o método atualizar_espelhos baixa os arquivos novos ou alterados de cada órgão.",
+    "erro": null,
+    "data": "2026-12-27T03:08:58-03:00",
+    "mesmo_que": "stj-listar_decisoes"
+  },
+  {
+    "sigla": "stj",
+    "metodo": "baixar_acordao",
+    "url": "https://dadosabertos.web.stj.jus.br/dataset/espelhos-de-acordaos-terceira-turma",
+    "arquivo": "stj-listar_decisoes.jpg",
+    "mostra": "página do serviço",
+    "legenda": "Dados abertos do STJ: o método baixar_acordao baixa o PDF de um dos acórdãos destes arquivos.",
+    "erro": null,
+    "data": "2026-12-27T03:08:58-03:00",
+    "mesmo_que": "stj-listar_decisoes"
+  },
+  {
+    "sigla": "stj",
+    "metodo": "baixar_acordaos",
+    "url": "https://dadosabertos.web.stj.jus.br/dataset/espelhos-de-acordaos-terceira-turma",
+    "arquivo": "stj-listar_decisoes.jpg",
+    "mostra": "página do serviço",
+    "legenda": "Dados abertos do STJ: o método baixar_acordaos baixa os PDFs dos acórdãos escolhidos.",
+    "erro": null,
+    "data": "2026-12-27T03:08:58-03:00",
+    "mesmo_que": "stj-listar_decisoes"
+  },
+  {
     "sigla": "tse",
     "metodo": "baixar_inteiro_teor",
     "url": "https://jurisprudencia.tse.jus.br/",

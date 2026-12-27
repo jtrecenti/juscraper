@@ -5,12 +5,11 @@ import logging
 from collections.abc import Iterable, Mapping
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, TypeVar
+from typing import Any, ClassVar
 
 import requests
 
 from juscraper.common.celula import texto_da_celula
-from juscraper.common.datas import converter_intervalo_usuario
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.corpo_json import corpo_json_objeto, exigir_json
@@ -36,13 +35,11 @@ from juscraper.utils.lote import (
 )
 from juscraper.utils.pagination import Chamada, PaginaEsperada, exigir_pagina
 from juscraper.utils.params import (
-    normalize_datas,
     normalize_paginas,
-    pop_datas_canonicas,
-    validar_entrada,
+    validar_busca_de_datas_abertas,
 )
 
-from ._coleta import Coleta, LimitesDatas
+from ._coleta import Coleta
 from ._tls import _STFTLSAdapter
 from .download import BASE_URL, build_contagem_payload, build_payload
 from .parse import parse_contagem, parse_facetas, validate_search_response
@@ -65,7 +62,6 @@ from .schemas import (
     InputListarDecisoesSTF,
     InputListarFacetasSTF,
     InputListarPecasSTF,
-    _InputFiltrosSTF,
 )
 
 logger = logging.getLogger("juscraper.stf")
@@ -83,8 +79,6 @@ _LOTE_PECAS = DownloadEmLote(
     logger=logger,
     rotulo=lambda linha: rotulo_da_linha(linha, "url_peca", "titulo", "processo"),
 )
-
-_Input = TypeVar("_Input", bound=_InputFiltrosSTF)
 
 _RESPOSTA_DA_BUSCA = PaginaEsperada(
     "STF", "busca", lambda dados: isinstance(dados, dict) and isinstance(dados.get("result"), dict),
@@ -105,25 +99,6 @@ def _levantar_limite_da_api(resp: requests.Response, pagina: int | None = None) 
     detalhe = corpo_json_objeto(resp).get("detail")
     if detalhe:
         raise BuscaRecusadaError(str(detalhe), tribunal="STF", etapa="busca", pagina=pagina, url=resp.url)
-
-
-def search_input(
-    schema: type[_Input], method: str, pesquisa: str | None, kwargs: dict[str, Any],
-) -> tuple[_Input, LimitesDatas]:
-    """Valida a entrada sem completar os limites de data ausentes, que o STF aceita abertos.
-
-    Devolve também os limites lidos, em ``date``, para a divisão por data da
-    coleta, que assim não relê o texto já convertido para o ``BACKEND_DATE_FORMAT``.
-    """
-    dates = normalize_datas(**kwargs)
-    pop_datas_canonicas(kwargs)
-    limites = {
-        eixo: converter_intervalo_usuario(dates, f"data_{eixo}", schema.BACKEND_DATE_FORMAT)
-        for eixo in ("julgamento", "publicacao")
-    }
-    datas = {key: value for key, value in dates.items() if value is not None}
-    entrada = validar_entrada(schema, method, {"pesquisa": pesquisa, **datas, **kwargs})
-    return entrada, limites
 
 
 # Tira os cabeçalhos da API de jurisprudência, que a sessão manda por padrão.
@@ -280,7 +255,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             ...                                    paginas=1, data_publicacao_fim="20/08/2023")
         """
         kwargs["paginas"] = normalize_paginas(paginas)
-        inp, limites = search_input(
+        inp, limites = validar_busca_de_datas_abertas(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
             pesquisa, kwargs,
         )
@@ -322,7 +297,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             >>> n = stf.contar_decisoes("pejotização")
             >>> n["acordaos"], n["decisoes"]
         """
-        inp, _ = search_input(
+        inp, _ = validar_busca_de_datas_abertas(
             InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
             pesquisa, kwargs,
         )
@@ -366,7 +341,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             >>> facetas = stf.listar_facetas("pejotização")
             >>> facetas[facetas["faceta"] == "ministro_facet"]
         """
-        inp, _ = search_input(
+        inp, _ = validar_busca_de_datas_abertas(
             InputListarFacetasSTF, "STFScraper.listar_facetas()",
             pesquisa, kwargs,
         )

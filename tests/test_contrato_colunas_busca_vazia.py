@@ -65,6 +65,10 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
         "pedido por processo ou por peça, não busca: o que falha sai numa linha com motivo_falha "
         "(tests/stf/test_pecas_contract.py)"
     )),
+    **dict.fromkeys([("stj", "listar_decisoes"), ("stj", "baixar_acordaos")], (
+        "os samples são arquivos do portal, e a busca é local: a vazia está em "
+        "tests/stj/test_listar_decisoes_contract.py"
+    )),
     ("stf", "listar_facetas"): "contagem por faceta: a busca vazia traz a linha do total, com zero",
     ("pdpj", "pesquisa"): (
         "a captura do PDPJ pede login do Jus.br, sem sample de busca vazia; a pesquisa sem "

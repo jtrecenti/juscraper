@@ -27,6 +27,7 @@ _EMAIL = re.compile(rb"(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]*\w")
 PDFS_DE_PROCESSO = (
     "tests/trf[0-9]/samples/cpopg_pecas/*.pdf",
     "tests/tjms/samples/sentenca/*.pdf",
+    "tests/stj/samples/inteiro_teor/*.pdf",
     "tests/stm/samples/inteiro_teor/*.pdf",
     "tests/tjgo/samples/inteiro_teor/*.pdf",
     "tests/tjmg/samples/inteiro_teor/*.pdf",

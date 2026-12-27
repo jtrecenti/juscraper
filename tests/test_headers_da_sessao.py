@@ -155,6 +155,14 @@ def _linhas_com_accept_encoding(arvore: ast.Module) -> list[int]:
     return sorted(linhas)
 
 
+#: O módulo que declara ``Accept-Encoding`` -> por quê.
+ACCEPT_ENCODING_JUSTIFICADO = {
+    "utils/cache_de_arquivos.py": (
+        "identity, no pedido que continua um download: o Range conta bytes do arquivo, e não os do corpo comprimido"
+    ),
+}
+
+
 def test_headers_sem_accept_encoding():
     """Nenhum conjunto de headers do pacote declara ``Accept-Encoding``: fica o padrão do ``requests``."""
     reprovados = {
@@ -162,6 +170,8 @@ def test_headers_sem_accept_encoding():
         for rel, texto in textos_do_pacote().items()
         if "accept-encoding" in texto.lower() and (linhas := _linhas_com_accept_encoding(arvore_do_pacote(rel)))
     }
+    assert set(ACCEPT_ENCODING_JUSTIFICADO) <= set(reprovados), "exceção que já não declara Accept-Encoding"
+    reprovados = {rel: linhas for rel, linhas in reprovados.items() if rel not in ACCEPT_ENCODING_JUSTIFICADO}
     assert not reprovados, (
         f"Accept-Encoding declarado à mão: {reprovados}. Tire a chave e deixe o padrão do requests, que só "
         "oferece br e zstd com a biblioteca que os descomprime instalada, e o urllib3 entrega cru o corpo cuja "
