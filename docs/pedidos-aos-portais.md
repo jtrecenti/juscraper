@@ -45,7 +45,7 @@ No TJBA, que entrega até 10.000 resultados por busca, e no TJSC, a busca grande
 
 ## Vários processos por pedido no TJMG
 
-A consulta de 2º grau do TJMG aceita até 20 números de uma vez, e o `vinculos` e o `cposg` pedem assim a lista de recursos: 100 processos custam 5 pedidos, e não 100. No `cposg`, as partes continuam a custar um pedido por recurso. Em 26/12/2026, 20 números vieram em 4,3 segundos, com 67 recursos.
+A consulta de 2º grau do TJMG aceita até 20 números de uma vez, e o `vinculos` e o `cposg` pedem assim a lista de recursos: 100 processos custam 5 pedidos, e não 100. No `cposg`, as partes continuam a custar um pedido por recurso. Em 26/12/2026, 20 números vieram em 4,3 segundos, com 67 recursos, e outros 20, escolhidos por terem mais recursos, em 6,4 segundos, com 102 (455 KB). A página não divide a lista em partes.
 
 A página mistura os recursos de todos os números e não diz a qual pedido cada um pertence. Alguns, como o agravo de instrumento, têm um número de processo que ninguém pediu. A ligação sai do número TJMG: consultado sozinho, um processo traz todos os recursos que têm o mesmo número TJMG, sem contar o final (`/001`, `/002`). Em 26/12/2026, essa regra deu os mesmos recursos, com os mesmos dados e na mesma ordem, que a consulta de um por um em 11 números: processos com agravos, agravos pedidos junto com o processo de origem, processos em segredo de justiça e números inexistentes ([#1479](https://github.com/jtrecenti/juscraper/issues/1479)).
 

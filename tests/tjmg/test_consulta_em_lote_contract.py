@@ -15,7 +15,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tjmg.cposg_parse import parse_resultado, separar_por_numero
-from tests._helpers import linhas_com_none, load_sample, relogio_do_intervalo, trocar, urls_enviadas
+from tests._helpers import linhas_com_none, load_sample, relogio_do_intervalo, trocar, trocar_todas, urls_enviadas
 from tests.tjmg._helpers import (
     MULTI,
     NAO_ENCONTRADO,
@@ -81,6 +81,11 @@ def test_so_numeros_que_o_portal_nao_tem():
 @pytest.mark.parametrize(
     ("html", "numeros"),
     [
+        pytest.param(
+            trocar_todas(_pagina("multi"), "paginar=-19\">", "paginar=21\"><a>"),
+            [MULTI, SINGLE],
+            id="com-proxima-pagina",
+        ),
         pytest.param(_pagina("lote"), LOTE[:-1], id="recurso-de-numero-que-nao-foi-pedido"),
         pytest.param(trocar(_pagina("multi"), "gina</u>: 2", "gina</u>: 3"), [MULTI, SINGLE], id="recurso-faltando"),
         pytest.param(trocar(_pagina("multi"), "gina</u>: 2", "gina"), [MULTI, SINGLE], id="sem-total"),

@@ -25,6 +25,7 @@ from juscraper.core.tabelas import coerce_br_date_columns
 _BLOCK_TAG = '<table width="100%" class="tabela_formulario">'
 _BLOCK_SEP = re.compile(_BLOCK_TAG)
 _TOTAL_RE = re.compile(r"(Processos nesta p\S*gina</u>:\s*)(\d+)")
+_SEM_PROXIMA_RE = re.compile(r'id="frmProximo"[^>]*>\s*&nbsp;\s*</form>')
 _CNJ_RE = re.compile(rf"NUMERA\S*O \S*NICA:\s*({CNJ_FORMATADO})")
 _PARTES_LINK_RE = re.compile(r"proc_partes_advogados2\.jsp\?listaProcessos=(\d{17})")
 _PRINCIPAL_RE = re.compile(r'id="campoPrincipal"[^>]*>\s*<b>\s*Principal')
@@ -84,7 +85,8 @@ def separar_por_numero(html: str, numeros: list[str]) -> dict[str, str | None] |
     que e a da consulta de um so (conferido em 26/12/2026, #1479).
 
     Devolve ``None`` quando a ligacao nao e certa: total da pagina ausente ou
-    diferente do de recursos lidos, recurso sem numero TJMG ou que nao e de
+    diferente do de recursos lidos, botao "Proximo" preenchido (ele vem vazio
+    mesmo com 102 recursos: a consulta por numero nao pagina), recurso sem numero TJMG ou que nao e de
     nenhum dos ``numeros``.
     """
     if _NOT_FOUND_RE.search(html):
@@ -96,7 +98,9 @@ def separar_por_numero(html: str, numeros: list[str]) -> dict[str, str | None] |
     do_numero = {numero: _recursos_do_numero(recursos, numero) for numero in numeros}
     ligados = {recurso for lista in do_numero.values() for recurso in lista}
     total = _TOTAL_RE.search(html)
-    if total is None or int(total.group(2)) != len(recursos) or not ligados.issuperset(recursos):
+    if total is None or int(total.group(2)) != len(recursos) or not _SEM_PROXIMA_RE.search(html):
+        return None
+    if not ligados.issuperset(recursos):
         return None
     cabecalho = _BLOCK_SEP.split(html, maxsplit=1)[0]
     return {numero: _pagina_com(cabecalho, lista) if lista else None for numero, lista in do_numero.items()}

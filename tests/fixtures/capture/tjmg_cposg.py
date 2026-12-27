@@ -94,7 +94,7 @@ def capturar_lote(dest: Path) -> None:
     scraper.session.hooks["response"].append(_guardar)
     scraper.vinculos(LOTE)
     if len(paginas) != 1:
-        raise SystemExit(f"TJMG cposg: o lote custou {len(paginas)} paginas, e nao uma; nada foi gravado")
+        raise SystemExit(f"TJMG cposg: o lote custou {len(paginas)} paginas; resultado_lote.html nao foi gravado")
     dump_juntos(dest, {"resultado_lote.html": paginas[0]})
 
 
