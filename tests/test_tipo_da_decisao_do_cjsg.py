@@ -12,7 +12,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.tabelas import com_tipo_da_decisao
+from juscraper.courts._cjsg import com_tipo_da_decisao
 from juscraper.courts.tjdft.parse import cjsg_parse as cjsg_parse_tjdft
 from juscraper.courts.tjro.parse import cjsg_parse_manager as cjsg_parse_tjro
 from juscraper.courts.tjsc.schemas import tipo_da_decisao as tipo_no_tjsc

@@ -142,7 +142,11 @@ TYPE_MINUTA_MAP = {
 
 
 #: O tipo de cada aba do ``cjsg``. No 1º grau, "decisoes" são as do juiz fora da sentença: o ``cjpg`` tira a coluna.
-_TIPO_DA_ABA: dict[str | None, TipoDaDecisao] = {"1": "acordao", "2": "monocratica", "3": "sentenca"}
+_TIPO_DA_ABA: dict[str | None, TipoDaDecisao] = {
+    TYPE_MINUTA_MAP["acordaos"]: "acordao",
+    TYPE_MINUTA_MAP["decisoes"]: "monocratica",
+    TYPE_MINUTA_MAP["sentencas"]: "sentenca",
+}
 
 
 def _aba_ativa(doc: HtmlElement) -> str | None:

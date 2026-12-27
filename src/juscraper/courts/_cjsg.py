@@ -12,7 +12,6 @@ from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.tabelas import com_tipo_da_decisao
 from juscraper.schemas import SearchBase
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
@@ -84,6 +83,29 @@ class ConstrutorComPastaMixin(PastaDeDownloadMixin, HTTPScraper):
         self.set_download_path(download_path)
 
 
+def com_tipo_da_decisao(tabela: pd.DataFrame, tipos: Mapping[str, str | None]) -> pd.DataFrame:
+    """A tabela com o tipo comum também nas páginas que a pasta de ``retomada`` da 0.7.0 guardou com o rótulo do portal.
+
+    O rótulo delas passa para ``tipo_decisao_portal``, a coluna que as páginas novas já trazem.
+
+    Args:
+        tabela: A tabela do ``cjsg``.
+        tipos: O valor de ``tipo_decisao`` para cada rótulo do portal; ``None`` quando a página guardada não basta
+            para dizê-lo.
+    """
+    if not tipos or "tipo_decisao" not in tabela.columns:
+        return tabela
+    atual = tabela["tipo_decisao"]
+    antigas = atual.isin(list(tipos))
+    if not antigas.any():
+        return tabela
+    novos = [tipos.get(valor, valor) for valor in atual]
+    rotulos = atual.where(antigas, tabela.get("tipo_decisao_portal"))
+    return tabela.assign(
+        tipo_decisao=pd.Series(novos, index=tabela.index, dtype=object), tipo_decisao_portal=rotulos.astype(object)
+    )
+
+
 class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
     """Valida os filtros e abre a retomada antes de chamar o download do tribunal.
 
@@ -92,7 +114,7 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
     O tamanho fixo da página, que o schema não tem, vai em ``_opcoes_da_pasta``: se ele
     mudar, a pasta de ``retomada`` antiga é recusada.
     ``_tipos_da_pasta_antiga`` diz o ``tipo_decisao`` de cada rótulo que a pasta da 0.7.0 guardou na coluna
-    (:func:`~juscraper.core.tabelas.com_tipo_da_decisao`).
+    (:func:`com_tipo_da_decisao`).
     """
 
     INPUT_CJSG: type[_Entrada]

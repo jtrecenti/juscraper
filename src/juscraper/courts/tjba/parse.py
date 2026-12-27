@@ -36,10 +36,10 @@ def _tipo_da_decisao(decisao: dict) -> TipoDaDecisao | None:
     Das 210 decisões do SAJ com esse rótulo olhadas em 24 e 25/12/2026, todas eram acórdãos (ver
     ``docs/condutas-dos-sistemas.md``). A amostra não prova que o sejam todas: o tipo fica vazio.
     """
-    rotulo = decisao.get("tipoDecisao")
-    if rotulo == "ACORDAO":
-        return "acordao"
-    return "monocratica" if rotulo == "DECISAO_MONOCRATICA" and decisao.get("source") != "SAJ" else None
+    rotulo = decisao.get("tipoDecisao") or ""
+    if rotulo == "DECISAO_MONOCRATICA" and decisao.get("source") != "SAJ":
+        return "monocratica"
+    return TIPOS_DA_PASTA_ANTIGA.get(rotulo)
 
 
 def _inteiro_teor(decisao: dict, ementa: str | None) -> str | None:

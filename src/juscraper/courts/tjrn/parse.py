@@ -65,17 +65,18 @@ def _instancia(source: dict) -> Instancia | None:
     return instancia_do_orgao(source.get("orgao_julgador" if source.get("sistema") == "SAJ" else "colegiado"))
 
 
-def _tipo_da_decisao(rotulo: object, grau: object) -> TipoDaDecisao | None:
-    """O tipo pelo rótulo do portal; a "Decisão" só é monocrática no 2º grau: no 1º, é a do juiz fora da sentença."""
-    if rotulo == "Decisão":
-        return "monocratica" if str(grau) == "2" else None
-    return "acordao" if rotulo == "Acórdão" else "sentenca" if rotulo == "Sentença" else None
-
-
 #: O tipo de cada rótulo nas páginas que a pasta da 0.7.0 guardou: sem o grau, a "Decisão" pode ser do 1º.
 TIPOS_DA_PASTA_ANTIGA: dict[str, TipoDaDecisao | None] = {
     "Acórdão": "acordao", "Decisão": None, "Sentença": "sentenca",
 }
+
+
+def _tipo_da_decisao(rotulo: str | None, grau: object) -> TipoDaDecisao | None:
+    """O tipo pelo rótulo do portal; a "Decisão" só é monocrática no 2º grau: no 1º, é a do juiz fora da sentença."""
+    if rotulo == "Decisão" and str(grau) == "2":
+        return "monocratica"
+    return TIPOS_DA_PASTA_ANTIGA.get(rotulo or "")
+
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
