@@ -20,6 +20,7 @@ filtra pelo campo ``siglaTribunalJE`` dentro de ``tres``. Sondas de 22/12/2026.
 
 from __future__ import annotations
 
+import functools
 import json
 from collections.abc import Callable
 from typing import Any
@@ -27,6 +28,7 @@ from typing import Any
 import requests
 
 from juscraper.common.celula import texto_da_celula
+from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
@@ -35,11 +37,13 @@ from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalid
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
+from juscraper.schemas.cjsg import informado
+from juscraper.utils.catalogo import ler_lista
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.repasse import Repasse
 
-from .parse import cjsg_tabela
+from .parse import COLUNAS_CLASSES, cjsg_tabela, parse_registros
 
 # As constantes que o schema também usa (tribunais, tipos de decisão) ficam nele, que não importa este módulo.
 from .schemas import TIPOS_DECISAO_DO_PORTAL, InputCJSGTSE
@@ -98,6 +102,10 @@ CAMPOS_DA_BUSCA = (
     "vides.siglaTipoDecisao", "vides.siglaTipoProcesso", "vides.siglaTribunalJE", "vides.siglaUF",
     "vides.textoNotaVide", "vides.tipoNotaVide",
 )
+# O que o formulário manda no lugar da pesquisa em branco; com o texto vazio, a API responde zero, sem erro. Em
+# 26/12/2026, só com as datas de 2020 e todos os tipos, vieram as 7.033 decisões do ano.
+SEM_TERMO = "*"
+
 # O campo que a caixa "Incluir inteiro teor" soma aos de cima.
 CAMPO_INTEIRO_TEOR = "inteiroTeor"
 
@@ -112,6 +120,10 @@ REPASSADAS = 4
 
 # Sem o corpo ``[]`` a rota responde HTTP 500.
 CATALOGO_BODY: list[Any] = []
+
+# Segundos entre dois pedidos da busca: 30 buscas seguidas, uma por segundo,
+# vieram todas com resultado (22/12/2026).
+INTERVALO_BUSCA = 1.0
 
 # Segundos entre dois pedidos de inteiro teor: o serviço aceitou pedidos a cada
 # 10 s e recusou a 5 s com "Excesso de requisições".
@@ -189,16 +201,19 @@ def busca_url(tribunal: str) -> str:
 
 
 def consulta_elasticsearch(inp: InputCJSGTSE) -> dict[str, Any]:
-    """A consulta que o portal monta com os filtros de ``inp``, as datas já em ``dd/mm/aaaa``.
+    """A consulta que o portal monta com os filtros de ``inp``, as datas já em ``dd/mm/aaaa`` e ``classe`` em siglas.
 
     Cada intervalo de data vai numa cláusula própria do ``must``, como o
     formulário o manda; os dois juntos se somam (E).
     """
     campos = [*CAMPOS_DA_BUSCA, CAMPO_INTEIRO_TEOR] if inp.buscar_em == "inteiro_teor" else list(CAMPOS_DA_BUSCA)
+    termo = inp.pesquisa if informado(inp.pesquisa) else SEM_TERMO
     must: list[dict[str, Any]] = [
-        {"query_string": {"query": inp.pesquisa, "default_operator": "AND", "fields": campos}},
+        {"query_string": {"query": termo, "default_operator": "AND", "fields": campos}},
         {"terms": {"descricaoTipoDecisao.keyword": list(inp.tipo_decisao or TIPOS_DECISAO_DO_PORTAL)}},
     ]
+    if inp.classe:
+        must.append({"terms": {"siglaClasse.keyword": inp.classe}})
     for campo, inicio, fim in (
         ("dataDecisao", inp.data_julgamento_inicio, inp.data_julgamento_fim),
         ("publicacoes.dataPublicacao", inp.data_publicacao_inicio, inp.data_publicacao_fim),
@@ -230,6 +245,40 @@ def build_cjsg_payload(inp: InputCJSGTSE, pagina: int, token: str) -> dict[str, 
     }
 
 
+def _ler_classes(request_fn: RequestFn, tribunal: str) -> Opcoes[str]:
+    """As classes do formulário de ``tribunal``: cada nome e cada sigla levam a todas as siglas daquele nome.
+
+    O portal guarda a mesma classe com mais de uma sigla, conforme o sistema de
+    origem: em 26/12/2026, das 92 consultas julgadas pelo TSE em 2020, 59 eram
+    ``CTA`` e 33, ``CtaEl``.
+    """
+    dados = exigir_json(request_fn("POST", catalogo_url("classes", tribunal), json=CATALOGO_BODY, perfil="catalogo"))
+    tabela = parse_registros(dados, "classes", COLUNAS_CLASSES)
+    pares = list(zip(tabela["descricao_classe"], tabela["sigla_classe"], strict=True))
+
+    def _opcoes(opcoes: list[Opcao[str]]) -> Opcoes[str]:
+        return Opcoes(opcoes, rotulo="TSE cjsg", filtro="classe", onde="na lista do formulário (listar_classes)")
+
+    pelo_nome = _opcoes([Opcao(nome, sigla) for nome, sigla in pares])
+    return _opcoes([Opcao(nome, sigla, apelidos=tuple(pelo_nome.valores(nome))) for nome, sigla in pares])
+
+
+def conferir_classe(inp: InputCJSGTSE, request_fn: RequestFn, catalogos: CatalogosLidos) -> InputCJSGTSE:
+    """Troca os nomes e siglas de ``classe`` pelas siglas da lista do formulário, que filtram pelo valor exato.
+
+    A lista custa um pedido, sem captcha, na primeira busca com o filtro em cada
+    ``tribunal``, e fica em ``catalogos``, da instância do raspador.
+
+    Raises:
+        ValueError: Uma classe fora da lista, com as mais parecidas.
+        PaginaInesperadaError: A lista veio vazia.
+    """
+    if not inp.classe:
+        return inp
+    classes = ler_lista(catalogos, inp.tribunal, "classe", lambda: {"classe": _ler_classes(request_fn, inp.tribunal)})
+    return inp.model_copy(update={"classe": classes.valores(inp.classe)})
+
+
 def _corpo_com_token_novo(
     inp: InputCJSGTSE, pagina: int, primeiro_token: str, gerar_token: Callable[[], str]
 ) -> Callable[[int], dict[str, Any]]:
@@ -258,8 +307,8 @@ def cjsg_download(
     *,
     request_fn: RequestFn,
     gerar_token: Callable[[], str],
-    sleep_time: float,
     retomada: Retomada | None = None,
+    catalogos: CatalogosLidos | None = None,
 ) -> list[dict]:
     """Baixa as decisões da busca de jurisprudência do TSE ou dos TREs.
 
@@ -267,12 +316,14 @@ def cjsg_download(
         inp: Entrada validada de ``cjsg``, com as datas já em ``dd/mm/aaaa``.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
         gerar_token: Devolve um token novo do hCaptcha a cada chamada.
-        sleep_time: Intervalo mínimo, em segundos, entre dois pedidos à API; a geração do token abate dele.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
+        catalogos: As listas do formulário já lidas pela instância do raspador;
+            com ``None``, são lidas nesta busca.
 
     Raises:
-        ValueError: Página pedida além dos primeiros 10.000 resultados, antes do pedido.
+        ValueError: Página pedida além dos primeiros 10.000 resultados, antes do pedido, ou ``classe`` fora da lista
+            do formulário, antes da busca e do Chrome.
         VerificacaoAntirroboError: A API recusou o token em todas as tentativas de uma página.
         ServidorDaBuscaError: A API respondeu com status retentável em todas as tentativas de uma página.
         BuscaRecusadaError: A API respondeu com outra mensagem no lugar dos resultados.
@@ -285,10 +336,16 @@ def cjsg_download(
     # do hCaptcha (até 2 s) abate da pausa entre as páginas, em vez de somar a ela.
     intervalo = IntervaloEntrePedidos()
 
+    # Na primeira página, e não antes: a pasta de retomada completa não pede nada.
+    conferido = functools.cache(
+        lambda: conferir_classe(inp, intervalo.em_cada(INTERVALO_BUSCA, request_fn), catalogos or CatalogosLidos())
+    )
+
     def _fetch_page(pagina: int) -> dict:
+        com_siglas = conferido()
         for _ in range(TOKENS_POR_RECUSA):
-            corpo = _corpo_com_token_novo(inp, pagina, gerar_token(), gerar_token)
-            with intervalo.pedido(sleep_time):
+            corpo = _corpo_com_token_novo(com_siglas, pagina, gerar_token(), gerar_token)
+            with intervalo.pedido(INTERVALO_BUSCA):
                 try:
                     resp = request_fn(
                         "POST", url, headers=CABECALHOS_DA_BUSCA, perfil="cjsg", kwargs_da_tentativa=corpo

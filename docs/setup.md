@@ -417,7 +417,12 @@ import juscraper as jus
 tse = jus.scraper("tse")  # ou jus.scraper("tse", navegador="/caminho/do/chrome")
 df = tse.cjsg("propaganda antecipada", paginas=1)
 tre_sp = tse.cjsg("abuso de poder", paginas=1, tribunal="tre-sp")
+consultas = tse.cjsg("", classe="Consulta", data_julgamento_inicio="01/01/2020", data_julgamento_fim="31/12/2020")
 ```
+
+`classe` recebe o nome ou a sigla de `listar_classes()`. Com ela ou com uma
+data, o termo pode ficar em branco (`""`), e a busca traz tudo o que os filtros
+alcançam.
 
 O `cjsg` não roda no Google Colab nem em CI. Se o hCaptcha mostrar um desafio
 na janela, a coleta para com `TokenDoCaptchaError`; se a API recusar o token

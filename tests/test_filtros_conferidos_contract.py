@@ -512,7 +512,8 @@ def test_a_lista_e_a_busca_respeitam_a_pausa(busca, filtros, pausas):
 def test_todo_raspador_que_guarda_listas_tem_a_pausa_conferida():
     com_listas = {sigla for sigla in _SCRAPERS if hasattr(jus.scraper(sigla), "_catalogos")}
 
-    assert com_listas == {busca.tribunal for busca, _ in _COM_PAUSA}
+    # O TSE tem pausa própria na busca e precisa do Chrome falso: ``tests/tse/test_cjsg_contract.py``.
+    assert com_listas == {busca.tribunal for busca, _ in _COM_PAUSA} | {"tse"}
 
 
 @responses.activate
