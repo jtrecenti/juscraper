@@ -17,7 +17,6 @@ recusa. O id que o portal não conhece volta HTTP 200, com token, na página
 """
 from __future__ import annotations
 
-import logging
 import re
 from collections.abc import Callable
 
@@ -25,19 +24,13 @@ import requests
 
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
-from juscraper.core.failures import MOTIVO_CAPTCHA_ESGOTADO, MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
+from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
 from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
-from juscraper.utils.consulta_em_lote import seguidos
-from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
+from juscraper.utils.lote import codigo_da_celula
 
 from .download import CODIFICACAO, TurnstileRecusadoError
 from .parse import mensagem_do_portal
 from .turnstile import recusou
-
-logger = logging.getLogger("juscraper.tjgo")
-
-# Arquivos seguidos com todos os tokens recusados que encerram o lote, como no ``cpopg`` do TJMS.
-RECUSAS_SEGUIDAS = 2
 
 _ID_ARQUIVO = re.compile(r"[0-9]+")
 _MARCA_SEM_DOCUMENTO = "arquivo não disponível ou bloqueado"
@@ -103,11 +96,3 @@ def baixar_inteiro_teor(
         f"TJGO: o Projudi recusou o token do Turnstile {TOKENS_POR_RECUSA} vezes no id_arquivo {id_arquivo}. "
         "Espere alguns minutos e tente de novo."
     )
-
-
-LOTE_ACORDAOS = DownloadEmLote(
-    colunas=("id_arquivo",),
-    logger=logger,
-    encerrar=seguidos(MOTIVO_CAPTCHA_ESGOTADO, RECUSAS_SEGUIDAS),
-    sinal_nao_encontrado=_SEM_DOCUMENTO,
-)

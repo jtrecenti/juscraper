@@ -12,7 +12,6 @@ o formulário de busca e o aviso "Acórdão não encontrado.".
 """
 from __future__ import annotations
 
-import logging
 import re
 
 import requests
@@ -20,12 +19,10 @@ import requests
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
-from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
+from juscraper.utils.lote import codigo_da_celula
 
 from .documento import pedido_do_documento
 from .download import BASE
-
-logger = logging.getLogger("juscraper.tjmg")
 
 PERFIL_ACORDAO = "acordao"
 """Perfil HTTP do PDF do inteiro teor, declarado em ``TJMGScraper.perfis_http``."""
@@ -89,13 +86,3 @@ def conteudo_do_pdf(resposta: requests.Response, id_acordao: str) -> bytes:
     if _MARCA_SEM_ACORDAO in resposta.content:
         raise AcordaoNaoEncontradoError(id_acordao, f"{_SEM_ACORDAO}; nada foi gravado.")
     raise InteiroTeorIndisponivelError(id_acordao, mensagem_sem_pdf("o portal", resposta))
-
-
-LOTE_ACORDAOS = DownloadEmLote(
-    colunas=("id_acordao",),
-    logger=logger,
-    # O id antes do processo, que é o mesmo nos acórdãos de um recurso.
-    rotulo=lambda linha: rotulo_da_linha(linha, "id_acordao", "processo"),
-    sinal_nao_encontrado=_SEM_ACORDAO,
-    opcionais=("base",),
-)

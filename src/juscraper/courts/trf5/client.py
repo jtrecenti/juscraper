@@ -12,20 +12,27 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import asdict
 from functools import cached_property
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd
 
 from ...common.avisos import avisar
 from ...common.celula import celula_vazia
 from ...common.cnj import clean_cnj
-from ...core.captcha import txtcaptcha_instalado
 from ...core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_CONSULTA, exemplos_do_aviso
 from ...core.pecas import ConsultaComPecas
-from ...utils.vinculos import VinculosLidos
 from .._trf.base import TRFConsultaScraper
-from .pje1x import PJe1xDaSecao, secao_do_numero
-from .pje1x_parse import EVENTO_DA_MIGRACAO, MARCADOR, parse_detail
+
+if TYPE_CHECKING:
+    from ...core import captcha as _captcha
+    from ...utils.vinculos import VinculosLidos
+    from . import pje1x as _pje1x
+    from . import pje1x_parse as _pje1x_parse
+    from .pje1x import PJe1xDaSecao
+else:
+    _captcha = modulo_sob_demanda("juscraper.core.captcha")
+    _pje1x = modulo_sob_demanda("juscraper.courts.trf5.pje1x")
+    _pje1x_parse = modulo_sob_demanda("juscraper.courts.trf5.pje1x_parse")
 
 # Consultas seguidas ao PJe 1.x de uma seção que falham e fazem o lote parar de pedir a ela; o bloqueio basta uma vez.
 _FALHAS_QUE_ENCERRAM_A_SECAO = 2
@@ -72,7 +79,7 @@ class TRF5Scraper(TRFConsultaScraper):
         return {}
 
     def _sinal_nao_encontrado(self, _metodo: str) -> str | None:
-        return _NOS_DOIS if txtcaptcha_instalado() else _SEM_O_EXTRA
+        return _NOS_DOIS if _captcha.txtcaptcha_instalado() else _SEM_O_EXTRA
 
     def _comecar_lote(self) -> None:
         super()._comecar_lote()
@@ -106,10 +113,10 @@ class TRF5Scraper(TRFConsultaScraper):
     ) -> ConsultaComPecas[str]:
         """A ``consulta`` do PJe 2.x ou, se ele não achou o ``cnj``, a que ``pedir`` faz à seção dele no 1.x."""
         self._bloqueio_de_secao = False
-        uf = secao_do_numero(cnj)
+        uf = _pje1x.secao_do_numero(cnj)
         if consulta.motivo != MOTIVO_NAO_ENCONTRADO or uf is None:
             return consulta
-        if not txtcaptcha_instalado():
+        if not _captcha.txtcaptcha_instalado():
             # A pasta de ``retomada`` não guarda como definitivo o que só o 2.x respondeu.
             return consulta._replace(passageira=MOTIVO_SEM_CONSULTA)
         consulta = self._pedir_a_secao(uf, consulta, pedir)
@@ -134,13 +141,13 @@ class TRF5Scraper(TRFConsultaScraper):
         """O PJe 1.x da seção ``uf``, com a política e o intervalo deste raspador; a sessão dura entre os lotes."""
         if uf not in self._secoes:
             politica = {nome: asdict(perfil) for nome, perfil in self._perfis_http.items()}
-            self._secoes[uf] = PJe1xDaSecao(uf, politica=politica)
+            self._secoes[uf] = _pje1x.PJe1xDaSecao(uf, politica=politica)
         secao = self._secoes[uf]
         secao.sleep_time = self.sleep_time
         return secao
 
     def _ler_detalhe(self, html: str) -> dict[str, Any]:
-        return parse_detail(html) if MARCADOR in html else super()._ler_detalhe(html)
+        return _pje1x_parse.parse_detail(html) if _pje1x_parse.MARCADOR in html else super()._ler_detalhe(html)
 
     def _conferir_leitura(self, df: pd.DataFrame, metodo: str) -> None:
         """Avisa do processo lido no 1.x que já passou para o 2.x: a cópia do 1.x parou na migração."""
@@ -153,7 +160,7 @@ class TRF5Scraper(TRFConsultaScraper):
             if celula_vazia(jurisdicao)
             and isinstance(movimentacoes, list)
             and movimentacoes
-            and str(movimentacoes[0]["descricao"]).startswith(EVENTO_DA_MIGRACAO)
+            and str(movimentacoes[0]["descricao"]).startswith(_pje1x_parse.EVENTO_DA_MIGRACAO)
         ]
         if paradas:
             avisar(

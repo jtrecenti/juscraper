@@ -14,25 +14,20 @@ sentenças de 2009 sorteadas vieram assim.
 """
 from __future__ import annotations
 
-import logging
 import re
 
 import requests
 
 from juscraper.common.celula import texto_da_celula
 from juscraper.core.download import (
-    COLUNA_CAMINHO_SENTENCA,
     RespostaSemPdfError,
     mensagem_sem_pdf,
     tem_cabecalho_pdf,
 )
 from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import EntradaInvalidaError
-from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
 
 from .download import BASE
-
-logger = logging.getLogger("juscraper.tjmg")
 
 EXTENSOES = (".pdf", ".html")
 
@@ -98,13 +93,3 @@ def extensao_do_documento(resposta: requests.Response, id_documento: str) -> str
     if not tipo.startswith("text/html") or not resposta.content.strip() or _PAGINA_DO_PORTAL in resposta.content:
         raise ArquivoIndisponivelError(id_documento, mensagem_sem_pdf("o portal", resposta))
     return ".html"
-
-
-LOTE_SENTENCAS = DownloadEmLote(
-    origem="cjpg",
-    colunas=("id_sentenca",),
-    coluna_caminho=COLUNA_CAMINHO_SENTENCA,
-    descricao="download(s) de sentença",
-    logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "id_sentenca", "processo"),
-)
