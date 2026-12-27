@@ -8,7 +8,6 @@ tentativas, páginas recusadas, pasta de download) está em ``tests/tjsp/``.
 from __future__ import annotations
 
 from datetime import date
-from urllib.parse import parse_qs, urlparse
 
 import pytest
 import requests
@@ -20,7 +19,7 @@ from juscraper.courts._esaj.tentativas import TENTATIVAS
 from juscraper.courts._esaj.vinculos_cposg import linhas_das_paginas_do_cposg
 from tests._esaj._cpopg_familia_contract import registrar_busca, trocar_o_recaptcha
 from tests._esaj._cposg_familia_contract import PROCESSOS, registrar_cposg, registrar_sem_cposg, url_cposg
-from tests._helpers import linhas_com_none, load_sample, rotas_enviadas, trocar
+from tests._helpers import linhas_com_none, load_sample, params_enviados, rotas_enviadas, trocar
 from tests.fixtures.capture._esaj_cpopg import cnj_ficticio
 
 pytestmark = pytest.mark.usefixtures("pausas")
@@ -148,10 +147,10 @@ def _registrar_com_falha(sigla: str, rota: str, params: dict[str, str], vezes: i
     return registrar_cposg(sigla)
 
 
-def _pedidos_por_processo() -> list[tuple[str, str | None]]:
+def _pedidos_por_processo() -> list[tuple[str, str | list[str] | None]]:
     """``(rota, cdProcesso)`` de cada pedido, na ordem de envio; a busca não tem código."""
-    consultas = [parse_qs(urlparse(str(chamada.request.url)).query) for chamada in responses.calls]
-    codigos = [next(iter(c.get("processo.codigo") or c.get("cdProcesso") or []), None) for c in consultas]
+    consultas = [params_enviados(chamada.request) for chamada in responses.calls]
+    codigos = [c.get("processo.codigo") or c.get("cdProcesso") for c in consultas]
     return list(zip(rotas_enviadas(), codigos, strict=True))
 
 

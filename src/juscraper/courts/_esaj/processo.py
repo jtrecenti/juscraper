@@ -272,9 +272,9 @@ def buscar_processos(
     codigos = _codigos_da_busca(doc, cnj, tribunal, resposta.url)
     esperada = pagina_do_processo(tribunal, _ETAPA_DA_BUSCA)
     if codigos is None and esperada.reconhece(resposta.text):
-        return dict([_processo_aberto_pela_busca(resposta, cnj, tribunal)])
+        return {_codigo_da_pagina_aberta(resposta, cnj, tribunal): resposta.text}
     if codigos:
-        # Todos validados antes do primeiro show.do; o código repetido sai uma vez.
+        # O código impróprio levanta aqui, antes de qualquer show.do; o repetido sai uma vez.
         return {safe_path_component(codigo, field="processo.codigo"): None for codigo in codigos}
     if codigos is None or mensagem_do_esaj(doc) is not None:
         raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema_da_busca(doc, cnj, esperada), resposta.url)
@@ -328,8 +328,8 @@ def _codigos_da_busca(doc: HtmlElement, cnj: str, tribunal: str, url: str) -> li
     return codigos
 
 
-def _processo_aberto_pela_busca(resposta: requests.Response, cnj: str, tribunal: str) -> tuple[str, str]:
-    """``(cdProcesso, html)`` da busca que abre direto a página do processo.
+def _codigo_da_pagina_aberta(resposta: requests.Response, cnj: str, tribunal: str) -> str:
+    """``cdProcesso`` da busca que abre direto a página do processo.
 
     Raises:
         MarcacaoInesperadaError: Página do processo sem ``cdProcesso``.
@@ -344,7 +344,7 @@ def _processo_aberto_pela_busca(resposta: requests.Response, cnj: str, tribunal:
             resposta.url,
             MarcacaoInesperadaError,
         )
-    return cd_processo, resposta.text
+    return cd_processo
 
 
 def abrir_processo(get: Callable[..., requests.Response], url_cposg: str, codigo: str, tribunal: str) -> str:

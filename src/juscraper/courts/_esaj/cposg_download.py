@@ -101,11 +101,7 @@ def baixar_cposg(
 def _baixar_um_cposg(
     id_cnj: str, raspador: _RaspadorCposg, download_path: str | Path, *, baixar_movimentacoes: bool,
 ) -> str | None:
-    """Baixa um processo, refazendo a busca na falha passageira; ``None`` quando a consulta não o encontra.
-
-    Os documentos completos passam de uma tentativa à seguinte, que pede só os
-    que faltam (:func:`_completar_documentos`).
-    """
+    """Baixa um processo, refazendo a busca na falha passageira; ``None`` quando a consulta não o encontra."""
     id_clean = clean_cnj(id_cnj)
     concluidos: dict[str, str] = {}
     baixar = partial(

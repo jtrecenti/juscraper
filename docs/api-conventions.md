@@ -3354,7 +3354,8 @@ usam `HTTPScraper`, e os dois seguem a mesma regra:
   tentativa.
 - No `cpopg`, um documento já baixado numa tentativa (a sua página, as
   movimentações e, com `download_pecas=True`, os seus PDFs) não é pedido de
-  novo na tentativa seguinte; no `cposg`, só as movimentações são mantidas.
+  novo na tentativa seguinte; no `cposg`, também não, e só o
+  processo que ficou sem as movimentações é aberto de novo.
 
 O `cjpg` do eSAJ (TJSP e TJMS) aplica a mesma regra de transporte às
 páginas da 2 em diante, com até cinco pedidos por página.
