@@ -500,7 +500,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 e ``nao_encontrado``. As falhas saem num ``UserWarning`` ao fim. O
                 bloqueio anti-bot, o erro ao gravar uma peça e
                 ``max_renovacoes_falhas_seguidas`` sessões renovadas que voltam
-                expiradas encerram o lote, sem novos pedidos.
+                expiradas encerram o lote, sem novos pedidos; no TRF5, o
+                bloqueio do PJe 1.x de uma seção judiciária para só ela.
 
         Avisos:
             ``UserWarning``: ``diretorio`` sem ``download_pecas=True``.

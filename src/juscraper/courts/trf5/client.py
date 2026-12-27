@@ -112,16 +112,22 @@ class TRF5Scraper(TRFConsultaScraper):
         if not txtcaptcha_instalado():
             # A pasta de ``retomada`` não guarda como definitivo o que só o 2.x respondeu.
             return consulta._replace(passageira=MOTIVO_SEM_CONSULTA)
+        consulta = self._pedir_a_secao(uf, consulta, pedir)
+        self._bloqueio_de_secao = consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT
+        return consulta
+
+    def _pedir_a_secao(
+        self, uf: str, consulta: ConsultaComPecas[str], pedir: Callable[[PJe1xDaSecao], ConsultaComPecas[str]]
+    ) -> ConsultaComPecas[str]:
+        """A consulta de ``pedir`` à seção ``uf`` ou, se o lote já parou de pedir a ela, a ``consulta`` com o motivo."""
         falhas = self._falhas_da_secao.setdefault(uf, [])
         if len(falhas) >= _FALHAS_QUE_ENCERRAM_A_SECAO or MOTIVO_BLOQUEIO_ANTI_BOT in falhas:
-            consulta = consulta._replace(motivo=falhas[-1])
+            return consulta._replace(motivo=falhas[-1])
+        consulta = pedir(self._secao(uf))
+        if consulta.motivo in {None, MOTIVO_NAO_ENCONTRADO}:
+            falhas.clear()
         else:
-            consulta = pedir(self._secao(uf))
-            if consulta.motivo in {None, MOTIVO_NAO_ENCONTRADO}:
-                falhas.clear()
-            else:
-                falhas.append(consulta.motivo)
-        self._bloqueio_de_secao = consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT
+            falhas.append(consulta.motivo)
         return consulta
 
     def _secao(self, uf: str) -> PJe1xDaSecao:
