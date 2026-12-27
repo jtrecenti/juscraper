@@ -258,3 +258,105 @@ def test_julgamento_gravado_em_rtf_sai_em_texto(tmp_path):
         "data": date(2008, 9, 30), "situacao": "Julgado",
         "decisao": "Por unanimidade negaram provimento ao recurso, nos termos do voto do Relator.",
     }]
+
+
+_ABERTURA = '<div id="containerMovimentacoesAjax">'
+
+
+def _registrar_tjms_com(antes: str, depois: str) -> str:
+    """O número do TJMS, com ``antes`` trocado por ``depois`` na página do processo que a busca abre."""
+    responses.add(
+        responses.GET, f"{url_cposg('tjms')}search.do",
+        body=trocar(load_sample("tjms", "cposg/search.html"), antes, depois), content_type="text/html;charset=UTF-8",
+    )
+    # A busca registrada antes ganha da gravada.
+    return registrar_cposg("tjms")
+
+
+@pytest.mark.parametrize(
+    "abertura",
+    [
+        '<div class="x" id="containerMovimentacoesAjax">',
+        "<div id='containerMovimentacoesAjax'>",
+        f"{_ABERTURA}<span>Carregando...</span>",
+        f'<table><tbody id="tabelaTodasMovimentacoes"></tbody></table>{_ABERTURA}',
+        f'{_ABERTURA}<table><tbody id="tabelaMovimentacoesAjax"></tbody></table>',
+        f'<!-- {_ABERTURA}</div> --><div class="x" id="containerMovimentacoesAjax">',
+    ],
+    ids=[
+        "outro_atributo_antes", "aspas_simples", "texto_de_carregamento", "tabela_sem_linhas_ao_lado",
+        "tabela_sem_linhas_dentro", "comentario_antes",
+    ],
+)
+@responses.activate
+def test_container_com_outra_marcacao_recebe_as_movimentacoes(abertura, tmp_path):
+    """Antes, o processo saía sem movimentações e sem ``motivo_falha``."""
+    cnj = _registrar_tjms_com(_ABERTURA, abertura)
+
+    [linha] = jus.scraper("tjms", download_path=str(tmp_path)).cposg(cnj).to_dict("records")
+
+    assert linha["motivo_falha"] is None
+    assert len(linha["movimentacoes"]) == LINHAS["tjms"][0][3]
+    assert rotas_enviadas() == PEDIDOS["tjms"]
+
+
+@pytest.mark.parametrize("atributos", [
+    'title="a > b" id="containerMovimentacoesAjax"', 'id="containerMovimentacoesAjax" title="a > b"',
+])
+@responses.activate
+def test_container_que_nao_se_acha_no_html_sai_resposta_inesperada(atributos, tmp_path):
+    """O container está na página, mas não há onde pôr a lista: uma busca só, e nenhum pedido dela."""
+    cnj = _registrar_tjms_com(_ABERTURA, f"<div {atributos}>")
+
+    with pytest.warns(UserWarning, match=f"{cnj}: resposta_inesperada"):
+        tabela = jus.scraper("tjms", download_path=str(tmp_path)).cposg(cnj)
+
+    assert tabela["motivo_falha"].tolist() == ["resposta_inesperada"]
+    assert rotas_enviadas() == ["search.do"]
+
+
+@responses.activate
+def test_pagina_com_a_lista_e_o_container_vazio_nao_pede_as_movimentacoes(tmp_path):
+    """A lista que já vem na página é a que vale, com ou sem o container ao lado."""
+    lista = (
+        '<table><tbody id="tabelaTodasMovimentacoes"><tr class="movimentacaoProcesso">'
+        "<td>01/02/2024</td><td></td><td>Baixa</td></tr></tbody></table>"
+    )
+    cnj = _registrar_tjms_com(_ABERTURA, f"{lista}{_ABERTURA}")
+
+    [linha] = jus.scraper("tjms", download_path=str(tmp_path)).cposg(cnj).to_dict("records")
+
+    assert [mov["movimento"] for mov in linha["movimentacoes"]] == ["Baixa"]
+    assert rotas_enviadas() == ["search.do"]
+
+
+def _registrar_nova_busca_do_tjam(sample_da_nova_busca: str, vezes: int) -> str:
+    """O último ``show.do`` falha uma vez, e as ``vezes`` buscas seguintes à primeira respondem outra página."""
+    corpo = load_sample("tjam", f"{PROCESSOS['tjam'].pasta}/search.html")
+    if sample_da_nova_busca == "sem_o_primeiro":
+        entrada = next(
+            linha for linha in corpo.splitlines() if "processoSelecionado" in linha and LINHAS["tjam"][0][0] in linha
+        )
+        nova = trocar(corpo, entrada, "")
+    else:
+        nova = load_sample("tjam", "acordao/sem_informacoes/search.html")
+    for pagina in [corpo, *[nova] * vezes]:
+        responses.add(
+            responses.GET, f"{url_cposg('tjam')}search.do", body=pagina, content_type="text/html;charset=UTF-8",
+        )
+    return _registrar_com_falha("tjam", "show.do", {"processo.codigo": LINHAS["tjam"][-1][0]}, 1)
+
+
+@pytest.mark.parametrize("nova_busca", ["sem_informacoes", "sem_o_primeiro"])
+@pytest.mark.parametrize("vezes", [1, TENTATIVAS - 1], ids=["passageira", "persistente"])
+@responses.activate
+def test_nova_busca_sem_um_processo_ja_listado_nao_o_descarta(nova_busca, vezes, tmp_path):
+    """O processo que a primeira busca listou não some da tabela, nem o número sai ``nao_encontrado``."""
+    cnj = _registrar_nova_busca_do_tjam(nova_busca, vezes)
+    raspador = jus.scraper("tjam", download_path=str(tmp_path))
+
+    if vezes == 1:
+        assert raspador.cposg(cnj)["cd_processo"].tolist() == [linha[0] for linha in LINHAS["tjam"]]
+    else:
+        with pytest.warns(UserWarning, match=f"{cnj}: resposta_inesperada"):
+            assert raspador.cposg(cnj)["motivo_falha"].tolist() == ["resposta_inesperada"]

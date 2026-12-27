@@ -30,6 +30,7 @@ from .falhas_processo import (
     numero_da_chave,
 )
 from .parse import DATA_AUSENTE
+from .processo import LISTA_DO_CPOSG, lista_da_pagina
 from .secoes import julgamentos_do_processo, linhas_do_historico_de_classes
 
 _FIELD_MAPPING = (
@@ -422,11 +423,11 @@ def cposg_parse_single_html(html_path: str | Path) -> list[dict]:
         return []
     # A página traz a lista inteira em tabelaTodasMovimentacoes, ou o eSAJ a carrega
     # à parte, e cposg_download a grava em tabelaMovimentacoesAjax.
-    movs_table = css_first(doc, '#tabelaTodasMovimentacoes')
+    movs_table = lista_da_pagina(doc, LISTA_DO_CPOSG)
     if movs_table is None:
-        movs_table = css_first(doc, '#tabelaMovimentacoesAjax')
+        movs_table = css_first(doc, f'#{LISTA_DO_CPOSG.tabela}')
     if movs_table is None:
-        if css_first(doc, '#containerMovimentacoesAjax') is None:
+        if css_first(doc, f'#{LISTA_DO_CPOSG.container}') is None:
             return []
         avisar(
             f"{html_path}: a página do processo não traz as movimentações, que o eSAJ "

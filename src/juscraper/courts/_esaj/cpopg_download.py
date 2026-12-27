@@ -41,12 +41,16 @@ from ...utils.pagination import PaginaEsperada, exigir_pagina
 from .falhas_processo import NaRetomada, baixar_processos
 from .pasta import documentos_vinculados, pdf_pela_pasta
 from .processo import (
+    LISTA_DO_CPOPG,
     MarcacaoInesperadaError,
     busca_sem_informacoes,
     codigos_dos_links,
+    conferir_busca_refeita,
     erro_da_busca,
+    lista_da_pagina,
     listagem_de_processos,
     pagina_do_processo,
+    partir_no_container,
     problema_da_busca,
 )
 from .tentativas import TIMEOUT as _TIMEOUT
@@ -91,7 +95,6 @@ class _ProcessoNaoEncontradoError(LookupError):
 # que abriu o processo: sem ela, o eSAJ devolve a div mensagemErroMovimentacoes.
 _MOVIMENTACOES_AJAX = "carregarMovimentacoesAjax.do"
 _PRIMEIRA_PAGINA = re.compile(r"""id=["']tabelaPrimeiraPaginaMovimentacoes["']""")
-_CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoes">\s*</div>')
 # A página do processo que pede a senha (segredo de justiça, no TJCE) abre o
 # popup da senha ao carregar (``popupSenha: {mostrar: 'true' == 'true'``; nas
 # demais, o popup existe, escondido, com 'false') e traz o cabeçalho
@@ -379,10 +382,14 @@ def baixar_um_cpopg(id_cnj: str, lote: DownloadDoCpopg) -> str:
     sleep_time = lote.raspador.sleep_time
     # Documentos completos de uma tentativa que falhou depois deles.
     concluidos: dict[str, str] = {}
+    listados: set[str] = set()
 
     def baixar() -> dict[str, str]:
         busca, doc = _buscar(portal, id_clean, lote.captcha)
         links, codigos_processo = _ler_busca(portal, doc, busca, id_clean, extrair_links)
+        conferir_busca_refeita(listados, codigos_processo, format_cnj(id_clean), portal.tribunal, _ETAPA_DA_BUSCA)
+        if not links:
+            raise _ProcessoNaoEncontradoError(id_clean)
         return _baixar_documentos(lote, _BuscaLida(busca, doc, links, codigos_processo), path, id_clean, concluidos)
 
     with lote.raspador.intervalo_entre_pedidos.pedido(sleep_time):
@@ -474,10 +481,9 @@ def _ler_busca(
     id_limpo: str,
     get_links_callback: Callable[[HtmlElement], list[str]],
 ) -> tuple[list[str], list[str]]:
-    """Links e códigos dos processos que a busca devolveu.
+    """Links e códigos dos processos que a busca devolveu; vazios quando ela diz não ter o número.
 
-    Levanta ``_ProcessoNaoEncontradoError`` para a busca sem informações e
-    ``PaginaInesperadaError`` para a página que não é a listagem nem a do
+    Levanta ``PaginaInesperadaError`` para a página que não é a listagem nem a do
     processo (a página de erro do eSAJ com HTTP 200, que costuma passar ao
     refazer a busca). Na página certa, a marcação que o código não lê (busca
     sem links, link sem código, como no cposg) levanta
@@ -486,7 +492,7 @@ def _ler_busca(
     repete a busca.
     """
     if busca_sem_informacoes(soup):
-        raise _ProcessoNaoEncontradoError(id_limpo)
+        return [], []
     if not _busca_conhecida(portal, soup, busca.text):
         problema = problema_da_busca(soup, id_limpo, portal.pagina_do_processo)
         raise erro_da_busca(portal.tribunal, _ETAPA_DA_BUSCA, problema, busca.url)
@@ -627,7 +633,12 @@ def _falta_documento(arquivo: Path) -> bool:
 
 def _sem_movimentacoes(arquivo: Path) -> bool:
     """HTML salvo sem as movimentações, com ou sem o botão (baixar_movimentacoes=False o tira)."""
-    return _CONTAINER_VAZIO.search(arquivo.read_text(encoding='utf-8')) is not None
+    html = arquivo.read_text(encoding='utf-8')
+    # As duas buscas no texto poupam a leitura da página com a lista, a de quase todo arquivo salvo.
+    if LISTA_DO_CPOPG.container not in html or f'id="{LISTA_DO_CPOPG.tabela}"' in html:
+        return False
+    doc = parse_html(html)
+    return css_first(doc, f'#{LISTA_DO_CPOPG.container}') is not None and lista_da_pagina(doc, LISTA_DO_CPOPG) is None
 
 
 def _incluir_movimentacoes(
@@ -636,16 +647,17 @@ def _incluir_movimentacoes(
     """Grava no HTML do processo a lista completa de movimentações.
 
     O arquivo fica como a página no navegador depois de "Exibir movimentações"
-    e de "Mais" até a última página, e o parser lê só o arquivo. Página sem o
-    bloco vazio (formato antigo, com ``tabelaTodasMovimentacoes``) sai como
+    e de "Mais" até a última página, e o parser lê só o arquivo. Página que
+    já traz a lista (formato antigo, com ``tabelaTodasMovimentacoes``) sai como
     veio. Com ``baixar_movimentacoes=False`` sai só o botão: o parser avisa
     quando acha o botão, e quem desligou o download não precisa do aviso. O
     container continua vazio, e ``_sem_movimentacoes`` o reconhece.
     """
-    if not _CONTAINER_VAZIO.search(html):
-        return html
     if not baixar_movimentacoes:
         return _BOTAO_EXIBIR.sub('', html, count=1)
+    partes = partir_no_container(html, LISTA_DO_CPOPG, portal.tribunal, f"cpopg do processo.codigo {codigo_processo}")
+    if partes is None:
+        return html
     primeira = _pagina_movimentacoes(portal, codigo_processo, cursor=None)
     bloco = parse_html(exigir_pagina(primeira, portal.primeira_pagina_de_movimentacoes))
     entrada_cursor = css_first(bloco, 'input#cursorMovimentacoesPaginado')
@@ -654,12 +666,10 @@ def _incluir_movimentacoes(
     paginacao = css_first(bloco, 'div#divLinkMovimentacoesPaginado')
     if paginacao is not None:
         paginacao.drop_tree()
-    html = _BOTAO_EXIBIR.sub('', html, count=1)
     corpo = bloco.find('body')
     conteudo = inner_html(corpo) if corpo is not None else inner_html(bloco)
-    return _CONTAINER_VAZIO.sub(
-        lambda _: f'<div id="containerMovimentacoes">{conteudo}</div>', html, count=1,
-    )
+    antes, depois = partes
+    return _BOTAO_EXIBIR.sub('', f"{antes}{conteudo}{depois}", count=1)
 
 
 def _proximo_cursor(pagina: HtmlElement) -> str:

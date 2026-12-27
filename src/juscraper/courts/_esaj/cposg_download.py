@@ -15,7 +15,15 @@ from ...core.download import gravar_textos
 from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
 from ...core.http import RaspadorHTTP
 from .falhas_processo import NaRetomada, baixar_processos
-from .processo import abrir_processo, buscar_processos, paginas_movimentacoes
+from .processo import (
+    ETAPA_DA_BUSCA,
+    LISTA_DO_CPOSG,
+    abrir_processo,
+    buscar_processos,
+    conferir_busca_refeita,
+    paginas_movimentacoes,
+    partir_no_container,
+)
 from .tentativas import TIMEOUT as _TIMEOUT
 from .tentativas import com_novas_tentativas, verificar_bloqueio
 
@@ -45,7 +53,6 @@ logger = logging.getLogger('juscraper.cposg_download')
 # "Exibir movimentações"; o JavaScript do eSAJ busca a lista em
 # carregarMovimentacoesAjax.do, cinco linhas por página, com a sessão que
 # abriu o processo.
-_CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoesAjax"[^>]*>\s*</div>')
 _LINK_EXIBIR = re.compile(r'<div id="divExibirMovimentacoes".*?</div>', re.DOTALL)
 
 
@@ -104,8 +111,9 @@ def _baixar_um_cposg(
     """Baixa um processo, refazendo a busca na falha passageira; ``None`` quando a consulta não o encontra."""
     id_clean = clean_cnj(id_cnj)
     concluidos: dict[str, str] = {}
+    listados: set[str] = set()
     baixar = partial(
-        _completar_documentos, id_clean, raspador, concluidos, baixar_movimentacoes=baixar_movimentacoes,
+        _completar_documentos, id_clean, raspador, concluidos, listados, baixar_movimentacoes=baixar_movimentacoes,
     )
     documentos = com_novas_tentativas(baixar, id_clean, raspador.sleep_time, logger)
     if documentos is None:
@@ -120,33 +128,46 @@ def _baixar_um_cposg(
 
 
 def _completar_documentos(
-    id_clean: str, raspador: _RaspadorCposg, concluidos: dict[str, str], *, baixar_movimentacoes: bool,
+    id_clean: str,
+    raspador: _RaspadorCposg,
+    concluidos: dict[str, str],
+    listados: set[str],
+    *,
+    baixar_movimentacoes: bool,
 ) -> dict[str, str] | None:
     """Uma tentativa: ``{cdProcesso: html}`` do número, com os de ``concluidos`` sem novo pedido.
 
     Cada documento entra em ``concluidos`` assim que está completo, e fica lá
     se um pedido seguinte falhar. A busca é sempre refeita, porque reabre a
     sessão; o documento sem as movimentações volta a passar pelo ``show.do``,
-    que elas exigem na mesma sessão.
+    que elas exigem na mesma sessão. A busca refeita que não traz um processo
+    de ``listados``, os das tentativas anteriores, é falha passageira
+    (:func:`~juscraper.courts._esaj.processo.conferir_busca_refeita`).
     """
     get = partial(_get, raspador.session)
+    tribunal = raspador.TRIBUNAL_NAME
     processos = buscar_processos(
-        get, raspador.url_cposg, format_cnj(id_clean), raspador.TRIBUNAL_NAME, verificar_bloqueio,
+        get, raspador.url_cposg, format_cnj(id_clean), tribunal, verificar_bloqueio,
     )
+    conferir_busca_refeita(listados, processos or (), format_cnj(id_clean), tribunal, ETAPA_DA_BUSCA)
     if processos is None:
         return None
-    sem_movimentacoes: dict[str, str] = {}
+    sem_movimentacoes: dict[str, tuple[str, str]] = {}
     for cd, da_busca in processos.items():
         if cd in concluidos:
             continue
-        html = abrir_processo(get, raspador.url_cposg, cd, raspador.TRIBUNAL_NAME) if da_busca is None else da_busca
-        # A página que já traz as movimentações (TJAC, TJAM e TJCE) não tem o container vazio.
-        falta = baixar_movimentacoes and _CONTAINER_VAZIO.search(html)
-        (sem_movimentacoes if falta else concluidos)[cd] = html
+        html = abrir_processo(get, raspador.url_cposg, cd, tribunal) if da_busca is None else da_busca
+        # A página que já traz as movimentações (TJAC, TJAM e TJCE) não tem container a preencher.
+        if baixar_movimentacoes and (
+            partes := partir_no_container(html, LISTA_DO_CPOSG, tribunal, f"cposg do cdProcesso {cd}")
+        ) is not None:
+            sem_movimentacoes[cd] = partes
+        else:
+            concluidos[cd] = html
     # Só depois do último show.do: se um deles falha até o fim, nenhuma lista, que pode ter dezenas de
     # páginas, foi pedida à toa. Em troca, a falha dele faz reabrir os processos ainda sem movimentações.
-    for cd, html in sem_movimentacoes.items():
-        concluidos[cd] = _incluir_movimentacoes(html, cd, get, raspador)
+    for cd, partes in sem_movimentacoes.items():
+        concluidos[cd] = _incluir_movimentacoes(partes, cd, get, raspador)
     return {cd: concluidos[cd] for cd in processos}
 
 
@@ -158,13 +179,13 @@ def _get(session: requests.Session, url: str, **kwargs: Any) -> requests.Respons
 
 
 def _incluir_movimentacoes(
-    html: str, cd_processo: str, get: Callable[..., requests.Response], raspador: _RaspadorCposg,
+    partes: tuple[str, str], cd_processo: str, get: Callable[..., requests.Response], raspador: _RaspadorCposg,
 ) -> str:
     """Grava no HTML do processo a lista completa de movimentações.
 
     O arquivo fica como a página no navegador depois de "Exibir movimentações"
-    e de "Mais" até a última página, e o parser lê só o arquivo. ``html`` é a
-    página com o container vazio, e ``cd_processo``, o código já conferido nela
+    e de "Mais" até a última página, e o parser lê só o arquivo. ``partes`` é a
+    página dividida no container (``partir_no_container``), e ``cd_processo``, o código já conferido nela
     (``buscar_processos`` e ``abrir_processo``). Página de movimentações fora do formato levanta
     ``PaginaInesperadaError`` (``paginas_movimentacoes``): gravada, ela leria
     como processo sem movimentações, ou com a lista cortada.
@@ -184,9 +205,7 @@ def _incluir_movimentacoes(
     links_paginacao = css_first(bloco, 'div#divLinksMovimentacoesPaginadas')
     if links_paginacao is not None:
         links_paginacao.drop_tree()
-    html = _LINK_EXIBIR.sub('', html, count=1)
     corpo = bloco.find('body')
     conteudo = inner_html(corpo) if corpo is not None else inner_html(bloco)
-    return _CONTAINER_VAZIO.sub(
-        lambda _: f'<div id="containerMovimentacoesAjax">{conteudo}</div>', html, count=1,
-    )
+    antes, depois = partes
+    return _LINK_EXIBIR.sub('', f"{antes}{conteudo}{depois}", count=1)
