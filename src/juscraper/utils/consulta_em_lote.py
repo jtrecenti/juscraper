@@ -297,13 +297,14 @@ class LoteEncerradoError(RuntimeError):
 def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> str | None:
     """O motivo que a pasta guarda para o item: o da coluna de falha da tabela, se houver, ou o da consulta.
 
-    Das linhas com motivos diferentes, vale o de :func:`~juscraper.core.failures.motivo_de_varios_pedidos`.
+    Dos motivos diferentes, os das linhas e o da consulta, vale o de
+    :func:`~juscraper.core.failures.motivo_de_varios_pedidos`.
     O parse acrescenta motivo, não apaga. Do item com várias tabelas, vale a primeira.
     """
     tabela = _primeira_tabela(tabelas)
     if COLUNA_MOTIVO_FALHA not in tabela.columns:
         return motivo
-    return motivo_de_varios_pedidos(*tabela[COLUNA_MOTIVO_FALHA].dropna().astype(str)) or motivo
+    return motivo_de_varios_pedidos(*tabela[COLUNA_MOTIVO_FALHA].dropna().astype(str), motivo)
 
 
 def _primeira_tabela(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame]) -> pd.DataFrame:

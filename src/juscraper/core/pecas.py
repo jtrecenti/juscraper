@@ -78,8 +78,11 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
         É o ``motivo_na_pasta`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens`.
         Com a peça passageira, o processo sai na tabela sem ``motivo_falha``,
         mas a retomada o pede de novo, e :func:`baixar_pecas` pede só as peças
-        que faltam.
+        que faltam. A falha passageira vale também sobre o motivo definitivo
+        (o ``nao_encontrado`` de quem só pôde consultar parte das fontes).
         """
+        if self.motivo in MOTIVOS_DEFINITIVOS:
+            return self.passageira or self.motivo
         return self.motivo or self.passageira
 
 
