@@ -247,7 +247,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             raise TypeError(f"{type(self).__name__}.{metodo} exige id_cnj_list com a lista de brutos")
         rows = self._linhas(brutos, id_cnj_list, [None] * len(brutos))
         self._avisar(id_cnj_list, [row.pop(COLUNA_MOTIVO_FALHA) for row in rows], metodo)
-        return tabela_de_processos(rows, [])
+        return tabela_de_processos(rows, ["id_cnj", *COLUNAS_DETALHE])
 
     def _download(
         self, endpoint: str, metodo: str, id_cnj: str | Iterable[str], **kwargs: Any

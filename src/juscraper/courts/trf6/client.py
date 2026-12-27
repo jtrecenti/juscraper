@@ -29,7 +29,7 @@ from ...core.failures import (
 )
 from ...core.pecas import avisar_falhas_da_tabela, sem_o_processo
 from ...core.sessao import nova_sessao, timeout_em_tupla, timeout_valido
-from ...core.tabelas import coerce_br_date_and_datetime_columns
+from ...core.tabelas import coerce_br_date_and_datetime_columns, tabela
 from ...schemas import InputVinculos
 from ...utils.consulta_em_lote import (
     LoteDeItens,
@@ -58,12 +58,15 @@ from .schemas import InputCpopgTRF6
 logger = logging.getLogger("juscraper.trf6")
 
 
-def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
+def _detalhe_em_dataframe(rows: list[dict[str, Any]], *depois: str) -> pd.DataFrame:
     """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam.
+
+    Sem linha, vazio com as mesmas colunas: as do detalhe, ``id_cnj`` e as de ``depois``.
 
     ``data_autuacao`` sai em ``date``, e ``data_hora_autuacao``, em ``datetime``.
     """
-    df = pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
+    linhas = [linha_com_colunas(row, COLUNAS_DETALHE) for row in rows]
+    df = tabela(linhas, [*COLUNAS_DETALHE, "id_cnj", *depois])
     return coerce_br_date_and_datetime_columns(df, ["data_autuacao"])
 
 
@@ -183,13 +186,13 @@ class TRF6Scraper(BaseScraper):
 
     def _coletar(self, inp: InputCpopgTRF6 | InputVinculos, cnjs: list[str], metodo: str) -> pd.DataFrame:
         """A tabela de ``metodo`` (:data:`_TABELAS`) dos CNJs, pela pasta de ``inp.retomada``, se houver."""
-        tabela = _TABELAS[metodo]
+        montar = _TABELAS[metodo]
         if inp.retomada is None:
-            return tabela(self._baixar(cnjs, metodo=metodo), cnjs)
+            return montar(self._baixar(cnjs, metodo=metodo), cnjs)
         pasta = self._baixar_na_pasta(inp, cnjs, metodo)
         if metodo == "cpopg":
             return self.cpopg_parse(pasta)
-        return tabela_da_retomada(pasta, lambda _: tabela([], []), tribunal="TRF6", metodo=metodo)
+        return tabela_da_retomada(pasta, lambda _: montar([], []), tribunal="TRF6", metodo=metodo)
 
     def _captcha_errando_sempre(self, consultas: list[_Consulta]) -> bool:
         """Se as últimas ``max_captcha_esgotado_seguidos`` consultas esgotaram o captcha."""
@@ -400,7 +403,8 @@ def _tabela(consultas: list[_Consulta], cnjs: list[str]) -> pd.DataFrame:
     """As linhas das ``consultas``, como no :meth:`TRF6Scraper.cpopg`, com ``motivo_falha``."""
     htmls = [c.html for c in consultas]
     motivos = [c.motivo for c in consultas]
-    return _detalhe_em_dataframe(linhas_de_processos(cnjs, htmls, motivos, parse=parse_detail, logger=logger))
+    rows = linhas_de_processos(cnjs, htmls, motivos, parse=parse_detail, logger=logger)
+    return _detalhe_em_dataframe(rows, COLUNA_MOTIVO_FALHA)
 
 
 _PASTA_COM_TODOS_OS_EVENTOS = "cpopg com todos os eventos"
@@ -471,8 +475,6 @@ def _avisar_tabela(df: pd.DataFrame, metodo: str) -> None:
 
 def _avisar_sem_polos(df: pd.DataFrame, metodo: str) -> None:
     """Um ``UserWarning`` com os processos lidos sem polo ativo nem passivo (o não lido tem ``None``)."""
-    if df.empty:
-        return
     processos = [
         cnj
         for cnj, ativo, passivo in zip(df["id_cnj"], df["polo_ativo"], df["polo_passivo"], strict=True)
