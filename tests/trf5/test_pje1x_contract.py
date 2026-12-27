@@ -212,11 +212,6 @@ def test_pagina_de_erro_no_lugar_da_peca_nao_e_gravada(tmp_path) -> None:
     assert {f["motivo_falha"] for f in df["pecas_falhas"].item()} == {"resposta_inesperada"}
 
 
-def test_lista_vazia_da_tabela_vazia() -> None:
-    assert _trf5().cpopg([]).empty
-    assert _trf5().cpopg_parse([], []).empty
-
-
 def test_copia_parada_na_migracao_sai_com_aviso() -> None:
     html = pje1x.sample("detalhe_migrado.html").decode("latin-1")
     aviso = rf"^TRF5Scraper\.cpopg_parse: 1 processo.*parados na migração.*{pje2x.CNJ_PAGINADO}"

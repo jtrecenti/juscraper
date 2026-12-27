@@ -15,20 +15,14 @@ import juscraper as jus
 from tests._numeros_de_processo_nas_consultas import CONSULTAS
 from tests.jusbr._raspador import raspador_autenticado as _jusbr
 from tests.pdpj._raspador import _mk_scraper as _pdpj
+from tests.schemas._registro import INPUT_SCHEMAS
 
 DO_PJE_E_DO_TRF6 = [(sigla, metodo) for sigla, metodo, _coluna in CONSULTAS if sigla != "pdpj"]
 """As consultas em que a pasta passa pela leitura comum e que têm ``*_download`` e ``*_parse``."""
 
 METODOS = [
-    *((sigla, metodo) for sigla, metodo, _coluna in CONSULTAS),
-    ("jusbr", "cpopg"),
-    ("tjmg", "cposg"),
-    ("tjsp", "cposg"),
-    *((sigla, "cpopg") for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")),
-    *(
-        (sigla, "vinculos")
-        for sigla in ("tjac", "tjal", "tjam", "tjce", "tjmg", "tjms", "tjpe", "tjsp", "trf1", "trf3", "trf5", "trf6")
-    ),
+    *sorted(chave for chave in INPUT_SCHEMAS if chave[1] in {"cpopg", "cposg", "vinculos"}),
+    *(("pdpj", metodo) for metodo in ("existe", "documentos", "movimentos", "partes")),
     *(("jus", funcao) for funcao in ("cpopg", "cposg", "vinculos")),
 ]
 
