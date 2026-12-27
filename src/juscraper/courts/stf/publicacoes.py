@@ -205,9 +205,10 @@ class PublicacoesMixin(HTTPScraper):
             >>> maio = stf.listar_noticias(data_publicacao_inicio="01/05/2008", data_publicacao_fim="31/05/2008")
         """
         schema = _schemas.InputListarNoticiasSTF
-        if kwargs.get("retomada") is not None and kwargs.get("data_publicacao_fim") is None:
+        datas = ("data_publicacao_inicio", "data_publicacao_fim")
+        if kwargs.get("retomada") is not None and all(kwargs.get(data) is None for data in datas):
             # Com o início, o pipeline fixa na pasta o fim aberto: a notícia de amanhã não muda o total de hoje.
-            kwargs["data_publicacao_inicio"] = kwargs.get("data_publicacao_inicio") or schema.PISO_DA_DATA
+            kwargs["data_publicacao_inicio"] = schema.PISO_DA_DATA
         inp = _params.apply_input_pipeline_search(
             schema, "STFScraper.listar_noticias()", pesquisa=pesquisa, paginas=paginas, kwargs=kwargs,
         )
@@ -222,9 +223,9 @@ class PublicacoesMixin(HTTPScraper):
         return _noticias.filtrar_pelo_termo(df, inp.pesquisa) if inp.pesquisa else df
 
     def _baixar_noticias(self, inp: InputListarNoticiasSTF, retomada: Retomada | None) -> list[dict[str, Any]]:
-        def pedir(pagina: int) -> dict[str, Any]:
+        def pedir(pagina: int, **params: str) -> dict[str, Any]:
             return _noticias.ler_resposta(self._request_with_retry(
-                "GET", _noticias.NOTICIAS_URL, params=_noticias.build_noticias_params(inp, pagina),
+                "GET", _noticias.NOTICIAS_URL, params=_noticias.build_noticias_params(inp, pagina) | params,
                 perfil="noticias", headers=_HEADERS_DAS_NOTICIAS,
             ))
 
@@ -236,7 +237,7 @@ class PublicacoesMixin(HTTPScraper):
                     raise
             # A resposta da página que não existe vem sem o total: a primeira o diz.
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                return {**pedir(1), "noticias": []}
+                return {**pedir(1, _fields="id"), "noticias": []}
 
         return _pagination.baixar_paginas_pedidas(
             inp.paginas_normalizadas,

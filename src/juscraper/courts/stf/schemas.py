@@ -212,7 +212,7 @@ class InputListarNoticiasSTF(PaginasMixin, DataPublicacaoMixin, RetomadaMixin):
     @field_validator("pesquisa")
     @classmethod
     def _com_letra_ou_numero(cls, valor: str) -> str:
-        if valor and not palavras(valor).strip():
+        if valor and not palavras(valor):
             raise ValueError("pesquisa precisa de alguma letra ou número; None traz todas as notícias do período")
         return valor
 

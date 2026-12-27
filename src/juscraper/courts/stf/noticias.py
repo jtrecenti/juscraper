@@ -108,9 +108,9 @@ def tabela_de_noticias(respostas: list[dict[str, Any]]) -> pd.DataFrame:
 
 def filtrar_pelo_termo(noticias: pd.DataFrame, termo: str) -> pd.DataFrame:
     """As notícias com as palavras de ``termo`` seguidas, no título, no resumo ou no texto."""
-    procurado = palavras(termo)
+    procurado = f" {palavras(termo)} "
     achadas = [
-        any(procurado in palavras(campo) for campo in campos if isinstance(campo, str))
+        any(procurado in f" {palavras(campo)} " for campo in campos if isinstance(campo, str))
         for campos in zip(noticias["titulo"], noticias["resumo"], noticias["texto"], strict=True)
     ]
     return noticias[pd.Series(achadas, index=noticias.index, dtype=bool)].reset_index(drop=True)
