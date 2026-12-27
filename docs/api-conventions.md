@@ -612,7 +612,7 @@ tabelas de tribunais diferentes pela mesma coluna dependia disso.
 | TJDFT | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_publicacao` |
 | TJGO | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_publicacao` |
 | TJES | `cjsg`, `cjsg_parse` com `core="turma_recursal_legado"` | (já em `date`) | `data_hora_julgamento` |
-| TJRS | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, 00:00 onde o portal só grava o dia |
+| TJRS | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, vazia onde o portal só grava o dia |
 | STM | `listar_processos` | `data_autuacao` (era `datetime`) | `data_hora_autuacao` |
 | STM | `movimentacoes` | `data` (era `datetime`) | `data_hora` |
 | PDPJ | `cpopg`, `pesquisa` | `data_atualizacao`; em `pesquisa`, também `data_ultimo_movimento` e `data_primeiro_ajuizamento` | `data_hora_*` de cada uma |
@@ -672,7 +672,8 @@ seguinte. O exemplo acima é 22:30 de 19/11 em Brasília, e saía 20/11.
 | Tribunal | Coluna em `date` cujo dia muda | Coluna em `datetime` |
 | --- | --- | --- |
 | TJRN | `data_publicacao`; `data_julgamento` no 2º grau | `data_hora_publicacao`, `data_hora_julgamento` |
-| TJES | `dt_juntada` | `data_hora_juntada` |
+| TJES | `dt_juntada`; `data_julgamento` com `core="turma_recursal_legado"` | `data_hora_juntada`, `data_hora_julgamento` |
+| TJRS | `data_julgamento`, nas poucas gravadas com a hora | `data_hora_julgamento` |
 | TJDFT | `data_publicacao` | `data_hora_publicacao` |
 | TJMT | `data_julgamento`, `data_publicacao`, quando gravadas com fuso | `data_hora_julgamento`, `data_hora_publicacao` |
 

@@ -110,9 +110,9 @@ class TJRSScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRS], CjsgScraper[
                 vai para ``numero_themis``, e ``processo`` traz o CNJ do
                 cabeçalho do texto ou, sem ele, o mesmo número.
                 ``data_hora_julgamento`` é a data do julgamento com a hora de
-                Brasília; quase sempre o portal só grava o dia, e ela sai 00:00
-                (nos exemplos conferidos, só uma monocrática do Themis, de
-                2016, tem a hora). ``relator`` é o relator do processo;
+                Brasília; quase sempre o portal só grava o dia, e ela sai
+                vazia (nos exemplos conferidos, só uma monocrática do Themis,
+                de 2016, tem a hora). ``relator`` é o relator do processo;
                 quando o redator do acórdão é outra pessoa, o nome dela vem em
                 ``nome_redator``. ``ementa`` é a ementa com a referência do
                 julgado no fim; ``ementa_text``, a mesma ementa sem ela.
