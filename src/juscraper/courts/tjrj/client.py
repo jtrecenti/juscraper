@@ -12,6 +12,7 @@ from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demand
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._cjsg import CjsgComCatalogos, sem_cpopg, sem_cposg
 from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg, rotulo_da_linha
 from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
@@ -127,9 +128,11 @@ class TJRJScraper(PastaDeDownloadMixin, _BaseTJRJ):
 
         # O formulário é adiado: a coleta que a pasta já tem inteira não o abre.
         coletas: dict[str, ColetaDoCjsg] = {}
+        entre_pedidos = IntervaloEntrePedidos()
         for origem in inp.origens.values():
             coletas[origem] = _download_mod.ColetaDoCjsg(
-                inp, origem, formulario, self._request_with_retry, self.sleep_time, coletas, self._catalogos
+                inp, origem, formulario, self._request_with_retry, self.sleep_time,
+                da_pesquisa=coletas, catalogos=self._catalogos, entre_pedidos=entre_pedidos,
             )
 
         def buscar(origem: str, da_busca: Retomada | None) -> list:

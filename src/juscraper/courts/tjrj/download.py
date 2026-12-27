@@ -16,6 +16,7 @@ from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
 from juscraper.core.html import css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.catalogo import ler_lista
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
@@ -158,11 +159,10 @@ def extract_select_options(html: str, campo: str) -> list[str]:
     return [valor for valor in _OPTION_RE.findall(block) if valor.strip()]
 
 
-_DICA: Mapping[str, str] = {
-    "magistrado_codigo": "O código, o value da opção no combo, também vale.",
-    "orgao_codigo": "Os nomes conferidos são os das competências e das instâncias da busca. O código, o value da opção "
-    "no combo, também vale.",
-}
+_DICA = (
+    "Os nomes conferidos são os das instâncias e das competências da busca. O código, o value da opção no combo, também"
+    " vale."
+)
 
 
 def _opcoes_do_combo(pagina: str, filtro: str) -> Opcoes[str]:
@@ -189,7 +189,7 @@ def _opcoes_do_combo(pagina: str, filtro: str) -> Opcoes[str]:
         filtro=filtro,
         onde=f"no combo {combo} do formulário ({FORM_URL})",
         chave=chave_do_magistrado,  # nenhum órgão começa por um título
-        dica=_DICA[filtro],
+        dica=_DICA,
         com_valor=True,
     )
 
@@ -551,6 +551,7 @@ class ColetaDoCjsg:
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira e de cada busca depois da primeira.
         da_pesquisa: As coletas de todas as origens da pesquisa, em cujos formulários se procura o nome que o desta não
             tem.
+        entre_pedidos: O intervalo entre os pedidos da pesquisa, o mesmo em todas as coletas dela.
         catalogos: As listas de órgãos das competências com que os formulários não abrem, guardadas no raspador.
     """
 
@@ -561,7 +562,7 @@ class ColetaDoCjsg:
     sleep_time: float
     da_pesquisa: Mapping[str, ColetaDoCjsg] = field(default_factory=dict, repr=False, compare=False)
     catalogos: CatalogosLidos = field(default_factory=CatalogosLidos, repr=False, compare=False)
-    _entre_pedidos: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
+    entre_pedidos: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
     veio_vazia: bool = False
     """Se a origem, baixada inteira nesta chamada, não trouxe decisão; a parte lida da pasta conta como trazida."""
     _totais: dict[str, int] = field(default_factory=dict)
@@ -606,19 +607,21 @@ class ColetaDoCjsg:
         return ";".join(dict.fromkeys([*filter(e_codigo, pedidos), *opcoes.valores(nomes)]))
 
     def _listas(self, filtro: str) -> Iterator[Opcoes[str]]:
-        """As opções de ``filtro`` em cada lista da pesquisa, a começar pelas que não custam pedido.
+        """As opções de ``filtro`` em cada lista da pesquisa.
 
-        Primeiro, a do formulário da origem e as dos das outras, que a pesquisa abriria depois de qualquer modo. A de
-        órgãos muda com a competência (a de magistrados, não: 27/12/2026), e o formulário abre na cível: as câmaras
-        criminais e as turmas recursais criminais e fazendárias custam um pedido por competência e origem, só para o
-        nome que as anteriores não têm, e a lista fica guardada para as outras buscas do raspador.
+        Primeiro, as dos formulários das origens, que a pesquisa abriria de qualquer modo. A lista de órgãos muda com
+        a competência (a de magistrados, não: 27/12/2026): as das outras custam um pedido cada, e só são lidas para o
+        nome que falta.
         """
-        coletas = [self, *(outra for outra in self.da_pesquisa.values() if outra is not self)]
-        for coleta in coletas:
-            yield _opcoes_do_combo(coleta.formulario_aberto.html, filtro)
+        yield _opcoes_do_combo(self.formulario_aberto.html, filtro)
+        for coleta in self.da_pesquisa.values():
+            if coleta is not self:
+                with self.entre_pedidos.pedido(self.sleep_time):
+                    pagina = coleta.formulario_aberto.html
+                yield _opcoes_do_combo(pagina, filtro)
         if filtro == "orgao_codigo":
             # Na mesma ordem em todas as origens: a lista em que uma achou o nome é a que a outra encontra guardada.
-            for coleta in self.da_pesquisa.values() or [self]:
+            for coleta in self.da_pesquisa.values():
                 yield from coleta.orgaos_das_outras_competencias()
 
     def orgaos_das_outras_competencias(self) -> Iterator[Opcoes[str]]:
@@ -626,15 +629,16 @@ class ColetaDoCjsg:
         formulario = self.formulario_aberto
         for competencia in formulario.competencias(self.inp):
             if competencia != _selected_option(formulario.html, "cmbCompetencia"):
-                yield self.catalogos.ler_do_conjunto(
+                yield ler_lista(
+                    self.catalogos,
                     f"origem {self.origem}, competência {competencia}",
                     "orgao_codigo",
-                    partial(self._ler_orgaos, formulario, competencia),
+                    partial(self._ler_orgaos, competencia),
                 )
 
-    def _ler_orgaos(self, formulario: _Formulario, competencia: str) -> dict[str, Opcoes[str]]:
-        with self._entre_pedidos.pedido(self.sleep_time):
-            pagina = _formulario_da_competencia(self.request_fn, formulario, competencia)
+    def _ler_orgaos(self, competencia: str) -> dict[str, Opcoes[str]]:
+        with self.entre_pedidos.pedido(self.sleep_time):
+            pagina = _formulario_da_competencia(self.request_fn, self.formulario_aberto, competencia)
         return {"orgao_codigo": _opcoes_do_combo(pagina, "orgao_codigo")}
 
     def baixar(self, retomada: Retomada | None) -> list[dict[str, Any]]:
@@ -734,7 +738,7 @@ class ColetaDoCjsg:
             return True
         if busca.contagem.n_pags <= TETO_PAGINAS / 2 or (retomada is not None and retomada.gravadas()):
             return False
-        with self._entre_pedidos.pedido(self.sleep_time):
+        with self.entre_pedidos.pedido(self.sleep_time):
             try:
                 return _ha_mais(_fetch_page(self.request_fn, TETO_PAGINAS - 1, busca.page_seq))
             except RetryExhaustedError as erro:
@@ -761,7 +765,7 @@ class ColetaDoCjsg:
     def _abrir(self, competencia: str, anos: tuple[str, str], retomada: Retomada | None) -> _PaginasDaBusca:
         """Registra a busca no portal e lê a página 1."""
         recorte = _Recorte(self.origem, _NOME_DA_COMPETENCIA.get(competencia), anos)
-        with self._entre_pedidos.pedido(self.sleep_time):
+        with self.entre_pedidos.pedido(self.sleep_time):
             page_seq = _registrar_busca(self.request_fn, self._formulario, competencia, anos)
             busca = _PaginasDaBusca(self, page_seq, recorte, retomada)
         self._totais[competencia] = max(busca.total, self._totais.get(competencia, 0))
@@ -795,7 +799,7 @@ class ColetaDoCjsg:
                 itens_da_pagina=_itens_da_pagina,
                 itens="processos",
                 retomada=retomada,
-                intervalo=self._entre_pedidos,
+                intervalo=self.entre_pedidos,
                 ha_mais=busca.falta_processo if self.inp.paginas_normalizadas is None else _ha_mais,
             ),
         )

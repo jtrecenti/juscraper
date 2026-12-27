@@ -115,16 +115,21 @@ def test_codigo_conhecido_ou_com_decisao_nao_avisa(mocker, amostra, codigo):
     assert not _buscar_com_codigo(mocker, amostra, orgao_codigo=codigo)
 
 
+_P = "ctl00$ContentPlaceHolder1$"
 _CAMPO = {"magistrado_codigo": "hfCodMags", "orgao_codigo": "hfCodOrgs"}
+
+
+def _posts_do_formulario() -> list[dict[str, str]]:
+    return [
+        corpo_form_enviado(c.request)
+        for c in responses.calls
+        if c.request.method == "POST" and c.request.url == FORM_URL
+    ]
 
 
 def _codigos_enviados(filtro: str) -> list[str]:
     """O campo dos códigos em cada ``POST`` do formulário, inclusive o postback de origem."""
-    return [
-        corpo_form_enviado(c.request)[f"ctl00$ContentPlaceHolder1${_CAMPO[filtro]}"]
-        for c in responses.calls
-        if c.request.method == "POST" and c.request.url == FORM_URL
-    ]
+    return [corpo[f"{_P}{_CAMPO[filtro]}"] for corpo in _posts_do_formulario()]
 
 
 #: Órgãos que cada origem só mostra com a competência escolhida (27/12/2026).
@@ -143,10 +148,9 @@ def _add_postbacks_de_competencia() -> None:
             r'(<select[^>]*cmbOrgaoJulgador"[^>]*>).*?(</select>)', rf"\g<1>{opcoes}\g<2>", form_html(), flags=re.DOTALL
         )
         assert trocas == 1
-        p = "ctl00$ContentPlaceHolder1$"
         corpo = {
-            "__EVENTTARGET": f"{p}cmbCompetencia", f"{p}cmbCompetencia": competencia, f"{p}cmbOrigem": origem,
-            f"{p}hfCodOrgs": "",
+            "__EVENTTARGET": f"{_P}cmbCompetencia", f"{_P}cmbCompetencia": competencia, f"{_P}cmbOrigem": origem,
+            f"{_P}hfCodOrgs": "",
         }
         responses.add(
             responses.POST, FORM_URL, body=html, content_type="text/html; charset=utf-8",
@@ -156,11 +160,9 @@ def _add_postbacks_de_competencia() -> None:
 
 def _competencias_abertas() -> list[tuple[str, str]]:
     """A origem e a competência de cada postback de ``cmbCompetencia``, na ordem."""
-    p = "ctl00$ContentPlaceHolder1$"
-    corpos = [corpo_form_enviado(c.request) for c in responses.calls if c.request.url == FORM_URL and c.request.body]
     return [
-        (corpo[f"{p}cmbOrigem"], corpo[f"{p}cmbCompetencia"])
-        for corpo in corpos if corpo["__EVENTTARGET"] == f"{p}cmbCompetencia"
+        (corpo[f"{_P}cmbOrigem"], corpo[f"{_P}cmbCompetencia"])
+        for corpo in _posts_do_formulario() if corpo["__EVENTTARGET"] == f"{_P}cmbCompetencia"
     ]
 
 
@@ -296,7 +298,7 @@ def test_orgao_inexistente_levanta_depois_das_listas_das_competencias_da_busca(m
     mocker.patch("time.sleep")
     _add_busca(origem_4=True)
 
-    with pytest.raises(ValueError, match=r"mais parecidos: \['.*competências e das instâncias da busca"):
+    with pytest.raises(ValueError, match=r"mais parecidos: \['.*instâncias e das competências da busca"):
         jus.scraper("tjrj").cjsg(
             "dano moral", paginas=1, ano_inicio=2024, orgao_codigo="Vigésima Câmara Criminal", **busca
         )
