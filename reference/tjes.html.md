@@ -122,6 +122,7 @@ busca que usa um deles.
     `data_hora_juntada`, a juntada com a hora de Brasília; nos
     cores legados, a data vem só em `data_julgamento` (e em
     `data_publicacao`, no `legado`). No `turma_recursal_legado`,
+    `data_hora_julgamento` traz a hora de Brasília, e
     `processo` sai no formato CNJ, completado com os zeros à
     esquerda que o portal tira, quando o número completado é do TJES
     e o dígito verificador confere. No `legado`, `processo` traz

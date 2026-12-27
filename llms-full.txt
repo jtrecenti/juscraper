@@ -5289,7 +5289,7 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(20, 37)
+(20, 39)
 ```
 
 ```myst-ansi
@@ -10173,26 +10173,29 @@ fonte dá a hora, ela vem numa coluna nova, `data_hora` ou `data_hora_*`, em
 Brasília, como abaixo). `date` e `datetime` não se comparam, e a junção de
 tabelas de tribunais diferentes pela mesma coluna dependia disso.
 
-| Tribunal                            | Método                                         | Coluna em `date`                                                                                 | Coluna nova em `datetime`                                   |
-|-------------------------------------|------------------------------------------------|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------|
-| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | `cpopg`, `cpopg_parse`                         | `data` de `movimentacoes`, `peticoes_diversas`, `audiencias`, `historico_classes` e `incidentes` |                                                             |
-| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | `cpopg`, `cpopg_parse`                         | `data_distribuicao` de `basicos` (era `"21/02/2011 às 15:12 - Livre"`)                           | `data_hora_distribuicao`                                    |
-| TJSP                                | `cposg`, `cposg_parse`                         | `data` das listas `movimentacoes` e `decisoes`                                                   |                                                             |
-| TRF1 e TRF3                         | `cpopg`, `cpopg_parse`, `cposg`, `cposg_parse` | `data_distribuicao`; `data` das listas `movimentacoes` e `documentos`                            | `data_hora_distribuicao`; `data_hora` nas duas listas       |
-| TRF5 e TJPE                         | `cpopg`, `cpopg_parse`                         | `data_distribuicao`; `data` das listas `movimentacoes` e `documentos`                            | `data_hora` nas duas listas                                 |
-| TRF6                                | `cpopg`, `cpopg_parse`                         | `data_autuacao`; `data` da lista `movimentacoes`                                                 | `data_hora_autuacao`; `data_hora` da lista, que era o texto |
-| TJPE                                | `cjsg`, `cjsg_parse`                           | (já em `date`)                                                                                   | `data_hora_julgamento`, `data_hora_publicacao`              |
-| TJMT                                | `cjsg`, `cjsg_parse`                           | (já em `date`)                                                                                   | `data_hora_julgamento`, `data_hora_publicacao`              |
-| TJRN                                | `cjsg`, `cjsg_parse`                           | (já em `date`)                                                                                   | `data_hora_julgamento`, `data_hora_publicacao`              |
-| TJES                                | `cjsg`, `cjsg_parse`, `cjpg`, `cjpg_parse`     | (já em `date`)                                                                                   | `data_hora_juntada`                                         |
-| TJDFT                               | `cjsg`, `cjsg_parse`                           | (já em `date`)                                                                                   | `data_hora_publicacao`                                      |
-| STM                                 | `listar_processos`                             | `data_autuacao` (era `datetime`)                                                                 | `data_hora_autuacao`                                        |
-| STM                                 | `movimentacoes`                                | `data` (era `datetime`)                                                                          | `data_hora`                                                 |
-| PDPJ                                | `cpopg`, `pesquisa`                            | `data_atualizacao`; em `pesquisa`, também `data_ultimo_movimento` e `data_primeiro_ajuizamento`  | `data_hora_*` de cada uma                                   |
-| PDPJ                                | `documentos`                                   | `data_juntada`                                                                                   | `data_hora_juntada`                                         |
-| PDPJ                                | `movimentos`                                   | `data` (nova)                                                                                    | `data_hora`, que era o texto                                |
-| Falcão                              | `listar_decisoes`, `listar_decisoes_parse`     | `data_julgamento`, `data_juntada`                                                                |                                                             |
-| ComunicaCNJ                         | `listar_comunicacoes`                          | `data_disponibilizacao`                                                                          |                                                             |
+| Tribunal                            | Método                                                  | Coluna em `date`                                                                                 | Coluna nova em `datetime`                                   |
+|-------------------------------------|---------------------------------------------------------|--------------------------------------------------------------------------------------------------|-------------------------------------------------------------|
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | `cpopg`, `cpopg_parse`                                  | `data` de `movimentacoes`, `peticoes_diversas`, `audiencias`, `historico_classes` e `incidentes` |                                                             |
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | `cpopg`, `cpopg_parse`                                  | `data_distribuicao` de `basicos` (era `"21/02/2011 às 15:12 - Livre"`)                           | `data_hora_distribuicao`                                    |
+| TJSP                                | `cposg`, `cposg_parse`                                  | `data` das listas `movimentacoes` e `decisoes`                                                   |                                                             |
+| TRF1 e TRF3                         | `cpopg`, `cpopg_parse`, `cposg`, `cposg_parse`          | `data_distribuicao`; `data` das listas `movimentacoes` e `documentos`                            | `data_hora_distribuicao`; `data_hora` nas duas listas       |
+| TRF5 e TJPE                         | `cpopg`, `cpopg_parse`                                  | `data_distribuicao`; `data` das listas `movimentacoes` e `documentos`                            | `data_hora` nas duas listas                                 |
+| TRF6                                | `cpopg`, `cpopg_parse`                                  | `data_autuacao`; `data` da lista `movimentacoes`                                                 | `data_hora_autuacao`; `data_hora` da lista, que era o texto |
+| TJPE                                | `cjsg`, `cjsg_parse`                                    | (já em `date`)                                                                                   | `data_hora_julgamento`, `data_hora_publicacao`              |
+| TJMT                                | `cjsg`, `cjsg_parse`                                    | (já em `date`)                                                                                   | `data_hora_julgamento`, `data_hora_publicacao`              |
+| TJRN                                | `cjsg`, `cjsg_parse`                                    | (já em `date`)                                                                                   | `data_hora_julgamento`, `data_hora_publicacao`              |
+| TJES                                | `cjsg`, `cjsg_parse`, `cjpg`, `cjpg_parse`              | (já em `date`)                                                                                   | `data_hora_juntada`                                         |
+| TJDFT                               | `cjsg`, `cjsg_parse`                                    | (já em `date`)                                                                                   | `data_hora_publicacao`                                      |
+| TJGO                                | `cjsg`, `cjsg_parse`                                    | (já em `date`)                                                                                   | `data_hora_publicacao`                                      |
+| TJES                                | `cjsg`, `cjsg_parse` com `core="turma_recursal_legado"` | (já em `date`)                                                                                   | `data_hora_julgamento`                                      |
+| TJRS                                | `cjsg`, `cjsg_parse`                                    | (já em `date`)                                                                                   | `data_hora_julgamento`, vazia onde o portal só grava o dia  |
+| STM                                 | `listar_processos`                                      | `data_autuacao` (era `datetime`)                                                                 | `data_hora_autuacao`                                        |
+| STM                                 | `movimentacoes`                                         | `data` (era `datetime`)                                                                          | `data_hora`                                                 |
+| PDPJ                                | `cpopg`, `pesquisa`                                     | `data_atualizacao`; em `pesquisa`, também `data_ultimo_movimento` e `data_primeiro_ajuizamento`  | `data_hora_*` de cada uma                                   |
+| PDPJ                                | `documentos`                                            | `data_juntada`                                                                                   | `data_hora_juntada`                                         |
+| PDPJ                                | `movimentos`                                            | `data` (nova)                                                                                    | `data_hora`, que era o texto                                |
+| Falcão                              | `listar_decisoes`, `listar_decisoes_parse`              | `data_julgamento`, `data_juntada`                                                                |                                                             |
+| ComunicaCNJ                         | `listar_comunicacoes`                                   | `data_disponibilizacao`                                                                          |                                                             |
 
 A data que falta sai `NaT` na coluna e `None` dentro das listas, como
 `movimentacoes`. Compare com `date` ou `datetime`, como acima. Nos documentos
@@ -10242,16 +10245,17 @@ Onde a API grava a hora com fuso (`2026-11-20T01:30:40.805Z`, em UTC, ou
 Na 0.7.0, a data era o dia em UTC: das 21:00 às 23:59 de Brasília, o dia
 seguinte. O exemplo acima é 22:30 de 19/11 em Brasília, e saía 20/11.
 
-| Tribunal   | Coluna em `date` cujo dia muda                                 | Coluna em `datetime`                           |
-|------------|----------------------------------------------------------------|------------------------------------------------|
-| TJRN       | `data_publicacao`; `data_julgamento` no 2º grau                | `data_hora_publicacao`, `data_hora_julgamento` |
-| TJES       | `dt_juntada`                                                   | `data_hora_juntada`                            |
-| TJDFT      | `data_publicacao`                                              | `data_hora_publicacao`                         |
-| TJMT       | `data_julgamento`, `data_publicacao`, quando gravadas com fuso | `data_hora_julgamento`, `data_hora_publicacao` |
+| Tribunal   | Coluna em `date` cujo dia muda                                     | Coluna em `datetime`                           |
+|------------|--------------------------------------------------------------------|------------------------------------------------|
+| TJRN       | `data_publicacao`; `data_julgamento` no 2º grau                    | `data_hora_publicacao`, `data_hora_julgamento` |
+| TJES       | `dt_juntada`; `data_julgamento` com `core="turma_recursal_legado"` | `data_hora_juntada`, `data_hora_julgamento`    |
+| TJRS       | `data_julgamento`, nas poucas gravadas com a hora                  | `data_hora_julgamento`                         |
+| TJDFT      | `data_publicacao`                                                  | `data_hora_publicacao`                         |
+| TJMT       | `data_julgamento`, `data_publicacao`, quando gravadas com fuso     | `data_hora_julgamento`, `data_hora_publicacao` |
 
 A meia-noite de Brasília escrita em UTC (`T03:00:00Z`, ou `T02:00:00Z` no
-horário de verão), como gravam o TJRS, o TJBA, o TJDFT e os cores legados do
-TJES, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
+horário de verão), como gravam o TJBA, o core `legado` do TJES, quase sempre o
+TJRS e, no julgamento, o TJDFT, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
 UTC (ver “Filtros de data”). No TJRN, a assinatura sem hora (1º grau) é o dia
 em UTC, e `data_julgamento` pode vir um dia depois de `data_publicacao` na
 mesma linha. Para ter o dia em UTC da 0.7.0 no TJRN, no TJES e no TJDFT,
@@ -20735,6 +20739,7 @@ busca que usa um deles.
     `data_hora_juntada`, a juntada com a hora de Brasília; nos
     cores legados, a data vem só em `data_julgamento` (e em
     `data_publicacao`, no `legado`). No `turma_recursal_legado`,
+    `data_hora_julgamento` traz a hora de Brasília, e
     `processo` sai no formato CNJ, completado com os zeros à
     esquerda que o portal tira, quando o número completado é do TJES
     e o dígito verificador confere. No `legado`, `processo` traz
@@ -21133,7 +21138,8 @@ compare com um termo muito comum antes de ler uma queda.
     texto, a ementa que a página mostra; `data_publicacao` vem
     do “Julgado em” da página, que é a data da publicação (até 3 dias
     depois do julgamento em 18 acórdãos de câmaras; nas turmas
-    recursais, não se sabe). A do julgamento só está no
+    recursais, não se sabe), e `data_hora_publicacao`, a mesma
+    data com a hora. A do julgamento só está no
     inteiro teor, e nem sempre; `instancia`, do nome do órgão,
     diz de quem é a decisão (`"segundo_grau"` ou
     `"turma_recursal"`); `id_arquivo` é o do inteiro
@@ -26622,7 +26628,11 @@ Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o 
   : (`5051707-88.2022.8.21.0001`). Na decisão do Themis, o
     sistema anterior ao eproc, o número antigo (`70068814219`)
     vai para `numero_themis`, e `processo` traz o CNJ do
-    cabeçalho do texto ou, sem ele, o mesmo número. `relator` é o relator do processo;
+    cabeçalho do texto ou, sem ele, o mesmo número.
+    `data_hora_julgamento` é a data do julgamento com a hora de
+    Brasília; quase sempre o portal só grava o dia, e ela sai
+    vazia (nos exemplos conferidos, só uma monocrática do Themis,
+    de 2016, tem a hora). `relator` é o relator do processo;
     quando o redator do acórdão é outra pessoa, o nome dela vem em
     `nome_redator`. `ementa` é a ementa com a referência do
     julgado no fim; `ementa_text`, a mesma ementa sem ela.

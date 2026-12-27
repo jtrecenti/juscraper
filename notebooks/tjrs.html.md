@@ -18,7 +18,7 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(20, 37)
+(20, 39)
 ```
 
 ```myst-ansi

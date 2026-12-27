@@ -80,7 +80,11 @@ Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o 
   : (`5051707-88.2022.8.21.0001`). Na decisão do Themis, o
     sistema anterior ao eproc, o número antigo (`70068814219`)
     vai para `numero_themis`, e `processo` traz o CNJ do
-    cabeçalho do texto ou, sem ele, o mesmo número. `relator` é o relator do processo;
+    cabeçalho do texto ou, sem ele, o mesmo número.
+    `data_hora_julgamento` é a data do julgamento com a hora de
+    Brasília; quase sempre o portal só grava o dia, e ela sai
+    vazia (nos exemplos conferidos, só uma monocrática do Themis,
+    de 2016, tem a hora). `relator` é o relator do processo;
     quando o redator do acórdão é outra pessoa, o nome dela vem em
     `nome_redator`. `ementa` é a ementa com a referência do
     julgado no fim; `ementa_text`, a mesma ementa sem ela.

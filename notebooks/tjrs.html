@@ -486,7 +486,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 37)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 39)
 </pre></div>
 </div>
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRS: 100%|██████████| 2/2 [00:02&lt;00:00,  1.26s/it]
@@ -515,11 +515,11 @@
       <th>relator</th>
       <th>orgao_julgador</th>
       <th>data_julgamento</th>
+      <th>data_hora_julgamento</th>
       <th>data_publicacao</th>
       <th>classe</th>
       <th>assunto</th>
       <th>nome_tribunal</th>
-      <th>instancia</th>
       <th>...</th>
       <th>cod_org_julg</th>
       <th>cod_redator</th>
@@ -541,11 +541,11 @@
       <td>Heleno Tregnago Saraiva</td>
       <td>Nona Câmara Cível</td>
       <td>2026-11-25</td>
+      <td>NaT</td>
       <td>2026-11-26</td>
       <td>Apelação</td>
       <td>None</td>
       <td>Tribunal de Justiça do RS</td>
-      <td>segundo_grau</td>
       <td>...</td>
       <td>9</td>
       <td>434</td>
@@ -565,11 +565,11 @@
       <td>Elisabete Correa Hoeveler</td>
       <td>Décima Terceira Câmara Cível</td>
       <td>2026-11-24</td>
+      <td>NaT</td>
       <td>2026-11-24</td>
       <td>Agravo de Instrumento</td>
       <td>Bancários</td>
       <td>Tribunal de Justiça do RS</td>
-      <td>segundo_grau</td>
       <td>...</td>
       <td>13</td>
       <td>624</td>
@@ -589,11 +589,11 @@
       <td>Eduardo João Lima Costa</td>
       <td>Vigésima Quinta Câmara Cível</td>
       <td>2026-11-24</td>
+      <td>NaT</td>
       <td>2026-11-25</td>
       <td>Apelação</td>
       <td>Irregularidade no atendimento</td>
       <td>Tribunal de Justiça do RS</td>
-      <td>segundo_grau</td>
       <td>...</td>
       <td>85</td>
       <td>535</td>
@@ -608,7 +608,7 @@
     </tr>
   </tbody>
 </table>
-<p>3 rows × 37 columns</p>
+<p>3 rows × 39 columns</p>
 </div></div></div>
 </div>
 <div class="cell docutils container">
@@ -641,15 +641,15 @@ TIPO DE AÇÃO: Fraude Bancária
 </div>
 <div class="cell_output docutils container">
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Index(['processo', 'numero_themis', 'relator', 'orgao_julgador',
-       'data_julgamento', 'data_publicacao', 'classe', 'assunto',
-       'nome_tribunal', 'instancia', 'tipo_processo', 'url', 'ementa',
-       'inteiro_teor', 'documento_text', 'documento_tiff', 'ementa_text',
-       'mes_ano_publicacao', 'origem', 'secao', 'ano_julgamento',
-       'nome_relator', 'nome_redator', 'ind_segredo_justica',
-       'ementa_referencia', 'cod_ementa', 'cod_classe_cnj', 'cod_org_julg',
-       'cod_redator', 'cod_tipo_documento', 'cod_tribunal', 'cod_assunto_cnj',
-       'cod_relator', 'cod_recurso', 'tipo_documento', 'dthr_criacao',
-       '_version_'],
+       'data_julgamento', 'data_hora_julgamento', 'data_publicacao', 'classe',
+       'assunto', 'nome_tribunal', 'instancia', 'tipo_decisao',
+       'tipo_processo', 'url', 'ementa', 'inteiro_teor', 'documento_text',
+       'documento_tiff', 'ementa_text', 'mes_ano_publicacao', 'origem',
+       'secao', 'ano_julgamento', 'nome_relator', 'nome_redator',
+       'ind_segredo_justica', 'ementa_referencia', 'cod_ementa',
+       'cod_classe_cnj', 'cod_org_julg', 'cod_redator', 'cod_tipo_documento',
+       'cod_tribunal', 'cod_assunto_cnj', 'cod_relator', 'cod_recurso',
+       'tipo_documento', 'dthr_criacao', '_version_'],
       dtype='str')
 </pre></div>
 </div>

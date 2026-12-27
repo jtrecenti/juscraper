@@ -1345,37 +1345,52 @@ tabelas de tribunais diferentes pela mesma coluna dependia disso.</p>
 <td><p>(já em <code class="docutils literal notranslate"><span class="pre">date</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>STM</p></td>
+<tr class="row-odd"><td><p>TJGO</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code></p></td>
+<td><p>(já em <code class="docutils literal notranslate"><span class="pre">date</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TJES</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code> com <code class="docutils literal notranslate"><span class="pre">core=&quot;turma_recursal_legado&quot;</span></code></p></td>
+<td><p>(já em <code class="docutils literal notranslate"><span class="pre">date</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code></p></td>
+<td><p>(já em <code class="docutils literal notranslate"><span class="pre">date</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code>, vazia onde o portal só grava o dia</p></td>
+</tr>
+<tr class="row-even"><td><p>STM</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">listar_processos</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_autuacao</span></code> (era <code class="docutils literal notranslate"><span class="pre">datetime</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_autuacao</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>STM</p></td>
+<tr class="row-odd"><td><p>STM</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data</span></code> (era <code class="docutils literal notranslate"><span class="pre">datetime</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>PDPJ</p></td>
+<tr class="row-even"><td><p>PDPJ</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_atualizacao</span></code>; em <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, também <code class="docutils literal notranslate"><span class="pre">data_ultimo_movimento</span></code> e <code class="docutils literal notranslate"><span class="pre">data_primeiro_ajuizamento</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_*</span></code> de cada uma</p></td>
 </tr>
-<tr class="row-even"><td><p>PDPJ</p></td>
+<tr class="row-odd"><td><p>PDPJ</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">documentos</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_juntada</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>PDPJ</p></td>
+<tr class="row-even"><td><p>PDPJ</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">movimentos</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data</span></code> (nova)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora</span></code>, que era o texto</p></td>
 </tr>
-<tr class="row-even"><td><p>Falcão</p></td>
+<tr class="row-odd"><td><p>Falcão</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_decisoes_parse</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_juntada</span></code></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-odd"><td><p>ComunicaCNJ</p></td>
+<tr class="row-even"><td><p>ComunicaCNJ</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code></p></td>
 <td><p></p></td>
@@ -1442,14 +1457,18 @@ seguinte. O exemplo acima é 22:30 de 19/11 em Brasília, e saía 20/11.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>TJES</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>; <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> com <code class="docutils literal notranslate"><span class="pre">core=&quot;turma_recursal_legado&quot;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>TJDFT</p></td>
+<tr class="row-even"><td><p>TJRS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, nas poucas gravadas com a hora</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJDFT</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>TJMT</p></td>
+<tr class="row-even"><td><p>TJMT</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, quando gravadas com fuso</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
 </tr>
@@ -1457,8 +1476,8 @@ seguinte. O exemplo acima é 22:30 de 19/11 em Brasília, e saía 20/11.</p>
 </table>
 </div>
 <p>A meia-noite de Brasília escrita em UTC (<code class="docutils literal notranslate"><span class="pre">T03:00:00Z</span></code>, ou <code class="docutils literal notranslate"><span class="pre">T02:00:00Z</span></code> no
-horário de verão), como gravam o TJRS, o TJBA, o TJDFT e os cores legados do
-TJES, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
+horário de verão), como gravam o TJBA, o core <code class="docutils literal notranslate"><span class="pre">legado</span></code> do TJES, quase sempre o
+TJRS e, no julgamento, o TJDFT, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
 UTC (ver “Filtros de data”). No TJRN, a assinatura sem hora (1º grau) é o dia
 em UTC, e <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> pode vir um dia depois de <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> na
 mesma linha. Para ter o dia em UTC da 0.7.0 no TJRN, no TJES e no TJDFT,
