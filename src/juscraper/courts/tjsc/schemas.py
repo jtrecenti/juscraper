@@ -20,7 +20,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao, instancia_do_orgao
+from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao, instancia_do_orgao, tipo_pelo_comeco
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 #: Os tipos de documento do formulário e o valor de cada um em ``selTipoDocumento[]``, nas cinco origens
@@ -49,12 +49,20 @@ def instancia_do_tipo(tipo: str | None) -> Instancia | None:
     return None if tipo in _DO_PRIMEIRO_GRAU else instancia_do_orgao(tipo)
 
 
+#: O começo do nome do tipo de documento -> ``tipo_decisao``. O portal junta despachos e decisões num tipo só.
+_TIPO_DO_COMECO: dict[str, TipoDaDecisao] = {
+    "Acórdãos": "acordao",
+    "Decisões Monocráticas": "monocratica",
+    "Sentenças": "sentenca",
+    "Despachos/Decisões da Vice-Presidência": "decisao_presidencia",
+    "Despachos/Decisões do Primeiro Grau": "decisao_primeiro_grau",
+    "Termos de Audiência": "termo_audiencia",
+}
+
+
 def tipo_da_decisao(tipo: str | None) -> TipoDaDecisao | None:
-    """O tipo pelo nome do tipo de documento; ``None`` nos despachos e nos termos de audiência."""
-    if tipo == "Sentenças":
-        return "sentenca"
-    nome = tipo or ""
-    return "acordao" if nome.startswith("Acórdãos") else "monocratica" if nome.startswith("Decisões Mono") else None
+    """O tipo pelo nome do tipo de documento."""
+    return tipo_pelo_comeco(tipo, _TIPO_DO_COMECO)
 
 
 _OPCOES_DE_TIPO = Opcoes(

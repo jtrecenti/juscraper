@@ -14,7 +14,7 @@ from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import clean_html, html_para_texto
 from juscraper.core.html import HtmlElement, css_first, inner_html, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns, sem_repetidos
-from juscraper.schemas.cjsg import TipoDaDecisao
+from juscraper.schemas.cjsg import TipoDaDecisao, tipo_pelo_comeco
 from juscraper.utils.pagination.contagem import AvisoVazio
 
 from .acervos import ACERVOS
@@ -156,11 +156,16 @@ def _tabela(linhas: list[dict[str, str | None]], colunas: list[str]) -> pd.DataF
     return df
 
 
+_TIPO_DA_BASE: dict[str | None, TipoDaDecisao] = {
+    "monocraticas": "monocratica", "vice_presidencia": "decisao_presidencia",
+}
+#: O começo do nome do documento das turmas, que segue com a sessão no sistema antigo ("Voto de Sessão").
+_TIPO_DO_DOCUMENTO: dict[str, TipoDaDecisao] = {"Acórdão": "acordao", "Voto": "voto", "Ata": "ata", "Ementa": "ementa"}
+
+
 def _tipo_da_decisao(base: str | None, documento: str | None) -> TipoDaDecisao | None:
-    """O tipo pela base das monocráticas ou pelo documento das turmas; ``None`` nas atas, nos votos e na Vice."""
-    if base == "monocraticas":
-        return "monocratica"
-    return "acordao" if documento == "Acórdão" else None
+    """O tipo pela base das monocráticas e da Vice-Presidência ou, nas turmas recursais, pelo documento."""
+    return _TIPO_DA_BASE.get(base) or tipo_pelo_comeco(documento, _TIPO_DO_DOCUMENTO)
 
 
 def decisoes_parse(paginas: list[str]) -> pd.DataFrame:
