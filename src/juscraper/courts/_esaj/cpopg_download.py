@@ -33,7 +33,7 @@ from ...core.failures import (
     falha_vira_linha,
     motivo_falha_ou_inesperada,
 )
-from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
+from ...core.html import HtmlElement, css_first, css_select, parse_html
 from ...core.http import RaspadorHTTP
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.token_no_navegador import TOKENS_POR_RECUSA
@@ -47,7 +47,8 @@ from .processo import (
     codigos_dos_links,
     conferir_busca_refeita,
     erro_da_busca,
-    lista_da_pagina,
+    falta_a_lista,
+    juntar_no_container,
     listagem_de_processos,
     pagina_do_processo,
     partir_no_container,
@@ -102,7 +103,7 @@ _PRIMEIRA_PAGINA = re.compile(r"""id=["']tabelaPrimeiraPaginaMovimentacoes["']""
 # tem #numeroProcesso, mas tem foro, vara e assunto.
 _POPUP_DA_SENHA_ABERTO = re.compile(r"""popupSenha:\s*\{\s*mostrar:\s*'true'\s*==\s*'true'""")
 _DADO_DO_PROCESSO = re.compile(r"""id=["'](?:numeroProcesso|foroProcesso|varaProcesso|assuntoProcesso)["']""")
-_BOTAO_EXIBIR = re.compile(r'<div id="containerExibirMovimentacoes".*?</div>', re.DOTALL)
+_BOTAO_EXIBIR = re.compile(r"""<div\b[^>]*\sid=["']containerExibirMovimentacoes["'].*?</div>""", re.DOTALL)
 
 
 @dataclass
@@ -633,12 +634,7 @@ def _falta_documento(arquivo: Path) -> bool:
 
 def _sem_movimentacoes(arquivo: Path) -> bool:
     """HTML salvo sem as movimentações, com ou sem o botão (baixar_movimentacoes=False o tira)."""
-    html = arquivo.read_text(encoding='utf-8')
-    # As duas buscas no texto poupam a leitura da página com a lista, a de quase todo arquivo salvo.
-    if LISTA_DO_CPOPG.container not in html or f'id="{LISTA_DO_CPOPG.tabela}"' in html:
-        return False
-    doc = parse_html(html)
-    return css_first(doc, f'#{LISTA_DO_CPOPG.container}') is not None and lista_da_pagina(doc, LISTA_DO_CPOPG) is None
+    return falta_a_lista(arquivo.read_text(encoding='utf-8'), LISTA_DO_CPOPG)
 
 
 def _incluir_movimentacoes(
@@ -651,7 +647,7 @@ def _incluir_movimentacoes(
     já traz a lista (formato antigo, com ``tabelaTodasMovimentacoes``) sai como
     veio. Com ``baixar_movimentacoes=False`` sai só o botão: o parser avisa
     quando acha o botão, e quem desligou o download não precisa do aviso. O
-    container continua vazio, e ``_sem_movimentacoes`` o reconhece.
+    container continua sem linhas, e ``_sem_movimentacoes`` o reconhece.
     """
     if not baixar_movimentacoes:
         return _BOTAO_EXIBIR.sub('', html, count=1)
@@ -666,10 +662,7 @@ def _incluir_movimentacoes(
     paginacao = css_first(bloco, 'div#divLinkMovimentacoesPaginado')
     if paginacao is not None:
         paginacao.drop_tree()
-    corpo = bloco.find('body')
-    conteudo = inner_html(corpo) if corpo is not None else inner_html(bloco)
-    antes, depois = partes
-    return _BOTAO_EXIBIR.sub('', f"{antes}{conteudo}{depois}", count=1)
+    return juntar_no_container(partes, bloco, _BOTAO_EXIBIR)
 
 
 def _proximo_cursor(pagina: HtmlElement) -> str:

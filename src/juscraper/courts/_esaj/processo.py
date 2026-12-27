@@ -32,7 +32,7 @@ from ...common.caminhos import safe_path_component
 from ...common.cnj import format_cnj, split_cnj
 from ...common.datas import ler_data_br
 from ...core.exceptions import PaginaInesperadaError
-from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
+from ...core.html import HtmlElement, css_first, css_select, element_text, inner_html, parse_html
 from ...utils.pagination import PaginaEsperada, exigir_pagina
 from .secoes import julgamentos_do_processo
 
@@ -204,14 +204,15 @@ def conferir_busca_refeita(listados: set[str], codigos: Iterable[str], cnj: str,
         PaginaInesperadaError: Falta algum dos ``listados``.
     """
     codigos = set(codigos)
-    if faltam := listados - codigos:
+    faltam = listados - codigos
+    listados |= codigos
+    if faltam:
         raise PaginaInesperadaError(
             f"{tribunal} {etapa}: a nova busca de {cnj} não trouxe {', '.join(sorted(faltam))}, "
             "que a anterior listou.",
             tribunal=tribunal,
             etapa=etapa,
         )
-    listados |= codigos
 
 
 def processos_da_busca(
@@ -411,21 +412,14 @@ def rota_das_movimentacoes(html_processo: str) -> Literal["pagina", "ajax"] | No
 
 
 class ListaAParte(NamedTuple):
-    """Os ids da lista de movimentações que o eSAJ carrega à parte: o container e a tabela que o enche."""
+    """A lista de movimentações que o eSAJ carrega à parte: o id do container e o seletor da linha."""
 
     container: str
-    tabela: str
+    linha: str
 
 
-LISTA_DO_CPOPG = ListaAParte("containerMovimentacoes", "tabelaPrimeiraPaginaMovimentacoes")
-LISTA_DO_CPOSG = ListaAParte("containerMovimentacoesAjax", "tabelaMovimentacoesAjax")
-
-
-_LINHAS_DE_MOVIMENTACAO = "tr.movimentacaoProcesso, tr.containerMovimentacao"
-
-
-def _tem_linhas(no: HtmlElement | None) -> bool:
-    return no is not None and css_first(no, _LINHAS_DE_MOVIMENTACAO) is not None
+LISTA_DO_CPOPG = ListaAParte("containerMovimentacoes", "tr.containerMovimentacao")
+LISTA_DO_CPOSG = ListaAParte("containerMovimentacoesAjax", "tr.movimentacaoProcesso")
 
 
 def lista_da_pagina(doc: HtmlElement, lista: ListaAParte) -> HtmlElement | None:
@@ -433,23 +427,27 @@ def lista_da_pagina(doc: HtmlElement, lista: ListaAParte) -> HtmlElement | None:
 
     É ``#tabelaTodasMovimentacoes``, onde a lista vem na própria página, ou o
     container de ``lista`` já preenchido. A tabela sem linhas ao lado do
-    container não conta: as movimentações são as do container. O container com
-    a tabela dele sem linhas está preenchido: é o do processo sem movimentações.
+    container não conta: as movimentações são as do container.
     """
     todas = css_first(doc, "#tabelaTodasMovimentacoes")
     container = css_first(doc, f"#{lista.container}")
-    if todas is not None and (container is None or _tem_linhas(todas)):
+    if container is None:
         return todas
-    if _tem_linhas(container) or (container is not None and css_first(container, f"#{lista.tabela}") is not None):
-        return container
-    return None
+    return next((no for no in (todas, container) if no is not None and css_first(no, lista.linha) is not None), None)
+
+
+def falta_a_lista(html: str, lista: ListaAParte) -> bool:
+    """Se a página traz o container de ``lista`` e nenhuma linha de movimentação, nem nele nem na tabela ao lado."""
+    if lista.container not in html:  # a página que já traz tudo dispensa a leitura
+        return False
+    doc = parse_html(html)
+    return css_first(doc, f"#{lista.container}") is not None and lista_da_pagina(doc, lista) is None
 
 
 def partir_no_container(html: str, lista: ListaAParte, tribunal: str, etapa: str) -> tuple[str, str] | None:
     """A página que o eSAJ mandou, dividida no ponto do container em que a lista entra; ``None`` se ela já a traz.
 
-    A página sem o container sai ``None``. A que tem o container e nenhuma
-    linha de movimentação, nem nele nem na tabela ao lado, pede a lista. O
+    A página sem o container também sai ``None`` (:func:`falta_a_lista`). O
     corte é no texto, e não na árvore, para o resto do arquivo gravado ficar
     como o portal o mandou.
 
@@ -457,11 +455,7 @@ def partir_no_container(html: str, lista: ListaAParte, tribunal: str, etapa: str
         MarcacaoInesperadaError: Não se acha no HTML o ponto do container. Sem
             o erro, o processo sairia como lido e sem movimentações.
     """
-    if lista.container not in html:
-        return None
-    doc = parse_html(html)
-    container = css_first(doc, f"#{lista.container}")
-    if container is None or _tem_linhas(container) or _tem_linhas(css_first(doc, "#tabelaTodasMovimentacoes")):
+    if not falta_a_lista(html, lista):
         return None
     # O id pode aparecer também num comentário ou num script: vale a tag em que o texto posto depois dela
     # cai mesmo no container.
@@ -476,6 +470,13 @@ def partir_no_container(html: str, lista: ListaAParte, tribunal: str, etapa: str
         tribunal=tribunal,
         etapa=etapa,
     )
+
+
+def juntar_no_container(partes: tuple[str, str], bloco: HtmlElement, botao: re.Pattern[str]) -> str:
+    """A página de :func:`partir_no_container` com a lista de ``bloco`` no container e sem o ``botao`` que a pediria."""
+    corpo = bloco.find("body")
+    antes, depois = partes
+    return botao.sub("", f"{antes}{inner_html(bloco if corpo is None else corpo)}{depois}", count=1)
 
 
 def parse_cursor(html: str) -> str | None:

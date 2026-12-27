@@ -512,7 +512,7 @@ def _movement_rows(doc: HtmlElement, path: str) -> list[HtmlElement]:
     """
     lista = lista_da_pagina(doc, LISTA_DO_CPOPG)
     if lista is not None:
-        return css_select(lista, 'tr.containerMovimentacao')
+        return css_select(lista, LISTA_DO_CPOPG.linha)
     if css_first(doc, '#btnExibirMovimentacoes') is not None:
         avisar(
             f"{path}: a página do processo não traz as movimentações, que o eSAJ "

@@ -263,12 +263,16 @@ def test_julgamento_gravado_em_rtf_sai_em_texto(tmp_path):
 _ABERTURA = '<div id="containerMovimentacoesAjax">'
 
 
+def _registrar_busca(sigla: str, corpo: str) -> None:
+    responses.add(
+        responses.GET, f"{url_cposg(sigla)}search.do", body=corpo, content_type="text/html;charset=UTF-8",
+        match=[query_param_matcher({"dePesquisaNuUnificado": PROCESSOS[sigla].cnj}, strict_match=False)],
+    )
+
+
 def _registrar_tjms_com(antes: str, depois: str) -> str:
     """O número do TJMS, com ``antes`` trocado por ``depois`` na página do processo que a busca abre."""
-    responses.add(
-        responses.GET, f"{url_cposg('tjms')}search.do",
-        body=trocar(load_sample("tjms", "cposg/search.html"), antes, depois), content_type="text/html;charset=UTF-8",
-    )
+    _registrar_busca("tjms", trocar(load_sample("tjms", "cposg/search.html"), antes, depois))
     # A busca registrada antes ganha da gravada.
     return registrar_cposg("tjms")
 
@@ -330,20 +334,18 @@ def test_pagina_com_a_lista_e_o_container_vazio_nao_pede_as_movimentacoes(tmp_pa
     assert rotas_enviadas() == ["search.do"]
 
 
-def _registrar_nova_busca_do_tjam(sample_da_nova_busca: str, vezes: int) -> str:
+def _registrar_nova_busca_do_tjam(nova_busca: str, vezes: int) -> str:
     """O último ``show.do`` falha uma vez, e as ``vezes`` buscas seguintes à primeira respondem outra página."""
     corpo = load_sample("tjam", f"{PROCESSOS['tjam'].pasta}/search.html")
-    if sample_da_nova_busca == "sem_o_primeiro":
-        entrada = next(
-            linha for linha in corpo.splitlines() if "processoSelecionado" in linha and LINHAS["tjam"][0][0] in linha
-        )
-        nova = trocar(corpo, entrada, "")
-    else:
-        nova = load_sample("tjam", "acordao/sem_informacoes/search.html")
-    for pagina in [corpo, *[nova] * vezes]:
-        responses.add(
-            responses.GET, f"{url_cposg('tjam')}search.do", body=pagina, content_type="text/html;charset=UTF-8",
-        )
+    entrada = next(
+        linha for linha in corpo.splitlines() if "processoSelecionado" in linha and LINHAS["tjam"][0][0] in linha
+    )
+    _registrar_busca("tjam", corpo)
+    for _ in range(vezes):
+        if nova_busca == "sem_o_primeiro":
+            _registrar_busca("tjam", trocar(corpo, entrada, ""))
+        else:
+            registrar_sem_cposg("tjam", PROCESSOS["tjam"].cnj)
     return _registrar_com_falha("tjam", "show.do", {"processo.codigo": LINHAS["tjam"][-1][0]}, 1)
 
 

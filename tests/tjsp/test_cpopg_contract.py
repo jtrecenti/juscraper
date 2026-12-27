@@ -450,6 +450,9 @@ _CONTAINER = '<div id="containerMovimentacoes"></div>'
 def _registrar_incidente_com(container):
     """A busca do incidente com ``container`` no lugar do container vazio das movimentações, e as três páginas delas."""
     pagina = trocar(load_sample("tjsp", "cpopg/show_incidente.html"), _CONTAINER, container)
+    # O bloco do botão "Exibir movimentações" também sai com outro atributo antes do id.
+    botao = 'id="containerExibirMovimentacoes"'
+    pagina = trocar(pagina, f"<div {botao}", f'<div class="x" {botao}')
     _registrar_busca_por_cnj(CNJ_INCIDENTE, body=pagina, content_type="text/html;charset=UTF-8")
     _registrar_pagina_movimentacoes(1)
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
@@ -463,8 +466,11 @@ OUTRAS_MARCACOES = pytest.mark.parametrize(
         "<div id='containerMovimentacoes' class='x'></div>",
         '<div id="containerMovimentacoes">Carregando...</div>',
         f'<!-- {_CONTAINER} --><div class="x" id="containerMovimentacoes"></div>',
+        '<div id="containerMovimentacoes"><table><tbody id="tabelaPrimeiraPaginaMovimentacoes"></tbody></table></div>',
+        '<div id="containerMovimentacoes"><table><tr class="movimentacaoProcesso"><td>x</td></tr></table></div>',
     ],
-    ids=["outro_atributo_antes", "aspas_simples", "texto_de_carregamento", "comentario_antes"],
+    ids=["outro_atributo_antes", "aspas_simples", "texto_de_carregamento", "comentario_antes",
+         "tabela_sem_linhas_dentro", "linha_do_outro_grau"],
 )
 
 

@@ -278,7 +278,7 @@ def _data(texto: str) -> date | None:
 def _extract_movements(movs_table: HtmlElement) -> list[dict]:
     """Extract the movement table in displayed order; ``data`` em ``date`` (``None`` fora de ``DD/MM/AAAA``)."""
     movements = []
-    for row in css_select(movs_table, 'tr.movimentacaoProcesso'):
+    for row in css_select(movs_table, LISTA_DO_CPOSG.linha):
         cells = list(row.iter('td'))
         if len(cells) < 3 or not element_text(cells[0], strip=True):
             continue
@@ -425,7 +425,7 @@ def cposg_parse_single_html(html_path: str | Path) -> list[dict]:
     # à parte, e cposg_download a grava em tabelaMovimentacoesAjax.
     movs_table = lista_da_pagina(doc, LISTA_DO_CPOSG)
     if movs_table is None:
-        movs_table = css_first(doc, f'#{LISTA_DO_CPOSG.tabela}')
+        movs_table = css_first(doc, '#tabelaMovimentacoesAjax')
     if movs_table is None:
         if css_first(doc, f'#{LISTA_DO_CPOSG.container}') is None:
             return []

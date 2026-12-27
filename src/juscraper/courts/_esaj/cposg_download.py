@@ -12,7 +12,7 @@ import requests
 
 from ...common.cnj import clean_cnj, format_cnj
 from ...core.download import gravar_textos
-from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
+from ...core.html import HtmlElement, css_first, css_select, parse_html
 from ...core.http import RaspadorHTTP
 from .falhas_processo import NaRetomada, baixar_processos
 from .processo import (
@@ -21,6 +21,7 @@ from .processo import (
     abrir_processo,
     buscar_processos,
     conferir_busca_refeita,
+    juntar_no_container,
     paginas_movimentacoes,
     partir_no_container,
 )
@@ -53,7 +54,7 @@ logger = logging.getLogger('juscraper.cposg_download')
 # "Exibir movimentações"; o JavaScript do eSAJ busca a lista em
 # carregarMovimentacoesAjax.do, cinco linhas por página, com a sessão que
 # abriu o processo.
-_LINK_EXIBIR = re.compile(r'<div id="divExibirMovimentacoes".*?</div>', re.DOTALL)
+_LINK_EXIBIR = re.compile(r"""<div\b[^>]*\sid=["']divExibirMovimentacoes["'].*?</div>""", re.DOTALL)
 
 
 def baixar_cposg(
@@ -200,12 +201,9 @@ def _incluir_movimentacoes(
     tabela = cast(HtmlElement, css_first(bloco, 'tbody#tabelaMovimentacoesAjax'))
     for pagina in paginas:
         linhas = parse_html(f"<table><tbody>{pagina}</tbody></table>")
-        for linha in css_select(linhas, 'tr.movimentacaoProcesso'):
+        for linha in css_select(linhas, LISTA_DO_CPOSG.linha):
             tabela.append(linha)
     links_paginacao = css_first(bloco, 'div#divLinksMovimentacoesPaginadas')
     if links_paginacao is not None:
         links_paginacao.drop_tree()
-    corpo = bloco.find('body')
-    conteudo = inner_html(corpo) if corpo is not None else inner_html(bloco)
-    antes, depois = partes
-    return _LINK_EXIBIR.sub('', f"{antes}{conteudo}{depois}", count=1)
+    return juntar_no_container(partes, bloco, _LINK_EXIBIR)
