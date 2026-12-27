@@ -8,10 +8,6 @@ Base: `BaseScraper`
 
 Raspador do TRF6: consulta pública do eproc (1º grau).
 
-#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_cpopg>}*
-
-Leva a saída do `cpopg` ao formato comum de `jus.cpopg` (`juscraper.utils.consulta_padrao`).
-
 #### \_\_init_\_(`*`, sleep_time=1.0, max_captcha_attempts=3, max_captcha_esgotado_seguidos=3, timeout=30.0, \*\*kwargs)
 
 Configura a sessão da consulta pública.
@@ -32,6 +28,10 @@ Configura a sessão da consulta pública.
         positivo e finito nem par deles.
 * **Tipo de retorno:**
   None
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` na primeira leitura.
 
 #### cpopg_download(id_cnj, \*\*kwargs)
 

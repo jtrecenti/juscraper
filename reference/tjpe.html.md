@@ -4,7 +4,7 @@ Referência completa do raspador do TJPE. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpe.client.TJPEScraper
 
-Base: `PastaDeDownloadMixin`, `CjsgComCatalogos`[[`InputCJSGTJPE`](#juscraper.courts.tjpe.schemas.InputCJSGTJPE)]
+Base: `PastaDeDownloadMixin`, `CjsgComCatalogos`
 
 Raspador do Tribunal de Justiça de Pernambuco.
 
@@ -26,13 +26,7 @@ apelido de [`InputCJSGTJPE`](#juscraper.courts.tjpe.schemas.InputCJSGTJPE)
 
 #### INPUT_CPOPG
 
-Schema do `cpopg`, o mesmo da família PJe ConsultaPública dos TRFs.
-
 apelido de [`InputCpopgTRF`](#juscraper.courts._trf.schemas.InputCpopgTRF)
-
-#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_pje>}*
-
-Leva a saída do `cpopg` ao formato comum de `jus.cpopg` (`juscraper.utils.consulta_padrao`).
 
 #### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None, max_renovacoes_falhas_seguidas=2)
 
@@ -54,6 +48,46 @@ Configura o raspador.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `max_renovacoes_falhas_seguidas` menor que 1.
 * **Tipo de retorno:**
   None
+
+#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
+
+Baixa os resultados brutos da pesquisa de jurisprudência.
+
+Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg); veja lá a lista completa.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
+  * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
+* **Retorna:**
+  Lista de respostas do portal ou, com `retomada`, o caminho da
+  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg_parse) aceita os dois formatos.
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjba = jus.scraper("tjba")
+>>> paginas = tjba.cjsg_download("dano moral", paginas=1)
+```
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
 
 #### *property* sleep_time *: [float](https://docs.python.org/3/builtins/functions.html#float)*
 
@@ -209,35 +243,6 @@ ficam no 2º grau, não aparecem.
 >>> df[["situacao", "sentido", "processo_vinculado", "classe"]]
 ```
 
-#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
-
-Baixa os resultados brutos da pesquisa de jurisprudência.
-
-Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg); veja lá a lista completa.
-
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg).
-* **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
-  * **ValidationError** – Para os demais erros do schema.
-  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
-        foi baixado em `resultado`.
-* **Retorna:**
-  Lista de respostas do portal ou, com `retomada`, o caminho da
-  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg_parse) aceita os dois formatos.
-* **Tipo de retorno:**
-  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjba = jus.scraper("tjba")
->>> paginas = tjba.cjsg_download("dano moral", paginas=1)
-```
-
 #### cjsg_parse(raw_pages)
 
 Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg_download).
@@ -250,17 +255,6 @@ Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjpe.client.TJPEScraper
   [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Página sem a lista de decisões.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
-
-#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
-
-O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
-
-Um por instância, compartilhado entre threads; usado em
-`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
-
-Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 

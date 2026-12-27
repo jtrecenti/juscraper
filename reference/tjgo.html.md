@@ -4,7 +4,7 @@ Referência completa do raspador do TJGO. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjgo.client.TJGOScraper
 
-Base: `PastaDeDownloadMixin`, `TokenNoNavegadorMixin`, `CjsgScraper`[[`InputCJSGTJGO`](#juscraper.courts.tjgo.schemas.InputCJSGTJGO)]
+Base: `PastaDeDownloadMixin`, `TokenNoNavegadorMixin`, `CjsgScraper`
 
 Raspador do Tribunal de Justiça de Goiás.
 
@@ -52,6 +52,103 @@ Consulta processual de segundo grau não implementada.
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJGO`](#juscraper.courts.tjgo.schemas.InputCJSGTJGO)
+
+#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
+
+Baixa os resultados brutos da pesquisa de jurisprudência.
+
+Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg); veja lá a lista completa.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
+  * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
+* **Retorna:**
+  Lista de respostas do portal ou, com `retomada`, o caminho da
+  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg_parse) aceita os dois formatos.
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjba = jus.scraper("tjba")
+>>> paginas = tjba.cjsg_download("dano moral", paginas=1)
+```
+
+#### cjsg_parse(resultados_brutos)
+
+Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg_download) em tabela.
+
+* **Parâmetros:**
+  **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cjsg_download()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg_download) ou
+  pasta de `retomada`, cujas tabelas são juntadas.
+* **Retorna:**
+  Uma linha por decisão, com as colunas descritas em [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### close()
+
+Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro.
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjgo = jus.scraper("tjgo")
+>>> df = tjgo.cjsg("dano moral", paginas=1)
+>>> tjgo.close()
+```
+
+Ou, com o mesmo efeito na saída do bloco:
+
+```pycon
+>>> with jus.scraper("tjgo") as tjgo:
+...     df = tjgo.cjsg("dano moral", paginas=1)
+```
+
+* **Tipo de retorno:**
+  None
+
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 #### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None, navegador=None)
 
@@ -237,103 +334,6 @@ linha não interrompe o lote.
 >>> with jus.scraper("tjgo") as tjgo:
 ...     df = tjgo.cjsg("dano moral", paginas=1)
 ...     df = tjgo.baixar_acordaos(df, diretorio="tjgo")
-```
-
-#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
-
-Baixa os resultados brutos da pesquisa de jurisprudência.
-
-Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg); veja lá a lista completa.
-
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg).
-* **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
-  * **ValidationError** – Para os demais erros do schema.
-  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
-        foi baixado em `resultado`.
-* **Retorna:**
-  Lista de respostas do portal ou, com `retomada`, o caminho da
-  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg_parse) aceita os dois formatos.
-* **Tipo de retorno:**
-  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjba = jus.scraper("tjba")
->>> paginas = tjba.cjsg_download("dano moral", paginas=1)
-```
-
-#### cjsg_parse(resultados_brutos)
-
-Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg_download) em tabela.
-
-* **Parâmetros:**
-  **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cjsg_download()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg_download) ou
-  pasta de `retomada`, cujas tabelas são juntadas.
-* **Retorna:**
-  Uma linha por decisão, com as colunas descritas em [`cjsg()`](#juscraper.courts.tjgo.client.TJGOScraper.cjsg).
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
-
-#### close()
-
-Fecha o Chrome que o raspador abriu para os tokens; a chamada seguinte abre outro.
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjgo = jus.scraper("tjgo")
->>> df = tjgo.cjsg("dano moral", paginas=1)
->>> tjgo.close()
-```
-
-Ou, com o mesmo efeito na saída do bloco:
-
-```pycon
->>> with jus.scraper("tjgo") as tjgo:
-...     df = tjgo.cjsg("dano moral", paginas=1)
-```
-
-* **Tipo de retorno:**
-  None
-
-#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
-
-#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
-
-O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
-
-Um por instância, compartilhado entre threads; usado em
-`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
-
-Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
-
-#### set_download_path(path)
-
-Define a pasta dos downloads.
-
-* **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
-  uma pasta temporária é criada no primeiro uso.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tse = jus.scraper("tse")
->>> tse.set_download_path("dados/tse")
 ```
 
 ## Schemas de entrada

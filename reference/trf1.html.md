@@ -40,10 +40,6 @@ apelido de [`InputCpopgTRF1`](#juscraper.courts.trf1.schemas.InputCpopgTRF1)
 
 apelido de [`InputCposgTRF1`](#juscraper.courts.trf1.schemas.InputCposgTRF1)
 
-#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_pje>, 'cposg': <function padronizar_pje>}*
-
-Leva a saída do `cpopg` e do `cposg` ao formato comum de `jus.cpopg` e `jus.cposg`.
-
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
 Cria o raspador; `kwargs` seguem para `HTTPScraper` (`politica=`, por exemplo).

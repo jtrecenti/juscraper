@@ -470,12 +470,6 @@
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.trf6.client.</span></span><span class="sig-name descname"><span class="pre">TRF6Scraper</span></span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">BaseScraper</span></code></p>
 <p>Raspador do TRF6: consulta pública do eproc (1º grau).</p>
-<dl class="py attribute">
-<dt class="sig sig-object py" id="juscraper.courts.trf6.client.TRF6Scraper.PADRAO_DA_CONSULTA">
-<span class="sig-name descname"><span class="pre">PADRAO_DA_CONSULTA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Padronizar</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cpopg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_cpopg&gt;}</span></span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper.PADRAO_DA_CONSULTA" title="Link para esta definição">¶</a></dt>
-<dd><p>Leva a saída do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> ao formato comum de <code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> (<code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.utils.consulta_padrao</span></code>).</p>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.trf6.client.TRF6Scraper.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_captcha_attempts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_captcha_esgotado_seguidos</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper.__init__" title="Link para esta definição">¶</a></dt>
@@ -505,6 +499,12 @@ o mesmo motivo, sem consulta. <code class="docutils literal notranslate"><span c
 <dd class="field-odd"><p>None</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="juscraper.courts.trf6.client.TRF6Scraper.session">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">session</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Session" title="(em Requests v2.34.2)"><span class="pre">Session</span></a></span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper.session" title="Link para esta definição">¶</a></dt>
+<dd><p>Sessão HTTP do raspador, criada por <code class="docutils literal notranslate"><span class="pre">nova_sessao</span></code> na primeira leitura.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -786,8 +786,8 @@ no formato CNJ. As falhas saem também num <code class="docutils literal notrans
             <ul>
 <li><a class="reference internal" href="#">TRF6: <code class="docutils literal notranslate"><span class="pre">TRF6Scraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.PADRAO_DA_CONSULTA"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.PADRAO_DA_CONSULTA</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.__init__"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.__init__()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.session"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.session</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg_download"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.cpopg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.cpopg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.cpopg()</span></code></a></li>

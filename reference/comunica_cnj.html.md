@@ -25,6 +25,17 @@ Cria o raspador.
 * **Tipo de retorno:**
   None
 
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
+
 #### listar_comunicacoes(pesquisa=None, paginas=None, \*\*kwargs)
 
 Lista comunicações processuais publicadas pelos tribunais via PJe.
@@ -85,17 +96,6 @@ caixa, num pedido a mais na primeira busca que a usa.
 ...     paginas=range(1, 4),
 ... )
 ```
-
-#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
-
-O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
-
-Um por instância, compartilhado entre threads; usado em
-`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
-
-Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
 
 ## Schemas de entrada
 
