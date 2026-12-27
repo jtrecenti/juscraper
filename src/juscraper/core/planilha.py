@@ -83,7 +83,7 @@ def _textos_compartilhados(arquivo: zipfile.ZipFile) -> list[str]:
 
 def _linhas(arquivo: zipfile.ZipFile, caminho: str, textos: list[str]) -> Iterator[list[Celula]]:
     """As linhas da aba, lidas aos poucos: o XML da planilha dos informativos passa de 60 MB."""
-    with arquivo.open(caminho, mode="r") as xml:
+    with zipfile.ZipFile.open(arquivo, caminho, mode="r") as xml:
         for _evento, linha in lxml_etree.iterparse(xml, tag=f"{_NS}row", resolve_entities=False, huge_tree=True):
             celulas: list[Celula] = []
             for celula in linha.iter(f"{_NS}c"):
