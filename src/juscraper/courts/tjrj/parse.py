@@ -9,7 +9,7 @@ from juscraper.common.datas import FUSO_DE_BRASILIA
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import sem_repetidos
-from juscraper.schemas.cjsg import Instancia
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao
 
 from .schemas import ORIGEM_DA_INSTANCIA
 
@@ -36,9 +36,12 @@ CAMPO_COMPETENCIA = "Competencia"
 _COLUNAS = [
     "cod_documento", "processo", "numero_antigo", "competencia", "classe", "tipo_documento",
     "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa",
-    "arq_ged", "segredo_justica", "instancia", "decisoes",
+    "arq_ged", "segredo_justica", "instancia", "tipo_decisao", "decisoes",
 ]
 _INSTANCIA_DA_ORIGEM: dict[str, Instancia] = {origem: instancia for instancia, origem in ORIGEM_DA_INSTANCIA.items()}
+
+
+_TIPO_DO_ROTULO: dict[object, TipoDaDecisao] = {"Acórdão": "acordao", "Decisão monocrática": "monocratica"}
 
 
 def _texto(doc: dict) -> str | None:
@@ -104,6 +107,7 @@ def _linha(doc: dict) -> dict[str, Any]:
         "relator": doc.get("NomeMagRel"),
         "segredo_justica": doc.get("IndSegJust"),
         "instancia": _INSTANCIA_DA_ORIGEM.get(str(doc.get("CodOrig"))),
+        "tipo_decisao": _TIPO_DO_ROTULO.get(linha["tipo_documento"]),
         "decisoes": decisoes,
     }
 

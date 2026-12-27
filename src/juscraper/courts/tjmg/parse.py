@@ -242,6 +242,7 @@ def _parse_block(block: str) -> dict:
         "proc_numero": proc_id_match.group(4) if proc_id_match else None,
         "id_acordao": id_acordao(block),
         "instancia": "segundo_grau",  # o formulário de acórdãos não tem as turmas recursais
+        "tipo_decisao": "acordao",
     }
 
 
@@ -249,6 +250,7 @@ def _parse_block(block: str) -> dict:
 _COLUNAS = [
     "processo", "processo_interno", "tipo_ato", "relator", "data_julgamento",
     "data_publicacao", "ementa", "proc_ano", "proc_numero", "id_acordao", "instancia",
+    "tipo_decisao",
 ]
 
 

@@ -6,13 +6,14 @@ from datetime import date
 
 from juscraper.common.sob_demanda import pd
 from juscraper.core.tabelas import coerce_iso_date_columns, esvaziar_data_ausente
+from juscraper.schemas.cjsg import TipoDaDecisao
 from juscraper.utils.pagination import RespostaJson
 
 from .schemas import ORIGEM_DA_INSTANCIA
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
-    "processo", "tipo", "classe", "assunto", "relator", "orgao_julgador_colegiado",
+    "processo", "tipo", "tipo_decisao", "classe", "assunto", "relator", "orgao_julgador_colegiado",
     "data_julgamento", "data_publicacao", "ementa", "id", "area", "origem", "instancia",
     "id_classe", "id_assunto", "orgao_julgador", "competencia", "data_documento",
     "sentido_decisao", "especie", "sistema_origem", "hash_storage",
@@ -46,6 +47,9 @@ RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
 _INSTANCIA_DA_ORIGEM = {origem: instancia for instancia, origem in ORIGEM_DA_INSTANCIA.items()}
 
 
+_TIPO_DO_ROTULO: dict[object, TipoDaDecisao] = {"Acórdão": "acordao", "Decisão Monocrática": "monocratica"}
+
+
 def _ementa(item: dict) -> str | None:
     """Ementa em texto puro; a decisão monocrática sem ementa vem com ``""`` e sai ``None``."""
     ementa = item.get("ementatextopuro")
@@ -70,6 +74,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "id": item.get("id"),
                 "processo": item.get("numeroprocesso"),
                 "tipo": item.get("tipo"),
+                "tipo_decisao": _TIPO_DO_ROTULO.get(item.get("tipo")),
                 "area": item.get("area"),
                 "origem": item.get("origem"),
                 "instancia": _INSTANCIA_DA_ORIGEM.get(str(item.get("origem")).lower()),

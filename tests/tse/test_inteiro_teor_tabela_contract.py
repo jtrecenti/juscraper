@@ -158,7 +158,7 @@ def test_dataframe_vazio_volta_vazio_sem_pedido():
 def test_inteiro_teor_da_monocratica_vai_ate_a_assinatura():
     df = _cjsg()
 
-    assert df["tipo_decisao"].tolist() == ["Decisão monocrática", "Decisão monocrática", "Acórdão"]
+    assert df["tipo_decisao"].tolist() == ["monocratica", "monocratica", "acordao"]
     for texto, decisao in zip(df["inteiro_teor"][:2], df["decisao"][:2], strict=True):
         assert texto == decisao
         assert texto.startswith("TRIBUNAL REGIONAL ELEITORAL")

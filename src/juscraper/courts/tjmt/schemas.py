@@ -19,7 +19,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
-from ...schemas.cjsg import Instancia
+from ...schemas.cjsg import Instancia, TipoDaDecisao
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJMTScraper``.
 TipoConsulta = Literal["Acordao", "DecisaoMonocratica"]
@@ -147,6 +147,7 @@ class OutputCJSGTJMT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     data_hora_julgamento: datetime | None = None
     data_hora_publicacao: datetime | None = None
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
     origem: str | None = None
     julgamento: str | None = None
     uuid: str | None = None

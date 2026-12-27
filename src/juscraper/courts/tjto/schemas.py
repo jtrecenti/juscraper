@@ -15,7 +15,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia, InstanciasMixin
+from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 
@@ -58,6 +58,7 @@ class OutputCJSGTJTO(_OutputCJSGTJTOBase):
     """Colunas de :meth:`TJTOScraper.cjsg`."""
 
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
 
 
 class InputCJPGTJTO(_InputFiltrosTJTO):

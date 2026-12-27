@@ -170,7 +170,8 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         Returns:
             Uma linha por processo, com a primeira decisão dele;
                 ``instancia`` diz de quem é (``"segundo_grau"`` ou
-                ``"turma_recursal"``), ``competencia``, a busca que a trouxe
+                ``"turma_recursal"``), ``tipo_decisao``, o que é (``"acordao"`` ou
+                ``"monocratica"``, tirada de ``tipo_documento``), ``competencia``, a busca que a trouxe
                 (``"Cível"``, ``"Criminal"`` ou ``"Fazendária"``; ``None`` no
                 Conselho da Magistratura),
                 ``cod_documento``, a chave da decisão no portal, e

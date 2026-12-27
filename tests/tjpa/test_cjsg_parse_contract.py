@@ -29,6 +29,7 @@ def _linha(df: pd.DataFrame, i: int) -> dict:
 _MONOCRATICA_LIBRA = {
     "processo": "0002595-65.2013.8.14.0061",
     "tipo": "Decisão Monocrática",
+    "tipo_decisao": "monocratica",
     "classe": "Apelação Cível",
     "assunto": "Extinção do Processo Sem Resolução de Mérito",
     "relator": "CONSTANTINO AUGUSTO GUERREIRO",
@@ -55,6 +56,7 @@ _MONOCRATICA_LIBRA = {
 _ACORDAO_PJE = {
     "processo": "0821754-22.2024.8.14.0401",
     "tipo": "Acórdão",
+    "tipo_decisao": "acordao",
     "classe": "APELAÇÃO CRIMINAL",
     "assunto": "Promoção, constituição, financiamento ou integração de Organização Criminosa",
     "relator": "PATRICIA DE OLIVEIRA SA MOREIRA",
@@ -80,6 +82,7 @@ _ACORDAO_PJE = {
 _MONOCRATICA_SEM_JULGAMENTO = {
     "processo": "0826169-19.2026.8.14.0000",
     "tipo": "Decisão Monocrática",
+    "tipo_decisao": "monocratica",
     "classe": "INCIDENTE DE SUSPEIÇÃO CÍVEL",
     "assunto": "Suspeição ",
     "relator": "ROBERTO GONCALVES DE MOURA",
@@ -128,6 +131,7 @@ def test_ano_8201_do_indice_sai_como_veio_em_qualquer_pandas():
     assert linha == {
         "processo": "0008207-65.2016.8.14.0000",
         "tipo": "Decisão Monocrática",
+        "tipo_decisao": "monocratica",
         "classe": "Agravo de Instrumento",
         "assunto": "Dissolução",
         "relator": "MARIA FILOMENA DE ALMEIDA BUARQUE",

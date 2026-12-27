@@ -26,7 +26,7 @@ from ...schemas import (
     SearchBase,
     TamanhoPagina,
 )
-from ...schemas.cjsg import exigir_algum_criterio
+from ...schemas.cjsg import TipoDaDecisao, exigir_algum_criterio
 from ...schemas.lote import IdsDoLote, Recusa, nao_e_colecao
 from ...schemas.mixins import DiretorioMixin, RetomadaMixin
 
@@ -124,7 +124,8 @@ class OutputCJSGTSE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMi
 
     classe: str | None = None
     assunto: str | None = None
-    tipo_decisao: str | None = None
+    tipo_decisao: TipoDaDecisao | None = None
+    tipo_decisao_portal: str | None = None
     decisao: str | None = None
     """O texto inteiro, nas monocráticas e nas sentenças; nos acórdãos e nas resoluções, só o resultado."""
     inteiro_teor: str | None = None

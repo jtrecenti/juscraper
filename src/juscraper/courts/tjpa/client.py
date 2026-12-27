@@ -100,7 +100,9 @@ class TJPAScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJPA], CjsgScraper[
 
         Returns:
             Uma linha por decisão; ``instancia`` diz de quem ela é:
-                ``"segundo_grau"`` ou ``"turma_recursal"``. ``ementa`` é ``None`` na decisão monocrática,
+                ``"segundo_grau"`` ou ``"turma_recursal"``. ``tipo_decisao`` é
+                ``"acordao"`` ou ``"monocratica"``, e ``tipo``, o nome do portal.
+                ``ementa`` é ``None`` na decisão monocrática,
                 que o portal manda sem ela, e ``assunto`` junta os assuntos com
                 ``"; "``. ``data_julgamento`` e ``data_publicacao`` vêm vazias
                 (``NaT``) quando o índice não tem a data, que ele grava como

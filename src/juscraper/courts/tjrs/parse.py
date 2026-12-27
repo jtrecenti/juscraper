@@ -12,7 +12,7 @@ from juscraper.common.texto import html_para_texto, texto_em_linhas
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.html import decodificar_html
 from juscraper.core.tabelas import coerce_iso_date_columns
-from juscraper.schemas.cjsg import Instancia
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao
 
 
 class TJRSBuscaError(_RecriaSemInit, HTTPSemanticError):
@@ -116,7 +116,7 @@ def _processo_e_numero_do_themis(numero: object, documento: object) -> tuple[obj
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     'processo', 'numero_themis', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
-    'classe', 'assunto', 'nome_tribunal', 'instancia', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
+    'classe', 'assunto', 'nome_tribunal', 'instancia', 'tipo_decisao', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
     'documento_text', 'documento_tiff', 'ementa_text', 'mes_ano_publicacao', 'origem',
     'secao', 'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
     'ementa_referencia', 'cod_ementa', 'cod_classe_cnj', 'cod_org_julg', 'cod_redator',
@@ -134,6 +134,10 @@ _CAMPO_DO_SOLR = {
 _INSTANCIA_DO_TRIBUNAL: dict[object, Instancia] = {
     'Tribunal de Justiça do RS': 'segundo_grau', 'Turmas Recursais': 'turma_recursal',
 }
+
+
+#: ``tipo_documento`` -> ``tipo_decisao``. A "Admissibilidade" dos recursos aos tribunais superiores fica de fora.
+_TIPO_DO_ROTULO: dict[object, TipoDaDecisao] = {'Acordao': 'acordao', 'Monocratica': 'monocratica'}
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -165,6 +169,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 'processo': processo,
                 'numero_themis': numero_themis,
                 'instancia': _INSTANCIA_DO_TRIBUNAL.get(clean_value(doc.get('nome_tribunal'))),
+                'tipo_decisao': _TIPO_DO_ROTULO.get(clean_value(doc.get('tipo_documento'))),
                 'url': url,
                 'inteiro_teor': _inteiro_teor(documento),
             })

@@ -11,7 +11,7 @@ from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import chave_de_comparacao
 from juscraper.core.html import HtmlElement, css_first, element_text, ler_json_anexado, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
-from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, instancia_do_orgao
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 
 from .exceptions import EmentaPendenteWarning
@@ -146,6 +146,9 @@ def _input_value(td: HtmlElement, name: str) -> str:
     return str(field.get("value") or "") if field is not None else ""
 
 
+_TIPO_DO_ROTULO: dict[str | None, TipoDaDecisao] = {"Acórdão": "acordao", "Decisão monocrática": "monocratica"}
+
+
 def _tipo_e_url(dados_td: HtmlElement) -> tuple[str | None, str | None]:
     """O tipo da decisão, como o portal o escreve ao lado do número ("(Acórdão)"), e o endereço da página dela."""
     for link in dados_td.iter("a"):
@@ -184,6 +187,7 @@ def _parse_row_corte_idh(
         "ementa": _extract_ementa(ementa_td, id_caso, completas, corte_idh=True),
         "id_documento": None,
         "tipo_decisao": None,
+        "tipo_decisao_portal": None,
         "url_documento": None,
         "fonte": "Corte IDH",
         "caso": caso,
@@ -222,7 +226,8 @@ def _parse_row(
         "data_julgamento": _extract_labeled_value(dados_td, "Data Julgamento:", use_text_sibling=True),
         "ementa": _extract_ementa(ementa_td, id_documento, completas),
         "id_documento": id_documento or None,
-        "tipo_decisao": tipo,
+        "tipo_decisao": _TIPO_DO_ROTULO.get(tipo),
+        "tipo_decisao_portal": tipo,
         "url_documento": url,
     }
     if incluir_corte_idh:
@@ -240,7 +245,7 @@ def _linha_com_ementa_pendente(row: HtmlElement) -> bool:
 # com ``incluir_corte_idh``, toda linha (do TJ e da Corte IDH) traz ``fonte`` e ``caso``.
 _COLUNAS = [
     "processo", "orgao_julgador", "instancia", "relator", "data_julgamento", "ementa",
-    "id_documento", "tipo_decisao", "url_documento",
+    "id_documento", "tipo_decisao", "tipo_decisao_portal", "url_documento",
 ]
 _COLUNA_INTEIRO_TEOR = "inteiro_teor"
 _COLUNAS_CORTE_IDH = ["fonte", "caso"]

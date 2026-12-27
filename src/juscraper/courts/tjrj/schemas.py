@@ -16,7 +16,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia, InstanciasMixin, exigir_algum_criterio, exigir_alguma_ligada
+from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao, exigir_algum_criterio, exigir_alguma_ligada
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 FORM_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
@@ -214,6 +214,7 @@ class OutputCJSGTJRJ(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     segredo_justica: bool | None = None
     # Pela origem do documento no portal; vazia nos Tribunais de Alçada e no Conselho da Magistratura.
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
     # Cada decisão traz ``cod_documento``, ``tipo_documento``, ``data_julgamento``, ``data_publicacao``, ``ementa``
     # e ``arq_ged``.
     decisoes: list[dict[str, Any]] | None = None
