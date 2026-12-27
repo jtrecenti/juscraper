@@ -161,9 +161,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
                 hífen; sem número reconhecível, sai ``None``, com
                 ``UserWarning``. ``ementa`` e ``texto`` trazem o mesmo
                 texto, a ementa que a página mostra; ``data_publicacao`` vem
-                do "Julgado em" da página, que é a data da publicação, do dia
-                do julgamento a alguns dias depois dele. A do julgamento só
-                está no inteiro teor, e nem sempre; ``instancia``, do nome do órgão,
+                do "Julgado em" da página, que é a data da publicação (até 3 dias
+                depois do julgamento em 18 acórdãos de câmaras; nas turmas
+                recursais, não se sabe). A do julgamento só está no
+                inteiro teor, e nem sempre; ``instancia``, do nome do órgão,
                 diz de quem é a decisão (``"segundo_grau"`` ou
                 ``"turma_recursal"``); ``id_arquivo`` é o do inteiro
                 teor, que :meth:`baixar_acordaos` baixa em PDF.
