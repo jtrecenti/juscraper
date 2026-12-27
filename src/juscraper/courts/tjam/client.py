@@ -24,4 +24,4 @@ class TJAMScraper(EsajCpopgScraper, EsajAcordaoScraper):
     CPOSG_PATH = "cposgcr/"
     # O cjsg do TJAM serve 10 decisões por página, nas abas de acórdãos e de monocráticas (medido em 28/11/2026).
     CJSG_RESULTADOS_POR_PAGINA = 10
-    ESCOPO_CJSG = replace(EsajSearchScraper.ESCOPO_CJSG, por_pagina="10")
+    ESCOPO_CJSG = replace(EsajSearchScraper.ESCOPO_CJSG, por_pagina=str(CJSG_RESULTADOS_POR_PAGINA))

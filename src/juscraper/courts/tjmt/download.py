@@ -211,10 +211,11 @@ def montar_busca(
     resposta = _RESPOSTAS[inp.tipo_consulta]
     # Uma vez por busca, e só com a contagem do período inteiro: a coleta retomada pode começar por uma janela dele.
     periodo = (inp.data_publicacao_inicio, inp.data_publicacao_fim)
-    a_avisar = [] if "tipo_consulta" in inp.model_fields_set else [_avisar_das_monocraticas]
+    falta_avisar = "tipo_consulta" not in inp.model_fields_set
 
     def _fetch_page(inicio: str | None, fim: str | None, pagina: int) -> dict:
         """A página 1-based da consulta; a API conta as páginas a partir de 0."""
+        nonlocal falta_avisar
         params = _build_params(inp, filtros, pagina=pagina - 1, inicio=inicio, fim=_to_end_of_day(fim))
         try:
             # O perfil ``expect_json`` levanta o 200 sem JSON que persiste nas
@@ -226,8 +227,9 @@ def montar_busca(
                 exc.url, exc.status_code, exc.attempts, exc.content_type, exc.snippet, forma_errada=exc.forma_errada
             ) from exc
         validada = _validate_response(data, resp, resposta)
-        if a_avisar and (inicio, fim) == periodo:
-            a_avisar.pop()(validada)
+        if falta_avisar and (inicio, fim) == periodo:
+            falta_avisar = False
+            _avisar_das_monocraticas(validada)
         return validada
 
     return BuscaComTeto(

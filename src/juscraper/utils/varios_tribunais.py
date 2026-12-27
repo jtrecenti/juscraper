@@ -131,9 +131,7 @@ def _grupos(escopos: Mapping[str, EscopoDoCjsg], campo: str, rotulos: Mapping[ob
 
 
 def _avisar_dos_escopos(escopos: Mapping[str, EscopoDoCjsg]) -> None:
-    """Avisa que as contagens não são comparáveis, com o que muda entre os escopos dos tribunais pedidos."""
-    if len(set(map(_escopo_comparado, escopos.values()))) < 2:
-        return
+    """Avisa que as contagens não são comparáveis, com o que muda entre os escopos; sem diferença, não avisa."""
     diferencas = {
         "Monocráticas": _grupos(
             escopos, "monocraticas", {True: "entram em", False: "ficam de fora em", None: "não se sabe em"}
@@ -152,20 +150,12 @@ def _avisar_dos_escopos(escopos: Mapping[str, EscopoDoCjsg]) -> None:
         ),
     }
     lista = " ".join(f"{assunto}: {grupos}." for assunto, grupos in diferencas.items() if grupos)
+    if not lista:
+        return
     avisar(
         "jus.cjsg(): as contagens por tribunal não são comparáveis, porque cada portal busca um conjunto diferente de "
         f"decisões. {lista} Ver https://jtrecenti.github.io/juscraper/varios-tribunais.html.",
         EscoposDiferentesWarning,
-    )
-
-
-def _escopo_comparado(escopo: EscopoDoCjsg) -> tuple[object, ...]:
-    return (
-        escopo.monocraticas,
-        escopo.turmas_recursais,
-        escopo.procura,
-        escopo.palavras,
-        escopo.uma_linha_por_decisao,
     )
 
 

@@ -145,15 +145,15 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
     BASE_URL: str = ""
     TRIBUNAL_NAME: str = ""
     INPUT_CJSG: type[InputCJSGEsajBase] = InputCJSGEsajPuro
+    CJSG_RESULTADOS_POR_PAGINA: int = CJSG_RESULTADOS_POR_PAGINA
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Só acórdãos, do 2º grau e das turmas recursais (`tipo_decisao`, `segundo_grau`, `turmas_recursais`)",
-        por_pagina="20",
+        por_pagina=str(CJSG_RESULTADOS_POR_PAGINA),
         le_o_termo="No texto da decisão, com sinônimos; todas as palavras; aspas buscam a frase exata",
         monocraticas=False,
         procura="inteiro teor",
         padrao={"tipo_decisao": "acordao"},
     )
-    CJSG_RESULTADOS_POR_PAGINA: int = CJSG_RESULTADOS_POR_PAGINA
     FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset()
     TURMAS_RECURSAIS_NO_CPOSG: ClassVar[bool] = True
 

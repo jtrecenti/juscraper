@@ -41,7 +41,7 @@ class TJMSScraper(  # pylint: disable=too-many-ancestors
     CPOPG_PATH = "cpopg5/"
     # O cjsg do TJMS serve 100 decisões por página, nas abas de acórdãos e de monocráticas (medido em 28/11/2026).
     CJSG_RESULTADOS_POR_PAGINA = 100
-    ESCOPO_CJSG = replace(EsajSearchScraper.ESCOPO_CJSG, por_pagina="100")
+    ESCOPO_CJSG = replace(EsajSearchScraper.ESCOPO_CJSG, por_pagina=str(CJSG_RESULTADOS_POR_PAGINA))
 
     def __init__(
         self,

@@ -17,7 +17,7 @@ import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.common.exceptions import EscoposDiferentesWarning
 from juscraper.schemas.cjsg import EscopoDoCjsg
-from tests._helpers import classe_da_sigla, gerador_docs
+from tests._helpers import classe_da_sigla, falsificar_metodo, gerador_docs
 
 SIGLAS = sorted(sigla for sigla in _SCRAPERS if callable(getattr(classe_da_sigla(sigla), "cjsg", None)))
 
@@ -71,8 +71,7 @@ def test_a_tabela_da_documentacao_traz_todo_tribunal_com_cjsg():
 
 def _buscar(mocker, siglas: list[str], pesquisa: str = "dano moral", **filtros: Any) -> list[str]:
     """As mensagens de ``EscoposDiferentesWarning`` de um ``jus.cjsg`` com o ``cjsg`` dos tribunais trocado."""
-    for sigla in siglas:
-        mocker.patch.object(classe_da_sigla(sigla), "cjsg", return_value=pd.DataFrame({"processo": ["1"]}))
+    falsificar_metodo(mocker, "cjsg", dict.fromkeys(siglas, lambda *_, **__: pd.DataFrame({"processo": ["1"]})))
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
         jus.cjsg(siglas, pesquisa, **filtros)
@@ -105,12 +104,14 @@ def test_jus_cjsg_nao_avisa_sem_diferenca_de_escopo(mocker, siglas):
 _EM_MARCO = {"data_julgamento_inicio": "01/03/2025", "data_julgamento_fim": "31/03/2025"}
 
 
-def test_jus_cjsg_conta_o_tjdft_so_com_acordaos_na_busca_por_data_de_julgamento(mocker):
-    (com_tjsp,) = _buscar(mocker, ["tjdft", "tjsp"], **_EM_MARCO)
-    (com_tjrr,) = _buscar(mocker, ["tjdft", "tjrr"], **_EM_MARCO)
+@pytest.mark.parametrize(
+    ("outro", "monocraticas"),
+    [("tjsp", []), ("tjrr", ["Monocráticas: entram em TJRR; ficam de fora em TJDFT."])],
+)
+def test_jus_cjsg_conta_o_tjdft_so_com_acordaos_na_busca_por_data_de_julgamento(mocker, outro, monocraticas):
+    (aviso,) = _buscar(mocker, ["tjdft", outro], **_EM_MARCO)
 
-    assert "Monocráticas" not in com_tjsp
-    assert "Monocráticas: entram em TJRR; ficam de fora em TJDFT." in com_tjrr
+    assert re.findall(r"Monocráticas: [^.]*\.", aviso) == monocraticas
 
 
 def test_jus_cjsg_sem_termo_nao_fala_do_termo_e_conta_as_monocraticas(mocker):
