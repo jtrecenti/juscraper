@@ -11,8 +11,10 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.tabelas import com_tipo_da_decisao
 from juscraper.courts.tjdft.parse import cjsg_parse as cjsg_parse_tjdft
+from juscraper.courts.tjro.parse import cjsg_parse_manager as cjsg_parse_tjro
 from juscraper.courts.tjsc.schemas import tipo_da_decisao as tipo_no_tjsc
 from juscraper.schemas.cjsg import TipoDaDecisao
 from tests.schemas._output_columns import resultado_lido, resultados_lidos, tabelas_do_resultado
@@ -117,6 +119,20 @@ def test_tjdft_deixa_a_decisao_da_presidencia_sem_tipo():
 
 
 @pytest.mark.parametrize(
+    ("campos", "esperado"),
+    [
+        ({"grau_jurisdicao": 2, "ds_orgao_julgador_colegiado": "1ª Câmara Cível"}, MONOCRATICA),
+        ({"grau_jurisdicao": 2}, MONOCRATICA),
+        ({"grau_jurisdicao": 1, "ds_orgao_julgador": "Porto Velho - 1ª Vara Cível"}, None),
+    ],
+)
+def test_tjro_so_chama_de_monocratica_a_decisao_do_2o_grau(campos, esperado):
+    resposta = {"hits": {"hits": [{"_source": {"tipo": "DECISÃO", **campos}}]}}
+
+    assert cjsg_parse_tjro([resposta])["tipo_decisao"].tolist() == [esperado]
+
+
+@pytest.mark.parametrize(
     ("sigla", "tipos"),
     [
         # A página guardada não diz o sistema de origem no TJBA, nem o grau no TJRN.
@@ -128,14 +144,19 @@ def test_pagina_da_pasta_da_0_7_0_sai_com_os_valores_de_hoje(sigla, tipos, mocke
     """A pasta guarda tabelas, e as da 0.7.0 têm o rótulo do portal em ``tipo_decisao``."""
     (nova,) = tabelas_do_resultado(resultado_lido(sigla, "cjsg", "results_normal_page_01.json")).values()
     antiga = nova.head(len(tipos)).assign(tipo_decisao=list(tipos)).drop(columns="tipo_decisao_portal")
-    mocker.patch(
-        "juscraper.courts._cjsg.CjsgScraper.cjsg_parse", return_value=pd.concat([antiga, nova], ignore_index=True)
-    )
+    guardada = pd.concat([antiga, nova], ignore_index=True)
+    mocker.patch("juscraper.courts._cjsg.tabela_da_retomada", return_value=guardada)
+    # A coleta que para no meio lê a pasta sem passar pelo ``cjsg_parse``.
+    parou = ColetaParcialError("parou", resultado=guardada, falhas=[])
+    mocker.patch("juscraper.courts._cjsg.baixar_com_retomada", side_effect=parou)
 
-    lida = jus.scraper(sigla).cjsg_parse([])
+    lida = jus.scraper(sigla).cjsg_parse("pasta")
+    with pytest.raises(ColetaParcialError) as erro:
+        jus.scraper(sigla).cjsg("dano moral", retomada="pasta")
 
-    assert lida["tipo_decisao"].tolist() == [*tipos.values(), *nova["tipo_decisao"]]
-    assert lida["tipo_decisao_portal"].tolist() == [*tipos, *nova["tipo_decisao_portal"]]
+    for tabela in (lida, erro.value.resultado):
+        assert tabela["tipo_decisao"].tolist() == [*tipos.values(), *nova["tipo_decisao"]]
+        assert tabela["tipo_decisao_portal"].tolist() == [*tipos, *nova["tipo_decisao_portal"]]
 
 
 def test_tabela_so_de_paginas_antigas_ganha_a_coluna_do_rotulo_e_a_nova_fica_como_veio():

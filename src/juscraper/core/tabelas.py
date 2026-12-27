@@ -270,10 +270,12 @@ def com_tipo_da_decisao(tabela: pd.DataFrame, tipos: Mapping[str, str | None]) -
     O rótulo delas passa para ``tipo_decisao_portal``, a coluna que as páginas novas já trazem.
 
     Args:
-        tabela: A tabela do ``cjsg``, com a coluna ``tipo_decisao``.
+        tabela: A tabela do ``cjsg``.
         tipos: O valor de ``tipo_decisao`` para cada rótulo do portal; ``None`` quando a página guardada não basta
             para dizê-lo.
     """
+    if not tipos or "tipo_decisao" not in tabela.columns:
+        return tabela
     atual = tabela["tipo_decisao"]
     antigas = atual.isin(list(tipos))
     if not antigas.any():

@@ -7,10 +7,8 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
-from juscraper.core.tabelas import com_tipo_da_decisao
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
 from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.pagination import PastaDeRetomada
 
 from .download import cjsg_download_manager
 from .parse import TIPOS_DA_PASTA_ANTIGA, cjsg_parse_manager
@@ -47,18 +45,7 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
     }
 
     _cjsg_download = staticmethod(cjsg_download_manager)
-
-    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
-        """Converte os resultados de :meth:`cjsg_download` em tabela.
-
-        Args:
-            resultados_brutos: Lista devolvida por :meth:`cjsg_download` ou
-                pasta de ``retomada``, cujas tabelas são juntadas.
-
-        Returns:
-            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
-        """
-        return com_tipo_da_decisao(super().cjsg_parse(resultados_brutos), TIPOS_DA_PASTA_ANTIGA)
+    _tipos_da_pasta_antiga = TIPOS_DA_PASTA_ANTIGA
 
     def cjsg(
         self,

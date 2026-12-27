@@ -120,7 +120,8 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
                 decisões com todas elas, em qualquer ordem; as aspas não mudam
                 isso, e o portal não busca a frase exata.
             paginas: Páginas 1-based, de 10 resultados; ``None`` baixa todas. O
-                portal entrega só os 10.000 primeiros resultados.
+                portal entrega só os 10.000 primeiros resultados. Com
+                ``decisoes="todas"``, valem para cada uma das duas buscas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJPB) de :class:`InputCJSGTJPB`.
 
         O portal aplica ``data_julgamento_*`` a datas diferentes. Com

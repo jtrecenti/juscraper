@@ -98,6 +98,7 @@ def test_sem_a_aba_ativa_o_rodape_decide_a_coluna(sample, coluna, vazia):
 
     assert tabela[coluna].notna().all()
     assert tabela[vazia].isna().all()
+    assert set(tabela["tipo_decisao"]) == {"acordao" if coluna == "ementa" else None}
 
 
 def test_texto_escapado_do_inicio_nao_some():

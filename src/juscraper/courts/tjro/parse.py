@@ -37,12 +37,13 @@ def _tipo_da_decisao(source: dict) -> TipoDaDecisao | None:
     Também a ementa, o voto e o relatório: são partes do julgamento, e com o tipo neles o mesmo acórdão contaria
     mais de uma vez.
     """
+    # O grau vale para a decisão sem o órgão, que ``_instancia`` não situa.
     match source.get("tipo"):
         case "ACÓRDÃO":
             return "acordao"
         case "SENTENÇA":
             return "sentenca"
-        case "DECISÃO" if _instancia(source) is not None:
+        case "DECISÃO" if str(source.get("grau_jurisdicao")) == "2" or _instancia(source):
             return "monocratica"
         case _:
             return None

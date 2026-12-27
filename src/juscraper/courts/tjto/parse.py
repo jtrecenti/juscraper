@@ -152,6 +152,13 @@ def _aba_ativa(doc: HtmlElement) -> str | None:
     return pai.get("type_minuta") if pai is not None else None
 
 
+def _tipo_da_decisao(aba: str | None, conteudo: HtmlElement | None) -> TipoDaDecisao | None:
+    """O tipo pela aba; sem a aba ativa, o rodapé de citação, que só os acórdãos têm, decide."""
+    if aba is not None:
+        return _TIPO_DA_ABA.get(aba)
+    return "acordao" if conteudo is not None and _rodape(conteudo) is not None else None
+
+
 def _instancia(linha: dict[str, str | None]) -> Instancia | None:
     """Turma recursal pela competência; ``None`` nas demais do 1º grau, que o link do processo no eproc mostra."""
     if linha["competencia"] == COMPETENCIA_DAS_TURMAS:
@@ -183,14 +190,10 @@ def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
             processo_link=_extract_processo_link(container),
         )
         resultado["instancia"] = _instancia(resultado)
-        resultado["tipo_decisao"] = _TIPO_DA_ABA.get(aba)
         # Nos acórdãos, o texto é a ementa; nas outras abas, a decisão inteira.
-        # Sem a aba ativa, o rodapé de citação, que só os acórdãos têm, decide.
         conteudo = css_first(container, ".content_ementa")
-        if aba is not None:
-            acordao = aba == TYPE_MINUTA_MAP["acordaos"]
-        else:
-            acordao = conteudo is not None and _rodape(conteudo) is not None
+        resultado["tipo_decisao"] = _tipo_da_decisao(aba, conteudo)
+        acordao = resultado["tipo_decisao"] == "acordao"
         texto = None if conteudo is None else _texto(conteudo, acordao=acordao)
         resultado.update(ementa=texto if acordao else None, inteiro_teor=None if acordao else texto)
         results.append(resultado)
