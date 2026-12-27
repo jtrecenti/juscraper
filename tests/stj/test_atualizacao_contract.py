@@ -326,4 +326,5 @@ def test_pasta_padrao(monkeypatch, tmp_path):
     assert raspador(None).cache_path == tmp_path / "juscraper" / "stj"
     monkeypatch.delenv("XDG_CACHE_HOME")
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # a pasta do usuário no Windows
     assert raspador(None).cache_path == tmp_path / ".cache" / "juscraper" / "stj"
