@@ -3,9 +3,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from juscraper.common.datas import to_br_date
 from juscraper.core.http import RequestFn
-from juscraper.courts._eproc.busca import PERFIL_BUSCA, PortalDoEproc
+from juscraper.courts._eproc.busca import PERFIL_BUSCA, PortalDoEproc, campos_comuns
 from juscraper.utils.pagination import Retomada
 
 from .parse import cjsg_parse_manager
@@ -42,20 +41,12 @@ def build_cjsg_form_body(inp: InputCJSGTJSC, page: int = 1) -> dict:
     """Monta o corpo do formulário da busca; o filtro ausente vai vazio, e a lista de tipos não vai.
 
     Args:
-        inp: Entrada validada, com as datas já em ``DD/MM/AAAA``. A data de
-            julgamento vai nos campos ``dtDecisao*``.
+        inp: Entrada validada, com as datas já em ``DD/MM/AAAA``.
         page: Página pedida (``hdnPaginaAtual``), 1-based.
     """
     corpo: dict[str, str | list[str]] = {
-        "txtPesquisa": inp.pesquisa,
+        **campos_comuns(inp, page, RESULTS_PER_PAGE),
         "rdoCampo": RDO_CAMPO[inp.buscar_em],
-        "txtProcesso": inp.processo or "",
-        "dtDecisaoInicio": inp.data_julgamento_inicio or "",
-        "dtDecisaoFim": inp.data_julgamento_fim or "",
-        "dtPublicacaoInicio": inp.data_publicacao_inicio or "",
-        "dtPublicacaoFim": inp.data_publicacao_fim or "",
-        "hdnPaginaAtual": str(page),
-        "selTamanhoPagina": str(RESULTS_PER_PAGE),
     }
     if inp.tipos:
         corpo["selTipoDocumento[]"] = [TIPOS_DOCUMENTO[tipo] for tipo in inp.tipos]
@@ -78,10 +69,6 @@ def cjsg_download_manager(
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
     """
-    def _corpo(inicio: str | None, fim: str | None, pagina: int) -> dict:
-        janela = {"data_julgamento_inicio": to_br_date(inicio), "data_julgamento_fim": to_br_date(fim)}
-        return build_cjsg_form_body(inp.model_copy(update=janela), page=pagina)
-
     portal = PortalDoEproc(
         tribunal="TJSC",
         controlador=CONTROLADOR_URL,
@@ -91,4 +78,6 @@ def cjsg_download_manager(
         repassadas=REPASSADAS,
         parse=cjsg_parse_manager,
     )
-    return portal.baixar(inp, _corpo, request_fn=request_fn, sleep_time=sleep_time, retomada=retomada)
+    return portal.baixar(
+        inp, build_cjsg_form_body, request_fn=request_fn, sleep_time=sleep_time, retomada=retomada,
+    )

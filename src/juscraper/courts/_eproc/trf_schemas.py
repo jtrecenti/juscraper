@@ -28,6 +28,10 @@ ORIGENS_DA_INSTANCIA: Mapping[Instancia, tuple[str, ...]] = {"segundo_grau": ("1
 DESCRICAO_DO_TIPO = f"Tipos de documento, {PELO_NOME_DA_OPCAO}"
 
 _NA_LISTA = f"{PELO_NOME_DA_OPCAO}, conferido na lista do formulário."
+_MESMO_NOME = (
+    "O portal repete nomes que só diferem na caixa ou no acento: escrito exatamente como um deles, vai só ele; de "
+    "outro jeito, vão todos."
+)
 
 
 class InputEprocTRFBase(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
@@ -36,7 +40,7 @@ class InputEprocTRFBase(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Re
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
 
     processo: str | None = Field(default=None, description="Número do processo, com ou sem a máscara.")
-    classe: NomeOuLista = Field(default=None, description=f"Classe, ou lista delas, {_NA_LISTA}")
+    classe: NomeOuLista = Field(default=None, description=f"Classe, ou lista delas, {_NA_LISTA} {_MESMO_NOME}")
     relator: NomeOuLista = Field(
         default=None, description=f"Relator (no primeiro grau, o magistrado), ou lista deles, {_NA_LISTA}"
     )
@@ -46,6 +50,11 @@ class InputEprocTRFBase(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Re
     def filtros_da_busca(self) -> dict[str, str | list[str]]:
         """Os campos do formulário que só esta busca tem."""
         return {}
+
+    @property
+    def divide_por_data(self) -> bool:
+        """Se a busca grande pode ser dividida por data de julgamento."""
+        return True
 
 
 class InputCJSGEprocTRF(InputEprocTRFBase, InstanciasMixin):
@@ -98,6 +107,11 @@ class InputCJSGEprocTRF(InputEprocTRFBase, InstanciasMixin):
             "chkAgruparResultados": self.agrupar_resultados,
         }
         return campos | {caixa: "on" for caixa, marcada in caixas.items() if marcada}
+
+    @property
+    def divide_por_data(self) -> bool:
+        """Não com ``agrupar_resultados``: o portal agrupa em cada pedido, e o grupo sairia uma vez por período."""
+        return not self.agrupar_resultados
 
 
 class OutputEprocTRF(OutputRelatoriaMixin, OutputDataPublicacaoMixin):

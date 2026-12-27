@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
 
 from juscraper.common.sob_demanda import pd
@@ -81,7 +82,7 @@ _DO_DOCUMENTO = ["id_jurisprudencia", "tipo_documento", "instancia", "tipo_decis
 _COLUNAS = [*_PRINCIPAIS, "uf", "decisao", *_DO_DOCUMENTO]
 
 
-def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
+def cjsg_parse_manager(resultados_brutos: Iterable[str]) -> pd.DataFrame:
     """Uma linha por decisão das páginas HTML.
 
     As datas vêm vazias quando o portal grava 01/01/1900 (:data:`DATA_AUSENTE`).

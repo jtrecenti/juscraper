@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
@@ -19,11 +19,11 @@ from juscraper.core.html import (
 
 # O número seguido do tribunal ou da UF: ``/TJSC``, ``/SC``, ``/TRF4``, ``/RS``.
 _SUFIXO = re.compile(r"/[A-Z]{2,4}[0-9]?$")
-# O mesmo, para o texto solto do campo PROCESSO, que também traz a classe.
-_NUMERO_COM_SUFIXO = re.compile(r"[0-9][0-9./-]*/[A-Z]{2,4}[0-9]?")
+# O mesmo, para o texto solto do campo PROCESSO, que também traz a classe; um número antigo pode ter letra.
+_NUMERO_COM_SUFIXO = re.compile(r".*[0-9].*/[A-Z]{2,4}[0-9]?")
 
 
-def resultados(paginas: list[str]) -> Iterator[HtmlElement]:
+def resultados(paginas: Iterable[str]) -> Iterator[HtmlElement]:
     """Os resultados de todas as páginas."""
     for html in paginas:
         yield from css_select(parse_html(html), "div.resultadoItem")

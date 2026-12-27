@@ -16,12 +16,17 @@ import requests
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import EntradaInvalidaError
 
-ACAO_INTEIRO_TEOR = "jurisprudencia@jurisprudencia/download_inteiro_teor"
+from .busca import endereco
 
 _ID = re.compile(r"[0-9]{30}")
 # A página de erro, que vem com HTTP 200.
 _ERRO = re.compile(rb'<span class="infraExcecao">([^<]+)')
 _DOCUMENTO = re.compile(rb"<title>\s*Documento:")
+
+
+def url_do_inteiro_teor(controlador: str, id_jurisprudencia: str) -> str:
+    """O endereço do documento no ``externo_controlador.php`` do portal."""
+    return f"{endereco(controlador, 'download_inteiro_teor')}&id_jurisprudencia={id_jurisprudencia}"
 
 
 def e_id_do_eproc(id_jurisprudencia: str) -> bool:

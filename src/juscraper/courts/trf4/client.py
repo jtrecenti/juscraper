@@ -90,7 +90,9 @@ class TRF4Scraper(  # pylint: disable=abstract-method,too-many-ancestors
             **kwargs: [Filtros](../filtros.md#InputCJSGTRF4) de :class:`InputCJSGTRF4`.
 
         ``classe``, ``relator`` e ``orgao_julgador`` são conferidos nas listas do
-        formulário, lidas num pedido só, na primeira busca que usa um deles.
+        formulário, lidas num pedido só, na primeira busca que usa um deles. A
+        lista de órgãos junta as turmas e as varas: o nome de uma vara é aceito, mas
+        aqui não acha nada; as sentenças dela vêm por :meth:`cjpg`.
 
         Raises:
             TypeError: Filtro desconhecido.
@@ -190,6 +192,7 @@ class TRF4Scraper(  # pylint: disable=abstract-method,too-many-ancestors
                 as regras de :meth:`cjsg`. Pode ficar vazio.
             paginas: Páginas 1-based, de 500 sentenças; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJPGTRF4) de :class:`InputCJPGTRF4`.
+                O nome de uma turma passa em ``orgao_julgador``, mas não acha nada.
 
         Raises:
             TypeError: Filtro desconhecido.

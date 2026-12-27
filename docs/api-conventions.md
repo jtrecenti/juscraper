@@ -255,8 +255,8 @@ do TRF2 e do TRF4. Todos seguem uma regra só:
 - O filtro que aceita vários nomes aceita também um nome solto:
   `relator="Fulano"` vale `relator=["Fulano"]`.
 - No filtro que aceita vários nomes, as opções que só diferem por acento,
-  maiúsculas ou espaços vão juntas. No TJES, no TJRN e no TJRO, o nome escrito
-  exatamente como uma delas leva só ela. No que aceita um só (a `classe` do
+  maiúsculas ou espaços vão juntas. No TJES, no TJRN, no TJRO, no TRF2 e no TRF4, o
+  nome escrito exatamente como uma delas leva só ela. No que aceita um só (a `classe` do
   TJRR, o `relator` do TJPE, a `classe` do TJPA), elas levantam
   `ValueError`, salvo quando o nome vem escrito exatamente como uma delas
   (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem

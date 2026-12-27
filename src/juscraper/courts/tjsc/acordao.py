@@ -26,11 +26,11 @@ import requests
 from juscraper.core.exceptions import BotChallengeBlockedError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
 from juscraper.courts._eproc.inteiro_teor import (
-    ACAO_INTEIRO_TEOR,
     e_documento_do_eproc,
     e_id_do_eproc,
     erro_de_id,
     erro_sem_documento,
+    url_do_inteiro_teor,
 )
 from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
 
@@ -80,8 +80,9 @@ def id_da_linha(valor: object) -> str:
 
 def url_do_documento(id_jurisprudencia: str) -> str:
     """O endereço do inteiro teor, na rota do id."""
-    acao = ACAO_INTEIRO_TEOR if e_id_do_eproc(id_jurisprudencia) else _ACAO_ANTERIOR
-    return f"{CONTROLADOR_URL}?acao={acao}&id_jurisprudencia={id_jurisprudencia}"
+    if e_id_do_eproc(id_jurisprudencia):
+        return url_do_inteiro_teor(CONTROLADOR_URL, id_jurisprudencia)
+    return f"{CONTROLADOR_URL}?acao={_ACAO_ANTERIOR}&id_jurisprudencia={id_jurisprudencia}"
 
 
 def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -> bytes:

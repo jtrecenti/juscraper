@@ -14,7 +14,8 @@ from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
 from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
-from .busca import PERFIL_BUSCA, endereco
+from .busca import PERFIL_BUSCA
+from .inteiro_teor import url_do_inteiro_teor
 from .trf_acordao import PERFIL_ACORDAO, SEM_INTEIRO_TEOR, conteudo_do_documento, id_da_linha
 from .trf_download import RESULTS_PER_PAGE
 from .trf_schemas import InputBaixarAcordaosEprocTRF
@@ -105,7 +106,7 @@ class EprocTRFMixin(PastaDeDownloadMixin, HTTPScraper):
         destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.html"
 
         def pedir() -> bytes:
-            url = f"{endereco(self.CONTROLADOR, 'download_inteiro_teor')}&id_jurisprudencia={codigo}"
+            url = url_do_inteiro_teor(self.CONTROLADOR, codigo)
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 resposta = self._request_with_retry("GET", url, perfil=PERFIL_ACORDAO)
             return conteudo_do_documento(self.TRIBUNAL_NAME, resposta, codigo)

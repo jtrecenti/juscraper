@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime
+import json
 from urllib.parse import parse_qs
 
 import pytest
@@ -11,9 +12,12 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.html import css_first, parse_html
 from juscraper.courts._eproc.busca import Pagina, total_da_busca
-from tests._eproc.trf import SIGLAS, TIPO_HTML, adicionar_listas, adicionar_pagina, url_da_pagina
-from tests._helpers import load_sample, load_sample_bytes, trocar
+from juscraper.courts._eproc.parse import _numero
+from juscraper.courts._eproc.trf_parse import _instancia
+from tests._eproc.trf import SIGLAS, TIPO_HTML, adicionar_listas, adicionar_pagina, url_da_pagina, url_das_listas
+from tests._helpers import corpo_enviado, load_sample, load_sample_bytes, trocar
 
 pytestmark = pytest.mark.usefixtures("pausas")
 dos_dois = pytest.mark.parametrize("sigla", SIGLAS)
@@ -25,8 +29,7 @@ DO_FORMULARIO = {
 
 
 def _corpo(pedido: requests.PreparedRequest) -> dict[str, list[str]]:
-    texto = pedido.body.decode() if isinstance(pedido.body, bytes) else str(pedido.body)
-    return parse_qs(texto, keep_blank_values=True)
+    return parse_qs(corpo_enviado(pedido), keep_blank_values=True)
 
 
 def _enviado(sigla: str, metodo: str = "cjsg", **filtros) -> dict[str, list[str]]:
@@ -308,3 +311,57 @@ def test_trf2_nao_tem_cjpg():
 def test_consulta_processual_diz_que_o_captcha_e_so_dela(sigla, metodo):
     with pytest.raises(NotImplementedError, match=rf"só a jurisprudência .*Turnstile.*{sigla}_captcha\.md"):
         getattr(jus.scraper(sigla), metodo)("5006143-77.2020.4.04.7110")
+
+
+@dos_dois
+@responses.activate
+def test_busca_agrupada_nao_se_divide_por_data(sigla, mocker):
+    """O portal agrupa em cada pedido: dividida, a busca traria o mesmo grupo em cada período."""
+    mocker.patch("juscraper.courts._eproc.trf_download.LIMITE_DA_JANELA", 10)
+    paginas = [load_sample(sigla, f"cjsg/results_normal_page_0{n}.html", encoding="latin-1") for n in (1, 2)]
+    contagem = _contagem(paginas[0])
+    for numero, pagina in enumerate(paginas, start=1):
+        curta = trocar(pagina, f"{contagem} documentos encontrados", "20 documentos encontrados")
+        responses.add(responses.POST, url_da_pagina(sigla, numero), body=curta.encode("latin-1"))
+
+    df = jus.scraper(sigla).cjsg("dano moral", agrupar_resultados=True)
+
+    assert len(df) == 20
+    assert [_corpo(c.request)["dtDecisaoInicio"] for c in responses.calls] == [[""], [""]]
+
+
+@pytest.mark.parametrize(
+    ("orgao", "tipo", "esperada"),
+    [
+        ("GABINETE PRESIDÊNCIA - TRU", "Decisão monocrática", "turma_recursal"),
+        ("GABINETE 28 - RJ PREV - TRU", "Decisão monocrática", "turma_recursal"),
+        ("Turma Regional de Uniformização - Cível", "Acórdão", "turma_recursal"),
+        ("5ª TURMA ESPECIALIZADA", "Acórdão", "segundo_grau"),
+        ("11ª VARA FEDERAL DO RIO DE JANEIRO", "Decisão monocrática", None),
+        ("1ª TURMA RECURSAL DO RIO DE JANEIRO", "Sentença", None),
+    ],
+)
+def test_instancia_pelos_nomes_de_orgao_da_lista(orgao, tipo, esperada):
+    assert _instancia(tipo, orgao) == esperada
+
+
+@responses.activate
+def test_lista_vazia_de_outro_filtro_nao_impede_a_busca():
+    listas = json.loads(load_sample("trf4", "cjsg/listas.json")) | {"arrOrgao": []}
+    responses.add(responses.POST, url_das_listas("trf4"), json=listas)
+    adicionar_pagina("trf4", "x", 1, "cjsg/no_results.html")
+
+    trf4 = jus.scraper("trf4")
+    assert trf4.cjsg("x", classe="Apelação Cível").empty
+    with pytest.raises(PaginaInesperadaError, match=r"orgao_julgador.*vazia"):
+        trf4.cjsg("x", orgao_julgador="1ª Turma")
+
+
+@pytest.mark.parametrize(
+    ("texto", "numero"),
+    [("2012.900035-X/TJSC", "2012.900035-X"), ("5006143-77.2020.4.04.7110/RS", "5006143-77.2020.4.04.7110")],
+)
+def test_numero_do_processo_sem_link(texto, numero):
+    campo = css_first(parse_html(f"<div><p>AC - Apelação</p><p>{texto}</p></div>"), "div")
+    assert campo is not None
+    assert _numero(campo) == numero

@@ -4,11 +4,11 @@ from __future__ import annotations
 from typing import Any
 
 import responses
-from responses.matchers import query_param_matcher, urlencoded_params_matcher
+from responses.matchers import query_param_matcher
 
 from juscraper import _classe
 from juscraper.courts._eproc.busca import endereco, endereco_da_pagina
-from tests._helpers import load_sample_bytes
+from tests._helpers import corpo_form_parcial_matcher, load_sample_bytes
 
 SIGLAS = ("trf2", "trf4")
 TIPO_HTML = "text/html; charset=iso-8859-1"
@@ -32,9 +32,7 @@ def adicionar_pagina(sigla: str, pesquisa: str, pagina: int, sample: str) -> Non
         url_da_pagina(sigla, pagina),
         body=load_sample_bytes(sigla, sample),
         content_type=TIPO_HTML,
-        match=[urlencoded_params_matcher(
-            {"txtPesquisa": pesquisa, "hdnPaginaAtual": str(pagina)}, strict_match=False, allow_blank=True,
-        )],
+        match=[corpo_form_parcial_matcher({"txtPesquisa": pesquisa, "hdnPaginaAtual": str(pagina)})],
     )
 
 

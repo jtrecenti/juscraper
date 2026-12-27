@@ -2,13 +2,13 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from itertools import pairwise
-from typing import Protocol
+from typing import Any, Protocol, Self, TypeVar
 
-from juscraper.common.datas import data_usuario_iso
+from juscraper.common.datas import data_usuario_iso, to_br_date
 from juscraper.common.sob_demanda import pd
 from juscraper.core.http import RequestFn
 from juscraper.schemas.types import PaginasNormalizadas
@@ -91,14 +91,44 @@ def total_da_busca(pagina: Pagina) -> int | None:
 
 
 class EntradaDaBusca(Protocol):
-    """O que a coleta lê da entrada: as páginas e a data de julgamento, que divide a busca."""
+    """O que a coleta lê da entrada validada, com as datas em ``DD/MM/AAAA``."""
 
+    pesquisa: str
+    processo: str | None
     data_julgamento_inicio: str | None
     data_julgamento_fim: str | None
+    data_publicacao_inicio: str | None
+    data_publicacao_fim: str | None
 
     @property
     def paginas_normalizadas(self) -> PaginasNormalizadas:
         """As páginas pedidas."""
+
+    def model_copy(self, *, update: Mapping[str, Any] | None = None) -> Self:
+        """A entrada com os campos de ``update`` trocados; a de cada janela troca a data de julgamento."""
+
+
+_Entrada = TypeVar("_Entrada", bound=EntradaDaBusca)
+
+
+def campos_comuns(inp: EntradaDaBusca, pagina: int, por_pagina: int) -> dict[str, str]:
+    """Os campos que o formulário de todo portal tem; o filtro ausente vai vazio.
+
+    Args:
+        inp: Entrada validada. A data de julgamento vai nos campos ``dtDecisao*``.
+        pagina: Página pedida (``hdnPaginaAtual``), 1-based.
+        por_pagina: Documentos por página (``selTamanhoPagina``).
+    """
+    return {
+        "txtPesquisa": inp.pesquisa,
+        "txtProcesso": inp.processo or "",
+        "dtDecisaoInicio": inp.data_julgamento_inicio or "",
+        "dtDecisaoFim": inp.data_julgamento_fim or "",
+        "dtPublicacaoInicio": inp.data_publicacao_inicio or "",
+        "dtPublicacaoFim": inp.data_publicacao_fim or "",
+        "hdnPaginaAtual": str(pagina),
+        "selTamanhoPagina": str(por_pagina),
+    }
 
 
 @dataclass(frozen=True)
@@ -114,6 +144,7 @@ class PortalDoEproc:
         piso: Início das janelas; o que é de antes, ou não tem data, sai das últimas páginas da busca.
         repassadas: Passadas extras de cada janela, no máximo.
         parse: Lê as páginas numa tabela, para o resultado parcial e a ``retomada``.
+        dividir: Se a busca acima de ``limite_da_janela`` se divide por data; sem isso, o repasse é da busca toda.
     """
 
     tribunal: str
@@ -122,12 +153,13 @@ class PortalDoEproc:
     limite_da_janela: int
     piso: date
     repassadas: int
-    parse: Callable[[list[str]], pd.DataFrame]
+    parse: Callable[[Iterable[str]], pd.DataFrame]
+    dividir: bool = True
 
     def baixar(
         self,
-        inp: EntradaDaBusca,
-        corpo: Callable[[str | None, str | None, int], dict],
+        inp: _Entrada,
+        corpo: Callable[[_Entrada, int], dict],
         *,
         request_fn: RequestFn,
         sleep_time: float,
@@ -146,7 +178,7 @@ class PortalDoEproc:
 
         Args:
             inp: Entrada validada da busca, com as páginas pedidas.
-            corpo: O corpo do formulário para a janela de julgamento, em ``AAAA-MM-DD``, e a página (1-based).
+            corpo: O corpo do formulário para a entrada, já com a data de julgamento da janela, e a página (1-based).
             request_fn: Função HTTP com retentativa e ``raise_for_status``.
             sleep_time: Pausa, em segundos, entre páginas.
             retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
@@ -159,11 +191,11 @@ class PortalDoEproc:
         """
         def _buscar(inicio: str | None, fim: str | None, pagina_1based: int) -> Pagina:
             url = endereco_da_pagina(self.controlador, pagina_1based)
+            janela = {"data_julgamento_inicio": to_br_date(inicio), "data_julgamento_fim": to_br_date(fim)}
+            dados = corpo(inp.model_copy(update=janela), pagina_1based)
             # Seguir um redirecionamento transformaria o POST em GET sem o
             # formulário: a busca voltaria sem termo nem filtros, sem erro (#495).
-            resp = request_fn(
-                "POST", url, data=corpo(inicio, fim, pagina_1based), allow_redirects=False, perfil=PERFIL_BUSCA,
-            )
+            resp = request_fn("POST", url, data=dados, allow_redirects=False, perfil=PERFIL_BUSCA)
             if 300 <= resp.status_code < 400:
                 raise RuntimeError(
                     f"{self.tribunal}: busca redirecionada (HTTP {resp.status_code}) para "
@@ -186,7 +218,7 @@ class PortalDoEproc:
             contar_resultados=total_da_busca,
             itens=_documentos,
             chave=_id_do_documento,
-            parse=lambda baixadas: self.parse([pagina.html() for pagina in baixadas]),
+            parse=lambda baixadas: self.parse(pagina.html() for pagina in baixadas),
             sleep_time=sleep_time,
             nome_dos_itens="documentos",
             repassadas=self.repassadas,
@@ -196,7 +228,7 @@ class PortalDoEproc:
             inp.paginas_normalizadas,
             data_usuario_iso(inp.data_julgamento_inicio),
             data_usuario_iso(inp.data_julgamento_fim),
-            OpcoesDaColeta(auto_chunk=True, retomada=retomada),
+            OpcoesDaColeta(auto_chunk=self.dividir, retomada=retomada),
         )
         # Cada página sai da lista ao ser juntada: as duas cópias de todas dobrariam a memória da coleta.
         paginas.reverse()

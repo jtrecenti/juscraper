@@ -14,11 +14,10 @@ As medições são de 26/12/2026, sem captcha nem bloqueio, com pausa entre os p
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 
-from juscraper.common.datas import to_br_date
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.common.sob_demanda import pd
 from juscraper.core.corpo_json import exigir_json
@@ -27,7 +26,7 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.catalogo import conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import Retomada
 
-from .busca import PERFIL_BUSCA, PortalDoEproc, endereco
+from .busca import PERFIL_BUSCA, PortalDoEproc, campos_comuns, endereco
 from .trf_schemas import InputEprocTRFBase
 
 # O formulário oferece até 100 por página, e o servidor aceita mais. Medido em 26/12/2026: 500 documentos do inteiro
@@ -51,20 +50,21 @@ def _ler_listas(request_fn: RequestFn, tribunal: str, controlador: str) -> dict[
     """As opções de classe, relator e órgão julgador do formulário, num pedido."""
     resposta = request_fn("POST", endereco(controlador, "ajax_carregar_listas_pesquisa"), perfil=PERFIL_BUSCA)
     dados = exigir_json(resposta, dict)
-    listas = {filtro: lista for filtro, (chave, _) in _LISTAS.items() if isinstance(lista := dados.get(chave), dict)}
-    if fora := sorted(_LISTAS.keys() - listas):
+    listas = {filtro: dados.get(chave) for filtro, (chave, _) in _LISTAS.items()}
+    # O PHP manda a lista vazia como ``[]``; só quem a pediu fica sem opções.
+    if fora := sorted(filtro for filtro, lista in listas.items() if not isinstance(lista, dict) and lista != []):
         raise PaginaInesperadaError(
             f"{tribunal}: a resposta das listas do formulário não traz as opções de {', '.join(fora)}.",
             tribunal=tribunal, etapa="listas do formulário", url=resposta.url,
         )
     return {
-        filtro: opcoes_do_portal(lista, rotulo=tribunal, filtro=filtro, onde="na lista do formulário")
+        filtro: opcoes_do_portal(lista or {}, rotulo=tribunal, filtro=filtro, onde="na lista do formulário")
         for filtro, lista in listas.items()
     }
 
 
 def montar_corpo(inp: InputEprocTRFBase, nomes: Mapping[str, list[str]], pagina: int) -> dict[str, str | list[str]]:
-    """O corpo do formulário da busca; o filtro ausente vai vazio, e a lista sem valor não vai.
+    """O corpo do formulário da busca; a lista sem valor não vai.
 
     Args:
         inp: Entrada validada, com as datas em ``DD/MM/AAAA``.
@@ -72,18 +72,11 @@ def montar_corpo(inp: InputEprocTRFBase, nomes: Mapping[str, list[str]], pagina:
         pagina: Página pedida, 1-based.
     """
     return {
-        "txtPesquisa": inp.pesquisa,
-        "txtProcesso": inp.processo or "",
-        "dtDecisaoInicio": inp.data_julgamento_inicio or "",
-        "dtDecisaoFim": inp.data_julgamento_fim or "",
-        "dtPublicacaoInicio": inp.data_publicacao_inicio or "",
-        "dtPublicacaoFim": inp.data_publicacao_fim or "",
+        **campos_comuns(inp, pagina, RESULTS_PER_PAGE),
         **{_LISTAS[filtro][1]: valores for filtro, valores in nomes.items()},
         **inp.filtros_da_busca,
         # Do mais recente ao mais antigo, a ordem que a divisão por data supõe.
         "selOrdenacao": "1",
-        "hdnPaginaAtual": str(pagina),
-        "selTamanhoPagina": str(RESULTS_PER_PAGE),
     }
 
 
@@ -101,7 +94,7 @@ class PortalDoTRF:
     tribunal: str
     controlador: str
     piso: date
-    parse: Callable[[list[str]], pd.DataFrame]
+    parse: Callable[[Iterable[str]], pd.DataFrame]
 
     def baixar(
         self,
@@ -135,10 +128,6 @@ class PortalDoTRF:
 
             return conferir_nomes({filtro: getattr(inp, filtro) for filtro in _LISTAS}, _ler, varios=True).nomes
 
-        def _corpo(inicio: str | None, fim: str | None, pagina: int) -> dict[str, str | list[str]]:
-            janela = {"data_julgamento_inicio": to_br_date(inicio), "data_julgamento_fim": to_br_date(fim)}
-            return montar_corpo(inp.model_copy(update=janela), _nomes(), pagina)
-
         portal = PortalDoEproc(
             tribunal=self.tribunal,
             controlador=self.controlador,
@@ -147,5 +136,9 @@ class PortalDoTRF:
             piso=self.piso,
             repassadas=REPASSADAS,
             parse=self.parse,
+            dividir=inp.divide_por_data,
         )
-        return portal.baixar(inp, _corpo, request_fn=request_fn, sleep_time=sleep_time, retomada=retomada)
+        return portal.baixar(
+            inp, lambda entrada, pagina: montar_corpo(entrada, _nomes(), pagina),
+            request_fn=request_fn, sleep_time=sleep_time, retomada=retomada,
+        )

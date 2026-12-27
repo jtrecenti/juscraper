@@ -17,18 +17,15 @@ import requests
 
 from ....utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
 from ..._eproc.inteiro_teor import (
-    ACAO_INTEIRO_TEOR,
     e_documento_do_eproc,
     e_id_do_eproc,
     erro_de_id,
     erro_sem_documento,
+    url_do_inteiro_teor,
 )
 from .parse import TRIBUNAL
 
-URL_DO_DOCUMENTO = (
-    "https://eproc2g.tjsp.jus.br/eproc/externo_controlador.php"
-    f"?acao={ACAO_INTEIRO_TEOR}&id_jurisprudencia="
-)
+URL_DO_DOCUMENTO = url_do_inteiro_teor("https://eproc2g.tjsp.jus.br/eproc/externo_controlador.php", "")
 
 
 def id_da_linha(valor: object) -> str:
