@@ -13,10 +13,12 @@ from juscraper.core.anti_bot import (
     check_bot_challenge,
     conferir_desafio_cloudflare,
     conferir_desafio_f5,
+    conferir_rejeicao_f5,
     guarda_akamai,
 )
 from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
 from tests._helpers import AKAMAI_ACCESS_DENIED, AKAMAI_SENSOR_403, load_sample_bytes, resposta_falsa
+from tests.trf5._pje1x import REQUISICAO_REJEITADA
 
 _NGINX_403 = b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>"
 
@@ -127,3 +129,23 @@ def test_conferir_desafio_f5_deixa_passar_a_pagina_com_o_script_do_tspd(sample: 
     corpo = load_sample_bytes("trf5", sample)
     assert b"/TSPD/" in corpo
     conferir_desafio_f5(_resposta(200, corpo), "TRF5", "Dica.")
+
+
+@pytest.mark.parametrize(
+    "corpo",
+    [REQUISICAO_REJEITADA, REQUISICAO_REJEITADA.decode("latin-1").encode()],
+    ids=["utf8", "utf8_codificado_duas_vezes"],
+)
+def test_conferir_rejeicao_f5_reconhece_a_pagina_e_guarda_o_support_id(corpo: bytes) -> None:
+    resp = _resposta(200, corpo)
+    with pytest.raises(BotChallengeBlockedError) as exc_info:
+        conferir_rejeicao_f5(resp, "TRF5")
+    erro = exc_info.value
+    assert (erro.tribunal, erro.url, erro.bot_manager, erro.reference) == (
+        "TRF5", resp.url, "F5", "12312373896182551509",
+    )
+
+
+def test_conferir_rejeicao_f5_deixa_passar_o_titulo_sem_o_support_id() -> None:
+    """Uma peça pode ter "Rejeitada" no título."""
+    conferir_rejeicao_f5(_resposta(200, b"<title>Preliminar Rejeitada</title><p>Voto</p>"), "TRF5")

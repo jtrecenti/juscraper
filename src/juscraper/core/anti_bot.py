@@ -17,7 +17,8 @@ O desafio do Cloudflare vem marcado num cabeçalho, com qualquer status:
 
 O bot manager do F5 (TSPD) desafia com HTTP 200: :func:`conferir_desafio_f5`
 reconhece a página do desafio, também no ``on_response``, e levanta
-:class:`~juscraper.core.exceptions.DesafioF5Error`.
+:class:`~juscraper.core.exceptions.DesafioF5Error`. O bloqueio dele no TRF5 é
+outra página, também com HTTP 200: :func:`conferir_rejeicao_f5`.
 """
 from __future__ import annotations
 
@@ -172,3 +173,40 @@ def conferir_desafio_f5(resp: requests.Response, tribunal: str, dica: str) -> No
     """
     if all(marca in resp.content for marca in _MARCAS_DESAFIO_F5):
         raise DesafioF5Error(tribunal, resp.url, dica)
+
+
+# A página "Requisição - Rejeitada" do F5 do TRF5, servida com HTTP 200 pelo ``pje.jfal.jus.br`` em 26/12/2026.
+# Só a parte ASCII, que vale em qualquer codificação: a amostra gravada tem o UTF-8 codificado duas vezes.
+_MARCA_DA_REJEICAO_F5 = b"Rejeitada</title>"
+_SUPPORT_ID_F5 = re.compile(rb"support ID[^\d<]*(\d+)")
+
+
+def conferir_rejeicao_f5(resp: requests.Response, tribunal: str) -> None:
+    """Levanta :class:`BotChallengeBlockedError` se a resposta for a página "Requisição - Rejeitada" do F5.
+
+    Vai no ``on_response`` da requisição. O portal a serve com HTTP 200 no
+    lugar da resposta, e insistir só repete a recusa.
+
+    Args:
+        resp: Resposta a conferir.
+        tribunal: Sigla usada na mensagem do erro.
+
+    Raises:
+        BotChallengeBlockedError: A resposta é a página de bloqueio; o support
+            ID que ela mostra vai em ``reference``.
+    """
+    support_id = _SUPPORT_ID_F5.search(resp.content) if _MARCA_DA_REJEICAO_F5 in resp.content else None
+    if support_id is None:
+        return
+    referencia = support_id.group(1).decode("ascii")
+    raise BotChallengeBlockedError(
+        tribunal,
+        resp.url,
+        reference=referencia,
+        bot_manager="F5",
+        mensagem=(
+            f'O firewall (F5) do {tribunal} bloqueou a requisição em {resp.url} (página "Requisição - Rejeitada", '
+            "com HTTP 200). Aguarde alguns minutos antes de tentar de novo; se o bloqueio continuar, o atendimento "
+            f"do tribunal pede o support ID {referencia}."
+        ),
+    )

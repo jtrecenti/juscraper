@@ -76,7 +76,7 @@ nada foi pedido."""
 MOTIVO_BLOQUEIO_ANTI_BOT = "bloqueio_anti_bot"
 """Um bot manager desafiou ou bloqueou (:class:`BotChallengeBlockedError`).
 
-Encerra o lote (:data:`MOTIVOS_QUE_ENCERRAM`). Aguardar alguns minutos ou
+Encerra o lote (:data:`MOTIVOS_QUE_ENCERRAM`, com a exceção de lá). Aguardar alguns minutos ou
 trocar de IP antes de pedir de novo só as linhas que falharam.
 """
 
@@ -260,7 +260,9 @@ MOTIVOS_QUE_ENCERRAM: frozenset[str] = frozenset({MOTIVO_BLOQUEIO_ANTI_BOT, MOTI
 
 São os das exceções de :data:`Destino.ENCERRA` (bloqueio anti-bot e cada
 :class:`ErroQueEncerra` com ``encerra_o_lote``). Encerra também o item que chega
-ao lote só com o motivo, porque a falha virou linha mais dentro.
+ao lote só com o motivo, porque a falha virou linha mais dentro. A exceção é o
+``segue`` do laço: a falha de um só dos servidores da consulta (o PJe 1.x de uma
+seção judiciária, no TRF5).
 """
 
 
