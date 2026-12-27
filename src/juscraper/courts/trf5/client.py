@@ -20,14 +20,14 @@ from ...common.avisos import avisar
 from ...common.celula import celula_vazia
 from ...common.cnj import clean_cnj
 from ...core.captcha import txtcaptcha_instalado
-from ...core.failures import MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_CONSULTA, exemplos_do_aviso
+from ...core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_CONSULTA, exemplos_do_aviso
 from ...core.pecas import ConsultaComPecas
 from ...utils.vinculos import VinculosLidos
 from .._trf.base import TRFConsultaScraper
 from .pje1x import PJe1xDaSecao, secao_do_numero
 from .pje1x_parse import EVENTO_DA_MIGRACAO, MARCADOR, parse_detail
 
-# Consultas seguidas ao PJe 1.x de uma seção que falham e fazem o lote parar de pedir a ela.
+# Consultas seguidas ao PJe 1.x de uma seção que falham e fazem o lote parar de pedir a ela; o bloqueio basta uma vez.
 _FALHAS_QUE_ENCERRAM_A_SECAO = 2
 
 _PODE_NAO_EXISTIR = "que pode não existir ou estar em segredo de justiça"
@@ -50,10 +50,16 @@ class TRF5Scraper(TRFConsultaScraper):
     baixados que não foram migrados em 2025. Cada busca no 1.x exige ler um captcha de imagem, com o extra
     ``juscraper[captcha]``; sem ele, só o 2.x é consultado, e o aviso diz isso. O ``vinculos`` só confere se o número
     está no 1.x e não traz os vínculos de lá.
+
+    O ``bloqueio_anti_bot`` do 1.x de uma seção não encerra o lote: só ela deixa de receber pedidos, e os números dela
+    que o 2.x não acha saem com esse motivo. O bloqueio do 2.x encerra o lote.
     """
 
     BASE_URL = "https://pje1g.trf5.jus.br/pjeconsulta/"
     TRIBUNAL_NAME = "TRF5"
+
+    # Se a última consulta parou no bloqueio de uma seção, e não no do PJe 2.x.
+    _bloqueio_de_secao = False
 
     @cached_property
     def _secoes(self) -> dict[str, PJe1xDaSecao]:
@@ -71,6 +77,10 @@ class TRF5Scraper(TRFConsultaScraper):
     def _comecar_lote(self) -> None:
         super()._comecar_lote()
         self._falhas_da_secao.clear()
+
+    def _bloqueio_e_de_parte(self) -> bool:
+        """O bloqueio do PJe 1.x de uma seção: o 2.x e as outras seções são outros servidores."""
+        return self._bloqueio_de_secao
 
     def _consultar(self, cnj: str, pecas_dir: str | None) -> ConsultaComPecas[str]:
         """A consulta de um CNJ no PJe 2.x e, se ele não o acha, no 1.x da seção judiciária do número."""
@@ -95,14 +105,23 @@ class TRF5Scraper(TRFConsultaScraper):
         self, cnj: str, consulta: ConsultaComPecas[str], pedir: Callable[[PJe1xDaSecao], ConsultaComPecas[str]]
     ) -> ConsultaComPecas[str]:
         """A ``consulta`` do PJe 2.x ou, se ele não achou o ``cnj``, a que ``pedir`` faz à seção dele no 1.x."""
+        self._bloqueio_de_secao = False
         uf = secao_do_numero(cnj)
         if consulta.motivo != MOTIVO_NAO_ENCONTRADO or uf is None:
             return consulta
         if not txtcaptcha_instalado():
             # A pasta de ``retomada`` não guarda como definitivo o que só o 2.x respondeu.
             return consulta._replace(passageira=MOTIVO_SEM_CONSULTA)
+        consulta = self._pedir_a_secao(uf, consulta, pedir)
+        self._bloqueio_de_secao = consulta.motivo == MOTIVO_BLOQUEIO_ANTI_BOT
+        return consulta
+
+    def _pedir_a_secao(
+        self, uf: str, consulta: ConsultaComPecas[str], pedir: Callable[[PJe1xDaSecao], ConsultaComPecas[str]]
+    ) -> ConsultaComPecas[str]:
+        """A consulta de ``pedir`` à seção ``uf`` ou, se o lote já parou de pedir a ela, a ``consulta`` com o motivo."""
         falhas = self._falhas_da_secao.setdefault(uf, [])
-        if len(falhas) >= _FALHAS_QUE_ENCERRAM_A_SECAO:
+        if len(falhas) >= _FALHAS_QUE_ENCERRAM_A_SECAO or MOTIVO_BLOQUEIO_ANTI_BOT in falhas:
             return consulta._replace(motivo=falhas[-1])
         consulta = pedir(self._secao(uf))
         if consulta.motivo in {None, MOTIVO_NAO_ENCONTRADO}:

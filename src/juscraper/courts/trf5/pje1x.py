@@ -19,7 +19,6 @@ from urllib.parse import urlparse
 import requests
 
 from ...common.cnj import format_cnj
-from ...core.anti_bot import conferir_desafio_f5
 from ...core.captcha import decifrar_captcha
 from ...core.exceptions import CaptchaEsgotadoError, PaginaInesperadaError
 from ...core.html import css_first, css_select, parse_html
@@ -174,13 +173,8 @@ class PJe1xDaSecao(TRFConsultaScraper):
 
     def _pedir(self, metodo: str, caminho: str, **kwargs: Any) -> requests.Response:
         """Um pedido do perfil ``cpopg``, que levanta no bloqueio anti-bot (o F5 está na frente do portal)."""
-
-        def conferir_resposta(resposta: requests.Response) -> None:
-            conferir_bloqueio(self)(resposta)
-            conferir_desafio_f5(resposta, self.TRIBUNAL_NAME, "Aguarde alguns minutos antes de tentar de novo.")
-
         return requisitar_pelo_raspador(self)(
-            metodo, self.BASE_URL + caminho, perfil="cpopg", on_response=conferir_resposta, **kwargs
+            metodo, self.BASE_URL + caminho, perfil="cpopg", on_response=conferir_bloqueio(self), **kwargs
         )
 
     def _fetch_one_na_sessao(self, id_cnj_clean: str) -> str | None:

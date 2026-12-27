@@ -208,6 +208,10 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         """Zera as contagens de falhas seguidas, que valem dentro de um lote."""
         self._renovacoes_falhas = 0
 
+    def _bloqueio_e_de_parte(self) -> bool:
+        """Se a falha da última consulta, que encerraria o lote, só vale para parte dos números; aqui, nunca."""
+        return False
+
     # --- internal helpers -----------------------------------------------
 
     def _ensure_field_ids(self) -> FormFieldIds:
@@ -314,6 +318,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 lambda _cnj, motivo: _Consulta(None, motivo or MOTIVO_RESPOSTA_INESPERADA, [], []),
                 sleep_time=self.sleep_time,
                 encerrar=self._sessao_recusada_sempre,
+                segue=self._bloqueio_e_de_parte,
                 tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
                 motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
                 # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
@@ -495,7 +500,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 e ``nao_encontrado``. As falhas saem num ``UserWarning`` ao fim. O
                 bloqueio anti-bot, o erro ao gravar uma peça e
                 ``max_renovacoes_falhas_seguidas`` sessões renovadas que voltam
-                expiradas encerram o lote, sem novos pedidos.
+                expiradas encerram o lote, sem novos pedidos; no TRF5, o
+                bloqueio do PJe 1.x de uma seção judiciária para só ela.
 
         Avisos:
             ``UserWarning``: ``diretorio`` sem ``download_pecas=True``.
@@ -590,7 +596,10 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             return lidos
 
         fonte = FonteDeVinculos(self.TRIBUNAL_NAME, "cpopg", ler, logger)
-        tabela = coletar_vinculos(inp, fonte, sleep_time=self.sleep_time, encerrar=self._sessao_recusada_sempre)
+        tabela = coletar_vinculos(
+            inp, fonte, sleep_time=self.sleep_time,
+            encerrar=self._sessao_recusada_sempre, segue=self._bloqueio_e_de_parte,
+        )
         avisar_falhas_dos_vinculos(
             tabela, self._rotulo("vinculos"), sinal_nao_encontrado=self._sinal_nao_encontrado("vinculos")
         )
