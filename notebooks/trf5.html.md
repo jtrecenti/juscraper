@@ -25,11 +25,11 @@ df[["id_cnj", "processo", "classe", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-(1, 13)
+(1, 14)
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.51s/it]
+TRF5 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.38s/it]
 ```
 
 ## Colunas disponíveis
@@ -38,7 +38,7 @@ TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.51s/it]
 df.columns.tolist()
 ```
 
-As três primeiras colunas são os valores escalares padrão (um valor por célula); as quatro últimas são listas e trazem os dados aninhados (partes, movimentações e documentos juntados).
+As colunas antes de `polo_ativo`, e também `id_cnj` e `motivo_falha`, têm um valor por célula; `polo_ativo`, `polo_passivo`, `outros_interessados` (Ministério Público como fiscal da lei, terceiros, peritos), `movimentacoes` e `documentos` são listas e trazem os dados aninhados.
 
 ## Movimentações
 
@@ -92,7 +92,7 @@ df_batch[["id_cnj", "processo", "classe", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 2/2 [00:03<00:00,  1.86s/it]
+TRF5 cpopg: 100%|██████████| 2/2 [00:04<00:00,  2.04s/it]
 ```
 
 ## Processos que o portal público não devolve
@@ -113,7 +113,7 @@ motivo_falha: nao_encontrado
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  5.69it/s]
+TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  6.41it/s]
 
 /tmp/ipykernel.py:3: UserWarning: TRF5Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994050000: nao_encontrado. nao_encontrado: o processo não está na consulta pública ou está sob sigilo. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
   df_missing = trf5.cpopg("00000000020994050000")
@@ -135,11 +135,11 @@ df_again[["id_cnj", "processo", "data_distribuicao"]]
 ```
 
 ```myst-ansi
-got 1 HTML(s), 80064 chars
+got 1 HTML(s), 80658 chars
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  1.04it/s]
+TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  1.23it/s]
 ```
 
 ## Download das peças (anexos)
@@ -167,9 +167,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
 ```myst-ansi
 saved 1 peça(s)
-  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpzxeowoij/00584573120254058000/145557160.html
+  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpqlv_nfz0/00584573120254058000/145557160.html
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.18s/it]
+TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.15s/it]
 ```

@@ -6694,11 +6694,11 @@ df[["id_cnj", "processo", "classe", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-(1, 13)
+(1, 14)
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.51s/it]
+TRF5 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.38s/it]
 ```
 
 ## Colunas disponíveis
@@ -6707,7 +6707,7 @@ TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.51s/it]
 df.columns.tolist()
 ```
 
-As três primeiras colunas são os valores escalares padrão (um valor por célula); as quatro últimas são listas e trazem os dados aninhados (partes, movimentações e documentos juntados).
+As colunas antes de `polo_ativo`, e também `id_cnj` e `motivo_falha`, têm um valor por célula; `polo_ativo`, `polo_passivo`, `outros_interessados` (Ministério Público como fiscal da lei, terceiros, peritos), `movimentacoes` e `documentos` são listas e trazem os dados aninhados.
 
 ## Movimentações
 
@@ -6761,7 +6761,7 @@ df_batch[["id_cnj", "processo", "classe", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 2/2 [00:03<00:00,  1.86s/it]
+TRF5 cpopg: 100%|██████████| 2/2 [00:04<00:00,  2.04s/it]
 ```
 
 ## Processos que o portal público não devolve
@@ -6782,7 +6782,7 @@ motivo_falha: nao_encontrado
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  5.69it/s]
+TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  6.41it/s]
 
 /tmp/ipykernel.py:3: UserWarning: TRF5Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994050000: nao_encontrado. nao_encontrado: o processo não está na consulta pública ou está sob sigilo. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
   df_missing = trf5.cpopg("00000000020994050000")
@@ -6804,11 +6804,11 @@ df_again[["id_cnj", "processo", "data_distribuicao"]]
 ```
 
 ```myst-ansi
-got 1 HTML(s), 80064 chars
+got 1 HTML(s), 80658 chars
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  1.04it/s]
+TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  1.23it/s]
 ```
 
 ## Download das peças (anexos)
@@ -6836,11 +6836,11 @@ with tempfile.TemporaryDirectory() as tmp:
 
 ```myst-ansi
 saved 1 peça(s)
-  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpzxeowoij/00584573120254058000/145557160.html
+  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpqlv_nfz0/00584573120254058000/145557160.html
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.18s/it]
+TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.15s/it]
 ```
 
 
@@ -13469,7 +13469,7 @@ Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado tam
 
 ### Movimentações atrás de um botão
 
-**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em “Exibir movimentações”, cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras, e só as 10 primeiras partes de cada polo; o resto fica nos números de página sob cada tabela. No eproc do TRF6, ela mostra só os 10 últimos eventos, e os outros ficam atrás do link “Clique aqui para listar todos os eventos”, no fim da página.
+**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em “Exibir movimentações”, cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras, e só as 10 primeiras pessoas de cada polo e do quadro “Outros interessados”, onde ficam o Ministério Público como fiscal da lei, os terceiros e os peritos; o resto fica nos números de página sob cada tabela. No eproc do TRF6, ela mostra só os 10 últimos eventos, e os outros ficam atrás do link “Clique aqui para listar todos os eventos”, no fim da página.
 
 **Por que passa despercebido.** A página do processo vem completa, com partes, classe e assunto.
 
@@ -29291,8 +29291,8 @@ uma só vale na sessão que abriu o detalhe.
   Uma linha por CNJ, com `id_cnj`, `processo`, `classe`,
   : `assunto`, `data_distribuicao` (`date`), `orgao_julgador`,
     `jurisdicao`, `endereco_orgao`, `polo_ativo`,
-    `polo_passivo`, `movimentacoes`, `documentos` (nas duas,
-    `data` em `date` e `data_hora` em `datetime`) e
+    `polo_passivo`, `outros_interessados`, `movimentacoes`,
+    `documentos` (nas duas, `data` em `date` e `data_hora` em `datetime`) e
     `motivo_falha`; com `download_pecas=True`, também `pecas`
     (caminhos gravados) e `pecas_falhas` (`{"id", "motivo_falha"}`
     das que faltam). `motivo_falha` é `None` no processo
