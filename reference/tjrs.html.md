@@ -103,9 +103,9 @@ Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o 
     três. `instancia` é `"segundo_grau"` na primeira,
     `"turma_recursal"` na segunda e vazia na terceira, o tribunal
     extinto em 1998.
-    `tipo_decisao`, tirada de `tipo_documento`, é `"acordao"` ou
-    `"monocratica"`, e vazia na decisão de admissibilidade de recurso
-    (`"Admissibilidade"`).
+    `tipo_decisao`, tirada de `tipo_documento`, é `"acordao"`,
+    `"monocratica"` ou, na decisão que admite ou não o recurso,
+    `"admissibilidade"`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 

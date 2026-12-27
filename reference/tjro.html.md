@@ -119,8 +119,9 @@ inteiro.
     outra coisa, o `grau_jurisdicao`, que vale 2 também nas
     turmas recursais.
     `tipo_decisao`, tirada de `tipo`, é `"acordao"`,
-    `"monocratica"` ou `"sentenca"`. Sai vazia na ementa, no voto e
-    no relatório, que são partes do julgamento: filtrar por
+    `"monocratica"`, `"sentenca"` ou `"decisao_primeiro_grau"`. As
+    partes do julgamento, que o portal publica à parte, saem com
+    `"ementa"`, `"voto"` ou `"relatorio"`: filtrar por
     `"acordao"` deixa uma linha por acórdão, sem a da ementa.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)

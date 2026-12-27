@@ -649,11 +649,13 @@ vazias nas linhas dos outros. <code class="docutils literal notranslate"><span c
 <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>, em todos menos o STM e o
 TSE, que não têm turma recursal; sai vazia quando não é de nenhuma
 das duas ou o portal não diz, como em toda linha do TJPB.
-<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> é <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code> ou
-<code class="docutils literal notranslate"><span class="pre">&quot;sentenca&quot;</span></code>, pelo que o portal declara, sem dedução pela classe
-nem pelo texto. Sai vazia em toda linha do TJGO e do STM, que não
-dizem o tipo, e no documento que não é nenhum dos três, como a
-súmula, o despacho e a ementa avulsa do TJRO.</p>
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> é <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;sentenca&quot;</span></code> ou outro valor da lista comum a todos os
+tribunais (<code class="docutils literal notranslate"><span class="pre">&quot;sumula&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;resolucao&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;ementa&quot;</span></code>…; ver “Buscar
+em vários tribunais” na documentação), pelo que o portal declara,
+sem dedução pela classe nem pelo texto. Sai vazia em toda linha do
+TJGO e do STM, que não dizem o tipo, e onde o rótulo do portal não
+basta, como na “monocrática” do TJBA que veio do SAJ.</p>
 </dd>
 </dl>
 </p>

@@ -103,8 +103,9 @@ repetidas, compare `id_jurisprudencia`.
     `instancia`, tirada dele, é `"segundo_grau"`,
     `"turma_recursal"` ou, nos documentos do primeiro grau, vazia;
     `tipo_decisao`, também tirada dele, é `"acordao"`,
-    `"monocratica"`, `"sentenca"` ou, nos despachos e nos termos
-    de audiência, vazia; e
+    `"monocratica"`, `"sentenca"`, `"decisao_presidencia"` (da
+    Vice-Presidência) e `"decisao_primeiro_grau"`, as duas com os
+    despachos, que o portal não separa, ou `"termo_audiencia"`; e
     `id_jurisprudencia`, o código que [`baixar_acordaos()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos)
     recebe. `relator` traz, nos documentos do primeiro grau, o
     magistrado que os assina. Nos acórdãos, `decisao` é só o parágrafo do

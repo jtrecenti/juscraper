@@ -90,9 +90,9 @@ ter os dois tipos num período, use só `data_publicacao_*`.
     órgão, diz de quem é a decisão: `"segundo_grau"` ou
     `"turma_recursal"`. O `turmaRecursal` da API falta nas
     monocráticas e vem falso nas Turmas Recursais Reunidas.
-    `tipo_decisao` é `"acordao"` ou `"monocratica"`, pela
-    base da API, e sai vazia nas decisões da Presidência
-    (`subbase == "decisoes-presidencia"`).
+    `tipo_decisao` é `"acordao"`, `"monocratica"` ou, nas
+    decisões da Presidência, `"decisao_presidencia"`, pela base da
+    API.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)

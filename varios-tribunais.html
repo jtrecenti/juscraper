@@ -530,7 +530,7 @@
 <td><p>De quem é a decisão: <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code></p></td>
-<td><p>O que ela é: <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;sentenca&quot;</span></code></p></td>
+<td><p>O que ela é: <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;sentenca&quot;</span></code> ou outro da <a class="reference internal" href="#tipos-de-decisao">lista de tipos</a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">relator</span></code></p></td>
 <td><p>Relator da decisão</p></td>
@@ -548,20 +548,103 @@
 </pre></div>
 </div>
 <p>A coluna sai vazia quando a decisão não é de nenhuma das duas ou o portal não diz de quem ela é, e o filtro acima mantém essas linhas; <code class="docutils literal notranslate"><span class="pre">df[&quot;instancia&quot;]</span> <span class="pre">==</span> <span class="pre">&quot;segundo_grau&quot;</span></code> as perde. O caso maior é o TJPB, em que ela sai vazia em toda linha (ver <a class="reference internal" href="api-conventions.html"><span class="std std-doc">Convenções da API</span></a>). No STM e no TSE, que não têm turma recursal, ela também sai vazia.</p>
-<p>A coluna <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> diz se a linha é um acórdão (<code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>), uma decisão monocrática (<code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>) ou uma sentença (<code class="docutils literal notranslate"><span class="pre">&quot;sentenca&quot;</span></code>), com os mesmos valores em todo tribunal. Para tirar as monocráticas:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"tipo_decisao"</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"monocratica"</span><span class="p">]</span>
+<section id="tipos-de-decisao">
+<span id="os-tipos-de-decisao"></span><h3>Os tipos de decisão<a class="headerlink" href="#tipos-de-decisao" title="Link para este cabeçalho">¶</a></h3>
+<p>A coluna <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> diz o que é cada documento, com os mesmos valores em todo tribunal. Quase tudo é acórdão, decisão monocrática ou sentença; os outros valores separam o que alguns portais publicam na mesma busca:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Valor</p></th>
+<th class="head"><p>O que é</p></th>
+<th class="head"><p>Onde aparece</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">acordao</span></code></p></td>
+<td><p>Decisão colegiada</p></td>
+<td><p>Todos os que dizem o tipo</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">monocratica</span></code></p></td>
+<td><p>Decisão de um só relator, no 2º grau, nas turmas recursais ou nos tribunais eleitorais</p></td>
+<td><p>Quase todos</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sentenca</span></code></p></td>
+<td><p>Sentença do 1º grau</p></td>
+<td><p>TJRN, TJRO, TJSC, TJTO e TSE</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">decisao_primeiro_grau</span></code></p></td>
+<td><p>Decisão do juiz de 1º grau que não é sentença. No TJSC, inclui os despachos, que o portal não separa</p></td>
+<td><p>TJRN, TJRO e TJSC</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">decisao_presidencia</span></code></p></td>
+<td><p>Decisão da Presidência ou da Vice-Presidência do tribunal, que o portal põe à parte das monocráticas. No TJSC, também inclui os despachos</p></td>
+<td><p>TJDFT, TJMG e TJSC</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">admissibilidade</span></code></p></td>
+<td><p>Decisão que admite ou não um recurso</p></td>
+<td><p>TJRS</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">termo_audiencia</span></code></p></td>
+<td><p>Termo de audiência do 1º grau</p></td>
+<td><p>TJSC</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">decisao_sem_resolucao</span></code></p></td>
+<td><p>“Decisão sem resolução”, o nome que o portal do TSE dá</p></td>
+<td><p>TSE</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">resolucao</span></code></p></td>
+<td><p>“Resolução”</p></td>
+<td><p>TSE</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sumula</span></code></p></td>
+<td><p>Enunciado de súmula do tribunal</p></td>
+<td><p>TJPI</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tese</span></code></p></td>
+<td><p>Tese de turma de uniformização</p></td>
+<td><p>TJPI</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ementa</span></code></p></td>
+<td><p>Só a ementa de um julgamento, num documento à parte</p></td>
+<td><p>TJRO e turmas recursais do TJMG</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">relatorio</span></code></p></td>
+<td><p>Só o relatório</p></td>
+<td><p>TJRO</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">voto</span></code></p></td>
+<td><p>Só um voto, inclusive o vencedor</p></td>
+<td><p>TJRO e turmas recursais do TJMG</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ata</span></code></p></td>
+<td><p>Ata da sessão de julgamento</p></td>
+<td><p>Turmas recursais do TJMG</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Os quatro últimos são partes de um julgamento, e o mesmo acórdão pode ocupar mais de uma linha. No TJRO, a busca padrão traz a ementa e o acórdão em linhas separadas. A súmula, a tese e o termo de audiência também não são decisão de um processo. Escolha os tipos que a pesquisa conta ou tire os que ela não conta:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"tipo_decisao"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"acordao"</span><span class="p">]</span>  <span class="c1"># só os acórdãos</span>
+
+<span class="n">fora</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ementa"</span><span class="p">,</span> <span class="s2">"relatorio"</span><span class="p">,</span> <span class="s2">"voto"</span><span class="p">,</span> <span class="s2">"ata"</span><span class="p">,</span> <span class="s2">"sumula"</span><span class="p">,</span> <span class="s2">"tese"</span><span class="p">,</span> <span class="s2">"termo_audiencia"</span><span class="p">]</span>
+<span class="n">df</span><span class="p">[</span><span class="o">~</span><span class="n">df</span><span class="p">[</span><span class="s2">"tipo_decisao"</span><span class="p">]</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">fora</span><span class="p">)]</span>  <span class="c1"># só decisões, e as linhas sem tipo</span>
 </pre></div>
 </div>
-<p>Ela só traz o que o portal diz, e sai vazia no resto; o filtro acima mantém essas linhas, e <code class="docutils literal notranslate"><span class="pre">df[&quot;tipo_decisao&quot;]</span> <span class="pre">==</span> <span class="pre">&quot;acordao&quot;</span></code> as perde. Sai vazia:</p>
+<p>Em dois tribunais, os dois filtros tiram mais do que linhas repetidas:</p>
+<ul class="simple">
+<li><p>nas turmas recursais do TJMG, a parte pode ser o único documento do julgamento. Até 2018, há processos só com o voto e a ata: para não perdê-los, conte processos, e não linhas;</p></li>
+<li><p>no TJRO, o texto da ementa só vem na linha <code class="docutils literal notranslate"><span class="pre">ementa</span></code>, e a do acórdão tem a coluna <code class="docutils literal notranslate"><span class="pre">ementa</span></code> vazia. Para ter os dois, junte as linhas antes de filtrar, como explica o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do <a class="reference internal" href="tribunais/tjro.html"><span class="std std-doc">TJRO</span></a>.</p></li>
+</ul>
+<p>O juscraper não deduz o tipo pela classe nem pelo texto. A coluna sai vazia quando o portal não o diz ou quando o rótulo dele não basta, e o segundo filtro acima mantém essas linhas, que o primeiro perde:</p>
 <ul class="simple">
 <li><p>em toda linha do TJGO e do STM, cuja busca não diz o tipo;</p></li>
 <li><p>nas bases antigas do TJES (os <code class="docutils literal notranslate"><span class="pre">core</span></code> <code class="docutils literal notranslate"><span class="pre">legado</span></code> e <code class="docutils literal notranslate"><span class="pre">turma_recursal_legado</span></code>), que também não dizem;</p></li>
 <li><p>nas decisões do TJBA que vieram do SAJ e que o portal chama de monocráticas: todas as conferidas eram acórdãos (ver <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">Condutas dos sistemas</span></a>);</p></li>
-<li><p>no documento que não é nenhum dos três, ou que é só uma parte do julgamento: a súmula e a tese do TJPI, a “Resolução” e a “Decisão sem resolução” do TSE, os despachos e termos de audiência do TJSC, as decisões de admissibilidade de recurso do TJRS, as da Presidência do TJDFT e as da Vice-Presidência do TJMG, a ementa, o voto e o relatório do TJRO;</p></li>
-<li><p>na decisão do juiz de 1º grau que não é sentença, no TJRN e no TJRO.</p></li>
+<li><p>no documento com um nome que o juscraper não conhece.</p></li>
 </ul>
 <p>O nome que o portal dá ao documento continua na tabela, na coluna própria de cada tribunal: <code class="docutils literal notranslate"><span class="pre">tipo_decisao_portal</span></code> (TJBA, TJPR, TJRN e TSE), <code class="docutils literal notranslate"><span class="pre">tipo</span></code> (TJMT, TJPA, TJPI e TJRO) ou <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> (TJMG, TJRJ, TJRS, TJSC e o eproc do TJSP).</p>
 <p>No TJRS, a sigla cobre três origens, que a coluna <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code>, a mesma do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJRS, separa: “Tribunal de Justiça do RS” (<code class="docutils literal notranslate"><span class="pre">instancia</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code>), “Turmas Recursais” (<code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>) e “Tribunal de Alçada do RS”, o tribunal extinto em 1998, com <code class="docutils literal notranslate"><span class="pre">instancia</span></code> vazia. Numa busca por “dano” sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre <code class="docutils literal notranslate"><span class="pre">instancia</span> <span class="pre">==</span> <span class="pre">&quot;segundo_grau&quot;</span></code>.</p>
+</section>
 </section>
 <section id="os-parametros">
 <h2>Os parâmetros<a class="headerlink" href="#os-parametros" title="Link para este cabeçalho">¶</a></h2>
@@ -951,7 +1034,10 @@
             <ul>
 <li><a class="reference internal" href="#">Buscar em vários tribunais</a><ul>
 <li><a class="reference internal" href="#todos-os-tribunais">Todos os tribunais</a></li>
-<li><a class="reference internal" href="#o-que-vem-na-tabela">O que vem na tabela</a></li>
+<li><a class="reference internal" href="#o-que-vem-na-tabela">O que vem na tabela</a><ul>
+<li><a class="reference internal" href="#tipos-de-decisao">Os tipos de decisão</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#os-parametros">Os parâmetros</a></li>
 <li><a class="reference internal" href="#o-que-e-conferido-antes-do-primeiro-pedido">O que é conferido antes do primeiro pedido</a></li>
 <li><a class="reference internal" href="#quando-um-tribunal-falha">Quando um tribunal falha</a></li>

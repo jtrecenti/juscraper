@@ -1185,9 +1185,10 @@ saiu na 0.7.0 e levanta <code class="docutils literal notranslate"><span class="
 usava os nomes ou os comportamentos antigos.</p>
 <section id="cjsg-a-coluna-tipo-decisao-com-os-mesmos-valores-em-todos-os-tribunais-depois-da-0-7-0">
 <h3><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: a coluna <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> com os mesmos valores em todos os tribunais (depois da 0.7.0)<a class="headerlink" href="#cjsg-a-coluna-tipo-decisao-com-os-mesmos-valores-em-todos-os-tribunais-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> diz o que é cada decisão com três valores, os mesmos em todo
-<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;sentenca&quot;</span></code>. Sai vazia quando o portal
-não diz o tipo ou quando o documento não é nenhum dos três. Em dois tribunais,
+<p><code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> diz o que é cada decisão com os mesmos valores em todo <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>:
+<code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;sentenca&quot;</span></code> e, para os outros documentos que
+alguns portais publicam, os da <a class="reference internal" href="varios-tribunais.html#tipos-de-decisao"><span class="std std-ref">lista de tipos</span></a>.
+Sai vazia quando o portal não diz o tipo ou o rótulo dele não basta. Em dois tribunais,
 a coluna já existia com o rótulo do portal, que passa para
 <code class="docutils literal notranslate"><span class="pre">tipo_decisao_portal</span></code>, sem mudança:</p>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1213,7 +1214,7 @@ a coluna já existia com o rótulo do portal, que passa para
 </tr>
 <tr class="row-odd"><td><p>TJRN</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;Decisão&quot;</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, ou vazia nas do 1º grau</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, ou <code class="docutils literal notranslate"><span class="pre">&quot;decisao_primeiro_grau&quot;</span></code> nas do 1º grau</p></td>
 </tr>
 <tr class="row-even"><td><p>TJRN</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">&quot;Sentença&quot;</span></code></p></td>
