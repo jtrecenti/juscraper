@@ -6,7 +6,10 @@ Referência completa do raspador do TRF5. Para uma visão geral, com exemplos e 
 
 Base: `TRFConsultaScraper`
 
-Raspador do TRF5: consulta pública do PJe (1º grau).
+Raspador do TRF5: consulta pública do PJe 2.x (1º grau).
+
+O processo que ficou no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025, sai
+`nao_encontrado`, igual ao que não existe ou está em segredo de justiça; o aviso diz onde procurá-lo.
 
 #### BASE_URL *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'https://pje1g.trf5.jus.br/pjeconsulta/'*
 
@@ -18,6 +21,10 @@ log, barra de progresso e mensagens.
 
 * **Type:**
   Sigla (`"TRF5"`)
+
+#### SINAL_NAO_ENCONTRADO *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)]* *= 'a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado no PJe 1.x, como os baixados que não foram migrados em 2025; procure-o na "Consulta Pública PJe 1.X" da seção judiciária, em https://www.trf5.jus.br/index.php/pje'*
+
+O que `nao_encontrado` quer dizer nesta instalação, para o aviso; `None` usa o texto comum.
 
 #### CLASSE_FIELD_NAME *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'classeJudicial'*
 

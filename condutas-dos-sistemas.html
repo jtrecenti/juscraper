@@ -1376,6 +1376,35 @@
 <p>Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 29/04/2026. No DataJud, de 3.739 números de Minas ajuizados em cinco dias e registrados no TRF6, 2.944 (79%) estavam também no TRF1; quem consultava só o índice do TRF1 perdia os outros. Os processos que começaram no segundo grau (<code class="docutils literal notranslate"><span class="pre">4.01.0000</span></code>) e nas turmas recursais não dizem no número de que estado são, e por isso não dá para saber quais foram para o TRF6.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1470">#1470</a> (sondagens de 26/12/2026). <code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.vinculos</span></code> procuram esses números no TRF6 e, se ele não os tem, no TRF1; o DataJud, consultado pelo número, usa os dois índices; e as consultas do TRF1 avisam.</p>
 </section>
+<section id="processo-encerrado-que-ficou-so-no-sistema-antigo">
+<h3>Processo encerrado que ficou só no sistema antigo<a class="headerlink" href="#processo-encerrado-que-ficou-so-no-sistema-antigo" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> A Justiça Federal da 5ª Região trocou de versão do PJe em 2025. O <a class="reference external" href="https://espacomemoria.jfpe.jus.br/biblioteca/atos/Ato_423_2025.pdf">Ato 423/2025</a> mandou migrar os processos em tramitação para o PJe 2.x. Os outros ficaram no PJe 1.x, que continua no ar com uma consulta para cada seção judiciária (Alagoas, Ceará, Paraíba, Pernambuco, Rio Grande do Norte e Sergipe). A consulta do PJe 2.x, a única das varas e dos juizados que a página de busca processual do tribunal lista, responde que não achou nada, sem dizer que o processo pode estar na outra.</p>
+<p><strong>Por que passa despercebido.</strong> A resposta é a mesma do número que não existe e do processo em segredo de justiça.</p>
+<p><strong>O efeito na pesquisa.</strong> Quem consulta uma lista de processos perde sobretudo os encerrados, e o que sobra parece mais lento e menos resolvido do que é. Em 26/12/2026, 13 de 13 ações civis públicas que o DataJud registra no 1º grau do TRF5 (sete com número de 2023 e seis com número mais antigo) não apareciam no PJe 2.x. No DataJud, todas tinham baixa definitiva.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Onde os números foram procurados (26/12/2026)</p></th>
+<th class="head"><p>Resultado</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>PJe 2.x, 15 números: os 13 e mais um de Alagoas e um de Sergipe</p></td>
+<td><p>nenhum achado</p></td>
+</tr>
+<tr class="row-odd"><td><p>PJe 1.x, 6 dos 15, de cinco seções</p></td>
+<td><p>os 6 achados</p></td>
+</tr>
+<tr class="row-even"><td><p>PJe 1.x do Ceará</p></td>
+<td><p>fora do ar (erro 503) em duas tentativas</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Dos 6, cinco tinham como último evento a baixa definitiva, e o de Alagoas, uma certidão de trânsito em julgado. Um deles veio da Justiça estadual e manteve o número do TJPE. O processo migrado também aparece no PJe 1.x, numa cópia que termina no envio ao “outro sistema eletrônico”; um processo baixado já no PJe 2.x aparece nele. No DataJud, 811.710 dos 1.442.610 processos de 1º grau no PJe do TRF5 (56%) têm baixa definitiva. É o máximo que pode estar nessa situação, e não a medida dela, porque a conta inclui os que foram baixados já no PJe 2.x.</p>
+<p>No TJPE, que usa o mesmo sistema, a consulta mostra processo arquivado: um de três consultados, todos com baixa no DataJud, apareceu. Os outros dois, de 2014 e 2015, não, e não sabemos por quê.</p>
+<p><em>Fontes:</em> <a class="reference external" href="https://www.trf5.jus.br/index.php/pje">consultas do PJe</a> e Atos 423 e <a class="reference external" href="https://www.jfal.jus.br/noticias/6482/Ato%20da%20Presidencia%20454-2025.%20Suspensa%CC%83o%20prazo%20-%20migrac%CC%A7a%CC%83o%20PJe%20(1).pdf">454/2025</a> do TRF5; sondagens de 26/12/2026. O juscraper consulta só o PJe 2.x, e o aviso do <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> diz onde procurar o processo no 1.x.</p>
+</section>
 <section id="decisoes-monocraticas-que-param-numa-data">
 <h3>Decisões monocráticas que param numa data<a class="headerlink" href="#decisoes-monocraticas-que-param-numa-data" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que o sistema faz.</strong> No buscador de jurisprudência do eproc do TJSP, as decisões monocráticas do 2º grau param em 13/11/2026. Em 25/12/2026, a busca por “recurso” achava 10.722 monocráticas julgadas de 14/10 a 13/11/2026 e nenhuma de 14/11 a 25/12/2026. Os acórdãos do mesmo grau continuavam entrando: 48.385 no segundo período. Não se sabe se o tribunal deixou de publicá-las ali ou se a carga está atrasada.</p>
@@ -1786,6 +1815,7 @@
 <li><a class="reference internal" href="#registros-que-nao-sao-do-tribunal">Registros que não são do tribunal</a></li>
 <li><a class="reference internal" href="#tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-so-uma-parte-das-decisoes">Tribunal que troca de sistema: a busca antiga continua no ar, com só uma parte das decisões</a></li>
 <li><a class="reference internal" href="#processo-que-mudou-de-tribunal-com-uma-copia-parada-no-antigo">Processo que mudou de tribunal, com uma cópia parada no antigo</a></li>
+<li><a class="reference internal" href="#processo-encerrado-que-ficou-so-no-sistema-antigo">Processo encerrado que ficou só no sistema antigo</a></li>
 <li><a class="reference internal" href="#decisoes-monocraticas-que-param-numa-data">Decisões monocráticas que param numa data</a></li>
 <li><a class="reference internal" href="#busca-no-inteiro-teor-que-nao-le-as-decisoes-do-sistema-novo">Busca no inteiro teor que não lê as decisões do sistema novo</a></li>
 <li><a class="reference internal" href="#busca-no-inteiro-teor-que-so-alcanca-os-acordaos-recentes">Busca no inteiro teor que só alcança os acórdãos recentes</a></li>

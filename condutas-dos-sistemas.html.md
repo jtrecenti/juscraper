@@ -739,6 +739,26 @@ Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 2
 
 *Fonte:* [#1470](https://github.com/jtrecenti/juscraper/issues/1470) (sondagens de 26/12/2026). `jus.cpopg` e `jus.vinculos` procuram esses números no TRF6 e, se ele não os tem, no TRF1; o DataJud, consultado pelo número, usa os dois índices; e as consultas do TRF1 avisam.
 
+### Processo encerrado que ficou só no sistema antigo
+
+**O que o sistema faz.** A Justiça Federal da 5ª Região trocou de versão do PJe em 2025. O [Ato 423/2025](https://espacomemoria.jfpe.jus.br/biblioteca/atos/Ato_423_2025.pdf) mandou migrar os processos em tramitação para o PJe 2.x. Os outros ficaram no PJe 1.x, que continua no ar com uma consulta para cada seção judiciária (Alagoas, Ceará, Paraíba, Pernambuco, Rio Grande do Norte e Sergipe). A consulta do PJe 2.x, a única das varas e dos juizados que a página de busca processual do tribunal lista, responde que não achou nada, sem dizer que o processo pode estar na outra.
+
+**Por que passa despercebido.** A resposta é a mesma do número que não existe e do processo em segredo de justiça.
+
+**O efeito na pesquisa.** Quem consulta uma lista de processos perde sobretudo os encerrados, e o que sobra parece mais lento e menos resolvido do que é. Em 26/12/2026, 13 de 13 ações civis públicas que o DataJud registra no 1º grau do TRF5 (sete com número de 2023 e seis com número mais antigo) não apareciam no PJe 2.x. No DataJud, todas tinham baixa definitiva.
+
+| Onde os números foram procurados (26/12/2026)                   | Resultado                                |
+|-----------------------------------------------------------------|------------------------------------------|
+| PJe 2.x, 15 números: os 13 e mais um de Alagoas e um de Sergipe | nenhum achado                            |
+| PJe 1.x, 6 dos 15, de cinco seções                              | os 6 achados                             |
+| PJe 1.x do Ceará                                                | fora do ar (erro 503) em duas tentativas |
+
+Dos 6, cinco tinham como último evento a baixa definitiva, e o de Alagoas, uma certidão de trânsito em julgado. Um deles veio da Justiça estadual e manteve o número do TJPE. O processo migrado também aparece no PJe 1.x, numa cópia que termina no envio ao “outro sistema eletrônico”; um processo baixado já no PJe 2.x aparece nele. No DataJud, 811.710 dos 1.442.610 processos de 1º grau no PJe do TRF5 (56%) têm baixa definitiva. É o máximo que pode estar nessa situação, e não a medida dela, porque a conta inclui os que foram baixados já no PJe 2.x.
+
+No TJPE, que usa o mesmo sistema, a consulta mostra processo arquivado: um de três consultados, todos com baixa no DataJud, apareceu. Os outros dois, de 2014 e 2015, não, e não sabemos por quê.
+
+*Fontes:* [consultas do PJe](https://www.trf5.jus.br/index.php/pje) e Atos 423 e [454/2025](https://www.jfal.jus.br/noticias/6482/Ato%20da%20Presidencia%20454-2025.%20Suspensa%CC%83o%20prazo%20-%20migrac%CC%A7a%CC%83o%20PJe%20(1).pdf) do TRF5; sondagens de 26/12/2026. O juscraper consulta só o PJe 2.x, e o aviso do `nao_encontrado` diz onde procurar o processo no 1.x.
+
 ### Decisões monocráticas que param numa data
 
 **O que o sistema faz.** No buscador de jurisprudência do eproc do TJSP, as decisões monocráticas do 2º grau param em 13/11/2026. Em 25/12/2026, a busca por “recurso” achava 10.722 monocráticas julgadas de 14/10 a 13/11/2026 e nenhuma de 14/11 a 25/12/2026. Os acórdãos do mesmo grau continuavam entrando: 48.385 no segundo período. Não se sabe se o tribunal deixou de publicá-las ali ou se a carga está atrasada.

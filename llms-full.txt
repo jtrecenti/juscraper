@@ -402,7 +402,7 @@ Em quatro tribunais que usam o PJe, `vinculos` devolve a mesma tabela, mas cada 
 
 No TRF1 e no TRF3, `vinculos` consulta os dois graus, e cada número sai com pelo menos uma linha de cada um; a coluna `fonte` diz qual (`cpopg` é o 1º grau, `cposg`, o 2º). Os embargos, os cumprimentos com número próprio e os agravos de instrumento não aparecem a partir do principal. No TRF5 e no TJPE, a consulta é só do 1º grau, e a apelação e o agravo não aparecem.
 
-Nesses quatro, `situacao` nunca sai `sem_vinculo`. O campo “Processo referência” fica vazio em parte dos processos que têm um principal, e o sistema não diz que não há. O número sem nada a mostrar sai `nao_informado`: com `motivo_falha` vazio, a consulta tem o processo e não mostra vínculo; com `nao_encontrado`, ela não tem o número, que pode não existir ou estar em segredo de justiça. No TRF1 e no TRF3, `nao_encontrado` numa só das duas linhas é comum e não gera aviso: o processo sem recurso não está no 2º grau, nem o agravo de instrumento, no 1º.
+Nesses quatro, `situacao` nunca sai `sem_vinculo`. O campo “Processo referência” fica vazio em parte dos processos que têm um principal, e o sistema não diz que não há. O número sem nada a mostrar sai `nao_informado`: com `motivo_falha` vazio, a consulta tem o processo e não mostra vínculo; com `nao_encontrado`, ela não tem o número, que pode não existir, estar em segredo de justiça ou, no TRF5, ter ficado no PJe antigo. No TRF1 e no TRF3, `nao_encontrado` numa só das duas linhas é comum e não gera aviso: o processo sem recurso não está no 2º grau, nem o agravo de instrumento, no 1º.
 
 A busca do PJe não tem segunda página: mostra no máximo 30 processos no TJPE e um no TRF5. Quando há mais, `vinculos` a repete por períodos da data de autuação, com até 30 buscas a mais por número, e junta os resultados. Se ainda assim faltar algum (a data não separa os autuados no mesmo dia, o que é comum no TRF5), o número sai com os vínculos encontrados e mais uma linha `nao_informado`, e um aviso diz quais números ficaram incompletos.
 
@@ -6766,7 +6766,7 @@ TRF5 cpopg: 100%|██████████| 2/2 [00:04<00:00,  2.04s/it]
 
 ## Processos que o portal público não devolve
 
-Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), a linha traz só `id_cnj` e `motivo_falha` igual a `nao_encontrado`, com um `UserWarning`. As outras colunas voltam como `None`/`NaN`, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
+Quando um CNJ não aparece na consulta pública (não existe, está em segredo de justiça ou ficou no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025; veja [onde procurar](https://www.trf5.jus.br/index.php/pje)), a linha traz só `id_cnj` e `motivo_falha` igual a `nao_encontrado`, com um `UserWarning`. As outras colunas voltam como `None`/`NaN`, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
 
 ```ipython3
 import pandas as pd
@@ -6784,7 +6784,7 @@ motivo_falha: nao_encontrado
 ```myst-ansi
 TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  6.41it/s]
 
-/tmp/ipykernel.py:3: UserWarning: TRF5Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994050000: nao_encontrado. nao_encontrado: o processo não está na consulta pública ou está sob sigilo. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
+/tmp/ipykernel.py:3: UserWarning: TRF5Scraper.cpopg: 1 consulta(s) de processo falharam. Falhas: processo 00000000020994050000: nao_encontrado. nao_encontrado: a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado no PJe 1.x, como os baixados que não foram migrados em 2025; procure-o na "Consulta Pública PJe 1.X" da seção judiciária, em https://www.trf5.jus.br/index.php/pje. As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.
   df_missing = trf5.cpopg("00000000020994050000")
 ```
 
@@ -8466,6 +8466,8 @@ O JusBR e o PDPJ consultam processos de qualquer tribunal, mas pedem login; `jus
 
 No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc.
 
+No TRF5, a consulta é a do PJe 2.x. Os processos que não foram migrados para ele em 2025, como os baixados, continuam só no PJe 1.x da seção judiciária e saem com `nao_encontrado`. O aviso traz o endereço onde procurá-los.
+
 Para os recursos e cumprimentos de sentença ligados a cada número, use [`jus.vinculos`](vinculos.html.md).
 
 ## O que vem
@@ -8619,6 +8621,7 @@ A coluna `situacao` separa três respostas:
 - **Nada é deduzido.** Dois processos com as mesmas partes ou o mesmo assunto só aparecem ligados quando a fonte os liga.
 - **Taxas não se comparam entre tribunais.** Como cada portal mostra uma parte, a diferença entre dois tribunais pode ser só a do que cada um publica.
 - **No TJSP, a consulta é a do eSAJ.** O processo que corre no eproc sai `nao_encontrado`.
+- **No TRF5, a consulta é a do PJe 2.x.** O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai `nao_encontrado`.
 
 ## Quando um tribunal falha
 
@@ -12330,7 +12333,9 @@ falhas = res["basicos"].query("motivo_falha.notna()")
 No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
 `nao_encontrado` é o processo que a consulta pública não devolve: o que não
 existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
-grau. O portal não diz qual dos casos é.
+grau. O portal não diz qual dos casos é. No TRF5, é também o processo que ficou
+no PJe antigo (1.x), como os baixados que não foram migrados em 2025: o aviso
+diz onde procurá-lo ([Condutas dos sistemas](condutas-dos-sistemas.html.md)).
 
 No `cpopg` do JusBR, é o que a listagem responde com 404. No PDPJ, é o que a
 API diz não existir, menos no `existe`, em que a ausência é a resposta: a
@@ -13575,6 +13580,26 @@ No TJMG, as sentenças e a busca antiga das turmas recursais também continuam n
 Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 29/04/2026. No DataJud, de 3.739 números de Minas ajuizados em cinco dias e registrados no TRF6, 2.944 (79%) estavam também no TRF1; quem consultava só o índice do TRF1 perdia os outros. Os processos que começaram no segundo grau (`4.01.0000`) e nas turmas recursais não dizem no número de que estado são, e por isso não dá para saber quais foram para o TRF6.
 
 *Fonte:* [#1470](https://github.com/jtrecenti/juscraper/issues/1470) (sondagens de 26/12/2026). `jus.cpopg` e `jus.vinculos` procuram esses números no TRF6 e, se ele não os tem, no TRF1; o DataJud, consultado pelo número, usa os dois índices; e as consultas do TRF1 avisam.
+
+### Processo encerrado que ficou só no sistema antigo
+
+**O que o sistema faz.** A Justiça Federal da 5ª Região trocou de versão do PJe em 2025. O [Ato 423/2025](https://espacomemoria.jfpe.jus.br/biblioteca/atos/Ato_423_2025.pdf) mandou migrar os processos em tramitação para o PJe 2.x. Os outros ficaram no PJe 1.x, que continua no ar com uma consulta para cada seção judiciária (Alagoas, Ceará, Paraíba, Pernambuco, Rio Grande do Norte e Sergipe). A consulta do PJe 2.x, a única das varas e dos juizados que a página de busca processual do tribunal lista, responde que não achou nada, sem dizer que o processo pode estar na outra.
+
+**Por que passa despercebido.** A resposta é a mesma do número que não existe e do processo em segredo de justiça.
+
+**O efeito na pesquisa.** Quem consulta uma lista de processos perde sobretudo os encerrados, e o que sobra parece mais lento e menos resolvido do que é. Em 26/12/2026, 13 de 13 ações civis públicas que o DataJud registra no 1º grau do TRF5 (sete com número de 2023 e seis com número mais antigo) não apareciam no PJe 2.x. No DataJud, todas tinham baixa definitiva.
+
+| Onde os números foram procurados (26/12/2026)                   | Resultado                                |
+|-----------------------------------------------------------------|------------------------------------------|
+| PJe 2.x, 15 números: os 13 e mais um de Alagoas e um de Sergipe | nenhum achado                            |
+| PJe 1.x, 6 dos 15, de cinco seções                              | os 6 achados                             |
+| PJe 1.x do Ceará                                                | fora do ar (erro 503) em duas tentativas |
+
+Dos 6, cinco tinham como último evento a baixa definitiva, e o de Alagoas, uma certidão de trânsito em julgado. Um deles veio da Justiça estadual e manteve o número do TJPE. O processo migrado também aparece no PJe 1.x, numa cópia que termina no envio ao “outro sistema eletrônico”; um processo baixado já no PJe 2.x aparece nele. No DataJud, 811.710 dos 1.442.610 processos de 1º grau no PJe do TRF5 (56%) têm baixa definitiva. É o máximo que pode estar nessa situação, e não a medida dela, porque a conta inclui os que foram baixados já no PJe 2.x.
+
+No TJPE, que usa o mesmo sistema, a consulta mostra processo arquivado: um de três consultados, todos com baixa no DataJud, apareceu. Os outros dois, de 2014 e 2015, não, e não sabemos por quê.
+
+*Fontes:* [consultas do PJe](https://www.trf5.jus.br/index.php/pje) e Atos 423 e [454/2025](https://www.jfal.jus.br/noticias/6482/Ato%20da%20Presidencia%20454-2025.%20Suspensa%CC%83o%20prazo%20-%20migrac%CC%A7a%CC%83o%20PJe%20(1).pdf) do TRF5; sondagens de 26/12/2026. O juscraper consulta só o PJe 2.x, e o aviso do `nao_encontrado` diz onde procurar o processo no 1.x.
 
 ### Decisões monocráticas que param numa data
 
@@ -29221,7 +29246,10 @@ Referência completa do raspador do TRF5. Para uma visão geral, com exemplos e 
 
 Base: `TRFConsultaScraper`
 
-Raspador do TRF5: consulta pública do PJe (1º grau).
+Raspador do TRF5: consulta pública do PJe 2.x (1º grau).
+
+O processo que ficou no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025, sai
+`nao_encontrado`, igual ao que não existe ou está em segredo de justiça; o aviso diz onde procurá-lo.
 
 #### BASE_URL *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'https://pje1g.trf5.jus.br/pjeconsulta/'*
 
@@ -29233,6 +29261,10 @@ log, barra de progresso e mensagens.
 
 * **Type:**
   Sigla (`"TRF5"`)
+
+#### SINAL_NAO_ENCONTRADO *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)]* *= 'a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado no PJe 1.x, como os baixados que não foram migrados em 2025; procure-o na "Consulta Pública PJe 1.X" da seção judiciária, em https://www.trf5.jus.br/index.php/pje'*
+
+O que `nao_encontrado` quer dizer nesta instalação, para o aviso; `None` usa o texto comum.
 
 #### CLASSE_FIELD_NAME *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'classeJudicial'*
 

@@ -469,7 +469,9 @@
 <dt class="sig sig-object py" id="juscraper.courts.trf5.client.TRF5Scraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.trf5.client.</span></span><span class="sig-name descname"><span class="pre">TRF5Scraper</span></span><a class="headerlink" href="#juscraper.courts.trf5.client.TRF5Scraper" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">TRFConsultaScraper</span></code></p>
-<p>Raspador do TRF5: consulta pública do PJe (1º grau).</p>
+<p>Raspador do TRF5: consulta pública do PJe 2.x (1º grau).</p>
+<p>O processo que ficou no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025, sai
+<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, igual ao que não existe ou está em segredo de justiça; o aviso diz onde procurá-lo.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.trf5.client.TRF5Scraper.BASE_URL">
 <span class="sig-name descname"><span class="pre">BASE_URL</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'https://pje1g.trf5.jus.br/pjeconsulta/'</span></span><a class="headerlink" href="#juscraper.courts.trf5.client.TRF5Scraper.BASE_URL" title="Link para esta definição">¶</a></dt>
@@ -485,6 +487,12 @@
 <dd class="field-odd"><p>Sigla (<code class="docutils literal notranslate"><span class="pre">&quot;TRF5&quot;</span></code>)</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.courts.trf5.client.TRF5Scraper.SINAL_NAO_ENCONTRADO">
+<span class="sig-name descname"><span class="pre">SINAL_NAO_ENCONTRADO</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'a</span> <span class="pre">consulta</span> <span class="pre">do</span> <span class="pre">PJe</span> <span class="pre">2.x</span> <span class="pre">não</span> <span class="pre">mostra</span> <span class="pre">o</span> <span class="pre">processo,</span> <span class="pre">que</span> <span class="pre">pode</span> <span class="pre">não</span> <span class="pre">existir,</span> <span class="pre">estar</span> <span class="pre">em</span> <span class="pre">segredo</span> <span class="pre">de</span> <span class="pre">justiça</span> <span class="pre">ou</span> <span class="pre">ter</span> <span class="pre">ficado</span> <span class="pre">no</span> <span class="pre">PJe</span> <span class="pre">1.x,</span> <span class="pre">como</span> <span class="pre">os</span> <span class="pre">baixados</span> <span class="pre">que</span> <span class="pre">não</span> <span class="pre">foram</span> <span class="pre">migrados</span> <span class="pre">em</span> <span class="pre">2025;</span> <span class="pre">procure-o</span> <span class="pre">na</span> <span class="pre">&quot;Consulta</span> <span class="pre">Pública</span> <span class="pre">PJe</span> <span class="pre">1.X&quot;</span> <span class="pre">da</span> <span class="pre">seção</span> <span class="pre">judiciária,</span> <span class="pre">em</span> <span class="pre">https://www.trf5.jus.br/index.php/pje'</span></span><a class="headerlink" href="#juscraper.courts.trf5.client.TRF5Scraper.SINAL_NAO_ENCONTRADO" title="Link para esta definição">¶</a></dt>
+<dd><p>O que <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> quer dizer nesta instalação, para o aviso; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa o texto comum.</p>
 </dd></dl>
 
 <dl class="py attribute">
@@ -874,6 +882,7 @@ linha <code class="docutils literal notranslate"><span class="pre">nao_informado
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.BASE_URL"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.BASE_URL</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.TRIBUNAL_NAME"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.TRIBUNAL_NAME</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.SINAL_NAO_ENCONTRADO"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.SINAL_NAO_ENCONTRADO</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.CLASSE_FIELD_NAME"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.CLASSE_FIELD_NAME</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.INPUT_CPOPG"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.INPUT_CPOPG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.PADRAO_DA_CONSULTA"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.PADRAO_DA_CONSULTA</span></code></a></li>

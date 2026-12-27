@@ -31,6 +31,8 @@ O JusBR e o PDPJ consultam processos de qualquer tribunal, mas pedem login; `jus
 
 No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc.
 
+No TRF5, a consulta é a do PJe 2.x. Os processos que não foram migrados para ele em 2025, como os baixados, continuam só no PJe 1.x da seção judiciária e saem com `nao_encontrado`. O aviso traz o endereço onde procurá-los.
+
 Para os recursos e cumprimentos de sentença ligados a cada número, use [`jus.vinculos`](vinculos.html.md).
 
 ## O que vem
