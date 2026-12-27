@@ -113,10 +113,6 @@ def _processo_e_numero_do_themis(numero: object, documento: object) -> tuple[obj
     return cnj or numero, numero
 
 
-#: Como o portal grava a data sem hora: a meia-noite de Brasília em UTC. O ``T03`` vem também em datas do horário de
-#: verão (``2016-12-16T03:00:00Z``), em que o fuso daria 01:00.
-_SO_O_DIA = ("T03:00:00Z", "T02:00:00Z")
-
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     'processo', 'numero_themis', 'relator', 'orgao_julgador', 'data_julgamento', 'data_hora_julgamento',
@@ -176,8 +172,10 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     df = pd.DataFrame(resultados, columns=_COLUNAS)
     # O portal manda só os 20 dígitos; ``processo`` sai no formato CNJ, como nos outros tribunais.
     df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
-    # ``data_julgamento`` traz a hora em alguma decisão do Themis; nas demais, só o dia, sem hora a guardar.
-    so_o_dia = df["data_julgamento"].astype("string").str.endswith(_SO_O_DIA, na=False)
+    # ``data_julgamento`` traz a hora em alguma decisão do Themis; nas demais, só o dia, como a meia-noite de Brasília
+    # em UTC. O ``T03`` vem também no horário de verão (``2016-12-16T03:00:00Z``), em que o fuso daria 01:00.
+    # Medido em 26/12/2026: 62 de 63 decisões dos samples trazem só o dia.
+    so_o_dia = df["data_julgamento"].astype("string").str.endswith(("T03:00:00Z", "T02:00:00Z"), na=False)
     coerce_iso_date_and_datetime_columns(df, ["data_julgamento"])
     df["data_hora_julgamento"] = df["data_hora_julgamento"].mask(so_o_dia)
     coerce_iso_date_columns(df, ["data_publicacao"], com_hora=True)

@@ -38,6 +38,8 @@ PERMITIDOS = {
     ("courts/stm/download.py", "montar_consulta_avancada"): "#865 e comentário, medido em 29/11/2026",
     ("courts/tjba/download.py", "_to_iso"): "comentário, medido em 29/11/2026",
     ("courts/tjmt/download.py", "_to_end_of_day"): "#858, docstring de _to_end_of_day",
+    # Não monta limite: lê na resposta a data que o portal grava sem hora.
+    ("courts/tjrs/parse.py", "cjsg_parse_manager"): "comentário, medido em 26/12/2026",
 }
 
 

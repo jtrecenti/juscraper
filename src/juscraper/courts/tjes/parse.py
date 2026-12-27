@@ -238,10 +238,12 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
 
     # ``dt_juntada`` traz a hora, e ``data_julgamento``, só no ``turma_recursal_legado``: as datas do ``legado`` são
     # a meia-noite de Brasília.
-    com_hora, sem_hora = ["dt_juntada"], ["data_publicacao"]
-    (com_hora if "data_hora_julgamento" in df.columns else sem_hora).append("data_julgamento")
-    coerce_iso_date_and_datetime_columns(df, com_hora)
-    coerce_iso_date_columns(df, sem_hora, com_hora=True)
+    coerce_iso_date_and_datetime_columns(df, ["dt_juntada"])
+    coerce_iso_date_columns(df, ["data_publicacao"], com_hora=True)
+    if "data_hora_julgamento" in df.columns:
+        coerce_iso_date_and_datetime_columns(df, ["data_julgamento"])
+    else:
+        coerce_iso_date_columns(df, ["data_julgamento"], com_hora=True)
     return df
 
 
