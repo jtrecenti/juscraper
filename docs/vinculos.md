@@ -75,7 +75,7 @@ A coluna `situacao` separa três respostas:
 - **Nada é deduzido.** Dois processos com as mesmas partes ou o mesmo assunto só aparecem ligados quando a fonte os liga.
 - **Taxas não se comparam entre tribunais.** Como cada portal mostra uma parte, a diferença entre dois tribunais pode ser só a do que cada um publica.
 - **No TJSP, a consulta é a do eSAJ.** O processo que corre no eproc sai `nao_encontrado`.
-- **No TRF5, a consulta é a do PJe 2.x.** O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai `nao_encontrado`, embora o `cpopg` o ache.
+- **No TRF5, os vínculos são só os do PJe 2.x.** O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai `nao_informado`, com `motivo_falha` vazio: o juscraper confere que ele existe, mas não traz os vínculos. Os embargos e cumprimentos que ficaram no 1.x também não aparecem a partir do principal, mesmo que ele esteja no 2.x. A conferência pede o extra `captcha`; sem ele, o número sai `nao_encontrado`, e um aviso diz por quê. O motivo do limite está em [Condutas dos sistemas](condutas-dos-sistemas.md#processo-encerrado-que-ficou-so-no-sistema-antigo).
 
 ## Quando um tribunal falha
 

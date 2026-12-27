@@ -69,7 +69,7 @@ uv add 'juscraper[navegador,captcha]'
 |-------|---------------|--------------|
 | `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](#tse), [TJGO](#tjgo) e [TJMS](#tjms)). |
 | `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
-| `captcha` | txtcaptcha | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico), `cpopg` e `vinculos` do TRF6, e `cpopg` do TRF5 para os processos que só o PJe 1.x tem. |
+| `captcha` | txtcaptcha | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico), `cpopg` e `vinculos` do TRF6, e `cpopg` e `vinculos` do TRF5 para os processos que só o PJe 1.x tem. |
 
 Quando um método precisa de um extra que não está instalado, ele levanta
 `ExtraAusenteError` (uma subclasse de `ImportError`) com o nome do extra que
@@ -170,7 +170,7 @@ seção seguinte explica.
 | TJAC e TJAM | acórdão pelo código (`cd_acordao`) | Google reCAPTCHA v2 com a caixa "Não sou um robô" | uma validação libera 20 documentos no TJAC e 10 no TJAM | contornado: o acórdão vem pela movimentação do processo | a caixa aparece |
 | TJMG | `cjsg`, `cjpg` e, em parte do dia, `cposg` | imagem com 5 dígitos | uma leitura por busca e outra a cada 15 páginas de resultado | resolvido pelo extra `captcha` | não se aplica |
 | TRF6 | `cpopg` e `vinculos` | imagem com texto | a cada consulta | resolvido pelo extra `captcha` | não se aplica |
-| TRF5 | `cpopg` no PJe 1.x das seções judiciárias | imagem com 6 dígitos | uma leitura por busca | resolvido pelo extra `captcha` | não se aplica |
+| TRF5 | `cpopg` e `vinculos` no PJe 1.x das seções judiciárias | imagem com 6 dígitos | uma leitura por busca | resolvido pelo extra `captcha` | não se aplica |
 | TJRJ e TRF5 (PJe 2.x) | busca | Google reCAPTCHA que o servidor não confere | nada | funciona | não se aplica |
 | TJPE | `cpopg` | Google reCAPTCHA desligado no servidor | nada | funciona | não se aplica |
 

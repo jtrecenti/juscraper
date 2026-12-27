@@ -168,12 +168,14 @@ class VinculosLidos(NamedTuple):
     """O que uma fonte disse de um número, com um item por processo ligado.
 
     ``incompletos`` quando ela mostrou só parte deles; ``motivo`` quando uma parte da consulta falhou
-    ou a fonte não tem o número (``nao_encontrado``).
+    ou a fonte não tem o número (``nao_encontrado``). ``passageira`` é o motivo que a pasta de ``retomada``
+    guarda no lugar dele, para pedir o número de novo: o ``nao_encontrado`` de quem só consultou parte da fonte.
     """
 
     vinculos: list[dict[str, Any]]
     incompletos: bool = False
     motivo: str | None = None
+    passageira: str | None = None
 
 
 class FonteDeVinculos(NamedTuple):
@@ -223,7 +225,7 @@ def coletar_vinculos(
         linhas = [_linha_do_vinculo(consulta(numero), vinculo) for vinculo in lidos.vinculos]
         if not linhas or lidos.incompletos or lidos.motivo:
             linhas.append(linha_sem_informacao(consulta(numero), lidos.motivo))
-        return LinhasDoItem(linhas, lidos.motivo)
+        return LinhasDoItem(linhas, lidos.passageira or lidos.motivo)
 
     return coletar_linhas_por_item(
         list(dict.fromkeys(cnj_formatado(numero) for numero in inp.processos)),

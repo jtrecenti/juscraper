@@ -125,11 +125,11 @@ def test_cpopg_missing_process_keeps_detail_columns_empty() -> None:
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_aviso_do_ausente_diz_se_o_pje_1x_foi_consultado(metodo: str, pasta: str | None, tmp_path) -> None:
-    """O ``cpopg`` procura também no PJe 1.x, e o ``vinculos`` não: o aviso de cada um diz isso."""
+    """Os três procuram também no PJe 1.x da seção judiciária, quando o número aponta uma."""
     _formulario()
     _busca("search_no_results.html")
 
-    onde = "o vinculos não consulta o 1.x" if metodo == "vinculos" else "nem a consulta do PJe 2.x nem a do PJe 1.x"
+    onde = "nem a consulta do PJe 2.x nem a do PJe 1.x"
     with pytest.warns(UserWarning, match=rf"^TRF5Scraper\.{metodo}: .*: nao_encontrado\. .*{re.escape(onde)}"):
         getattr(jus.scraper("trf5", sleep_time=0), metodo)(CNJ_AUSENTE, retomada=pasta and tmp_path / pasta)
 

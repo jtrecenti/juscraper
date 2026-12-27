@@ -9,6 +9,7 @@ baixados (ver ``docs/condutas-dos-sistemas.md``).
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict
 from functools import cached_property
 from typing import Any
@@ -17,9 +18,11 @@ from juscraper.common.sob_demanda import pd
 
 from ...common.avisos import avisar
 from ...common.celula import celula_vazia
+from ...common.cnj import clean_cnj
 from ...core.captcha import txtcaptcha_instalado
 from ...core.failures import MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_CONSULTA, exemplos_do_aviso
 from ...core.pecas import ConsultaComPecas
+from ...utils.vinculos import VinculosLidos
 from .._trf.base import TRFConsultaScraper
 from .pje1x import PJe1xDaSecao, secao_do_numero
 from .pje1x_parse import EVENTO_DA_MIGRACAO, MARCADOR, parse_detail
@@ -37,10 +40,6 @@ _SEM_O_EXTRA = (
     "no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025; o 1.x não foi consultado porque "
     "exige ler um captcha: instale o extra com pip install 'juscraper[captcha]' e peça de novo"
 )
-_SO_NO_2X = (
-    "a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado "
-    "no PJe 1.x, como os baixados que não foram migrados em 2025; o vinculos não consulta o 1.x"
-)
 
 
 class TRF5Scraper(TRFConsultaScraper):
@@ -48,7 +47,8 @@ class TRF5Scraper(TRFConsultaScraper):
 
     O ``cpopg`` procura no PJe 1.x da seção judiciária, que o número indica, o processo que o 2.x não acha, como os
     baixados que não foram migrados em 2025. Cada busca no 1.x exige ler um captcha de imagem, com o extra
-    ``juscraper[captcha]``; sem ele, só o 2.x é consultado, e o aviso diz isso. O ``vinculos`` usa só o 2.x.
+    ``juscraper[captcha]``; sem ele, só o 2.x é consultado, e o aviso diz isso. O ``vinculos`` só confere se o número
+    está no 1.x e não traz os vínculos de lá.
     """
 
     BASE_URL = "https://pje1g.trf5.jus.br/pjeconsulta/"
@@ -64,9 +64,7 @@ class TRF5Scraper(TRFConsultaScraper):
         """Os motivos das falhas seguidas de cada seção no lote atual."""
         return {}
 
-    def _sinal_nao_encontrado(self, metodo: str) -> str | None:
-        if metodo == "vinculos":
-            return _SO_NO_2X
+    def _sinal_nao_encontrado(self, _metodo: str) -> str | None:
         return _NOS_DOIS if txtcaptcha_instalado() else _SEM_O_EXTRA
 
     def _comecar_lote(self) -> None:
@@ -75,7 +73,27 @@ class TRF5Scraper(TRFConsultaScraper):
 
     def _consultar(self, cnj: str, pecas_dir: str | None) -> ConsultaComPecas[str]:
         """A consulta de um CNJ no PJe 2.x e, se ele não o acha, no 1.x da seção judiciária do número."""
-        consulta = super()._consultar(cnj, pecas_dir)
+        return self._ou_no_1x(
+            cnj, super()._consultar(cnj, pecas_dir), lambda secao: secao.consultar(cnj, pecas_dir)
+        )
+
+    def _ler_vinculos(self, numero: str) -> VinculosLidos:
+        """Os vínculos do PJe 2.x; o número que só o 1.x tem sai sem o ``nao_encontrado``.
+
+        Do 1.x só se lê se o processo existe: o detalhe não mostra o principal, e a busca por processo associado
+        termina em erro ou bloqueio depois de 60 s em parte das seções (ver ``docs/condutas-dos-sistemas.md``).
+        """
+        lidos = super()._ler_vinculos(numero)
+        cnj = clean_cnj(numero)
+        consulta = self._ou_no_1x(
+            cnj, ConsultaComPecas(None, lidos.motivo, [], []), lambda secao: secao.procurar(cnj)
+        )
+        return lidos._replace(motivo=consulta.motivo, passageira=consulta.passageira)
+
+    def _ou_no_1x(
+        self, cnj: str, consulta: ConsultaComPecas[str], pedir: Callable[[PJe1xDaSecao], ConsultaComPecas[str]]
+    ) -> ConsultaComPecas[str]:
+        """A ``consulta`` do PJe 2.x ou, se ele não achou o ``cnj``, a que ``pedir`` faz à seção dele no 1.x."""
         uf = secao_do_numero(cnj)
         if consulta.motivo != MOTIVO_NAO_ENCONTRADO or uf is None:
             return consulta
@@ -85,7 +103,7 @@ class TRF5Scraper(TRFConsultaScraper):
         falhas = self._falhas_da_secao.setdefault(uf, [])
         if len(falhas) >= _FALHAS_QUE_ENCERRAM_A_SECAO:
             return consulta._replace(motivo=falhas[-1])
-        consulta = self._secao(uf).consultar(cnj, pecas_dir)
+        consulta = pedir(self._secao(uf))
         if consulta.motivo in {None, MOTIVO_NAO_ENCONTRADO}:
             falhas.clear()
         else:

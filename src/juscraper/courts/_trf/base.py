@@ -556,8 +556,9 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 campo. ``motivo_falha`` fica vazio quando a consulta tem o
                 processo e não mostra vínculo; sai ``nao_encontrado`` quando
                 ela não tem o número (que não existe ou está em segredo de
-                justiça), numa linha a mais se ainda assim houver derivados, e
-                o motivo da falha quando não respondeu. ``sentido`` é o que o
+                justiça; no TRF5, o número é procurado também no PJe 1.x da
+                seção judiciária, de onde não vêm vínculos), numa linha a mais
+                se ainda assim houver derivados, e o motivo da falha quando não respondeu. ``sentido`` é o que o
                 outro processo é para o pedido: ``principal`` ou ``derivado``.
                 ``tipo`` é ``cumprimento``, ``recurso`` ou ``outro``, só pelo
                 nome da classe, que o PJe não dá para o principal.

@@ -791,7 +791,18 @@ Dos 6, cinco tinham como último evento a baixa definitiva, e o de Alagoas, uma 
 
 No TJPE, que usa o mesmo sistema, a consulta mostra processo arquivado: um de três consultados, todos com baixa no DataJud, apareceu. Os outros dois, de 2014 e 2015, não, e não sabemos por quê.
 
-*Fontes:* [consultas do PJe](https://www.trf5.jus.br/index.php/pje) e Atos 423 e [454/2025](https://www.jfal.jus.br/noticias/6482/Ato%20da%20Presidencia%20454-2025.%20Suspensa%CC%83o%20prazo%20-%20migrac%CC%A7a%CC%83o%20PJe%20(1).pdf) do TRF5; sondagens de 26/12/2026. O `cpopg` do TRF5 procura no PJe 1.x da seção judiciária o que o 2.x não acha, com o extra `captcha`; sem ele, um aviso diz que o 1.x não foi consultado. O `vinculos` consulta só o 2.x.
+**Os processos ligados, no sistema antigo.** A página do processo no PJe 1.x não diz qual é o principal: em 26/12/2026, a de três embargos à execução fiscal não trazia esse campo. O formulário tem a busca por "Processo associado/originário/referência", que parte do principal, mas ela nem sempre responde:
+
+| Seção (26/12/2026) | Busca por processo associado |
+| --- | --- |
+| Sergipe, execução fiscal com um embargo conhecido | só o embargo, em 47 segundos |
+| Sergipe, execução fiscal do IBAMA | 147 processos, em 40 segundos |
+| Pernambuco, execução fiscal com um embargo conhecido | sem resposta: o portal corta aos 60 segundos |
+| Alagoas, dois processos | sem resposta: aos 60 segundos, a página "Requisição Rejeitada", que diz que o acesso foi bloqueado |
+
+Dos 147, os 15 da primeira página incluem um processo que cita essa execução nas peças e outros sem relação aparente com ela, como ações de servidores contra o IBAMA. A lista não diz por que cada um está ali. Além disso, a busca guarda o que foi preenchido na anterior: quem procura um número e, em seguida, um processo associado recebe só o que atende aos dois, sem aviso.
+
+*Fontes:* [consultas do PJe](https://www.trf5.jus.br/index.php/pje) e Atos 423 e [454/2025](https://www.jfal.jus.br/noticias/6482/Ato%20da%20Presidencia%20454-2025.%20Suspensa%CC%83o%20prazo%20-%20migrac%CC%A7a%CC%83o%20PJe%20(1).pdf) do TRF5; sondagens de 26/12/2026. O `cpopg` do TRF5 procura no PJe 1.x da seção judiciária o que o 2.x não acha, com o extra `captcha`; sem ele, um aviso diz que o 1.x não foi consultado. O `vinculos` só confere se o número está no 1.x, e não traz os vínculos de lá.
 
 ### Decisões monocráticas que param numa data
 
