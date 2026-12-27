@@ -36,7 +36,7 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, sem_o_processo
-from ...core.tabelas import coerce_br_date_columns
+from ...core.tabelas import coerce_br_date_columns, tabela
 from ...schemas import InputVinculos
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from ...utils.consulta_padrao import Padronizar, nao_encontrado_na_linha_so_com_numero, padronizar_pje
@@ -81,14 +81,15 @@ _T = TypeVar("_T")
 _REDIRECIONADAS_QUE_ENCERRAM = 2
 
 
-def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
+def _detalhe_em_dataframe(rows: list[dict[str, Any]], *depois: str) -> pd.DataFrame:
     """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam.
+
+    Sem linha, vazio com as mesmas colunas: as do detalhe, ``id_cnj`` e as de ``depois``.
 
     ``data_distribuicao`` (``DD/MM/AAAA`` no portal) sai em ``date``.
     """
-    return coerce_br_date_columns(
-        pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows]), ["data_distribuicao"]
-    )
+    linhas = [linha_com_colunas(row, COLUNAS_DETALHE) for row in rows]
+    return coerce_br_date_columns(tabela(linhas, [*COLUNAS_DETALHE, "id_cnj", *depois]), ["data_distribuicao"])
 
 
 _Consulta = ConsultaComPecas[str]
@@ -285,8 +286,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         detail = fetch_detail(self, self.BASE_URL, ca)
         # A página 2 das tabelas e a 1ª peça esperam o intervalo desde o detalhe.
         self.intervalo_entre_pedidos.marcar_pedido()
-        for tabela in (POLO_ATIVO, POLO_PASSIVO, OUTROS_INTERESSADOS, MOVIMENTACOES, DOCUMENTOS):
-            detail = com_paginas_extras(self, detail, tabela, ca)
+        for tabela_do_detalhe in (POLO_ATIVO, POLO_PASSIVO, OUTROS_INTERESSADOS, MOVIMENTACOES, DOCUMENTOS):
+            detail = com_paginas_extras(self, detail, tabela_do_detalhe, ca)
         return detail
 
     def _buscar(
@@ -345,7 +346,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         """As linhas das ``consultas``, como no :meth:`cpopg`; com ``pecas``, as colunas das peças."""
         htmls = [c.bruto for c in consultas]
         rows = linhas_de_processos(cnjs, htmls, [c.motivo for c in consultas], parse=self._ler_detalhe, logger=logger)
-        df = _detalhe_em_dataframe(rows)
+        df = _detalhe_em_dataframe(rows, COLUNA_MOTIVO_FALHA)
         if pecas:
             df["pecas"] = [c.pecas for c in consultas]
             # Os stubs do pandas não aceitam coluna de listas.

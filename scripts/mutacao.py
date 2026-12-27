@@ -68,6 +68,7 @@ TESTES_COMUNS_TRIBUNAIS = [
     "tests/test_cjsg_raspador_base.py",
     "tests/test_cjsg_samples_contract.py",
     "tests/test_conferencia_de_paginas_comportamento.py",
+    "tests/test_consulta_de_lista_vazia.py",
     "tests/test_contrato_colunas_busca_vazia.py",
     "tests/test_contrato_compressao_nao_suportada.py",
     "tests/test_contrato_corpo_nao_json.py",
