@@ -82,7 +82,9 @@ sentenças são só das turmas, porque o tribunal não as tem.
     a decisão inteira, até a assinatura, em `inteiro_teor`, com um
     parágrafo por linha. A outra coluna fica `None`. `instancia`
     diz de quem é a decisão: `"segundo_grau"` ou
-    `"turma_recursal"`.
+    `"turma_recursal"`. `tipo_decisao` é `"acordao"`,
+    `"monocratica"` ou `"sentenca"`, pelo `tipo_documento` da
+    busca.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -325,6 +327,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjto.client.TJTOScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg_parse) aceita os dois formatos.

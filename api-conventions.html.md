@@ -549,6 +549,42 @@ saiu na 0.7.0 e levanta `TypeError`:
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
 
+### `cjsg`: a coluna `tipo_decisao` com os mesmos valores em todos os tribunais (depois da 0.7.0)
+
+`tipo_decisao` diz o que é cada decisão com três valores, os mesmos em todo
+`cjsg`: `"acordao"`, `"monocratica"` e `"sentenca"`. Sai vazia quando o portal
+não diz o tipo ou quando o documento não é nenhum dos três. Em dois tribunais,
+a coluna já existia com o rótulo do portal, que passa para
+`tipo_decisao_portal`, sem mudança:
+
+| Tribunal   | Antes, em `tipo_decisao`   | Agora, em `tipo_decisao`                                                                |
+|------------|----------------------------|-----------------------------------------------------------------------------------------|
+| TJBA       | `"ACORDAO"`                | `"acordao"`                                                                             |
+| TJBA       | `"DECISAO_MONOCRATICA"`    | `"monocratica"`, ou vazia nas que vieram do SAJ, que na conferência eram todas acórdãos |
+| TJRN       | `"Acórdão"`                | `"acordao"`                                                                             |
+| TJRN       | `"Decisão"`                | `"monocratica"`, ou vazia nas do 1º grau                                                |
+| TJRN       | `"Sentença"`               | `"sentenca"`                                                                            |
+```python
+# Antes
+df[df["tipo_decisao"] == "ACORDAO"]
+
+# Depois
+df[df["tipo_decisao"] == "acordao"]
+
+# O mesmo filtro de antes, pelo rótulo do portal
+df[df["tipo_decisao_portal"] == "ACORDAO"]
+```
+
+No TJPE, o tipo que não é acórdão nem monocrática sai vazio, e não com o
+código da API. Os filtros da busca não mudam: `decisoes`, no TJRN, continua a
+receber o nome do portal.
+
+No TJBA e no TJRN, as páginas que uma pasta de `retomada` guardou com o rótulo
+saem com os valores novos. A `"DECISAO_MONOCRATICA"` e a `"Decisão"` delas saem
+com o tipo vazio, porque a página guardada não diz se a decisão veio do SAJ nem
+de que grau é. Nos tribunais em que a coluna é nova, as páginas guardadas antes
+saem sem ela: para tê-la, colete numa pasta nova.
+
 ### eSAJ `cjsg` e `cjpg`: datas em `date` (depois da 0.7.0)
 
 No `cjsg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS), `data_julgamento` e

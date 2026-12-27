@@ -607,7 +607,8 @@ páginas que o total dividido por 10.</p></li>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por processo, com a primeira decisão dele;</dt><dd><p><code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem é (<code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou
-<code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>), <code class="docutils literal notranslate"><span class="pre">competencia</span></code>, a busca que a trouxe
+<code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>), <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, o que é (<code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, tirada de <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>), <code class="docutils literal notranslate"><span class="pre">competencia</span></code>, a busca que a trouxe
 (<code class="docutils literal notranslate"><span class="pre">&quot;Cível&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Criminal&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;Fazendária&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> no
 Conselho da Magistratura),
 <code class="docutils literal notranslate"><span class="pre">cod_documento</span></code>, a chave da decisão no portal, e
@@ -762,6 +763,8 @@ com ele, sem pedido.</p>
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
 <li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada, com o que
+    foi baixado em <code class="docutils literal notranslate"><span class="pre">resultado</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>

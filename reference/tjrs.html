@@ -592,7 +592,10 @@ a decisão: <code class="docutils literal notranslate"><span class="pre">&quot;T
 <span class="pre">Recursais&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;Tribunal</span> <span class="pre">de</span> <span class="pre">Alçada</span> <span class="pre">do</span> <span class="pre">RS&quot;</span></code>; a busca traz as
 três. <code class="docutils literal notranslate"><span class="pre">instancia</span></code> é <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> na primeira,
 <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code> na segunda e vazia na terceira, o tribunal
-extinto em 1998.</p>
+extinto em 1998.
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, tirada de <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, é <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, e vazia na decisão de admissibilidade de recurso
+(<code class="docutils literal notranslate"><span class="pre">&quot;Admissibilidade&quot;</span></code>).</p>
 </dd>
 </dl>
 </p>
@@ -659,6 +662,8 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
 <li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada, com o que
+    foi baixado em <code class="docutils literal notranslate"><span class="pre">resultado</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>

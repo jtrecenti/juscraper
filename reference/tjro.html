@@ -607,7 +607,11 @@ A coluna <code class="docutils literal notranslate"><span class="pre">instancia<
 decisão: <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>; sai vazia
 nas de 1º grau, como as sentenças. O filtro <code class="docutils literal notranslate"><span class="pre">instancia</span></code> é
 outra coisa, o <code class="docutils literal notranslate"><span class="pre">grau_jurisdicao</span></code>, que vale 2 também nas
-turmas recursais.</p>
+turmas recursais.
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, tirada de <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, é <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;sentenca&quot;</span></code>. Sai vazia na ementa, no voto e
+no relatório, que são partes do julgamento: filtrar por
+<code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> deixa uma linha por acórdão, sem a da ementa.</p>
 </dd>
 </dl>
 </p>
@@ -670,6 +674,8 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
 <li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada, com o que
+    foi baixado em <code class="docutils literal notranslate"><span class="pre">resultado</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>

@@ -645,7 +645,10 @@ traz a <code class="docutils literal notranslate"><span class="pre">ementa</span
 monocráticas), <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> (vazia),
 <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">base</span></code>. <code class="docutils literal notranslate"><span class="pre">instancia</span></code>
 é <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code> nas bases das turmas e <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> nas
-demais. As monocráticas e a Vice-Presidência trazem a decisão inteira em
+demais. <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> é <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> na base dos acórdãos e nos arquivos
+“Acórdão” das turmas, <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code> na das monocráticas, e vazia nos
+votos, nas atas, nas ementas e nas decisões da Vice-Presidência. As
+monocráticas e a Vice-Presidência trazem a decisão inteira em
 <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; as turmas recursais só dão o arquivo, que
 <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos" title="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a> baixa, numa linha por arquivo: até 2018,
 parte dos processos tem o voto e a ata em arquivos separados
@@ -1173,6 +1176,8 @@ saem também num <code class="docutils literal notranslate"><span class="pre">Us
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
 <li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada, com o que
+    foi baixado em <code class="docutils literal notranslate"><span class="pre">resultado</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>

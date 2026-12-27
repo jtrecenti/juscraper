@@ -22,7 +22,12 @@ df.head(3)
 ```
 
 ```myst-ansi
-(250, 13)
+(250, 14)
+```
+
+```myst-ansi
+MonocraticasDeForaWarning: TJBA: na busca com termo, o portal deixa de fora as decisões monocráticas do PJe, publicadas de 2020 em diante, mesmo com os dois tipos ligados. Para tê-las, busque também com tipo_acordaos=False.
+  df = tjba.cjsg('dano moral', paginas=1)
 ```
 
 ## Colunas disponíveis
@@ -57,7 +62,12 @@ df_filtrado.head(3)
 ```
 
 ```myst-ansi
-(250, 13)
+(250, 14)
+```
+
+```myst-ansi
+MonocraticasDeForaWarning: TJBA: na busca com termo, o portal deixa de fora as decisões monocráticas do PJe, publicadas de 2020 em diante, mesmo com os dois tipos ligados. Para tê-las, busque também com tipo_acordaos=False.
+  df_filtrado = tjba.cjsg(
 ```
 
 ## Filtro por tipo de decisão
@@ -81,7 +91,7 @@ df_acordaos['tipo_decisao'].value_counts()
 ```
 
 ```myst-ansi
-(250, 13)
+(250, 14)
 ```
 
 ## Inteiro teor
@@ -114,4 +124,9 @@ df_parsed.head(3)
 ```myst-ansi
 <class 'list'> 1
 dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount'])
+```
+
+```myst-ansi
+MonocraticasDeForaWarning: TJBA: na busca com termo, o portal deixa de fora as decisões monocráticas do PJe, publicadas de 2020 em diante, mesmo com os dois tipos ligados. Para tê-las, busque também com tipo_acordaos=False.
+  brutos = tjba.cjsg_download('direito', paginas=1)
 ```

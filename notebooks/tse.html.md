@@ -39,7 +39,7 @@ df[["processo", "classe", "relator", "data_julgamento", "codigo_decisao"]].head(
 ```
 
 ```myst-ansi
-(100, 57)
+(100, 58)
 ```
 
 A coluna `codigo_decisao` é o código que `baixar_inteiro_teor` recebe, mais abaixo. As chaves da API sem nome próprio no juscraper saem com o nome que a API usa (`siglaTribunalJE`, `partes`, `publicacoes`…).
@@ -55,12 +55,12 @@ df_tre_sp[["processo", "classe", "siglaTribunalJE", "data_julgamento"]].head()
 ```
 
 ```myst-ansi
-(100, 57)
+(100, 58)
 ```
 
 ### Filtros
 
-Os filtros são argumentos nomeados. `data_julgamento_inicio` e `data_julgamento_fim` limitam a data do julgamento (há também `data_publicacao_*`). `tipo_decisao` escolhe os tipos de decisão; sem ele, a busca segue o padrão do portal, que deixa de fora as decisões monocráticas e as sentenças. Nesses dois tipos, a busca já traz o texto inteiro, em `decisao` e em `inteiro_teor`; nos acórdãos, `decisao` é só o resultado do julgamento, e o texto inteiro está no PDF.
+Os filtros são argumentos nomeados. `data_julgamento_inicio` e `data_julgamento_fim` limitam a data do julgamento (há também `data_publicacao_*`). `tipo_decisao` escolhe os tipos de decisão pelo nome do portal, que a tabela traz em `tipo_decisao_portal`; sem ele, a busca segue o padrão do portal, que deixa de fora as decisões monocráticas e as sentenças. Nesses dois tipos, a busca já traz o texto inteiro, em `decisao` e em `inteiro_teor`; nos acórdãos, `decisao` é só o resultado do julgamento, e o texto inteiro está no PDF.
 
 ```ipython3
 df_filtro = tse.cjsg(
@@ -71,12 +71,12 @@ df_filtro = tse.cjsg(
     data_julgamento_fim="30/06/2025",
 )
 print(df_filtro.shape)
-print(df_filtro["tipo_decisao"].value_counts().to_dict())
+print(df_filtro["tipo_decisao_portal"].value_counts().to_dict())
 print(df_filtro["data_julgamento"].min(), "a", df_filtro["data_julgamento"].max())
 ```
 
 ```myst-ansi
-(100, 57)
+(100, 58)
 {'Decisão monocrática': 100}
 2025-05-27 a 2025-06-30
 ```

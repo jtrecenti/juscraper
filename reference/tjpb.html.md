@@ -41,18 +41,19 @@ apelido de [`InputCJSGTJPB`](#juscraper.courts.tjpb.schemas.InputCJSGTJPB)
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca acórdãos no TJPB; decisões monocráticas, só com `decisoes=True`, e sem os acórdãos.
+Busca acórdãos no TJPB; monocráticas, só com `decisoes=True` ou, junto dos acórdãos, `decisoes="todas"`.
 
 Vêm as decisões das câmaras, do Pleno e das turmas recursais, e a tabela
-não diz de quem é cada uma. Para ter acórdãos e monocráticas, faça as duas
-buscas e junte as tabelas.
+não diz de quem é cada uma. `tipo_decisao` diz se a linha é acórdão ou
+monocrática.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, buscado na ementa. Palavras soltas trazem as
     decisões com todas elas, em qualquer ordem; as aspas não mudam
     isso, e o portal não busca a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 10 resultados; `None` baixa todas. O
-    portal entrega só os 10.000 primeiros resultados.
+    portal entrega só os 10.000 primeiros resultados. Com
+    `decisoes="todas"`, valem para cada uma das duas buscas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjpb) de `InputCJSGTJPB`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -93,7 +94,8 @@ sozinho passa do teto vem até o teto.
 * **Retorna:**
   Uma linha por decisão, com `processo`, `ementa`,
   : `data_julgamento`, `data_documento` (só na busca sem
-    `pesquisa` e com data) e `id_documento`, que
+    `pesquisa` e com data), `tipo_decisao` (`"acordao"` ou
+    `"monocratica"`, o tipo pedido na busca) e `id_documento`, que
     [`baixar_acordaos()`](#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) recebe para trazer o texto inteiro. O
     portal corta a `ementa` em 500 caracteres, com “…” no fim.
     Nas monocráticas (`decisoes=True`) e em parte dos acórdãos,
@@ -236,6 +238,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjpb.client.TJPBScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg_parse) aceita os dois formatos.
@@ -309,9 +313,9 @@ Id interno do relator no PJe, o campo `id_relator` de [https://pje-jurisprudenci
 
 `8` turmas recursais, `2` Tribunal Pleno e câmaras, `8,2` as duas. O índice quase não marca a origem das turmas (13 decisões com `8` em 17/12/2026): para elas, use `id_orgao_julgador`.
 
-#### *field* decisoes *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+#### *field* decisoes *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | Literal['todas']* *= False*
 
-Só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal).
+`True` traz só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal); `"todas"`, os dois tipos, uma busca para cada, primeiro a dos acórdãos, e `paginas` vale para cada uma.
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

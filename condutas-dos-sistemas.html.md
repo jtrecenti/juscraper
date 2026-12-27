@@ -582,7 +582,7 @@ Com as duas opções desligadas, o portal não devolve zero: ignora as duas e tr
 
 **O efeito na pesquisa.** Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos. Quem pede só os acórdãos perde os das Câmaras que vieram do SAJ: o 2º grau fica com zero em 2016 e com 11 em junho de 2019.
 
-*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao`. O filtro `tipo_decisoes_monocraticas=False` pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ. Os dois tipos desligados são recusados, no TJBA e no TJRJ, e as duas instâncias, no TJBA.
+*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao_portal`; em `tipo_decisao`, a “monocrática” do SAJ sai vazia. O filtro `tipo_decisoes_monocraticas=False` pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ. Os dois tipos desligados são recusados, no TJBA e no TJRJ, e as duas instâncias, no TJBA.
 
 ### Decisão contada, mas não listada
 

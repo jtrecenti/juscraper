@@ -146,7 +146,10 @@ a sessão do captcha e pede a página 1.
     monocráticas), `data_publicacao`, `ementa` (vazia),
     `inteiro_teor`, `tipo_documento`, `id_acordao` e `base`. `instancia`
     é `"turma_recursal"` nas bases das turmas e `"segundo_grau"` nas
-    demais. As monocráticas e a Vice-Presidência trazem a decisão inteira em
+    demais. `tipo_decisao` é `"acordao"` na base dos acórdãos e nos arquivos
+    “Acórdão” das turmas, `"monocratica"` na das monocráticas, e vazia nos
+    votos, nas atas, nas ementas e nas decisões da Vice-Presidência. As
+    monocráticas e a Vice-Presidência trazem a decisão inteira em
     `inteiro_teor`; as turmas recursais só dão o arquivo, que
     [`baixar_acordaos()`](#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos) baixa, numa linha por arquivo: até 2018,
     parte dos processos tem o voto e a ata em arquivos separados
@@ -556,6 +559,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjmg.client.TJMGScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjmg.client.TJMGScraper.cjsg_parse) aceita os dois formatos.

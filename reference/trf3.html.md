@@ -111,6 +111,7 @@ resposta até o timeout.
     (o resultado do julgamento, só nos acórdãos sem o texto
     inteiro na busca; nos mais antigos, também pode faltar), `base`
     (a do portal), `instancia` (`"segundo_grau"` ou `"turma_recursal"`),
+    `tipo_decisao` (`"acordao"` ou `"monocratica"`, pela base),
     `url_inteiro_teor` (vazio nas monocráticas; nos acórdãos, a
     página que lista os acórdãos do processo) e `inteiro_teor`
     (nas monocráticas, a decisão inteira, com o cabeçalho). Parte dos acórdãos antigos das Turmas

@@ -98,7 +98,8 @@ fim. O dia que sozinho passa do teto vem até o teto.
   * **publicação com um lado só.**
 * **Retorna:**
   Uma linha por documento, com `instancia` (`"segundo_grau"` ou
-  : `"turma_recursal"`) e as datas em `datetime.date`, vazias
+  : `"turma_recursal"`), `tipo_decisao` (`"acordao"` ou
+    `"monocratica"`; `tipo` é o nome da API) e as datas em `datetime.date`, vazias
     quando a API grava 01/01/0001 no lugar da que falta. `id` vem
     `0` nas decisões monocráticas antigas (`origem="Proteus"`); para
     deduplicar, use `uuid`. `inteiro_teor` traz o texto inteiro, sem
@@ -156,6 +157,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjmt.client.TJMTScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse) aceita os dois formatos.

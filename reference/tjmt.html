@@ -595,7 +595,8 @@ fim. O dia que sozinho passa do teto vem até o teto.</p>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">instancia</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>) e as datas em <code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>, vazias
+<dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">instancia</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>), <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">tipo</span></code> é o nome da API) e as datas em <code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>, vazias
 quando a API grava 01/01/0001 no lugar da que falta. <code class="docutils literal notranslate"><span class="pre">id</span></code> vem
 <code class="docutils literal notranslate"><span class="pre">0</span></code> nas decisões monocráticas antigas (<code class="docutils literal notranslate"><span class="pre">origem=&quot;Proteus&quot;</span></code>); para
 deduplicar, use <code class="docutils literal notranslate"><span class="pre">uuid</span></code>. <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro, sem
@@ -672,6 +673,8 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
 <li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada, com o que
+    foi baixado em <code class="docutils literal notranslate"><span class="pre">resultado</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>

@@ -503,7 +503,11 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(250, 13)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(250, 14)
+</pre></div>
+</div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>MonocraticasDeForaWarning: TJBA: na busca com termo, o portal deixa de fora as decisões monocráticas do PJe, publicadas de 2020 em diante, mesmo com os dois tipos ligados. Para tê-las, busque também com tipo_acordaos=False.
+  df = tjba.cjsg('dano moral', paginas=1)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -537,6 +541,7 @@
       <th>orgao_julgador_id</th>
       <th>classe_id</th>
       <th>inteiro_teor</th>
+      <th>tipo_decisao_portal</th>
     </tr>
   </thead>
   <tbody>
@@ -547,7 +552,7 @@
       <td>SEXTA TURMA RECURSAL</td>
       <td>turma_recursal</td>
       <td>Recurso Inominado</td>
-      <td>ACORDAO</td>
+      <td>acordao</td>
       <td>2026-10-08</td>
       <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO EST...</td>
       <td>02319b06-6ace-3fa8-9779-52e7e00ade46</td>
@@ -555,6 +560,7 @@
       <td>11</td>
       <td>460</td>
       <td>None</td>
+      <td>ACORDAO</td>
     </tr>
     <tr>
       <th>1</th>
@@ -563,7 +569,7 @@
       <td>SEXTA TURMA RECURSAL</td>
       <td>turma_recursal</td>
       <td>Recurso Inominado</td>
-      <td>ACORDAO</td>
+      <td>acordao</td>
       <td>2026-10-08</td>
       <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO EST...</td>
       <td>c50706fb-9fa6-3fa9-a784-040836777782</td>
@@ -571,6 +577,7 @@
       <td>11</td>
       <td>460</td>
       <td>None</td>
+      <td>ACORDAO</td>
     </tr>
     <tr>
       <th>2</th>
@@ -579,7 +586,7 @@
       <td>SEXTA TURMA RECURSAL</td>
       <td>turma_recursal</td>
       <td>Recurso Inominado</td>
-      <td>ACORDAO</td>
+      <td>acordao</td>
       <td>2026-10-08</td>
       <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO EST...</td>
       <td>0f01c0e8-7aa6-3663-8f3f-c05c50187912</td>
@@ -587,6 +594,7 @@
       <td>11</td>
       <td>460</td>
       <td>None</td>
+      <td>ACORDAO</td>
     </tr>
   </tbody>
 </table>
@@ -614,7 +622,8 @@
  'relator_id',
  'orgao_julgador_id',
  'classe_id',
- 'inteiro_teor']
+ 'inteiro_teor',
+ 'tipo_decisao_portal']
 </pre></div>
 </div>
 </div>
@@ -652,7 +661,11 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(250, 13)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(250, 14)
+</pre></div>
+</div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>MonocraticasDeForaWarning: TJBA: na busca com termo, o portal deixa de fora as decisões monocráticas do PJe, publicadas de 2020 em diante, mesmo com os dois tipos ligados. Para tê-las, busque também com tipo_acordaos=False.
+  df_filtrado = tjba.cjsg(
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -686,6 +699,7 @@
       <th>orgao_julgador_id</th>
       <th>classe_id</th>
       <th>inteiro_teor</th>
+      <th>tipo_decisao_portal</th>
     </tr>
   </thead>
   <tbody>
@@ -696,7 +710,7 @@
       <td>TERCEIRA CAMARA CÍVEL</td>
       <td>segundo_grau</td>
       <td>Apelação</td>
-      <td>ACORDAO</td>
+      <td>acordao</td>
       <td>2024-06-30</td>
       <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO ESTAD...</td>
       <td>2f3f5732-ff28-37ea-981c-c8dcae2ba224</td>
@@ -704,6 +718,7 @@
       <td>9</td>
       <td>198</td>
       <td>None</td>
+      <td>ACORDAO</td>
     </tr>
     <tr>
       <th>1</th>
@@ -712,7 +727,7 @@
       <td>QUARTA TURMA RECURSAL</td>
       <td>turma_recursal</td>
       <td>Recurso Inominado</td>
-      <td>ACORDAO</td>
+      <td>acordao</td>
       <td>2024-06-30</td>
       <td>Tribunal de Justiça do Estado da Bahia PODER J...</td>
       <td>3bb05da8-93cb-3f1d-859b-fd9197db1e13</td>
@@ -720,6 +735,7 @@
       <td>2</td>
       <td>460</td>
       <td>Tribunal de Justiça do Estado da Bahia PODER J...</td>
+      <td>ACORDAO</td>
     </tr>
     <tr>
       <th>2</th>
@@ -728,7 +744,7 @@
       <td>QUARTA TURMA RECURSAL</td>
       <td>turma_recursal</td>
       <td>Recurso Inominado</td>
-      <td>ACORDAO</td>
+      <td>acordao</td>
       <td>2024-06-30</td>
       <td>Tribunal de Justiça do Estado da Bahia PODER...</td>
       <td>8e42f313-1dce-3c01-8ea9-7ea58d4690eb</td>
@@ -736,6 +752,7 @@
       <td>2</td>
       <td>460</td>
       <td>Tribunal de Justiça do Estado da Bahia PODER J...</td>
+      <td>ACORDAO</td>
     </tr>
   </tbody>
 </table>
@@ -763,11 +780,11 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(250, 13)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(250, 14)
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>tipo_decisao
-ACORDAO    250
+acordao    250
 Name: count, dtype: int64
 </pre></div>
 </div>
@@ -851,6 +868,10 @@ Name: count, dtype: int64
 dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount'])
 </pre></div>
 </div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>MonocraticasDeForaWarning: TJBA: na busca com termo, o portal deixa de fora as decisões monocráticas do PJe, publicadas de 2020 em diante, mesmo com os dois tipos ligados. Para tê-las, busque também com tipo_acordaos=False.
+  brutos = tjba.cjsg_download('direito', paginas=1)
+</pre></div>
+</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -882,6 +903,7 @@ dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount
       <th>orgao_julgador_id</th>
       <th>classe_id</th>
       <th>inteiro_teor</th>
+      <th>tipo_decisao_portal</th>
     </tr>
   </thead>
   <tbody>
@@ -892,7 +914,7 @@ dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount
       <td>SECAO CÍVEL DE DIREITO PUBLICO</td>
       <td>segundo_grau</td>
       <td>Cumprimento de Sentença</td>
-      <td>ACORDAO</td>
+      <td>acordao</td>
       <td>2026-10-27</td>
       <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO ESTAD...</td>
       <td>4f4ab04c-8957-3fec-bc4c-2eb329e1b1fd</td>
@@ -900,6 +922,7 @@ dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount
       <td>15</td>
       <td>156</td>
       <td>None</td>
+      <td>ACORDAO</td>
     </tr>
     <tr>
       <th>1</th>
@@ -908,7 +931,7 @@ dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount
       <td>SEXTA TURMA RECURSAL</td>
       <td>turma_recursal</td>
       <td>Recurso Inominado</td>
-      <td>ACORDAO</td>
+      <td>acordao</td>
       <td>2026-10-08</td>
       <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO EST...</td>
       <td>0f01c0e8-7aa6-3663-8f3f-c05c50187912</td>
@@ -916,6 +939,7 @@ dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount
       <td>11</td>
       <td>460</td>
       <td>None</td>
+      <td>ACORDAO</td>
     </tr>
     <tr>
       <th>2</th>
@@ -924,7 +948,7 @@ dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount
       <td>SEXTA TURMA RECURSAL</td>
       <td>turma_recursal</td>
       <td>Recurso Inominado</td>
-      <td>ACORDAO</td>
+      <td>acordao</td>
       <td>2026-10-08</td>
       <td>PODER JUDICIÁRIO TRIBUNAL&nbsp;&nbsp;DE JUSTIÇA DO EST...</td>
       <td>eab4f31a-5e11-3dbd-922a-c990bd45f123</td>
@@ -932,6 +956,7 @@ dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount
       <td>11</td>
       <td>460</td>
       <td>None</td>
+      <td>ACORDAO</td>
     </tr>
   </tbody>
 </table>

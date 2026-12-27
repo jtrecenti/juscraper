@@ -175,7 +175,7 @@ Filtros de `InputCJSGTJBA`, passados por `**kwargs`.
 * `orgaos` (`int | str | list[int | str] | None`, padrão `None`). Id do órgão julgador, como na coluna `orgao_julgador_id`, ou nome, [pelo nome da opção](api-conventions.html.md#id1), como na coluna `orgao_julgador`; um ou vários, conferidos na lista do portal antes da busca. O nome que o portal repete no 2º grau e nas turmas recursais leva os dois.
 * `relatores` (`str | list[str] | None`, padrão `None`). Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.html.md#id1) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 * `classe` (`int | str | list[int | str] | None`, padrão `None`). Id da classe, como na coluna `classe_id`, ou nome, [pelo nome da opção](api-conventions.html.md#id1), como na coluna `classe`; uma ou várias, conferidas na lista do portal antes da busca. `Apelação` leva a cível (198) e a criminal (417), que têm o mesmo nome.
-* `tipo_acordaos` (`bool`, padrão `True`). `False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
+* `tipo_acordaos` (`bool`, padrão `True`). `False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao_portal`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
 * `tipo_decisoes_monocraticas` (`bool`, padrão `True`). `False` traz só o que o portal rotula de `ACORDAO`. Tira também as decisões do SAJ (Câmaras, publicadas de 2012 a junho de 2022), rotuladas de monocráticas mesmo sendo acórdãos, com `AcordaosDoSajForaWarning` quando o período as alcança. Com `tipo_acordaos=False`, levanta `ValidationError`. Na busca com termo, `True` não traz as monocráticas do PJe: para tê-las, `tipo_acordaos=False`.
 * `ordenado_por` (`Literal["dataPublicacao", "relevancia"]`, padrão `'dataPublicacao'`).
 * `tamanho_pagina` (`int`, padrão `250`, mínimo 1). Decisões por página. O padrão poupa pedidos ao portal; para uma amostra pequena, use um valor menor com `paginas=1`. Acima de 500, a página pode passar de 20 MB.
@@ -360,7 +360,7 @@ Filtros de `InputCJSGTJPB`, passados por `**kwargs`.
 * `id_orgao_julgador` (`int | str | None`, padrão `None`). Id interno do órgão julgador no PJe, o campo `id_orgao_julgador_colegiado` de https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list. O nome levanta erro, e o id fora da lista, aviso.
 * `id_relator` (`int | str | None`, padrão `None`). Id interno do relator no PJe, o campo `id_relator` de https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list. O nome levanta erro, e o id fora da lista, aviso.
 * `id_origem` (`Literal["8", "2", "8,2"]`, padrão `'8,2'`). `8` turmas recursais, `2` Tribunal Pleno e câmaras, `8,2` as duas. O índice quase não marca a origem das turmas (13 decisões com `8` em 17/12/2026): para elas, use `id_orgao_julgador`.
-* `decisoes` (`bool`, padrão `False`). Só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal).
+* `decisoes` (`bool | Literal["todas"]`, padrão `False`). `True` traz só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal); `"todas"`, os dois tipos, uma busca para cada, primeiro a dos acórdãos, e `paginas` vale para cada uma.
 
 <a id="inputcjsgtjpe"></a>
 

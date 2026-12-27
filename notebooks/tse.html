@@ -526,7 +526,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 57)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 58)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -612,7 +612,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 57)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 58)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -682,7 +682,7 @@
 </section>
 <section id="filtros">
 <h3>Filtros<a class="headerlink" href="#filtros" title="Link para este cabeçalho">¶</a></h3>
-<p>Os filtros são argumentos nomeados. <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> e <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code> limitam a data do julgamento (há também <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>). <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> escolhe os tipos de decisão; sem ele, a busca segue o padrão do portal, que deixa de fora as decisões monocráticas e as sentenças. Nesses dois tipos, a busca já traz o texto inteiro, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code> e em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; nos acórdãos, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> é só o resultado do julgamento, e o texto inteiro está no PDF.</p>
+<p>Os filtros são argumentos nomeados. <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> e <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code> limitam a data do julgamento (há também <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>). <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> escolhe os tipos de decisão pelo nome do portal, que a tabela traz em <code class="docutils literal notranslate"><span class="pre">tipo_decisao_portal</span></code>; sem ele, a busca segue o padrão do portal, que deixa de fora as decisões monocráticas e as sentenças. Nesses dois tipos, a busca já traz o texto inteiro, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code> e em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; nos acórdãos, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> é só o resultado do julgamento, e o texto inteiro está no PDF.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df_filtro</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
@@ -693,13 +693,13 @@
     <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"30/06/2025"</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">df_filtro</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="n">df_filtro</span><span class="p">[</span><span class="s2">"tipo_decisao"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">df_filtro</span><span class="p">[</span><span class="s2">"tipo_decisao_portal"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">df_filtro</span><span class="p">[</span><span class="s2">"data_julgamento"</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="s2">"a"</span><span class="p">,</span> <span class="n">df_filtro</span><span class="p">[</span><span class="s2">"data_julgamento"</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 57)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 58)
 {'Decisão monocrática': 100}
 2025-05-27 a 2025-06-30
 </pre></div>

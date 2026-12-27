@@ -90,7 +90,9 @@ depois de hoje fica fora de toda janela, sem aviso.
   * **requisições, ou busca no teto com \`\`auto_chunk=False\`\`; pedaço do dia**
   * **que fica no teto e classes que nenhum pedaço alcança.**
 * **Retorna:**
-  Uma linha por decisão; `instancia` diz de quem ela é –     `"segundo_grau"` ou `"turma_recursal"`. `ementa` é `None` na decisão monocrática,
+  Uma linha por decisão; `instancia` diz de quem ela é –     `"segundo_grau"` ou `"turma_recursal"`. `tipo_decisao` é
+  `"acordao"` ou `"monocratica"`, e `tipo`, o nome do portal.
+  `ementa` é `None` na decisão monocrática,
   que o portal manda sem ela, e `assunto` junta os assuntos com
   `"; "`. `data_julgamento` e `data_publicacao` vêm vazias
   (`NaT`) quando o índice não tem a data, que ele grava como
@@ -138,6 +140,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjpa.client.TJPAScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjpa.client.TJPAScraper.cjsg_parse) aceita os dois formatos.

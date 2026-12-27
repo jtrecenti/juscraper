@@ -90,6 +90,9 @@ ter os dois tipos num período, use só `data_publicacao_*`.
     órgão, diz de quem é a decisão: `"segundo_grau"` ou
     `"turma_recursal"`. O `turmaRecursal` da API falta nas
     monocráticas e vem falso nas Turmas Recursais Reunidas.
+    `tipo_decisao` é `"acordao"` ou `"monocratica"`, pela
+    base da API, e sai vazia nas decisões da Presidência
+    (`subbase == "decisoes-presidencia"`).
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -136,6 +139,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjdft.client.TJDFTS
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjdft.client.TJDFTScraper.cjsg_parse) aceita os dois formatos.

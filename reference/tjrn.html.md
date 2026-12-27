@@ -95,8 +95,10 @@ trouxer nada.
     relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
     como o texto o traz (`Des. Joao Reboucas`,
     `Desembargador João Rebouças`), ou `None` sem ele. `tipo_decisao`
-    é `"Acórdão"`, `"Decisão"`
-    (monocrática) ou `"Sentença"`. O texto completo sai em
+    é `"acordao"`, `"monocratica"` ou `"sentenca"`, vazia na
+    decisão do 1º grau que não é sentença, e `tipo_decisao_portal`
+    traz o rótulo do portal (`"Acórdão"`, `"Decisão"` ou
+    `"Sentença"`). O texto completo sai em
     `inteiro_teor`, com um parágrafo por linha: nas monocráticas e
     nas sentenças, que em geral não têm `ementa`, é o único texto, e
     nos acórdãos do SAJ, cuja `ementa` o portal corta em 2.000
@@ -154,6 +156,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjrn.client.TJRNScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjrn.client.TJRNScraper.cjsg_parse) aceita os dois formatos.

@@ -110,7 +110,8 @@ amplo em todos os anos leva horas ou dias: restrinja os anos ou use
 * **Retorna:**
   Uma linha por processo, com a primeira decisão dele;
   : `instancia` diz de quem é (`"segundo_grau"` ou
-    `"turma_recursal"`), `competencia`, a busca que a trouxe
+    `"turma_recursal"`), `tipo_decisao`, o que é (`"acordao"` ou
+    `"monocratica"`, tirada de `tipo_documento`), `competencia`, a busca que a trouxe
     (`"Cível"`, `"Criminal"` ou `"Fazendária"`; `None` no
     Conselho da Magistratura),
     `cod_documento`, a chave da decisão no portal, e
@@ -239,6 +240,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg_parse) aceita os dois formatos.

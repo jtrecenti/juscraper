@@ -101,7 +101,10 @@ repetidas, compare `id_jurisprudencia`.
     quando o portal grava 01/01/1900 no lugar da que falta.
     `tipo_documento` traz o tipo como o portal o escreve;
     `instancia`, tirada dele, é `"segundo_grau"`,
-    `"turma_recursal"` ou, nos documentos do primeiro grau, vazia; e
+    `"turma_recursal"` ou, nos documentos do primeiro grau, vazia;
+    `tipo_decisao`, também tirada dele, é `"acordao"`,
+    `"monocratica"`, `"sentenca"` ou, nos despachos e nos termos
+    de audiência, vazia; e
     `id_jurisprudencia`, o código que [`baixar_acordaos()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos)
     recebe. `relator` traz, nos documentos do primeiro grau, o
     magistrado que os assina. Nos acórdãos, `decisao` é só o parágrafo do
@@ -233,6 +236,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjsc.client.TJSCScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjsc.client.TJSCScraper.cjsg_parse) aceita os dois formatos.

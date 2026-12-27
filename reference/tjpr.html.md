@@ -154,10 +154,11 @@ muitas páginas, use `retomada`, que não guarda as páginas na memória.
   Uma linha por decisão, sem `data_publicacao`, mais `fonte` e
   : `caso` com `incluir_corte_idh=True`; nas linhas da Corte IDH, `processo`,
     `orgao_julgador`, `relator`, `id_documento`,
-    `tipo_decisao` e `url_documento` vêm vazios. `ementa` é `None`
+    `tipo_decisao`, `tipo_decisao_portal` e `url_documento` vêm vazios. `ementa` é `None`
     na decisão que o portal publica sem ementa, em geral
-    monocrática, e na que tem a ementa pendente. `tipo_decisao` é `"Acórdão"` ou
-    `"Decisão monocrática"`, `id_documento` serve a
+    monocrática, e na que tem a ementa pendente. `tipo_decisao` é `"acordao"` ou
+    `"monocratica"`, e `tipo_decisao_portal`, o rótulo do portal
+    (`"Acórdão"`, `"Decisão monocrática"`); `id_documento` serve a
     [`baixar_acordaos()`](#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos) e `url_documento` abre a decisão no
     portal. `inteiro_teor`, só com `incluir_inteiro_teor=True`,
     é `None` nas decisões em segredo de justiça e em parte das de

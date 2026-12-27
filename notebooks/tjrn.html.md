@@ -21,11 +21,13 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 16)
+(20, 17)
 ```
 
 ```myst-ansi
-Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.32it/s]
+TermoSoNaEmentaWarning: TJRN: o termo é procurado na ementa, e só os acórdãos e umas poucas monocráticas de 2008 têm uma: a busca perde as monocráticas e as sentenças. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  df = tjrn.cjsg('dano moral', paginas=range(1, 3))
+Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.39it/s]
 ```
 
 ## Colunas disponíveis
@@ -39,7 +41,12 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 16)
+(10, 17)
+```
+
+```myst-ansi
+TermoSoNaEmentaWarning: TJRN: o termo é procurado na ementa, e só os acórdãos e umas poucas monocráticas de 2008 têm uma: a busca perde as monocráticas e as sentenças. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  brutos = tjrn.cjsg_download('dano moral', paginas=1)
 ```
 
 ## Ver uma ementa
@@ -88,7 +95,12 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(10, 16)
+(10, 17)
+```
+
+```myst-ansi
+TermoSoNaEmentaWarning: TJRN: o termo é procurado na ementa, e só os acórdãos e umas poucas monocráticas de 2008 têm uma: a busca perde as monocráticas e as sentenças. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  df_filtered = tjrn.cjsg(
 ```
 
 ## Busca no inteiro teor
@@ -103,5 +115,5 @@ df_sentencas[['processo', 'classe', 'orgao_julgador', 'data_julgamento']].head(3
 ```
 
 ```myst-ansi
-(10, 16)
+(10, 17)
 ```

@@ -99,6 +99,9 @@ Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o 
     três. `instancia` é `"segundo_grau"` na primeira,
     `"turma_recursal"` na segunda e vazia na terceira, o tribunal
     extinto em 1998.
+    `tipo_decisao`, tirada de `tipo_documento`, é `"acordao"` ou
+    `"monocratica"`, e vazia na decisão de admissibilidade de recurso
+    (`"Admissibilidade"`).
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -149,6 +152,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjrs.client.TJRSScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjrs.client.TJRSScraper.cjsg_parse) aceita os dois formatos.

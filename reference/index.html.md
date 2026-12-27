@@ -169,12 +169,18 @@ desse tribunal.
   Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
   : ordem, `tribunal` (a sigla em maiúsculas, como `"TJSP"`),
     `processo`, `data_julgamento`, `data_publicacao`, `classe`,
-    `assunto`, `orgao_julgador`, `relator` e `ementa`, presentes mesmo quando
+    `assunto`, `orgao_julgador`, `instancia`, `tipo_decisao`,
+    `relator` e `ementa`, presentes mesmo quando
     nenhum tribunal as traz; seguem as demais colunas de cada tribunal,
     vazias nas linhas dos outros. `instancia` diz de quem é a decisão,
     `"segundo_grau"` ou `"turma_recursal"`, em todos menos o STM e o
     TSE, que não têm turma recursal; sai vazia quando não é de nenhuma
     das duas ou o portal não diz, como em toda linha do TJPB.
+    `tipo_decisao` é `"acordao"`, `"monocratica"` ou
+    `"sentenca"`, pelo que o portal declara, sem dedução pela classe
+    nem pelo texto. Sai vazia em toda linha do TJGO e do STM, que não
+    dizem o tipo, e no documento que não é nenhum dos três, como a
+    súmula, o despacho e a ementa avulsa do TJRO.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: sigla desconhecida, raspador sem
         `cjsg`, filtro que algum tribunal pedido não tem (a mensagem diz

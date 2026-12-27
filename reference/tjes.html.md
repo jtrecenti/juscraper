@@ -114,7 +114,9 @@ busca que usa um deles.
         dentro do total sem `docs`, vazia ou com os de outra.
 * **Retorna:**
   Uma linha por decisão, salvo as cópias acima. `instancia` diz de quem ela é,
-  : `"segundo_grau"` ou `"turma_recursal"`. O texto sai em `ementa` e `acordao` no
+  : `"segundo_grau"` ou `"turma_recursal"`. `tipo_decisao` é `"acordao"` no
+    `pje2g`, `"monocratica"` no `pje2g_mono` e vazia nas bases antigas,
+    que não dizem o tipo. O texto sai em `ementa` e `acordao` no
     `pje2g` e em `inteiro_teor` no `pje2g_mono`. `dt_juntada`
     é a juntada do documento, distinta de `data_julgamento`, e
     `data_hora_juntada`, a juntada com a hora de Brasília; nos

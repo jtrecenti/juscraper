@@ -627,6 +627,10 @@ raspador.</p>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem ela é,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> (as Câmaras) ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>.
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> é <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, e sai
+vazia nas decisões do SAJ, que o portal rotula de monocráticas e
+eram acórdãos em todas as conferidas; <code class="docutils literal notranslate"><span class="pre">tipo_decisao_portal</span></code>
+traz o rótulo dele (<code class="docutils literal notranslate"><span class="pre">&quot;ACORDAO&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;DECISAO_MONOCRATICA&quot;</span></code>).
 <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro, um
 parágrafo por linha, onde a API o entrega: nas decisões do
 Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas
@@ -799,6 +803,8 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
 <li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada, com o que
+    foi baixado em <code class="docutils literal notranslate"><span class="pre">resultado</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
@@ -892,7 +898,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.schemas.InputCJSGTJBA.tipo_acordaos">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tipo_acordaos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.courts.tjba.schemas.InputCJSGTJBA.tipo_acordaos" title="Link para esta definição">¶</a></dt>
-<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> traz só o que o portal rotula de <code class="docutils literal notranslate"><span class="pre">DECISAO_MONOCRATICA</span></code> em <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.</p>
+<dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> traz só o que o portal rotula de <code class="docutils literal notranslate"><span class="pre">DECISAO_MONOCRATICA</span></code> em <code class="docutils literal notranslate"><span class="pre">tipo_decisao_portal</span></code>. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">

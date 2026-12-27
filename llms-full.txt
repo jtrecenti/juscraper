@@ -929,7 +929,9 @@ resultados de uma busca; para ir além, divida a busca por data.
 
 Sem `tipo_decisao`, a busca traz os tipos que o formulário marca por padrão:
 acórdãos, resoluções e decisões sem resolução. As decisões monocráticas e as
-sentenças só vêm quando pedidas (`tipo_decisao="Decisão monocrática"`). Nesses
+sentenças só vêm quando pedidas (`tipo_decisao="Decisão monocrática"`). O filtro
+recebe o nome do portal, que a tabela traz em `tipo_decisao_portal`; a coluna
+`tipo_decisao` tem os valores comuns a todos os tribunais (`"monocratica"`). Nesses
 dois tipos, a busca já traz o texto inteiro, em `decisao` e em
 `inteiro_teor`; nos três tipos do padrão, `decisao` é só o resultado do
 julgamento, e o texto inteiro está no PDF.
@@ -1234,7 +1236,7 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJMT                | Monocrática                                               | Texto inteiro                                               | Coluna `inteiro_teor`, em texto                                                                                 | Parte das do PJe vem sem texto, e não há outra rota conhecida.                                                                                                              |
 | TJPA                | Acórdão e monocrática                                     | Ementa nos acórdãos; nenhum texto nas monocráticas          | Sem rota na biblioteca                                                                                          |                                                                                                                                                                             |
 | TJPB                | Acórdão                                                   | Ementa, cortada em 500 caracteres                           | `baixar_acordaos`, em HTML                                                                                      | Em parte dos acórdãos, a ementa e a data são as de outro julgamento do mesmo processo.                                                                                      |
-| TJPB                | Monocrática                                               | Ementa do acórdão do processo, e não a da monocrática       | `baixar_acordaos`, em HTML                                                                                      | Pede `decisoes=True`. A data também é a do acórdão.                                                                                                                         |
+| TJPB                | Monocrática                                               | Ementa do acórdão do processo, e não a da monocrática       | `baixar_acordaos`, em HTML                                                                                      | Pede `decisoes=True` ou `"todas"`. A data também é a do acórdão.                                                                                                            |
 | TJPE                | Acórdão                                                   | Texto inteiro; ementa, quando há                            | Coluna `acordao`, em texto                                                                                      | Nos processos físicos, `decisao` é só a certidão do julgamento.                                                                                                             |
 | TJPE                | Monocrática                                               | Texto inteiro                                               | Coluna `decisao`, em texto                                                                                      |                                                                                                                                                                             |
 | TJPI                | Acórdão                                                   | Só a ementa                                                 | `baixar_acordaos`, em HTML                                                                                      |                                                                                                                                                                             |
@@ -1715,7 +1717,7 @@ df[["processo", "classe", "relator", "data_julgamento", "codigo_decisao"]].head(
 ```
 
 ```myst-ansi
-(100, 57)
+(100, 58)
 ```
 
 A coluna `codigo_decisao` é o código que `baixar_inteiro_teor` recebe, mais abaixo. As chaves da API sem nome próprio no juscraper saem com o nome que a API usa (`siglaTribunalJE`, `partes`, `publicacoes`…).
@@ -1731,12 +1733,12 @@ df_tre_sp[["processo", "classe", "siglaTribunalJE", "data_julgamento"]].head()
 ```
 
 ```myst-ansi
-(100, 57)
+(100, 58)
 ```
 
 ### Filtros
 
-Os filtros são argumentos nomeados. `data_julgamento_inicio` e `data_julgamento_fim` limitam a data do julgamento (há também `data_publicacao_*`). `tipo_decisao` escolhe os tipos de decisão; sem ele, a busca segue o padrão do portal, que deixa de fora as decisões monocráticas e as sentenças. Nesses dois tipos, a busca já traz o texto inteiro, em `decisao` e em `inteiro_teor`; nos acórdãos, `decisao` é só o resultado do julgamento, e o texto inteiro está no PDF.
+Os filtros são argumentos nomeados. `data_julgamento_inicio` e `data_julgamento_fim` limitam a data do julgamento (há também `data_publicacao_*`). `tipo_decisao` escolhe os tipos de decisão pelo nome do portal, que a tabela traz em `tipo_decisao_portal`; sem ele, a busca segue o padrão do portal, que deixa de fora as decisões monocráticas e as sentenças. Nesses dois tipos, a busca já traz o texto inteiro, em `decisao` e em `inteiro_teor`; nos acórdãos, `decisao` é só o resultado do julgamento, e o texto inteiro está no PDF.
 
 ```ipython3
 df_filtro = tse.cjsg(
@@ -1747,12 +1749,12 @@ df_filtro = tse.cjsg(
     data_julgamento_fim="30/06/2025",
 )
 print(df_filtro.shape)
-print(df_filtro["tipo_decisao"].value_counts().to_dict())
+print(df_filtro["tipo_decisao_portal"].value_counts().to_dict())
 print(df_filtro["data_julgamento"].min(), "a", df_filtro["data_julgamento"].max())
 ```
 
 ```myst-ansi
-(100, 57)
+(100, 58)
 {'Decisão monocrática': 100}
 2025-05-27 a 2025-06-30
 ```
@@ -2706,7 +2708,12 @@ df.head(3)
 ```
 
 ```myst-ansi
-(250, 13)
+(250, 14)
+```
+
+```myst-ansi
+MonocraticasDeForaWarning: TJBA: na busca com termo, o portal deixa de fora as decisões monocráticas do PJe, publicadas de 2020 em diante, mesmo com os dois tipos ligados. Para tê-las, busque também com tipo_acordaos=False.
+  df = tjba.cjsg('dano moral', paginas=1)
 ```
 
 ## Colunas disponíveis
@@ -2741,7 +2748,12 @@ df_filtrado.head(3)
 ```
 
 ```myst-ansi
-(250, 13)
+(250, 14)
+```
+
+```myst-ansi
+MonocraticasDeForaWarning: TJBA: na busca com termo, o portal deixa de fora as decisões monocráticas do PJe, publicadas de 2020 em diante, mesmo com os dois tipos ligados. Para tê-las, busque também com tipo_acordaos=False.
+  df_filtrado = tjba.cjsg(
 ```
 
 ## Filtro por tipo de decisão
@@ -2765,7 +2777,7 @@ df_acordaos['tipo_decisao'].value_counts()
 ```
 
 ```myst-ansi
-(250, 13)
+(250, 14)
 ```
 
 ## Inteiro teor
@@ -2798,6 +2810,11 @@ df_parsed.head(3)
 ```myst-ansi
 <class 'list'> 1
 dict_keys(['decisoes', 'relatores', 'orgaos', 'classes', 'pageCount', 'itemCount'])
+```
+
+```myst-ansi
+MonocraticasDeForaWarning: TJBA: na busca com termo, o portal deixa de fora as decisões monocráticas do PJe, publicadas de 2020 em diante, mesmo com os dois tipos ligados. Para tê-las, busque também com tipo_acordaos=False.
+  brutos = tjba.cjsg_download('direito', paginas=1)
 ```
 
 
@@ -4182,11 +4199,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                                 |
-|---------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`cjsg`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.cjsg)                       | Busca acórdãos no TJPB; decisões monocráticas, só com `decisoes=True`, e sem os acórdãos. |
-| [`baixar_acordao`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML.            |
-| [`baixar_acordaos`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.               |
+| Método                                                                                                                    | O que faz                                                                                                |
+|---------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.cjsg)                       | Busca acórdãos no TJPB; monocráticas, só com `decisoes=True` ou, junto dos acórdãos, `decisoes="todas"`. |
+| [`baixar_acordao`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML.                           |
+| [`baixar_acordaos`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.                              |
 
 ## O site que o juscraper consulta
 
@@ -4816,11 +4833,13 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 16)
+(20, 17)
 ```
 
 ```myst-ansi
-Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.32it/s]
+TermoSoNaEmentaWarning: TJRN: o termo é procurado na ementa, e só os acórdãos e umas poucas monocráticas de 2008 têm uma: a busca perde as monocráticas e as sentenças. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  df = tjrn.cjsg('dano moral', paginas=range(1, 3))
+Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.39it/s]
 ```
 
 ## Colunas disponíveis
@@ -4834,7 +4853,12 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 16)
+(10, 17)
+```
+
+```myst-ansi
+TermoSoNaEmentaWarning: TJRN: o termo é procurado na ementa, e só os acórdãos e umas poucas monocráticas de 2008 têm uma: a busca perde as monocráticas e as sentenças. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  brutos = tjrn.cjsg_download('dano moral', paginas=1)
 ```
 
 ## Ver uma ementa
@@ -4883,7 +4907,12 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(10, 16)
+(10, 17)
+```
+
+```myst-ansi
+TermoSoNaEmentaWarning: TJRN: o termo é procurado na ementa, e só os acórdãos e umas poucas monocráticas de 2008 têm uma: a busca perde as monocráticas e as sentenças. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  df_filtered = tjrn.cjsg(
 ```
 
 ## Busca no inteiro teor
@@ -4898,7 +4927,7 @@ df_sentencas[['processo', 'classe', 'orgao_julgador', 'data_julgamento']].head(3
 ```
 
 ```myst-ansi
-(10, 16)
+(10, 17)
 ```
 
 
@@ -8249,6 +8278,8 @@ Abrem a tabela, nesta ordem, as colunas que existem com o mesmo nome e o mesmo t
 | `classe`          | Classe processual, como o portal a escreve                                                                                                                                                     |
 | `assunto`         | Assunto do processo, como o portal o escreve. No eSAJ, sai do texto “Classe/Assunto” quando ele se separa sem adivinhar (ver [Convenções da API](api-conventions.html.md)) |
 | `orgao_julgador`  | Câmara, turma ou órgão que julgou                                                                                                                                                              |
+| `instancia`       | De quem é a decisão: `"segundo_grau"` ou `"turma_recursal"`                                                                                                                                    |
+| `tipo_decisao`    | O que ela é: `"acordao"`, `"monocratica"` ou `"sentenca"`                                                                                                                                      |
 | `relator`         | Relator da decisão                                                                                                                                                                             |
 | `ementa`          | Ementa, ou o texto que o portal chama assim                                                                                                                                                    |
 
@@ -8262,7 +8293,23 @@ Quase toda busca mistura as decisões do tribunal com as das turmas recursais do
 df = df[df["instancia"] != "turma_recursal"]
 ```
 
-A coluna sai vazia quando a decisão não é de nenhuma das duas ou o portal não diz de quem ela é, e o filtro acima mantém essas linhas; `df["instancia"] == "segundo_grau"` as perde. O caso maior é o TJPB, em que ela sai vazia em toda linha (ver [Convenções da API](api-conventions.html.md)). O STM e o TSE não têm turma recursal nem a coluna.
+A coluna sai vazia quando a decisão não é de nenhuma das duas ou o portal não diz de quem ela é, e o filtro acima mantém essas linhas; `df["instancia"] == "segundo_grau"` as perde. O caso maior é o TJPB, em que ela sai vazia em toda linha (ver [Convenções da API](api-conventions.html.md)). No STM e no TSE, que não têm turma recursal, ela também sai vazia.
+
+A coluna `tipo_decisao` diz se a linha é um acórdão (`"acordao"`), uma decisão monocrática (`"monocratica"`) ou uma sentença (`"sentenca"`), com os mesmos valores em todo tribunal. Para tirar as monocráticas:
+
+```python
+df = df[df["tipo_decisao"] != "monocratica"]
+```
+
+Ela só traz o que o portal diz, e sai vazia no resto; o filtro acima mantém essas linhas, e `df["tipo_decisao"] == "acordao"` as perde. Sai vazia:
+
+- em toda linha do TJGO e do STM, cuja busca não diz o tipo;
+- nas bases antigas do TJES (os `core` `legado` e `turma_recursal_legado`), que também não dizem;
+- nas decisões do TJBA que vieram do SAJ e que o portal chama de monocráticas: todas as conferidas eram acórdãos (ver [Condutas dos sistemas](condutas-dos-sistemas.html.md));
+- no documento que não é nenhum dos três, ou que é só uma parte do julgamento: a súmula e a tese do TJPI, a “Resolução” e a “Decisão sem resolução” do TSE, os despachos e termos de audiência do TJSC, as decisões de admissibilidade de recurso do TJRS, as da Presidência do TJDFT e as da Vice-Presidência do TJMG, a ementa, o voto e o relatório do TJRO;
+- na decisão do juiz de 1º grau que não é sentença, no TJRN e no TJRO.
+
+O nome que o portal dá ao documento continua na tabela, na coluna própria de cada tribunal: `tipo_decisao_portal` (TJBA, TJPR, TJRN e TSE), `tipo` (TJMT, TJPA, TJPI e TJRO) ou `tipo_documento` (TJMG, TJRJ, TJRS, TJSC e o eproc do TJSP).
 
 No TJRS, a sigla cobre três origens, que a coluna `nome_tribunal`, a mesma do `cjsg` do TJRS, separa: “Tribunal de Justiça do RS” (`instancia` `"segundo_grau"`), “Turmas Recursais” (`"turma_recursal"`) e “Tribunal de Alçada do RS”, o tribunal extinto em 1998, com `instancia` vazia. Numa busca por “dano” sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre `instancia == "segundo_grau"`.
 
@@ -8831,7 +8878,7 @@ Filtros de `InputCJSGTJBA`, passados por `**kwargs`.
 * `orgaos` (`int | str | list[int | str] | None`, padrão `None`). Id do órgão julgador, como na coluna `orgao_julgador_id`, ou nome, [pelo nome da opção](api-conventions.html.md#id1), como na coluna `orgao_julgador`; um ou vários, conferidos na lista do portal antes da busca. O nome que o portal repete no 2º grau e nas turmas recursais leva os dois.
 * `relatores` (`str | list[str] | None`, padrão `None`). Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.html.md#id1) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
 * `classe` (`int | str | list[int | str] | None`, padrão `None`). Id da classe, como na coluna `classe_id`, ou nome, [pelo nome da opção](api-conventions.html.md#id1), como na coluna `classe`; uma ou várias, conferidas na lista do portal antes da busca. `Apelação` leva a cível (198) e a criminal (417), que têm o mesmo nome.
-* `tipo_acordaos` (`bool`, padrão `True`). `False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
+* `tipo_acordaos` (`bool`, padrão `True`). `False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao_portal`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
 * `tipo_decisoes_monocraticas` (`bool`, padrão `True`). `False` traz só o que o portal rotula de `ACORDAO`. Tira também as decisões do SAJ (Câmaras, publicadas de 2012 a junho de 2022), rotuladas de monocráticas mesmo sendo acórdãos, com `AcordaosDoSajForaWarning` quando o período as alcança. Com `tipo_acordaos=False`, levanta `ValidationError`. Na busca com termo, `True` não traz as monocráticas do PJe: para tê-las, `tipo_acordaos=False`.
 * `ordenado_por` (`Literal["dataPublicacao", "relevancia"]`, padrão `'dataPublicacao'`).
 * `tamanho_pagina` (`int`, padrão `250`, mínimo 1). Decisões por página. O padrão poupa pedidos ao portal; para uma amostra pequena, use um valor menor com `paginas=1`. Acima de 500, a página pode passar de 20 MB.
@@ -9016,7 +9063,7 @@ Filtros de `InputCJSGTJPB`, passados por `**kwargs`.
 * `id_orgao_julgador` (`int | str | None`, padrão `None`). Id interno do órgão julgador no PJe, o campo `id_orgao_julgador_colegiado` de https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list. O nome levanta erro, e o id fora da lista, aviso.
 * `id_relator` (`int | str | None`, padrão `None`). Id interno do relator no PJe, o campo `id_relator` de https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list. O nome levanta erro, e o id fora da lista, aviso.
 * `id_origem` (`Literal["8", "2", "8,2"]`, padrão `'8,2'`). `8` turmas recursais, `2` Tribunal Pleno e câmaras, `8,2` as duas. O índice quase não marca a origem das turmas (13 decisões com `8` em 17/12/2026): para elas, use `id_orgao_julgador`.
-* `decisoes` (`bool`, padrão `False`). Só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal).
+* `decisoes` (`bool | Literal["todas"]`, padrão `False`). `True` traz só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal); `"todas"`, os dois tipos, uma busca para cada, primeiro a dos acórdãos, e `paginas` vale para cada uma.
 
 <a id="inputcjsgtjpe"></a>
 
@@ -10040,6 +10087,42 @@ saiu na 0.7.0 e levanta `TypeError`:
 
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
+
+### `cjsg`: a coluna `tipo_decisao` com os mesmos valores em todos os tribunais (depois da 0.7.0)
+
+`tipo_decisao` diz o que é cada decisão com três valores, os mesmos em todo
+`cjsg`: `"acordao"`, `"monocratica"` e `"sentenca"`. Sai vazia quando o portal
+não diz o tipo ou quando o documento não é nenhum dos três. Em dois tribunais,
+a coluna já existia com o rótulo do portal, que passa para
+`tipo_decisao_portal`, sem mudança:
+
+| Tribunal   | Antes, em `tipo_decisao`   | Agora, em `tipo_decisao`                                                                |
+|------------|----------------------------|-----------------------------------------------------------------------------------------|
+| TJBA       | `"ACORDAO"`                | `"acordao"`                                                                             |
+| TJBA       | `"DECISAO_MONOCRATICA"`    | `"monocratica"`, ou vazia nas que vieram do SAJ, que na conferência eram todas acórdãos |
+| TJRN       | `"Acórdão"`                | `"acordao"`                                                                             |
+| TJRN       | `"Decisão"`                | `"monocratica"`, ou vazia nas do 1º grau                                                |
+| TJRN       | `"Sentença"`               | `"sentenca"`                                                                            |
+```python
+# Antes
+df[df["tipo_decisao"] == "ACORDAO"]
+
+# Depois
+df[df["tipo_decisao"] == "acordao"]
+
+# O mesmo filtro de antes, pelo rótulo do portal
+df[df["tipo_decisao_portal"] == "ACORDAO"]
+```
+
+No TJPE, o tipo que não é acórdão nem monocrática sai vazio, e não com o
+código da API. Os filtros da busca não mudam: `decisoes`, no TJRN, continua a
+receber o nome do portal.
+
+No TJBA e no TJRN, as páginas que uma pasta de `retomada` guardou com o rótulo
+saem com os valores novos. A `"DECISAO_MONOCRATICA"` e a `"Decisão"` delas saem
+com o tipo vazio, porque a página guardada não diz se a decisão veio do SAJ nem
+de que grau é. Nos tribunais em que a coluna é nova, as páginas guardadas antes
+saem sem ela: para tê-la, colete numa pasta nova.
 
 ### eSAJ `cjsg` e `cjpg`: datas em `date` (depois da 0.7.0)
 
@@ -13441,7 +13524,7 @@ Com as duas opções desligadas, o portal não devolve zero: ignora as duas e tr
 
 **O efeito na pesquisa.** Quem procura fundamentos no texto acha os das Turmas Recursais e não os das Câmaras. Quem conta acórdãos das Câmaras pelo rótulo conclui que não houve nenhum em 2012, 2014 e 2016, e quem separa as monocráticas mistura a elas milhares de acórdãos. Quem pede só os acórdãos perde os das Câmaras que vieram do SAJ: o 2º grau fica com zero em 2016 e com 11 em junho de 2019.
 
-*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao`. O filtro `tipo_decisoes_monocraticas=False` pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ. Os dois tipos desligados são recusados, no TJBA e no TJRJ, e as duas instâncias, no TJBA.
+*Fonte:* [#1338](https://github.com/jtrecenti/juscraper/issues/1338) (sondagens de 24/12/2026). O juscraper só preenche `inteiro_teor` quando o texto vem inteiro, baixa o documento do botão com `baixar_acordaos` e mantém o rótulo do portal em `tipo_decisao_portal`; em `tipo_decisao`, a “monocrática” do SAJ sai vazia. O filtro `tipo_decisoes_monocraticas=False` pede só os acórdãos e avisa quando a busca alcança as decisões do SAJ. Os dois tipos desligados são recusados, no TJBA e no TJRJ, e as duas instâncias, no TJBA.
 
 ### Decisão contada, mas não listada
 
@@ -14128,12 +14211,18 @@ desse tribunal.
   Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
   : ordem, `tribunal` (a sigla em maiúsculas, como `"TJSP"`),
     `processo`, `data_julgamento`, `data_publicacao`, `classe`,
-    `assunto`, `orgao_julgador`, `relator` e `ementa`, presentes mesmo quando
+    `assunto`, `orgao_julgador`, `instancia`, `tipo_decisao`,
+    `relator` e `ementa`, presentes mesmo quando
     nenhum tribunal as traz; seguem as demais colunas de cada tribunal,
     vazias nas linhas dos outros. `instancia` diz de quem é a decisão,
     `"segundo_grau"` ou `"turma_recursal"`, em todos menos o STM e o
     TSE, que não têm turma recursal; sai vazia quando não é de nenhuma
     das duas ou o portal não diz, como em toda linha do TJPB.
+    `tipo_decisao` é `"acordao"`, `"monocratica"` ou
+    `"sentenca"`, pelo que o portal declara, sem dedução pela classe
+    nem pelo texto. Sai vazia em toda linha do TJGO e do STM, que não
+    dizem o tipo, e no documento que não é nenhum dos três, como a
+    súmula, o despacho e a ementa avulsa do TJRO.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: sigla desconhecida, raspador sem
         `cjsg`, filtro que algum tribunal pedido não tem (a mensagem diz
@@ -15024,7 +15113,11 @@ explícitas, as páginas vêm como a API as serviu.
     repetido em `inteiro_teor`. Nos acórdãos, nas resoluções e nas decisões
     sem resolução, é só o resultado do julgamento, e o texto inteiro
     está no PDF; `inteiro_teor` sai vazio.
-    Sem `tipo_decisao`, a busca segue o padrão do portal e deixa de
+    A coluna `tipo_decisao` é `"acordao"`, `"monocratica"` ou
+    `"sentenca"`, e vazia na “Resolução” e na “Decisão sem
+    resolução”; `tipo_decisao_portal` traz o rótulo do portal, que é
+    o que o filtro `tipo_decisao` recebe.
+    Sem o filtro `tipo_decisao`, a busca segue o padrão do portal e deixa de
     fora as monocráticas e as sentenças. `relator` junta os nomes
     de `relatores` com `competencia` de relator, e
     `data_publicacao` é a da primeira publicação; `assunto`
@@ -15250,6 +15343,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tse.html.md#juscraper.court
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.cjsg_parse) aceita os dois formatos.
@@ -15918,6 +16013,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/stm.html.md#juscraper.court
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/stm.html.md#juscraper.courts.stm.client.STMScraper.cjsg_parse) aceita os dois formatos.
@@ -19102,6 +19199,10 @@ raspador.
 * **Retorna:**
   Uma linha por decisão. `instancia` diz de quem ela é,
   : `"segundo_grau"` (as Câmaras) ou `"turma_recursal"`.
+    `tipo_decisao` é `"acordao"` ou `"monocratica"`, e sai
+    vazia nas decisões do SAJ, que o portal rotula de monocráticas e
+    eram acórdãos em todas as conferidas; `tipo_decisao_portal`
+    traz o rótulo dele (`"ACORDAO"` ou `"DECISAO_MONOCRATICA"`).
     `inteiro_teor` traz o texto inteiro, um
     parágrafo por linha, onde a API o entrega: nas decisões do
     Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas
@@ -19237,6 +19338,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjba.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.cjsg_parse) aceita os dois formatos.
@@ -19308,7 +19411,7 @@ Id da classe, como na coluna `classe_id`, ou nome, [pelo nome da opção](api-co
 
 #### *field* tipo_acordaos *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-`False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
+`False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao_portal`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
 
 #### *field* tipo_decisoes_monocraticas *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
@@ -20367,6 +20470,9 @@ ter os dois tipos num período, use só `data_publicacao_*`.
     órgão, diz de quem é a decisão: `"segundo_grau"` ou
     `"turma_recursal"`. O `turmaRecursal` da API falta nas
     monocráticas e vem falso nas Turmas Recursais Reunidas.
+    `tipo_decisao` é `"acordao"` ou `"monocratica"`, pela
+    base da API, e sai vazia nas decisões da Presidência
+    (`subbase == "decisoes-presidencia"`).
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -20413,6 +20519,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjdft.html.md#juscraper.cou
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjdft.html.md#juscraper.courts.tjdft.client.TJDFTScraper.cjsg_parse) aceita os dois formatos.
@@ -20619,7 +20727,9 @@ busca que usa um deles.
         dentro do total sem `docs`, vazia ou com os de outra.
 * **Retorna:**
   Uma linha por decisão, salvo as cópias acima. `instancia` diz de quem ela é,
-  : `"segundo_grau"` ou `"turma_recursal"`. O texto sai em `ementa` e `acordao` no
+  : `"segundo_grau"` ou `"turma_recursal"`. `tipo_decisao` é `"acordao"` no
+    `pje2g`, `"monocratica"` no `pje2g_mono` e vazia nas bases antigas,
+    que não dizem o tipo. O texto sai em `ementa` e `acordao` no
     `pje2g` e em `inteiro_teor` no `pje2g_mono`. `dt_juntada`
     é a juntada do documento, distinta de `data_julgamento`, e
     `data_hora_juntada`, a juntada com a hora de Brasília; nos
@@ -21142,6 +21252,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjgo.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg_parse) aceita os dois formatos.
@@ -21442,7 +21554,10 @@ a sessão do captcha e pede a página 1.
     monocráticas), `data_publicacao`, `ementa` (vazia),
     `inteiro_teor`, `tipo_documento`, `id_acordao` e `base`. `instancia`
     é `"turma_recursal"` nas bases das turmas e `"segundo_grau"` nas
-    demais. As monocráticas e a Vice-Presidência trazem a decisão inteira em
+    demais. `tipo_decisao` é `"acordao"` na base dos acórdãos e nos arquivos
+    “Acórdão” das turmas, `"monocratica"` na das monocráticas, e vazia nos
+    votos, nas atas, nas ementas e nas decisões da Vice-Presidência. As
+    monocráticas e a Vice-Presidência trazem a decisão inteira em
     `inteiro_teor`; as turmas recursais só dão o arquivo, que
     [`baixar_acordaos()`](reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos) baixa, numa linha por arquivo: até 2018,
     parte dos processos tem o voto e a ata em arquivos separados
@@ -21852,6 +21967,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjmg.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.cjsg_parse) aceita os dois formatos.
@@ -23431,7 +23548,8 @@ fim. O dia que sozinho passa do teto vem até o teto.
   * **publicação com um lado só.**
 * **Retorna:**
   Uma linha por documento, com `instancia` (`"segundo_grau"` ou
-  : `"turma_recursal"`) e as datas em `datetime.date`, vazias
+  : `"turma_recursal"`), `tipo_decisao` (`"acordao"` ou
+    `"monocratica"`; `tipo` é o nome da API) e as datas em `datetime.date`, vazias
     quando a API grava 01/01/0001 no lugar da que falta. `id` vem
     `0` nas decisões monocráticas antigas (`origem="Proteus"`); para
     deduplicar, use `uuid`. `inteiro_teor` traz o texto inteiro, sem
@@ -23489,6 +23607,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjmt.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjmt.html.md#juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse) aceita os dois formatos.
@@ -23663,7 +23783,9 @@ depois de hoje fica fora de toda janela, sem aviso.
   * **requisições, ou busca no teto com \`\`auto_chunk=False\`\`; pedaço do dia**
   * **que fica no teto e classes que nenhum pedaço alcança.**
 * **Retorna:**
-  Uma linha por decisão; `instancia` diz de quem ela é –     `"segundo_grau"` ou `"turma_recursal"`. `ementa` é `None` na decisão monocrática,
+  Uma linha por decisão; `instancia` diz de quem ela é –     `"segundo_grau"` ou `"turma_recursal"`. `tipo_decisao` é
+  `"acordao"` ou `"monocratica"`, e `tipo`, o nome do portal.
+  `ementa` é `None` na decisão monocrática,
   que o portal manda sem ela, e `assunto` junta os assuntos com
   `"; "`. `data_julgamento` e `data_publicacao` vêm vazias
   (`NaT`) quando o índice não tem a data, que ele grava como
@@ -23711,6 +23833,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjpa.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjpa.html.md#juscraper.courts.tjpa.client.TJPAScraper.cjsg_parse) aceita os dois formatos.
@@ -23866,18 +23990,19 @@ apelido de [`InputCJSGTJPB`](reference/tjpb.html.md#juscraper.courts.tjpb.schema
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca acórdãos no TJPB; decisões monocráticas, só com `decisoes=True`, e sem os acórdãos.
+Busca acórdãos no TJPB; monocráticas, só com `decisoes=True` ou, junto dos acórdãos, `decisoes="todas"`.
 
 Vêm as decisões das câmaras, do Pleno e das turmas recursais, e a tabela
-não diz de quem é cada uma. Para ter acórdãos e monocráticas, faça as duas
-buscas e junte as tabelas.
+não diz de quem é cada uma. `tipo_decisao` diz se a linha é acórdão ou
+monocrática.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, buscado na ementa. Palavras soltas trazem as
     decisões com todas elas, em qualquer ordem; as aspas não mudam
     isso, e o portal não busca a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 10 resultados; `None` baixa todas. O
-    portal entrega só os 10.000 primeiros resultados.
+    portal entrega só os 10.000 primeiros resultados. Com
+    `decisoes="todas"`, valem para cada uma das duas buscas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjpb) de `InputCJSGTJPB`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -23918,7 +24043,8 @@ sozinho passa do teto vem até o teto.
 * **Retorna:**
   Uma linha por decisão, com `processo`, `ementa`,
   : `data_julgamento`, `data_documento` (só na busca sem
-    `pesquisa` e com data) e `id_documento`, que
+    `pesquisa` e com data), `tipo_decisao` (`"acordao"` ou
+    `"monocratica"`, o tipo pedido na busca) e `id_documento`, que
     [`baixar_acordaos()`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) recebe para trazer o texto inteiro. O
     portal corta a `ementa` em 500 caracteres, com “…” no fim.
     Nas monocráticas (`decisoes=True`) e em parte dos acórdãos,
@@ -24061,6 +24187,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjpb.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.cjsg_parse) aceita os dois formatos.
@@ -24134,9 +24262,9 @@ Id interno do relator no PJe, o campo `id_relator` de [https://pje-jurisprudenci
 
 `8` turmas recursais, `2` Tribunal Pleno e câmaras, `8,2` as duas. O índice quase não marca a origem das turmas (13 decisões com `8` em 17/12/2026): para elas, use `id_orgao_julgador`.
 
-#### *field* decisoes *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+#### *field* decisoes *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | Literal['todas']* *= False*
 
-Só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal).
+`True` traz só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal); `"todas"`, os dois tipos, uma busca para cada, primeiro a dos acórdãos, e `paginas` vale para cada uma.
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -24399,6 +24527,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjpe.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cjsg_parse) aceita os dois formatos.
@@ -24667,6 +24797,9 @@ antigo do mesmo filtro, faz a mesma busca que `data_publicacao_*`, com
     `classe`; nas súmulas, saem vazios. `instancia`, do nome do
     órgão, diz de quem é a decisão (`"segundo_grau"` ou
     `"turma_recursal"`) e sai vazia sem ele.
+    `tipo` é a etiqueta do portal, e `tipo_decisao`, `"acordao"`,
+    `"monocratica"` (a “Decisão Terminativa”) ou, nas súmulas e nas
+    teses, vazia.
     Fora dos acórdãos, `ementa` é a da própria decisão, com ou sem o
     rótulo “Ementa”, e sai `None` quando não há uma, como nas súmulas,
     ou quando o texto foge das formas que o parser reconhece.
@@ -25067,10 +25200,11 @@ muitas páginas, use `retomada`, que não guarda as páginas na memória.
   Uma linha por decisão, sem `data_publicacao`, mais `fonte` e
   : `caso` com `incluir_corte_idh=True`; nas linhas da Corte IDH, `processo`,
     `orgao_julgador`, `relator`, `id_documento`,
-    `tipo_decisao` e `url_documento` vêm vazios. `ementa` é `None`
+    `tipo_decisao`, `tipo_decisao_portal` e `url_documento` vêm vazios. `ementa` é `None`
     na decisão que o portal publica sem ementa, em geral
-    monocrática, e na que tem a ementa pendente. `tipo_decisao` é `"Acórdão"` ou
-    `"Decisão monocrática"`, `id_documento` serve a
+    monocrática, e na que tem a ementa pendente. `tipo_decisao` é `"acordao"` ou
+    `"monocratica"`, e `tipo_decisao_portal`, o rótulo do portal
+    (`"Acórdão"`, `"Decisão monocrática"`); `id_documento` serve a
     [`baixar_acordaos()`](reference/tjpr.html.md#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos) e `url_documento` abre a decisão no
     portal. `inteiro_teor`, só com `incluir_inteiro_teor=True`,
     é `None` nas decisões em segredo de justiça e em parte das de
@@ -25397,7 +25531,8 @@ amplo em todos os anos leva horas ou dias: restrinja os anos ou use
 * **Retorna:**
   Uma linha por processo, com a primeira decisão dele;
   : `instancia` diz de quem é (`"segundo_grau"` ou
-    `"turma_recursal"`), `competencia`, a busca que a trouxe
+    `"turma_recursal"`), `tipo_decisao`, o que é (`"acordao"` ou
+    `"monocratica"`, tirada de `tipo_documento`), `competencia`, a busca que a trouxe
     (`"Cível"`, `"Criminal"` ou `"Fazendária"`; `None` no
     Conselho da Magistratura),
     `cod_documento`, a chave da decisão no portal, e
@@ -25526,6 +25661,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjrj.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.cjsg_parse) aceita os dois formatos.
@@ -25741,8 +25878,10 @@ trouxer nada.
     relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
     como o texto o traz (`Des. Joao Reboucas`,
     `Desembargador João Rebouças`), ou `None` sem ele. `tipo_decisao`
-    é `"Acórdão"`, `"Decisão"`
-    (monocrática) ou `"Sentença"`. O texto completo sai em
+    é `"acordao"`, `"monocratica"` ou `"sentenca"`, vazia na
+    decisão do 1º grau que não é sentença, e `tipo_decisao_portal`
+    traz o rótulo do portal (`"Acórdão"`, `"Decisão"` ou
+    `"Sentença"`). O texto completo sai em
     `inteiro_teor`, com um parágrafo por linha: nas monocráticas e
     nas sentenças, que em geral não têm `ementa`, é o único texto, e
     nos acórdãos do SAJ, cuja `ementa` o portal corta em 2.000
@@ -25800,6 +25939,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjrn.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjrn.html.md#juscraper.courts.tjrn.client.TJRNScraper.cjsg_parse) aceita os dois formatos.
@@ -26022,6 +26163,10 @@ inteiro.
     nas de 1º grau, como as sentenças. O filtro `instancia` é
     outra coisa, o `grau_jurisdicao`, que vale 2 também nas
     turmas recursais.
+    `tipo_decisao`, tirada de `tipo`, é `"acordao"`,
+    `"monocratica"` ou `"sentenca"`. Sai vazia na ementa, no voto e
+    no relatório, que são partes do julgamento: filtrar por
+    `"acordao"` deixa uma linha por acórdão, sem a da ementa.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -26065,6 +26210,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjro.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjro.html.md#juscraper.courts.tjro.client.TJROScraper.cjsg_parse) aceita os dois formatos.
@@ -26303,6 +26450,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjrr.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjrr.html.md#juscraper.courts.tjrr.client.TJRRScraper.cjsg_parse) aceita os dois formatos.
@@ -26492,6 +26641,9 @@ Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o 
     três. `instancia` é `"segundo_grau"` na primeira,
     `"turma_recursal"` na segunda e vazia na terceira, o tribunal
     extinto em 1998.
+    `tipo_decisao`, tirada de `tipo_documento`, é `"acordao"` ou
+    `"monocratica"`, e vazia na decisão de admissibilidade de recurso
+    (`"Admissibilidade"`).
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -26542,6 +26694,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjrs.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjrs.html.md#juscraper.courts.tjrs.client.TJRSScraper.cjsg_parse) aceita os dois formatos.
@@ -26743,7 +26897,10 @@ repetidas, compare `id_jurisprudencia`.
     quando o portal grava 01/01/1900 no lugar da que falta.
     `tipo_documento` traz o tipo como o portal o escreve;
     `instancia`, tirada dele, é `"segundo_grau"`,
-    `"turma_recursal"` ou, nos documentos do primeiro grau, vazia; e
+    `"turma_recursal"` ou, nos documentos do primeiro grau, vazia;
+    `tipo_decisao`, também tirada dele, é `"acordao"`,
+    `"monocratica"`, `"sentenca"` ou, nos despachos e nos termos
+    de audiência, vazia; e
     `id_jurisprudencia`, o código que [`baixar_acordaos()`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos)
     recebe. `relator` traz, nos documentos do primeiro grau, o
     magistrado que os assina. Nos acórdãos, `decisao` é só o parágrafo do
@@ -26875,6 +27032,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjsc.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.cjsg_parse) aceita os dois formatos.
@@ -27142,8 +27301,9 @@ Os filtros `assunto_eproc`, `classe_eproc`,
   Uma linha por decisão (colunas de
   : `OutputCJSGTJSP` — `processo`, `ementa`,
     `data_julgamento`, `relator`, `orgao_julgador`,
-    `classe` e `instancia` (`"segundo_grau"` ou
-    `"turma_recursal"`), mais `cd_acordao`, `classe_assunto` e
+    `classe`, `instancia` (`"segundo_grau"` ou
+    `"turma_recursal"`) e `tipo_decisao` (`"acordao"` ou
+    `"monocratica"`), mais `cd_acordao`, `classe_assunto` e
     `assunto` nas linhas do eSAJ e
     `id_jurisprudencia`, `tipo_documento`,
     `relator_para_acordao` e `decisao` nas do eproc), com
@@ -28658,7 +28818,9 @@ sentenças são só das turmas, porque o tribunal não as tem.
     a decisão inteira, até a assinatura, em `inteiro_teor`, com um
     parágrafo por linha. A outra coluna fica `None`. `instancia`
     diz de quem é a decisão: `"segundo_grau"` ou
-    `"turma_recursal"`.
+    `"turma_recursal"`. `tipo_decisao` é `"acordao"`,
+    `"monocratica"` ou `"sentenca"`, pelo `tipo_documento` da
+    busca.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -28901,6 +29063,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](reference/tjto.html.md#juscraper.cour
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_parse) aceita os dois formatos.
@@ -29534,6 +29698,7 @@ resposta até o timeout.
     (o resultado do julgamento, só nos acórdãos sem o texto
     inteiro na busca; nos mais antigos, também pode faltar), `base`
     (a do portal), `instancia` (`"segundo_grau"` ou `"turma_recursal"`),
+    `tipo_decisao` (`"acordao"` ou `"monocratica"`, pela base),
     `url_inteiro_teor` (vazio nas monocráticas; nos acórdãos, a
     página que lista os acórdãos do processo) e `inteiro_teor`
     (nas monocráticas, a decisão inteira, com o cabeçalho). Parte dos acórdãos antigos das Turmas

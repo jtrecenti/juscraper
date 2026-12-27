@@ -118,6 +118,10 @@ inteiro.
     nas de 1º grau, como as sentenças. O filtro `instancia` é
     outra coisa, o `grau_jurisdicao`, que vale 2 também nas
     turmas recursais.
+    `tipo_decisao`, tirada de `tipo`, é `"acordao"`,
+    `"monocratica"` ou `"sentenca"`. Sai vazia na ementa, no voto e
+    no relatório, que são partes do julgamento: filtrar por
+    `"acordao"` deixa uma linha por acórdão, sem a da ementa.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -161,6 +165,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjro.client.TJROScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjro.client.TJROScraper.cjsg_parse) aceita os dois formatos.

@@ -980,7 +980,9 @@ para com <code class="docutils literal notranslate"><span class="pre">ServidorDa
 resultados de uma busca; para ir além, divida a busca por data.</p>
 <p>Sem <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, a busca traz os tipos que o formulário marca por padrão:
 acórdãos, resoluções e decisões sem resolução. As decisões monocráticas e as
-sentenças só vêm quando pedidas (<code class="docutils literal notranslate"><span class="pre">tipo_decisao=&quot;Decisão</span> <span class="pre">monocrática&quot;</span></code>). Nesses
+sentenças só vêm quando pedidas (<code class="docutils literal notranslate"><span class="pre">tipo_decisao=&quot;Decisão</span> <span class="pre">monocrática&quot;</span></code>). O filtro
+recebe o nome do portal, que a tabela traz em <code class="docutils literal notranslate"><span class="pre">tipo_decisao_portal</span></code>; a coluna
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> tem os valores comuns a todos os tribunais (<code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>). Nesses
 dois tipos, a busca já traz o texto inteiro, em <code class="docutils literal notranslate"><span class="pre">decisao</span></code> e em
 <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; nos três tipos do padrão, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> é só o resultado do
 julgamento, e o texto inteiro está no PDF.</p>

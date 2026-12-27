@@ -580,7 +580,9 @@ depois de hoje fica fora de toda janela, sem aviso.</p>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Uma linha por decisão; <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem ela é –     <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">ementa</span></code> é <code class="docutils literal notranslate"><span class="pre">None</span></code> na decisão monocrática,
+<dd class="field-odd"><p>Uma linha por decisão; <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de quem ela é –     <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> é
+<code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, e <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, o nome do portal.
+<code class="docutils literal notranslate"><span class="pre">ementa</span></code> é <code class="docutils literal notranslate"><span class="pre">None</span></code> na decisão monocrática,
 que o portal manda sem ela, e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> junta os assuntos com
 <code class="docutils literal notranslate"><span class="pre">&quot;;</span> <span class="pre">&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> e <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> vêm vazias
 (<code class="docutils literal notranslate"><span class="pre">NaT</span></code>) quando o índice não tem a data, que ele grava como
@@ -644,6 +646,8 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
 <li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada, com o que
+    foi baixado em <code class="docutils literal notranslate"><span class="pre">resultado</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>

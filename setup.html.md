@@ -428,7 +428,9 @@ resultados de uma busca; para ir além, divida a busca por data.
 
 Sem `tipo_decisao`, a busca traz os tipos que o formulário marca por padrão:
 acórdãos, resoluções e decisões sem resolução. As decisões monocráticas e as
-sentenças só vêm quando pedidas (`tipo_decisao="Decisão monocrática"`). Nesses
+sentenças só vêm quando pedidas (`tipo_decisao="Decisão monocrática"`). O filtro
+recebe o nome do portal, que a tabela traz em `tipo_decisao_portal`; a coluna
+`tipo_decisao` tem os valores comuns a todos os tribunais (`"monocratica"`). Nesses
 dois tipos, a busca já traz o texto inteiro, em `decisao` e em
 `inteiro_teor`; nos três tipos do padrão, `decisao` é só o resultado do
 julgamento, e o texto inteiro está no PDF.

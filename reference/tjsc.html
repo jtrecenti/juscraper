@@ -590,7 +590,10 @@ elas; aspas buscam a frase exata.</p></li>
 quando o portal grava 01/01/1900 no lugar da que falta.
 <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> traz o tipo como o portal o escreve;
 <code class="docutils literal notranslate"><span class="pre">instancia</span></code>, tirada dele, é <code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code>,
-<code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code> ou, nos documentos do primeiro grau, vazia; e
+<code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code> ou, nos documentos do primeiro grau, vazia;
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, também tirada dele, é <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;sentenca&quot;</span></code> ou, nos despachos e nos termos
+de audiência, vazia; e
 <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, o código que <a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos" title="juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos()</span></code></a>
 recebe. <code class="docutils literal notranslate"><span class="pre">relator</span></code> traz, nos documentos do primeiro grau, o
 magistrado que os assina. Nos acórdãos, <code class="docutils literal notranslate"><span class="pre">decisao</span></code> é só o parágrafo do
@@ -756,6 +759,8 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando os únicos erros são nomes de filtros desconhecidos.</p></li>
 <li><p><strong>ValidationError</strong> – Para os demais erros do schema.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada, com o que
+    foi baixado em <code class="docutils literal notranslate"><span class="pre">resultado</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>

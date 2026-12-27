@@ -137,6 +137,10 @@ raspador.
 * **Retorna:**
   Uma linha por decisão. `instancia` diz de quem ela é,
   : `"segundo_grau"` (as Câmaras) ou `"turma_recursal"`.
+    `tipo_decisao` é `"acordao"` ou `"monocratica"`, e sai
+    vazia nas decisões do SAJ, que o portal rotula de monocráticas e
+    eram acórdãos em todas as conferidas; `tipo_decisao_portal`
+    traz o rótulo dele (`"ACORDAO"` ou `"DECISAO_MONOCRATICA"`).
     `inteiro_teor` traz o texto inteiro, um
     parágrafo por linha, onde a API o entrega: nas decisões do
     Projudi (Turmas Recursais), do SAJ (Câmaras, até 2022) e nas
@@ -272,6 +276,8 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjba.client.TJBAScr
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
   * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
 * **Retorna:**
   Lista de respostas do portal ou, com `retomada`, o caminho da
   : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg_parse) aceita os dois formatos.
@@ -343,7 +349,7 @@ Id da classe, como na coluna `classe_id`, ou nome, [pelo nome da opção](api-co
 
 #### *field* tipo_acordaos *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
-`False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
+`False` traz só o que o portal rotula de `DECISAO_MONOCRATICA` em `tipo_decisao_portal`. O padrão traz os acórdãos, as decisões do SAJ, que têm esse rótulo mesmo sendo acórdãos, e, na busca sem termo, também as monocráticas do PJe.
 
 #### *field* tipo_decisoes_monocraticas *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
