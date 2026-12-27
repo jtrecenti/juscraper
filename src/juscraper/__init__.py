@@ -424,11 +424,13 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             ``"segundo_grau"`` ou ``"turma_recursal"``, em todos menos o STM e o
             TSE, que não têm turma recursal; sai vazia quando não é de nenhuma
             das duas ou o portal não diz, como em toda linha do TJPB.
-            ``tipo_decisao`` é ``"acordao"``, ``"monocratica"`` ou
-            ``"sentenca"``, pelo que o portal declara, sem dedução pela classe
-            nem pelo texto. Sai vazia em toda linha do TJGO e do STM, que não
-            dizem o tipo, e no documento que não é nenhum dos três, como a
-            súmula, o despacho e a ementa avulsa do TJRO.
+            ``tipo_decisao`` é ``"acordao"``, ``"monocratica"``,
+            ``"sentenca"`` ou outro valor da lista comum a todos os
+            tribunais (``"sumula"``, ``"resolucao"``, ``"ementa"``...; ver "Buscar
+            em vários tribunais" na documentação), pelo que o portal declara,
+            sem dedução pela classe nem pelo texto. Sai vazia em toda linha do
+            TJGO e do STM, que não dizem o tipo, e onde o rótulo do portal não
+            basta, como na "monocrática" do TJBA que veio do SAJ.
 
     Raises:
         ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem
