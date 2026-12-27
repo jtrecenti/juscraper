@@ -39,16 +39,16 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | STF      | baixar_peca, baixar_pecas, contar_decisoes, listar_decisoes, listar_facetas, listar_pecas |
 | TSE      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores |
 | STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
-| TJAC     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
-| TJAL     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
-| TJAM     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
+| TJAC     | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
+| TJAL     | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
+| TJAM     | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
 | TJBA     | cjsg, baixar_acordao, baixar_acordaos |
-| TJCE     | cpopg, cjsg, baixar_acordao, baixar_acordaos, vinculos |
+| TJCE     | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos |
 | TJDFT    | cjsg |
 | TJES     | cjsg, cjpg |
 | TJGO     | cjsg, baixar_acordao, baixar_acordaos |
 | TJMG     | cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos |
-| TJMS     | cpopg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos |
+| TJMS     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos |
 | TJMT     | cjsg |
 | TJPA     | cjsg |
 | TJPB     | cjsg, baixar_acordao, baixar_acordaos |
@@ -119,7 +119,7 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 | TJMT | Monocrática | Texto inteiro | Coluna `inteiro_teor`, em texto | Parte das do PJe vem sem texto, e não há outra rota conhecida. |
 | TJPA | Acórdão e monocrática | Ementa nos acórdãos; nenhum texto nas monocráticas | Sem rota na biblioteca |  |
 | TJPB | Acórdão | Ementa, cortada em 500 caracteres | `baixar_acordaos`, em HTML | Em parte dos acórdãos, a ementa e a data são as de outro julgamento do mesmo processo. |
-| TJPB | Monocrática | Ementa do acórdão do processo, e não a da monocrática | `baixar_acordaos`, em HTML | Pede `decisoes=True`. A data também é a do acórdão. |
+| TJPB | Monocrática | Ementa do acórdão do processo, e não a da monocrática | `baixar_acordaos`, em HTML | Pede `decisoes=True` ou `"todas"`. A data também é a do acórdão. |
 | TJPE | Acórdão | Texto inteiro; ementa, quando há | Coluna `acordao`, em texto | Nos processos físicos, `decisao` é só a certidão do julgamento. |
 | TJPE | Monocrática | Texto inteiro | Coluna `decisao`, em texto |  |
 | TJPI | Acórdão | Só a ementa | `baixar_acordaos`, em HTML |  |

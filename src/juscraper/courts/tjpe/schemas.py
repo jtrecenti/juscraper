@@ -16,7 +16,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia, exigir_algum_criterio
+from ...schemas.cjsg import Instancia, TipoDaDecisao, exigir_algum_criterio
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPEScraper``.
 TipoDecisao = Literal["acordaos", "monocraticas", "todos"]
@@ -87,5 +87,5 @@ class OutputCJSGTJPE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     acordao: str | None = None
     decisao: str | None = None
     meio_tramitacao: str | None = None
-    tipo_decisao: str | None = None
+    tipo_decisao: TipoDaDecisao | None = None
     id_documento: str | None = None

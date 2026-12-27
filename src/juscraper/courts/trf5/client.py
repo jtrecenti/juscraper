@@ -124,8 +124,6 @@ class TRF5Scraper(TRFConsultaScraper):
 
     def _conferir_leitura(self, df: pd.DataFrame, metodo: str) -> None:
         """Avisa do processo lido no 1.x que já passou para o 2.x: a cópia do 1.x parou na migração."""
-        if df.empty:  # sem linhas, a tabela não tem colunas
-            return
         paradas = [
             cnj
             for cnj, jurisdicao, movimentacoes in zip(

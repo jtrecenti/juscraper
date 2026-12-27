@@ -11,6 +11,7 @@ mesmo pedido: o total cai em relação ao da página 1 crua de ``"direito"``, e
 a página 1 só traz o valor na coluna.
 """
 from collections.abc import Callable
+from datetime import time
 from functools import cache
 
 import pandas as pd
@@ -201,6 +202,7 @@ class TestCJSGTJES(CJSGComum):
         """
         df = scraper.cjsg("dano moral", core="turma_recursal_legado", paginas=1, **MARCO_DE_2014)
         assert {(dia.year, dia.month) for dia in df["data_julgamento"]} == {(2014, 3)}
+        assert (df["data_hora_julgamento"].dt.time != time.min).all()
         processos = df["processo"]
         formatados = processos.str.fullmatch(CNJ_FORMATADO)
         assert formatados.any(), processos.tolist()

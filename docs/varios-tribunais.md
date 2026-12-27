@@ -45,11 +45,13 @@ Abrem a tabela, nesta ordem, as colunas que existem com o mesmo nome e o mesmo t
 | --- | --- |
 | `tribunal` | Sigla do tribunal, em maiúsculas (`"TJSP"`) |
 | `processo` | Número do processo no formato CNJ |
-| `data_julgamento` | Data do julgamento (`datetime.date`) |
+| `data_julgamento` | Data do julgamento (`datetime.date`). Vazia no TJGO e no TJPI, que só dão a da publicação |
 | `data_publicacao` | Data da publicação (`datetime.date`) |
 | `classe` | Classe processual, como o portal a escreve |
 | `assunto` | Assunto do processo, como o portal o escreve. No eSAJ, sai do texto "Classe/Assunto" quando ele se separa sem adivinhar (ver [Convenções da API](api-conventions.md)) |
 | `orgao_julgador` | Câmara, turma ou órgão que julgou |
+| `instancia` | De quem é a decisão: `"segundo_grau"` ou `"turma_recursal"` |
+| `tipo_decisao` | O que ela é: `"acordao"`, `"monocratica"` ou `"sentenca"` |
 | `relator` | Relator da decisão |
 | `ementa` | Ementa, ou o texto que o portal chama assim |
 
@@ -63,7 +65,23 @@ Quase toda busca mistura as decisões do tribunal com as das turmas recursais do
 df = df[df["instancia"] != "turma_recursal"]
 ```
 
-A coluna sai vazia quando a decisão não é de nenhuma das duas ou o portal não diz de quem ela é, e o filtro acima mantém essas linhas; `df["instancia"] == "segundo_grau"` as perde. O caso maior é o TJPB, em que ela sai vazia em toda linha (ver [Convenções da API](api-conventions.md)). O STM e o TSE não têm turma recursal nem a coluna.
+A coluna sai vazia quando a decisão não é de nenhuma das duas ou o portal não diz de quem ela é, e o filtro acima mantém essas linhas; `df["instancia"] == "segundo_grau"` as perde. O caso maior é o TJPB, em que ela sai vazia em toda linha (ver [Convenções da API](api-conventions.md)). No STM e no TSE, que não têm turma recursal, ela também sai vazia.
+
+A coluna `tipo_decisao` diz se a linha é um acórdão (`"acordao"`), uma decisão monocrática (`"monocratica"`) ou uma sentença (`"sentenca"`), com os mesmos valores em todo tribunal. Para tirar as monocráticas:
+
+```python
+df = df[df["tipo_decisao"] != "monocratica"]
+```
+
+Ela só traz o que o portal diz, e sai vazia no resto; o filtro acima mantém essas linhas, e `df["tipo_decisao"] == "acordao"` as perde. Sai vazia:
+
+- em toda linha do TJGO e do STM, cuja busca não diz o tipo;
+- nas bases antigas do TJES (os `core` `legado` e `turma_recursal_legado`), que também não dizem;
+- nas decisões do TJBA que vieram do SAJ e que o portal chama de monocráticas: todas as conferidas eram acórdãos (ver [Condutas dos sistemas](condutas-dos-sistemas.md));
+- no documento que não é nenhum dos três, ou que é só uma parte do julgamento: a súmula e a tese do TJPI, a "Resolução" e a "Decisão sem resolução" do TSE, os despachos e termos de audiência do TJSC, as decisões de admissibilidade de recurso do TJRS, as da Presidência do TJDFT e as da Vice-Presidência do TJMG, a ementa, o voto e o relatório do TJRO;
+- na decisão do juiz de 1º grau que não é sentença, no TJRN e no TJRO.
+
+O nome que o portal dá ao documento continua na tabela, na coluna própria de cada tribunal: `tipo_decisao_portal` (TJBA, TJPR, TJRN e TSE), `tipo` (TJMT, TJPA, TJPI e TJRO) ou `tipo_documento` (TJMG, TJRJ, TJRS, TJSC e o eproc do TJSP).
 
 No TJRS, a sigla cobre três origens, que a coluna `nome_tribunal`, a mesma do `cjsg` do TJRS, separa: "Tribunal de Justiça do RS" (`instancia` `"segundo_grau"`), "Turmas Recursais" (`"turma_recursal"`) e "Tribunal de Alçada do RS", o tribunal extinto em 1998, com `instancia` vazia. Numa busca por "dano" sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre `instancia == "segundo_grau"`.
 
@@ -93,7 +111,7 @@ Antes de ir a qualquer portal, `jus.cjsg` confere a chamada em todos os tribunai
 
 - o filtro que algum tribunal não tem. Não têm data de julgamento o TJBA, o TJGO, o TJMT, o TJPI e o TJRJ; não têm data de publicação o TJES, o TJPB, o TJPE, o TJRJ, o TJRN, o TJRO, o TJSP e o TJTO. A mensagem diz quais tribunais da lista não têm o filtro, e nenhum filtro é ignorado em silêncio;
 - a data de julgamento no TJES, que nas bases do PJe só filtra a da juntada: use `data_juntada_*` no `cjsg` dele;
-- o termo de busca que o portal exige (o TJPI, o TJRJ e o TSE, por exemplo, recusam a busca sem termo);
+- o termo de busca que o portal exige (o TJPI e o TJRJ, por exemplo, recusam a busca sem termo; o TSE a aceita com uma data);
 - o formato e a ordem das datas;
 - as demais regras do schema de cada tribunal.
 

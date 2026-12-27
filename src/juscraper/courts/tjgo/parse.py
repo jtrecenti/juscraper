@@ -5,7 +5,7 @@ import re
 
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj, numero_de_processo_valido
-from juscraper.common.datas import ler_data_br
+from juscraper.common.datas import ler_data_e_hora_br
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto
 from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
@@ -26,7 +26,8 @@ _TITULO_RE = re.compile(r"\s*<h4>\s*([^<]*?)\s*<")
 _ID_ARQUIVO_RE = re.compile(
     r"abrirArquivo\('ConsultaJurisprudencia',\s*'(\d+)'\)"
 )
-# Paragrafo da data, rotulado "Julgado em ..." desde nov/2026 (antes, "Publicado em", com a mesma data).
+# Paragrafo da data, rotulado "Julgado em ..." desde nov/2026 (antes, "Publicado em", com a mesma data). É a data da
+# publicação, a que o filtro do formulário compara, e não a do julgamento (medido em 26/12/2026).
 _DATA_RE = re.compile(r"Julgado em\s*(\d{2}/\d{2}/\d{4}(?:\s+\d{2}:\d{2}:\d{2})?)?")
 
 
@@ -114,13 +115,15 @@ def _parse_block(block: str) -> dict:
         elif relator is None:
             relator = cleaned
 
+    data_publicacao, data_hora_publicacao = ler_data_e_hora_br(data_raw)
     return {
         "processo": processo,
         "id_arquivo": id_arquivo,
         "orgao_julgador": orgao_julgador,
         "instancia": _instancia(orgao_julgador),
         "relator": relator,
-        "data_julgamento": ler_data_br(data_raw, com_hora=True),
+        "data_publicacao": data_publicacao,
+        "data_hora_publicacao": data_hora_publicacao,
         "texto": texto,
         "ementa": texto,
     }

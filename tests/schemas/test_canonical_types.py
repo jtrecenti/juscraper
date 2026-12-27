@@ -93,7 +93,7 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
         for classe in (
             "OutputCPOPGEsaj",
             "OutputCPOPGJusBR",
-            "OutputCPOSGTJSP",
+            "OutputCPOSGEsaj",
             "OutputCpopgPdpj",
             "OutputExistePdpj",
             "OutputDocumentosPdpj",

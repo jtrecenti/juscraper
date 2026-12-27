@@ -26,7 +26,7 @@ from ...schemas import (
     SearchBase,
     TamanhoPagina,
 )
-from ...schemas.cjsg import exigir_algum_criterio
+from ...schemas.cjsg import TipoDaDecisao, exigir_algum_criterio
 from ...schemas.lote import IdsDoLote, Recusa, nao_e_colecao
 from ...schemas.mixins import DiretorioMixin, RetomadaMixin
 
@@ -88,6 +88,14 @@ class InputCJSGTSE(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retomad
         f"que o portal marca por padrão ({', '.join(TIPOS_DECISAO_DO_PORTAL)}), que deixam de fora as "
         "decisões monocráticas e as sentenças.",
     )
+    # O download leva cada valor às siglas da classe (``download.conferir_classe``).
+    classe: NomeOuLista = Field(
+        default=None,
+        description=f"Nomes ou siglas das classes, {PELO_NOME_DA_OPCAO} de :meth:`TSEScraper.listar_classes`. O portal "
+        "guarda a mesma classe com mais de uma sigla: ``Consulta``, ``CTA`` ou ``CtaEl`` trazem as três da consulta "
+        "(``CTA``, ``CTA_`` e ``CtaEl``). Com ``tribunal=\"tres\"``, uma sigla pode ser outra classe em algum TRE "
+        "(``REC``, por exemplo): confira a coluna ``classe``.",
+    )
     buscar_em: NoneUsaOPadrao[BuscarEm] = Field(
         default="ementa",
         description="``inteiro_teor`` soma o texto completo da decisão aos campos da busca padrão, como a "
@@ -105,10 +113,17 @@ class InputCJSGTSE(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retomad
         return normalizar_tribunal(tribunal)
 
     @model_validator(mode="after")
-    def _exige_pesquisa(self) -> InputCJSGTSE:
-        # Sem termo, a API volta zero decisões, sem erro, mesmo com filtros (22/12/2026).
+    def _exige_criterio(self) -> InputCJSGTSE:
+        # Só com ``tribunal`` ou ``tipo_decisao``, a busca seria o acervo, muito além do teto da API.
         exigir_algum_criterio(
-            "TSE cjsg", "Sem termo, a API responde zero decisões, como uma busca sem resultado.", pesquisa=self.pesquisa
+            "TSE cjsg",
+            "Sem critério, a busca seria o acervo inteiro, e a API só entrega os primeiros 10.000 resultados.",
+            pesquisa=self.pesquisa,
+            classe=self.classe,
+            data_julgamento_inicio=self.data_julgamento_inicio,
+            data_julgamento_fim=self.data_julgamento_fim,
+            data_publicacao_inicio=self.data_publicacao_inicio,
+            data_publicacao_fim=self.data_publicacao_fim,
         )
         return self
 
@@ -124,7 +139,8 @@ class OutputCJSGTSE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMi
 
     classe: str | None = None
     assunto: str | None = None
-    tipo_decisao: str | None = None
+    tipo_decisao: TipoDaDecisao | None = None
+    tipo_decisao_portal: str | None = None
     decisao: str | None = None
     """O texto inteiro, nas monocráticas e nas sentenças; nos acórdãos e nas resoluções, só o resultado."""
     inteiro_teor: str | None = None

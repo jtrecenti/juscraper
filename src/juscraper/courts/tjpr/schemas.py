@@ -13,7 +13,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia
+from ...schemas.cjsg import Instancia, TipoDaDecisao
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 
@@ -63,7 +63,8 @@ class OutputCJSGTJPR(OutputCJSGBase, OutputRelatoriaMixin):
     processo: str | None = None  # type: ignore[assignment]
     instancia: Instancia | None = None
     id_documento: str | None = None
-    tipo_decisao: str | None = None
+    tipo_decisao: TipoDaDecisao | None = None
+    tipo_decisao_portal: str | None = None
     url_documento: str | None = None
     inteiro_teor: str | None = None
     fonte: str | None = None

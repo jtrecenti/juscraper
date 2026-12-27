@@ -23,6 +23,13 @@ _DOS_JUIZADOS = (
 )
 
 
+TipoDaDecisao = Literal["acordao", "monocratica", "sentenca"]
+"""A coluna ``tipo_decisao`` do ``cjsg``, a mesma em todo tribunal, pelo que o portal declara: o rótulo ou a base.
+
+Vazia quando o portal não diz e quando o rótulo dele é de outra coisa, como súmula, despacho, resolução ou voto.
+"""
+
+
 def instancia_do_orgao(orgao: object) -> Instancia | None:
     """A instância pelo nome do órgão de 2º grau: uma turma dos juizados, ou o tribunal; ``None`` sem o nome."""
     if not isinstance(orgao, str) or not orgao.strip():

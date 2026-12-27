@@ -1,4 +1,4 @@
-"""Schemas pydantic do ``cjsg``, do ``cjpg``, do ``cpopg`` e do ``cposg`` do TJSP.
+"""Schemas pydantic do ``cjsg`` e do ``cjpg`` do TJSP.
 
 A API pública do TJSP diverge da dos cinco eSAJ-puros:
 
@@ -10,11 +10,9 @@ A API pública do TJSP diverge da dos cinco eSAJ-puros:
 - ``cjsg`` e ``cjpg`` buscam também no eproc (``fonte``): os schemas públicos
   juntam os do eSAJ e os do eproc (:mod:`juscraper.courts.tjsp.eproc.schemas`),
   e o filtro que só uma das fontes entende é recusado quando a busca vai à outra.
-- ``cpopg`` / ``cposg``: consulta processual pelas páginas do eSAJ. O
-  ``cpopg`` usa os schemas da família
-  (:class:`~juscraper.courts._esaj.schemas.InputCPOPGEsaj`); o ``cposg``, os
-  filtros ``id_cnj`` e ``retomada`` dela. ``id_cnj`` aceita qualquer coleção e
-  não confere os itens: o CNJ inválido vira linha ``entrada_invalida``.
+- ``cpopg`` e ``cposg``: usam os schemas da família
+  (:class:`~juscraper.courts._esaj.schemas.InputCPOPGEsaj` e
+  :class:`~juscraper.courts._esaj.schemas.InputCPOSGEsaj`).
 
 ``cjsg`` e ``cjpg`` reforçam um limite de 120 caracteres em ``pesquisa``, no
 validador de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``.
@@ -26,12 +24,10 @@ from typing import Annotated, Any, ClassVar, Literal, Self
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from ...common.cnj import clean_cnj
-from ...schemas import SaidaAberta
 from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.lote import OutputBaixarAcordaosBase
 from ...schemas.types import REGRA_DA_DATA, DataConvertida
 from .._esaj.schemas import (
-    ConsultaPorCnjEsaj,
     DataDoCjpg,
     InputCJPGEsaj,
     InputCJSGEsajBase,
@@ -239,15 +235,3 @@ class OutputCJPGTJSP(OutputCJPGEsaj, OutputCJPGEprocTJSP):
 
 class OutputBaixarSentencasTJSP(OutputBaixarSentencasEsaj, OutputCJPGTJSP):
     """Colunas de :meth:`TJSPScraper.baixar_sentencas`."""
-
-
-class InputCPOSGTJSP(ConsultaPorCnjEsaj):
-    """Filtros de :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`."""
-
-
-class OutputCPOSGTJSP(SaidaAberta):
-    """Colunas de :meth:`TJSPScraper.cposg`: as que identificam o processo; as demais estão no ``Returns`` dele."""
-
-    id_cnj: str | None = None
-    cd_processo: str | None = None
-    processo: str | None  # None na linha entrada_invalida da célula vazia

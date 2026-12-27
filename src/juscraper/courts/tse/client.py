@@ -9,7 +9,6 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -20,7 +19,7 @@ from juscraper.core.failures import (
 from juscraper.core.http import STATUS_PASSAGEIROS, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenNoNavegadorMixin
-from juscraper.courts._cjsg import CjsgScraper
+from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper
 from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.consulta_em_lote import seguidos
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
@@ -28,12 +27,11 @@ from juscraper.utils.pagination import Chamada
 from juscraper.utils.pagination.retomada import Retomada
 
 from .download import (
-    CATALOGO_BODY,
     INTERVALO_INTEIRO_TEOR,
     PORTAL,
-    catalogo_url,
-    cjsg_download,
+    baixar_paginas_da_busca,
     inteiro_teor_url,
+    ler_catalogo,
     normalizar_codigo_decisao,
     pdf_da_resposta,
     sem_pdf_na_busca,
@@ -66,10 +64,6 @@ HCAPTCHA_DO_TSE = CaptchaNaPagina(
 )
 
 COLUNA_CODIGO_DECISAO = "codigo_decisao"
-
-# Segundos entre duas páginas da busca: 30 buscas seguidas, uma por segundo,
-# vieram todas com resultado (22/12/2026).
-INTERVALO_BUSCA = 1.0
 
 # Recusas por excesso de requisições, uma depois da outra, que encerram o
 # lote: insistir num serviço que está recusando só prolonga a recusa.
@@ -109,7 +103,10 @@ def _com_as_sem_pdf(tabela: pd.DataFrame, sem_pdf: np.ndarray, baixadas: pd.Data
     return tabela.assign(**{COLUNA_CAMINHO_INTEIRO_TEOR: caminhos, COLUNA_MOTIVO_FALHA: motivos})
 
 
-class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
+# O token, a pasta e as listas do formulário vêm por mixins, e a soma passa de ``max-parents`` sem ser hierarquia funda.
+class TSEScraper(  # pylint: disable=too-many-ancestors
+    TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGTSE], CjsgScraper[InputCJSGTSE]
+):
     """Raspador do Tribunal Superior Eleitoral.
 
     Cobre a busca de jurisprudência do TSE e dos TREs (:meth:`cjsg`), que
@@ -172,12 +169,12 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
         self.set_download_path(download_path)
 
     def _baixar_cjsg(self, inp: InputCJSGTSE, retomada: Retomada | None) -> list:
-        return cjsg_download(
+        return baixar_paginas_da_busca(
             inp,
             request_fn=self._request_with_retry,
             gerar_token=self._gerador_de_token(HCAPTCHA_DO_TSE),
-            sleep_time=INTERVALO_BUSCA,
             retomada=retomada,
+            catalogos=self._catalogos,
         )
 
     def cjsg(
@@ -203,7 +200,8 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
                 (``AND``, ``OR``, ``NOT``, aspas para a frase exata). Palavras
                 soltas trazem as decisões com todas elas. ``E``, ``OU`` e
                 ``NÃO``, que o formulário do portal traduz, aqui são palavras
-                comuns.
+                comuns. Pode ser ``""`` com ``classe`` ou uma data, para listar
+                tudo o que os filtros alcançam.
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTSE) de :class:`InputCJSGTSE`.
 
@@ -221,10 +219,11 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
 
         Raises:
             TypeError: ``pesquisa`` ausente, ou filtro desconhecido.
-            ValueError: Data inválida, início posterior ao fim, ``tribunal``
-                ou ``tipo_decisao`` desconhecido, ou página além dos
+            ValueError: Data inválida, início posterior ao fim, ``tribunal``,
+                ``tipo_decisao`` ou ``classe`` desconhecidos, ou página além dos
                 primeiros 10.000 resultados.
-            ValidationError: Filtro inválido, como ``tamanho_pagina`` acima de 250.
+            ValidationError: Filtro inválido, como ``tamanho_pagina`` acima de
+                250, ou busca sem ``pesquisa``, ``classe`` nem data.
             TokenDoCaptchaError: O Chrome não deu o token (o hCaptcha pediu um
                 desafio, a janela foi fechada, ou não há Chrome, Chromium ou
                 Edge instalado); fica em :mod:`juscraper.core.token_no_navegador`.
@@ -249,7 +248,11 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
                 repetido em ``inteiro_teor``. Nos acórdãos, nas resoluções e nas decisões
                 sem resolução, é só o resultado do julgamento, e o texto inteiro
                 está no PDF; ``inteiro_teor`` sai vazio.
-                Sem ``tipo_decisao``, a busca segue o padrão do portal e deixa de
+                A coluna ``tipo_decisao`` é ``"acordao"``, ``"monocratica"`` ou
+                ``"sentenca"``, e vazia na "Resolução" e na "Decisão sem
+                resolução"; ``tipo_decisao_portal`` traz o rótulo do portal, que é
+                o que o filtro ``tipo_decisao`` recebe.
+                Sem o filtro ``tipo_decisao``, a busca segue o padrão do portal e deixa de
                 fora as monocráticas e as sentenças. ``relator`` junta os nomes
                 de ``relatores`` com ``competencia`` de relator, e
                 ``data_publicacao`` é a da primeira publicação; ``assunto``
@@ -272,12 +275,21 @@ class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputC
             ...     data_julgamento_inicio="01/01/2024",
             ...     data_julgamento_fim="31/12/2024",
             ... )
+
+            As consultas julgadas em 2020, sem termo de busca:
+
+            >>> consultas = tse.cjsg(
+            ...     "",
+            ...     classe="Consulta",
+            ...     tipo_decisao=["Acórdão", "Resolução", "Decisão monocrática"],
+            ...     data_julgamento_inicio="01/01/2020",
+            ...     data_julgamento_fim="31/12/2020",
+            ... )
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
     def _catalogo(self, catalogo: str, tribunal: str) -> object:
-        url = catalogo_url(catalogo, normalizar_tribunal(tribunal))
-        return exigir_json(self._request_with_retry("POST", url, json=CATALOGO_BODY, perfil="catalogo"))
+        return ler_catalogo(self._request_with_retry, catalogo, normalizar_tribunal(tribunal))
 
     def listar_classes(self, tribunal: str = "tse") -> pd.DataFrame:
         """Lista as classes processuais do formulário de jurisprudência do TSE ou dos TREs.

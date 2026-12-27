@@ -11,7 +11,7 @@ from juscraper.common.datas import e_data_ausente
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, esvaziar_data_ausente
-from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, instancia_do_orgao
 
 #: Como o índice grava a data que falta nas decisões vindas do SAJ: 30/12/1899, o "zero" de data do
 #: Delphi e do OLE, em ``dt_assinatura_teor``, ``dt_assinatura_ementa`` e ``dt_publicacao`` ao mesmo
@@ -65,12 +65,25 @@ def _instancia(source: dict) -> Instancia | None:
     return instancia_do_orgao(source.get("orgao_julgador" if source.get("sistema") == "SAJ" else "colegiado"))
 
 
+#: O tipo de cada rótulo nas páginas que a pasta da 0.7.0 guardou: sem o grau, a "Decisão" pode ser do 1º.
+TIPOS_DA_PASTA_ANTIGA: dict[str, TipoDaDecisao | None] = {
+    "Acórdão": "acordao", "Decisão": None, "Sentença": "sentenca",
+}
+
+
+def _tipo_da_decisao(rotulo: str | None, grau: object) -> TipoDaDecisao | None:
+    """O tipo pelo rótulo do portal; a "Decisão" só é monocrática no 2º grau: no 1º, é a do juiz fora da sentença."""
+    if rotulo == "Decisão" and str(grau) == "2":
+        return "monocratica"
+    return TIPOS_DA_PASTA_ANTIGA.get(rotulo or "")
+
+
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "classe", "orgao_julgador", "colegiado", "instancia",
     "relator", "tipo_decisao", "data_julgamento", "data_hora_julgamento",
     "data_publicacao", "data_hora_publicacao", "ementa", "inteiro_teor", "sistema", "sigiloso",
-    "id_documento",
+    "id_documento", "tipo_decisao_portal",
 ]
 
 
@@ -104,7 +117,8 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "colegiado": source.get("colegiado"),
                 "instancia": _instancia(source),
                 "relator": _relator(source, html, inteiro_teor),
-                "tipo_decisao": source.get("tipo_teor"),
+                "tipo_decisao": _tipo_da_decisao(source.get("tipo_teor"), source.get("grau")),
+                "tipo_decisao_portal": source.get("tipo_teor"),
                 "data_julgamento": _data_julgamento(source),
                 "data_publicacao": source.get("dt_publicacao"),
                 "sistema": source.get("sistema"),

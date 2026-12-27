@@ -44,7 +44,7 @@ def test_cjsg_busca_inteira_do_tse_sem_decisao_repetida(tse):
     assert df["codigo_decisao"].is_unique
     assert set(df["siglaTribunalJE"]) == {"TSE"}
     assert all(date(2024, 1, 1) <= valor <= date(2024, 12, 31) for valor in df["data_julgamento"])
-    assert set(df["tipo_decisao"]) <= {"Acórdão", "Resolução", "Decisão sem resolução"}
+    assert set(df["tipo_decisao_portal"]) <= {"Acórdão", "Resolução", "Decisão sem resolução"}
 
 
 def test_cjsg_de_um_tre_com_tipos_e_data_de_publicacao(tse):
@@ -61,11 +61,26 @@ def test_cjsg_de_um_tre_com_tipos_e_data_de_publicacao(tse):
 
     assert len(df) > 0
     assert set(df["siglaTribunalJE"]) == {"TRE-SP"}
-    assert set(df["tipo_decisao"]) <= {"Acórdão", "Decisão monocrática"}
+    assert set(df["tipo_decisao_portal"]) <= {"Acórdão", "Decisão monocrática"}
     # O filtro vale para alguma das publicações; ``data_publicacao`` é a primeira delas.
     for publicacoes in df["publicacoes"]:
         datas = [data for p in publicacoes if (data := ler_data_br(p["dataPublicacao"]))]
         assert any(date(2025, 2, 1) <= data <= date(2025, 2, 28) for data in datas), datas
+
+
+def test_cjsg_sem_termo_lista_a_classe_inteira(tse):
+    """As consultas julgadas em 2020, 92 em 26/12/2026: o portal as guarda como ``CTA`` e ``CtaEl``."""
+    df = tse.cjsg(
+        "",
+        classe="Consulta",
+        tipo_decisao=["Acórdão", "Resolução", "Decisão monocrática", "Decisão sem resolução"],
+        data_julgamento_inicio="01/01/2020",
+        data_julgamento_fim="31/12/2020",
+    )
+
+    assert len(df) >= 90
+    assert df["codigo_decisao"].is_unique
+    assert set(df["siglaClasse"]) == {"CTA", "CtaEl"}
 
 
 def test_cjsg_sem_resultado(tse):

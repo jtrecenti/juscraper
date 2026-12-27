@@ -38,7 +38,7 @@ def test_linha_da_turma_recursal():
     df = jus.scraper("tjro").cjsg_parse([_pagina("single_page.json")])
 
     assert list(df.columns) == [
-        "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado", "instancia",
+        "processo", "tipo", "tipo_decisao", "classe", "orgao_julgador", "orgao_julgador_colegiado", "instancia",
         "relator", "assunto",
         "data_julgamento", "data_publicacao", "ementa", "inteiro_teor", "grau_jurisdicao", "sistema_origem",
         "id_processo", "id_processo_documento", "id_documento_principal", "id_documento",
@@ -46,6 +46,7 @@ def test_linha_da_turma_recursal():
     assert _linha(df, 0) == {
         "processo": "0801036-50.2025.8.22.9000",
         "tipo": "EMENTA",
+        "tipo_decisao": None,
         "classe": "MANDADO DE SEGURANÇA CÍVEL",
         "orgao_julgador": "2ª Turma Recursal - Gabinete 01",
         "orgao_julgador_colegiado": "2ª Turma Recursal",
@@ -72,6 +73,7 @@ def test_linha_da_camara_civel_na_segunda_pagina_lida():
     assert _linha(df, 11) == {
         "processo": "7003840-67.2024.8.22.0001",
         "tipo": "EMENTA",
+        "tipo_decisao": None,
         "classe": "APELAÇÃO CÍVEL",
         "orgao_julgador": "Gabinete Des. Torres Ferreira",
         "orgao_julgador_colegiado": "2ª Câmara Cível",
@@ -123,6 +125,7 @@ def test_data_de_publicacao_so_no_acordao_do_sistema_antigo():
     assert antigo == {
         "processo": "0005711-88.2014.8.22.0007",
         "tipo": "ACÓRDÃO",
+        "tipo_decisao": "acordao",
         "classe": "APELAÇÃO",
         "orgao_julgador": "",
         "orgao_julgador_colegiado": "2ª Câmara Cível",

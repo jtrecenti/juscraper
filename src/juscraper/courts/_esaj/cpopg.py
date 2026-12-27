@@ -31,8 +31,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from juscraper.common.sob_demanda import pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
-from ...core.tabelas import juntar_tabelas
-from ...schemas import InputVinculos, RetomadaMixin
+from ...schemas import RetomadaMixin
 from ...utils.consulta_padrao import Padronizar
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import (
@@ -44,22 +43,17 @@ from ...utils.pagination import (
     tabela_da_retomada,
     tabelas_da_retomada,
 )
-from ...utils.vinculos import tabela_de_vinculos
 from .base import EsajSearchScraper
 from .cpopg_download import baixar_cpopg, caminho_do_documento
 from .cpopg_parse import com_identidade, cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
 from .download import pasta_da_chamada
 from .falhas_processo import (
     NaRetomada,
-    arquivos_do_processo,
     avisar_falhas_da_pasta,
     avisar_falhas_de_processo,
-    chave_do_registro,
-    cnjs_unicos,
 )
 from .padrao import padronizar_cpopg
 from .schemas import InputCPOPGDownloadEsaj, InputCPOPGEsaj
-from .vinculos_parse import linhas_das_paginas_do_cpopg, vinculos_do_processo
 
 if TYPE_CHECKING:
     from .recaptcha import RecaptchaDoCpopg
@@ -326,112 +320,6 @@ class EsajCpopgScraper(EsajSearchScraper):
         shutil.rmtree(pasta)
         return result
 
-    def vinculos(
-        self,
-        processos: str | Iterable[str],
-        *,
-        retomada: str | Path | None = None,
-    ) -> pd.DataFrame:
-        """Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos.
-
-        Lê o que a página de 1º grau do processo aponta, com os mesmos pedidos do
-        :meth:`cpopg` sem as movimentações. Nada é inferido por partes ou assunto.
-        O 2º grau não é consultado, e a apelação e o agravo de instrumento não
-        costumam aparecer na página de 1º: a
-        página pode dizer que não há recursos quando há. Segue um nível só:
-        para os vínculos do processo encontrado, chame de novo com o número dele.
-
-        Args:
-            processos: Número CNJ ou coleção deles, como no :meth:`cpopg`.
-            retomada: Pasta da coleta retomável, como no :meth:`cpopg`.
-
-        Raises:
-            TypeError: Quando ``processos`` não é texto nem coleção, ou é a
-                tabela inteira, um dicionário ou ``bytes``.
-            pydantic.ValidationError: Quando o número solto é inválido, antes
-                de qualquer pedido.
-            PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
-                corrompida, tem arquivos alheios ou é usada por outra
-                execução, antes de qualquer pedido. Subclasse de ``ValueError``.
-            ColetaParcialError: Com ``retomada``, quando a coleta para com
-                processo gravado; ``.resultado`` traz a tabela da pasta.
-
-        Returns:
-            Uma linha por vínculo; o número sem vínculo sai numa linha só, e
-                todo número pedido aparece. ``situacao`` é ``vinculado``;
-                ``sem_vinculo``, quando a página declara que não há, o que
-                vale só para a consulta de ``fonte`` (``cpopg``); ou
-                ``nao_informado``, quando a consulta não respondeu (o motivo
-                fica em ``motivo_falha``), a página não traz a seção ou a busca
-                só listou processos de outro número, que saem ao lado.
-                ``sentido`` é o que o outro processo é para o pedido:
-                ``derivado``, ``principal`` ou ``relacionado``, quando a página
-                não diz qual é o principal (apensos, distribuição por
-                dependência, "Outros números" e o outro processo que a busca do
-                número lista, sem apontar o pedido como principal). ``tipo`` é ``cumprimento``, ``recurso`` ou
-                ``outro``, só pelo nome da classe. ``processo_vinculado`` é o
-                CNJ do outro processo, vazio no incidente numerado ("Progressão
-                de Regime - 00001"), que tem só o código do eSAJ em
-                ``id_vinculado``. ``classe``, ``relacao`` (o lugar da página) e
-                ``data`` (a do recebimento ou do apensamento) são os da página.
-                O processo citado em mais de um lugar sai uma vez, com o lugar
-                que diz o sentido. As falhas saem também num ``UserWarning``.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
-            >>> df = tjsp.vinculos("1000149-71.2024.8.26.0346")
-            >>> df[["processo_vinculado", "sentido", "tipo"]]
-        """
-        inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
-        tabela = self._vinculos_do_cpopg(inp)
-        avisar_falhas_da_pasta(tabela, "id_cnj", self._rotulo("vinculos"), "Eles saem com situacao nao_informado")
-        return tabela
-
-    def _vinculos_do_cpopg(self, inp: InputVinculos) -> pd.DataFrame:
-        """A tabela do :meth:`vinculos` com o que as páginas de 1º grau apontam, sem o aviso das falhas."""
-        # Os vínculos estão na página do processo; as movimentações custariam pedidos a mais.
-        consulta = InputCPOPGDownloadEsaj(id_cnj=inp.processos, baixar_movimentacoes=False)
-        return self._vinculos_do_grau(
-            inp, "cpopg",
-            functools.partial(
-                vinculos_do_processo, tribunal=self.TRIBUNAL_NAME, fonte="cpopg",
-                linhas_das_paginas=linhas_das_paginas_do_cpopg,
-            ),
-            lambda pasta, na_retomada: self._baixar_cpopg(consulta, pasta, na_retomada=na_retomada),
-        )
-
-    def _vinculos_do_grau(
-        self,
-        inp: InputVinculos,
-        grau: Literal["cpopg", "cposg"],
-        ler: Callable[[list[Path], dict[str, str]], pd.DataFrame],
-        baixar: Callable[[str, NaRetomada | None], dict[str, str]],
-    ) -> pd.DataFrame:
-        """A tabela dos vínculos de uma das consultas, com as páginas numa pasta da chamada, apagada ao fim.
-
-        ``baixar(pasta, na_retomada)`` grava as páginas em ``<pasta>/<grau>`` e devolve os motivos dos números
-        sem página, e ``ler`` dá a tabela de um número. Com ``inp.retomada``, a tabela é a da pasta dela.
-        """
-        if inp.retomada is not None:
-            def baixar_na_pasta(raiz: str, retomada: Retomada | None) -> object:
-                return baixar(raiz, None if retomada is None else NaRetomada(retomada, ler))
-
-            return tabela_da_retomada(
-                self._na_retomada(inp, self.download_path, "vinculos", baixar_na_pasta),
-                lambda _: tabela_de_vinculos([]), tribunal=self.TRIBUNAL_NAME, metodo="vinculos",
-            )
-        if not inp.processos:
-            return tabela_de_vinculos([])
-        with pasta_da_chamada(self.download_path, "vinculos_composto") as pasta:
-            falhas = baixar(str(pasta), None)
-            tabelas = [
-                ler(*arquivos_do_processo(pasta / grau, numero, falhas.get(chave_do_registro(numero))))
-                for numero in cnjs_unicos(inp.processos)
-            ]
-        shutil.rmtree(pasta)
-        return juntar_tabelas(tabelas, tabela_de_vinculos([]))
-
     def cpopg_download(
         self,
         id_cnj: str | Iterable[str],
@@ -532,7 +420,7 @@ class EsajCpopgScraper(EsajSearchScraper):
         arquivos ainda em ``raiz`` (o erro inesperado do parse de um processo)
         mantém a pasta e a cita numa nota, como sem ``retomada``
         (:func:`~juscraper.courts._esaj.download.pasta_da_chamada`). Serve
-        também ao ``cposg`` do TJSP.
+        também ao ``cposg`` e ao ``vinculos``.
         """
         with pasta_da_chamada(base, f"{metodo}_composto") as raiz:
             pasta = str(baixar_com_retomada(
@@ -552,7 +440,7 @@ class EsajCpopgScraper(EsajSearchScraper):
         pedido de novo na retomada (:func:`~.falhas_processo.baixar_processos`).
         Com ou sem peças, a consulta refeita que falha ou não acha o processo
         gravado com os dados mantém as tabelas dele, com aviso (como no
-        ``cposg`` do TJSP). No TJMS, cada consulta refeita passa de novo pelo
+        ``cposg``). No TJMS, cada consulta refeita passa de novo pelo
         reCAPTCHA. O ``caminho_documento`` vai para a pasta resolvido, e o
         ``diretorio`` passado entra resolvido na busca da pasta: o ``cpopg`` e o
         ``cpopg_download`` com os mesmos argumentos usam a mesma pasta, o

@@ -20,7 +20,14 @@ from ...schemas import (
     SearchBase,
     UmaDataSoMixin,
 )
-from ...schemas.cjsg import Instancia, InstanciasMixin, exigir_algum_criterio, informado, instancia_do_orgao
+from ...schemas.cjsg import (
+    Instancia,
+    InstanciasMixin,
+    TipoDaDecisao,
+    exigir_algum_criterio,
+    informado,
+    instancia_do_orgao,
+)
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 
@@ -251,6 +258,7 @@ class OutputCJSGTRF3(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     url_inteiro_teor: str | None = None
     base: str | None = None
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
 
 
 class InputBaixarAcordaosTRF3(InputBaixarDoCjsgBase):

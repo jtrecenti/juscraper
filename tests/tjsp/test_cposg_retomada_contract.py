@@ -15,8 +15,8 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
+from juscraper.courts._esaj import cposg as cposg_esaj
 from juscraper.courts._esaj.falhas_processo import com_linhas_de_falha
-from juscraper.courts.tjsp import client as cliente_tjsp
 from juscraper.utils.pagination import _tabelas
 from tests.tjsp._cposg_contract import CNJ, CNJ_SEM_INFORMACOES, CPOSG_COLUNAS_ORDENADAS
 from tests.tjsp._cposg_retomada_contract import INVALIDO, _registrar
@@ -65,14 +65,14 @@ def test_consulta_refeita_mantem_o_processo_lido_em_parte(tjsp, tmp_path, mocker
     a retomada pede o processo de novo. Antes, a consulta refeita que falhava trocava as linhas pela linha de falha.
     """
     _registrar(CNJ)
-    ler = cliente_tjsp.linhas_do_processo
+    ler = cposg_esaj.linhas_do_processo
 
     def com_um_arquivo_recusado(arquivos: list[Path], sem_arquivo: dict[str, str]) -> pd.DataFrame:
         linhas = ler(arquivos, sem_arquivo)
         recusado = {"processo": CNJ, "motivo_falha": "resposta_inesperada"}
         return com_linhas_de_falha(linhas, [recusado]) if arquivos else linhas
 
-    mocker.patch.object(cliente_tjsp, "linhas_do_processo", com_um_arquivo_recusado)
+    mocker.patch.object(cposg_esaj, "linhas_do_processo", com_um_arquivo_recusado)
     pasta = tmp_path / "retomada"
     with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
         primeira = tjsp.cposg([CNJ], retomada=pasta)
@@ -93,8 +93,8 @@ def test_consulta_refeita_mantem_o_processo_lido_em_parte(tjsp, tmp_path, mocker
 def test_pasta_gravada_antes_de_cd_processo_traz_a_coluna_vazia(tjsp, tmp_path, mocker):
     """A pasta guarda as linhas já lidas, sem o código do processo: a coluna sai, vazia, e as outras ficam."""
     _registrar(CNJ)
-    ler = cliente_tjsp.linhas_do_processo
-    mocker.patch.object(cliente_tjsp, "linhas_do_processo", lambda *args: ler(*args).drop(columns="cd_processo"))
+    ler = cposg_esaj.linhas_do_processo
+    mocker.patch.object(cposg_esaj, "linhas_do_processo", lambda *args: ler(*args).drop(columns="cd_processo"))
 
     df = tjsp.cposg([CNJ], retomada=tmp_path / "retomada")
 

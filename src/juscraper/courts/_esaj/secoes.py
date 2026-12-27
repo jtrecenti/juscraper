@@ -1,10 +1,10 @@
 """Blocos da página de processo do eSAJ que trazem uma tabela abaixo do título ``<h2>``.
 
 O ``cpopg`` lê assim as petições diversas, os incidentes, as audiências, o
-histórico de classes e os dados da delegacia; o ``cposg`` do TJSP, o histórico
+histórico de classes e os dados da delegacia; o ``cposg``, o histórico
 de classes. Onde a página tem um ``id`` (ou âncora) estável junto da tabela,
 ele vem antes do título, que fica como alternativa. Os julgamentos do 2º grau,
-que o ``cposg`` do TJSP e o acórdão por processo leem, ficam em
+que o ``cposg`` e o acórdão por processo leem, ficam em
 :func:`julgamentos_do_processo`.
 
 Adaptado de ``tabela_da_secao`` (``etapa3_ler.py``) do
@@ -12,6 +12,7 @@ Adaptado de ``tabela_da_secao`` (``etapa3_ler.py``) do
 """
 from typing import NamedTuple
 
+from ...common.rtf import rtf_para_texto
 from ...core.html import HtmlElement, css_first, element_text, find_parent
 
 
@@ -107,8 +108,11 @@ def julgamentos_do_processo(doc: HtmlElement) -> list[Julgamento]:
 
     São as de três células depois do cabeçalho ("Situação do julgamento"), que
     a página põe numa tabela à parte. Entram também as de pauta ("Adiado",
-    "Retirado de pauta").
+    "Retirado de pauta"). No TJMS, a página mostra o código do RTF no lugar do
+    texto da decisão (processo 0000070-70.2002.8.12.0023, em 26/12/2026).
     """
     linhas = doc.xpath('(//td[normalize-space() = "Situação do julgamento"])[1]/following::tr[count(td) = 3]')
     textos = ([element_text(celula, strip=True) for celula in linha.iterchildren('td')] for linha in linhas)
-    return [Julgamento(*celulas) for celulas in textos if celulas[0]]
+    return [
+        Julgamento(data, situacao, rtf_para_texto(decisao)) for data, situacao, decisao in textos if data
+    ]

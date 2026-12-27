@@ -4,7 +4,7 @@ O ``show.do``, a busca que cai direto no processo e o
 ``carregarMovimentacoesAjax.do`` respondem 200 também com a página de erro
 ("Não foi possível executar esta operação"), o formulário de busca e a sessão
 expirada. Lida ou gravada, essa página daria processo sem partes nem
-movimentações. As conferências daqui servem ao cpopg do eSAJ, ao cposg do TJSP e ao
+movimentações. As conferências daqui servem ao cpopg do eSAJ, ao cposg e ao
 acórdão por processo (TJAC, TJAL, TJAM e TJSP), e levantam ``PaginaInesperadaError``
 (:func:`~juscraper.utils.pagination.exigir_pagina`). A página do tipo certo
 cuja marcação o código não lê (listagem sem processo, link sem código) levanta
@@ -13,7 +13,7 @@ primeira, que pode passar, e não na segunda, que daria o mesmo resultado.
 
 O fluxo da consulta de 2º grau (``search.do``, modal ou listagem, ``show.do``
 de cada processo e ``carregarMovimentacoesAjax.do``) também fica aqui, em
-:func:`processos_da_busca` e :func:`paginas_movimentacoes`: o cposg do TJSP e o
+:func:`processos_da_busca` e :func:`paginas_movimentacoes`: o cposg e o
 acórdão por processo o seguem do mesmo jeito.
 """
 
@@ -41,7 +41,7 @@ SINAL_NAO_ENCONTRADO = "a consulta pública não mostra o número, que pode não
 """Sinal do ``nao_encontrado`` no aviso agregado, para ``sinal_nao_encontrado`` de ``avisar_falhas``.
 
 O eSAJ responde igual ao número inexistente e ao processo em segredo de
-justiça, que a consulta pública não mostra. Serve ao cpopg do eSAJ, ao cposg do TJSP
+justiça, que a consulta pública não mostra. Serve ao cpopg do eSAJ, ao cposg
 e ao acórdão por processo.
 """
 
@@ -210,7 +210,7 @@ def processos_da_busca(
         tribunal: Sigla do tribunal, para a mensagem.
         conferir_busca: Recebe o texto da busca antes de qualquer leitura e
             levanta se ele não deve ser lido (o aviso de consultas
-            simultâneas, no cposg do TJSP).
+            simultâneas, no cposg).
 
     Returns:
         Os processos na ordem da busca, ou ``None`` quando a busca diz

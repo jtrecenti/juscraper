@@ -417,12 +417,18 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
         Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
             ordem, ``tribunal`` (a sigla em maiúsculas, como ``"TJSP"``),
             ``processo``, ``data_julgamento``, ``data_publicacao``, ``classe``,
-            ``assunto``, ``orgao_julgador``, ``relator`` e ``ementa``, presentes mesmo quando
+            ``assunto``, ``orgao_julgador``, ``instancia``, ``tipo_decisao``,
+            ``relator`` e ``ementa``, presentes mesmo quando
             nenhum tribunal as traz; seguem as demais colunas de cada tribunal,
             vazias nas linhas dos outros. ``instancia`` diz de quem é a decisão,
             ``"segundo_grau"`` ou ``"turma_recursal"``, em todos menos o STM e o
             TSE, que não têm turma recursal; sai vazia quando não é de nenhuma
             das duas ou o portal não diz, como em toda linha do TJPB.
+            ``tipo_decisao`` é ``"acordao"``, ``"monocratica"`` ou
+            ``"sentenca"``, pelo que o portal declara, sem dedução pela classe
+            nem pelo texto. Sai vazia em toda linha do TJGO e do STM, que não
+            dizem o tipo, e no documento que não é nenhum dos três, como a
+            súmula, o despacho e a ementa avulsa do TJRO.
 
     Raises:
         ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem
@@ -648,10 +654,11 @@ def cposg(
 ) -> dict[str, pd.DataFrame]:
     """Consulta processos de segundo grau de vários tribunais, cada um no tribunal do número.
 
-    Como :func:`cpopg`, com o ``cposg`` de cada raspador: o do TJSP, o do
-    TJMG e o do TRF1 e do TRF3 (API do PJe). No TJMG, o número pedido traz
-    todos os recursos dele, uma página de ``processos`` por recurso, com o
-    número do recurso em ``processo``. Os números da Justiça Federal de Minas
+    Como :func:`cpopg`, com o ``cposg`` de cada raspador: o do eSAJ
+    (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS), o do TJMG e o do TRF1 e do TRF3
+    (API do PJe). No TJMG, o número pedido traz todos os recursos dele, uma
+    página de ``processos`` por recurso, com o número do recurso em
+    ``processo``; no eSAJ, os que a busca do número lista. Os números da Justiça Federal de Minas
     (``4.01.38xx``) vão ao TRF1, que avisa que eles passaram ao TRF6, cujo 2º
     grau o juscraper não consulta.
 
@@ -667,13 +674,13 @@ def cposg(
             tribunal (``<diretorio>/trf1``). Só com ``download_pecas=True``.
 
     Returns:
-        As tabelas de :func:`cpopg`. Do ``cposg`` do TJSP vêm também
+        As tabelas de :func:`cpopg`. Do ``cposg`` do eSAJ vêm também
             ``decisoes``, ``composicao``, ``primeira_inst`` e ``historico``.
 
     Raises:
         ValueError: Antes de qualquer pedido: ``download_pecas`` sem
             ``diretorio`` (ou o contrário), ou ``download_pecas`` com número
-            do TJSP ou do TJMG, cujo ``cposg`` não baixa peças.
+            de tribunal cujo ``cposg`` não baixa peças (os do eSAJ e o TJMG).
         TypeError: ``processos`` não é texto nem coleção de textos.
         ColetaParcialError: Algum tribunal falhou; como em :func:`cpopg`.
 

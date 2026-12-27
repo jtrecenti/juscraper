@@ -148,6 +148,7 @@ específico desse erro), com os parâmetros que satisfazem o portal. Uma
 | `cjsg` do TJPI | `pesquisa` (os filtros não bastam) |
 | `cjsg` do TJRJ | `pesquisa` |
 | `cjsg` do TRF3 | `pesquisa` ou um filtro |
+| `cjsg` do TSE | `pesquisa`, `classe` ou uma data (`tribunal` e `tipo_decisao` não bastam: a busca seria o acervo inteiro, e a API só entrega os primeiros 10.000 resultados) |
 | `listar_comunicacoes` do ComunicaCNJ | `pesquisa` ou `numero_processo` |
 
 Quando um portal recusa a busca mesmo assim, o erro traz a mensagem do
@@ -244,7 +245,7 @@ Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores`, os `orgaos` e a
 `classe` do TJBA, a classe, o órgão, o relator e o `tipo_processo` do TJRS, a classe do TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud, o relator, a classe e o órgão do
-TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Todos seguem uma regra só:
+TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM, a classe do TSE. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -258,6 +259,9 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Tod
   (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
   o sufixo do juiz de direito leva também a opção com ele (`"X"` traz `"X"`
   e `"X (JD Convocado)"`).
+- Na `classe` do TSE, valem o nome e a sigla, e os dois levam a todas as siglas
+  da classe: `"Consulta"`, `"CTA"` e `"CtaEl"` trazem as mesmas decisões, das
+  siglas `CTA`, `CTA_` e `CtaEl`. Para ficar com uma só, filtre a coluna `siglaClasse`.
 - No `cjpg` do TJMG e no `cjsg` dele com `base` diferente de `"acordaos"`, o
   portal aceita um código só por filtro, e um mesmo juiz pode ter mais de um.
   Esse nome levanta `ValueError` com as opções, e o código entre parênteses
@@ -292,7 +296,7 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM. Tod
   para trazê-los, repita a busca com cada um, com o espaço.
 - A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
   listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
-  TJPA, o menu "Filtrar por" do STM, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
+  TJPA, o menu "Filtrar por" do STM, as classes do TSE, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
   primeira busca que a usa e fica guardada no raspador, sem prazo de
   validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
@@ -548,6 +552,43 @@ saiu na 0.7.0 e levanta `TypeError`:
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
 
+### `cjsg`: a coluna `tipo_decisao` com os mesmos valores em todos os tribunais (depois da 0.7.0)
+
+`tipo_decisao` diz o que é cada decisão com três valores, os mesmos em todo
+`cjsg`: `"acordao"`, `"monocratica"` e `"sentenca"`. Sai vazia quando o portal
+não diz o tipo ou quando o documento não é nenhum dos três. Em dois tribunais,
+a coluna já existia com o rótulo do portal, que passa para
+`tipo_decisao_portal`, sem mudança:
+
+| Tribunal | Antes, em `tipo_decisao` | Agora, em `tipo_decisao` |
+| --- | --- | --- |
+| TJBA | `"ACORDAO"` | `"acordao"` |
+| TJBA | `"DECISAO_MONOCRATICA"` | `"monocratica"`, ou vazia nas que vieram do SAJ, que na conferência eram todas acórdãos |
+| TJRN | `"Acórdão"` | `"acordao"` |
+| TJRN | `"Decisão"` | `"monocratica"`, ou vazia nas do 1º grau |
+| TJRN | `"Sentença"` | `"sentenca"` |
+
+```python
+# Antes
+df[df["tipo_decisao"] == "ACORDAO"]
+
+# Depois
+df[df["tipo_decisao"] == "acordao"]
+
+# O mesmo filtro de antes, pelo rótulo do portal
+df[df["tipo_decisao_portal"] == "ACORDAO"]
+```
+
+No TJPE, o tipo que não é acórdão nem monocrática sai vazio, e não com o
+código da API. Os filtros da busca não mudam: `decisoes`, no TJRN, continua a
+receber o nome do portal.
+
+No TJBA e no TJRN, as páginas que uma pasta de `retomada` guardou com o rótulo
+saem com os valores novos. A `"DECISAO_MONOCRATICA"` e a `"Decisão"` delas saem
+com o tipo vazio, porque a página guardada não diz se a decisão veio do SAJ nem
+de que grau é. Nos tribunais em que a coluna é nova, as páginas guardadas antes
+saem sem ela: para tê-la, colete numa pasta nova.
+
 ### eSAJ `cjsg` e `cjpg`: datas em `date` (depois da 0.7.0)
 
 No `cjsg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS), `data_julgamento` e
@@ -610,6 +651,9 @@ tabelas de tribunais diferentes pela mesma coluna dependia disso.
 | TJRN | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
 | TJES | `cjsg`, `cjsg_parse`, `cjpg`, `cjpg_parse` | (já em `date`) | `data_hora_juntada` |
 | TJDFT | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_publicacao` |
+| TJGO | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_publicacao` |
+| TJES | `cjsg`, `cjsg_parse` com `core="turma_recursal_legado"` | (já em `date`) | `data_hora_julgamento` |
+| TJRS | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, vazia onde o portal só grava o dia |
 | STM | `listar_processos` | `data_autuacao` (era `datetime`) | `data_hora_autuacao` |
 | STM | `movimentacoes` | `data` (era `datetime`) | `data_hora` |
 | PDPJ | `cpopg`, `pesquisa` | `data_atualizacao`; em `pesquisa`, também `data_ultimo_movimento` e `data_primeiro_ajuizamento` | `data_hora_*` de cada uma |
@@ -669,13 +713,14 @@ seguinte. O exemplo acima é 22:30 de 19/11 em Brasília, e saía 20/11.
 | Tribunal | Coluna em `date` cujo dia muda | Coluna em `datetime` |
 | --- | --- | --- |
 | TJRN | `data_publicacao`; `data_julgamento` no 2º grau | `data_hora_publicacao`, `data_hora_julgamento` |
-| TJES | `dt_juntada` | `data_hora_juntada` |
+| TJES | `dt_juntada`; `data_julgamento` com `core="turma_recursal_legado"` | `data_hora_juntada`, `data_hora_julgamento` |
+| TJRS | `data_julgamento`, nas poucas gravadas com a hora | `data_hora_julgamento` |
 | TJDFT | `data_publicacao` | `data_hora_publicacao` |
 | TJMT | `data_julgamento`, `data_publicacao`, quando gravadas com fuso | `data_hora_julgamento`, `data_hora_publicacao` |
 
 A meia-noite de Brasília escrita em UTC (`T03:00:00Z`, ou `T02:00:00Z` no
-horário de verão), como gravam o TJRS, o TJBA, o TJDFT e os cores legados do
-TJES, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
+horário de verão), como gravam o TJBA, o core `legado` do TJES, quase sempre o
+TJRS e, no julgamento, o TJDFT, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
 UTC (ver "Filtros de data"). No TJRN, a assinatura sem hora (1º grau) é o dia
 em UTC, e `data_julgamento` pode vir um dia depois de `data_publicacao` na
 mesma linha. Para ter o dia em UTC da 0.7.0 no TJRN, no TJES e no TJDFT,
@@ -1291,7 +1336,10 @@ os de `juscraper.courts._esaj` são de pacote interno, que pode mudar sem aviso.
 | `juscraper.courts.tjsp.cpopg_parse` | `juscraper.courts._esaj.cpopg_parse`, cujo `cpopg_parse_manager` exige o `metodo` (o do TJSP era `"TJSPScraper.cpopg_parse"`) |
 | `juscraper.courts.tjce.cjsg_download` | `juscraper.courts.tjce.client` |
 | `juscraper.courts.tjsp.schemas.OutputCPOPGTJSP` | `juscraper.courts._esaj.schemas.OutputCPOPGEsaj` |
-| `juscraper.courts.tjsp.cposg_download.cposg_download_html` | `juscraper.courts.tjsp.cposg_download.baixar_cposg` |
+| `juscraper.courts.tjsp.cposg_download` | `juscraper.courts._esaj.cposg_download`, cujo `baixar_cposg` recebe o raspador (e substitui o antigo `cposg_download_html`) |
+| `juscraper.courts.tjsp.cposg_parse` | `juscraper.courts._esaj.cposg_parse` |
+| `juscraper.courts.tjsp.schemas.InputCPOSGTJSP` e `OutputCPOSGTJSP` | `juscraper.courts._esaj.schemas.InputCPOSGEsaj` e `OutputCPOSGEsaj` |
+| `TJSPScraper.u_base` | `TJSPScraper.BASE_URL` |
 
 `juscraper.utils.params.run_chunked_search` e `OpcoesDaDivisao` saíram sem
 substituto direto: `iter_date_windows` divide o intervalo, e `juntar_janelas`
@@ -2360,7 +2408,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   número de processo e os downloads de documentos também aceitam
   `retomada`, um item por vez em vez de uma página:
   - o `cpopg` do TJSP, TJPE, TRF1, TRF3, TRF5, TRF6, JusBR e PDPJ;
-  - o `cposg` do TJSP, TJMG, TRF1 e TRF3;
+  - o `cposg` do TJSP, TJAC, TJAL, TJAM, TJCE, TJMS, TJMG, TRF1 e TRF3;
   - o `vinculos` do TJMG, TJPE, TRF1, TRF3, TRF5, TRF6 e do eSAJ (TJSP, TJAC,
     TJAL, TJAM, TJCE e TJMS);
   - `documentos`, `movimentos`, `partes` e `existe` do PDPJ;
@@ -2436,11 +2484,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `caminho_documento` que não está mais no caminho gravado é consultado
     de novo, e só os PDFs que faltam são baixados; no `cpopg` do eSAJ, com
     ou sem peças, a consulta refeita que falha ou não acha o processo
-    mantém as tabelas gravadas (ver abaixo), como no `cposg` do TJSP;
+    mantém as tabelas gravadas (ver abaixo), como no `cposg`;
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 
-  No `cpopg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) e no `cposg` do TJSP,
+  No `cpopg` e no `cposg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS),
   cada processo é baixado para uma pasta temporária, lido e gravado na
   pasta de `retomada` como tabelas, e não como arquivos HTML. O motivo de
   falha de cada processo vai para o índice da pasta, e não para
@@ -2848,8 +2896,8 @@ Os métodos em lote mantêm uma linha por item pedido, mesmo quando o item
 falha, e dizem o motivo na coluna `motivo_falha` (`None` quando o item foi
 lido por inteiro). Isso vale para:
 
-- o `cpopg` (tabela `basicos`) do TJSP, TJAC, TJAL, TJAM e TJCE, e o
-  `cposg` do TJSP;
+- o `cpopg` (tabela `basicos`) e o `cposg` do TJSP, TJAC, TJAL, TJAM, TJCE
+  e TJMS;
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
@@ -2878,7 +2926,7 @@ API diz não existir, menos no `existe`, em que a ausência é a resposta: a
 linha sai com `existe` `False` e sem motivo. O `download_documents` dos dois
 avisa quantas linhas da tabela do `cpopg` pulou por não terem o que baixar.
 
-No `cpopg` do eSAJ e no `cposg` do TJSP, `nao_encontrado` é também o
+No `cpopg` e no `cposg` do eSAJ, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
 pede a senha), e `cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
 `falhas_download.json`, na pasta `cpopg/` ou `cposg/`; assim,
@@ -2954,7 +3002,7 @@ resultado. Em `baixar_acordaos`, `baixar_acordaos_por_processo`,
 `erro_de_gravacao` encerra o lote do mesmo jeito, porque um erro de disco
 tende a se repetir no arquivo seguinte: corrija a pasta e peça de novo só
 as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, o `cpopg`
-do eSAJ e o `cposg` do TJSP também encerram o lote nos dois motivos.
+e o `cposg` do eSAJ também encerram o lote nos dois motivos.
 
 Sempre que uma linha tem `bloqueio_anti_bot`, o aviso vem como
 `juscraper.core.exceptions.BloqueioAntiBotWarning`, uma subclasse de
@@ -3337,7 +3385,7 @@ captcha numa sessão própria) e não tem perfis HTTP. O prazo de pedido dele é
 o argumento `timeout` do construtor (padrão 30 s), como em
 `jus.scraper("trf6", timeout=90)`, e `politica=` levanta `TypeError`.
 
-O `cpopg` do eSAJ e o `cposg` do TJSP (e os seus `*_download`) também não
+O `cpopg` e o `cposg` do eSAJ (e os seus `*_download`) também não
 usam `HTTPScraper`, e os dois seguem a mesma regra:
 
 - Cada processo é tentado até cinco vezes, e cada tentativa roda a busca de

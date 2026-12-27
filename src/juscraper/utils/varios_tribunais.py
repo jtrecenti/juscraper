@@ -35,6 +35,8 @@ COLUNAS_COMUNS: dict[Metodo, tuple[str, ...]] = {
         "classe",
         "assunto",
         "orgao_julgador",
+        "instancia",
+        "tipo_decisao",
         "relator",
         "ementa",
     ),

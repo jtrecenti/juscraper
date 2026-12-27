@@ -25,7 +25,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
     assert list(df.columns) == [
         "processo", "relator", "orgao_julgador", "instancia", "classe", "tipo_decisao",
         "data_publicacao", "ementa", "hash", "relator_id", "orgao_julgador_id", "classe_id",
-        "inteiro_teor",
+        "inteiro_teor", "tipo_decisao_portal",
     ]
     assert len(df) == 10
     primeira, ultima = df.iloc[0].to_dict(), df.iloc[-1].to_dict()
@@ -36,7 +36,8 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
         "orgao_julgador": "TERCEIRA CAMARA CÍVEL",
         "instancia": "segundo_grau",
         "classe": "Apelação",
-        "tipo_decisao": "ACORDAO",
+        "tipo_decisao": "acordao",
+        "tipo_decisao_portal": "ACORDAO",
         "data_publicacao": date(2025, 12, 30),
         "hash": "99a2592c-871d-3616-94b9-06726f04a507",
         "relator_id": "137",
@@ -52,7 +53,8 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
         "orgao_julgador": "TERCEIRA TURMA RECURSAL",
         "instancia": "turma_recursal",
         "classe": "Recurso Inominado",
-        "tipo_decisao": "ACORDAO",
+        "tipo_decisao": "acordao",
+        "tipo_decisao_portal": "ACORDAO",
         "data_publicacao": date(2025, 12, 29),
         "hash": "f462155f-7bf9-393b-a675-4b143cd1a7c4",
         "relator_id": "76",

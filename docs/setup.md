@@ -417,11 +417,22 @@ import juscraper as jus
 tse = jus.scraper("tse")  # ou jus.scraper("tse", navegador="/caminho/do/chrome")
 df = tse.cjsg("propaganda antecipada", paginas=1)
 tre_sp = tse.cjsg("abuso de poder", paginas=1, tribunal="tre-sp")
+consultas = tse.cjsg(
+    "",
+    classe="Consulta",
+    tipo_decisao=["Acórdão", "Resolução", "Decisão monocrática"],
+    data_julgamento_inicio="01/01/2020",
+    data_julgamento_fim="31/12/2020",
+)
 ```
+
+`classe` recebe o nome ou a sigla de `listar_classes()`. Com ela ou com uma
+data, o termo pode ficar em branco (`""`), e a busca traz tudo o que os filtros
+alcançam.
 
 O `cjsg` não roda no Google Colab nem em CI. Se o hCaptcha mostrar um desafio
 na janela, a coleta para com `TokenDoCaptchaError`; se a API recusar o token
-duas vezes na mesma página, com `VerificacaoAntirroboError`. O erro do servidor
+três vezes na mesma página, com `VerificacaoAntirroboError`. O erro do servidor
 (HTTP 429 ou 5xx) é repetido com um token novo a cada tentativa, como manda o
 perfil `cjsg` de `politica=` (três tentativas por padrão); se persiste, a coleta
 para com `ServidorDaBuscaError`. Nos três casos, espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
@@ -429,7 +440,9 @@ resultados de uma busca; para ir além, divida a busca por data.
 
 Sem `tipo_decisao`, a busca traz os tipos que o formulário marca por padrão:
 acórdãos, resoluções e decisões sem resolução. As decisões monocráticas e as
-sentenças só vêm quando pedidas (`tipo_decisao="Decisão monocrática"`). Nesses
+sentenças só vêm quando pedidas (`tipo_decisao="Decisão monocrática"`). O filtro
+recebe o nome do portal, que a tabela traz em `tipo_decisao_portal`; a coluna
+`tipo_decisao` tem os valores comuns a todos os tribunais (`"monocratica"`). Nesses
 dois tipos, a busca já traz o texto inteiro, em `decisao` e em
 `inteiro_teor`; nos três tipos do padrão, `decisao` é só o resultado do
 julgamento, e o texto inteiro está no PDF.

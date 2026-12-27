@@ -14,11 +14,10 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj, InputCPOPGEsaj
-from juscraper.courts.tjsp.schemas import InputCPOSGTJSP
+from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj, InputCPOPGEsaj, InputCPOSGEsaj
 
 CNJ = "1000149-71.2024.8.26.0346"
-TODOS = pytest.mark.parametrize("schema", [InputCPOPGEsaj, InputCPOPGDownloadEsaj, InputCPOSGTJSP])
+TODOS = pytest.mark.parametrize("schema", [InputCPOPGEsaj, InputCPOPGDownloadEsaj, InputCPOSGEsaj])
 
 
 @pytest.mark.parametrize(

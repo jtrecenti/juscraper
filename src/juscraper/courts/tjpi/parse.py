@@ -10,7 +10,7 @@ from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import normalizar_texto
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
-from juscraper.schemas.cjsg import instancia_do_orgao
+from juscraper.schemas.cjsg import TipoDaDecisao, instancia_do_orgao
 
 #: O link de cada decisão, ``/jurisprudences/<id>/public``.
 _LINK_DA_DECISAO = re.compile(r"/jurisprudences/(\d+)/public")
@@ -137,9 +137,16 @@ def _parse_item(item_div: HtmlElement) -> dict:
 
 # As colunas da tabela, com ou sem resultados; a que nenhuma decisão traz sai vazia.
 _COLUNAS = [
-    "processo", "tipo", "classe", "assunto", "relator", "orgao_julgador", "instancia", "data_publicacao", "ementa",
-    "resumo", "inteiro_teor", "id_documento",
+    "processo", "tipo", "tipo_decisao", "classe", "assunto", "relator", "orgao_julgador", "instancia",
+    "data_publicacao", "ementa", "resumo", "inteiro_teor", "id_documento",
 ]
+
+
+def _tipo_da_decisao(rotulo: str) -> TipoDaDecisao | None:
+    """O tipo pela etiqueta do portal ("Acórdão de 2º Grau"); ``None`` nas súmulas e nas teses."""
+    if rotulo.startswith("Acórdão"):
+        return "acordao"
+    return "monocratica" if rotulo.startswith("Decisão Terminativa") else None
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
@@ -157,6 +164,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             if registro:
                 # Vazia sem a citação, de onde sai o órgão, como nas súmulas.
                 registro["instancia"] = instancia_do_orgao(registro.get("orgao_julgador"))
+                registro["tipo_decisao"] = _tipo_da_decisao(registro.get("tipo") or "")
                 registros.append(registro)
 
     df = pd.DataFrame(registros, columns=_COLUNAS)
