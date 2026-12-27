@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from . import parse as _parse
     from . import schemas as _schemas
     from .mappings import AliasSelection
-    from .parse import TotalDaConsulta
+    from .parse import TotalDaConsulta, parse_datajud_api_response
     from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
 else:
     _failures = modulo_sob_demanda("juscraper.core.failures")
@@ -81,7 +81,9 @@ def _parse_pagina(
 ) -> pd.DataFrame:
     """Converte uma página; a falha sobe como coleta parcial, com a resposta parcial da página, se houver."""
     parse_fn: Callable[..., pd.DataFrame] = (
-        globals().get("parse_datajud_api_response") or _parse.parse_datajud_api_response
+        parse_datajud_api_response
+        if TYPE_CHECKING
+        else (globals().get("parse_datajud_api_response") or _parse.parse_datajud_api_response)
     )
     try:
         return parse_fn(api_response, mostrar_movs=mostrar_movs)

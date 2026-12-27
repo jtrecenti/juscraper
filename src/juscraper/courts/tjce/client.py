@@ -10,6 +10,16 @@ from .._esaj.cposg import EsajCposgScraper
 if TYPE_CHECKING:
     import requests
 
+    from ._tls import _TJCETLSAdapter
+else:
+    def __getattr__(nome: str) -> object:
+        """Mantém ``_TJCETLSAdapter`` importável daqui sob demanda."""
+        if nome == "_TJCETLSAdapter":
+            valor = vars(import_module("juscraper.courts.tjce._tls"))[nome]
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+
 
 class TJCEScraper(EsajCposgScraper, EsajAcordaoCjsgScraper):
     """TJCE usa o eSAJ com adaptador TLS (SECLEVEL=1).
@@ -29,14 +39,5 @@ class TJCEScraper(EsajCposgScraper, EsajAcordaoCjsgScraper):
     CPOSG_PATH = "cposg5/"
 
     def _configure_session(self, session: requests.Session) -> None:
-        adaptador = import_module("juscraper.courts.tjce._tls").adaptador_tls_tjce()
+        adaptador: _TJCETLSAdapter = import_module("juscraper.courts.tjce._tls").adaptador_tls_tjce()
         session.mount("https://", adaptador)
-
-
-def __getattr__(nome: str) -> object:
-    """Mantém ``_TJCETLSAdapter`` importável daqui sob demanda."""
-    if nome == "_TJCETLSAdapter":
-        valor = vars(import_module("juscraper.courts.tjce._tls"))[nome]
-        globals()[nome] = valor
-        return valor
-    raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")

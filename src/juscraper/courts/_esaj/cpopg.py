@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     from . import falhas_processo as _falhas_proc
     from . import padrao as _padrao
     from . import schemas as _schemas
+    from .cpopg_parse import tabelas_do_processo
     from .falhas_processo import NaRetomada
     from .recaptcha import RecaptchaDoCpopg
     from .schemas import InputCPOPGDownloadEsaj, InputCPOPGEsaj
@@ -474,7 +475,9 @@ class EsajCpopgScraper(EsajSearchScraper):
 
         def baixar(raiz: str, retomada: Retomada | None) -> object:
             ler_proc: Callable[[list[Path], dict[str, str]], dict[str, pd.DataFrame]] = (
-                globals().get("tabelas_do_processo") or _cpopg_parse.tabelas_do_processo
+                tabelas_do_processo
+                if TYPE_CHECKING
+                else (globals().get("tabelas_do_processo") or _cpopg_parse.tabelas_do_processo)
             )
 
             def tabela_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:

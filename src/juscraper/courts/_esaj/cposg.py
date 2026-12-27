@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from . import schemas as _schemas
     from . import vinculos_cposg as _vinculos_cposg
     from . import vinculos_parse as _vinculos_parse
+    from .cposg_parse import linhas_do_processo
     from .falhas_processo import NaRetomada
     from .schemas import InputCPOSGEsaj
     from .vinculos_cposg import NumeroAntigo
@@ -207,7 +208,11 @@ class EsajCposgScraper(EsajCpopgScraper):
         """
 
         def baixar(raiz: str, retomada: Retomada | None) -> None:
-            ler_proc = globals().get("linhas_do_processo") or _cposg_parse.linhas_do_processo
+            ler_proc = (
+                linhas_do_processo
+                if TYPE_CHECKING
+                else (globals().get("linhas_do_processo") or _cposg_parse.linhas_do_processo)
+            )
             na_retomada = None if retomada is None else _falhas_proc.NaRetomada(retomada, ler_proc)
             self._baixar_cposg(inp.id_cnj, raiz, na_retomada=na_retomada)
             if motivos is not None and retomada is not None:
