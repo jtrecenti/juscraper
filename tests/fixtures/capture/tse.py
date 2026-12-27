@@ -103,8 +103,6 @@ NORMAL: dict[str, Any] = {
     "data_julgamento_fim": "31/12/2024",
 }
 
-CLASSE_SEM_TERMO = "classe_sem_termo.json"
-
 # (arquivo, filtros, página 1-based, conferência do JSON). O ``total`` confere
 # o cenário antes de gravar: senão, o script para e o sample fica como está.
 CENARIOS_CJSG = (
@@ -125,7 +123,7 @@ CENARIOS_CJSG = (
     ),
     # Sem termo, pela classe, que o portal guarda com mais de uma sigla; as três são as do catálogo.
     (
-        CLASSE_SEM_TERMO,
+        "classe_sem_termo.json",
         {
             "pesquisa": "",
             "classe": ["CTA", "CTA_", "CtaEl"],
@@ -188,11 +186,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="[tse] %(message)s")
     # A sessão do raspador, para capturar com os cabeçalhos que ele manda.
     session = jus.scraper("tse").session
-    if sys.argv[1:2] != ["cjsg"] and sys.argv[1:] not in ([], ["catalogos"]):
-        raise SystemExit("uso: python -m tests.fixtures.capture.tse [catalogos | cjsg [arquivo ...]]")
     if sys.argv[1:2] == ["cjsg"]:
         capturar_cjsg(session, sys.argv[2:])
         return
+    if sys.argv[1:] not in ([], ["catalogos"]):
+        raise SystemExit("uso: python -m tests.fixtures.capture.tse [catalogos | cjsg [arquivo ...]]")
     capturar_catalogos(session)
     if not sys.argv[1:]:
         capturar_inteiro_teor(session)

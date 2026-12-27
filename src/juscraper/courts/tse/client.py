@@ -9,7 +9,6 @@ from typing import Any, ClassVar
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -28,12 +27,11 @@ from juscraper.utils.pagination import Chamada
 from juscraper.utils.pagination.retomada import Retomada
 
 from .download import (
-    CATALOGO_BODY,
     INTERVALO_INTEIRO_TEOR,
     PORTAL,
-    catalogo_url,
     cjsg_download,
     inteiro_teor_url,
+    ler_catalogo,
     normalizar_codigo_decisao,
     pdf_da_resposta,
     sem_pdf_na_busca,
@@ -291,8 +289,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
     def _catalogo(self, catalogo: str, tribunal: str) -> object:
-        url = catalogo_url(catalogo, normalizar_tribunal(tribunal))
-        return exigir_json(self._request_with_retry("POST", url, json=CATALOGO_BODY, perfil="catalogo"))
+        return ler_catalogo(self._request_with_retry, catalogo, normalizar_tribunal(tribunal))
 
     def listar_classes(self, tribunal: str = "tse") -> pd.DataFrame:
         """Lista as classes processuais do formulário de jurisprudência do TSE ou dos TREs.

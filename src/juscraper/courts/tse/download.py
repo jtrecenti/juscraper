@@ -259,8 +259,7 @@ def _ler_classes(request_fn: RequestFn, tribunal: str) -> Opcoes[str]:
     A lista é completa: em 27/12/2026, tinha todas as siglas do acervo, contadas
     pela própria busca, no TSE (141), nos TREs juntos (692) e no TRE-SP (129).
     """
-    dados = exigir_json(request_fn("POST", catalogo_url("classes", tribunal), json=CATALOGO_BODY, perfil="catalogo"))
-    tabela = parse_registros(dados, "classes", COLUNAS_CLASSES)
+    tabela = parse_registros(ler_catalogo(request_fn, "classes", tribunal), "classes", COLUNAS_CLASSES)
     pares = [
         (sigla if nome.strip() == SEM_DESCRICAO else nome, sigla)
         for nome, sigla in zip(tabela["descricao_classe"], tabela["sigla_classe"], strict=True)
@@ -403,6 +402,11 @@ def _registros(pages: list[dict]) -> list[dict]:
 def catalogo_url(catalogo: str, tribunal: str) -> str:
     """URL do ``catalogo`` (um de :data:`CATALOGOS`) de ``tribunal`` (um de ``TRIBUNAIS``, no schema)."""
     return f"{PESQUISA_API}/{tribunal}/{PESQUISA_ROTA}/{catalogo}"
+
+
+def ler_catalogo(request_fn: RequestFn, catalogo: str, tribunal: str) -> object:
+    """O JSON do ``catalogo`` de ``tribunal``, como o portal o devolve."""
+    return exigir_json(request_fn("POST", catalogo_url(catalogo, tribunal), json=CATALOGO_BODY, perfil="catalogo"))
 
 
 def inteiro_teor_url(codigo_decisao: str) -> str:

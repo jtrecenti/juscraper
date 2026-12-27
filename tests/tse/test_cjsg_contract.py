@@ -25,7 +25,7 @@ from juscraper.courts.tse.download import (
 )
 from juscraper.courts.tse.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tse.schemas import TIPOS_DECISAO_DO_PORTAL, OutputCJSGTSE
-from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample, trocar_o_chrome_dos_tokens
+from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample, trocar_o_chrome_dos_tokens, urls_enviadas
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -70,11 +70,15 @@ def _add(sample: str, url: str = URL_TSE) -> None:
     responses.add(responses.POST, url, body=load_sample("tse", f"cjsg/{sample}"), content_type="application/json")
 
 
+def _url_classes(tribunal: str) -> str:
+    return f"https://sjur-pesquisa-api.tse.jus.br/{tribunal}/sjur-pesquisa-backend/rest/public/pesquisa/classes"
+
+
 def _add_classes(tribunal: str = "tse") -> None:
     pasta = "catalogos" if tribunal == "tse" else f"catalogos_{tribunal}"
     responses.add(
         responses.POST,
-        f"https://sjur-pesquisa-api.tse.jus.br/{tribunal}/sjur-pesquisa-backend/rest/public/pesquisa/classes",
+        _url_classes(tribunal),
         body=load_sample("tse", f"{pasta}/classes.json"),
         content_type="application/json",
     )
@@ -370,10 +374,7 @@ def test_a_lista_de_classes_e_do_tribunal_e_lida_uma_vez():
         _add("classe_sem_termo.json", url)
         tse.cjsg("", paginas=1, classe="Consulta", tribunal=tribunal)
 
-    urls = [chamada.request.url for chamada in responses.calls]
-    assert urls == [
-        f"{URL_TSE}/classes", URL_TSE, URL_TSE, f"{URL_TRES.replace('/tres/', '/tre-ac/')}/classes", URL_TRES
-    ]
+    assert urls_enviadas() == [_url_classes("tse"), URL_TSE, URL_TSE, _url_classes("tre-ac"), URL_TRES]
 
 
 @responses.activate
