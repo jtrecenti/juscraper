@@ -90,7 +90,7 @@ MISSING_CNJ = "00000000020998170001"
 PRINCIPAL_CNJ = "0000700-22.2024.8.17.3320"
 DERIVADO_CNJ = "0000001-94.2025.8.17.3320"
 
-# Ação com 344 réus e 13 outros interessados (26/12/2026).
+# Processo com 344 pessoas no polo passivo e 13 outros interessados (26/12/2026).
 OUTROS_CNJ = "0025498-92.2023.8.17.3090"
 
 # Cliente sem cara de navegador que pede HTML: o WAF costuma desafiar, mas nem
@@ -186,7 +186,7 @@ def _main_vinculos() -> None:
 def _main_outros() -> None:
     """Grava o detalhe de ``OUTROS_CNJ``, com 13 outros interessados, e a página 2 deles.
 
-    Para nesse quadro: os 344 réus e as 1.312 movimentações dele seriam mais de 100 pedidos.
+    Para nesse quadro: o polo passivo e as 1.312 movimentações dele seriam mais de 100 pedidos.
     """
     scraper = TJPEConsultaPublicaScraper(sleep_time=3)
     busca = scraper._buscar(numero=format_cnj(OUTROS_CNJ))  # noqa: SLF001 - a busca de produção, sem o lote
@@ -200,7 +200,10 @@ def _main_outros() -> None:
     respostas = [r for r in todas if not eh_desafio_waf(r)]
     pessoas = linhas_da_tabela(completo, OUTROS_INTERESSADOS) or []
     if len(pessoas) != 13 or len(respostas) != 2:
-        raise RuntimeError(f"[tjpe] {OUTROS_CNJ}: esperava 13 outros interessados em 2 páginas, veio {len(pessoas)}")
+        raise RuntimeError(
+            f"[tjpe] {OUTROS_CNJ}: esperava 13 outros interessados em 2 respostas, "
+            f"veio {len(pessoas)} em {len(respostas)}"
+        )
     nomes = ("detail_outros_interessados.html", "outros_interessados_page_2.html")
     dump_juntos(
         samples_dir_for("tjpe", "cpopg"), {nome: r.content for nome, r in zip(nomes, respostas, strict=True)}
