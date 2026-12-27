@@ -8,7 +8,7 @@ resposta do Projudi por uns 15 minutos (23/12/2026).
 """
 import os
 import sys
-from datetime import date
+from datetime import date, time
 from pathlib import Path
 
 import pytest
@@ -38,7 +38,10 @@ class TestCJSGTJGO(CJSGComum):
     """O ``cjsg`` do TJGO ao vivo."""
 
     raspador = TJGOScraper
-    colunas_minimas = ("processo", "id_arquivo", "orgao_julgador", "relator", "data_publicacao", "texto", "ementa")
+    colunas_minimas = (
+        "processo", "id_arquivo", "orgao_julgador", "relator", "data_publicacao", "data_hora_publicacao", "texto",
+        "ementa",
+    )
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -88,6 +91,8 @@ class TestCJSGTJGO(CJSGComum):
         df = scraper.cjsg("recurso", paginas=1, data_publicacao_inicio=dia, data_publicacao_fim=dia)
         assert not df.empty
         assert set(df["data_publicacao"]) == {dia}
+        assert set(df["data_hora_publicacao"].dt.date) == {dia}
+        assert (df["data_hora_publicacao"].dt.time != time.min).any()
 
     def test_filtro_numero_processo(self, scraper, pagina_1):
         """O número do processo, com o termo vazio, basta à busca e traz só aquele processo."""
