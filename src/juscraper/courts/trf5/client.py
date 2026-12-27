@@ -33,9 +33,9 @@ _NOS_DOIS = (
     f"processo, {_PODE_NAO_EXISTIR}"
 )
 _SEM_O_EXTRA = (
-    "a consulta do PJe 2.x não mostra o processo, e a do PJe 1.x da seção judiciária, onde ficaram os baixados que não "
-    "foram migrados em 2025, não foi feita porque exige ler um captcha: instale o extra com pip install "
-    "'juscraper[captcha]' e peça de novo"
+    "a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado "
+    "no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025; o 1.x não foi consultado porque "
+    "exige ler um captcha: instale o extra com pip install 'juscraper[captcha]' e peça de novo"
 )
 _SO_NO_2X = (
     "a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado "
