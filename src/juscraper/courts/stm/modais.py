@@ -53,6 +53,7 @@ from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_processo
 from juscraper.utils.pagination import Retomada
 from juscraper.utils.pagination.conferencia import PaginaEsperada, exigir_pagina
 
+from ._tipos import TIPOS_MODAL, TipoModal
 from .download import BASE_URL, baixar_pagina, build_modal_params
 from .lote import (
     MOTIVO_RESPOSTA_VAZIA,
@@ -61,7 +62,6 @@ from .lote import (
     consultar_em_duas_rodadas,
     id_do_portal_valido,
 )
-from .schemas import TIPOS_MODAL, TipoModal
 
 if TYPE_CHECKING:
     from .schemas import AcordaoComModais

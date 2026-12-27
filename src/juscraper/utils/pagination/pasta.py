@@ -25,7 +25,7 @@ import sqlite3
 import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from importlib import metadata
+from importlib import import_module
 from pathlib import Path
 from typing import Any, TextIO
 
@@ -41,12 +41,11 @@ from ...common.identidade import atualizar_busca_gravada, diferencas_da_busca, r
 from ...core.exceptions import PastaRecusadaError
 from ...core.failures import descrever_erro
 from . import _tabelas
+from ._chamada import PastaDeRetomada
 
 BANCO = "retomada.sqlite"
 TRAVA = ".lock"
 FORMATO = 1
-
-PastaDeRetomada = str | os.PathLike[str]
 
 UNIDADES: dict[str, tuple[str, str, str]] = {
     "pagina": ("página", "páginas", "as"),
@@ -140,8 +139,9 @@ def arquivos_alheios(pasta: Path) -> list[str]:
 
 @functools.cache
 def _versao() -> str:
+    metadata = import_module("importlib.metadata")
     try:
-        return metadata.version("juscraper")
+        return str(metadata.version("juscraper"))
     except metadata.PackageNotFoundError:  # pragma: no cover - instalação sem metadados
         return "desconhecida"
 

@@ -13,10 +13,9 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Generic, TypeVar
 
-from tqdm import tqdm
-
 from ...common.avisos import avisar
 from ...common.selecao import Paginas, maior_pagina, menor_pagina, paginas_no_intervalo
+from ...common.sob_demanda import tqdm
 from ...core.intervalo import IntervaloEntrePedidos
 from .chaves import PaginaGravada
 from .conferencia import ConferenciaDePaginas, ItensDaPagina

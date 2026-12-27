@@ -9,11 +9,13 @@ solicitação". O endereço, os bloqueios e as outras rotas ficam em cada tribun
 from __future__ import annotations
 
 import re
-
-import requests
+from typing import TYPE_CHECKING
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import EntradaInvalidaError
+
+if TYPE_CHECKING:
+    import requests
 
 ACAO_INTEIRO_TEOR = "jurisprudencia@jurisprudencia/download_inteiro_teor"
 

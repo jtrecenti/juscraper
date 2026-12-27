@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from importlib import import_module
 from typing import Any, ClassVar
-
-from requests.cookies import remove_cookie_by_name
 
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
@@ -126,4 +125,4 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
         GET inicial devolve os resultados no lugar do formulário, e o POST da
         busca nova traz, em silêncio, os resultados da anterior.
         """
-        remove_cookie_by_name(self.session.cookies, "JSESSIONID")
+        import_module("requests.cookies").remove_cookie_by_name(self.session.cookies, "JSESSIONID")

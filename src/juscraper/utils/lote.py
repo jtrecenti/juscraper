@@ -13,32 +13,30 @@ from collections.abc import Callable, Collection, Iterable
 from dataclasses import KW_ONLY, dataclass, replace
 from functools import partial
 from pathlib import Path
-from typing import Any, Generic, NamedTuple, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from juscraper.common.celula import celula_vazia, texto_da_celula
-from juscraper.common.sob_demanda import pd
-from juscraper.core.download import COLUNA_CAMINHO_ACORDAO, arquivo_ja_baixado
-from juscraper.core.failures import (
-    COLUNA_MOTIVO_FALHA,
-    MOTIVO_SEM_ACORDAO,
-    MOTIVOS_QUE_ENCERRAM,
-    ErroComMotivo,
-    avisar_falhas,
-    capturar_falha_do_item,
-    motivo_que_encerra,
-)
-from juscraper.schemas.lote import InputBaixarDoCjsgBase
-from juscraper.schemas.mixins import RetomadaMixin
-from juscraper.utils.consulta_em_lote import LoteDeItens, _Consulta, consultar_em_lote
-from juscraper.utils.pagination import (
-    SEM_CHAMADA,
-    Chamada,
-    baixar_com_retomada,
-    impressao_dos_itens,
-    tabela_da_retomada,
-)
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd
+from juscraper.core.failures import MOTIVO_SEM_ACORDAO, ErroComMotivo
 
-from .pagination.retomada import OpcoesDaPasta, Retomada
+from .pagination._chamada import SEM_CHAMADA, Chamada
+
+if TYPE_CHECKING:
+    from juscraper.core import download as _download
+    from juscraper.core import failures as _failures
+    from juscraper.schemas.lote import InputBaixarDoCjsgBase
+    from juscraper.schemas.mixins import RetomadaMixin
+    from juscraper.utils import consulta_em_lote as _consulta_em_lote
+    from juscraper.utils import pagination as _pagination
+    from juscraper.utils.consulta_em_lote import LoteDeItens, _Consulta
+    from juscraper.utils.pagination import retomada as _retomada
+    from juscraper.utils.pagination.retomada import Retomada
+else:
+    _download = modulo_sob_demanda("juscraper.core.download")
+    _failures = modulo_sob_demanda("juscraper.core.failures")
+    _consulta_em_lote = modulo_sob_demanda("juscraper.utils.consulta_em_lote")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _retomada = modulo_sob_demanda("juscraper.utils.pagination.retomada")
 
 _Item = TypeVar("_Item")
 
@@ -70,7 +68,7 @@ class DownloadEmLote:
     colunas: tuple[str, ...]
     logger: logging.Logger
     origem: str = "cjsg"
-    coluna_caminho: str = COLUNA_CAMINHO_ACORDAO
+    coluna_caminho: str = "caminho_acordao"
     descricao: str = "download(s) de inteiro teor"
     rotulo: Callable[[Any], str] | None = None
     encerrar: Callable[[list[_Download]], bool] | None = None
@@ -192,18 +190,18 @@ def baixar_em_lote(
     com_pasta = inp is not None and inp.retomada is not None
     identidade = {"linhas": impressao_das_linhas(tabela, (*lote.colunas, *lote.opcionais))} if com_pasta else None
     linhas = list(tabela.itertuples(index=False))
-    colunas = [lote.coluna_caminho, COLUNA_MOTIVO_FALHA]
+    colunas = [lote.coluna_caminho, _failures.COLUNA_MOTIVO_FALHA]
 
     def linha_da_tabela(posicao: int, download: _Download) -> pd.DataFrame:
         # Absoluto na pasta, para que retomar de outra pasta corrente ache o arquivo gravado.
         caminho = None if download.caminho is None else str(Path(download.caminho).absolute())
-        valores = {lote.coluna_caminho: [caminho], COLUNA_MOTIVO_FALHA: [download.motivo]}
+        valores = {lote.coluna_caminho: [caminho], _failures.COLUNA_MOTIVO_FALHA: [download.motivo]}
         # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
         return tabela.iloc[[posicao]].assign(**valores)  # type: ignore[arg-type]
 
     lida = _consultar_e_ler(
         range(len(linhas)),
-        LoteDeItens(
+        _consulta_em_lote.LoteDeItens(
             lambda posicao: _baixar_linha(baixar, lote, chamada.metodo, linhas[posicao]),
             _sem_pedido,
             sleep_time=0,
@@ -216,10 +214,10 @@ def baixar_em_lote(
     )
     falhas = [
         f"{lote.rotular(linha)}: {motivo}"
-        for linha, motivo in zip(linhas, lida[COLUNA_MOTIVO_FALHA], strict=True)
+        for linha, motivo in zip(linhas, lida[_failures.COLUNA_MOTIVO_FALHA], strict=True)
         if not celula_vazia(motivo)
     ]
-    avisar_falhas(falhas, chamada.metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
+    _failures.avisar_falhas(falhas, chamada.metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
     # Não as linhas gravadas: a tabela de CSV de outra sessão é a mesma busca, com outros tipos.
     entrada = tabela.reset_index(drop=True) if com_pasta else tabela
     return entrada.assign(**{coluna: lida[coluna].to_numpy() for coluna in colunas})
@@ -241,14 +239,14 @@ def _consultar_e_ler(
 ) -> pd.DataFrame:
     """``ler`` das consultas do laço de itens; com a retomada, a tabela da pasta, e ``ler([])`` da pasta vazia."""
     tribunal, metodo = pasta.chamada.tribunal, pasta.chamada.endpoint
-    brutos = baixar_com_retomada(
+    brutos = _pagination.baixar_com_retomada(
         pasta.inp,
         tribunal=tribunal,
         metodo=metodo,
-        opcoes=OpcoesDaPasta(unidade="item", identidade=pasta.identidade),
-        baixar=lambda retomada: consultar_em_lote(itens, lote, retomada=retomada),
+        opcoes=_retomada.OpcoesDaPasta(unidade="item", identidade=pasta.identidade),
+        baixar=lambda retomada: _consulta_em_lote.consultar_em_lote(itens, lote, retomada=retomada),
     )
-    return tabela_da_retomada(brutos, ler, tribunal=tribunal, metodo=metodo)
+    return _pagination.tabela_da_retomada(brutos, ler, tribunal=tribunal, metodo=metodo)
 
 
 def baixar_do_cjsg(
@@ -270,10 +268,10 @@ def _sem_pedido(_linha: object, motivo: str | None) -> _Download:
 
 def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: str, linha: object) -> _Download:
     """O download de uma linha, com a falha no motivo; a que a matriz de falhas manda propagar sobe."""
-    with capturar_falha_do_item() as falha:
+    with _failures.capturar_falha_do_item() as falha:
         return _Download(baixar(linha), None)
     # A falha que encerra o lote sai em WARNING: é ela que deixa os itens seguintes sem pedido.
-    nivel = logging.WARNING if falha.motivo in MOTIVOS_QUE_ENCERRAM else logging.INFO
+    nivel = logging.WARNING if falha.motivo in _failures.MOTIVOS_QUE_ENCERRAM else logging.INFO
     lote.logger.log(nivel, "%s: %s: %s", metodo, lote.rotular(linha), falha.exc)
     return _Download(None, falha.motivo)
 
@@ -294,7 +292,9 @@ def arquivo_sumiu(coluna_caminho: str, retomada: Retomada, posicao: int, *, tabe
         for celula in retomada.valores_gravados(posicao, coluna_caminho, tabela)
         for caminho in (celula if isinstance(celula, list) else [celula])
     ]
-    return any(not celula_vazia(caminho) and not arquivo_ja_baixado(Path(str(caminho))) for caminho in caminhos)
+    return any(
+        not celula_vazia(caminho) and not _download.arquivo_ja_baixado(Path(str(caminho))) for caminho in caminhos
+    )
 
 
 def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
@@ -304,7 +304,7 @@ def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
     mesma tabela lida de CSV ou parquet é a mesma busca.
     """
     presentes = [coluna for coluna in colunas if coluna in tabela.columns]
-    return impressao_dos_itens(
+    return _pagination.impressao_dos_itens(
         [texto_da_celula(celula) for celula in linha] for linha in tabela[presentes].itertuples(index=False, name=None)
     )
 
@@ -318,7 +318,7 @@ class LinhasDoItem(NamedTuple):
     @classmethod
     def das_linhas(cls, linhas: list[dict[str, Any]]) -> LinhasDoItem:
         """O item com o motivo em cada linha (os documentos de um processo); o do bloqueio vai também para o item."""
-        return cls(linhas, motivo_que_encerra(linha.get(COLUNA_MOTIVO_FALHA) for linha in linhas))
+        return cls(linhas, _failures.motivo_que_encerra(linha.get(_failures.COLUNA_MOTIVO_FALHA) for linha in linhas))
 
 
 @dataclass(frozen=True)

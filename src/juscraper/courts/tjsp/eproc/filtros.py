@@ -9,6 +9,7 @@ busca vazia que parece resposta.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
+from importlib import import_module
 from typing import TYPE_CHECKING
 
 from ....common.avisos import listar_com_resto
@@ -17,7 +18,6 @@ from ....core.tabelas import tabela
 from ....utils.facetas import PortalDaBusca, conferir_pedaco
 from .busca import URL, FiltroDeFacetas
 from .parse import TRIBUNAL, Endpoint, PaginaDoEproc, PaginaDoEprocInesperadaError
-from .schemas import CAMPOS_DOS_FILTROS
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -41,7 +41,10 @@ def rotulo_dos_filtros(filtros: Iterable[tuple[str, Sequence[str]]]) -> str:
 
 def nomes_pedidos(endpoint: Endpoint, entrada: BaseModel) -> dict[str, list[str]]:
     """Os filtros do eproc que ``entrada`` traz: filtro público -> nomes, como quem usa os escreveu."""
-    pedidos = {filtro: getattr(entrada, filtro) for filtro in CAMPOS_DOS_FILTROS[endpoint]}
+    campos: Mapping[Endpoint, Mapping[str, str]] = import_module(
+        "juscraper.courts.tjsp.eproc.schemas"
+    ).CAMPOS_DOS_FILTROS
+    pedidos = {filtro: getattr(entrada, filtro) for filtro in campos[endpoint]}
     return {filtro: nomes for filtro, nomes in pedidos.items() if nomes}
 
 
@@ -55,7 +58,7 @@ def resolver_filtro(endpoint: Endpoint, pedidos: Mapping[str, list[str]], pagina
         ValueError: Nome fora da faceta, com os mais parecidos.
         PaginaDoEprocInesperadaError: A página traz decisões, mas não a faceta.
     """
-    campos = CAMPOS_DOS_FILTROS[endpoint]
+    campos: Mapping[str, str] = import_module("juscraper.courts.tjsp.eproc.schemas").CAMPOS_DOS_FILTROS[endpoint]
     if pagina.total == 0:
         return FiltroDeFacetas({campos[filtro]: tuple(nomes) for filtro, nomes in pedidos.items()})
     valores: dict[str, tuple[str, ...]] = {}
@@ -102,9 +105,10 @@ def conferir_filtro(filtro: FiltroDeFacetas, total: int) -> None:
 
 def tabela_das_facetas(endpoint: Endpoint, pagina: PaginaDoEproc) -> pd.DataFrame:
     """Uma linha por valor de faceta de ``pagina``: o filtro público que o recebe, o valor e quantas decisões."""
+    campos: Mapping[str, str] = import_module("juscraper.courts.tjsp.eproc.schemas").CAMPOS_DOS_FILTROS[endpoint]
     linhas = [
         {"filtro": filtro, "valor": valor, "n": n}
-        for filtro, campo in CAMPOS_DOS_FILTROS[endpoint].items()
+        for filtro, campo in campos.items()
         for valor, n in pagina.facetas.get(campo, {}).items()
     ]
     return tabela(linhas, ["filtro", "valor", "n"])

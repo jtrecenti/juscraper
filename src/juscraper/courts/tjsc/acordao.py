@@ -21,8 +21,7 @@ from __future__ import annotations
 import logging
 import re
 
-import requests
-
+from juscraper.common.sob_demanda import requests
 from juscraper.core.exceptions import BotChallengeBlockedError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
 from juscraper.courts._eproc import (

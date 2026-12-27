@@ -4,20 +4,34 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable, Mapping
-from typing import Any, ClassVar, Generic, NoReturn, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, NoReturn, TypeVar
 
 from juscraper.common.opcoes import CatalogosLidos
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.schemas import SearchBase
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
-from juscraper.utils.params import apply_input_pipeline_search
+from juscraper.utils.pagination._chamada import PastaDeRetomada
 
-_Entrada = TypeVar("_Entrada", bound=SearchBase)
+if TYPE_CHECKING:
+    from juscraper.schemas import SearchBase
+    from juscraper.utils import pagination as _pagination
+    from juscraper.utils import params as _params
+    from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
+else:
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+
+    def __getattr__(nome: str) -> object:
+        """Mantém ``baixar_com_retomada`` e ``tabela_da_retomada`` acessíveis sem carregar ``pagination``."""
+        if nome in {"baixar_com_retomada", "tabela_da_retomada"}:
+            valor = getattr(_pagination, nome)
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+
+_Entrada = TypeVar("_Entrada", bound="SearchBase")
 
 
 def sem_cpopg(self: HTTPScraper, id_cnj: str | list[str]) -> NoReturn:
@@ -152,7 +166,7 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
             >>> tjba = jus.scraper("tjba")
             >>> paginas = tjba.cjsg_download("dano moral", paginas=1)
         """
-        inp = apply_input_pipeline_search(
+        inp = _params.apply_input_pipeline_search(
             self.INPUT_CJSG,
             f"{type(self).__name__}.cjsg_download()",
             pesquisa=pesquisa,
@@ -160,6 +174,7 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
             kwargs=kwargs,
             conferir_pesquisa=True,
         )
+        baixar_com_retomada = globals().get("baixar_com_retomada") or _pagination.baixar_com_retomada
         try:
             return baixar_com_retomada(
                 inp,
@@ -223,6 +238,7 @@ class CjsgScraper(CjsgDownloadScraper[_Entrada]):
         Returns:
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
         """
+        tabela_da_retomada = globals().get("tabela_da_retomada") or _pagination.tabela_da_retomada
         return self._com_tipo_da_decisao(
             tabela_da_retomada(resultados_brutos, self._cjsg_parse, tribunal=self.tribunal_name, metodo="cjsg")
         )

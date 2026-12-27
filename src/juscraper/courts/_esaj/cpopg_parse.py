@@ -8,9 +8,7 @@ from pathlib import Path
 from typing import TypeVar
 from urllib.parse import parse_qs, urlparse
 
-from tqdm import tqdm
-
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import pd, tqdm
 
 from ...common.avisos import avisar
 from ...common.caminhos import ler_arquivo_ou_pasta

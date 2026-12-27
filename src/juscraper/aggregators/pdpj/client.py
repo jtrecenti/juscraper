@@ -12,9 +12,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar, NamedTuple, cast
 
-import requests
-
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import np, pd, requests
 
 from ...common.celula import celula_vazia, texto_da_celula
 from ...common.cnj import clean_cnj, cnj_da_entrada, cnj_formatado, numero_de_processo_valido
@@ -105,7 +103,6 @@ from .schemas import (
 )
 
 logger = logging.getLogger(__name__)
-
 
 _ITEM_CONSULTA = "consulta(s) de processo"
 _ITEM_DOWNLOAD = "download(s) de documento"

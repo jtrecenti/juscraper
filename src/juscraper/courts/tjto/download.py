@@ -6,8 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
-import requests
-
+from juscraper.common.sob_demanda import requests
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import BotChallengeBlockedError, InvalidJSONResponseError
 from juscraper.core.html import css_first, parse_html
@@ -63,7 +62,6 @@ ESCOPO_DA_INSTANCIA: Mapping[Instancia, Escopo] = {
 #: Sem filtro de instância. Nos acórdãos, que o 1º grau não tem, são o 2º grau e as turmas, na mesma busca: "despejo"
 #: deu 806, os 792 do tribunal e os 14 das turmas (26/12/2026).
 TODAS_AS_INSTANCIAS = Escopo({"tip_criterio_inst": ""})
-
 
 # Vale para o ``cjsg`` e o ``cjpg``, que usam a mesma busca.
 _RESULTADOS = PaginaEsperada(

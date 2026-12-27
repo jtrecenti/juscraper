@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 from urllib.parse import parse_qs, urlsplit
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from ...core.exceptions import _RecriaSemInit

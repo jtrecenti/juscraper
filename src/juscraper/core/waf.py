@@ -21,8 +21,7 @@ import time
 from collections.abc import Callable
 from typing import Any, NamedTuple
 
-import requests
-
+from juscraper.common.sob_demanda import requests
 from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError, importando_extra
 from juscraper.core.failures import falha_propaga
 from juscraper.core.thread_interrompivel import rodar_em_thread_interrompivel

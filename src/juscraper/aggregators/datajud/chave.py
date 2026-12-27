@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...core.corpo_json import corpo_json_objeto
-from ...core.exceptions import CredencialRecusadaError, causa_original
+from ...core.exceptions import causa_original
 from ...core.failures import anotar_falhas_anteriores, descrever_erro, exemplos_do_aviso
+
+if TYPE_CHECKING:
+    from ...core.exceptions import CredencialRecusadaError
 
 #: Página do CNJ que publica a chave pública vigente da API do DataJud.
 WIKI_DA_CHAVE = "https://datajud-wiki.cnj.jus.br/api-publica/acesso"

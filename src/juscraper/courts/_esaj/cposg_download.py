@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.cnj import clean_cnj, format_cnj
 from ...core.download import gravar_textos

@@ -6,14 +6,15 @@ em :mod:`juscraper.utils.janelas`. Daqui saem também, para quem os importava
 pelo nome documentado em ``docs/api-conventions.md``, ``coerce_brazilian_date``,
 ``ler_data_usuario``, ``iter_date_windows``, ``juntar_janelas`` e ``OPEN_ENDED_DATE_FLOOR_DATE``.
 """
+from __future__ import annotations
+
 import difflib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
+from importlib import import_module
 from numbers import Integral
-from typing import Any, TypeVar
-
-from pydantic import BaseModel, ValidationError
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from ..common.avisos import avisar
 from ..common.datas import (
@@ -30,9 +31,12 @@ from ..common.datas import (
     validate_intervalo_datas,
 )
 from ..common.identidade import CAMPOS_RENOMEADOS, CORES_SEM_RENOMEAR
+from ..common.sob_demanda import pydantic
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from .janelas import juntar_janelas
-from .pagination import fins_abertos_da_pasta
+
+if TYPE_CHECKING:
+    from pydantic import BaseModel, ValidationError
 
 
 def pop_datas_canonicas(kwargs: dict) -> None:
@@ -129,7 +133,7 @@ def trocar_datas_renomeadas(kwargs: dict[str, Any], tribunal: str, metodo: str, 
     )
 
 
-_Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
+_Modelo = TypeVar("_Modelo", bound="BaseModel")  # Schema validado pelo pipeline, devolvido com o tipo concreto.
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -212,7 +216,7 @@ def validar_entrada(schema: type[_Modelo], metodo: str, dados: Mapping[str, Any]
     try:
         # Pelo construtor: o ``__init__`` de um schema pode trocar a exceção (o ``QueryTooLongError`` do TJSP).
         return schema(**dados)
-    except ValidationError as exc:
+    except pydantic.ValidationError as exc:
         raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(metodo), schema_cls=schema)
         raise
 
@@ -290,7 +294,13 @@ def fins_da_retomada_ou_da_pasta(fins: Mapping[str, str] | None, kwargs: dict) -
     ``fins`` quando dado (o TJSP com ``fonte="eproc"`` ou ``"ambos"``, que lê o fim uma vez das subpastas),
     senão o da pasta de ``retomada`` de ``kwargs``.
     """
-    return fins if fins is not None else fins_abertos_da_pasta(kwargs.get("retomada"))
+    if fins is not None:
+        return fins
+    retomada = kwargs.get("retomada")
+    if retomada is None:
+        return {}
+    fins_pasta: Mapping[str, str] = import_module("juscraper.utils.pagination.pasta").fins_abertos_da_pasta(retomada)
+    return fins_pasta
 
 
 def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais da API e opções do tribunal
@@ -464,7 +474,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     informadas = {nome: valor for nome, valor in datas.items() if valor is not None}
     try:
         modelo = schema_cls(pesquisa=pesquisa, paginas=paginas_norm, **informadas, **canonical_filters, **kwargs)
-    except ValidationError as exc:
+    except pydantic.ValidationError as exc:
         raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(method_name), schema_cls=schema_cls)
         raise
     if fins_abertos and callable(registrar := getattr(modelo, "registrar_fins_abertos", None)):

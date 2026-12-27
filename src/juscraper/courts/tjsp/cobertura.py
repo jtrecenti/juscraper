@@ -16,13 +16,20 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, Literal
-
-from pydantic import TypeAdapter, ValidationError
+from functools import cache
+from typing import TYPE_CHECKING, Any, Literal
 
 from ...common.datas import ler_data_usuario
+from ...common.sob_demanda import pydantic
 
-_BOOL = TypeAdapter(bool)
+if TYPE_CHECKING:
+    from pydantic import TypeAdapter
+
+
+@cache
+def _validador_bool() -> TypeAdapter[bool]:
+    return pydantic.TypeAdapter(bool)
+
 
 # Primeiro dia de eproc de cada instância, pelas notícias do TJSP de 13/02/2025
 # (1º ciclo: JEC e turmas cíveis do Colégio Recursal) e de 11/06/2025 (2º ciclo:
@@ -47,13 +54,14 @@ _INSTANCIAS: dict[str, tuple[date, str]] = {
 def _instancias_do_cjsg(filtros: Mapping[str, Any]) -> tuple[str, ...]:
     """As chaves de :data:`_INSTANCIAS` que a busca do ``cjsg`` cobre; vazia com o valor que o schema recusa."""
     # Lido como o schema lê: ``"false"`` é ``False``.
+    validador = _validador_bool()
     try:
         if (antigo := filtros.get("baixar_sg")) is not None:
-            return ("segundo_grau",) if _BOOL.validate_python(antigo) else ("turmas_recursais",)
+            return ("segundo_grau",) if validador.validate_python(antigo) else ("turmas_recursais",)
         return tuple(
-            nome for nome in ("turmas_recursais", "segundo_grau") if _BOOL.validate_python(filtros.get(nome, True))
+            nome for nome in ("turmas_recursais", "segundo_grau") if validador.validate_python(filtros.get(nome, True))
         )
-    except ValidationError:
+    except pydantic.ValidationError:
         return ()
 
 

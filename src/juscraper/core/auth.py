@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-import jwt
+from juscraper.common.sob_demanda import jwt
 
 
 def validar_jwt(token: str) -> dict[str, Any]:

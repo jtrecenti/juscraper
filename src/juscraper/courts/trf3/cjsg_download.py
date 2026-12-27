@@ -15,7 +15,7 @@ from collections.abc import Hashable, Iterator
 from contextlib import contextmanager
 from functools import partial
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.opcoes import Opcao, Opcoes
 from ...common.texto import chave_de_comparacao
@@ -72,7 +72,6 @@ DATA_TIPO = {"publicacao": "0", "julgamento": "1"}
 
 # Sem User-Agent e Accept de navegador, o Akamai do portal deixa a conexão sem resposta.
 CJSG_HEADERS: dict[str, str] = {**BROWSER_HEADERS, "Sec-Fetch-Site": "same-origin"}
-
 
 #: Nota do timeout na abertura da busca (``GET`` da aba ou ``POST``) ou no download do acórdão, sem o TLS de navegador.
 NOTA_SEM_TLS = (

@@ -28,7 +28,7 @@ from collections.abc import Callable
 from urllib.parse import urljoin
 from weakref import WeakKeyDictionary
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...core.corpo_json import corpo_json_objeto
 from ...core.exceptions import PaginaInesperadaError

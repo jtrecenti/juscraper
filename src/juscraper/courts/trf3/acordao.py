@@ -22,7 +22,7 @@ import logging
 import re
 from datetime import date
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.celula import texto_da_celula
 from ...common.cnj import clean_cnj, numero_de_processo_valido

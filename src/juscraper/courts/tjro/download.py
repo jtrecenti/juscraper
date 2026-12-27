@@ -1,14 +1,15 @@
 """Baixa a pesquisa de jurisprudência do TJRO, no backend do JURIS sobre Elasticsearch."""
+from __future__ import annotations
+
 import functools
 import re
 from collections.abc import Mapping
 from dataclasses import replace
 
-import requests
-
 from juscraper.common.cnj import clean_cnj
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
+from juscraper.common.sob_demanda import requests
 from juscraper.core.anti_bot import BROWSER_HEADERS, conferir_desafio_f5
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import BotChallengeBlockedError
@@ -51,7 +52,6 @@ MAX_RESULTS = 10_000
 # informa a data final. Medido em 16/11/2026: em "dano moral", os 123.585
 # resultados têm data de julgamento entre 1990 e o dia da medição.
 PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
-
 
 SITE_URL = "https://juris.tjro.jus.br"
 # Os cabeçalhos com que a página do JURIS chama a busca. O firewall (F5, com o

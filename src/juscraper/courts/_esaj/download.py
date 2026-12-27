@@ -10,14 +10,15 @@ import tempfile
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
-from functools import partial
+from functools import cache, partial
+from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, Protocol
 
 from ...core.download import gravar_arquivo
 from ...core.html import HtmlElement, parse_html
-from ...core.http import USER_AGENT_DO_JUSCRAPER, RaspadorHTTP, requisitar_pelo_raspador
+from ...core.http import RaspadorHTTP, requisitar_pelo_raspador
 from ...utils.pagination import (
     ConferenciaDePaginas,
     baixar_paginas_pedidas,
@@ -40,6 +41,8 @@ if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
     from .schemas import InputCJSGEsajBase
 
+    HEADERS_DO_ESAJ: Mapping[str, str]
+
 
 class RaspadorDaBusca(RaspadorHTTP, Protocol):
     """Contrato estrutural do raspador das buscas do eSAJ (:class:`~juscraper.courts._esaj.base.EsajSearchScraper`)."""
@@ -59,14 +62,30 @@ class RaspadorDaBusca(RaspadorHTTP, Protocol):
         """Relógio que controla a pausa entre pedidos do raspador."""
 
 
-HEADERS_DO_ESAJ: Mapping[str, str] = MappingProxyType({
+HEADERS_ESAJ_SEM_UA: Mapping[str, str] = MappingProxyType({
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
     "Connection": "keep-alive",
     "Upgrade-Insecure-Requests": "1",
-    "User-Agent": USER_AGENT_DO_JUSCRAPER,
 })
-"""Os headers de todo pedido do raspador ao eSAJ (``headers_por_perfil`` de ``EsajSearchScraper``)."""
+
+
+@cache
+def _headers_do_esaj() -> Mapping[str, str]:
+    """Os headers de todo pedido do raspador ao eSAJ (``headers_por_perfil`` de ``EsajSearchScraper``)."""
+    ua: str = import_module("juscraper.core.http").USER_AGENT_DO_JUSCRAPER
+    return MappingProxyType({**HEADERS_ESAJ_SEM_UA, "User-Agent": ua})
+
+
+if not TYPE_CHECKING:
+
+    def __getattr__(nome: str) -> object:
+        """Adia ``HEADERS_DO_ESAJ`` para não ler ``importlib.metadata`` na criação do raspador."""
+        if nome == "HEADERS_DO_ESAJ":
+            valor = _headers_do_esaj()
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 
 def citar_pasta(erro: BaseException, pasta: str | Path) -> None:

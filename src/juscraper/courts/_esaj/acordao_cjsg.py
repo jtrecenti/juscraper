@@ -28,17 +28,26 @@ import logging
 import re
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd
 
-from ...core.download import baixar_arquivo
 from ...utils.lote import DownloadEmLote, baixar_do_cjsg
-from ...utils.pagination import Chamada
-from .acordao import codigo_da_linha
+from ...utils.pagination._chamada import Chamada
 from .base import EsajSearchScraper
-from .parse import chave_da_decisao
-from .pasta import DocumentoNaoPdfError, conteudo_pdf
-from .schemas import InputBaixarAcordaosEsaj
+
+if TYPE_CHECKING:
+    from ...core import download as _core_download
+    from . import acordao as _acordao
+    from . import parse as _parse
+    from . import pasta as _pasta
+    from . import schemas as _schemas
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _acordao = modulo_sob_demanda("juscraper.courts._esaj.acordao")
+    _parse = modulo_sob_demanda("juscraper.courts._esaj.parse")
+    _pasta = modulo_sob_demanda("juscraper.courts._esaj.pasta")
+    _schemas = modulo_sob_demanda("juscraper.courts._esaj.schemas")
 
 logger = logging.getLogger("juscraper._esaj.acordao_cjsg")
 
@@ -91,16 +100,16 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             >>> df = tjms.cjsg("dano moral", paginas=1)
             >>> caminho = tjms.baixar_acordao(df.cd_acordao[0], df.cd_foro[0])
         """
-        acordao = codigo_da_linha("cd_acordao", cd_acordao, _CODIGO, "cjsg")
-        foro = codigo_da_linha("cd_foro", cd_foro, _CODIGO, "cjsg")
+        acordao = _acordao.codigo_da_linha("cd_acordao", cd_acordao, _CODIGO, "cjsg")
+        foro = _acordao.codigo_da_linha("cd_foro", cd_foro, _CODIGO, "cjsg")
         params = {"cdAcordao": acordao, "cdForo": foro, "casChecked": "true"}
-        destino = Path(diretorio or self.download_path) / "acordaos" / f"{chave_da_decisao(acordao, foro)}.pdf"
+        destino = Path(diretorio or self.download_path) / "acordaos" / f"{_parse.chave_da_decisao(acordao, foro)}.pdf"
 
         def pedir() -> bytes:
             resposta = self._get_espacado(f"{self.BASE_URL}cjsg/getArquivo.do", params=params)
-            return conteudo_pdf(resposta, "getArquivo.do", partial(DocumentoNaoPdfError, acordao))
+            return _pasta.conteudo_pdf(resposta, "getArquivo.do", partial(_pasta.DocumentoNaoPdfError, acordao))
 
-        return baixar_arquivo(destino, pedir)
+        return _core_download.baixar_arquivo(destino, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -141,6 +150,6 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             >>> cjsg = tjms.cjsg("dano moral", paginas=1)
             >>> cjsg = tjms.baixar_acordaos(cjsg, diretorio="acordaos")
         """
-        inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        inp = _schemas.InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         chamada = Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos")
         return baixar_do_cjsg(self.baixar_acordao, inp, _LOTE_ACORDAO_CJSG, chamada)

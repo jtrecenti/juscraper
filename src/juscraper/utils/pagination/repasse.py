@@ -14,9 +14,8 @@ from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
-from tqdm import tqdm
-
 from ...common.avisos import avisar
+from ...common.sob_demanda import tqdm
 from ...core.failures import descrever_erro
 from .chaves import ChavesDaDivisao, PaginaGravada, chaves_canonicas
 from .conferencia import ConferenciaDePaginas, ItensDaPagina

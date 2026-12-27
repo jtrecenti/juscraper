@@ -4,25 +4,29 @@ from __future__ import annotations
 
 import datetime
 import functools
-import inspect
 import logging
 import sys
-import tempfile
 import threading
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from numbers import Integral
 from pathlib import Path
+from types import FunctionType
 from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, cast
 
-from pydantic import BaseModel
-
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.tabelas import limpar_textos
 
 if TYPE_CHECKING:
     import numpy as np
+
+if TYPE_CHECKING:
+    import tempfile as _tempfile
+
+    from pydantic import BaseModel
+else:
+    _tempfile = modulo_sob_demanda("tempfile")
 
 logger = logging.getLogger("juscraper.core.base")
 
@@ -167,10 +171,10 @@ def _embrulhar_atributo(atributo: object) -> object | None:
     """Devolve o atributo embrulhado, ou ``None`` se não for método a embrulhar."""
     if isinstance(atributo, (staticmethod, classmethod)):
         funcao = atributo.__func__
-        if inspect.isfunction(funcao) and not getattr(funcao, _MARCA_SAIDA_NORMALIZADA, False):
+        if isinstance(funcao, FunctionType) and not getattr(funcao, _MARCA_SAIDA_NORMALIZADA, False):
             return type(atributo)(_com_saida_normalizada(funcao))
         return None
-    if inspect.isfunction(atributo) and not getattr(atributo, _MARCA_SAIDA_NORMALIZADA, False):
+    if isinstance(atributo, FunctionType) and not getattr(atributo, _MARCA_SAIDA_NORMALIZADA, False):
         return _com_saida_normalizada(atributo)
     return None
 
@@ -270,7 +274,7 @@ class PastaDeDownloadMixin:
                 # Segunda checagem: outra thread pode ter criado o diretório
                 # enquanto esta esperava a trava.
                 if self._download_path is None:
-                    self._download_path = tempfile.mkdtemp()
+                    self._download_path = _tempfile.mkdtemp()
                     logger.info("Caminho de download definido como '%s'.", self._download_path)
         return self._download_path
 
