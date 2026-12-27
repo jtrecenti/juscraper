@@ -51,7 +51,7 @@ Abrem a tabela, nesta ordem, as colunas que existem com o mesmo nome e o mesmo t
 | `assunto` | Assunto do processo, como o portal o escreve. No eSAJ, sai do texto "Classe/Assunto" quando ele se separa sem adivinhar (ver [Convenções da API](api-conventions.md)) |
 | `orgao_julgador` | Câmara, turma ou órgão que julgou |
 | `instancia` | De quem é a decisão: `"segundo_grau"` ou `"turma_recursal"` |
-| `tipo_decisao` | O que ela é: `"acordao"`, `"monocratica"` ou `"sentenca"` |
+| `tipo_decisao` | O que ela é: `"acordao"`, `"monocratica"`, `"sentenca"` ou outro da [lista de tipos](#tipos-de-decisao) |
 | `relator` | Relator da decisão |
 | `ementa` | Ementa, ou o texto que o portal chama assim |
 
@@ -67,19 +67,49 @@ df = df[df["instancia"] != "turma_recursal"]
 
 A coluna sai vazia quando a decisão não é de nenhuma das duas ou o portal não diz de quem ela é, e o filtro acima mantém essas linhas; `df["instancia"] == "segundo_grau"` as perde. O caso maior é o TJPB, em que ela sai vazia em toda linha (ver [Convenções da API](api-conventions.md)). No STM e no TSE, que não têm turma recursal, ela também sai vazia.
 
-A coluna `tipo_decisao` diz se a linha é um acórdão (`"acordao"`), uma decisão monocrática (`"monocratica"`) ou uma sentença (`"sentenca"`), com os mesmos valores em todo tribunal. Para tirar as monocráticas:
+(tipos-de-decisao)=
+### Os tipos de decisão
+
+A coluna `tipo_decisao` diz o que é cada documento, com os mesmos valores em todo tribunal. Quase tudo é acórdão, decisão monocrática ou sentença; os outros valores separam o que alguns portais publicam na mesma busca:
+
+| Valor | O que é | Onde aparece |
+| --- | --- | --- |
+| `acordao` | Decisão colegiada | Todos os que dizem o tipo |
+| `monocratica` | Decisão de um só relator, no 2º grau, nas turmas recursais ou nos tribunais eleitorais | Quase todos |
+| `sentenca` | Sentença do 1º grau | TJRN, TJRO, TJSC, TJTO e TSE |
+| `decisao_primeiro_grau` | Decisão do juiz de 1º grau que não é sentença. No TJSC, inclui os despachos, que o portal não separa | TJRN, TJRO e TJSC |
+| `decisao_presidencia` | Decisão da Presidência ou da Vice-Presidência do tribunal, que o portal põe à parte das monocráticas. No TJSC, também inclui os despachos | TJDFT, TJMG e TJSC |
+| `admissibilidade` | Decisão que admite ou não um recurso | TJRS |
+| `termo_audiencia` | Termo de audiência do 1º grau | TJSC |
+| `decisao_sem_resolucao` | "Decisão sem resolução", o nome que o portal do TSE dá | TSE |
+| `resolucao` | "Resolução" | TSE |
+| `sumula` | Enunciado de súmula do tribunal | TJPI |
+| `tese` | Tese de turma de uniformização | TJPI |
+| `ementa` | Só a ementa de um julgamento, num documento à parte | TJRO e turmas recursais do TJMG |
+| `relatorio` | Só o relatório | TJRO |
+| `voto` | Só um voto, inclusive o vencedor | TJRO e turmas recursais do TJMG |
+| `ata` | Ata da sessão de julgamento | Turmas recursais do TJMG |
+
+Os quatro últimos são partes de um julgamento, e o mesmo acórdão pode ocupar mais de uma linha. No TJRO, a busca padrão traz a ementa e o acórdão em linhas separadas. A súmula, a tese e o termo de audiência também não são decisão de um processo. Escolha os tipos que a pesquisa conta ou tire os que ela não conta:
 
 ```python
-df = df[df["tipo_decisao"] != "monocratica"]
+df[df["tipo_decisao"] == "acordao"]  # só os acórdãos
+
+fora = ["ementa", "relatorio", "voto", "ata", "sumula", "tese", "termo_audiencia"]
+df[~df["tipo_decisao"].isin(fora)]  # só decisões, e as linhas sem tipo
 ```
 
-Ela só traz o que o portal diz, e sai vazia no resto; o filtro acima mantém essas linhas, e `df["tipo_decisao"] == "acordao"` as perde. Sai vazia:
+Em dois tribunais, os dois filtros tiram mais do que linhas repetidas:
+
+- nas turmas recursais do TJMG, a parte pode ser o único documento do julgamento. Até 2018, há processos só com o voto e a ata: para não perdê-los, conte processos, e não linhas;
+- no TJRO, o texto da ementa só vem na linha `ementa`, e a do acórdão tem a coluna `ementa` vazia. Para ter os dois, junte as linhas antes de filtrar, como explica o `cjsg` do [TJRO](tribunais/tjro.md).
+
+O juscraper não deduz o tipo pela classe nem pelo texto. A coluna sai vazia quando o portal não o diz ou quando o rótulo dele não basta, e o segundo filtro acima mantém essas linhas, que o primeiro perde:
 
 - em toda linha do TJGO e do STM, cuja busca não diz o tipo;
 - nas bases antigas do TJES (os `core` `legado` e `turma_recursal_legado`), que também não dizem;
 - nas decisões do TJBA que vieram do SAJ e que o portal chama de monocráticas: todas as conferidas eram acórdãos (ver [Condutas dos sistemas](condutas-dos-sistemas.md));
-- no documento que não é nenhum dos três, ou que é só uma parte do julgamento: a súmula e a tese do TJPI, a "Resolução" e a "Decisão sem resolução" do TSE, os despachos e termos de audiência do TJSC, as decisões de admissibilidade de recurso do TJRS, as da Presidência do TJDFT e as da Vice-Presidência do TJMG, a ementa, o voto e o relatório do TJRO;
-- na decisão do juiz de 1º grau que não é sentença, no TJRN e no TJRO.
+- no documento com um nome que o juscraper não conhece.
 
 O nome que o portal dá ao documento continua na tabela, na coluna própria de cada tribunal: `tipo_decisao_portal` (TJBA, TJPR, TJRN e TSE), `tipo` (TJMT, TJPA, TJPI e TJRO) ou `tipo_documento` (TJMG, TJRJ, TJRS, TJSC e o eproc do TJSP).
 

@@ -249,5 +249,6 @@ def test_busca_so_de_sumulas_traz_as_colunas_vazias():
     df = _resultado("Súmula de 2º Grau", texto)
 
     assert list(df.columns) == COLUNAS
-    assert df[["classe", "relator", "orgao_julgador", "instancia", "ementa", "tipo_decisao"]].isna().all().all()
+    assert df[["classe", "relator", "orgao_julgador", "instancia", "ementa"]].isna().all().all()
+    assert df["tipo_decisao"].tolist() == ["sumula"]
     assert df["inteiro_teor"].str.startswith("Enunciado.").all()

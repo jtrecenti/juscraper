@@ -11,7 +11,7 @@ from juscraper.common.datas import e_data_ausente
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, esvaziar_data_ausente
-from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, instancia_do_orgao
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, decisao_do_grau, instancia_do_orgao
 
 #: Como o índice grava a data que falta nas decisões vindas do SAJ: 30/12/1899, o "zero" de data do
 #: Delphi e do OLE, em ``dt_assinatura_teor``, ``dt_assinatura_ementa`` e ``dt_publicacao`` ao mesmo
@@ -73,8 +73,8 @@ TIPOS_DA_PASTA_ANTIGA: dict[str, TipoDaDecisao | None] = {
 
 def _tipo_da_decisao(rotulo: str | None, grau: object) -> TipoDaDecisao | None:
     """O tipo pelo rótulo do portal; a "Decisão" só é monocrática no 2º grau: no 1º, é a do juiz fora da sentença."""
-    if rotulo == "Decisão" and str(grau) == "2":
-        return "monocratica"
+    if rotulo == "Decisão":
+        return decisao_do_grau(grau)
     return TIPOS_DA_PASTA_ANTIGA.get(rotulo or "")
 
 

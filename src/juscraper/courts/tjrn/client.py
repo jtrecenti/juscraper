@@ -108,8 +108,8 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
                 relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
                 como o texto o traz (``Des. Joao Reboucas``,
                 ``Desembargador João Rebouças``), ou ``None`` sem ele. ``tipo_decisao``
-                é ``"acordao"``, ``"monocratica"`` ou ``"sentenca"``, vazia na
-                decisão do 1º grau que não é sentença, e ``tipo_decisao_portal``
+                é ``"acordao"``, ``"monocratica"``, ``"sentenca"`` ou, na
+                decisão do 1º grau que não é sentença, ``"decisao_primeiro_grau"``, e ``tipo_decisao_portal``
                 traz o rótulo do portal (``"Acórdão"``, ``"Decisão"`` ou
                 ``"Sentença"``). O texto completo sai em
                 ``inteiro_teor``, com um parágrafo por linha: nas monocráticas e

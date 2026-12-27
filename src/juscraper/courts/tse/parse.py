@@ -21,9 +21,9 @@ _RENOMEAR = {
     "textoDecisao": "decisao",
     "codigoDecisao": "codigo_decisao",
 }
-# A "Resolução" e a "Decisão sem resolução" não são nenhum dos três, e o tipo sai vazio.
 _TIPO_DO_ROTULO: dict[object, TipoDaDecisao] = {
     "Acórdão": "acordao", "Decisão monocrática": "monocratica", "Sentença": "sentenca",
+    "Resolução": "resolucao", "Decisão sem resolução": "decisao_sem_resolucao",
 }
 # Os textos que a API manda em HTML.
 _HTML = frozenset({"textoEmenta", "textoDecisao"})

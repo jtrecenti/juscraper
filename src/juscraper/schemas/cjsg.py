@@ -23,11 +23,33 @@ _DOS_JUIZADOS = (
 )
 
 
-TipoDaDecisao = Literal["acordao", "monocratica", "sentenca"]
+TipoDaDecisao = Literal[
+    "acordao", "monocratica", "sentenca",
+    # Outras decisões e atos.
+    "decisao_primeiro_grau", "decisao_presidencia", "admissibilidade", "termo_audiencia",
+    "decisao_sem_resolucao", "resolucao",
+    # Enunciados.
+    "sumula", "tese",
+    # Partes de um julgamento, que o portal publica à parte.
+    "ementa", "relatorio", "voto", "ata",
+]
 """A coluna ``tipo_decisao`` do ``cjsg``, a mesma em todo tribunal, pelo que o portal declara: o rótulo ou a base.
 
-Vazia quando o portal não diz e quando o rótulo dele é de outra coisa, como súmula, despacho, resolução ou voto.
+O sentido de cada valor está em ``docs/varios-tribunais.md``. Vazia quando o portal não diz ou o rótulo dele não basta.
 """
+
+
+_DECISAO_NO_GRAU: dict[str, TipoDaDecisao] = {"1": "decisao_primeiro_grau", "2": "monocratica"}
+
+
+def decisao_do_grau(grau: object) -> TipoDaDecisao | None:
+    """O tipo do documento que o portal só chama de "Decisão": a do 2º grau é de relator; a do 1º, do juiz."""
+    return _DECISAO_NO_GRAU.get(str(grau))
+
+
+def tipo_pelo_comeco(rotulo: str | None, tipos: Mapping[str, TipoDaDecisao]) -> TipoDaDecisao | None:
+    """O tipo do primeiro começo de ``tipos`` que casa com o rótulo ("Acórdão" em "Acórdão de 2º Grau")."""
+    return next((tipo for comeco, tipo in tipos.items() if (rotulo or "").startswith(comeco)), None)
 
 
 def instancia_do_orgao(orgao: object) -> Instancia | None:

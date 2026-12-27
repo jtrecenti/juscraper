@@ -39,11 +39,14 @@ def cjsg_parse(resultados_brutos: list) -> list[dict]:
     return [_linha(item) for item in resultados_brutos]
 
 
+_TIPO_DA_SUBBASE: dict[object, TipoDaDecisao] = {
+    "decisoes-monocraticas": "monocratica", "decisoes-presidencia": "decisao_presidencia",
+}
+
+
 def _tipo_da_decisao(item: dict) -> TipoDaDecisao | None:
-    """O tipo pela base da API; ``None`` nas decisões da Presidência, que ela separa das monocráticas."""
-    if item.get("base") == "acordaos":
-        return "acordao"
-    return "monocratica" if item.get("subbase") == "decisoes-monocraticas" else None
+    """O tipo pela base da API, que separa as decisões da Presidência das monocráticas."""
+    return "acordao" if item.get("base") == "acordaos" else _TIPO_DA_SUBBASE.get(item.get("subbase"))
 
 
 def _linha(item: dict) -> dict:
