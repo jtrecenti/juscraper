@@ -1,5 +1,6 @@
 """Baixa as respostas da pesquisa de jurisprudência do TJPB (API Laravel)."""
 import functools
+import re
 from collections.abc import Callable
 from urllib.parse import unquote
 
@@ -7,12 +8,13 @@ import requests
 
 from juscraper.common.avisos import avisar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
-from juscraper.common.opcoes import CatalogosLidos, Opcoes
+from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
+from juscraper.common.texto import chave_do_magistrado, e_codigo
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
 from juscraper.core.failures import descrever_erro, falha_vira_linha
 from juscraper.core.http import RequestFn
-from juscraper.utils.catalogo import ler_lista_avulsa, opcoes_do_portal
+from juscraper.utils.catalogo import ler_lista_avulsa
 from juscraper.utils.divisao import (
     REQUISICOES_SEM_AVISO,
     SEM_A_DATA,
@@ -71,54 +73,88 @@ def token_da_resposta(response: requests.Response) -> str:
     return unquote(token)
 
 
-def _ler_ids(pedir: Callable[[str], requests.Response], filtro: str) -> Opcoes[str]:
-    """Os ids da lista de ``filtro`` (:data:`LISTAS_DE_IDS`)."""
+#: O campo com o nome em cada lista de :data:`LISTAS_DE_IDS`.
+_CAMPO_DO_NOME = {"id_classe": "classe", "id_orgao_julgador": "ds_orgao_julgador_colegiado", "id_relator": "relator"}
+
+#: O que fazer com o nome que não está na lista do portal (:func:`conferir_opcoes`).
+_DICA = {
+    "id_orgao_julgador": "A lista do portal não traz todos os órgãos: para os que faltam (em 26/12/2026, os de id 3, "
+    "4, 11 e 12), passe o id.",
+    "id_relator": "A lista do portal não traz todos os relatores: para os que faltam, passe o id.",
+}
+
+#: O que a lista dos relatores põe em volta do nome: "Gabinete 02 - Desa. Fulana", "Des. Fulano (aposentado)" e
+#: "Des. Fulano : Antigo".
+_GABINETE = re.compile(r"^Gabinete \d+ - ")
+_SITUACAO = re.compile(r"\s*(?:\((?:aposentado|antigo)\)|: Antigo)$")
+
+
+def _ler_opcoes(pedir: Callable[[str], requests.Response], filtro: str) -> Opcoes[str]:
+    """As opções da lista de ``filtro`` (:data:`LISTAS_DE_IDS`); o id casa como o nome."""
     url, campo = LISTAS_DE_IDS[filtro]
     itens = exigir_json(pedir(url), list)
-    return opcoes_do_portal(
-        [str(item[campo]) for item in itens if isinstance(item, dict) and item.get(campo) is not None],
+    opcoes = []
+    for item in itens:
+        if isinstance(item, dict) and item.get(campo) is not None:
+            id_ = str(item[campo])
+            nome = item.get(_CAMPO_DO_NOME[filtro]) or id_
+            sem_gabinete = _SITUACAO.sub("", _GABINETE.sub("", nome)) if filtro == "id_relator" else nome
+            opcoes.append(Opcao(nome, id_, apelidos=(id_, sem_gabinete)))
+    return Opcoes(
+        opcoes,
         rotulo="TJPB cjsg",
         filtro=filtro,
         onde=f"na lista do portal ({url})",
+        chave=chave_do_magistrado,  # nenhum órgão começa por um título
+        dica=_DICA.get(filtro, ""),
+        com_valor=True,
     )
 
 
-def avisar_de_id_fora_da_lista(
+def conferir_opcoes(
     inp: InputCJSGTJPB, pedir: Callable[[str], requests.Response], catalogos: CatalogosLidos
-) -> None:
-    """Avisa do id que não está na lista do portal, com que a API responde zero decisões, sem erro.
+) -> InputCJSGTJPB:
+    """Leva o nome do órgão e do relator ao id da lista do portal, e avisa do id que não está nela.
 
-    Avisa, e não recusa, porque as listas têm falhas. Medido em 26/12/2026, em
-    "recurso" (198.325 acórdãos): a soma das 14 opções de órgão dá 197.151, e
-    as 1.174 que faltam são dos órgãos 3, 4, 11 e 12, fora da lista; faltam
-    também 94 decisões na soma das 108 classes e 57 na dos 66 relatores. O id
-    999999 deu zero nos três filtros.
+    A API responde zero decisões, sem erro, ao id que não existe. Avisa, e não recusa, porque as listas têm falhas.
+    Medido em 26/12/2026, em "recurso" (198.325 acórdãos): a soma das 14 opções de órgão dá 197.151, e as 1.174 que
+    faltam são dos órgãos 3, 4, 11 e 12, fora da lista; faltam também 94 decisões na soma das 108 classes e 57 na dos
+    66 relatores. O id 999999 deu zero nos três filtros.
 
     Cada filtro informado custa o ``GET`` da sua lista, só na primeira busca
     que a usa: ela fica em ``catalogos``, da instância do raspador. A das
     classes vem no pedido que já busca o token.
 
-    A lista que falha também vira aviso, e a busca segue: o filtro não depende dela.
+    A lista que falha também vira aviso, e a busca pelo id segue: ele não depende dela. A busca pelo nome para.
+
+    Raises:
+        ValueError: Um nome fora da lista, com os mais parecidos, ou que vale para mais de um id, com eles.
+        Exception: A falha da lista, na busca pelo nome.
     """
+    ids: dict[str, str] = {}
     for filtro, (url, _) in LISTAS_DE_IDS.items():
-        if not (id_ := getattr(inp, filtro)):
+        if not (pedido := getattr(inp, filtro)):
             continue
+        pelo_id = e_codigo(pedido)
         try:
-            opcoes = ler_lista_avulsa(catalogos, filtro, functools.partial(_ler_ids, pedir, filtro))
+            opcoes = ler_lista_avulsa(catalogos, filtro, functools.partial(_ler_opcoes, pedir, filtro))
         except Exception as erro:
-            if not falha_vira_linha(erro):
+            if not (pelo_id and falha_vira_linha(erro)):
                 raise
             avisar(
                 f"TJPB: a lista de {filtro} do portal não pôde ser lida ({descrever_erro(erro)}), e a busca segue sem "
-                f"conferir o id {id_!r}. O portal devolve zero decisões, sem erro, para o id que não existe."
+                f"conferir o id {pedido!r}. O portal devolve zero decisões, sem erro, para o id que não existe."
             )
             continue
-        if opcoes.procurar(id_) is None:
+        if not pelo_id:
+            ids[filtro] = opcoes.valor(pedido)
+        elif opcoes.procurar(pedido) is None:
             avisar(
-                f"TJPB: {filtro} {id_!r} não está na lista do portal ({url}). A busca segue com ele, porque a lista "
+                f"TJPB: {filtro} {pedido!r} não está na lista do portal ({url}). A busca segue com ele, porque a lista "
                 "não traz todos os ids, mas o portal devolve zero decisões, sem erro, para o id que não existe."
                 + (" O filtro leva o id interno do PJe, e não o código do CNJ." if filtro == "id_classe" else "")
             )
+    return inp.model_copy(update=ids)
 
 
 def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
@@ -257,10 +293,11 @@ def cjsg_download_manager(
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
-        catalogos: As listas de ids já lidas pela instância do raspador; com
+        catalogos: As listas de opções já lidas pela instância do raspador; com
             ``None``, são lidas nesta busca.
 
     Raises:
+        ValueError: Um nome fora da lista do portal, ou de mais de um id, antes da busca (:func:`conferir_opcoes`).
         PaginaInesperadaError: Página sem ``total`` ou sem a lista ``hits``, ou página dentro do total vazia ou
             com as decisões de outra.
     """
@@ -269,10 +306,10 @@ def cjsg_download_manager(
     # O token e as listas saem antes do primeiro pedido de página, e não do começo do download: a pasta completa não
     # pede nada.
     @functools.cache
-    def headers() -> dict[str, str]:
+    def preparar() -> tuple[InputCJSGTJPB, dict[str, str]]:
         token = token_da_resposta(pedir(CLASSES_URL))
-        avisar_de_id_fora_da_lista(inp, pedir, catalogos or CatalogosLidos())
-        return {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": token}
+        conferido = conferir_opcoes(inp, pedir, catalogos or CatalogosLidos())
+        return conferido, {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": token}
 
     pela_do_documento = filtra_pela_data_do_documento(inp.pesquisa)
     # A busca inteira e com data; as páginas escolhidas a dedo não pagam os pedidos a mais.
@@ -287,13 +324,14 @@ def cjsg_download_manager(
     )
 
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
-        janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
+        conferido, headers = preparar()
+        janela = conferido.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
         payload = build_cjsg_payload(janela, page=pagina_1based)
         resp = request_fn(
             "POST",
             SEARCH_URL,
             json=payload,
-            headers=headers(),
+            headers=headers,
             perfil="cjsg",
         )
         pagina: dict = exigir_json(resp, dict)

@@ -145,7 +145,9 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
                 perfil ``"cjsg"``, ou JSON que não é objeto.
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
-            ValueError: Página além da 1000, antes da requisição.
+            ValueError: Página além da 1000, antes da requisição; ou, antes da busca,
+                nome em ``id_orgao_julgador`` ou ``id_relator`` fora da lista do
+                portal, com os mais parecidos, ou que vale para mais de um id.
             ColetaParcialError: Falha depois de outra página baixada;
                 ``resultado`` traz o que foi baixado, e a mensagem, as páginas
                 ou o intervalo que faltam.

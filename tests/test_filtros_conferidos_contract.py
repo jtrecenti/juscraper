@@ -163,6 +163,8 @@ _CASOS = [
     (_TJPA, "relator", "ezilda pastana mutran", "relator", "EZILDA PASTANA MUTRAN"),
     (_TJPE, "relator", "EURICO  BRANDAO DE BARROS CORREIA", "relator.equals", "Eurico Brandão de Barros Correia"),
     (_TJRS, "relator", "eduardo delgado", "filtroRelator", "510"),
+    (_TJPB, "id_orgao_julgador", "1ª CAMARA  CIVEL", "id_orgao_julgador", "6"),
+    (_TJPB, "id_relator", "joas de brito pereira filho", "id_relator", "9"),
 ]
 
 

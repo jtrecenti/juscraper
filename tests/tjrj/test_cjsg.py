@@ -86,10 +86,17 @@ def test_cjsg_download_parse_separados(tjrj: TJRJScraper, brutos_1_e_2):
 @pytest.mark.integration
 def test_cjsg_filtro_magistrado_codigo(tjrj: TJRJScraper):
     """Dois magistrados separados por ";", como o formulário: só eles na página 1 (com vírgula, HTTP 500)."""
-    df = tjrj.cjsg(**BUSCA_2025, magistrado_codigo="13772;16602", paginas=1)
+    brutos = tjrj.cjsg_download(**BUSCA_2025, magistrado_codigo="13772;16602", paginas=1)
+    df = tjrj.cjsg_parse(brutos)
     assert not df.empty
     relatores = df["relator"].str.upper()
     assert relatores.str.contains("ANA MARIA PEREIRA DE OLIVEIRA|ANTONIO MARREIROS", regex=True).all(), set(relatores)
+    # Um pelo nome, como na coluna ``relator``, e o outro pelo código: a mesma busca.
+    pelo_nome = tjrj.cjsg_download(
+        **BUSCA_2025, magistrado_codigo="Des(a). Ana Maria Pereira de Oliveira;16602", paginas=1
+    )
+    assert total_da_pagina_1(_RESPOSTA, pelo_nome) == total_da_pagina_1(_RESPOSTA, brutos)
+    pd.testing.assert_frame_equal(tjrj.cjsg_parse(pelo_nome), df)
 
 
 # Filtros conferidos na auditoria de 17/12/2026 (#1127). Cada um vai pelo ``cjsg_download``, que dá o total
@@ -197,6 +204,20 @@ def test_cjsg_filtro_orgao_codigo(tjrj: TJRJScraper, brutos_1_e_2: list):
     assert set(tjrj.cjsg_parse(com)["orgao_julgador"]) == {
         "DECIMA SETIMA CAMARA DE DIREITO PRIVADO (ANTIGA 26ª CÂMARA CÍVEL)"
     }
+
+
+@pytest.mark.integration
+def test_cjsg_orgao_pelo_nome_nas_duas_instancias(tjrj: TJRJScraper):
+    """O nome que só o formulário da Turma Recursal tem dá o mesmo que o código 681, também na 2ª instância (zero)."""
+    busca = BUSCA_2025 | {"turmas_recursais": True}
+    pelo_codigo = tjrj.cjsg_download(**busca, orgao_codigo="681", paginas=1)
+    pelo_nome = tjrj.cjsg_download(**busca, orgao_codigo="Capital 1a. Turma Recursal dos Jui Esp Civeis", paginas=1)
+    assert isinstance(pelo_nome, list)
+    assert isinstance(pelo_codigo, list)
+    assert [pagina["TotalDocs"] for pagina in pelo_nome] == [pagina["TotalDocs"] for pagina in pelo_codigo]
+    df = tjrj.cjsg_parse(pelo_nome)
+    assert set(df["orgao_julgador"]) == {"CAPITAL 1a. TURMA RECURSAL DOS JUI ESP CIVEIS"}
+    pd.testing.assert_frame_equal(df, tjrj.cjsg_parse(pelo_codigo))
 
 
 @pytest.mark.integration

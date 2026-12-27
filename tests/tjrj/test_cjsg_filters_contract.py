@@ -14,8 +14,10 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
-from tests._helpers import corpo_form_enviado
-from tests.tjrj._cjsg import add_form_get, add_form_post, add_xhr
+from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.courts.tjrj.download import FORM_URL
+from tests._helpers import corpo_form_enviado, load_sample, trocar, urlencoded_body_subset_matcher
+from tests.tjrj._cjsg import add_form_get, add_form_post, add_redirect_da_busca, add_xhr, form_html
 
 
 @responses.activate
@@ -110,3 +112,116 @@ def test_busca_vazia_com_codigo_desconhecido_avisa(mocker, tmp_path, filtro, cod
 )
 def test_codigo_conhecido_ou_com_decisao_nao_avisa(mocker, amostra, codigo):
     assert not _buscar_com_codigo(mocker, amostra, orgao_codigo=codigo)
+
+
+_CAMPO = {"magistrado_codigo": "hfCodMags", "orgao_codigo": "hfCodOrgs"}
+
+
+def _codigos_enviados(filtro: str) -> list[str]:
+    """O campo dos códigos em cada ``POST`` do formulário, inclusive o postback de origem."""
+    return [
+        corpo_form_enviado(c.request)[f"ctl00$ContentPlaceHolder1${_CAMPO[filtro]}"]
+        for c in responses.calls
+        if c.request.method == "POST" and c.request.url == FORM_URL
+    ]
+
+
+def _add_busca(*, origem_4: bool = False) -> None:
+    """O formulário e as buscas, sem conferir o corpo; com ``origem_4``, também o postback da Turma Recursal."""
+    add_form_get()
+    if origem_4:
+        responses.add(
+            responses.POST, FORM_URL, body=load_sample("tjrj", "cjsg/postback_origem_turma_recursal.html"),
+            content_type="text/html; charset=utf-8",
+            match=[urlencoded_body_subset_matcher({"__EVENTTARGET": "ctl00$ContentPlaceHolder1$cmbOrigem"})],
+        )
+    add_redirect_da_busca({"__EVENTTARGET": "ctl00$ContentPlaceHolder1$btnPesquisar"})
+    add_xhr(0, "xhr_single_page.json")
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("filtro", "nomes", "codigos"),
+    [
+        ("magistrado_codigo", "ana maria pereira de  oliveira", "13772"),
+        ("magistrado_codigo", "Des(a). ANA MARIA PEREIRA DE OLIVEIRA; 16602", "16602;13772"),
+        ("magistrado_codigo", "Daniel Vianna Vargas", "26190"),
+        ("magistrado_codigo", "Desa. Ana Maria Pereira de Oliveira", "13772"),
+        # O nome que o portal repete leva todos os códigos dele.
+        ("magistrado_codigo", "Alvaro Henrique Teixeira de Almeida", "16081;41"),
+        ("orgao_codigo", "primeira camara civel;Segunda Câmara Cível", "431;432"),
+        ("orgao_codigo", "QUINTA CAMARA DE DIREITO PRIVADO (ANTIGA 24ª CÂMARA CÍVEL)", None),
+    ],
+)
+def test_nome_vai_como_o_codigo_da_opcao_sem_pedido_a_mais(mocker, filtro, nomes, codigos):
+    mocker.patch("time.sleep")
+    _add_busca()
+
+    jus.scraper("tjrj").cjsg(
+        "dano moral", paginas=1, ano_inicio=2024, competencia=1, turmas_recursais=False, **{filtro: nomes}
+    )
+
+    [enviado] = _codigos_enviados(filtro)
+    assert enviado.replace(";", "").isdigit()
+    assert codigos is None or sorted(enviado.split(";")) == sorted(codigos.split(";"))
+    assert [c.request.method for c in responses.calls] == ["GET", "POST", "GET", "POST"]
+
+
+@responses.activate
+def test_nome_so_da_turma_recursal_vale_nas_duas_instancias_sem_pedido_a_mais(mocker):
+    """O formulário dela, que a pesquisa pediria depois, vem antes; o postback vai sem o nome, que daria HTTP 500."""
+    mocker.patch("time.sleep")
+    _add_busca(origem_4=True)
+
+    jus.scraper("tjrj").cjsg(
+        "dano moral", paginas=1, ano_inicio=2024, competencia=1,
+        orgao_codigo="capital 1a. turma recursal dos jui esp civeis",
+    )
+
+    assert _codigos_enviados("orgao_codigo") == ["", "681", "681"]
+    assert [c.request.method for c in responses.calls] == ["GET", "POST", "POST", "GET", "POST", "POST", "GET", "POST"]
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("nome", "codigos"),
+    [
+        ("Cintia Souto Machado de Andrade Guedes", {"40", "20080"}),  # da 2ª instância, onde dois códigos o têm
+        ("Cintia Souto Machado de Andrade", {"20080"}),  # da Turma Recursal
+    ],
+)
+def test_codigo_com_um_nome_em_cada_instancia_vale_pelos_dois(mocker, nome, codigos):
+    mocker.patch("time.sleep")
+    _add_busca(origem_4=True)
+
+    jus.scraper("tjrj").cjsg("dano moral", paginas=1, ano_inicio=2024, competencia=1, magistrado_codigo=nome)
+
+    enviados = [set(enviado.split(";")) for enviado in _codigos_enviados("magistrado_codigo") if enviado]
+    assert enviados == [codigos, codigos]
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("filtro", "nomes", "mensagem"),
+    [
+        ("orgao_codigo", "Primeira Câmara Criminal", r"mais parecidos: \['.*câmaras criminais.*passe o código"),
+        ("magistrado_codigo", "13772;Ana Maria Pereira", r"'Ana Maria Pereira' não está.*'13772: ANA MARIA PEREIRA DE"),
+        ("magistrado_codigo", "Fulano Xpto;Beltrano Xpto", r"\['Fulano Xpto', 'Beltrano Xpto'\] não estão"),
+    ],
+)
+def test_nome_inexistente_levanta_antes_da_busca(mocker, filtro, nomes, mensagem):
+    mocker.patch("time.sleep")
+    _add_busca(origem_4=True)
+
+    with pytest.raises(ValueError, match=mensagem):
+        jus.scraper("tjrj").cjsg("dano moral", paginas=1, ano_inicio=2024, **{filtro: nomes})
+
+    assert len(responses.calls) == 2  # os formulários das duas instâncias
+
+
+@responses.activate
+def test_combo_sem_opcoes_nao_vira_nome_que_nao_existe():
+    add_form_get(trocar(form_html(), 'name="ctl00$ContentPlaceHolder1$cmbMagistrado"', 'name="outro"'))
+
+    with pytest.raises(PaginaInesperadaError, match="sem as opções do combo cmbMagistrado"):
+        jus.scraper("tjrj").cjsg("dano moral", paginas=1, turmas_recursais=False, magistrado_codigo="Fulano")

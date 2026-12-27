@@ -9,8 +9,11 @@ from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from juscraper.common.avisos import avisar
+from juscraper.common.opcoes import Opcao, Opcoes
+from juscraper.common.texto import chave_do_magistrado, e_codigo
 from juscraper.core.corpo_json import corpo_json_objeto
 from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
+from juscraper.core.html import css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
@@ -55,6 +58,8 @@ _SELECTED_OPTION_RE = re.compile(
 )
 
 
+# O campo oculto que leva os códigos de cada filtro.
+_CAMPO_DOS_CODIGOS = {"magistrado_codigo": "hfCodMags", "orgao_codigo": "hfCodOrgs"}
 # Os combos que a busca preenche com uma opção do formulário: o servidor responde HTTP 500 ao valor vazio (#278) e ao
 # que a origem não oferece.
 _COMBOS = ("cmbAnoInicio", "cmbAnoFim", "cmbCompetencia")
@@ -151,6 +156,47 @@ def extract_select_options(html: str, campo: str) -> list[str]:
     if block is None:
         return []
     return [valor for valor in _OPTION_RE.findall(block) if valor.strip()]
+
+
+_DICA: Mapping[str, str] = {
+    "magistrado_codigo": "O código, o value da opção no combo, também vale.",
+    "orgao_codigo": "A lista conferida é a que o formulário abre, a da competência cível: para as câmaras criminais e "
+    "os outros órgãos que só aparecem com outra competência escolhida no formulário, passe o código, o value da opção "
+    "no combo.",
+}
+
+
+def _opcoes_do_combo(paginas: Sequence[str], filtro: str) -> Opcoes[str]:
+    """As opções do combo de ``filtro`` nos formulários ``paginas``.
+
+    O mesmo código pode ter um nome em cada origem (o 20080 é "CINTIA SOUTO MACHADO DE ANDRADE GUEDES" na 2ª instância
+    e "JDS. CINTIA SOUTO MACHADO DE ANDRADE" na Turma Recursal): valem os dois.
+
+    Raises:
+        PaginaInesperadaError: Um formulário sem opção nenhuma no combo; o do Conselho da Magistratura, que não tem
+            órgãos, traz o "Selecione...".
+    """
+    combo = COMBO_DO_CODIGO[filtro]
+    opcoes: dict[Opcao[str], None] = {}
+    for pagina in paginas:
+        achadas = css_select(parse_html(pagina), f'select[name="{_FIELD_PREFIX}{combo}"] option')
+        if not achadas:
+            raise PaginaInesperadaError(
+                f"TJRJ: o formulário de busca veio sem as opções do combo {combo}, a lista de {filtro}.",
+                tribunal="TJRJ", etapa="formulário de busca", url=FORM_URL,
+            )
+        for opcao in achadas:
+            if codigo := (opcao.get("value") or "").strip():
+                opcoes[Opcao(element_text(opcao, strip=True), codigo)] = None
+    return Opcoes(
+        list(opcoes),
+        rotulo="TJRJ cjsg",
+        filtro=filtro,
+        onde=f"no combo {combo} do formulário ({FORM_URL})",
+        chave=chave_do_magistrado,  # nenhum órgão começa por um título
+        dica=_DICA[filtro],
+        com_valor=True,
+    )
 
 
 def _selected_option(html: str, campo: str) -> str | None:
@@ -500,6 +546,8 @@ class ColetaDoCjsg:
         abrir_formulario: Dá o HTML do formulário (:func:`abrir_formulario`); só é chamada se há busca a fazer.
         request_fn: Função HTTP com retry e ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira e de cada busca depois da primeira.
+        da_pesquisa: As coletas de todas as origens da pesquisa, em cujos formulários se procura o nome que o desta não
+            tem.
     """
 
     inp: InputCJSGTJRJ
@@ -507,6 +555,7 @@ class ColetaDoCjsg:
     abrir_formulario: Callable[[], str]
     request_fn: RequestFn
     sleep_time: float
+    da_pesquisa: Mapping[str, ColetaDoCjsg] = field(default_factory=dict, repr=False, compare=False)
     _entre_pedidos: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
     veio_vazia: bool = False
     """Se a origem, baixada inteira nesta chamada, não trouxe decisão; a parte lida da pasta conta como trazida."""
@@ -514,9 +563,42 @@ class ColetaDoCjsg:
     """O maior total das buscas abertas em cada competência: a inteira e, se ela é dividida, as de cada ano."""
 
     @cached_property
+    def formulario_aberto(self) -> _Formulario:
+        """O formulário da origem, pedido uma vez e só quando alguma busca precisa dele, sem os filtros com nome."""
+        sem_nomes = self.inp.model_copy(update=dict.fromkeys(self._filtros_com_nome()))
+        return _formulario_da_origem(self.request_fn, sem_nomes, self.origem, self.abrir_formulario())
+
+    @cached_property
     def _formulario(self) -> _Formulario:
-        """O formulário da origem, pedido uma vez e só quando alguma busca precisa dele."""
-        return _formulario_da_origem(self.request_fn, self.inp, self.origem, self.abrir_formulario())
+        """O formulário da origem, com o código de cada nome de magistrado e de órgão."""
+        codigos = {
+            f"{_FIELD_PREFIX}{_CAMPO_DOS_CODIGOS[filtro]}": self._codigos(filtro)
+            for filtro in self._filtros_com_nome()
+        }
+        return replace(self.formulario_aberto, corpo=self.formulario_aberto.corpo | codigos)
+
+    def _filtros_com_nome(self) -> list[str]:
+        return [f for f in COMBO_DO_CODIGO if not all(map(e_codigo, codigos_de(getattr(self.inp, f))))]
+
+    def _codigos(self, filtro: str) -> str:
+        """Os códigos pedidos em ``filtro`` e os dos nomes, separados por ``;``.
+
+        O nome que o formulário da origem não tem (o de um órgão da Turma Recursal, na busca da 2ª instância) é
+        procurado nos das outras, que a pesquisa abriria depois de qualquer modo: o código vai a todas, e dá zero na
+        que não o tem.
+
+        Raises:
+            ValueError: Um nome que não está no formulário de nenhuma origem da pesquisa, com os mais parecidos.
+        """
+        pedidos = codigos_de(getattr(self.inp, filtro))
+        nomes = [pedido for pedido in pedidos if not e_codigo(pedido)]
+        paginas: list[str] = []
+        for coleta in (self, *(outra for outra in self.da_pesquisa.values() if outra is not self)):
+            paginas.append(coleta.formulario_aberto.html)
+            opcoes = _opcoes_do_combo(paginas, filtro)
+            if all(map(opcoes.grafias, nomes)):
+                break
+        return ";".join(dict.fromkeys([*filter(e_codigo, pedidos), *opcoes.valores(nomes)]))
 
     def baixar(self, retomada: Retomada | None) -> list[dict[str, Any]]:
         """Baixa cada competência; o retorno é vazio com ``retomada``, que fica com as tabelas."""
@@ -527,9 +609,9 @@ class ColetaDoCjsg:
         return paginas
 
     def codigos_desconhecidos(self, filtro: str) -> set[str]:
-        """Os códigos de ``filtro`` fora do formulário da origem."""
-        return set(codigos_de(getattr(self.inp, filtro))) - set(
-            extract_select_options(self._formulario.html, COMBO_DO_CODIGO[filtro])
+        """Os códigos de ``filtro`` fora do formulário da origem; o nome sempre está no de alguma."""
+        return set(filter(e_codigo, codigos_de(getattr(self.inp, filtro)))) - set(
+            extract_select_options(self.formulario_aberto.html, COMBO_DO_CODIGO[filtro])
         )
 
     def _competencias(self, retomada: Retomada | None) -> list[str]:
