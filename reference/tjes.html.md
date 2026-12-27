@@ -4,7 +4,7 @@ Referência completa do raspador do TJES. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjes.client.TJESScraper
 
-Base: `ConstrutorMixin`, `CjsgComCatalogos`[[`InputCJSGTJES`](#juscraper.courts.tjes.schemas.InputCJSGTJES)], `CjsgScraper`[[`InputCJSGTJES`](#juscraper.courts.tjes.schemas.InputCJSGTJES)]
+Base: `ConstrutorMixin`, `CjsgComCatalogos`, `CjsgScraper`
 
 Raspador do Tribunal de Justiça do Espírito Santo.
 
@@ -39,6 +39,30 @@ apelido de [`InputCJSGTJES`](#juscraper.courts.tjes.schemas.InputCJSGTJES)
 #### INPUT_CJPG
 
 apelido de [`InputCJPGTJES`](#juscraper.courts.tjes.schemas.InputCJPGTJES)
+
+#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira. Default 1.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -229,30 +253,6 @@ o aviso.
 >>> tjes = jus.scraper("tjes")
 >>> df = tjes.cjpg("dano moral", paginas=1, data_juntada_inicio="2024-01-01")
 ```
-
-#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
-
-Cria o raspador.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
-    `perfis_http` (ver `RequestPolicy`),
-    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
-* **Tipo de retorno:**
-  None
-
-#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
-
-O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
-
-Um por instância, compartilhado entre threads; usado em
-`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
-
-Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
 
 ## Schemas de entrada
 

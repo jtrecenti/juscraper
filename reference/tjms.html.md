@@ -29,18 +29,6 @@ O PDF da sentença sai de `baixar_sentenca`.
   * **\*\*kwargs** – Demais opções de `HTTPScraper`,
     como `politica`; nome desconhecido levanta `TypeError`.
 
-#### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, navegador=None, \*\*kwargs)
-
-Cria o raspador; os argumentos estão na docstring da classe.
-
-* **Parâmetros:**
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
-  * **navegador** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
-  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
-* **Tipo de retorno:**
-  None
-
 #### INPUT_CJPG
 
 apelido de [`InputCJPGEsaj`](#juscraper.courts._esaj.schemas.InputCJPGEsaj)
@@ -1029,6 +1017,18 @@ número pedido é o do agravo. As movimentações não são baixadas.
 >>> df = tjsp.vinculos("0016674-44.2023.8.26.0100")
 >>> df[["fonte", "situacao", "processo_vinculado", "classe"]]
 ```
+
+#### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, navegador=None, \*\*kwargs)
+
+Cria o raspador; os argumentos estão na docstring da classe.
+
+* **Parâmetros:**
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
+  * **navegador** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+* **Tipo de retorno:**
+  None
 
 ## Schemas de entrada
 
