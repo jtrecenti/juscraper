@@ -12,23 +12,24 @@ from __future__ import annotations
 
 import re
 from typing import TYPE_CHECKING
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl
+from zlib import crc32
 
 from juscraper.common.avisos import avisar
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
-from juscraper.core.failures import EXEMPLOS_NO_AVISO, EntradaInvalidaError
+from juscraper.core.failures import EntradaInvalidaError, exemplos_do_aviso
 
 if TYPE_CHECKING:
     import pandas as pd
     import requests
 
-_ENDERECO = ("https", "portal.stf.jus.br", "/jurisprudencia/obterInteiroTeor.asp")
+_ENDERECO = "https://portal.stf.jus.br/jurisprudencia/obterInteiroTeor.asp?"
 # O nome do PDF, pelos parâmetros que o endereço traz. A subclasse é um código, que sozinho se confundiria com o número.
 _NOME_DO_PDF = {
-    frozenset({"idDocumento"}): "{idDocumento}.pdf",
-    frozenset({"classe", "numero"}): "{classe}_{numero}.pdf",
-    frozenset({"subclasse", "numero"}): "subclasse-{subclasse}_{numero}.pdf",
+    frozenset({"idDocumento"}): "{idDocumento}",
+    frozenset({"classe", "numero"}): "{classe}_{numero}",
+    frozenset({"subclasse", "numero"}): "subclasse-{subclasse}_{numero}",
 }
 _FORA_DO_NOME = re.compile(r"[^\w-]+")
 
@@ -56,18 +57,29 @@ def endereco_e_nome(inteiro_teor_url: object) -> tuple[str, str]:
         '784815439.pdf'
     """
     url = inteiro_teor_url.strip() if isinstance(inteiro_teor_url, str) else ""
-    partes = urlsplit(url)
-    pares = parse_qsl(partes.query)
-    consulta = {nome: _FORA_DO_NOME.sub("-", valor) for nome, valor in pares}
-    nome_do_pdf = _NOME_DO_PDF.get(frozenset(consulta))
-    do_portal = (partes.scheme, partes.netloc, partes.path) == _ENDERECO
-    if do_portal and nome_do_pdf and len(pares) == len(consulta):
-        return url, nome_do_pdf.format(**consulta)
+    if url.startswith(_ENDERECO):
+        consulta = url.removeprefix(_ENDERECO)
+        pares = parse_qsl(consulta)
+        parametros = dict(pares)
+        nome = _NOME_DO_PDF.get(frozenset(parametros))
+        if nome and len(pares) == len(parametros):
+            original = nome.format(**parametros)
+            limpo = _FORA_DO_NOME.sub("-", original)
+            # Dois endereços que só diferem no que o nome não guarda não podem dividir o arquivo.
+            sufixo = "" if limpo == original else f"-{crc32(consulta.encode()):08x}"
+            return url, f"{limpo}{sufixo}.pdf"
     raise EntradaInvalidaError(
         "STF: inteiro_teor_url deve ser um endereço de acórdão da coluna 'inteiro_teor_url' do listar_decisoes "
-        f"({'://'.join(_ENDERECO[:2])}{_ENDERECO[2]}?...), recebido {inteiro_teor_url!r}. O texto das monocráticas "
-        "está na coluna 'decisao_texto'."
+        f"({_ENDERECO}...), recebido {inteiro_teor_url!r}. O texto das monocráticas está na coluna 'decisao_texto'."
     )
+
+
+def _consulta_do_acordao(inteiro_teor_url: object) -> str | None:
+    """O que identifica o acórdão no endereço; ``None`` se não é o endereço de um."""
+    try:
+        return endereco_e_nome(inteiro_teor_url)[0].removeprefix(_ENDERECO)
+    except EntradaInvalidaError:
+        return None
 
 
 def pdf_da_resposta(resposta: requests.Response, url: str) -> bytes:
@@ -88,11 +100,12 @@ def avisar_enderecos_repetidos(decisoes: pd.DataFrame) -> None:
     """
     if not {"id", "inteiro_teor_url"} <= set(decisoes.columns):
         return
-    distintos = decisoes.dropna(subset=["id", "inteiro_teor_url"]).drop_duplicates(["id", "inteiro_teor_url"])
-    repetidos = distintos[distintos.duplicated("inteiro_teor_url", keep=False)]
+    acordaos = decisoes[["id"]].assign(consulta=decisoes["inteiro_teor_url"].map(_consulta_do_acordao))
+    distintos = acordaos.dropna().drop_duplicates()
+    repetidos = distintos.loc[distintos.duplicated("consulta", keep=False), "consulta"]
     if repetidos.empty:
         return
-    exemplos = [urlsplit(url).query for url in repetidos["inteiro_teor_url"].unique()[:EXEMPLOS_NO_AVISO]]
+    exemplos = exemplos_do_aviso(repetidos.unique().tolist())
     avisar(
         f"STFScraper.baixar_acordaos: {len(repetidos)} acórdãos dividem o endereço do PDF com outro do mesmo processo "
         f"({', '.join(exemplos)}), e o STF responde o mesmo PDF para todos. Confira a data do julgamento na primeira "

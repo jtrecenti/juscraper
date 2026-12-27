@@ -49,15 +49,21 @@ def token(mocker):
     ("numero=29729&classe=HC", "HC_29729.pdf"),
     ("idDocumento=784815439", "784815439.pdf"),
     ("numero=470&subclasse=5576", "subclasse-5576_470.pdf"),
-    ("numero=70&classe=AP-recebimento+da+queixa", "AP-recebimento-da-queixa_70.pdf"),
-    ("numero=70&classe=..%2F..%2FAP", "-AP_70.pdf"),
+    ("numero=70&classe=AP-recebimento+da+queixa", "AP-recebimento-da-queixa_70-181ad676.pdf"),
+    ("numero=70&classe=..%2F..%2FAP", "-AP_70-ea75f290.pdf"),
 ])
 def test_o_nome_do_pdf_sai_do_endereco(consulta, nome):
     assert endereco_e_nome(f"{BASE}?{consulta}") == (f"{BASE}?{consulta}", nome)
 
 
+@pytest.mark.parametrize(("um", "outro"), [("AP.x", "AP-x"), ("AP-quest%E3o", "AP-quest%F5o")])
+def test_enderecos_diferentes_nao_dividem_o_arquivo(um, outro):
+    assert endereco_e_nome(f"{BASE}?numero=1&classe={um}")[1] != endereco_e_nome(f"{BASE}?numero=1&classe={outro}")[1]
+
+
 @pytest.mark.parametrize("url", [
-    None, float("nan"), "", MONOCRATICA, BASE, f"{BASE}?numero=1", f"{BASE}?numero=1&numero=2&classe=HC",
+    None, 5, "https://[x", float("nan"), "",
+    MONOCRATICA, BASE, f"{BASE}?numero=1", f"{BASE}?numero=1&numero=2&classe=HC",
     f"{BASE}?numero=1&classe=HC&outro=2", "https://exemplo.com/jurisprudencia/obterInteiroTeor.asp?idDocumento=1",
 ])
 def test_endereco_que_nao_e_de_acordao_e_recusado_sem_pedido(url, tmp_path):
@@ -164,6 +170,16 @@ def test_a_mesma_linha_duas_vezes_nao_avisa(tmp_path):
         )
 
     assert avisos == []
+
+
+def test_valor_invalido_repetido_nao_derruba_o_lote(tmp_path):
+    with pytest.warns(UserWarning, match=r"2 download\(s\) de inteiro teor") as avisos:
+        df = jus.scraper("stf").baixar_acordaos(
+            pd.DataFrame({"id": ["a", "b"], "inteiro_teor_url": ["https://[x"] * 2}), tmp_path
+        )
+
+    assert df["motivo_falha"].tolist() == ["entrada_invalida"] * 2
+    assert not [aviso for aviso in avisos if "dividem" in str(aviso.message)]
 
 
 def test_tabela_vazia_sai_vazia():

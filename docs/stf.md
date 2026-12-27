@@ -190,6 +190,8 @@ Filtre a tabela antes, porque cada linha é um download:
 
 ```python
 antigos = stf.listar_decisoes("aborto", data_julgamento_fim="31/12/2011")
+# acórdãos diferentes com o mesmo endereço, que recebem o mesmo PDF
+antigos["pdf_repetido"] = antigos["inteiro_teor_url"].duplicated(keep=False)
 sem_texto = antigos[antigos["inteiro_teor"].isna()]
 pdfs = stf.baixar_acordaos(sem_texto, diretorio="stf", retomada="stf-pdfs")
 ```
@@ -208,8 +210,9 @@ peças: instale `juscraper[navegador]` e o Chromium.
 - **Dois acórdãos, um PDF.** Nos antigos, o endereço só diz a classe e o número do
   processo. Quando o mesmo processo tem dois acórdãos da mesma classe, o STF responde
   o mesmo PDF para os dois. O ACO 312 AgR tem acórdãos de 1983, 2003 e 2007, e vem
-  sempre o de 2003. Se a tabela traz os dois, um aviso os aponta. Se traz só um, nada
-  avisa: confira a data do julgamento na primeira página.
+  sempre o de 2003. Um aviso os aponta quando a tabela recebida traz os dois. Por
+  isso, marque os repetidos antes de filtrar, como no exemplo. Se a busca trouxe só um
+  deles, nada avisa: confira a data do julgamento na primeira página.
 
 ## Buscas acima do limite da API
 
