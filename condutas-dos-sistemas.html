@@ -771,6 +771,98 @@
 <p><strong>O efeito na pesquisa.</strong> A busca pela palavra inventada “xyzzyqwertyabc” trazia os mesmos <strong>4.145.654</strong> documentos que a busca por “direito”. Qualquer estudo temático no TJSC, feito pelo endereço antigo, estudava a base inteira sem saber.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/495">#495</a>, <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/573">#573</a>. O juscraper recusa o redirecionamento e avisa que o portal mudou de endereço.</p>
 </section>
+<section id="duas-palavras-as-duas-ou-qualquer-uma">
+<h3>Duas palavras: as duas, ou qualquer uma<a class="headerlink" href="#duas-palavras-as-duas-ou-qualquer-uma" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> Na busca <code class="docutils literal notranslate"><span class="pre">dano</span> <span class="pre">moral</span></code>, a maioria dos portais traz as decisões com as duas palavras. Outros trazem as que têm qualquer uma delas. Para exigir as duas nestes, é preciso ligá-las com o operador do portal, e o operador não é o mesmo: <code class="docutils literal notranslate"><span class="pre">AND</span></code> no TJBA, no TJES e no TJRO; <code class="docutils literal notranslate"><span class="pre">E</span></code> ou <code class="docutils literal notranslate"><span class="pre">AND</span></code> no TJTO. No TJBA, no TJES e no TJRO, <code class="docutils literal notranslate"><span class="pre">E</span></code> não é operador.</p>
+<p><strong>Por que passa despercebido.</strong> A página não diz como junta as palavras, e as primeiras decisões da lista costumam ter as duas. Quem escreve <code class="docutils literal notranslate"><span class="pre">usucapião</span> <span class="pre">E</span> <span class="pre">extraordinária</span></code> no portal errado também recebe resultados.</p>
+<p><strong>O efeito na pesquisa.</strong> A mesma busca mede coisas diferentes em cada tribunal. Busca por <code class="docutils literal notranslate"><span class="pre">usucapião</span> <span class="pre">xqzwptk</span></code>, em que a segunda palavra não existe, em 25 e 26/12/2026:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Portal</p></th>
+<th class="head text-right"><p>Sem operador</p></th>
+<th class="head text-right"><p>Com <code class="docutils literal notranslate"><span class="pre">E</span></code></p></th>
+<th class="head text-right"><p>Com <code class="docutils literal notranslate"><span class="pre">AND</span></code></p></th>
+<th class="head text-right"><p>Entre aspas</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJBA</p></td>
+<td class="text-right"><p>2.148</p></td>
+<td class="text-right"><p>2.890.010</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJES</p></td>
+<td class="text-right"><p>não medido</p></td>
+<td class="text-right"><p>1.870</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRO</p></td>
+<td class="text-right"><p>2.966</p></td>
+<td class="text-right"><p>2.966</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJTO</p></td>
+<td class="text-right"><p>2.055</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>No TJBA, o <code class="docutils literal notranslate"><span class="pre">E</span></code> conta como mais uma palavra, que quase toda decisão tem. O Falcão, da Justiça do Trabalho, também traz qualquer uma (5.430 na mesma busca sem operador); os operadores dele não foram medidos.</p>
+<p>A mesma busca deu zero no TJSP, TJDFT, TJGO, TJMG, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRR, TJRS, TJSC, TRF3 e ComunicaCNJ, que exigem todas as palavras. As aspas buscam a frase exata em quase todos. Busca por <code class="docutils literal notranslate"><span class="pre">extraordinária</span> <span class="pre">usucapião</span></code>, nessa ordem, em 26/12/2026:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Portal</p></th>
+<th class="head text-right"><p>Sem aspas</p></th>
+<th class="head text-right"><p>Com aspas</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJSP</p></td>
+<td class="text-right"><p>39.140</p></td>
+<td class="text-right"><p>65</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRS</p></td>
+<td class="text-right"><p>5.211</p></td>
+<td class="text-right"><p>37</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPR</p></td>
+<td class="text-right"><p>4.516</p></td>
+<td class="text-right"><p>28</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSC</p></td>
+<td class="text-right"><p>3.976</p></td>
+<td class="text-right"><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPE</p></td>
+<td class="text-right"><p>1.422</p></td>
+<td class="text-right"><p>3</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRJ (2ª instância, cível, 2023 e 2024)</p></td>
+<td class="text-right"><p>831</p></td>
+<td class="text-right"><p>1</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPB</p></td>
+<td class="text-right"><p>406</p></td>
+<td class="text-right"><p>406</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRN</p></td>
+<td class="text-right"><p>310</p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>No TJPB, as aspas não mudam nada, e não há como pedir a frase. O TJMT não foi medido: o portal respondia com HTTP 503 em 26/12/2026.</p>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1465">#1465</a>. O juscraper envia o termo como foi escrito; a docstring de cada <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> diz, em <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, como o portal junta as palavras, e <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> avisa quando os tribunais pedidos diferem.</p>
+</section>
 <section id="outros-filtros-descartados">
 <h3>Outros filtros descartados<a class="headerlink" href="#outros-filtros-descartados" title="Link para este cabeçalho">¶</a></h3>
 <ul class="simple">
@@ -1620,7 +1712,7 @@
 </table>
 </div>
 <p>Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a lista da busca no inteiro teor mostra ainda o começo da decisão no lugar da ementa que não existe, sem dizer que não é uma ementa; o juscraper deixa a coluna <code class="docutils literal notranslate"><span class="pre">ementa</span></code> vazia nessas linhas.</p>
-<p><em>Fontes:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1461">#1461</a> (TJPR; o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> procura na ementa, e nas duas com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>) e <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1332">#1332</a> (TJSC). O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJSC procura na ementa, e no inteiro teor com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>; o filtro <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> recebe os nomes da tabela.</p>
+<p><em>Fontes:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1461">#1461</a> (TJPR; o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> procura na ementa, e nas duas com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>) e <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1332">#1332</a> (TJSC). O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJSC procura na ementa, e no inteiro teor com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>; o filtro <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code> recebe os nomes da tabela. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJSC e o do TJRN, onde só os acórdãos e umas poucas monocráticas têm ementa, emitem um <code class="docutils literal notranslate"><span class="pre">TermoSoNaEmentaWarning</span></code> na busca que alcança os tipos sem ementa (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1462">#1462</a>).</p>
 </section>
 <section id="resposta-que-pesa-mais-que-o-conteudo">
 <h3>Resposta que pesa mais que o conteúdo<a class="headerlink" href="#resposta-que-pesa-mais-que-o-conteudo" title="Link para este cabeçalho">¶</a></h3>
@@ -1783,6 +1875,7 @@
 </li>
 <li><a class="reference internal" href="#filtros-ignorados">4. Filtros ignorados</a><ul>
 <li><a class="reference internal" href="#tjsc-uma-palavra-inventada-trazia-a-base-inteira">TJSC: uma palavra inventada trazia a base inteira</a></li>
+<li><a class="reference internal" href="#duas-palavras-as-duas-ou-qualquer-uma">Duas palavras: as duas, ou qualquer uma</a></li>
 <li><a class="reference internal" href="#outros-filtros-descartados">Outros filtros descartados</a></li>
 </ul>
 </li>

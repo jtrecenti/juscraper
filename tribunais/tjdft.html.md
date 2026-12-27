@@ -14,9 +14,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                | O que faz                                              |
-|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------|
-| [`cjsg`](../reference/tjdft.html.md#juscraper.courts.tjdft.client.TJDFTScraper.cjsg) | Busca jurisprudência na API do `jurisdf.tjdft.jus.br`. |
+| Método                                                                                                | O que faz                                                                              |
+|-------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjdft.html.md#juscraper.courts.tjdft.client.TJDFTScraper.cjsg) | Busca acórdãos e decisões monocráticas no TJDFT; com `data_julgamento_*`, só acórdãos. |
 
 ## O site que o juscraper consulta
 

@@ -824,12 +824,16 @@ dividida por data de autuação; o número sai também com uma linha
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjpe.client.TJPEScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpe.client.TJPEScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Busca jurisprudência no +Jurisprudência do TJPE.</p>
+<dd><p>Busca acórdãos no TJPE; decisões monocráticas, só com <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>.</p>
+<p>Vêm as decisões do 2º grau e das turmas recursais, e <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz de
+quem é cada uma. <code class="docutils literal notranslate"><span class="pre">tipo_decisao=&quot;todos&quot;</span></code> traz os dois tipos.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo livre, até 100 caracteres, com os operadores do
-portal (<code class="docutils literal notranslate"><span class="pre">E</span></code>, <code class="docutils literal notranslate"><span class="pre">OU</span></code>, <code class="docutils literal notranslate"><span class="pre">NAO</span></code>, <code class="docutils literal notranslate"><span class="pre">PROX</span></code>, aspas e <code class="docutils literal notranslate"><span class="pre">*</span></code>).</p></li>
+portal (<code class="docutils literal notranslate"><span class="pre">E</span></code>, <code class="docutils literal notranslate"><span class="pre">OU</span></code>, <code class="docutils literal notranslate"><span class="pre">NAO</span></code>, <code class="docutils literal notranslate"><span class="pre">PROX</span></code>, aspas e <code class="docutils literal notranslate"><span class="pre">*</span></code>).
+Palavras soltas trazem as decisões com todas elas; aspas buscam
+a frase exata.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 100 decisões; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. A
 página além da 100 (o teto de 10.000 decisões) levanta
 <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> antes da requisição.</p></li>

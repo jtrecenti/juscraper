@@ -573,11 +573,13 @@ diretório temporário.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Busca decisões no TJMG: acórdãos (o padrão), monocráticas, Vice-Presidência e turmas recursais.</p>
+<dd><p>Busca acórdãos do 2º grau no TJMG; monocráticas, Vice-Presidência e turmas recursais, só com <code class="docutils literal notranslate"><span class="pre">base</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre, procurado na ementa. Palavras
+soltas trazem as decisões com todas elas; aspas buscam a frase
+exata. Fora dos acórdãos, quem escolhe é <code class="docutils literal notranslate"><span class="pre">modo_busca</span></code>.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. Na busca
 categorizada (acórdãos de repetitivos), uma lista por categoria,
 vale para cada lista.</p></li>

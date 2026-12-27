@@ -49,12 +49,13 @@ Cria o raspador; os argumentos estão na docstring da classe.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência do STM.
+Busca jurisprudência do STM, em todos os tipos de documento que o portal publica.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca, com os operadores do portal: `E`
-    (padrão entre palavras), `OU`, `NÃO`, aspas para expressão
-    exata e os curingas `*` e `?`.
+    (padrão entre palavras: vêm as decisões com todas elas),
+    `OU`, `NÃO`, aspas para expressão exata e os curingas `*`
+    e `?`.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 200 documentos; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgstm) de `InputCJSGSTM`.
     Os de “Filtrar por” (`classe`, `relator`, `relator_acordao`,

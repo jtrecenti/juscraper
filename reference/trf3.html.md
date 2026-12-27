@@ -62,7 +62,7 @@ apelido de [`InputCJSGTRF3`](#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3)
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência do TRF3 e das Turmas Recursais dos JEFs (`web.trf3.jus.br/jurisprudencia`).
+Busca acórdãos do TRF3 e das Turmas Recursais dos JEFs; decisões monocráticas, só com `base`.
 
 O portal guarda as Turmas Recursais numa aba à parte: a pesquisa faz
 uma busca no TRF3 e outra nelas, nessa ordem, e `turmas_recursais=False`
@@ -77,9 +77,10 @@ sem o TLS de navegador, o Akamai do portal costuma deixar a busca sem
 resposta até o timeout.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Texto da pesquisa livre, com os operadores do
-    portal (operador padrão `e`). Pode ficar vazio quando outro
-    critério for informado.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Texto da pesquisa livre, com os operadores do portal
+    (operador padrão `e`). Palavras soltas trazem as decisões com
+    todas elas; aspas buscam a frase exata. Pode ficar vazio quando
+    outro critério for informado.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa
     todas. Valem para cada busca: `paginas=1` traz a primeira
     de cada instância. Páginas além do total são ignoradas sem requisição.

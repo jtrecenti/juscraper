@@ -54,7 +54,14 @@ Lê as respostas de [`cjsg_download()`](#juscraper.courts.tjmt.client.TJMTScrape
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Pesquisa acórdãos ou decisões monocráticas do TJMT.
+Busca acórdãos no TJMT; decisões monocráticas, só com `tipo_consulta`, e sem os acórdãos.
+
+O padrão deixa as monocráticas de fora, e um
+[`MonocraticasDeForaWarning`](excecoes.html.md#juscraper.common.exceptions.MonocraticasDeForaWarning) diz quantas
+a mesma busca tem, pela contagem que já vem na resposta. Para ter os dois
+tipos, busque também com `tipo_consulta="DecisaoMonocratica"` e junte as
+tabelas; a coluna `tipo` diz o de cada linha. Os dois trazem as decisões
+das turmas recursais.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre buscado no documento.

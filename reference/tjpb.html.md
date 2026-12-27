@@ -41,10 +41,16 @@ apelido de [`InputCJSGTJPB`](#juscraper.courts.tjpb.schemas.InputCJSGTJPB)
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJPB.
+Busca acórdãos no TJPB; decisões monocráticas, só com `decisoes=True`, e sem os acórdãos.
+
+Vêm as decisões das câmaras, do Pleno e das turmas recursais, e a tabela
+não diz de quem é cada uma. Para ter acórdãos e monocráticas, faça as duas
+buscas e junte as tabelas.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, buscado na ementa.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, buscado na ementa. Palavras soltas trazem as
+    decisões com todas elas, em qualquer ordem; as aspas não mudam
+    isso, e o portal não busca a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 10 resultados; `None` baixa todas. O
     portal entrega só os 10.000 primeiros resultados.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjpb) de `InputCJSGTJPB`.
@@ -53,8 +59,9 @@ Busca jurisprudência no TJPB.
 
 O portal aplica `data_julgamento_*` a datas diferentes. Com
 `pesquisa`, à da coluna `data_julgamento`, a da ementa, que é a do
-acórdão do processo. Sem `pesquisa`, à do próprio documento: vêm todas
-as decisões dadas no período, com essa data em `data_documento`, e
+acórdão do processo. Sem `pesquisa`, à do próprio documento: vêm
+todos os acórdãos (ou, com `decisoes=True`, todas as monocráticas) do
+período, com essa data em `data_documento`, e
 `data_julgamento` pode ser de outro período ou vazia. Para tê-la, a
 busca sem `pesquisa` e com data é feita um dia por vez ou, com menos
 decisões que dias no período, com um pedido a mais por decisão. Com

@@ -70,10 +70,13 @@ As cópias ficam na tabela, como o portal as entrega; [`cjsg()`](#juscraper.cour
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência do 2º grau e das turmas recursais no TJES.
+Busca acórdãos do PJe no TJES, com as turmas recursais; monocráticas e bases antigas, só com `core`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca. Palavras soltas trazem as decisões com
+    qualquer uma delas; para exigir todas, ligue-as com `AND`
+    (`"dano AND moral"`); aspas buscam a frase exata, como
+    `busca_exata`. `E` não liga as palavras.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjes) de `InputCJSGTJES`.
 * **Tipo de retorno:**

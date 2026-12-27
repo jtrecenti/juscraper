@@ -14,11 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                      |
-|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| [`cjsg`](../reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.cjsg)                       | Busca jurisprudência no TJSC.                                                  |
-| [`baixar_acordao`](../reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve. |
-| [`baixar_acordaos`](../reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.    |
+| Método                                                                                                                    | O que faz                                                                                            |
+|---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.cjsg)                       | Busca acórdãos no TJSC, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`. |
+| [`baixar_acordao`](../reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.                       |
+| [`baixar_acordaos`](../reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.                          |
 
 ## O site que o juscraper consulta
 

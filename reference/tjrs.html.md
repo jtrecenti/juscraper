@@ -46,10 +46,11 @@ de conexão, e prazo de conexão curto para o portal fora do ar falhar logo.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência do TJRS.
+Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o antigo Tribunal de Alçada.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório. Palavras soltas trazem
+    as decisões com todas elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` busca todas. `paginas=3` baixa
     as páginas 1 a 3.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjrs) de `InputCJSGTJRS`.

@@ -14,11 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                 |
-|---------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`cjsg`](../reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg)                       | Busca jurisprudência no TJGO (Projudi).                                   |
-| [`baixar_acordao`](../reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca.                      |
-| [`baixar_acordaos`](../reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`. |
+| Método                                                                                                                    | O que faz                                                                                          |
+|---------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg)                       | Busca decisões no TJGO (Projudi), do 2º grau e das turmas recursais, sem dizer o tipo de cada uma. |
+| [`baixar_acordao`](../reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca.                                               |
+| [`baixar_acordaos`](../reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.                          |
 
 ## Para continuar
 

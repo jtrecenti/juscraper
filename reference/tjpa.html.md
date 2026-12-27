@@ -38,7 +38,7 @@ apelido de [`InputCJSGTJPA`](#juscraper.courts.tjpa.schemas.InputCJSGTJPA)
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência do 2º grau e das turmas recursais no TJPA.
+Busca acórdãos e decisões monocráticas do 2º grau e das turmas recursais no TJPA.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, procurado na ementa e no inteiro teor; o portal

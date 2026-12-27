@@ -67,7 +67,7 @@ Cria o raspador; os argumentos estão na docstring da classe.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJGO (Projudi).
+Busca decisões no TJGO (Projudi), do 2º grau e das turmas recursais, sem dizer o tipo de cada uma.
 
 A busca exige um token do Cloudflare Turnstile a cada termo; as
 páginas seguintes do mesmo termo vêm sem token. O raspador abre o
@@ -102,7 +102,8 @@ junho. A tabela sai pequena ou vazia, sem aviso: numa série por mês,
 compare com um termo muito comum antes de ler uma queda.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; aspas duplas buscam a frase exata.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre. Palavras soltas trazem as decisões
+    com todas elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjgo) de `InputCJSGTJGO`.
 * **Levanta:**

@@ -45,7 +45,7 @@ apelido de [`InputCJPGTJTO`](#juscraper.courts.tjto.schemas.InputCJPGTJTO)
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência do 2º grau e das turmas recursais no TJTO.
+Busca acórdãos no TJTO, com as turmas recursais; monocráticas e sentenças, só com `tipo_documento`.
 
 Os acórdãos das duas instâncias vêm na mesma busca, na ordem pedida.
 As monocráticas (`tipo_documento="decisoes"`) custam uma busca por
@@ -54,7 +54,9 @@ grau: vêm primeiro as do tribunal, e depois as das turmas. As
 sentenças são só das turmas, porque o tribunal não as tem.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre. Palavras soltas trazem as decisões
+    com qualquer uma delas; para exigir todas, ligue-as com `E`
+    ou `AND` (`"dano E moral"`); aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. Nas
     monocráticas, valem para cada busca: `paginas=1` traz a
     primeira de cada instância. A menor página pedida sai

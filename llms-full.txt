@@ -1640,11 +1640,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                                | O que faz                                                                      |
-|---------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| [`cjsg`](reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.cjsg)                                     | Busca jurisprudência do TSE ou dos TREs no portal `jurisprudencia.tse.jus.br`. |
-| [`baixar_inteiro_teor`](reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor)       | Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.                |
-| [`baixar_inteiros_teores`](reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de várias decisões, uma linha por decisão.         |
+| Método                                                                                                                                | O que faz                                                                                        |
+|---------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.cjsg)                                     | Busca acórdãos e resoluções do TSE; monocráticas, só com `tipo_decisao`, e TREs, com `tribunal`. |
+| [`baixar_inteiro_teor`](reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor)       | Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.                                  |
+| [`baixar_inteiros_teores`](reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de várias decisões, uma linha por decisão.                           |
 
 ## O site que o juscraper consulta
 
@@ -1894,7 +1894,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 | Método                                                                                                                                | O que faz                                                                                          |
 |---------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
-| [`cjsg`](reference/stm.html.md#juscraper.courts.stm.client.STMScraper.cjsg)                                     | Busca jurisprudência do STM.                                                                       |
+| [`cjsg`](reference/stm.html.md#juscraper.courts.stm.client.STMScraper.cjsg)                                     | Busca jurisprudência do STM, em todos os tipos de documento que o portal publica.                  |
 | [`baixar_inteiro_teor`](reference/stm.html.md#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor)       | Baixa o PDF do inteiro teor de um acórdão do STM, como o tribunal o publica.                       |
 | [`baixar_inteiros_teores`](reference/stm.html.md#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de cada linha do cjsg; ver `baixar_inteiro_teor`.                      |
 | [`baixar_modais`](reference/stm.html.md#juscraper.courts.stm.client.STMScraper.baixar_modais)                   | Baixa os modais de cada acórdão: referência legislativa, notas e indexação (tesauro).              |
@@ -2125,7 +2125,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                                                              | O que faz                                                                                            |
 |-----------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`cpopg`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
-| [`cjsg`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.cjsg)                                                 | Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).                   |
+| [`cjsg`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.cjsg)                                                 | Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.        |
 | [`baixar_acordao_por_processo`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.baixar_acordao_por_processo)   | Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.  |
 | [`baixar_acordaos_por_processo`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.baixar_acordaos_por_processo) | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`.                     |
 | [`vinculos`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.vinculos)                                         | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
@@ -2304,7 +2304,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                                                              | O que faz                                                                                            |
 |-----------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`cpopg`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
-| [`cjsg`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cjsg)                                                 | Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).                   |
+| [`cjsg`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cjsg)                                                 | Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.        |
 | [`baixar_acordao_por_processo`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo)   | Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.  |
 | [`baixar_acordaos_por_processo`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo) | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`.                     |
 | [`vinculos`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.vinculos)                                         | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
@@ -2479,7 +2479,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                                                              | O que faz                                                                                            |
 |-----------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`cpopg`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
-| [`cjsg`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.cjsg)                                                 | Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).                   |
+| [`cjsg`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.cjsg)                                                 | Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.        |
 | [`baixar_acordao_por_processo`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.baixar_acordao_por_processo)   | Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.  |
 | [`baixar_acordaos_por_processo`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.baixar_acordaos_por_processo) | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`.                     |
 | [`vinculos`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.vinculos)                                         | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
@@ -2651,11 +2651,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                         |
-|---------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
-| [`cjsg`](reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.cjsg)                       | Busca jurisprudência no TJBA.                                                     |
-| [`baixar_acordao`](reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, no formato em que o portal o serve. |
-| [`baixar_acordaos`](reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca; ver `baixar_acordao`.                |
+| Método                                                                                                                    | O que faz                                                                                         |
+|---------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.cjsg)                       | Busca acórdãos no TJBA; as monocráticas do PJe, com termo de busca, só com `tipo_acordaos=False`. |
+| [`baixar_acordao`](reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, no formato em que o portal o serve.                 |
+| [`baixar_acordaos`](reference/tjba.html.md#juscraper.courts.tjba.client.TJBAScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca; ver `baixar_acordao`.                                |
 
 ## O site que o juscraper consulta
 
@@ -2818,7 +2818,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                                    | O que faz                                                                                            |
 |---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`cpopg`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cpopg)                     | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
-| [`cjsg`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cjsg)                       | Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).                   |
+| [`cjsg`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cjsg)                       | Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.        |
 | [`baixar_acordao`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao)   | Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.                 |
 | [`baixar_acordaos`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos) | Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver `baixar_acordao`.          |
 | [`vinculos`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.vinculos)               | Lista os processos ligados a cada número: cumprimentos de sentença, incidentes, principal e apensos. |
@@ -2960,9 +2960,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                | O que faz                                              |
-|-------------------------------------------------------------------------------------------------------|--------------------------------------------------------|
-| [`cjsg`](reference/tjdft.html.md#juscraper.courts.tjdft.client.TJDFTScraper.cjsg) | Busca jurisprudência na API do `jurisdf.tjdft.jus.br`. |
+| Método                                                                                                | O que faz                                                                              |
+|-------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjdft.html.md#juscraper.courts.tjdft.client.TJDFTScraper.cjsg) | Busca acórdãos e decisões monocráticas no TJDFT; com `data_julgamento_*`, só acórdãos. |
 
 ## O site que o juscraper consulta
 
@@ -3060,10 +3060,10 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                                                       |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
-| [`cjsg`](reference/tjes.html.md#juscraper.courts.tjes.client.TJESScraper.cjsg) | Busca jurisprudência do 2º grau e das turmas recursais no TJES. |
-| [`cjpg`](reference/tjes.html.md#juscraper.courts.tjes.client.TJESScraper.cjpg) | Busca sentenças de 1º grau do TJES, no core `pje1g`.            |
+| Método                                                                                              | O que faz                                                                                            |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjes.html.md#juscraper.courts.tjes.client.TJESScraper.cjsg) | Busca acórdãos do PJe no TJES, com as turmas recursais; monocráticas e bases antigas, só com `core`. |
+| [`cjpg`](reference/tjes.html.md#juscraper.courts.tjes.client.TJESScraper.cjpg) | Busca sentenças de 1º grau do TJES, no core `pje1g`.                                                 |
 
 ## O site que o juscraper consulta
 
@@ -3270,11 +3270,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                 |
-|---------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------|
-| [`cjsg`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg)                       | Busca jurisprudência no TJGO (Projudi).                                   |
-| [`baixar_acordao`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca.                      |
-| [`baixar_acordaos`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`. |
+| Método                                                                                                                    | O que faz                                                                                          |
+|---------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg)                       | Busca decisões no TJGO (Projudi), do 2º grau e das turmas recursais, sem dizer o tipo de cada uma. |
+| [`baixar_acordao`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca.                                               |
+| [`baixar_acordaos`](reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.                          |
 
 ## Para continuar
 
@@ -3389,7 +3389,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                                      | O que faz                                                                                                |
 |-----------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
 | [`cposg`](reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.cposg)                       | Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por recurso.                    |
-| [`cjsg`](reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.cjsg)                         | Busca decisões no TJMG: acórdãos (o padrão), monocráticas, Vice-Presidência e turmas recursais.          |
+| [`cjsg`](reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.cjsg)                         | Busca acórdãos do 2º grau no TJMG; monocráticas, Vice-Presidência e turmas recursais, só com `base`.     |
 | [`cjpg`](reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.cjpg)                         | Busca sentenças de 1º grau no TJMG.                                                                      |
 | [`baixar_acordao`](reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao)     | Baixa o PDF do inteiro teor de um acórdão da busca.                                                      |
 | [`baixar_acordaos`](reference/tjmg.html.md#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos)   | Baixa o inteiro teor de cada linha da busca; ver `baixar_acordao`.                                       |
@@ -3610,7 +3610,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                                      | O que faz                                                                                            |
 |-----------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | [`cpopg`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cpopg)                       | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                            |
-| [`cjsg`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cjsg)                         | Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).                   |
+| [`cjsg`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cjsg)                         | Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.        |
 | [`cjpg`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cjpg)                         | Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).                                         |
 | [`baixar_acordao`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao)     | Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.                 |
 | [`baixar_acordaos`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordaos)   | Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver `baixar_acordao`.          |
@@ -3853,9 +3853,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                                           |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------|
-| [`cjsg`](reference/tjmt.html.md#juscraper.courts.tjmt.client.TJMTScraper.cjsg) | Pesquisa acórdãos ou decisões monocráticas do TJMT. |
+| Método                                                                                              | O que faz                                                                                 |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjmt.html.md#juscraper.courts.tjmt.client.TJMTScraper.cjsg) | Busca acórdãos no TJMT; decisões monocráticas, só com `tipo_consulta`, e sem os acórdãos. |
 
 ## O site que o juscraper consulta
 
@@ -4021,9 +4021,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                                                       |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------|
-| [`cjsg`](reference/tjpa.html.md#juscraper.courts.tjpa.client.TJPAScraper.cjsg) | Busca jurisprudência do 2º grau e das turmas recursais no TJPA. |
+| Método                                                                                              | O que faz                                                                         |
+|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjpa.html.md#juscraper.courts.tjpa.client.TJPAScraper.cjsg) | Busca acórdãos e decisões monocráticas do 2º grau e das turmas recursais no TJPA. |
 
 ## O site que o juscraper consulta
 
@@ -4175,11 +4175,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                      |
-|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| [`cjsg`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.cjsg)                       | Busca jurisprudência no TJPB.                                                  |
-| [`baixar_acordao`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML. |
-| [`baixar_acordaos`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.    |
+| Método                                                                                                                    | O que faz                                                                                 |
+|---------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.cjsg)                       | Busca acórdãos no TJPB; decisões monocráticas, só com `decisoes=True`, e sem os acórdãos. |
+| [`baixar_acordao`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML.            |
+| [`baixar_acordaos`](reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.               |
 
 ## O site que o juscraper consulta
 
@@ -4298,7 +4298,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                      | O que faz                                                                                    |
 |-------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | [`cpopg`](reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cpopg)       | Consulta processos de 1º grau na consulta pública do PJe do TJPE.                            |
-| [`cjsg`](reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cjsg)         | Busca jurisprudência no +Jurisprudência do TJPE.                                             |
+| [`cjsg`](reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cjsg)         | Busca acórdãos no TJPE; decisões monocráticas, só com `tipo_decisao`.                        |
 | [`vinculos`](reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.vinculos) | Lista os processos ligados a cada número pelo campo “Processo referência” do PJe de 1º grau. |
 
 ## O site que o juscraper consulta
@@ -4448,11 +4448,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                                |
-|---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
-| [`cjsg`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.cjsg)                       | Busca jurisprudência no TJPI.                                                            |
-| [`baixar_acordao`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal. |
-| [`baixar_acordaos`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.              |
+| Método                                                                                                                    | O que faz                                                                                               |
+|---------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.cjsg)                       | Busca acórdãos, decisões terminativas (monocráticas), súmulas e teses no TJPI, com as turmas recursais. |
+| [`baixar_acordao`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal.                |
+| [`baixar_acordaos`](reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.                             |
 
 ## O site que o juscraper consulta
 
@@ -4577,11 +4577,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                               |
-|---------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------|
-| [`cjsg`](reference/tjpr.html.md#juscraper.courts.tjpr.client.TJPRScraper.cjsg)                       | Pesquisa jurisprudência do TJPR.                                                        |
-| [`baixar_acordao`](reference/tjpr.html.md#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordao)   | Baixa o arquivo de uma decisão da busca, acórdão ou monocrática, como o portal o serve. |
-| [`baixar_acordaos`](reference/tjpr.html.md#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos) | Baixa o arquivo de cada linha do cjsg, acórdão ou monocrática; ver `baixar_acordao`.    |
+| Método                                                                                                                    | O que faz                                                                                        |
+|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjpr.html.md#juscraper.courts.tjpr.client.TJPRScraper.cjsg)                       | Busca acórdãos e monocráticas no TJPR; com termo, as monocráticas sem ementa só com `buscar_em`. |
+| [`baixar_acordao`](reference/tjpr.html.md#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordao)   | Baixa o arquivo de uma decisão da busca, acórdão ou monocrática, como o portal o serve.          |
+| [`baixar_acordaos`](reference/tjpr.html.md#juscraper.courts.tjpr.client.TJPRScraper.baixar_acordaos) | Baixa o arquivo de cada linha do cjsg, acórdão ou monocrática; ver `baixar_acordao`.             |
 
 ## O site que o juscraper consulta
 
@@ -4653,11 +4653,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                           |
-|---------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------|
-| [`cjsg`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.cjsg)                       | Busca acórdãos e decisões monocráticas da 2ª instância e da Turma Recursal no TJRJ. |
-| [`baixar_acordao`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca, acórdão ou monocrática.        |
-| [`baixar_acordaos`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.           |
+| Método                                                                                                                    | O que faz                                                                              |
+|---------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.cjsg)                       | Busca acórdãos e decisões monocráticas da 2ª instância e das turmas recursais no TJRJ. |
+| [`baixar_acordao`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca, acórdão ou monocrática.           |
+| [`baixar_acordaos`](reference/tjrj.html.md#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.              |
 
 ## O site que o juscraper consulta
 
@@ -4761,9 +4761,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                     |
-|-----------------------------------------------------------------------------------------------------|-------------------------------|
-| [`cjsg`](reference/tjrn.html.md#juscraper.courts.tjrn.client.TJRNScraper.cjsg) | Busca jurisprudência no TJRN. |
+| Método                                                                                              | O que faz                                                                                            |
+|-----------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjrn.html.md#juscraper.courts.tjrn.client.TJRNScraper.cjsg) | Busca acórdãos no TJRN, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`. |
 
 ## O site que o juscraper consulta
 
@@ -4913,9 +4913,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                     |
-|-----------------------------------------------------------------------------------------------------|-------------------------------|
-| [`cjsg`](reference/tjro.html.md#juscraper.courts.tjro.client.TJROScraper.cjsg) | Busca jurisprudência no TJRO. |
+| Método                                                                                              | O que faz                                                                                  |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjro.html.md#juscraper.courts.tjro.client.TJROScraper.cjsg) | Busca ementas e acórdãos no TJRO; decisões monocráticas, sentenças e votos, só com `tipo`. |
 
 ## O site que o juscraper consulta
 
@@ -5071,9 +5071,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                                       |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------|
-| [`cjsg`](reference/tjrr.html.md#juscraper.courts.tjrr.client.TJRRScraper.cjsg) | Busca acórdãos e decisões monocráticas no TJRR. |
+| Método                                                                                              | O que faz                                                                      |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjrr.html.md#juscraper.courts.tjrr.client.TJRRScraper.cjsg) | Busca acórdãos e decisões monocráticas do 2º grau e da Turma Recursal no TJRR. |
 
 ## O site que o juscraper consulta
 
@@ -5208,9 +5208,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                        |
-|-----------------------------------------------------------------------------------------------------|----------------------------------|
-| [`cjsg`](reference/tjrs.html.md#juscraper.courts.tjrs.client.TJRSScraper.cjsg) | Pesquisa jurisprudência do TJRS. |
+| Método                                                                                              | O que faz                                                                                              |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjrs.html.md#juscraper.courts.tjrs.client.TJRSScraper.cjsg) | Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o antigo Tribunal de Alçada. |
 
 ## O site que o juscraper consulta
 
@@ -5305,11 +5305,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                      |
-|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| [`cjsg`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.cjsg)                       | Busca jurisprudência no TJSC.                                                  |
-| [`baixar_acordao`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve. |
-| [`baixar_acordaos`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.    |
+| Método                                                                                                                    | O que faz                                                                                            |
+|---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.cjsg)                       | Busca acórdãos no TJSC, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`. |
+| [`baixar_acordao`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.                       |
+| [`baixar_acordaos`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.                          |
 
 ## O site que o juscraper consulta
 
@@ -5447,20 +5447,20 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                                              | O que faz                                                                                           |
-|-----------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
-| [`cpopg`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                           |
-| [`cposg`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cposg)                                               | Consulta processos de segundo grau pelo número CNJ.                                                 |
-| [`cjsg`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cjsg)                                                 | Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).                       |
-| [`cjpg`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cjpg)                                                 | Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).                                            |
-| [`baixar_acordao`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao)                             | Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.                |
-| [`baixar_acordao_eproc`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_eproc)                 | Baixa o inteiro teor de uma decisão do eproc, em HTML, como o portal o serve.                       |
-| [`baixar_acordao_por_processo`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo)   | Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo. |
-| [`baixar_acordaos`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos)                           | Baixa o inteiro teor de cada linha do cjsg, acórdão ou monocrática, do eSAJ ou do eproc.            |
-| [`baixar_acordaos_por_processo`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo) | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`.                    |
-| [`baixar_sentenca`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca)                           | Baixa o PDF da sentença de uma linha do cjpg.                                                       |
-| [`baixar_sentencas`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas)                         | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`.                               |
-| [`vinculos`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.vinculos)                                         | Lista os processos ligados a cada número: recursos, cumprimentos de sentença, principal e apensos.  |
+| Método                                                                                                                                              | O que faz                                                                                                |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`cpopg`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                                |
+| [`cposg`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cposg)                                               | Consulta processos de segundo grau pelo número CNJ.                                                      |
+| [`cjsg`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cjsg)                                                 | Busca acórdãos no eSAJ do TJSP (CJSG); monocráticas, só com `tipo_decisao`; as do eproc, só com `fonte`. |
+| [`cjpg`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cjpg)                                                 | Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).                                                 |
+| [`baixar_acordao`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao)                             | Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.                     |
+| [`baixar_acordao_eproc`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_eproc)                 | Baixa o inteiro teor de uma decisão do eproc, em HTML, como o portal o serve.                            |
+| [`baixar_acordao_por_processo`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo)   | Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.      |
+| [`baixar_acordaos`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos)                           | Baixa o inteiro teor de cada linha do cjsg, acórdão ou monocrática, do eSAJ ou do eproc.                 |
+| [`baixar_acordaos_por_processo`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo) | Baixa o PDF da decisão de cada linha do cjsg; ver `baixar_acordao_por_processo`.                         |
+| [`baixar_sentenca`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca)                           | Baixa o PDF da sentença de uma linha do cjpg.                                                            |
+| [`baixar_sentencas`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas)                         | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`.                                    |
+| [`vinculos`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.vinculos)                                         | Lista os processos ligados a cada número: recursos, cumprimentos de sentença, principal e apensos.       |
 
 ## O site que o juscraper consulta
 
@@ -5943,13 +5943,13 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                      |
-|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| [`cjsg`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg)                       | Busca jurisprudência do 2º grau e das turmas recursais no TJTO.                |
-| [`cjpg`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjpg)                       | Busca sentenças e decisões de 1º grau no TJTO, com as condutas de `cjsg`.      |
-| [`baixar_acordao`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve. |
-| [`baixar_acordaos`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.    |
-| [`cjsg_ementa`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa)         | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.          |
+| Método                                                                                                                    | O que faz                                                                                           |
+|---------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
+| [`cjsg`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg)                       | Busca acórdãos no TJTO, com as turmas recursais; monocráticas e sentenças, só com `tipo_documento`. |
+| [`cjpg`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjpg)                       | Busca sentenças e decisões de 1º grau no TJTO, com as condutas de `cjsg`.                           |
+| [`baixar_acordao`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.                      |
+| [`baixar_acordaos`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.                         |
+| [`cjsg_ementa`](reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa)         | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.                               |
 
 ## O site que o juscraper consulta
 
@@ -6359,14 +6359,14 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                                           |
-|---------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
-| [`cpopg`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.cpopg)                     | Consulta processos de 1º grau na consulta pública do PJe.                                           |
-| [`cposg`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.cposg)                     | Consulta processos de 2º grau na consulta pública do PJe.                                           |
-| [`cjsg`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.cjsg)                       | Pesquisa jurisprudência do TRF3 e das Turmas Recursais dos JEFs (`web.trf3.jus.br/jurisprudencia`). |
-| [`baixar_acordao`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao)   | Baixa o inteiro teor de um acórdão, pelo processo e pela data de publicação.                        |
-| [`baixar_acordaos`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos) | Baixa o inteiro teor de cada acórdão da busca, em HTML ou PDF; ver `baixar_acordao`.                |
-| [`vinculos`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.vinculos)               | Lista os processos ligados a cada número: o recurso com o mesmo número e o processo principal.      |
+| Método                                                                                                                    | O que faz                                                                                      |
+|---------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`cpopg`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.cpopg)                     | Consulta processos de 1º grau na consulta pública do PJe.                                      |
+| [`cposg`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.cposg)                     | Consulta processos de 2º grau na consulta pública do PJe.                                      |
+| [`cjsg`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.cjsg)                       | Busca acórdãos do TRF3 e das Turmas Recursais dos JEFs; decisões monocráticas, só com `base`.  |
+| [`baixar_acordao`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao)   | Baixa o inteiro teor de um acórdão, pelo processo e pela data de publicação.                   |
+| [`baixar_acordaos`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordaos) | Baixa o inteiro teor de cada acórdão da busca, em HTML ou PDF; ver `baixar_acordao`.           |
+| [`vinculos`](reference/trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper.vinculos)               | Lista os processos ligados a cada número: o recurso com o mesmo número e o processo principal. |
 
 ## O site que o juscraper consulta
 
@@ -7316,9 +7316,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                             | O que faz                                                  |
-|------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------|
-| [`listar_decisoes`](reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes) | Consulta a Jurisprudência Nacional da Justiça do Trabalho. |
+| Método                                                                                                                             | O que faz                                                                                      |
+|------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`listar_decisoes`](reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes) | Consulta a jurisprudência da Justiça do Trabalho: acórdãos; os outros tipos, só com `colecao`. |
 
 ## O site que o juscraper consulta
 
@@ -8319,35 +8319,39 @@ df = jus.cjsg(["tjsp", "tjpr"], "dano moral", retomada="coleta")
 
 ## Um portal não é igual ao outro
 
-A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo padrão do próprio portal, e `paginas=1` não traz o mesmo número de decisões em todos. A tabela resume o que o código de cada raspador diz (conferido em 24/12/2026):
+A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo padrão do próprio portal, e `paginas=1` não traz o mesmo número de decisões em todos. As contagens por tribunal, como as de `df.groupby("tribunal").size()`, não são comparáveis: com dois ou mais tribunais de escopo diferente, `jus.cjsg` emite um `EscoposDiferentesWarning` (subclasse de `UserWarning`, em `juscraper.common.exceptions`), que agrupa os tribunais pelo que incluem (monocráticas, turmas recursais) e por como leem o termo.
 
-| Tribunal         | O que a busca traz por padrão                                                                                                                                                                                                                                                                      | Decisões por página   | Como `pesquisa` é lida                                          |
-|------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------|-----------------------------------------------------------------|
-| TJAC, TJAL, TJCE | Só acórdãos, do 2º grau e das turmas recursais (`tipo_decisao`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                                                                | 20                    | No texto da decisão, com sinônimos                              |
-| TJAM             | Como TJAC                                                                                                                                                                                                                                                                                          | 10                    | Como TJAC                                                       |
-| TJMS             | Como TJAC                                                                                                                                                                                                                                                                                          | 100                   | Como TJAC                                                       |
-| TJSP             | Só acórdãos, do 2º grau e do Colégio Recursal, só do eSAJ (`tipo_decisao`, `segundo_grau`, `turmas_recursais`, `fonte`)                                                                                                                                                                            | 20                    | No acórdão e na ementa, até 120 caracteres                      |
-| TJBA             | Acórdãos do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`), inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com `tipo_acordaos=False`; sem ele, com `tipo_decisoes_monocraticas=False` | 250                   | Sem regra documentada                                           |
-| TJDFT            | Acórdãos e monocráticas, também das turmas recursais; com `data_julgamento_*`, só acórdãos                                                                                                                                                                                                         | 40                    | Na ementa, com sinônimos                                        |
-| TJES             | Só acórdãos do PJe, do 2º grau e das turmas recursais (`core`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                                                                 | 250                   | Busca do Solr; `busca_exata` põe aspas                          |
-| TJGO             | Todas as instâncias do seletor, com as turmas recursais (`segundo_grau`, `turmas_recursais`)                                                                                                                                                                                                       | 50                    | Aspas buscam a frase exata                                      |
-| TJMG             | Só acórdãos de 2º grau, com um aviso de que as turmas recursais ficam de fora; elas, as monocráticas e a Vice-Presidência, com `base` no `cjsg` do TJMG                                                                                                                                            | 50                    | Na ementa                                                       |
-| TJMT             | Só acórdãos                                                                                                                                                                                                                                                                                        | 10                    | No documento, sem sinônimos                                     |
-| TJPA             | Acórdãos e monocráticas, do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`)                                                                                                                                                                                                    | 100                   | Palavras soltas: qualquer uma delas; `E` exige todas            |
-| TJPB             | Só acórdãos, das turmas recursais, do Pleno e das câmaras, sem dizer de quem é cada um; `ementa` cortada em 500 caracteres                                                                                                                                                                         | 10                    | Na ementa                                                       |
-| TJPE             | Só acórdãos, do 2º grau e das turmas recursais                                                                                                                                                                                                                                                     | 100                   | `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres       |
-| TJPI             | Acórdãos, decisões terminativas, súmulas e teses, também das turmas recursais                                                                                                                                                                                                                      | 25                    | Sem regra documentada                                           |
-| TJPR             | Acórdãos e monocráticas, também das turmas recursais, sem os precedentes da Corte IDH; com termo de busca, ficam de fora as monocráticas sem ementa (`buscar_em="inteiro_teor"`, no `cjsg` do TJPR, as traz)                                                                                       | até 50                | Na ementa                                                       |
-| TJRJ             | Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, `turmas_recursais`), de todas as competências (`competencia`) e de todos os anos (`ano_inicio`, `ano_fim`); `paginas` vale para cada instância e competência                                                      | 10                    | Sem regra documentada                                           |
-| TJRN             | Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos                                                                                                                                                                                                         | 10                    | Na ementa; ignora “e” e “ou” minúsculos                         |
-| TJRO             | Ementas e acórdãos de 2º grau e das turmas recursais, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia                                                                                                                                                              | 100                   | `termo_exato` põe aspas                                         |
-| TJRR             | Acórdãos e monocráticas, também da Turma Recursal                                                                                                                                                                                                                                                  | até 20                | Na ementa                                                       |
-| TJRS             | Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em `instancia` e em `nome_tribunal`                                                                                                                                  | 10                    | Na ementa; aspas sem fechar dão erro do portal                  |
-| TJSC             | Todos os tipos, inclusive das turmas recursais (`segundo_grau`, `turmas_recursais`); na ementa, na prática, acórdãos                                                                                                                                                                               | 100                   | Na ementa                                                       |
-| TJTO             | Só acórdãos, do 2º grau e das turmas recursais (`tipo_documento`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                                                              | 100                   | Sem regra documentada                                           |
-| TRF3             | Só acórdãos, do TRF3 e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma busca para cada                                                                                                                                                                                              | 50                    | Operadores do portal; “e” entre as palavras                     |
-| TSE              | Só o TSE, sem os TREs: acórdãos e resoluções                                                                                                                                                                                                                                                       | 250                   | `AND`, `OR`, `NOT` e aspas, na ementa                           |
-| STM              | Sem filtro de tipo                                                                                                                                                                                                                                                                                 | 200                   | `E`, `OU`, `NÃO`, aspas, `*` e `?`; com data, a expressão exata |
+Com mais de uma palavra em `pesquisa`, uns portais trazem as decisões com todas elas, e outros, com qualquer uma. O aviso diz quais. Para buscar uma expressão com o mesmo sentido em quase todos, ponha-a entre aspas (`'"dano moral"'`); no TJPB, as aspas não mudam a busca. As medições estão em [Duas palavras: as duas, ou qualquer uma](condutas-dos-sistemas.html.md#duas-palavras-as-duas-ou-qualquer-uma).
+
+A tabela resume o escopo que cada raspador declara:
+
+| Tribunal         | O que a busca traz por padrão                                                                                                                                                                                                                                                                      | Decisões por página   | Como `pesquisa` é lida                                                                                                         |
+|------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| TSE              | Só o TSE, sem os TREs (`tribunal`): acórdãos e resoluções (`tipo_decisao`)                                                                                                                                                                                                                         | 250                   | Na ementa; todas as palavras; `AND`, `OR`, `NOT` e aspas                                                                       |
+| STM              | Sem filtro de tipo                                                                                                                                                                                                                                                                                 | 200                   | Na ementa; todas as palavras; `E`, `OU`, `NÃO`, aspas, `*` e `?`; com data, a expressão exata                                  |
+| TJAC, TJAL, TJCE | Só acórdãos, do 2º grau e das turmas recursais (`tipo_decisao`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                                                                | 20                    | No texto da decisão, com sinônimos; todas as palavras; aspas buscam a frase exata                                              |
+| TJAM             | Só acórdãos, do 2º grau e das turmas recursais (`tipo_decisao`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                                                                | 10                    | No texto da decisão, com sinônimos; todas as palavras; aspas buscam a frase exata                                              |
+| TJBA             | Acórdãos do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`), inclusive os do SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o que tem esse rótulo, com `tipo_acordaos=False`; sem ele, com `tipo_decisoes_monocraticas=False` | 250                   | Qualquer uma das palavras; `AND` exige todas, e aspas buscam a frase exata. `E` não liga as palavras                           |
+| TJDFT            | Acórdãos e monocráticas, também das turmas recursais; com `data_julgamento_*`, só acórdãos                                                                                                                                                                                                         | 40                    | Na ementa, com sinônimos; todas as palavras; aspas buscam a frase exata                                                        |
+| TJES             | Só acórdãos do PJe, do 2º grau e das turmas recursais (`core`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                                                                 | 250                   | Qualquer uma das palavras; `AND` exige todas, e aspas (ou `busca_exata`) buscam a frase exata. `E` não liga as palavras        |
+| TJGO             | Todas as instâncias do seletor, com as turmas recursais (`segundo_grau`, `turmas_recursais`), sem dizer o tipo da decisão                                                                                                                                                                          | 50                    | Todas as palavras; aspas buscam a frase exata                                                                                  |
+| TJMG             | Só acórdãos de 2º grau, com um aviso de que as turmas recursais ficam de fora; elas, as monocráticas e a Vice-Presidência, com `base` no `cjsg` do TJMG                                                                                                                                            | 50                    | Na ementa; todas as palavras; aspas buscam a frase exata                                                                       |
+| TJMS             | Só acórdãos, do 2º grau e das turmas recursais (`tipo_decisao`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                                                                | 100                   | No texto da decisão, com sinônimos; todas as palavras; aspas buscam a frase exata                                              |
+| TJMT             | Só acórdãos, do 2º grau e das turmas recursais (`tipo_consulta`), com um aviso de quantas monocráticas ficam de fora                                                                                                                                                                               | 10                    | No documento, sem sinônimos; não medido se exige todas as palavras                                                             |
+| TJPA             | Acórdãos e monocráticas, do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`)                                                                                                                                                                                                    | 100                   | Na ementa e no inteiro teor; qualquer uma das palavras; `E` exige todas                                                        |
+| TJPB             | Só acórdãos (`decisoes`), das turmas recursais, do Pleno e das câmaras, sem dizer de quem é cada um; `ementa` cortada em 500 caracteres                                                                                                                                                            | 10                    | Na ementa; todas as palavras, em qualquer ordem, também entre aspas                                                            |
+| TJPE             | Só acórdãos, do 2º grau e das turmas recursais (`tipo_decisao`)                                                                                                                                                                                                                                    | 100                   | Todas as palavras; `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres                                                   |
+| TJPI             | Acórdãos, decisões terminativas (monocráticas), súmulas e teses, também das turmas recursais                                                                                                                                                                                                       | 25                    | Todas as palavras; aspas buscam a frase exata                                                                                  |
+| TJPR             | Acórdãos e monocráticas, também das turmas recursais, sem os precedentes da Corte IDH; com termo de busca, ficam de fora as monocráticas sem ementa (`buscar_em="inteiro_teor"`, no `cjsg` do TJPR, as traz)                                                                                       | até 50                | Na ementa; todas as palavras; aspas buscam a frase exata                                                                       |
+| TJRJ             | Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, `turmas_recursais`), de todas as competências (`competencia`) e de todos os anos (`ano_inicio`, `ano_fim`); `paginas` vale para cada instância e competência                                                      | 10                    | Todas as palavras; aspas buscam a frase exata                                                                                  |
+| TJRN             | Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos (`buscar_em`)                                                                                                                                                                                           | 10                    | Na ementa; todas as palavras, menos “e” e “ou” minúsculos, que o portal ignora; aspas buscam a frase exata                     |
+| TJRO             | Ementas e acórdãos de 2º grau e das turmas recursais (`tipo`), cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia                                                                                                                                                     | 100                   | Qualquer uma das palavras; `AND` exige todas, e aspas (ou `termo_exato`) buscam a frase exata. `E` não liga as palavras        |
+| TJRR             | Acórdãos e monocráticas, também da Turma Recursal                                                                                                                                                                                                                                                  | até 20                | Na ementa; todas as palavras; aspas buscam a frase exata                                                                       |
+| TJRS             | Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em `instancia` e em `nome_tribunal`                                                                                                                                  | 10                    | Na ementa; todas as palavras; aspas buscam a frase exata, e aspas sem fechar dão erro do portal                                |
+| TJSC             | Todos os tipos, inclusive das turmas recursais (`segundo_grau`, `turmas_recursais`); na ementa, na prática, acórdãos (`buscar_em`)                                                                                                                                                                 | 100                   | Na ementa; todas as palavras; aspas buscam a frase exata                                                                       |
+| TJSP             | Só acórdãos, do 2º grau e do Colégio Recursal, só do eSAJ (`tipo_decisao`, `segundo_grau`, `turmas_recursais`, `fonte`)                                                                                                                                                                            | 20                    | No acórdão e na ementa, até 120 caracteres; todas as palavras; aspas buscam a frase exata                                      |
+| TJTO             | Só acórdãos, do 2º grau e das turmas recursais (`tipo_documento`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                                                              | 100                   | No documento, e só na ementa com `soementa`; qualquer uma das palavras; `E` ou `AND` exige todas, e aspas buscam a frase exata |
+| TRF3             | Só acórdãos (`base`), do TRF3 e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma busca para cada                                                                                                                                                                                     | 50                    | No documento; todas as palavras; aspas buscam a frase exata, e valem os operadores do portal                                   |
 
 Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, só alguns anos no TJRJ), use o `cjsg` dele com o filtro próprio, descrito na página do tribunal e em [Filtros](filtros.html.md), e junte a tabela com `pd.concat`.
 
@@ -13163,6 +13167,40 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 *Fonte:* [#495](https://github.com/jtrecenti/juscraper/issues/495), [#573](https://github.com/jtrecenti/juscraper/pull/573). O juscraper recusa o redirecionamento e avisa que o portal mudou de endereço.
 
+### Duas palavras: as duas, ou qualquer uma
+
+**O que o sistema faz.** Na busca `dano moral`, a maioria dos portais traz as decisões com as duas palavras. Outros trazem as que têm qualquer uma delas. Para exigir as duas nestes, é preciso ligá-las com o operador do portal, e o operador não é o mesmo: `AND` no TJBA, no TJES e no TJRO; `E` ou `AND` no TJTO. No TJBA, no TJES e no TJRO, `E` não é operador.
+
+**Por que passa despercebido.** A página não diz como junta as palavras, e as primeiras decisões da lista costumam ter as duas. Quem escreve `usucapião E extraordinária` no portal errado também recebe resultados.
+
+**O efeito na pesquisa.** A mesma busca mede coisas diferentes em cada tribunal. Busca por `usucapião xqzwptk`, em que a segunda palavra não existe, em 25 e 26/12/2026:
+
+| Portal   | Sem operador   | Com `E`   |   Com `AND` |   Entre aspas |
+|----------|----------------|-----------|-------------|---------------|
+| TJBA     | 2.148          | 2.890.010 |           0 |             0 |
+| TJES     | não medido     | 1.870     |           0 |             0 |
+| TJRO     | 2.966          | 2.966     |           0 |             0 |
+| TJTO     | 2.055          | 0         |           0 |             0 |
+
+No TJBA, o `E` conta como mais uma palavra, que quase toda decisão tem. O Falcão, da Justiça do Trabalho, também traz qualquer uma (5.430 na mesma busca sem operador); os operadores dele não foram medidos.
+
+A mesma busca deu zero no TJSP, TJDFT, TJGO, TJMG, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRR, TJRS, TJSC, TRF3 e ComunicaCNJ, que exigem todas as palavras. As aspas buscam a frase exata em quase todos. Busca por `extraordinária usucapião`, nessa ordem, em 26/12/2026:
+
+| Portal                                  |   Sem aspas |   Com aspas |
+|-----------------------------------------|-------------|-------------|
+| TJSP                                    |      39.14  |          65 |
+| TJRS                                    |       5.211 |          37 |
+| TJPR                                    |       4.516 |          28 |
+| TJSC                                    |       3.976 |           2 |
+| TJPE                                    |       1.422 |           3 |
+| TJRJ (2ª instância, cível, 2023 e 2024) |     831     |           1 |
+| TJPB                                    |     406     |         406 |
+| TJRN                                    |     310     |           0 |
+
+No TJPB, as aspas não mudam nada, e não há como pedir a frase. O TJMT não foi medido: o portal respondia com HTTP 503 em 26/12/2026.
+
+*Fonte:* [#1465](https://github.com/jtrecenti/juscraper/issues/1465). O juscraper envia o termo como foi escrito; a docstring de cada `cjsg` diz, em `pesquisa`, como o portal junta as palavras, e `jus.cjsg` avisa quando os tribunais pedidos diferem.
+
 ### Outros filtros descartados
 
 - **TJRN:** a data em formato diferente é descartada, e um termo de busca feito só de preposições conta como busca vazia, que traz tudo.
@@ -13691,7 +13729,7 @@ No TJPR, a busca também começa na ementa, e o formulário oferece “INTEIRO T
 
 Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a lista da busca no inteiro teor mostra ainda o começo da decisão no lugar da ementa que não existe, sem dizer que não é uma ementa; o juscraper deixa a coluna `ementa` vazia nessas linhas.
 
-*Fontes:* [#1461](https://github.com/jtrecenti/juscraper/issues/1461) (TJPR; o `cjsg` procura na ementa, e nas duas com `buscar_em="inteiro_teor"`) e [#1332](https://github.com/jtrecenti/juscraper/issues/1332) (TJSC). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela.
+*Fontes:* [#1461](https://github.com/jtrecenti/juscraper/issues/1461) (TJPR; o `cjsg` procura na ementa, e nas duas com `buscar_em="inteiro_teor"`) e [#1332](https://github.com/jtrecenti/juscraper/issues/1332) (TJSC). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela. O `cjsg` do TJSC e o do TJRN, onde só os acórdãos e umas poucas monocráticas têm ementa, emitem um `TermoSoNaEmentaWarning` na busca que alcança os tipos sem ementa ([#1462](https://github.com/jtrecenti/juscraper/issues/1462)).
 
 ### Resposta que pesa mais que o conteúdo
 
@@ -14023,9 +14061,15 @@ Busca jurisprudência em vários tribunais e junta os resultados numa tabela.
 
 Chama o `cjsg` de cada tribunal, um por vez, na ordem pedida, com os
 mesmos parâmetros, e junta as tabelas. A coluna `tribunal` diz de onde
-veio cada linha. Cada portal mantém o próprio escopo de decisões, o próprio
-tamanho de página e a própria sintaxe de `pesquisa`: veja a página
-[Buscar em vários tribunais](../varios-tribunais.html).
+veio cada linha.
+
+As contagens por tribunal não são comparáveis no padrão. Cada portal mantém o
+próprio escopo: uns trazem só acórdãos, outros também monocráticas; uns
+procuram o termo na ementa, outros no texto inteiro; com duas palavras, uns
+exigem as duas, e outros, qualquer uma. Um
+[`EscoposDiferentesWarning`](reference/excecoes.html.md#juscraper.common.exceptions.EscoposDiferentesWarning) por chamada diz o
+que muda entre os tribunais pedidos, e a página
+[Buscar em vários tribunais](../varios-tribunais.html) traz a tabela completa.
 
 Só os parâmetros que querem dizer o mesmo em todo tribunal são aceitos.
 `classe`, `relator` e `orgao_julgador` ficam de fora: o mesmo nome
@@ -14053,7 +14097,9 @@ desse tribunal.
     tribunal sem um dos filtros informados, ou cujo schema recusa a
     chamada, sai da busca, e um `UserWarning` diz quais e por quê;
     o `ValueError` só sai quando nenhum tribunal aceita a chamada.
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo de busca, enviado a cada portal como ele o recebe.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo de busca, enviado a cada portal como ele o recebe. Com
+    mais de uma palavra, uns portais exigem todas e outros, qualquer uma;
+    a frase entre aspas vale na maioria deles.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *np.integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based de cada tribunal; `None` baixa todas. A
     página tem tamanho diferente em cada portal.
   * **data_julgamento_inicio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *date* *|* *None*) – Início do período de julgamento. O TJBA, o
@@ -14902,7 +14948,7 @@ Cria o raspador; os argumentos estão na docstring da classe.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência do TSE ou dos TREs no portal `jurisprudencia.tse.jus.br`.
+Busca acórdãos e resoluções do TSE; monocráticas, só com `tipo_decisao`, e TREs, com `tribunal`.
 
 A busca exige um token do hCaptcha do portal a cada página. O
 raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
@@ -14916,9 +14962,10 @@ coleta para.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca, com os operadores do Elasticsearch
-    (`AND`, `OR`, `NOT`, aspas para a frase exata). `E`,
-    `OU` e `NÃO`, que o formulário do portal traduz, aqui são
-    palavras comuns.
+    (`AND`, `OR`, `NOT`, aspas para a frase exata). Palavras
+    soltas trazem as decisões com todas elas. `E`, `OU` e
+    `NÃO`, que o formulário do portal traduz, aqui são palavras
+    comuns.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtse) de `InputCJSGTSE`.
 * **Tipo de retorno:**
@@ -15390,12 +15437,13 @@ Cria o raspador; os argumentos estão na docstring da classe.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência do STM.
+Busca jurisprudência do STM, em todos os tipos de documento que o portal publica.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca, com os operadores do portal: `E`
-    (padrão entre palavras), `OU`, `NÃO`, aspas para expressão
-    exata e os curingas `*` e `?`.
+    (padrão entre palavras: vêm as decisões com todas elas),
+    `OU`, `NÃO`, aspas para expressão exata e os curingas `*`
+    e `?`.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 200 documentos; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgstm) de `InputCJSGSTM`.
     Os de “Filtrar por” (`classe`, `relator`, `relator_acordao`,
@@ -16233,7 +16281,7 @@ Baixa o PDF da decisão de cada linha do cjsg; ver [`baixar_acordao_por_processo
 
 #### cjsg(pesquisa, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).
+Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.
 
 Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
 recursais dos juizados), na mesma busca, e a coluna `instancia` diz
@@ -16265,8 +16313,9 @@ parecem erros”, na página Convenções da API da documentação.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo da pesquisa livre do portal, procurado no texto da
-    decisão, e não só na ementa; para exigir o termo na ementa,
-    use `ementa`.
+    decisão, e não só na ementa; para exigir o termo na ementa, use
+    `ementa`. Palavras soltas trazem as decisões com todas elas;
+    aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Ignorado com
     `count_only=True`, com `UserWarning`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgesajpuro) de `InputCJSGEsajPuro`.
@@ -17043,7 +17092,7 @@ Baixa o PDF da decisão de cada linha do cjsg; ver [`baixar_acordao_por_processo
 
 #### cjsg(pesquisa, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).
+Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.
 
 Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
 recursais dos juizados), na mesma busca, e a coluna `instancia` diz
@@ -17075,8 +17124,9 @@ parecem erros”, na página Convenções da API da documentação.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo da pesquisa livre do portal, procurado no texto da
-    decisão, e não só na ementa; para exigir o termo na ementa,
-    use `ementa`.
+    decisão, e não só na ementa; para exigir o termo na ementa, use
+    `ementa`. Palavras soltas trazem as decisões com todas elas;
+    aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Ignorado com
     `count_only=True`, com `UserWarning`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgesajpuro) de `InputCJSGEsajPuro`.
@@ -17854,7 +17904,7 @@ Baixa o PDF da decisão de cada linha do cjsg; ver [`baixar_acordao_por_processo
 
 #### cjsg(pesquisa, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).
+Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.
 
 Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
 recursais dos juizados), na mesma busca, e a coluna `instancia` diz
@@ -17886,8 +17936,9 @@ parecem erros”, na página Convenções da API da documentação.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo da pesquisa livre do portal, procurado no texto da
-    decisão, e não só na ementa; para exigir o termo na ementa,
-    use `ementa`.
+    decisão, e não só na ementa; para exigir o termo na ementa, use
+    `ementa`. Palavras soltas trazem as decisões com todas elas;
+    aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Ignorado com
     `count_only=True`, com `UserWarning`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgesajpuro) de `InputCJSGEsajPuro`.
@@ -18568,7 +18619,13 @@ Tencent Captcha de arrastar, validado no servidor, que pede uma pessoa
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJBA.
+Busca acórdãos no TJBA; as monocráticas do PJe, com termo de busca, só com `tipo_acordaos=False`.
+
+Vêm as decisões do 2º grau e das turmas recursais. Na busca com termo, o
+portal deixa de fora as monocráticas do PJe, o sistema atual, mesmo com os
+dois tipos ligados: um
+[`MonocraticasDeForaWarning`](reference/excecoes.html.md#juscraper.common.exceptions.MonocraticasDeForaWarning) avisa. Sem
+termo, elas vêm.
 
 O portal desempata de um jeito diferente a cada pedido as decisões da
 mesma data de publicação, e a paginação repete umas e perde outras com o
@@ -18585,7 +18642,10 @@ maior, com um período curto, evita isso. Com
 repetida sai em `DecisoesRepetidasWarning`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca. Palavras soltas trazem as decisões com
+    qualquer uma delas; para exigir todas, ligue-as com `AND`
+    (`"dano AND moral"`); aspas buscam a frase exata. `E` não
+    liga as palavras: conta como mais uma.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. O portal entrega só
     os 10.000 primeiros resultados.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjba) de `InputCJSGTJBA`.
@@ -18619,6 +18679,9 @@ raspador.
         divisão por data; `.resultado` traz o que foi baixado, e a
         mensagem, o intervalo ou as páginas que faltam.
 * **Avisos:**
+  * **\`\`MonocraticasDeForaWarning\`\`** – Busca com termo e os dois tipos, que
+  * **deixa de fora as monocráticas do PJe, publicadas de 2020 em diante.**
+  * **Subclasse de \`\`UserWarning\`\`, em \`\`juscraper.common.exceptions\`\`.**
   * **\`\`UserWarning\`\`** – Na primeira divisão por data, com o total e o número
   * **aproximado de requisições, e, com \`\`auto_chunk=False\`\`, quando a**
   * **coleta para no teto.**
@@ -19019,7 +19082,7 @@ Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver [`
 
 #### cjsg(pesquisa, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).
+Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.
 
 Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
 recursais dos juizados), na mesma busca, e a coluna `instancia` diz
@@ -19051,8 +19114,9 @@ parecem erros”, na página Convenções da API da documentação.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo da pesquisa livre do portal, procurado no texto da
-    decisão, e não só na ementa; para exigir o termo na ementa,
-    use `ementa`.
+    decisão, e não só na ementa; para exigir o termo na ementa, use
+    `ementa`. Palavras soltas trazem as decisões com todas elas;
+    aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Ignorado com
     `count_only=True`, com `UserWarning`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgesajpuro) de `InputCJSGEsajPuro`.
@@ -19708,10 +19772,11 @@ apelido de [`InputCJSGTJDFT`](reference/tjdft.html.md#juscraper.courts.tjdft.sch
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência na API do `jurisdf.tjdft.jus.br`.
+Busca acórdãos e decisões monocráticas no TJDFT; com `data_julgamento_*`, só acórdãos.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre. Palavras soltas trazem as decisões
+    com todas elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjdft) de `InputCJSGTJDFT`.
 * **Tipo de retorno:**
@@ -19967,10 +20032,13 @@ As cópias ficam na tabela, como o portal as entrega; [`cjsg()`](reference/tjes.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência do 2º grau e das turmas recursais no TJES.
+Busca acórdãos do PJe no TJES, com as turmas recursais; monocráticas e bases antigas, só com `core`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca. Palavras soltas trazem as decisões com
+    qualquer uma delas; para exigir todas, ligue-as com `AND`
+    (`"dano AND moral"`); aspas buscam a frase exata, como
+    `busca_exata`. `E` não liga as palavras.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjes) de `InputCJSGTJES`.
 * **Tipo de retorno:**
@@ -20347,7 +20415,7 @@ Cria o raspador; os argumentos estão na docstring da classe.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJGO (Projudi).
+Busca decisões no TJGO (Projudi), do 2º grau e das turmas recursais, sem dizer o tipo de cada uma.
 
 A busca exige um token do Cloudflare Turnstile a cada termo; as
 páginas seguintes do mesmo termo vêm sem token. O raspador abre o
@@ -20382,7 +20450,8 @@ junho. A tabela sai pequena ou vazia, sem aviso: numa série por mês,
 compare com um termo muito comum antes de ler uma queda.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; aspas duplas buscam a frase exata.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre. Palavras soltas trazem as decisões
+    com todas elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjgo) de `InputCJSGTJGO`.
 * **Levanta:**
@@ -20760,10 +20829,12 @@ Lê as páginas de [`cjsg_download()`](reference/tjmg.html.md#juscraper.courts.t
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca decisões no TJMG: acórdãos (o padrão), monocráticas, Vice-Presidência e turmas recursais.
+Busca acórdãos do 2º grau no TJMG; monocráticas, Vice-Presidência e turmas recursais, só com `base`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado na ementa. Palavras
+    soltas trazem as decisões com todas elas; aspas buscam a frase
+    exata. Fora dos acórdãos, quem escolhe é `modo_busca`.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Na busca
     categorizada (acórdãos de repetitivos), uma lista por categoria,
     vale para cada lista.
@@ -21801,7 +21872,7 @@ gravam de novo, sai uma vez, também no `.resultado` do erro.
 
 #### cjsg(pesquisa, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).
+Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.
 
 Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
 recursais dos juizados), na mesma busca, e a coluna `instancia` diz
@@ -21833,8 +21904,9 @@ parecem erros”, na página Convenções da API da documentação.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo da pesquisa livre do portal, procurado no texto da
-    decisão, e não só na ementa; para exigir o termo na ementa,
-    use `ementa`.
+    decisão, e não só na ementa; para exigir o termo na ementa, use
+    `ementa`. Palavras soltas trazem as decisões com todas elas;
+    aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Ignorado com
     `count_only=True`, com `UserWarning`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgesajpuro) de `InputCJSGEsajPuro`.
@@ -22635,7 +22707,14 @@ Lê as respostas de [`cjsg_download()`](reference/tjmt.html.md#juscraper.courts.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Pesquisa acórdãos ou decisões monocráticas do TJMT.
+Busca acórdãos no TJMT; decisões monocráticas, só com `tipo_consulta`, e sem os acórdãos.
+
+O padrão deixa as monocráticas de fora, e um
+[`MonocraticasDeForaWarning`](reference/excecoes.html.md#juscraper.common.exceptions.MonocraticasDeForaWarning) diz quantas
+a mesma busca tem, pela contagem que já vem na resposta. Para ter os dois
+tipos, busque também com `tipo_consulta="DecisaoMonocratica"` e junte as
+tabelas; a coluna `tipo` diz o de cada linha. Os dois trazem as decisões
+das turmas recursais.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre buscado no documento.
@@ -22852,7 +22931,7 @@ apelido de [`InputCJSGTJPA`](reference/tjpa.html.md#juscraper.courts.tjpa.schema
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência do 2º grau e das turmas recursais no TJPA.
+Busca acórdãos e decisões monocráticas do 2º grau e das turmas recursais no TJPA.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, procurado na ementa e no inteiro teor; o portal
@@ -23107,10 +23186,16 @@ apelido de [`InputCJSGTJPB`](reference/tjpb.html.md#juscraper.courts.tjpb.schema
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJPB.
+Busca acórdãos no TJPB; decisões monocráticas, só com `decisoes=True`, e sem os acórdãos.
+
+Vêm as decisões das câmaras, do Pleno e das turmas recursais, e a tabela
+não diz de quem é cada uma. Para ter acórdãos e monocráticas, faça as duas
+buscas e junte as tabelas.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, buscado na ementa.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, buscado na ementa. Palavras soltas trazem as
+    decisões com todas elas, em qualquer ordem; as aspas não mudam
+    isso, e o portal não busca a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 10 resultados; `None` baixa todas. O
     portal entrega só os 10.000 primeiros resultados.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjpb) de `InputCJSGTJPB`.
@@ -23119,8 +23204,9 @@ Busca jurisprudência no TJPB.
 
 O portal aplica `data_julgamento_*` a datas diferentes. Com
 `pesquisa`, à da coluna `data_julgamento`, a da ementa, que é a do
-acórdão do processo. Sem `pesquisa`, à do próprio documento: vêm todas
-as decisões dadas no período, com essa data em `data_documento`, e
+acórdão do processo. Sem `pesquisa`, à do próprio documento: vêm
+todos os acórdãos (ou, com `decisoes=True`, todas as monocráticas) do
+período, com essa data em `data_documento`, e
 `data_julgamento` pode ser de outro período ou vazia. Para tê-la, a
 busca sem `pesquisa` e com data é feita um dia por vez ou, com menos
 decisões que dias no período, com um pedido a mais por decisão. Com
@@ -23669,11 +23755,16 @@ Um por instância, compartilhado entre threads; usado em
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no +Jurisprudência do TJPE.
+Busca acórdãos no TJPE; decisões monocráticas, só com `tipo_decisao`.
+
+Vêm as decisões do 2º grau e das turmas recursais, e `instancia` diz de
+quem é cada uma. `tipo_decisao="todos"` traz os dois tipos.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, até 100 caracteres, com os operadores do
     portal (`E`, `OU`, `NAO`, `PROX`, aspas e `*`).
+    Palavras soltas trazem as decisões com todas elas; aspas buscam
+    a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. A
     página além da 100 (o teto de 10.000 decisões) levanta
     `ValueError` antes da requisição.
@@ -23863,10 +23954,11 @@ apelido de [`InputCJSGTJPI`](reference/tjpi.html.md#juscraper.courts.tjpi.schema
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJPI.
+Busca acórdãos, decisões terminativas (monocráticas), súmulas e teses no TJPI, com as turmas recursais.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório. Palavras soltas trazem
+    as decisões com todas elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjpi) de `InputCJSGTJPI`.
 * **Tipo de retorno:**
@@ -24236,10 +24328,12 @@ uma versão anterior.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência do TJPR.
+Busca acórdãos e monocráticas no TJPR; com termo, as monocráticas sem ementa só com `buscar_em`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado no campo de `buscar_em`.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado no campo de
+    `buscar_em`. Palavras soltas trazem as decisões com todas
+    elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` busca todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjpr) de `InputCJSGTJPR`.
 * **Tipo de retorno:**
@@ -24580,7 +24674,7 @@ Lê as páginas de [`cjsg_download()`](reference/tjrj.html.md#juscraper.courts.t
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca acórdãos e decisões monocráticas da 2ª instância e da Turma Recursal no TJRJ.
+Busca acórdãos e decisões monocráticas da 2ª instância e das turmas recursais no TJRJ.
 
 O portal busca uma origem por vez: a pesquisa faz uma busca na 2ª
 instância e outra na Turma Recursal, e a tabela traz primeiro as linhas
@@ -24597,7 +24691,8 @@ amplo em todos os anos leva horas ou dias: restrinja os anos ou use
 `retomada`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório. Palavras soltas trazem
+    as decisões com todas elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based de cada busca (instância e competência),
     das decisões mais recentes às mais antigas; `None` baixa
     todas. A última que o portal entrega é a 1.999. Elas andam
@@ -24911,13 +25006,23 @@ apelido de [`InputCJSGTJRN`](reference/tjrn.html.md#juscraper.courts.tjrn.schema
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJRN.
+Busca acórdãos no TJRN, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`.
+
+Por padrão, o termo é procurado na ementa, e as monocráticas, as sentenças
+e os despachos quase nunca têm uma: a busca aceita todos os tipos, mas traz
+na prática só acórdãos, do tribunal e das turmas recursais. “dano moral”,
+em março de 2025, achava 1.185 decisões na ementa e 6.222 no inteiro
+teor, com `buscar_em="inteiro_teor"`. A busca com
+termo que os alcança avisa, com
+[`TermoSoNaEmentaWarning`](reference/excecoes.html.md#juscraper.common.exceptions.TermoSoNaEmentaWarning), salvo se a
+chamada escolhe `buscar_em`.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo procurado no campo de `buscar_em` (por padrão, a
-    ementa). O portal ignora as preposições e as conjunções `e` e
-    `ou` em minúsculas: termo só com elas, como `"de"`, conta
-    como busca vazia.
+    ementa). Palavras soltas trazem as decisões com todas elas;
+    aspas buscam a frase exata. O portal ignora as preposições e as
+    conjunções `e` e `ou` em minúsculas: termo só com elas,
+    como `"de"`, conta como busca vazia.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjrn) de `InputCJSGTJRN`.
 * **Tipo de retorno:**
@@ -24944,6 +25049,10 @@ trouxer nada.
   * **ValidationError** – Filtro inválido, combinação que o portal não
         atende, ou id no lugar do nome em `classe`,
         `orgao_julgador`, `relator` ou `colegiado`.
+* **Avisos:**
+  * **\`\`TermoSoNaEmentaWarning\`\`** – Busca com termo na ementa que alcança
+  * **tipos quase sempre sem ementa. Subclasse de \`\`UserWarning\`\`, em**
+  * **\`\`juscraper.common.exceptions\`\`.**
 * **Retorna:**
   Uma linha por decisão. `instancia` diz de quem ela é
   : (`"segundo_grau"`, `"turma_recursal"` ou, no 1º grau, vazia).
@@ -25155,10 +25264,13 @@ apelido de [`InputCJSGTJRO`](reference/tjro.html.md#juscraper.courts.tjro.schema
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJRO.
+Busca ementas e acórdãos no TJRO; decisões monocráticas, sentenças e votos, só com `tipo`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre. Palavras soltas trazem as decisões
+    com qualquer uma delas; para exigir todas, ligue-as com `AND`
+    (`"dano AND moral"`); aspas buscam a frase exata, como
+    `termo_exato`. `E` não liga as palavras.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. O
     portal entrega só os 10.000 primeiros resultados.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjro) de `InputCJSGTJRO`.
@@ -25414,10 +25526,12 @@ apelido de [`InputCJSGTJRR`](reference/tjrr.html.md#juscraper.courts.tjrr.schema
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca acórdãos e decisões monocráticas no TJRR.
+Busca acórdãos e decisões monocráticas do 2º grau e da Turma Recursal no TJRR.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado na ementa.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado na ementa. Palavras
+    soltas trazem as decisões com todas elas; aspas buscam a frase
+    exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Acórdãos e
     monocráticas têm paginação própria no portal: a página `n`
     traz a página `n` de cada tabela (até 10 + 10 linhas), e
@@ -25645,10 +25759,11 @@ de conexão, e prazo de conexão curto para o portal fora do ar falhar logo.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência do TJRS.
+Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o antigo Tribunal de Alçada.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório. Palavras soltas trazem
+    as decisões com todas elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` busca todas. `paginas=3` baixa
     as páginas 1 a 3.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjrs) de `InputCJSGTJRS`.
@@ -25894,7 +26009,16 @@ repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às v
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJSC.
+Busca acórdãos no TJSC, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`.
+
+Por padrão, o termo é procurado na ementa, e as monocráticas, as sentenças
+e os despachos quase nunca têm uma: a busca aceita todos os tipos, mas traz
+na prática só acórdãos, do tribunal e das turmas recursais. Em 24/12/2026,
+“direito” achava 0 sentenças na ementa e 77.583 no inteiro teor, com
+`buscar_em="inteiro_teor"`. A busca com
+termo que os alcança avisa, com
+[`TermoSoNaEmentaWarning`](reference/excecoes.html.md#juscraper.common.exceptions.TermoSoNaEmentaWarning), salvo se a
+chamada escolhe `buscar_em` e não pede esses tipos.
 
 O portal só ordena pela data, e as decisões do mesmo dia trocam de lugar
 entre um pedido e outro: uma página pode repetir uma decisão de outra e
@@ -25908,7 +26032,9 @@ Com `paginas`, a tabela sai como o portal a entrega; para achar as
 repetidas, compare `id_jurisprudencia`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado no campo de `buscar_em`.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado no campo de
+    `buscar_em`. Palavras soltas trazem as decisões com todas
+    elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcjsgtjsc) de `InputCJSGTJSC`.
 * **Levanta:**
@@ -25923,6 +26049,9 @@ repetidas, compare `id_jurisprudencia`.
   * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – A coleta para depois de alguma página baixada;
         `resultado` traz as que vieram.
 * **Avisos:**
+  * **\`\`TermoSoNaEmentaWarning\`\`** – Busca com termo na ementa que alcança
+  * **tipos quase sempre sem ementa. Subclasse de \`\`UserWarning\`\`, em**
+  * **\`\`juscraper.common.exceptions\`\`.**
   * **\`\`UserWarning\`\`** – Registro sem número de processo (nem link nem texto
   * **\`\`<numero>/TJSC\`\`), que sai com \`\`processo\`\` vazio; ou a busca**
   * **inteira que, depois de repassar as páginas, ainda não soma o total; ou**
@@ -26264,7 +26393,7 @@ Define a pasta base dos downloads.
 
 #### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).
+Busca acórdãos no eSAJ do TJSP (CJSG); monocráticas, só com `tipo_decisao`; as do eproc, só com `fonte`.
 
 Com `fonte="esaj"` (o default), busca no eSAJ, como
 `EsajSearchScraper.cjsg`, mas `pesquisa` aceita string vazia,
@@ -26304,8 +26433,9 @@ Os filtros `assunto_eproc`, `classe_eproc`,
 `fonte="eproc"` e recebem o nome, e não o id, como no [`cjpg()`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cjpg).
 
 * **Parâmetros:**
-  * **pesquisa** – Termo livre buscado no acórdão e na ementa. Vazio, a
-    busca vai só pelos filtros. Até 120 caracteres.
+  * **pesquisa** – Termo livre buscado no acórdão e na ementa. Palavras
+    soltas trazem as decisões com todas elas; aspas buscam a frase
+    exata. Vazio, a busca vai só pelos filtros. Até 120 caracteres.
   * **paginas** – Páginas 1-based; `None` baixa todas. Com `"ambos"`,
     vale para cada fonte.
   * **\*\*kwargs** – [Filtros](filtros.html.md#inputcjsgtjsp) de `InputCJSGTJSP`.
@@ -27803,7 +27933,7 @@ apelido de [`InputCJPGTJTO`](reference/tjto.html.md#juscraper.courts.tjto.schema
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência do 2º grau e das turmas recursais no TJTO.
+Busca acórdãos no TJTO, com as turmas recursais; monocráticas e sentenças, só com `tipo_documento`.
 
 Os acórdãos das duas instâncias vêm na mesma busca, na ordem pedida.
 As monocráticas (`tipo_documento="decisoes"`) custam uma busca por
@@ -27812,7 +27942,9 @@ grau: vêm primeiro as do tribunal, e depois as das turmas. As
 sentenças são só das turmas, porque o tribunal não as tem.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre. Palavras soltas trazem as decisões
+    com qualquer uma delas; para exigir todas, ligue-as com `E`
+    ou `AND` (`"dano E moral"`); aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. Nas
     monocráticas, valem para cada busca: `paginas=1` traz a
     primeira de cada instância. A menor página pedida sai
@@ -28665,7 +28797,7 @@ apelido de [`InputCJSGTRF3`](reference/trf3.html.md#juscraper.courts.trf3.cjsg_s
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência do TRF3 e das Turmas Recursais dos JEFs (`web.trf3.jus.br/jurisprudencia`).
+Busca acórdãos do TRF3 e das Turmas Recursais dos JEFs; decisões monocráticas, só com `base`.
 
 O portal guarda as Turmas Recursais numa aba à parte: a pesquisa faz
 uma busca no TRF3 e outra nelas, nessa ordem, e `turmas_recursais=False`
@@ -28680,9 +28812,10 @@ sem o TLS de navegador, o Akamai do portal costuma deixar a busca sem
 resposta até o timeout.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Texto da pesquisa livre, com os operadores do
-    portal (operador padrão `e`). Pode ficar vazio quando outro
-    critério for informado.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Texto da pesquisa livre, com os operadores do portal
+    (operador padrão `e`). Palavras soltas trazem as decisões com
+    todas elas; aspas buscam a frase exata. Pode ficar vazio quando
+    outro critério for informado.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa
     todas. Valem para cada busca: `paginas=1` traz a primeira
     de cada instância. Páginas além do total são ignoradas sem requisição.
@@ -29764,7 +29897,8 @@ caixa, num pedido a mais na primeira busca que a usa.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre buscado no texto da comunicação; dispensável
-    com `numero_processo`.
+    com `numero_processo`. Palavras soltas trazem as comunicações
+    com todas elas.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based: `int` (`3` são as três primeiras),
     `list`, `range` ou `None` (todas).
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputlistarcomunicacoescomunicacnj) de
@@ -30211,7 +30345,7 @@ Liga (`1`) ou desliga (`0`) a barra de progresso das páginas.
 
 #### listar_decisoes(pesquisa=None, paginas=None, \*\*kwargs)
 
-Consulta a Jurisprudência Nacional da Justiça do Trabalho.
+Consulta a jurisprudência da Justiça do Trabalho: acórdãos; os outros tipos, só com `colecao`.
 
 O backend entrega ao usuário não autenticado só os 200 primeiros
 documentos de uma busca (20 páginas de 10, ou 40 de 5) e para a
@@ -30257,6 +30391,7 @@ mais parecidos se a busca não trouxer nada.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre (parâmetro `texto`). Obrigatório.
+    Palavras soltas trazem os documentos com qualquer uma delas.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Página além do
     200º documento levanta `ValueError` antes de qualquer
     requisição.
@@ -32117,5 +32252,37 @@ Para a forma interna conferida depois de `exigir_json` (objeto sem a chave esper
   * **url** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Endereço que vai na mensagem. `None` usa `response.url`.
 * **Tipo de retorno:**
   [*InvalidJSONResponseError*](reference/excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError)
+
+## Avisos do escopo do `cjsg`
+
+Classes dos avisos sobre o escopo do `cjsg`: em `common`, porque os schemas dos raspadores também os emitem.
+
+### *exception* juscraper.common.exceptions.EscoposDiferentesWarning
+
+Base: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Aviso de que `jus.cjsg` junta tribunais que buscam conjuntos diferentes de decisões.
+
+As contagens por tribunal não são comparáveis (ver `docs/varios-tribunais.md`). Subclasse de `UserWarning`,
+para quem já sabe disso silenciar só este aviso:
+`warnings.filterwarnings("ignore", category=EscoposDiferentesWarning)`.
+
+### *exception* juscraper.common.exceptions.MonocraticasDeForaWarning
+
+Base: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Aviso de que a busca do `cjsg`, como pedida, deixa de fora decisões monocráticas que o portal tem.
+
+Sai no TJMT, com a contagem, e no TJBA. Subclasse de `UserWarning`, para silenciar só este aviso:
+`warnings.filterwarnings("ignore", category=MonocraticasDeForaWarning)`.
+
+### *exception* juscraper.common.exceptions.TermoSoNaEmentaWarning
+
+Base: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Aviso de que o termo é procurado na ementa, que monocráticas e sentenças quase nunca têm.
+
+Sai no `cjsg` do TJSC e do TJRN. Subclasse de `UserWarning`, para silenciar só este aviso:
+`warnings.filterwarnings("ignore", category=TermoSoNaEmentaWarning)`.
 
 

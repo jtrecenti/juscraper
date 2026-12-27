@@ -46,7 +46,8 @@ caixa, num pedido a mais na primeira busca que a usa.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre buscado no texto da comunicação; dispensável
-    com `numero_processo`.
+    com `numero_processo`. Palavras soltas trazem as comunicações
+    com todas elas.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based: `int` (`3` são as três primeiras),
     `list`, `range` ou `None` (todas).
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputlistarcomunicacoescomunicacnj) de

@@ -40,13 +40,23 @@ apelido de [`InputCJSGTJRN`](#juscraper.courts.tjrn.schemas.InputCJSGTJRN)
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJRN.
+Busca acórdãos no TJRN, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`.
+
+Por padrão, o termo é procurado na ementa, e as monocráticas, as sentenças
+e os despachos quase nunca têm uma: a busca aceita todos os tipos, mas traz
+na prática só acórdãos, do tribunal e das turmas recursais. “dano moral”,
+em março de 2025, achava 1.185 decisões na ementa e 6.222 no inteiro
+teor, com `buscar_em="inteiro_teor"`. A busca com
+termo que os alcança avisa, com
+[`TermoSoNaEmentaWarning`](excecoes.html.md#juscraper.common.exceptions.TermoSoNaEmentaWarning), salvo se a
+chamada escolhe `buscar_em`.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo procurado no campo de `buscar_em` (por padrão, a
-    ementa). O portal ignora as preposições e as conjunções `e` e
-    `ou` em minúsculas: termo só com elas, como `"de"`, conta
-    como busca vazia.
+    ementa). Palavras soltas trazem as decisões com todas elas;
+    aspas buscam a frase exata. O portal ignora as preposições e as
+    conjunções `e` e `ou` em minúsculas: termo só com elas,
+    como `"de"`, conta como busca vazia.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjrn) de `InputCJSGTJRN`.
 * **Tipo de retorno:**
@@ -73,6 +83,10 @@ trouxer nada.
   * **ValidationError** – Filtro inválido, combinação que o portal não
         atende, ou id no lugar do nome em `classe`,
         `orgao_julgador`, `relator` ou `colegiado`.
+* **Avisos:**
+  * **\`\`TermoSoNaEmentaWarning\`\`** – Busca com termo na ementa que alcança
+  * **tipos quase sempre sem ementa. Subclasse de \`\`UserWarning\`\`, em**
+  * **\`\`juscraper.common.exceptions\`\`.**
 * **Retorna:**
   Uma linha por decisão. `instancia` diz de quem ela é
   : (`"segundo_grau"`, `"turma_recursal"` ou, no 1º grau, vazia).

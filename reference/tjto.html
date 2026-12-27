@@ -527,7 +527,7 @@ Os perfis de <code class="docutils literal notranslate"><span class="pre">politi
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjto.client.TJTOScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Busca jurisprudência do 2º grau e das turmas recursais no TJTO.</p>
+<dd><p>Busca acórdãos no TJTO, com as turmas recursais; monocráticas e sentenças, só com <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>.</p>
 <p>Os acórdãos das duas instâncias vêm na mesma busca, na ordem pedida.
 As monocráticas (<code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;decisoes&quot;</span></code>) custam uma busca por
 instância, porque o portal guarda as turmas recursais junto do 1º
@@ -536,7 +536,9 @@ sentenças são só das turmas, porque o tribunal não as tem.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre. Palavras soltas trazem as decisões
+com qualquer uma delas; para exigir todas, ligue-as com <code class="docutils literal notranslate"><span class="pre">E</span></code>
+ou <code class="docutils literal notranslate"><span class="pre">AND</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;dano</span> <span class="pre">E</span> <span class="pre">moral&quot;</span></code>); aspas buscam a frase exata.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 100 decisões; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. Nas
 monocráticas, valem para cada busca: <code class="docutils literal notranslate"><span class="pre">paginas=1</span></code> traz a
 primeira de cada instância. A menor página pedida sai

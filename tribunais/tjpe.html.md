@@ -17,7 +17,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                      | O que faz                                                                                    |
 |-------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
 | [`cpopg`](../reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cpopg)       | Consulta processos de 1º grau na consulta pública do PJe do TJPE.                            |
-| [`cjsg`](../reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cjsg)         | Busca jurisprudência no +Jurisprudência do TJPE.                                             |
+| [`cjsg`](../reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.cjsg)         | Busca acórdãos no TJPE; decisões monocráticas, só com `tipo_decisao`.                        |
 | [`vinculos`](../reference/tjpe.html.md#juscraper.courts.tjpe.client.TJPEScraper.vinculos) | Lista os processos ligados a cada número pelo campo “Processo referência” do PJe de 1º grau. |
 
 ## O site que o juscraper consulta

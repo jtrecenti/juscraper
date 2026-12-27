@@ -542,7 +542,13 @@ dele. Sai na 0.9.0.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjmt.client.TJMTScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Pesquisa acórdãos ou decisões monocráticas do TJMT.</p>
+<dd><p>Busca acórdãos no TJMT; decisões monocráticas, só com <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code>, e sem os acórdãos.</p>
+<p>O padrão deixa as monocráticas de fora, e um
+<a class="reference internal" href="excecoes.html#juscraper.common.exceptions.MonocraticasDeForaWarning" title="juscraper.common.exceptions.MonocraticasDeForaWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">MonocraticasDeForaWarning</span></code></a> diz quantas
+a mesma busca tem, pela contagem que já vem na resposta. Para ter os dois
+tipos, busque também com <code class="docutils literal notranslate"><span class="pre">tipo_consulta=&quot;DecisaoMonocratica&quot;</span></code> e junte as
+tabelas; a coluna <code class="docutils literal notranslate"><span class="pre">tipo</span></code> diz o de cada linha. Os dois trazem as decisões
+das turmas recursais.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

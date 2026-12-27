@@ -63,7 +63,13 @@ Tencent Captcha de arrastar, validado no servidor, que pede uma pessoa
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJBA.
+Busca acórdãos no TJBA; as monocráticas do PJe, com termo de busca, só com `tipo_acordaos=False`.
+
+Vêm as decisões do 2º grau e das turmas recursais. Na busca com termo, o
+portal deixa de fora as monocráticas do PJe, o sistema atual, mesmo com os
+dois tipos ligados: um
+[`MonocraticasDeForaWarning`](excecoes.html.md#juscraper.common.exceptions.MonocraticasDeForaWarning) avisa. Sem
+termo, elas vêm.
 
 O portal desempata de um jeito diferente a cada pedido as decisões da
 mesma data de publicação, e a paginação repete umas e perde outras com o
@@ -80,7 +86,10 @@ maior, com um período curto, evita isso. Com
 repetida sai em `DecisoesRepetidasWarning`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca. Palavras soltas trazem as decisões com
+    qualquer uma delas; para exigir todas, ligue-as com `AND`
+    (`"dano AND moral"`); aspas buscam a frase exata. `E` não
+    liga as palavras: conta como mais uma.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. O portal entrega só
     os 10.000 primeiros resultados.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjba) de `InputCJSGTJBA`.
@@ -114,6 +123,9 @@ raspador.
         divisão por data; `.resultado` traz o que foi baixado, e a
         mensagem, o intervalo ou as páginas que faltam.
 * **Avisos:**
+  * **\`\`MonocraticasDeForaWarning\`\`** – Busca com termo e os dois tipos, que
+  * **deixa de fora as monocráticas do PJe, publicadas de 2020 em diante.**
+  * **Subclasse de \`\`UserWarning\`\`, em \`\`juscraper.common.exceptions\`\`.**
   * **\`\`UserWarning\`\`** – Na primeira divisão por data, com o total e o número
   * **aproximado de requisições, e, com \`\`auto_chunk=False\`\`, quando a**
   * **coleta para no teto.**

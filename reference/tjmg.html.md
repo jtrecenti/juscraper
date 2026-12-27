@@ -79,10 +79,12 @@ Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjmg.client.TJMGScraper
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca decisões no TJMG: acórdãos (o padrão), monocráticas, Vice-Presidência e turmas recursais.
+Busca acórdãos do 2º grau no TJMG; monocráticas, Vice-Presidência e turmas recursais, só com `base`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado na ementa. Palavras
+    soltas trazem as decisões com todas elas; aspas buscam a frase
+    exata. Fora dos acórdãos, quem escolhe é `modo_busca`.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Na busca
     categorizada (acórdãos de repetitivos), uma lista por categoria,
     vale para cada lista.

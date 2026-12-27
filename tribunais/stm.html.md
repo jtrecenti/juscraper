@@ -16,7 +16,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 | Método                                                                                                                                | O que faz                                                                                          |
 |---------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
-| [`cjsg`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.cjsg)                                     | Busca jurisprudência do STM.                                                                       |
+| [`cjsg`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.cjsg)                                     | Busca jurisprudência do STM, em todos os tipos de documento que o portal publica.                  |
 | [`baixar_inteiro_teor`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor)       | Baixa o PDF do inteiro teor de um acórdão do STM, como o tribunal o publica.                       |
 | [`baixar_inteiros_teores`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de cada linha do cjsg; ver `baixar_inteiro_teor`.                      |
 | [`baixar_modais`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.baixar_modais)                   | Baixa os modais de cada acórdão: referência legislativa, notas e indexação (tesauro).              |

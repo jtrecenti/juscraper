@@ -14,11 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                                | O que faz                                                                      |
-|---------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| [`cjsg`](../reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.cjsg)                                     | Busca jurisprudência do TSE ou dos TREs no portal `jurisprudencia.tse.jus.br`. |
-| [`baixar_inteiro_teor`](../reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor)       | Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.                |
-| [`baixar_inteiros_teores`](../reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de várias decisões, uma linha por decisão.         |
+| Método                                                                                                                                | O que faz                                                                                        |
+|---------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.cjsg)                                     | Busca acórdãos e resoluções do TSE; monocráticas, só com `tipo_decisao`, e TREs, com `tribunal`. |
+| [`baixar_inteiro_teor`](../reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor)       | Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.                                  |
+| [`baixar_inteiros_teores`](../reference/tse.html.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de várias decisões, uma linha por decisão.                           |
 
 ## O site que o juscraper consulta
 

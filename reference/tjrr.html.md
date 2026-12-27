@@ -41,10 +41,12 @@ apelido de [`InputCJSGTJRR`](#juscraper.courts.tjrr.schemas.InputCJSGTJRR)
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca acórdãos e decisões monocráticas no TJRR.
+Busca acórdãos e decisões monocráticas do 2º grau e da Turma Recursal no TJRR.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado na ementa.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado na ementa. Palavras
+    soltas trazem as decisões com todas elas; aspas buscam a frase
+    exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Acórdãos e
     monocráticas têm paginação própria no portal: a página `n`
     traz a página `n` de cada tabela (até 10 + 10 linhas), e

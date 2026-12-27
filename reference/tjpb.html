@@ -521,11 +521,16 @@ na mesma plataforma desenvolvida pelo TJRN (Laravel e Elasticsearch).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjpb.client.TJPBScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpb.client.TJPBScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Busca jurisprudência no TJPB.</p>
+<dd><p>Busca acórdãos no TJPB; decisões monocráticas, só com <code class="docutils literal notranslate"><span class="pre">decisoes=True</span></code>, e sem os acórdãos.</p>
+<p>Vêm as decisões das câmaras, do Pleno e das turmas recursais, e a tabela
+não diz de quem é cada uma. Para ter acórdãos e monocráticas, faça as duas
+buscas e junte as tabelas.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo livre, buscado na ementa.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo livre, buscado na ementa. Palavras soltas trazem as
+decisões com todas elas, em qualquer ordem; as aspas não mudam
+isso, e o portal não busca a frase exata.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 10 resultados; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. O
 portal entrega só os 10.000 primeiros resultados.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgtjpb"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPB</span></code>.</p></li>
@@ -537,8 +542,9 @@ portal entrega só os 10.000 primeiros resultados.</p></li>
 </dl>
 <p>O portal aplica <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> a datas diferentes. Com
 <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, à da coluna <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, a da ementa, que é a do
-acórdão do processo. Sem <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, à do próprio documento: vêm todas
-as decisões dadas no período, com essa data em <code class="docutils literal notranslate"><span class="pre">data_documento</span></code>, e
+acórdão do processo. Sem <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, à do próprio documento: vêm
+todos os acórdãos (ou, com <code class="docutils literal notranslate"><span class="pre">decisoes=True</span></code>, todas as monocráticas) do
+período, com essa data em <code class="docutils literal notranslate"><span class="pre">data_documento</span></code>, e
 <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> pode ser de outro período ou vazia. Para tê-la, a
 busca sem <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> e com data é feita um dia por vez ou, com menos
 decisões que dias no período, com um pedido a mais por decisão. Com

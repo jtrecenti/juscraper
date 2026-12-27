@@ -14,9 +14,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                                       |
-|-----------------------------------------------------------------------------------------------------|-------------------------------------------------|
-| [`cjsg`](../reference/tjrr.html.md#juscraper.courts.tjrr.client.TJRRScraper.cjsg) | Busca acórdãos e decisões monocráticas no TJRR. |
+| Método                                                                                              | O que faz                                                                      |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjrr.html.md#juscraper.courts.tjrr.client.TJRRScraper.cjsg) | Busca acórdãos e decisões monocráticas do 2º grau e da Turma Recursal no TJRR. |
 
 ## O site que o juscraper consulta
 

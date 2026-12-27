@@ -72,7 +72,7 @@ Define a pasta base dos downloads.
 
 #### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) = '', paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).
+Busca acórdãos no eSAJ do TJSP (CJSG); monocráticas, só com `tipo_decisao`; as do eproc, só com `fonte`.
 
 Com `fonte="esaj"` (o default), busca no eSAJ, como
 `EsajSearchScraper.cjsg`, mas `pesquisa` aceita string vazia,
@@ -112,8 +112,9 @@ Os filtros `assunto_eproc`, `classe_eproc`,
 `fonte="eproc"` e recebem o nome, e não o id, como no [`cjpg()`](#juscraper.courts.tjsp.client.TJSPScraper.cjpg).
 
 * **Parâmetros:**
-  * **pesquisa** – Termo livre buscado no acórdão e na ementa. Vazio, a
-    busca vai só pelos filtros. Até 120 caracteres.
+  * **pesquisa** – Termo livre buscado no acórdão e na ementa. Palavras
+    soltas trazem as decisões com todas elas; aspas buscam a frase
+    exata. Vazio, a busca vai só pelos filtros. Até 120 caracteres.
   * **paginas** – Páginas 1-based; `None` baixa todas. Com `"ambos"`,
     vale para cada fonte.
   * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtjsp) de `InputCJSGTJSP`.

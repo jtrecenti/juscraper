@@ -14,9 +14,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                                           |
-|-----------------------------------------------------------------------------------------------------|-----------------------------------------------------|
-| [`cjsg`](../reference/tjmt.html.md#juscraper.courts.tjmt.client.TJMTScraper.cjsg) | Pesquisa acórdãos ou decisões monocráticas do TJMT. |
+| Método                                                                                              | O que faz                                                                                 |
+|-----------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjmt.html.md#juscraper.courts.tjmt.client.TJMTScraper.cjsg) | Busca acórdãos no TJMT; decisões monocráticas, só com `tipo_consulta`, e sem os acórdãos. |
 
 ## O site que o juscraper consulta
 

@@ -546,7 +546,12 @@ Tencent Captcha de arrastar, validado no servidor, que pede uma pessoa
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.client.TJBAScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjba.client.TJBAScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Busca jurisprudência no TJBA.</p>
+<dd><p>Busca acórdãos no TJBA; as monocráticas do PJe, com termo de busca, só com <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code>.</p>
+<p>Vêm as decisões do 2º grau e das turmas recursais. Na busca com termo, o
+portal deixa de fora as monocráticas do PJe, o sistema atual, mesmo com os
+dois tipos ligados: um
+<a class="reference internal" href="excecoes.html#juscraper.common.exceptions.MonocraticasDeForaWarning" title="juscraper.common.exceptions.MonocraticasDeForaWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">MonocraticasDeForaWarning</span></code></a> avisa. Sem
+termo, elas vêm.</p>
 <p>O portal desempata de um jeito diferente a cada pedido as decisões da
 mesma data de publicação, e a paginação repete umas e perde outras com o
 total certo. Também guarda em dobro muitas decisões do SAJ e do Projudi,
@@ -563,7 +568,10 @@ repetida sai em <code class="xref py py-class docutils literal notranslate"><spa
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca. Palavras soltas trazem as decisões com
+qualquer uma delas; para exigir todas, ligue-as com <code class="docutils literal notranslate"><span class="pre">AND</span></code>
+(<code class="docutils literal notranslate"><span class="pre">&quot;dano</span> <span class="pre">AND</span> <span class="pre">moral&quot;</span></code>); aspas buscam a frase exata. <code class="docutils literal notranslate"><span class="pre">E</span></code> não
+liga as palavras: conta como mais uma.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. O portal entrega só
 os 10.000 primeiros resultados.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgtjba"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJBA</span></code>.</p></li>
@@ -603,6 +611,9 @@ raspador.</p>
 </dd>
 <dt class="field-even">Avisos<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
+<li><p><strong>``MonocraticasDeForaWarning``</strong> – Busca com termo e os dois tipos, que</p></li>
+<li><p><strong>deixa de fora as monocráticas do PJe, publicadas de 2020 em diante.</strong></p></li>
+<li><p><strong>Subclasse de ``UserWarning``, em ``juscraper.common.exceptions``.</strong></p></li>
 <li><p><strong>``UserWarning``</strong> – Na primeira divisão por data, com o total e o número</p></li>
 <li><p><strong>aproximado de requisições, e, com ``auto_chunk=False``, quando a</strong></p></li>
 <li><p><strong>coleta para no teto.</strong></p></li>

@@ -346,7 +346,7 @@ gravam de novo, sai uma vez, também no `.resultado` do erro.
 
 #### cjsg(pesquisa, paginas=None, \*\*kwargs)
 
-Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).
+Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.
 
 Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
 recursais dos juizados), na mesma busca, e a coluna `instancia` diz
@@ -378,8 +378,9 @@ parecem erros”, na página Convenções da API da documentação.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Termo da pesquisa livre do portal, procurado no texto da
-    decisão, e não só na ementa; para exigir o termo na ementa,
-    use `ementa`.
+    decisão, e não só na ementa; para exigir o termo na ementa, use
+    `ementa`. Palavras soltas trazem as decisões com todas elas;
+    aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Ignorado com
     `count_only=True`, com `UserWarning`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgesajpuro) de `InputCJSGEsajPuro`.

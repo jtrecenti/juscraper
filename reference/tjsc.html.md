@@ -47,7 +47,16 @@ repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às v
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJSC.
+Busca acórdãos no TJSC, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`.
+
+Por padrão, o termo é procurado na ementa, e as monocráticas, as sentenças
+e os despachos quase nunca têm uma: a busca aceita todos os tipos, mas traz
+na prática só acórdãos, do tribunal e das turmas recursais. Em 24/12/2026,
+“direito” achava 0 sentenças na ementa e 77.583 no inteiro teor, com
+`buscar_em="inteiro_teor"`. A busca com
+termo que os alcança avisa, com
+[`TermoSoNaEmentaWarning`](excecoes.html.md#juscraper.common.exceptions.TermoSoNaEmentaWarning), salvo se a
+chamada escolhe `buscar_em` e não pede esses tipos.
 
 O portal só ordena pela data, e as decisões do mesmo dia trocam de lugar
 entre um pedido e outro: uma página pode repetir uma decisão de outra e
@@ -61,7 +70,9 @@ Com `paginas`, a tabela sai como o portal a entrega; para achar as
 repetidas, compare `id_jurisprudencia`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado no campo de `buscar_em`.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado no campo de
+    `buscar_em`. Palavras soltas trazem as decisões com todas
+    elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjsc) de `InputCJSGTJSC`.
 * **Levanta:**
@@ -76,6 +87,9 @@ repetidas, compare `id_jurisprudencia`.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – A coleta para depois de alguma página baixada;
         `resultado` traz as que vieram.
 * **Avisos:**
+  * **\`\`TermoSoNaEmentaWarning\`\`** – Busca com termo na ementa que alcança
+  * **tipos quase sempre sem ementa. Subclasse de \`\`UserWarning\`\`, em**
+  * **\`\`juscraper.common.exceptions\`\`.**
   * **\`\`UserWarning\`\`** – Registro sem número de processo (nem link nem texto
   * **\`\`<numero>/TJSC\`\`), que sai com \`\`processo\`\` vazio; ou a busca**
   * **inteira que, depois de repassar as páginas, ainda não soma o total; ou**

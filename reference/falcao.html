@@ -524,7 +524,7 @@ temporária é criada no primeiro uso.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes">
 <span class="sig-name descname"><span class="pre">listar_decisoes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes" title="Link para esta definição">¶</a></dt>
-<dd><p>Consulta a Jurisprudência Nacional da Justiça do Trabalho.</p>
+<dd><p>Consulta a jurisprudência da Justiça do Trabalho: acórdãos; os outros tipos, só com <code class="docutils literal notranslate"><span class="pre">colecao</span></code>.</p>
 <p>O backend entrega ao usuário não autenticado só os 200 primeiros
 documentos de uma busca (20 páginas de 10, ou 40 de 5) e para a
 contagem em 10000. Com <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code> e mais de 200 documentos,
@@ -565,7 +565,8 @@ mais parecidos se a busca não trouxer nada.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre (parâmetro <code class="docutils literal notranslate"><span class="pre">texto</span></code>). Obrigatório.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre (parâmetro <code class="docutils literal notranslate"><span class="pre">texto</span></code>). Obrigatório.
+Palavras soltas trazem os documentos com qualquer uma delas.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. Página além do
 200º documento levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> antes de qualquer
 requisição.</p></li>

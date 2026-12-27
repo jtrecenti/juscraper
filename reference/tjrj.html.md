@@ -67,7 +67,7 @@ Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjrj.client.TJRJScraper
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca acórdãos e decisões monocráticas da 2ª instância e da Turma Recursal no TJRJ.
+Busca acórdãos e decisões monocráticas da 2ª instância e das turmas recursais no TJRJ.
 
 O portal busca uma origem por vez: a pesquisa faz uma busca na 2ª
 instância e outra na Turma Recursal, e a tabela traz primeiro as linhas
@@ -84,7 +84,8 @@ amplo em todos os anos leva horas ou dias: restrinja os anos ou use
 `retomada`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório. Palavras soltas trazem
+    as decisões com todas elas; aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based de cada busca (instância e competência),
     das decisões mais recentes às mais antigas; `None` baixa
     todas. A última que o portal entrega é a 1.999. Elas andam

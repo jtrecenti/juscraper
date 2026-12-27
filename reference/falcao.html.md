@@ -49,7 +49,7 @@ Liga (`1`) ou desliga (`0`) a barra de progresso das páginas.
 
 #### listar_decisoes(pesquisa=None, paginas=None, \*\*kwargs)
 
-Consulta a Jurisprudência Nacional da Justiça do Trabalho.
+Consulta a jurisprudência da Justiça do Trabalho: acórdãos; os outros tipos, só com `colecao`.
 
 O backend entrega ao usuário não autenticado só os 200 primeiros
 documentos de uma busca (20 páginas de 10, ou 40 de 5) e para a
@@ -95,6 +95,7 @@ mais parecidos se a busca não trouxer nada.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre (parâmetro `texto`). Obrigatório.
+    Palavras soltas trazem os documentos com qualquer uma delas.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Página além do
     200º documento levanta `ValueError` antes de qualquer
     requisição.

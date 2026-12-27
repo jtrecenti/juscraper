@@ -529,7 +529,15 @@ repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às v
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjsc.client.TJSCScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjsc.client.TJSCScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Busca jurisprudência no TJSC.</p>
+<dd><p>Busca acórdãos no TJSC, pela ementa; as monocráticas e as sentenças com o termo, só com <code class="docutils literal notranslate"><span class="pre">buscar_em</span></code>.</p>
+<p>Por padrão, o termo é procurado na ementa, e as monocráticas, as sentenças
+e os despachos quase nunca têm uma: a busca aceita todos os tipos, mas traz
+na prática só acórdãos, do tribunal e das turmas recursais. Em 24/12/2026,
+“direito” achava 0 sentenças na ementa e 77.583 no inteiro teor, com
+<code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>. A busca com
+termo que os alcança avisa, com
+<a class="reference internal" href="excecoes.html#juscraper.common.exceptions.TermoSoNaEmentaWarning" title="juscraper.common.exceptions.TermoSoNaEmentaWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">TermoSoNaEmentaWarning</span></code></a>, salvo se a
+chamada escolhe <code class="docutils literal notranslate"><span class="pre">buscar_em</span></code> e não pede esses tipos.</p>
 <p>O portal só ordena pela data, e as decisões do mesmo dia trocam de lugar
 entre um pedido e outro: uma página pode repetir uma decisão de outra e
 deixar de fora uma terceira. A busca inteira (<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>) tira as
@@ -543,7 +551,9 @@ repetidas, compare <code class="docutils literal notranslate"><span class="pre">
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre, procurado no campo de <code class="docutils literal notranslate"><span class="pre">buscar_em</span></code>.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre, procurado no campo de
+<code class="docutils literal notranslate"><span class="pre">buscar_em</span></code>. Palavras soltas trazem as decisões com todas
+elas; aspas buscam a frase exata.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 100 decisões; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgtjsc"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJSC</span></code>.</p></li>
 </ul>
@@ -564,6 +574,9 @@ repetidas, compare <code class="docutils literal notranslate"><span class="pre">
 </dd>
 <dt class="field-odd">Avisos<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
+<li><p><strong>``TermoSoNaEmentaWarning``</strong> – Busca com termo na ementa que alcança</p></li>
+<li><p><strong>tipos quase sempre sem ementa. Subclasse de ``UserWarning``, em</strong></p></li>
+<li><p><strong>``juscraper.common.exceptions``.</strong></p></li>
 <li><p><strong>``UserWarning``</strong> – Registro sem número de processo (nem link nem texto</p></li>
 <li><p><strong>``&lt;numero&gt;/TJSC``), que sai com ``processo`` vazio; ou a busca</strong></p></li>
 <li><p><strong>inteira que, depois de repassar as páginas, ainda não soma o total; ou</strong></p></li>

@@ -258,11 +258,16 @@ Um por instância, compartilhado entre threads; usado em
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no +Jurisprudência do TJPE.
+Busca acórdãos no TJPE; decisões monocráticas, só com `tipo_decisao`.
+
+Vêm as decisões do 2º grau e das turmas recursais, e `instancia` diz de
+quem é cada uma. `tipo_decisao="todos"` traz os dois tipos.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, até 100 caracteres, com os operadores do
     portal (`E`, `OU`, `NAO`, `PROX`, aspas e `*`).
+    Palavras soltas trazem as decisões com todas elas; aspas buscam
+    a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. A
     página além da 100 (o teto de 10.000 decisões) levanta
     `ValueError` antes da requisição.

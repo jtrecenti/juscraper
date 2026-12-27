@@ -588,9 +588,14 @@ os aceitos variam de raspador para raspador.</p></li>
 <dd><p>Busca jurisprudência em vários tribunais e junta os resultados numa tabela.</p>
 <p>Chama o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> de cada tribunal, um por vez, na ordem pedida, com os
 mesmos parâmetros, e junta as tabelas. A coluna <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> diz de onde
-veio cada linha. Cada portal mantém o próprio escopo de decisões, o próprio
-tamanho de página e a própria sintaxe de <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>: veja a página
-<a class="reference external" href="../varios-tribunais.html">Buscar em vários tribunais</a>.</p>
+veio cada linha.</p>
+<p>As contagens por tribunal não são comparáveis no padrão. Cada portal mantém o
+próprio escopo: uns trazem só acórdãos, outros também monocráticas; uns
+procuram o termo na ementa, outros no texto inteiro; com duas palavras, uns
+exigem as duas, e outros, qualquer uma. Um
+<a class="reference internal" href="excecoes.html#juscraper.common.exceptions.EscoposDiferentesWarning" title="juscraper.common.exceptions.EscoposDiferentesWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">EscoposDiferentesWarning</span></code></a> por chamada diz o
+que muda entre os tribunais pedidos, e a página
+<a class="reference external" href="../varios-tribunais.html">Buscar em vários tribunais</a> traz a tabela completa.</p>
 <p>Só os parâmetros que querem dizer o mesmo em todo tribunal são aceitos.
 <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> ficam de fora: o mesmo nome
 recebe o código de uma lista no eSAJ, o nome em outros portais e uma lista
@@ -616,7 +621,9 @@ por <code class="docutils literal notranslate"><span class="pre">listar_decisoes
 tribunal sem um dos filtros informados, ou cujo schema recusa a
 chamada, sai da busca, e um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> diz quais e por quê;
 o <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> só sai quando nenhum tribunal aceita a chamada.</p></li>
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Termo de busca, enviado a cada portal como ele o recebe.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Termo de busca, enviado a cada portal como ele o recebe. Com
+mais de uma palavra, uns portais exigem todas e outros, qualquer uma;
+a frase entre aspas vale na maioria deles.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>np.integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based de cada tribunal; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. A
 página tem tamanho diferente em cada portal.</p></li>
 <li><p><strong>data_julgamento_inicio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>date</em><em> | </em><em>None</em>) – Início do período de julgamento. O TJBA, o

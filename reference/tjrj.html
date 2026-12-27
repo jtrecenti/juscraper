@@ -560,7 +560,7 @@ diretório temporário.</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjrj.client.TJRJScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjrj.client.TJRJScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Busca acórdãos e decisões monocráticas da 2ª instância e da Turma Recursal no TJRJ.</p>
+<dd><p>Busca acórdãos e decisões monocráticas da 2ª instância e das turmas recursais no TJRJ.</p>
 <p>O portal busca uma origem por vez: a pesquisa faz uma busca na 2ª
 instância e outra na Turma Recursal, e a tabela traz primeiro as linhas
 de uma, e depois as da outra. <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code> economiza a
@@ -576,7 +576,8 @@ amplo em todos os anos leva horas ou dias: restrinja os anos ou use
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre; obrigatório.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre; obrigatório. Palavras soltas trazem
+as decisões com todas elas; aspas buscam a frase exata.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based de cada busca (instância e competência),
 das decisões mais recentes às mais antigas; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa
 todas. A última que o portal entrega é a 1.999. Elas andam

@@ -520,11 +520,14 @@
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjro.client.TJROScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjro.client.TJROScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Busca jurisprudência no TJRO.</p>
+<dd><p>Busca ementas e acórdãos no TJRO; decisões monocráticas, sentenças e votos, só com <code class="docutils literal notranslate"><span class="pre">tipo</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre.</p></li>
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre. Palavras soltas trazem as decisões
+com qualquer uma delas; para exigir todas, ligue-as com <code class="docutils literal notranslate"><span class="pre">AND</span></code>
+(<code class="docutils literal notranslate"><span class="pre">&quot;dano</span> <span class="pre">AND</span> <span class="pre">moral&quot;</span></code>); aspas buscam a frase exata, como
+<code class="docutils literal notranslate"><span class="pre">termo_exato</span></code>. <code class="docutils literal notranslate"><span class="pre">E</span></code> não liga as palavras.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 100 decisões; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. O
 portal entrega só os 10.000 primeiros resultados.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgtjro"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJRO</span></code>.</p></li>

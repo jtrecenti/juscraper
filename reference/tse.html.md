@@ -44,7 +44,7 @@ Cria o raspador; os argumentos estão na docstring da classe.
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência do TSE ou dos TREs no portal `jurisprudencia.tse.jus.br`.
+Busca acórdãos e resoluções do TSE; monocráticas, só com `tipo_decisao`, e TREs, com `tribunal`.
 
 A busca exige um token do hCaptcha do portal a cada página. O
 raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
@@ -58,9 +58,10 @@ coleta para.
 
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca, com os operadores do Elasticsearch
-    (`AND`, `OR`, `NOT`, aspas para a frase exata). `E`,
-    `OU` e `NÃO`, que o formulário do portal traduz, aqui são
-    palavras comuns.
+    (`AND`, `OR`, `NOT`, aspas para a frase exata). Palavras
+    soltas trazem as decisões com todas elas. `E`, `OU` e
+    `NÃO`, que o formulário do portal traduz, aqui são palavras
+    comuns.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtse) de `InputCJSGTSE`.
 * **Tipo de retorno:**

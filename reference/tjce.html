@@ -611,7 +611,7 @@ gravado (disco cheio, pasta sem permissão).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjce.client.TJCEScraper.cjsg">
 <span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjce.client.TJCEScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).</p>
+<dd><p>Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>.</p>
 <p>Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
 recursais dos juizados), na mesma busca, e a coluna <code class="docutils literal notranslate"><span class="pre">instancia</span></code> diz
 de quem é cada uma. <code class="docutils literal notranslate"><span class="pre">turmas_recursais=False</span></code> traz só as do tribunal,
@@ -640,8 +640,9 @@ parecem erros”, na página Convenções da API da documentação.</p>
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Termo da pesquisa livre do portal, procurado no texto da
-decisão, e não só na ementa; para exigir o termo na ementa,
-use <code class="docutils literal notranslate"><span class="pre">ementa</span></code>.</p></li>
+decisão, e não só na ementa; para exigir o termo na ementa, use
+<code class="docutils literal notranslate"><span class="pre">ementa</span></code>. Palavras soltas trazem as decisões com todas elas;
+aspas buscam a frase exata.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. Ignorado com
 <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgesajpuro"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGEsajPuro</span></code>.</p></li>

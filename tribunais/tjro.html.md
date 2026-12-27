@@ -14,9 +14,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                              | O que faz                     |
-|-----------------------------------------------------------------------------------------------------|-------------------------------|
-| [`cjsg`](../reference/tjro.html.md#juscraper.courts.tjro.client.TJROScraper.cjsg) | Busca jurisprudência no TJRO. |
+| Método                                                                                              | O que faz                                                                                  |
+|-----------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjro.html.md#juscraper.courts.tjro.client.TJROScraper.cjsg) | Busca ementas e acórdãos no TJRO; decisões monocráticas, sentenças e votos, só com `tipo`. |
 
 ## O site que o juscraper consulta
 

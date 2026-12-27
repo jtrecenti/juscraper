@@ -14,9 +14,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                             | O que faz                                                  |
-|------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------|
-| [`listar_decisoes`](../reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes) | Consulta a Jurisprudência Nacional da Justiça do Trabalho. |
+| Método                                                                                                                             | O que faz                                                                                      |
+|------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`listar_decisoes`](../reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes) | Consulta a jurisprudência da Justiça do Trabalho: acórdãos; os outros tipos, só com `colecao`. |
 
 ## O site que o juscraper consulta
 

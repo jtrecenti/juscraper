@@ -14,11 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                    | O que faz                                                                      |
-|---------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| [`cjsg`](../reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.cjsg)                       | Busca jurisprudência no TJPB.                                                  |
-| [`baixar_acordao`](../reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML. |
-| [`baixar_acordaos`](../reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.    |
+| Método                                                                                                                    | O que faz                                                                                 |
+|---------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.cjsg)                       | Busca acórdãos no TJPB; decisões monocráticas, só com `decisoes=True`, e sem os acórdãos. |
+| [`baixar_acordao`](../reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML.            |
+| [`baixar_acordaos`](../reference/tjpb.html.md#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.               |
 
 ## O site que o juscraper consulta
 

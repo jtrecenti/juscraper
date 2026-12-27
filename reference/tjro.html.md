@@ -40,10 +40,13 @@ apelido de [`InputCJSGTJRO`](#juscraper.courts.tjro.schemas.InputCJSGTJRO)
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca jurisprudência no TJRO.
+Busca ementas e acórdãos no TJRO; decisões monocráticas, sentenças e votos, só com `tipo`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre. Palavras soltas trazem as decisões
+    com qualquer uma delas; para exigir todas, ligue-as com `AND`
+    (`"dano AND moral"`); aspas buscam a frase exata, como
+    `termo_exato`. `E` não liga as palavras.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. O
     portal entrega só os 10.000 primeiros resultados.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjro) de `InputCJSGTJRO`.

@@ -442,3 +442,35 @@ Para a forma interna conferida depois de `exigir_json` (objeto sem a chave esper
   * **url** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Endereço que vai na mensagem. `None` usa `response.url`.
 * **Tipo de retorno:**
   [*InvalidJSONResponseError*](#juscraper.core.exceptions.InvalidJSONResponseError)
+
+## Avisos do escopo do `cjsg`
+
+Classes dos avisos sobre o escopo do `cjsg`: em `common`, porque os schemas dos raspadores também os emitem.
+
+### *exception* juscraper.common.exceptions.EscoposDiferentesWarning
+
+Base: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Aviso de que `jus.cjsg` junta tribunais que buscam conjuntos diferentes de decisões.
+
+As contagens por tribunal não são comparáveis (ver `docs/varios-tribunais.md`). Subclasse de `UserWarning`,
+para quem já sabe disso silenciar só este aviso:
+`warnings.filterwarnings("ignore", category=EscoposDiferentesWarning)`.
+
+### *exception* juscraper.common.exceptions.MonocraticasDeForaWarning
+
+Base: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Aviso de que a busca do `cjsg`, como pedida, deixa de fora decisões monocráticas que o portal tem.
+
+Sai no TJMT, com a contagem, e no TJBA. Subclasse de `UserWarning`, para silenciar só este aviso:
+`warnings.filterwarnings("ignore", category=MonocraticasDeForaWarning)`.
+
+### *exception* juscraper.common.exceptions.TermoSoNaEmentaWarning
+
+Base: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Aviso de que o termo é procurado na ementa, que monocráticas e sentenças quase nunca têm.
+
+Sai no `cjsg` do TJSC e do TJRN. Subclasse de `UserWarning`, para silenciar só este aviso:
+`warnings.filterwarnings("ignore", category=TermoSoNaEmentaWarning)`.

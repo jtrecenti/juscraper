@@ -1036,6 +1036,38 @@ mudança de contrato da API. <a class="reference internal" href="#juscraper.core
 
 </dd></dl>
 
+<section id="module-juscraper.common.exceptions">
+<span id="avisos-do-escopo-do-cjsg"></span><h2>Avisos do escopo do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#module-juscraper.common.exceptions" title="Link para este cabeçalho">¶</a></h2>
+<p>Classes dos avisos sobre o escopo do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: em <code class="docutils literal notranslate"><span class="pre">common</span></code>, porque os schemas dos raspadores também os emitem.</p>
+<dl class="py exception">
+<dt class="sig sig-object py" id="juscraper.common.exceptions.EscoposDiferentesWarning">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.common.exceptions.</span></span><span class="sig-name descname"><span class="pre">EscoposDiferentesWarning</span></span><a class="headerlink" href="#juscraper.common.exceptions.EscoposDiferentesWarning" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
+<p>Aviso de que <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> junta tribunais que buscam conjuntos diferentes de decisões.</p>
+<p>As contagens por tribunal não são comparáveis (ver <code class="docutils literal notranslate"><span class="pre">docs/varios-tribunais.md</span></code>). Subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>,
+para quem já sabe disso silenciar só este aviso:
+<code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=EscoposDiferentesWarning)</span></code>.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="juscraper.common.exceptions.MonocraticasDeForaWarning">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.common.exceptions.</span></span><span class="sig-name descname"><span class="pre">MonocraticasDeForaWarning</span></span><a class="headerlink" href="#juscraper.common.exceptions.MonocraticasDeForaWarning" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
+<p>Aviso de que a busca do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, como pedida, deixa de fora decisões monocráticas que o portal tem.</p>
+<p>Sai no TJMT, com a contagem, e no TJBA. Subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, para silenciar só este aviso:
+<code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=MonocraticasDeForaWarning)</span></code>.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="juscraper.common.exceptions.TermoSoNaEmentaWarning">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.common.exceptions.</span></span><span class="sig-name descname"><span class="pre">TermoSoNaEmentaWarning</span></span><a class="headerlink" href="#juscraper.common.exceptions.TermoSoNaEmentaWarning" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
+<p>Aviso de que o termo é procurado na ementa, que monocráticas e sentenças quase nunca têm.</p>
+<p>Sai no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJSC e do TJRN. Subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, para silenciar só este aviso:
+<code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=TermoSoNaEmentaWarning)</span></code>.</p>
+</dd></dl>
+
+</section>
 </section>
 
         </article>
@@ -1147,6 +1179,12 @@ mudança de contrato da API. <a class="reference internal" href="#juscraper.core
 <li><a class="reference internal" href="#juscraper.core.exceptions.InvalidJSONResponseError.__init__"><code class="docutils literal notranslate"><span class="pre">InvalidJSONResponseError.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.core.exceptions.InvalidJSONResponseError.da_resposta"><code class="docutils literal notranslate"><span class="pre">InvalidJSONResponseError.da_resposta()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.core.exceptions.InvalidJSONResponseError.fora_da_forma"><code class="docutils literal notranslate"><span class="pre">InvalidJSONResponseError.fora_da_forma()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#module-juscraper.common.exceptions">Avisos do escopo do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.common.exceptions.EscoposDiferentesWarning"><code class="docutils literal notranslate"><span class="pre">EscoposDiferentesWarning</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.common.exceptions.MonocraticasDeForaWarning"><code class="docutils literal notranslate"><span class="pre">MonocraticasDeForaWarning</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.common.exceptions.TermoSoNaEmentaWarning"><code class="docutils literal notranslate"><span class="pre">TermoSoNaEmentaWarning</span></code></a></li>
 </ul>
 </li>
 </ul>
