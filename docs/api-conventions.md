@@ -2958,10 +2958,12 @@ erro, qualquer que seja o método:
   - um login que falhou;
   - qualquer `ImportError` (um extra opcional ausente ou uma instalação
     quebrada);
+  - o Chromium do Playwright que não abre, em geral por não estar instalado
+    (`NavegadorIndisponivelError`, no STF e no TJPE);
   - uma pasta de `retomada=` recusada.
 
   O 401 e o login que falhou carregam as falhas dos itens anteriores numa
-  nota ("Antes do 401, ..."); o `ImportError`, não. Essa falha nunca vem
+  nota ("Antes do 401, ..."); o `ImportError` e o `NavegadorIndisponivelError`, não. Essa falha nunca vem
   embrulhada em `ColetaParcialError`, porque repetir a chamada falharia do
   mesmo jeito. O Ctrl-C também sobe, e uma pasta de `retomada=` mantém o que
   foi gravado. O mesmo vale para o serviço de login do PJe fora do ar

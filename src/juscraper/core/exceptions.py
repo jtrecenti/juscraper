@@ -276,6 +276,27 @@ class TxtcaptchaAusenteError(ExtraAusenteError, RuntimeError):
         super().__init__("txtcaptcha", "captcha", uso="a leitura do captcha de imagem", tribunal=tribunal)
 
 
+class NavegadorIndisponivelError(_RecriaSemInit, RuntimeError):
+    """O Chromium do Playwright, que obtém o cookie do AWS WAF, não abriu nesta máquina.
+
+    Em geral, falta instalá-lo (``playwright install chromium``): o extra
+    ``juscraper[navegador]`` traz só o pacote. O portal não bloqueou nada; como o
+    :class:`ExtraAusenteError`, propaga, porque nenhuma consulta seguinte passaria.
+
+    Attributes:
+        tribunal: Sigla do tribunal que precisou do navegador.
+    """
+
+    def __init__(self, tribunal: str, motivo: str, complemento: str = "") -> None:
+        """Monta a mensagem com o ``motivo`` do Playwright e o que rodar; ``complemento`` vai no fim."""
+        self.tribunal = tribunal
+        super().__init__(
+            f"{tribunal}: o Chromium do Playwright, que obtém o cookie do AWS WAF, não abriu ({motivo}). "
+            "Rode `playwright install chromium` ou, no Linux em que faltam bibliotecas do sistema, "
+            f"`playwright install --with-deps chromium`. {complemento}".rstrip()
+        )
+
+
 class BotChallengeBlockedError(_RecriaSemInit):
     """Levantada quando um portal bloqueia o request via bot manager (ex.: Akamai, CloudFront).
 

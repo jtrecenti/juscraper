@@ -38,7 +38,7 @@ from tests._matriz_de_falhas import PONTOS
 TABELA_DA_MATRIZ: tuple[tuple[tuple[str, ...], Destino, bool], ...] = (
     # (classes, destino no laço de itens, repetir a mesma chamada pode resolver)
     # propaga: nenhum item seguinte passaria (o extra ausente, a credencial de quem usa, a pasta recusada)
-    (("ImportError", "ExtraAusenteError"), Destino.PROPAGA, False),
+    (("ImportError", "ExtraAusenteError", "NavegadorIndisponivelError"), Destino.PROPAGA, False),
     (("CredencialRecusadaError", "FalhaDeAutenticacaoError", "ErroSsoPdpj"), Destino.PROPAGA, False),
     # o SSO do PJe fora do ar vale para o lote inteiro, mas repetir depois resolve
     (("SsoPdpjIndisponivelError",), Destino.PROPAGA, True),

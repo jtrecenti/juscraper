@@ -15,11 +15,22 @@ import responses
 
 import juscraper as jus
 from juscraper.core import waf
+from juscraper.core.exceptions import NavegadorIndisponivelError
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE
 from juscraper.courts.stf.client import PAGINA_BUSCA, STFScraper
 from juscraper.courts.stf.download import BASE_URL
+from juscraper.courts.stf.pecas import VISUALIZADOR_URL
 from tests._ctrl_c import ctrl_c_na_espera
 from tests._helpers import load_sample
+from tests.stf._pecas import registrar_desafio
+
+#: A mensagem do Playwright 1.64 sem o Chromium dele, vista em 27/12/2026.
+SEM_EXECUTAVEL = (
+    "BrowserType.launch: Executable doesn't exist at /cache/ms-playwright/chromium-1248/chrome\n"
+    "╔════════════════════════╗\n"
+    "║ Looks like Playwright was just installed or updated. ║\n"
+    "╚════════════════════════╝"
+)
 
 
 class _Page:
@@ -75,8 +86,16 @@ def _instalar_playwright_falso(mocker, cookies_por_espera):
 
     sync_api = types.ModuleType("playwright.sync_api")
     vars(sync_api)["sync_playwright"] = sync_playwright
+    vars(sync_api)["Error"] = type("Error", (Exception,), {})
     mocker.patch.dict(sys.modules, {"playwright": types.ModuleType("playwright"), "playwright.sync_api": sync_api})
     return launch, browser
+
+
+def _instalar_playwright_sem_navegador(mocker, mensagem=SEM_EXECUTAVEL):
+    """O Playwright instalado, com o ``launch()`` que falha antes de abrir a página."""
+    launch, _ = _instalar_playwright_falso(mocker, [[]])
+    launch.side_effect = sys.modules["playwright.sync_api"].Error(mensagem)
+    return launch
 
 
 def _renovar(stf: STFScraper) -> str:
@@ -141,6 +160,35 @@ def test_browser_error_closes_browser_and_propagates(mocker, operation):
 
     assert caught.value is error
     assert browser.fechado
+
+
+def test_sem_o_chromium_do_playwright_o_erro_diz_como_instalar(mocker):
+    launch = _instalar_playwright_sem_navegador(mocker)
+
+    with pytest.raises(NavegadorIndisponivelError) as erro:
+        _renovar(jus.scraper("stf"))
+
+    mensagem = str(erro.value)
+    assert mensagem.startswith("STF: ")
+    assert "`playwright install chromium`" in mensagem
+    assert "Executable doesn't exist at /cache/ms-playwright" in mensagem
+    assert mensagem.endswith("Ou passe um cookie ja obtido em `jus.scraper('stf', waf_token=...)`.")
+    # A moldura que o Playwright desenha na mensagem fica só na causa.
+    assert "Looks like" not in mensagem
+    assert erro.value.__cause__ is launch.side_effect
+
+
+@pytest.mark.usefixtures("pausas")
+@responses.activate
+def test_sem_o_chromium_do_playwright_a_lista_de_pecas_nao_diz_bloqueio(mocker):
+    """Antes, a linha saía com ``motivo_falha="bloqueio_anti_bot"``, como se o portal tivesse bloqueado."""
+    _instalar_playwright_sem_navegador(mocker)
+    registrar_desafio(VISUALIZADOR_URL)
+
+    with pytest.raises(NavegadorIndisponivelError, match="playwright install chromium"):
+        jus.scraper("stf").listar_pecas(["2224694", "123"])
+
+    assert len(responses.calls) == 1
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="signal.pthread_kill nao existe no Windows")

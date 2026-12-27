@@ -18,7 +18,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
+from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError, NavegadorIndisponivelError
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE
 from juscraper.courts._trf.download import extract_documento_urls, extract_form_field_ids
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
@@ -304,6 +304,18 @@ def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mock
     # Sem a propagação, cada peça viraria warning e ``pecas`` sairia vazia.
     with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
+
+
+@responses.activate
+def test_sem_o_chromium_o_erro_chega_ao_usuario_e_nao_vira_bloqueio(tjpe, mocker):
+    mocker.patch(
+        "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
+        side_effect=NavegadorIndisponivelError("TJPE", "Executable doesn't exist"),
+    )
+    _desafio()
+
+    with pytest.raises(NavegadorIndisponivelError, match="playwright install chromium"):
+        tjpe.cpopg([CNJ, OUTRO_CNJ])
 
 
 @responses.activate

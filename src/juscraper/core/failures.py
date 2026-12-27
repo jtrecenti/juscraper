@@ -32,6 +32,7 @@ from juscraper.core.exceptions import (
     ColetaParcialError,
     FalhaDeAutenticacaoError,
     InvalidJSONResponseError,
+    NavegadorIndisponivelError,
     PaginaInesperadaError,
     PastaRecusadaError,
     RetryExhaustedError,
@@ -222,7 +223,8 @@ def destino_da_falha(exc: BaseException) -> Destino:
     bloqueio anti-bot e :class:`ErroQueEncerra` encerram o laço; as demais viram linha.
     """
     if not isinstance(exc, Exception) or isinstance(
-        exc, (ImportError, FalhaDeAutenticacaoError, PastaRecusadaError, ColetaParcialError)
+        exc,
+        (ImportError, NavegadorIndisponivelError, FalhaDeAutenticacaoError, PastaRecusadaError, ColetaParcialError),
     ):
         return Destino.PROPAGA
     if isinstance(exc, (BotChallengeBlockedError, ErroQueEncerra)):
