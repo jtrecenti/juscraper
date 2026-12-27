@@ -6,6 +6,7 @@ from typing import ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from ...common.avisos import TermoSoNaEmentaWarning, avisar
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     BuscarEm,
@@ -160,6 +161,14 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
                 f'{", ".join(sem_ementa)}, a busca nao traz resultados. Para buscar o termo '
                 'no texto integral da decisao, use buscar_em="inteiro_teor"; para trazer '
                 'todas as decisoes do filtro, use pesquisa="" com periodo de julgamento.'
+            )
+        pede_monocratica = self.decisoes == "Decisão"
+        if pede_monocratica or (not self.decisoes and "buscar_em" not in self.model_fields_set):
+            avisar(
+                "TJRN: o termo é procurado na ementa, e só os acórdãos e umas poucas monocráticas de 2008 têm uma: "
+                + ("a busca traz quase nada" if pede_monocratica else "a busca perde as monocráticas e as sentenças")
+                + '. Para buscar no texto da decisão, use buscar_em="inteiro_teor".',
+                TermoSoNaEmentaWarning,
             )
         return self
 

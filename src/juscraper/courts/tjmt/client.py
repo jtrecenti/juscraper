@@ -9,6 +9,7 @@ from juscraper.common.avisos import avisar
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.pagination import PastaDeRetomada, Retomada, tabela_da_retomada
 
 from .download import PRODUCTION_API_URL, baixar_cjsg, montar_busca
@@ -26,6 +27,16 @@ class TJMTScraper(ConstrutorMixin, CjsgDownloadScraper[InputCJSGTJMT]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJMT"
     INPUT_CJSG = InputCJSGTJMT
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só acórdãos, do 2º grau e das turmas recursais (`tipo_consulta`), com um aviso de quantas "
+        "monocráticas ficam de fora",
+        por_pagina="10",
+        le_o_termo="No documento, sem sinônimos; não medido se exige todas as palavras",
+        monocraticas=False,
+        procura="inteiro teor",
+        palavras=None,
+        padrao={"tipo_consulta": "Acordao"},
+    )
 
     BASE_URL = PRODUCTION_API_URL
 
@@ -63,7 +74,14 @@ class TJMTScraper(ConstrutorMixin, CjsgDownloadScraper[InputCJSGTJMT]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Pesquisa acórdãos ou decisões monocráticas do TJMT.
+        """Busca acórdãos no TJMT; decisões monocráticas, só com ``tipo_consulta``, e sem os acórdãos.
+
+        O padrão deixa as monocráticas de fora, e um
+        :class:`~juscraper.common.avisos.MonocraticasDeForaWarning` diz quantas
+        a mesma busca tem, pela contagem que já vem na resposta. Para ter os dois
+        tipos, busque também com ``tipo_consulta="DecisaoMonocratica"`` e junte as
+        tabelas; a coluna ``tipo`` diz o de cada linha. Os dois trazem as decisões
+        das turmas recursais.
 
         Args:
             pesquisa: Termo livre buscado no documento.

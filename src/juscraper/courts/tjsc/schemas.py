@@ -5,6 +5,7 @@ from typing import ClassVar, Self
 
 from pydantic import Field, field_validator, model_validator
 
+from ...common.avisos import TermoSoNaEmentaWarning, avisar
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     BuscarEm,
@@ -84,6 +85,25 @@ class InputCJSGTJSC(SearchBase, InstanciasMixin, DataJulgamentoMixin, DataPublic
     def _tipo_ou_instancia(self) -> Self:
         if self.tipo_documento:
             self.recusar_junto_das_instancias("tipo_documento", "já diz a instância, no lugar de")
+        return self
+
+    @model_validator(mode="after")
+    def _avisa_do_termo_na_ementa(self) -> Self:
+        # A medição está em docs/condutas-dos-sistemas.md, "Decisões que a busca na ementa não mostra" (#1332, #1462).
+        if self.buscar_em != "ementa" or not self.pesquisa.strip():
+            return self
+        sem_ementa = [tipo for tipo in self.tipo_documento or () if not tipo.startswith("Acórdãos")]
+        if sem_ementa:
+            alcance = f"{', '.join(sem_ementa)} quase nunca têm ementa, e a busca traz poucas ou nenhuma"
+        elif self.tipo_documento is None and "buscar_em" not in self.model_fields_set:
+            alcance = "monocráticas, sentenças e despachos quase nunca têm uma, e a busca traz na prática só acórdãos"
+        else:
+            return self
+        avisar(
+            f'TJSC: o termo é procurado na ementa: {alcance}. Para buscar no texto da decisão, use '
+            'buscar_em="inteiro_teor".',
+            TermoSoNaEmentaWarning,
+        )
         return self
 
     @property

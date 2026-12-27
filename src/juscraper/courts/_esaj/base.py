@@ -30,6 +30,7 @@ from ...core.base import PastaDeDownloadMixin
 from ...core.failures import EntradaInvalidaError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...schemas import RetomadaMixin
+from ...schemas.cjsg import EscopoDoCjsg
 from ...utils.lote import DownloadEmLote, baixar_em_lote
 from ...utils.pagination import Chamada
 from ...utils.pagination.retomada import Retomada
@@ -144,6 +145,14 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
     BASE_URL: str = ""
     TRIBUNAL_NAME: str = ""
     INPUT_CJSG: type[InputCJSGEsajBase] = InputCJSGEsajPuro
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só acórdãos, do 2º grau e das turmas recursais (`tipo_decisao`, `segundo_grau`, `turmas_recursais`)",
+        por_pagina="20",
+        le_o_termo="No texto da decisão, com sinônimos; todas as palavras; aspas buscam a frase exata",
+        monocraticas=False,
+        procura="inteiro teor",
+        padrao={"tipo_decisao": "acordao"},
+    )
     CJSG_RESULTADOS_POR_PAGINA: int = CJSG_RESULTADOS_POR_PAGINA
     FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset()
     TURMAS_RECURSAIS_NO_CPOSG: ClassVar[bool] = True
@@ -326,7 +335,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame | int:
-        """Pesquisa jurisprudência de segundo grau e das turmas recursais do tribunal (CJSG).
+        """Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com ``tipo_decisao``.
 
         Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
         recursais dos juizados), na mesma busca, e a coluna ``instancia`` diz
@@ -358,8 +367,9 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
 
         Args:
             pesquisa: Termo da pesquisa livre do portal, procurado no texto da
-                decisão, e não só na ementa; para exigir o termo na ementa,
-                use ``ementa``.
+                decisão, e não só na ementa; para exigir o termo na ementa, use
+                ``ementa``. Palavras soltas trazem as decisões com todas elas;
+                aspas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` baixa todas. Ignorado com
                 ``count_only=True``, com ``UserWarning``.
             **kwargs: [Filtros](../filtros.md#InputCJSGEsajPuro) de :class:`InputCJSGEsajPuro`.

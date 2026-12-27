@@ -10,6 +10,7 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
+from juscraper.common.avisos import MonocraticasDeForaWarning
 from juscraper.core.exceptions import PaginaInesperadaError, PastaRecusadaError
 from juscraper.courts.tjba.download import CLASSES_QUERY, ORGAOS_QUERY, RELATORES_QUERY
 from juscraper.courts.tjba.exceptions import AcordaosDoSajForaWarning
@@ -346,6 +347,30 @@ def test_sem_as_monocraticas_avisa_dos_acordaos_do_saj(filtros, avisa):
         jus.scraper("tjba").cjsg("dano moral", paginas=1, **{"tipo_decisoes_monocraticas": False, **filtros})
 
     mensagens = [str(aviso.message) for aviso in registro if aviso.category is AcordaosDoSajForaWarning]
+    assert len(mensagens) == avisa
+    assert all("tipo_acordaos=False" in mensagem for mensagem in mensagens)
+
+
+@pytest.mark.parametrize(
+    ("pesquisa", "filtros", "avisa"),
+    [
+        ("dano moral", {}, True),
+        ("dano moral", {"data_publicacao_fim": "01/01/2020"}, True),
+        ("dano moral", {"data_publicacao_fim": "31/12/2019"}, False),
+        ("dano moral", {"tipo_acordaos": False}, False),
+        ("dano moral", {"tipo_decisoes_monocraticas": False}, False),
+        ("", {}, False),
+    ],
+)
+@responses.activate
+def test_busca_com_termo_avisa_das_monocraticas_do_pje(pesquisa, filtros, avisa):
+    """Com termo e os dois tipos ligados, o portal só devolve o que não é monocrática do PJe (#1463)."""
+    _add_busca()
+    with warnings.catch_warnings(record=True) as registro:
+        warnings.simplefilter("always")
+        jus.scraper("tjba").cjsg(pesquisa, paginas=1, **filtros)
+
+    mensagens = [str(aviso.message) for aviso in registro if aviso.category is MonocraticasDeForaWarning]
     assert len(mensagens) == avisa
     assert all("tipo_acordaos=False" in mensagem for mensagem in mensagens)
 

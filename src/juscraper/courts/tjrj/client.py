@@ -15,6 +15,7 @@ from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_em_sequencia, tabela_da_retomada
 
@@ -37,6 +38,14 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
     cpopg = sem_cpopg
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJRJ
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, "
+        "`turmas_recursais`), de todas as competências (`competencia`) e de todos os anos (`ano_inicio`, "
+        "`ano_fim`); `paginas` vale para cada instância e competência",
+        por_pagina="10",
+        le_o_termo="Todas as palavras; aspas buscam a frase exata",
+        monocraticas=True,
+    )
 
     BASE_URL = "https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx"
     USER_AGENT = (
@@ -116,7 +125,7 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca acórdãos e decisões monocráticas da 2ª instância e da Turma Recursal no TJRJ.
+        """Busca acórdãos e decisões monocráticas da 2ª instância e das turmas recursais no TJRJ.
 
         O portal busca uma origem por vez: a pesquisa faz uma busca na 2ª
         instância e outra na Turma Recursal, e a tabela traz primeiro as linhas
@@ -133,7 +142,8 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         ``retomada``.
 
         Args:
-            pesquisa: Termo de busca livre; obrigatório.
+            pesquisa: Termo de busca livre; obrigatório. Palavras soltas trazem
+                as decisões com todas elas; aspas buscam a frase exata.
             paginas: Páginas 1-based de cada busca (instância e competência),
                 das decisões mais recentes às mais antigas; ``None`` baixa
                 todas. A última que o portal entrega é a 1.999. Elas andam

@@ -1,6 +1,7 @@
 """Contratos offline do cjsg do TJMT."""
 import json
 import logging
+import warnings
 
 import pandas as pd
 import pytest
@@ -9,6 +10,7 @@ from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.common.avisos import MonocraticasDeForaWarning
 from juscraper.core.exceptions import ColetaParcialError
 from tests._helpers import chamadas_para, corpo_da_pagina, load_sample, params_enviados, url_enviada
 from tests.tjmt._cjsg_contract import API_URL, TAMANHO_DOS_SAMPLES, _add_page, _params
@@ -203,3 +205,29 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
     pd.testing.assert_frame_equal(
         erro.value.resultado, scraper.cjsg("dano moral", paginas=[1], tamanho_pagina=TAMANHO_DOS_SAMPLES)
     )
+
+
+@pytest.mark.parametrize(
+    ("filtros", "monocraticas", "esperado"),
+    [
+        ({}, 53708, ["53.708 decisões monocráticas"]),
+        ({}, 0, []),
+        ({"tipo_consulta": "Acordao"}, 53708, []),
+    ],
+)
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_so_de_acordaos_avisa_uma_vez_das_monocraticas(mocker, filtros, monocraticas, esperado):
+    """A contagem das monocráticas já vem na resposta da busca de acórdãos (#1463)."""
+    mocker.patch("time.sleep")
+    for pagina, sample in enumerate(("cjsg/results_normal_page_01.json", "cjsg/single_page.json"), start=1):
+        corpo = json.loads(load_sample("tjmt", sample))
+        corpo["value"]["countDecisaoMonocratica"] = monocraticas
+        responses.get(API_URL, json=corpo, match=[query_param_matcher(_params("dano moral", pagina, tamanho_pagina=1))])
+
+    with warnings.catch_warnings(record=True) as registro:
+        warnings.simplefilter("always")
+        jus.scraper("tjmt").cjsg("dano moral", paginas=[1, 2], tamanho_pagina=TAMANHO_DOS_SAMPLES, **filtros)
+
+    mensagens = [str(aviso.message) for aviso in registro if aviso.category is MonocraticasDeForaWarning]
+    assert len(mensagens) == len(esperado)
+    assert all(trecho in mensagem for trecho, mensagem in zip(esperado, mensagens, strict=True))

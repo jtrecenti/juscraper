@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.pagination.retomada import Retomada
 
 from .download import cjsg_download
@@ -22,6 +23,13 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJDFT"
     INPUT_CJSG = InputCJSGTJDFT
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Acórdãos e monocráticas, também das turmas recursais; com `data_julgamento_*`, só acórdãos",
+        por_pagina="40",
+        le_o_termo="Na ementa, com sinônimos; todas as palavras; aspas buscam a frase exata",
+        monocraticas=True,
+        procura="ementa",
+    )
     _cjsg_parse = staticmethod(cjsg_tabela)
 
     BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
@@ -39,10 +47,11 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência na API do ``jurisdf.tjdft.jus.br``.
+        """Busca acórdãos e decisões monocráticas no TJDFT; com ``data_julgamento_*``, só acórdãos.
 
         Args:
-            pesquisa: Termo de busca livre.
+            pesquisa: Termo de busca livre. Palavras soltas trazem as decisões
+                com todas elas; aspas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJDFT) de :class:`InputCJSGTJDFT`.
 

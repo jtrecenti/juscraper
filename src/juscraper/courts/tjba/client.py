@@ -11,6 +11,7 @@ from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_com_extensao
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, OpcoesDaPasta, PastaDeRetomada
 
@@ -37,6 +38,17 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
     TRIBUNAL_NAME = "TJBA"
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJBA
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Acórdãos do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`), inclusive os do "
+        "SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o "
+        "que tem esse rótulo, com `tipo_acordaos=False`; sem ele, com `tipo_decisoes_monocraticas=False`",
+        por_pagina="250",
+        le_o_termo="Qualquer uma das palavras; `AND` exige todas, e aspas buscam a frase exata. `E` não liga as "
+        "palavras",
+        monocraticas=False,
+        palavras="qualquer",
+        padrao={"tipo_acordaos": True},
+    )
     _cjsg_download = staticmethod(cjsg_download)
     _cjsg_parse = staticmethod(parse.cjsg_parse)
     _opcoes_da_pasta = OpcoesDaPasta(identidade=IDENTIDADE_DA_CHAVE)
@@ -120,7 +132,13 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no TJBA.
+        """Busca acórdãos no TJBA; as monocráticas do PJe, com termo de busca, só com ``tipo_acordaos=False``.
+
+        Vêm as decisões do 2º grau e das turmas recursais. Na busca com termo, o
+        portal deixa de fora as monocráticas do PJe, o sistema atual, mesmo com os
+        dois tipos ligados: um
+        :class:`~juscraper.common.avisos.MonocraticasDeForaWarning` avisa. Sem
+        termo, elas vêm.
 
         O portal desempata de um jeito diferente a cada pedido as decisões da
         mesma data de publicação, e a paginação repete umas e perde outras com o
@@ -137,7 +155,10 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         repetida sai em :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
 
         Args:
-            pesquisa: Termo de busca.
+            pesquisa: Termo de busca. Palavras soltas trazem as decisões com
+                qualquer uma delas; para exigir todas, ligue-as com ``AND``
+                (``"dano AND moral"``); aspas buscam a frase exata. ``E`` não
+                liga as palavras: conta como mais uma.
             paginas: Páginas 1-based; ``None`` baixa todas. O portal entrega só
                 os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJBA) de :class:`InputCJSGTJBA`.
@@ -170,6 +191,9 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
                 mensagem, o intervalo ou as páginas que faltam.
 
         Avisos:
+            ``MonocraticasDeForaWarning``: Busca com termo e os dois tipos, que
+            deixa de fora as monocráticas do PJe, publicadas de 2020 em diante.
+            Subclasse de ``UserWarning``, em ``juscraper.common.avisos``.
             ``UserWarning``: Na primeira divisão por data, com o total e o número
             aproximado de requisições, e, com ``auto_chunk=False``, quando a
             coleta para no teto.

@@ -17,6 +17,7 @@ from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, tabela_da_retomada
 
@@ -68,6 +69,15 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJPB"
     INPUT_CJSG = InputCJSGTJPB
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só acórdãos (`decisoes`), das turmas recursais, do Pleno e das câmaras, sem dizer de quem é cada "
+        "um; `ementa` cortada em 500 caracteres",
+        por_pagina="10",
+        le_o_termo="Na ementa; todas as palavras, em qualquer ordem, também entre aspas",
+        monocraticas=False,
+        procura="ementa",
+        padrao={"decisoes": False},
+    )
     _cjsg_download = staticmethod(cjsg_download_manager)
 
     BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
@@ -88,18 +98,25 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no TJPB.
+        """Busca acórdãos no TJPB; decisões monocráticas, só com ``decisoes=True``, e sem os acórdãos.
+
+        Vêm as decisões das câmaras, do Pleno e das turmas recursais, e a tabela
+        não diz de quem é cada uma. Para ter acórdãos e monocráticas, faça as duas
+        buscas e junte as tabelas.
 
         Args:
-            pesquisa: Termo livre, buscado na ementa.
+            pesquisa: Termo livre, buscado na ementa. Palavras soltas trazem as
+                decisões com todas elas, em qualquer ordem; as aspas não mudam
+                isso, e o portal não busca a frase exata.
             paginas: Páginas 1-based, de 10 resultados; ``None`` baixa todas. O
                 portal entrega só os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJPB) de :class:`InputCJSGTJPB`.
 
         O portal aplica ``data_julgamento_*`` a datas diferentes. Com
         ``pesquisa``, à da coluna ``data_julgamento``, a da ementa, que é a do
-        acórdão do processo. Sem ``pesquisa``, à do próprio documento: vêm todas
-        as decisões dadas no período, com essa data em ``data_documento``, e
+        acórdão do processo. Sem ``pesquisa``, à do próprio documento: vêm
+        todos os acórdãos (ou, com ``decisoes=True``, todas as monocráticas) do
+        período, com essa data em ``data_documento``, e
         ``data_julgamento`` pode ser de outro período ou vazia. Para tê-la, a
         busca sem ``pesquisa`` e com data é feita um dia por vez ou, com menos
         decisões que dias no período, com um pedido a mais por decisão. Com

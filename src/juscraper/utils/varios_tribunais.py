@@ -12,14 +12,14 @@ from collections.abc import Callable, Container, Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypeVar, cast
 
-from juscraper.common.avisos import avisar
+from juscraper.common.avisos import EscoposDiferentesWarning, avisar
 from juscraper.common.sob_demanda import pd
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError, causa_original
 from juscraper.core.failures import descrever_erro, repetir_resolve
 from juscraper.core.tabelas import COLUNA_DE_DATA, juntar_tabelas
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
-from juscraper.schemas.cjsg import SearchBase
+from juscraper.schemas.cjsg import EscopoDoCjsg, SearchBase
 from juscraper.utils.params import apply_input_pipeline_search
 
 Metodo = Literal["cjsg", "cjpg"]
@@ -98,6 +98,9 @@ def buscar_em_varios(
     _recusar_ou_tirar(metodo, classes, _filtros_que_faltam(metodo, classes, filtros), todos=todos)
     _recusar_ou_tirar(metodo, classes, _conferir_nos_schemas(metodo, classes, pesquisa, retomada, filtros), todos=todos)
 
+    if metodo == "cjsg":
+        _avisar_dos_escopos({sigla: classe.ESCOPO_CJSG for sigla, classe in classes.items()})
+
     rotulo = f"jus.{metodo}()"
     tabelas, falhas = um_tribunal_por_vez(
         rotulo,
@@ -110,6 +113,46 @@ def buscar_em_varios(
     if not falhas:
         return _juntar(metodo, tabelas)
     raise falha_parcial(rotulo, tabelas, falhas, retomada, lambda: _juntar(metodo, tabelas)) from falhas[0][2]
+
+
+def _grupos(escopos: Mapping[str, EscopoDoCjsg], campo: str, rotulos: Mapping[object, str]) -> str:
+    """Os tribunais por valor de ``campo``, como ``"entram em TJPR; não entram em TJSP"``; vazio se não diferem."""
+    por_valor = {
+        rotulo: [sigla for sigla, escopo in escopos.items() if getattr(escopo, campo) == valor]
+        for valor, rotulo in rotulos.items()
+    }
+    partes = [f"{rotulo} {', '.join(siglas)}" for rotulo, siglas in por_valor.items() if siglas]
+    return "; ".join(partes) if len(partes) > 1 else ""
+
+
+def _avisar_dos_escopos(escopos: Mapping[str, EscopoDoCjsg]) -> None:
+    """Avisa que as contagens não são comparáveis, com o que muda entre os escopos dos tribunais pedidos."""
+    if len(set(map(_escopo_comparado, escopos.values()))) < 2:
+        return
+    diferencas = {
+        "Monocráticas": _grupos(
+            escopos, "monocraticas", {True: "entram em", False: "ficam de fora em", None: "não se sabe em"}
+        ),
+        "Turmas recursais": _grupos(
+            escopos, "turmas_recursais", {True: "entram em", False: "ficam de fora em", None: "não existem em"}
+        ),
+        "O termo é procurado": _grupos(
+            escopos, "procura", {"ementa": "na ementa em", "inteiro teor": "no inteiro teor em", None: "não se sabe em"}
+        ),
+        "Com mais de uma palavra, a busca exige": _grupos(
+            escopos, "palavras", {"todas": "todas em", "qualquer": "qualquer uma em", None: "não se sabe em"}
+        ),
+    }
+    lista = " ".join(f"{assunto}: {grupos}." for assunto, grupos in diferencas.items() if grupos)
+    avisar(
+        "jus.cjsg(): as contagens por tribunal não são comparáveis, porque cada portal busca um conjunto diferente de "
+        f"decisões. {lista} Ver https://jtrecenti.github.io/juscraper/varios-tribunais.html.",
+        EscoposDiferentesWarning,
+    )
+
+
+def _escopo_comparado(escopo: EscopoDoCjsg) -> tuple[object, ...]:
+    return (escopo.monocraticas, escopo.turmas_recursais, escopo.procura, escopo.palavras)
 
 
 def um_tribunal_por_vez(
@@ -152,7 +195,7 @@ def _tem(classe: type, metodo: Metodo) -> bool:
     return callable(getattr(classe, metodo, None))
 
 
-def _todas(metodo: Metodo, registro: Registro) -> dict[str, type]:
+def _todas(metodo: Metodo, registro: Registro) -> dict[str, type[Any]]:
     """As classes do registro com o ``metodo``, pela sigla em maiúsculas.
 
     Na ordem do registro, com as que podem abrir o Chrome da máquina (TJGO, TSE, TJMS) no fim: numa coleta
@@ -166,7 +209,7 @@ def _todas(metodo: Metodo, registro: Registro) -> dict[str, type]:
     return dict(com_o_metodo)
 
 
-def _classes(metodo: Metodo, classe: Callable[[str], type], tribunais: str | Iterable[str]) -> dict[str, type]:
+def _classes(metodo: Metodo, classe: Callable[[str], type], tribunais: str | Iterable[str]) -> dict[str, type[Any]]:
     """As classes das siglas, pela sigla em maiúsculas, sem repetição e na ordem pedida."""
     siglas = [tribunais] if isinstance(tribunais, str) else list(tribunais)
     if not siglas:
