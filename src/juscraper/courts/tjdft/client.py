@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal, overload
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
@@ -42,6 +43,25 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
     def _baixar_cjsg(self, inp: InputCJSGTJDFT, retomada: Retomada | None) -> list:
         return self._com_pedidos(cjsg_download, inp, base_url=self.BASE_URL)(retomada)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal, overload
 
 import requests
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo
@@ -90,6 +91,25 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
             gerar_token = self._gerador_de_token(TURNSTILE_DO_TJGO)
             return self._com_pedidos(cjsg_download, inp, gerar_token=gerar_token)(retomada)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,

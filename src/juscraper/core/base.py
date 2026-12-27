@@ -145,6 +145,11 @@ def rotulo_do_metodo_chamado(rotulo: str) -> str:
     return rotulo
 
 
+def chamou_o_download() -> bool:
+    """Se o método público que o usuário chamou é um ``*_download``."""
+    return (_METODO_CHAMADO.get() or "").endswith("_download")
+
+
 def _com_saida_normalizada(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
     @functools.wraps(metodo)
     def embrulhado(*args: _P.args, **kwargs: _P.kwargs) -> _R:

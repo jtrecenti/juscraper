@@ -9,6 +9,7 @@ from pydantic import BeforeValidator, Field, StrictInt, field_validator, model_v
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     AutoChunkMixin,
+    CountOnlyMixin,
     DataPublicacaoMixin,
     NomeOuLista,
     OutputCJSGBase,
@@ -43,7 +44,7 @@ _IdOuNome = Annotated[
 ]
 
 
-class InputCJSGTJBA(SearchBase, InstanciasMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
+class InputCJSGTJBA(SearchBase, InstanciasMixin, DataPublicacaoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJBAScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

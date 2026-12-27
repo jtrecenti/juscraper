@@ -7,13 +7,16 @@ orquestração não conhece o registro dos raspadores, que mora na fachada. O la
 """
 from __future__ import annotations
 
+import contextlib
+import functools
 import warnings
-from collections.abc import Callable, Container, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Iterator, Mapping
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypeVar, cast
 
 from juscraper.common.avisos import avisar
-from juscraper.common.exceptions import EscoposDiferentesWarning
+from juscraper.common.contagem_previa import TotalDeResultados, avisar_dos_ignorados
+from juscraper.common.exceptions import ContagemInexataWarning, EscoposDiferentesWarning
 from juscraper.common.sob_demanda import pd
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError, causa_original
@@ -54,6 +57,9 @@ COLUNAS_COMUNS: dict[Metodo, tuple[str, ...]] = {
 }
 """As colunas que abrem a tabela de cada método, nesta ordem, presentes mesmo quando nenhum tribunal as traz."""
 
+COLUNAS_DA_CONTAGEM = ("tribunal", "total", "limite", "ressalva")
+"""As colunas da tabela de ``count_only=True``, uma linha por tribunal."""
+
 TODOS = "todos"
 """O valor de ``tribunais`` que pede todos os raspadores com o método."""
 
@@ -93,9 +99,13 @@ def buscar_em_varios(
     """O corpo de ``jus.cjsg`` e ``jus.cjpg``, que documentam o comportamento.
 
     ``filtros`` são os filtros comuns informados (``paginas`` e as datas), repassados ao ``metodo`` de
-    cada tribunal; ``retomada`` vai a cada um como a subpasta com a sigla dele. A chamada é conferida
-    pelas classes, e o raspador de cada tribunal só é criado na vez dele.
+    cada tribunal, e o ``count_only``, com que cada um só conta; ``retomada`` vai a cada um como a subpasta
+    com a sigla dele. A chamada é conferida pelas classes, e o raspador de cada tribunal só é criado na vez dele.
     """
+    count_only = bool(filtros.pop("count_only", False))
+    if count_only:
+        avisar_dos_ignorados(paginas=filtros.pop("paginas", None), retomada=retomada)
+        retomada = None
     todos = isinstance(tribunais, str) and tribunais.strip().lower() == TODOS
     classes = _todas(metodo, registro) if todos else _classes(metodo, registro.classe, tribunais)
     _recusar_ou_tirar(metodo, classes, _filtros_que_faltam(metodo, classes, filtros), todos=todos)
@@ -108,18 +118,34 @@ def buscar_em_varios(
             for sigla, classe in classes.items()
         })
 
-    rotulo = f"jus.{metodo}()"
-    tabelas, falhas = um_tribunal_por_vez(
-        rotulo,
-        classes,
-        lambda sigla: classes[sigla](),
-        lambda sigla, raspador: getattr(raspador, metodo)(
-            pesquisa, **_filtros_do_tribunal(_schema(metodo, classes[sigla]), filtros), **pasta(retomada, sigla)
-        ),
-    )
+    rotulo = f"jus.{metodo}(count_only=True)" if count_only else f"jus.{metodo}()"
+    juntar = _tabela_das_contagens if count_only else functools.partial(_juntar, metodo)
+    opcao = {"count_only": True} if count_only else {}
+
+    def coletar(sigla: str, raspador: object) -> object:
+        do_tribunal = _filtros_do_tribunal(_schema(metodo, classes[sigla]), filtros)
+        return getattr(raspador, metodo)(pesquisa, **opcao, **do_tribunal, **pasta(retomada, sigla))
+
+    with _sem_o_aviso_do_inexato() if count_only else contextlib.nullcontext():
+        resultados, falhas = um_tribunal_por_vez(rotulo, classes, lambda sigla: classes[sigla](), coletar)
     if not falhas:
-        return _juntar(metodo, tabelas)
-    raise falha_parcial(rotulo, tabelas, falhas, retomada, lambda: _juntar(metodo, tabelas)) from falhas[0][2]
+        return juntar(resultados)
+    raise falha_parcial(rotulo, resultados, falhas, retomada, lambda: juntar(resultados)) from falhas[0][2]
+
+
+@contextlib.contextmanager
+def _sem_o_aviso_do_inexato() -> Iterator[None]:
+    """Cala o aviso do total que não é exato: a tabela das contagens já o traz, em ``limite`` e ``ressalva``."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", ContagemInexataWarning)
+        yield
+
+
+def _tabela_das_contagens(totais: list[Resultado]) -> pd.DataFrame:
+    """Uma linha por tribunal contado (:data:`COLUNAS_DA_CONTAGEM`)."""
+    contados = [(sigla, total) for sigla, total in totais if isinstance(total, TotalDeResultados)]
+    linhas = [(sigla, int(total), total.limite, total.ressalva or None) for sigla, total in contados]
+    return _texto_ausente_como_none(pd.DataFrame(linhas, columns=list(COLUNAS_DA_CONTAGEM)))
 
 
 def _grupos(escopos: Mapping[str, EscopoDoCjsg], campo: str, rotulos: Mapping[object, str]) -> str:

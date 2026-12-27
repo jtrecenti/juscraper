@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal, overload
 
 import requests
 from pydantic import ValidationError
 
 from juscraper.common.cnj import cnj_da_entrada
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_arquivo, baixar_com_extensao
@@ -184,6 +185,25 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         """
         return sem_documento_repetido(tabela_da_retomada(raw_pages, _ler_cjsg, tribunal="TJMG", metodo="cjsg"))
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -427,6 +447,25 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         """
         return tabela_da_retomada(raw_pages, sentencas_parse, tribunal="TJMG", metodo="cjpg")
 
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjpg(
         self,
         pesquisa: str | None = None,

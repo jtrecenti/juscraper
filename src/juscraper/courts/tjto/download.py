@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from juscraper.common.contagem_previa import tamanho_da_pagina
 from juscraper.common.sob_demanda import requests
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import BotChallengeBlockedError, InvalidJSONResponseError
@@ -149,7 +150,7 @@ def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, es
     tempo_julgados = "pers" if (dat_jul_ini or dat_jul_fim) else ""
     payload: dict[str, str] = {
         "start": str(start),
-        "rows": str(RESULTS_PER_PAGE),
+        "rows": str(tamanho_da_pagina(RESULTS_PER_PAGE)),
         "type_minuta_selected": _type_minuta(inp),
         "q": inp.pesquisa,
         **escopo.campos,

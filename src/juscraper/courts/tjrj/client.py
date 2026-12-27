@@ -5,8 +5,9 @@ import functools
 import logging
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only, ressalvar
 from juscraper.common.escopo import EscopoDoCjsg
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 from juscraper.core.base import PastaDeDownloadMixin
@@ -122,6 +123,11 @@ class TJRJScraper(PastaDeDownloadMixin, _BaseTJRJ):
         session.headers["User-Agent"] = self.USER_AGENT
 
     def _baixar_cjsg(self, inp: InputCJSGTJRJ, retomada: Retomada | None) -> list:
+        ressalvar(
+            "maximo",
+            "O TJRJ conta processos, e não decisões, e a tabela traz uma linha por processo; o que está em mais de uma "
+            "competência ou instância conta em cada uma e sai uma vez só na tabela.",
+        )
         abrir = globals().get("abrir_formulario") or _download_mod.abrir_formulario
         formulario = functools.cache(lambda: abrir(self._request_with_retry))
 
@@ -160,6 +166,25 @@ class TJRJScraper(PastaDeDownloadMixin, _BaseTJRJ):
             _pagination.tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJRJ", metodo="cjsg")
         )
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,

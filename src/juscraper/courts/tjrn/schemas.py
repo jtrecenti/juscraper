@@ -11,6 +11,7 @@ from ...common.exceptions import TermoSoNaEmentaWarning
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     BuscarEm,
+    CountOnlyMixin,
     DataJulgamentoMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -47,7 +48,7 @@ _LISTA_SEM_O_SAJ = (
 )
 
 
-class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
+class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJRNScraper.cjsg`."""
 
     # O backend ignora datas com barras ou em ISO e devolve a busca sem filtro.

@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 import requests
 
+from juscraper.common.contagem_previa import contando
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
 from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import BuscaRecusadaError
@@ -475,10 +476,11 @@ def _contar(pagina: _Pagina) -> int | None:
     ``MAX_RESULTS + 1``, que é o que os avisos da divisão mostram: a divisão
     decide pelo total, que a pasta de ``retomada`` guarda sem a página, e o
     ``N`` real abaixo do teto mandaria baixar a lista que o portal não dá.
+    O ``count_only`` devolve o ``N`` real.
     """
     muitos = total_de_muitos_resultados(pagina.html)
     if muitos is not None:
-        return max(muitos, MAX_RESULTS + 1)
+        return muitos if contando() else max(muitos, MAX_RESULTS + 1)
     return _total_da_pagina(pagina.html)
 
 

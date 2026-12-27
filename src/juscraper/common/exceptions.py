@@ -1,4 +1,13 @@
-"""Classes dos avisos sobre o escopo do ``cjsg``: em ``common``, porque os schemas dos raspadores também os emitem."""
+"""Classes dos avisos sobre o escopo e a contagem da busca: em ``common``, porque os schemas também os emitem."""
+
+
+class ContagemInexataWarning(UserWarning):
+    """Aviso de que o total do ``count_only=True`` não é o número de linhas que a coleta completa traria.
+
+    Diz se ele é um mínimo, um máximo ou uma aproximação, e por quê; o mesmo está em ``limite`` e ``ressalva`` do
+    :class:`~juscraper.common.contagem_previa.TotalDeResultados`. Subclasse de ``UserWarning``, para silenciar só
+    este aviso: ``warnings.filterwarnings("ignore", category=ContagemInexataWarning)``.
+    """
 
 
 class EscoposDiferentesWarning(UserWarning):

@@ -42,13 +42,13 @@ métodos principais e quais deles cada tribunal e cada agregador tem.
 - `jus.cjsg(tribunais, pesquisa)` faz a mesma busca no `.cjsg()` de vários
   tribunais, ou de todos com `"todos"`, e junta as tabelas, com a coluna
   `tribunal` e as colunas comuns na frente. Aceita só `pesquisa`, `paginas`,
-  as datas e `retomada`, e recusa, antes de qualquer pedido, o filtro que
+  as datas, `retomada` e `count_only`, e recusa, antes de qualquer pedido, o filtro que
   algum tribunal da lista não tem (ver [Buscar em vários tribunais](varios-tribunais.md)).
   `jus.cjpg(tribunais, pesquisa)` faz o mesmo com o `.cjpg()`.
 
 Com o padrão `paginas=None`, `.cjsg()` e `.cjpg()` baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o
-tamanho da busca com `count_only`, onde o tribunal aceita (ver
+tamanho da busca com `count_only=True` (ver
 [Contagem antes da coleta](#contagem-antes-da-coleta-count-only)), ou
 escolha as páginas com `paginas`. Alguns portais só entregam os primeiros
 resultados de uma busca. Neles, o raspador levanta `ValueError` ou emite um
@@ -2554,52 +2554,86 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
 ## Contagem antes da coleta (`count_only`)
 
 Na pesquisa empírica em direito, muitas vezes vale saber quantos resultados
-uma busca vai trazer antes de se comprometer com uma coleta longa. Uma
-referência: cerca de 2 s por resultado no `cjsg`/`cjpg` com
-`sleep_time=0.5`; assim, 5.000 resultados levam cerca de 3 h.
-
-A opção `count_only: bool = False` é aceita pelo `cjsg` do TJAC, TJAL,
-TJAM, TJCE, TJMS e TJSP e pelo `cjpg` do TJMS e do TJSP. Com ela, o método
-público faz um único acesso à rede por janela, lê a contagem total de
-resultados no HTML da primeira página e devolve um `int` (um número
-inteiro) em vez de um `pd.DataFrame`:
+uma busca vai trazer antes de se comprometer com uma coleta longa. Com
+`count_only=True`, todo `cjsg` e todo `cjpg` leem o total que o portal
+informa na primeira página e param ali: devolvem o número, e não a tabela.
 
 ```python
 import juscraper as jus
 
 tjsp = jus.scraper("tjsp")
 
-# Um POST e um GET. Devolve um int.
 n = tjsp.cjpg(
     pesquisa="dano moral",
     data_disponibilizacao_inicio="01/01/2024",
     data_disponibilizacao_fim="31/12/2024",
     count_only=True,
 )
-print(f"Tempo estimado da coleta completa: {n * 2 / 3600:.1f}h")
+print(n, n.limite)
 ```
 
-**Com `auto_chunk`.** Quando o intervalo passa de um ano e
-`auto_chunk=True` (padrão), `count_only` percorre as janelas sem
-sobreposição produzidas por `iter_date_windows` e **soma** as contagens de
-cada janela. A soma é bruta: a etapa que tira as repetições pela chave
-`cd_acordao` / `cd_documento` no caminho normal não se aplica aqui. Por isso,
-o número devolvido pode ser um pouco maior que `len(cjsg(...))` quando um
-documento é publicado de novo em outra janela (o mesmo `cd_acordao` em duas
-janelas). Para a maioria dos usos de estimativa, é isso o que se quer: a
-contagem mostra o que o servidor vai entregar, e não o tamanho final sem
-repetições.
+Em vários tribunais de uma vez, `jus.cjsg` e `jus.cjpg` devolvem uma tabela
+com a contagem de cada um (ver
+[Contar antes de baixar](varios-tribunais.md#contar-antes-de-baixar)).
+
+**Nem todo total é o número de linhas da coleta.** Alguns portais param de
+contar num teto, contam cópias ou contam processos. O número devolvido é
+sempre o do portal, sem correção, e diz o quanto vale. Ele é um `int` comum,
+com dois atributos a mais: `limite` e `ressalva`, o motivo por escrito.
+
+| `limite` | O que quer dizer |
+| --- | --- |
+| `"exato"` | A coleta completa traz esse número de linhas, salvo o que o portal publicar no meio dela |
+| `"minimo"` | Traz ao menos isso |
+| `"maximo"` | Traz isso ou menos |
+| `"aproximado"` | Traz um número próximo, para mais ou para menos |
+
+Quando o total não é exato, sai também um `ContagemInexataWarning` (subclasse
+de `UserWarning`, em `juscraper.common.exceptions`), com o motivo. O zero é
+sempre exato.
+
+| Tribunal | `limite` | Por quê |
+| --- | --- | --- |
+| TJPA e TJPE | `"minimo"`, com 10.000 ou mais | O portal para de contar em 10.000. A coleta completa divide a busca por data e pode passar disso |
+| TJBA | `"maximo"` | O portal conta em dobro muitas decisões de 2015 a 2023 e conta algumas que não lista |
+| TJES, no `cjpg` e no `core` `pje2g_mono` | `"maximo"` | O portal guarda em dobro parte das decisões, e a coleta tira a cópia |
+| TJGO | `"maximo"` | O portal conta decisões que não lista |
+| TJPR | `"maximo"` | O portal conta os precedentes da Corte IDH, que a coleta tira. Com `incluir_corte_idh=True`, é exato |
+| TJRJ | `"maximo"` | O portal conta processos, e o que está em mais de uma competência ou instância conta em cada uma |
+| TJTO, no `cjpg` | `"maximo"` | O portal conta com o 1º grau as decisões das turmas recursais, que a coleta tira |
+| TJMG, nas turmas recursais | `"aproximado"` | O portal repete documentos e muda o total entre as páginas |
+| TSE e TJGO, na busca maior do que o portal entrega | `"maximo"` | O portal só entrega as primeiras páginas, e a coleta não divide a busca por data. Vale também para os outros portais com teto, com `auto_chunk=False` |
+| eSAJ, com período de mais de 1 ano | `"maximo"` | A contagem soma as janelas de um ano, e a decisão publicada de novo em outra janela conta nas duas |
+
+**Quantos pedidos custa.** Um só, na maioria dos tribunais. Onde a página
+cheia é pesada (até 18 MB no TJES), a contagem pede a menor que o portal
+aceita. Custam mais de um pedido:
+
+| Tribunal | Pedidos | Por quê |
+| --- | --- | --- |
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | 2 por janela de um ano | O eSAJ recebe a busca num pedido e mostra o resultado em outro |
+| TJPB e TJPR | 2 | O portal pede antes a página do formulário |
+| TJGO e TSE | 2, com o Chrome aberto | A página do formulário e a busca, com o token do captcha |
+| TJMG | 3 | O formulário, o captcha e a busca |
+| TRF3 | 3 por instância, 6 no padrão | O formulário, a busca e a lista de resultados |
+| TJRR | Até 4 no padrão | O portal só diz o número de páginas. A última página de cada tabela diz quantas decisões ela tem |
+| TJRJ | 17 no padrão | O portal faz uma busca por origem e por competência. Com uma origem ou competência só, custa menos |
+
+O filtro pelo nome pode somar o pedido da lista de opções do portal, como na
+busca comum.
 
 Outros casos:
 
-- `paginas` é ignorado quando `count_only=True` (a consulta sempre olha a
-  página 1). Um `UserWarning` é emitido se os dois forem passados.
-- `auto_chunk=False` com um intervalo maior que um ano continua levantando
-  `ValueError`, como no caminho normal.
-- Falhas de captcha ou de mudança no layout da página 1 sobem como
-  `ValueError`, com a mesma mensagem do caminho normal.
-- Os tribunais que ainda não têm a opção recusam `count_only` por
-  `extra="forbid"` (`TypeError`).
+- `paginas` e `retomada` são ignorados com `count_only=True`, com um
+  `UserWarning`: a contagem só olha a página 1 e não grava nada.
+- O período maior que o portal aceita segue a regra da busca comum: no eSAJ,
+  `auto_chunk=False` com mais de um ano continua a levantar `ValueError`.
+- Falhas de captcha ou de mudança no layout da página 1 sobem com o mesmo erro
+  do caminho normal.
+- `cjsg_download` e `cjpg_download` recusam `count_only=True` com
+  `TypeError`: a contagem é do método público.
+- O Falcão e o Comunica CNJ buscam por `listar_decisoes` e
+  `listar_comunicacoes`, que não têm a opção.
 
 As funções auxiliares `cjsg_n_results(html)` e `cjpg_n_results(html)`
 ficam expostas em `juscraper.courts._esaj.parse` e

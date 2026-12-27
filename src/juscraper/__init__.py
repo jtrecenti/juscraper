@@ -356,6 +356,7 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     data_publicacao_inicio: str | date | None = None,
     data_publicacao_fim: str | date | None = None,
     retomada: str | Path | None = None,
+    count_only: bool = False,
 ) -> pd.DataFrame:
     """Busca jurisprudência em vários tribunais e junta os resultados numa tabela.
 
@@ -412,6 +413,8 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
         retomada: Pasta da coleta retomável. Cada tribunal grava na subpasta
             com a sigla dele (``<retomada>/tjsp``); repetida a mesma chamada
             com a mesma pasta, cada tribunal baixa só o que falta.
+        count_only: Só conta os resultados de cada tribunal, sem baixar as
+            páginas. ``paginas`` e ``retomada`` são ignorados, com aviso.
 
     Returns:
         Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
@@ -431,6 +434,11 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             sem dedução pela classe nem pelo texto. Sai vazia em toda linha do
             TJGO e do STM, que não dizem o tipo, e onde o rótulo do portal não
             basta, como na "monocrática" do TJBA que veio do SAJ.
+            Com ``count_only=True``, uma linha por tribunal, com ``tribunal``,
+            ``total``, ``limite`` e ``ressalva``. ``limite`` diz o que o total
+            vale diante das linhas que a coleta completa traria: ``"exato"``,
+            ``"minimo"``, ``"maximo"`` ou ``"aproximado"``; ``ressalva``, por
+            quê, e sai vazia no exato.
 
     Raises:
         ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem
@@ -446,6 +454,7 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
         >>> import juscraper as jus
         >>> df = jus.cjsg(["tjsp", "tjrj", "tjpr"], "dano moral", paginas=1)
         >>> df = jus.cjsg("todos", "dano moral", paginas=1)
+        >>> totais = jus.cjsg(["tjsp", "tjrj", "tjpr"], "dano moral", count_only=True)
     """
     return _em_varios(
         "cjsg",
@@ -457,6 +466,7 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
         data_julgamento_fim=data_julgamento_fim,
         data_publicacao_inicio=data_publicacao_inicio,
         data_publicacao_fim=data_publicacao_fim,
+        count_only=count_only,
     )
 
 
@@ -468,6 +478,7 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     data_inicio: str | date | None = None,
     data_fim: str | date | None = None,
     retomada: str | Path | None = None,
+    count_only: bool = False,
 ) -> pd.DataFrame:
     """Busca sentenças de primeiro grau em vários tribunais e junta os resultados numa tabela.
 
@@ -499,6 +510,9 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
         data_fim: Fim do período.
         retomada: Pasta da coleta retomável. Cada tribunal grava na subpasta
             com a sigla dele (``<retomada>/tjsp``).
+        count_only: Só conta os resultados de cada tribunal, como em
+            :func:`cjsg`. Aqui os totais também não são comparáveis: cada
+            portal filtra o período por uma data diferente.
 
     Returns:
         Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
@@ -510,7 +524,8 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             dá a data da sentença, só ``data_disponibilizacao``, e o TJES, só
             ``dt_juntada``, e o TJMG, só ``data_publicacao``: neles,
             ``data_julgamento`` fica vazia. No TJMG, ``inteiro_teor`` também: o
-            texto sai com o ``baixar_sentencas`` dele.
+            texto sai com o ``baixar_sentencas`` dele. Com
+            ``count_only=True``, a tabela de contagens de :func:`cjsg`.
 
     Raises:
         ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem
@@ -532,6 +547,7 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
         paginas=paginas,
         data_inicio=data_inicio,
         data_fim=data_fim,
+        count_only=count_only,
     )
 
 
@@ -540,6 +556,8 @@ def _em_varios(
     tribunais: str | Iterable[str],
     pesquisa: str,
     retomada: str | Path | None,
+    *,
+    count_only: bool,
     **filtros: object,
 ) -> pd.DataFrame:
     """O ``metodo`` em vários tribunais, com os filtros informados (os ``None`` ficam de fora)."""
@@ -551,6 +569,7 @@ def _em_varios(
         tribunais,
         pesquisa,
         retomada,
+        count_only=count_only,
         **{nome: valor for nome, valor in filtros.items() if valor is not None},
     )
     return tabela

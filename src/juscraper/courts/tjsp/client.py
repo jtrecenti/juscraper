@@ -13,6 +13,7 @@ from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demand
 
 from ...common.avisos import avisar
 from ...common.celula import texto_da_celula
+from ...common.contagem_previa import TotalDeResultados
 from ...common.escopo import EscopoDoCjsg
 from ...common.identidade import CAMPOS_RENOMEADOS
 from ...core.http import STATUS_PASSAGEIROS, RequestPolicy
@@ -211,7 +212,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         *,
         count_only: Literal[True],
         **kwargs: Any,
-    ) -> int: ...
+    ) -> TotalDeResultados: ...
 
     @overload
     def cjsg(
@@ -231,7 +232,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         *,
         count_only: bool,
         **kwargs: Any,
-    ) -> pd.DataFrame | int: ...
+    ) -> pd.DataFrame | TotalDeResultados: ...
 
     @overload
     def cjsg(
@@ -246,7 +247,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         pesquisa: str = "",
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Busca acórdãos no eSAJ do TJSP (CJSG); monocráticas, só com ``tipo_decisao``; as do eproc, só com ``fonte``.
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
@@ -517,7 +518,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         *,
         count_only: Literal[True],
         **kwargs: Any,
-    ) -> int: ...
+    ) -> TotalDeResultados: ...
 
     @overload
     def cjpg(
@@ -537,7 +538,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         *,
         count_only: bool,
         **kwargs: Any,
-    ) -> pd.DataFrame | int: ...
+    ) -> pd.DataFrame | TotalDeResultados: ...
 
     @overload
     def cjpg(
@@ -552,7 +553,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         pesquisa: str = "",
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
 
         Cada fonte filtra a sua data. No eSAJ, ``data_disponibilizacao_*`` vai
@@ -604,7 +605,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 pelos filtros. Até 120 caracteres.
             paginas: Páginas 1-based; ``None`` baixa todas. Com ``"ambos"``,
                 vale para cada fonte; ignorado com ``count_only=True``, com
-                ``UserWarning``.
+                ``UserWarning``, como ``retomada``.
             **kwargs: [Filtros](../filtros.md#InputCJPGTJSP) de :class:`InputCJPGTJSP`.
                 ``max_passadas`` e ``tentativas_no_zero`` só valem no eSAJ.
                 Com ``"ambos"``, ``count_only`` soma as duas fontes, e

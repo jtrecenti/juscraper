@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 from juscraper.common.sob_demanda import modulo_sob_demanda, pd
 
 from ....common.avisos import avisar
+from ....common.contagem_previa import TotalDeResultados, avisar_dos_ignorados, avisar_se_inexato, somar_totais
 from ....common.datas import ler_data_usuario
 from ....core.exceptions import BotChallengeBlockedError, ColetaParcialError, PastaRecusadaError
 from ..._esaj.base import EsajSearchScraper
@@ -272,9 +273,9 @@ class EprocTJSPMixin(EsajSearchScraper):
         _eproc_filtros.conferir_filtro(busca.filtro, pagina.total)
         return pagina
 
-    def _contar_no_eproc(self, endpoint: Endpoint, inp: BaseModel) -> int:
+    def _contar_no_eproc(self, endpoint: Endpoint, inp: BaseModel) -> TotalDeResultados:
         """O total da busca no eproc (o ``count_only``): um pedido, e mais um com filtro pelo nome."""
-        return self._resposta_leve(endpoint, self._entrada_do_eproc(endpoint, inp)).total
+        return TotalDeResultados(self._resposta_leve(endpoint, self._entrada_do_eproc(endpoint, inp)).total)
 
     def listar_facetas_eproc(self, pesquisa: str = "", *, grau: str = "1", **kwargs: Any) -> pd.DataFrame:
         """Lista os assuntos, classes, órgãos e magistrados de uma busca no eproc do TJSP, com as contagens.
@@ -428,7 +429,7 @@ class EprocTJSPMixin(EsajSearchScraper):
         return juntar_fontes([leitores[nome](caminho / nome) for nome in subpastas])
 
     @staticmethod
-    def _do_esaj(chamar: Callable[[], pd.DataFrame | int]) -> pd.DataFrame | int:
+    def _do_esaj(chamar: Callable[[], pd.DataFrame | TotalDeResultados]) -> pd.DataFrame | TotalDeResultados:
         """O resultado do eSAJ com a coluna ``fonte``, também no ``.resultado`` da coleta parcial."""
         try:
             resultado = chamar()
@@ -438,16 +439,17 @@ class EprocTJSPMixin(EsajSearchScraper):
         return resultado if isinstance(resultado, int) else _eproc_parse.com_fonte(resultado, "esaj")
 
     def _juntar_com_o_esaj(
-        self, endpoint: Endpoint, inp: BaseModel, do_esaj: Callable[[], pd.DataFrame | int]
-    ) -> pd.DataFrame | int:
+        self, endpoint: Endpoint, inp: BaseModel, do_esaj: Callable[[], pd.DataFrame | TotalDeResultados]
+    ) -> pd.DataFrame | TotalDeResultados:
         """``fonte="ambos"``: o eSAJ e depois o eproc, somados, sem tirar a decisão que estiver nos dois.
 
         A falha no eproc depois do eSAJ sai como ``ColetaParcialError``, com as
         linhas do eSAJ (e as do eproc já baixadas) em ``.resultado``.
         """
         esaj = self._do_esaj(do_esaj)
-        if isinstance(esaj, int):
-            return esaj + self._contar_no_eproc(endpoint, inp)
+        if isinstance(esaj, TotalDeResultados):
+            total = somar_totais([esaj, self._contar_no_eproc(endpoint, inp)])
+            return avisar_se_inexato(f"{type(self).__name__}.{endpoint}(count_only=True)", total)
         return _duas_consultas.somar_a_segunda(
             esaj, lambda: self._buscar_no_eproc(endpoint, inp), lambda eproc: juntar_fontes([esaj, eproc]),
             "a busca no eSAJ terminou, e a do eproc parou", "eSAJ",
@@ -458,7 +460,7 @@ class EprocTJSPMixin(EsajSearchScraper):
         raise NotImplementedError
 
     def _entrada_por_fonte(
-        self, endpoint: Endpoint, pesquisa: str, paginas: object, kwargs: dict
+        self, endpoint: Endpoint, pesquisa: str, paginas: object, kwargs: dict, *, sufixo: str = ""
     ) -> InputCJPGTJSP | InputCJSGTJSP:
         """A entrada validada pelo schema público, com ``fonte``, antes de qualquer pedido.
 
@@ -467,14 +469,15 @@ class EprocTJSPMixin(EsajSearchScraper):
         é um só para as duas fontes (:func:`fins_da_chamada`), e o
         ``fins_abertos`` da entrada o leva à parte do eSAJ de ``"ambos"`` e à do
         eproc. A página além do teto do eproc é recusada aqui, antes da parte do
-        eSAJ de ``"ambos"``.
+        eSAJ de ``"ambos"``. ``sufixo`` é ``"_download"`` na chamada do
+        ``*_download``, para as mensagens de erro dizerem o método.
         """
         retomada = kwargs.get("retomada")
         if retomada is not None:
             recusar_pasta_do_esaj(Path(retomada))
         inp = _params.apply_input_pipeline_search(
             self._schema_da_busca(endpoint),
-            f"{type(self).__name__}.{endpoint}()",
+            f"{type(self).__name__}.{endpoint}{sufixo}()",
             pesquisa=pesquisa,
             paginas=paginas,
             kwargs=dict(kwargs),
@@ -482,8 +485,7 @@ class EprocTJSPMixin(EsajSearchScraper):
             nullable_pesquisa=True,
             fins_da_retomada=fins_da_chamada(retomada),
         )
-        if not inp.count_only:
-            _pagination.recusar_alem_do_teto(inp.paginas_normalizadas, 1, tribunal=f"{_eproc_parse.TRIBUNAL} eproc")
+        _pagination.recusar_alem_do_teto(inp.paginas_normalizadas, 1, tribunal=f"{_eproc_parse.TRIBUNAL} eproc")
         return inp
 
     @staticmethod
@@ -520,7 +522,7 @@ class EprocTJSPMixin(EsajSearchScraper):
         pesquisa: str,
         paginas: object,
         kwargs: dict,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """O ``cjpg``/``cjsg`` público: o eSAJ como antes, o eproc ou os dois, pelo ``fonte``.
 
         Só o eSAJ avisa, uma vez por chamada, que parte das decisões pedidas
@@ -533,9 +535,11 @@ class EprocTJSPMixin(EsajSearchScraper):
             if aviso := _cobertura.aviso_fora_do_esaj(busca.endpoint, kwargs):
                 avisar(aviso, DecisoesNoEprocWarning)
             return self._do_esaj(lambda: self._run_search(busca, pesquisa=pesquisa, paginas=paginas, kwargs=kwargs))
+        if kwargs.get("count_only", False):
+            # Antes da validação, que leria da pasta o fim aberto da busca.
+            avisar_dos_ignorados(paginas=paginas, retomada=kwargs.pop("retomada", None))
+            paginas = None
         inp = self._entrada_por_fonte(busca.endpoint, pesquisa, paginas, kwargs)
-        if inp.count_only:
-            _esaj_janelas.avisar_paginas_na_contagem(inp.paginas)
         if inp.fonte == "eproc":
             if inp.count_only:
                 return self._contar_no_eproc(busca.endpoint, inp)
@@ -569,7 +573,7 @@ class EprocTJSPMixin(EsajSearchScraper):
         pesquisa, paginas, diretorio, kwargs = chamada
         if kwargs.get("fonte", "esaj") == "esaj":
             return do_esaj(pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs)
-        inp = self._entrada_por_fonte(busca.endpoint, pesquisa, paginas, kwargs)
+        inp = self._entrada_por_fonte(busca.endpoint, pesquisa, paginas, kwargs, sufixo="_download")
         _pagination.recusar_diretorio_com_retomada(diretorio, inp.retomada)
         entrada_esaj = self._entrada_do_esaj(inp) if inp.fonte == "ambos" else None
         if entrada_esaj is not None:

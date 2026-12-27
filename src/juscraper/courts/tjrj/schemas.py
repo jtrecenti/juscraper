@@ -10,6 +10,7 @@ from ...common.avisos import avisar
 from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
+    CountOnlyMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -51,7 +52,7 @@ def _int_vira_texto(value: object) -> object:
     return value
 
 
-class InputCJSGTJRJ(SearchBase, InstanciasMixin, RetomadaMixin):
+class InputCJSGTJRJ(SearchBase, InstanciasMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJRJScraper.cjsg`."""
 
     ano_inicio: str | int | None = Field(

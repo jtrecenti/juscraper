@@ -6,10 +6,11 @@ from collections.abc import Mapping
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal, overload
 
 import requests
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.datas import ler_data_usuario
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.anti_bot import conferir_desafio_cloudflare
@@ -103,6 +104,25 @@ class TJPBScraper(ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPB]):
         kwargs.setdefault("on_response", partial(conferir_desafio_cloudflare, tribunal="TJPB"))
         return super()._request_with_retry(method, url, **kwargs)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,

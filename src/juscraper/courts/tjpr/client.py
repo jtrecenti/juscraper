@@ -5,8 +5,9 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal, overload
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only, contando
 from juscraper.common.sob_demanda import np, pd, requests
 from juscraper.core.download import baixar_com_extensao
 from juscraper.core.failures import descrever_erro
@@ -95,7 +96,7 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             TypeError: Com ``incluir_corte_idh``: as páginas sempre trazem a Corte
                 IDH; para mantê-la, passe a opção a :meth:`cjsg_parse`.
         """
-        if "incluir_corte_idh" in kwargs:
+        if "incluir_corte_idh" in kwargs and not contando():  # na contagem, a chamada é a do cjsg
             raise TypeError(
                 "TJPRScraper.cjsg_download() não usa incluir_corte_idh: as páginas "
                 "brutas sempre trazem as linhas da Corte IDH. Passe "
@@ -211,6 +212,25 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             return tabela
         return ajustar_tabela_gravada(tabela, incluir_corte_idh=incluir_corte_idh)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,

@@ -20,6 +20,7 @@ from collections.abc import Mapping
 from functools import cache, partial
 from typing import Any
 
+from juscraper.common.contagem_previa import tamanho_da_pagina
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
@@ -138,7 +139,7 @@ def _build_params(
         "core": core,
         "q": _q(inp, core, nomes),
         "page": pagina,
-        "per_page": inp.tamanho_pagina,
+        "per_page": tamanho_da_pagina(inp.tamanho_pagina),
     }
     params |= _periodo(inp, core)
     if inp.ordenacao:
@@ -200,7 +201,7 @@ def cjsg_download_manager(
     def _contagem(first: dict) -> Contagem:
         lida = _RESPOSTA.contagem(
             first,
-            resultados_por_pagina=inp.tamanho_pagina,
+            resultados_por_pagina=tamanho_da_pagina(inp.tamanho_pagina),
             totais_links=paginas_declaradas_json(first, "total_pages"),
             tribunal="TJES",
         )

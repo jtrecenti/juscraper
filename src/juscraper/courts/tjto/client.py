@@ -6,8 +6,9 @@ import functools
 from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar, Literal, overload
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only, ressalvar
 from juscraper.common.sob_demanda import np, pd, requests
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError
@@ -125,6 +126,25 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return self._com_pedidos(cjsg_download_manager, inp, escopo=escopo)(retomada)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -217,6 +237,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
             numero_processo=numero_processo,
             soementa=soementa,
         )
+        ressalvar("maximo", "O TJTO conta com o 1º grau as decisões das turmas recursais, que o cjpg tira da tabela.")
         return baixar_com_retomada(
             inp,
             tribunal="TJTO",
@@ -236,6 +257,38 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         """
         return tabela_da_retomada(resultados_brutos, cjpg_parse_manager, tribunal="TJTO", metodo="cjpg")
 
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        tipo_documento: Literal["sentencas", "decisoes"] = "sentencas",
+        ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
+        numero_processo: str | None = None,
+        data_julgamento_inicio: str | date | None = None,
+        data_julgamento_fim: str | date | None = None,
+        *,
+        soementa: bool = False,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        tipo_documento: Literal["sentencas", "decisoes"] = "sentencas",
+        ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC",
+        numero_processo: str | None = None,
+        data_julgamento_inicio: str | date | None = None,
+        data_julgamento_fim: str | date | None = None,
+        *,
+        soementa: bool = False,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjpg(  # noqa: PLR0913 - filtros da API pública
         self,
         pesquisa: str | None = None,
