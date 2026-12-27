@@ -252,6 +252,12 @@ def test_motivo_na_pasta_do_processo_vale_sobre_o_da_peca():
     assert consulta.motivo_na_pasta() == "bloqueio_anti_bot"
 
 
+def test_motivo_na_pasta_da_falha_passageira_vale_sobre_o_definitivo():
+    """O ``nao_encontrado`` de quem só consultou parte das fontes não pode ficar definitivo na pasta."""
+    assert ConsultaComPecas(None, "nao_encontrado", [], [], 0, "sem_consulta").motivo_na_pasta() == "sem_consulta"
+    assert ConsultaComPecas(None, "nao_encontrado", [], []).motivo_na_pasta() == "nao_encontrado"
+
+
 def test_encerramento_deixa_em_pecas_as_seguintes_que_ja_estao_no_destino(tmp_path):
     """O bloqueio na peça da vez encerra as seguintes, salvo as que já estão no disco, que não precisam de pedido."""
     pdf = load_sample_bytes("trf1", "cpopg_pecas/documento.pdf")

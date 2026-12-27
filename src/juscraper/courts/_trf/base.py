@@ -124,8 +124,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
     PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_pje}
     #: Campo de classe do formulário (o autocomplete ``classeJudicial``).
     CLASSE_FIELD_NAME: str = "classeJudicial"
-    #: O que ``nao_encontrado`` quer dizer nesta instalação, para o aviso; ``None`` usa o texto comum.
-    SINAL_NAO_ENCONTRADO: ClassVar[str | None] = None
+    #: Parâmetro do endereço do detalhe que leva o token da busca.
+    PARAMETRO_DO_DETALHE: str = "ca"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cpopg": RequestPolicy(timeout=30),
@@ -183,6 +183,29 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             "fPP:dataAutuacaoDecoration:dataAutuacaoInicioInputDate": "",
             "fPP:dataAutuacaoDecoration:dataAutuacaoFimInputDate": "",
         }
+
+    def _sinal_nao_encontrado(self, _metodo: str) -> str | None:
+        """O que ``nao_encontrado`` quer dizer no aviso de ``_metodo``; ``None`` usa o texto comum."""
+        return None
+
+    def _ler_detalhe(self, html: str) -> dict[str, Any]:
+        """O detalhe como um registro com as colunas de :data:`COLUNAS_DETALHE`."""
+        return parse_detail(html)
+
+    def _documentos(self, html: str) -> list[tuple[str, str]]:
+        """Os pares ``(token, id)`` das peças do detalhe."""
+        return extract_documento_urls(html)
+
+    def _baixar_documento(self, ca: str, doc_id: str) -> bytes:
+        """O conteúdo conferido de uma peça de :meth:`_documentos`."""
+        return fetch_documento(self, self.BASE_URL, ca, doc_id)
+
+    def _conferir_leitura(self, _df: pd.DataFrame, _metodo: str) -> None:
+        """Avisa sobre as linhas lidas da tabela pronta de ``cpopg`` ou ``cpopg_parse``; aqui, nada."""
+
+    def _comecar_lote(self) -> None:
+        """Zera as contagens de falhas seguidas, que valem dentro de um lote."""
+        self._renovacoes_falhas = 0
 
     # --- internal helpers -----------------------------------------------
 
@@ -281,7 +304,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Com ``retomada``, cada CNJ vai para a pasta como a linha de :meth:`_tabela`.
         """
-        self._renovacoes_falhas = 0
+        self._comecar_lote()
         return consultar_em_lote(
             cnjs,
             LoteDeItens[str, _Consulta](
@@ -321,7 +344,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
     def _tabela(self, consultas: list[_Consulta], cnjs: list[str], *, pecas: bool) -> pd.DataFrame:
         """As linhas das ``consultas``, como no :meth:`cpopg`; com ``pecas``, as colunas das peças."""
         htmls = [c.bruto for c in consultas]
-        rows = linhas_de_processos(cnjs, htmls, [c.motivo for c in consultas], parse=parse_detail, logger=logger)
+        rows = linhas_de_processos(cnjs, htmls, [c.motivo for c in consultas], parse=self._ler_detalhe, logger=logger)
         df = _detalhe_em_dataframe(rows)
         if pecas:
             df["pecas"] = [c.pecas for c in consultas]
@@ -343,7 +366,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
     def _avisar(self, cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
         """Um ``UserWarning`` com os CNJs que falharam, atribuído ao método público ``metodo``."""
         avisar_falhas_de_processos(
-            cnjs, motivos, self._rotulo(metodo), sinal_nao_encontrado=self.SINAL_NAO_ENCONTRADO
+            cnjs, motivos, self._rotulo(metodo), sinal_nao_encontrado=self._sinal_nao_encontrado(metodo)
         )
 
     # --- public API ------------------------------------------------------
@@ -378,7 +401,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             avisar_falhas_da_tabela(
                 self.cpopg_parse(pasta),
                 self._rotulo("cpopg_download"),
-                sinal_nao_encontrado=self.SINAL_NAO_ENCONTRADO,
+                sinal_nao_encontrado=self._sinal_nao_encontrado("cpopg_download"),
             )
             return pasta
         consultas = self._baixar(cnjs)
@@ -408,7 +431,9 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             ValueError: ``htmls`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         if isinstance(htmls, (str, os.PathLike)):
-            return self._ler_pasta(htmls)
+            df = self._ler_pasta(htmls)
+            self._conferir_leitura(df, "cpopg_parse")
+            return df
         if id_cnj_list is None:
             raise TypeError(f"{self._rotulo('cpopg_parse')} exige id_cnj_list com a lista de htmls")
         if len(htmls) != len(id_cnj_list):
@@ -420,11 +445,13 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             id_cnj_list,
             htmls,
             [None] * len(htmls),
-            parse=lambda html: parse_detail(conferir(html, DETALHE, self.TRIBUNAL_NAME)),
+            parse=lambda html: self._ler_detalhe(conferir(html, DETALHE, self.TRIBUNAL_NAME)),
             logger=logger,
         )
         self._avisar(id_cnj_list, [r.pop(COLUNA_MOTIVO_FALHA) for r in rows], "cpopg_parse")
-        return _detalhe_em_dataframe(rows)
+        df = _detalhe_em_dataframe(rows)
+        self._conferir_leitura(df, "cpopg_parse")
+        return df
 
     def cpopg(
         self,
@@ -491,7 +518,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             df = self._tabela(self._baixar(cnjs, pecas_dir), cnjs, pecas=download_pecas)
         else:
             df = self._ler_pasta(self._baixar_na_pasta(inp, cnjs, pecas_dir), pecas=download_pecas)
-        avisar_falhas_da_tabela(df, self._rotulo("cpopg"), sinal_nao_encontrado=self.SINAL_NAO_ENCONTRADO)
+        avisar_falhas_da_tabela(df, self._rotulo("cpopg"), sinal_nao_encontrado=self._sinal_nao_encontrado("cpopg"))
+        self._conferir_leitura(df, "cpopg")
         return df
 
     def vinculos(self, processos: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
@@ -550,7 +578,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             >>> df[["id_cnj", "situacao", "sentido", "processo_vinculado", "classe"]]
         """
         inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
-        self._renovacoes_falhas = 0
+        self._comecar_lote()
         incompletos: list[str] = []
 
         def ler(numero: str) -> VinculosLidos:
@@ -562,7 +590,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         fonte = FonteDeVinculos(self.TRIBUNAL_NAME, "cpopg", ler, logger)
         tabela = coletar_vinculos(inp, fonte, sleep_time=self.sleep_time, encerrar=self._sessao_recusada_sempre)
         avisar_falhas_dos_vinculos(
-            tabela, self._rotulo("vinculos"), sinal_nao_encontrado=self.SINAL_NAO_ENCONTRADO
+            tabela, self._rotulo("vinculos"), sinal_nao_encontrado=self._sinal_nao_encontrado("vinculos")
         )
         self._avisar_derivados_incompletos(tabela, incompletos)
         return tabela
@@ -665,7 +693,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
         pecas = [
             Peca(doc_id, proc_dir / f"{doc_id}.html", partial(pedir, ca, doc_id))
-            for ca, doc_id in extract_documento_urls(html)
+            for ca, doc_id in self._documentos(html)
         ]
         return baixar_pecas(html, pecas, rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=logger)
 
@@ -698,7 +726,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         # nova, que vêm logo depois de um detalhe (:meth:`_fetch_one_na_sessao`).
         try:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                conteudo = fetch_documento(self, self.BASE_URL, ca_na_sessao, doc_id)
+                conteudo = self._baixar_documento(ca_na_sessao, doc_id)
         except SessaoExpiradaError as exc:
             if sessao.renovada:
                 sessao.redirecionadas += 1
@@ -711,7 +739,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         else:
             sessao.redirecionadas = 0
             return conteudo
-        sessao.tokens = {d: c for c, d in extract_documento_urls(detalhe or "")}
+        sessao.tokens = {d: c for c, d in self._documentos(detalhe or "")}
         return self._peca(cnj, ca, doc_id, sessao)
 
     def _sessao_renovada_expirada(self, cnj: str, doc_id: str) -> SessaoRenovadaExpiradaError:

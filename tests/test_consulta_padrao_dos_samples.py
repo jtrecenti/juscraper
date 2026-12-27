@@ -102,6 +102,16 @@ def test_movimentacoes_com_o_andamento_em_movimento(sigla, metodo):
             {"nome": "MINISTERIO PUBLICO FEDERAL", "oab": None, "documento": "26.9XX.XXX/XXXX-XX",
              "tipo": "FISCAL DA LEI", "procuradoria": None},
         ),
+        (
+            "MINISTÉRIO PÚBLICO FEDERAL (MPF) (AUTOR)",
+            {"nome": "MINISTÉRIO PÚBLICO FEDERAL (MPF)", "oab": None, "documento": None, "tipo": "AUTOR",
+             "procuradoria": None},
+        ),
+        (
+            "Advogado Ficticio 1 - OAB AL00000-A (ADVOGADO)",
+            {"nome": "Advogado Ficticio 1", "oab": "AL00000-A", "documento": None, "tipo": "ADVOGADO",
+             "procuradoria": None},
+        ),
         ("Texto fora do formato", {"nome": "Texto fora do formato", "oab": None, "documento": None, "tipo": None,
                                    "procuradoria": None}),
     ],
