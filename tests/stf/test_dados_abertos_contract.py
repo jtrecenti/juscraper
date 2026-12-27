@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import re
 from typing import Any
 
 import pandas as pd
@@ -18,6 +19,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperada
 from juscraper.courts.stf import _qlik, corte_aberta
 from juscraper.courts.stf.corte_aberta import TabelaForaDoCacheError
 from tests._helpers import load_sample, load_sample_bytes, resposta_falsa
+from tests.stj._portal import _CorpoQueCai
 
 TEMAS, DECISOES = "repercussao_geral_temas", "decisoes_2026"
 _FORMATOS = {"texto": "U", "numero": "F", "data": "TS"}
@@ -32,6 +34,8 @@ class Painel:
         corpo: O CSV exportado.
         erros: O que levantar, ou o ``error`` a responder, por método do Qlik (``"connect"`` é a própria conexão).
         chamadas: Os métodos chamados no Qlik, em ordem.
+        trechos: O ``Range`` de cada pedido do CSV.
+        quedas: Quantos pedidos do CSV caem no meio.
     """
 
     def __init__(self, tabela: str = TEMAS) -> None:
@@ -40,6 +44,8 @@ class Painel:
         self.corpo = load_sample_bytes("stf", f"listar_dados_abertos/{tabela}.csv")
         self.erros: dict[str, Any] = {}
         self.chamadas: list[str] = []
+        self.trechos: list[str | None] = []
+        self.quedas = 0
         self.conexoes: list[tuple[str, dict[str, Any]]] = []
         self._respostas: list[str] = []
         responses.add(
@@ -48,11 +54,16 @@ class Painel:
         )
         responses.add_callback(responses.GET, _CSV, self._csv)
 
-    def _csv(self, pedido: requests.PreparedRequest) -> tuple[int, dict[str, str], bytes]:
+    def _csv(self, pedido: requests.PreparedRequest) -> tuple[int, dict[str, str], Any]:
         if pedido.headers.get("Range") == "bytes=0-0":
             assert pedido.headers["Accept-Encoding"] == "identity"  # com gzip, o portal não responde
             return 206, {"Content-Range": f"bytes 0-0/{len(self.corpo)}"}, self.corpo[:1]
-        return 200, {}, self.corpo
+        self.trechos.append(pedido.headers.get("Range"))
+        inicio = int(re.findall(r"\d+", self.trechos[-1] or "0")[0])
+        if self.quedas:  # cem bytes, e o fim antes da hora
+            self.quedas -= 1
+            return 206 if inicio else 200, {}, _CorpoQueCai(b"" if inicio else self.corpo[:100])
+        return 206 if inicio else 200, {}, self.corpo[inicio:]
 
     def connect(self, url: str, **kwargs: Any) -> Painel:
         """No lugar do ``connect`` do ``websockets``."""
@@ -218,8 +229,11 @@ def test_403_nao_e_repetido(abrir):
     with pytest.raises(BotChallengeBlockedError):
         stf.listar_dados_abertos(TEMAS)
     assert len(painel.conexoes) == 1
+    painel.erros.clear()
+    stf.listar_dados_abertos(TEMAS)  # a chamada seguinte abre outra sessão: a recusa pode ser só da vencida
+    assert _pedidos_http().count("qliksense.js") == 2
     responses.replace(responses.GET, _qlik.CATALOGO_URL, status=403)
-    outra = jus.scraper("stf", cache_path=stf.cache_path, sleep_time=0)
+    outra = raspador(stf.cache_path)
     antes = len(responses.calls)
     with pytest.raises(BotChallengeBlockedError):
         outra.listar_dados_abertos(TEMAS)
@@ -248,13 +262,42 @@ def test_resposta_do_qlik_fora_do_formato(abrir, monkeypatch):
         stf.listar_dados_abertos(TEMAS)
 
 
-def test_arquivo_com_menos_linhas_e_descartado(abrir):
+@pytest.mark.parametrize(("estragar", "mensagem"), [
+    (lambda corpo: corpo.split(b"\r\n")[0] + b"\r\n", "0 linhas"),
+    (lambda corpo: corpo + b'"campo sem fim', "não se lê"),
+    (lambda corpo: corpo.replace(b"ARE 1636795", b"ARE \xff"), "não se lê"),
+])
+def test_exportacao_ruim_e_descartada_e_a_copia_anterior_fica(abrir, tmp_path, estragar, mensagem):
     painel, stf = abrir()
-    inteiro, painel.corpo = painel.corpo, painel.corpo.split(b"\r\n")[0] + b"\r\n"
-    with pytest.raises(PaginaInesperadaError, match="0 linhas"):
-        stf.listar_dados_abertos(TEMAS)
+    stf.listar_dados_abertos(TEMAS)
+    inteiro, painel.corpo, painel.versao = painel.corpo, estragar(painel.corpo), "2026-12-28T09:12:05.430Z"
+    outra = raspador(tmp_path)
+    with pytest.raises(PaginaInesperadaError, match=mensagem):
+        outra.listar_dados_abertos(TEMAS)
+    assert len(outra.listar_dados_abertos(TEMAS, atualizar=False)) == 3
     painel.corpo = inteiro
+    assert len(outra.listar_dados_abertos(TEMAS)) == 3
+    assert len(list((tmp_path / "dados_abertos" / TEMAS).glob("*.csv*"))) == 1
+
+
+def test_linha_com_campo_a_mais_nao_e_cortada(tmp_path):
+    (tmp_path / "t.csv").write_bytes(b"Processo,B\r\na,b,c\r\nd,e,f\r\n")
+    with pytest.raises(PaginaInesperadaError, match="não se lê"):
+        corte_aberta.ler_tabela(tmp_path / "t.csv", _qlik.Descricao("v", 2, {"Processo": "texto", "B": "texto"}))
+
+
+def test_download_interrompido_continua_na_chamada_seguinte(abrir, tmp_path, monkeypatch):
+    """A exportação nova tem outro endereço e os mesmos bytes."""
+    painel, stf = abrir()
+    pasta = tmp_path / "dados_abertos" / TEMAS
+    monkeypatch.setattr("juscraper.utils.cache_de_arquivos._PEDACO", 100)
+    painel.quedas = 99
+    with pytest.raises(requests.ConnectionError, match="continua dali"):
+        stf.listar_dados_abertos(TEMAS)
+    assert next(pasta.glob("*.parcial")).stat().st_size == 100
+    painel.quedas = 0
     assert len(stf.listar_dados_abertos(TEMAS)) == 3
+    assert painel.trechos[-1] == "bytes=100-"
 
 
 def test_portal_que_nao_informa_o_tamanho(abrir):
@@ -278,10 +321,10 @@ def test_copia_apagada_ou_corrompida(abrir, tmp_path):
     _, stf = abrir()
     stf.listar_dados_abertos(TEMAS)
     pasta = tmp_path / "dados_abertos" / TEMAS
-    (pasta / "tabela.csv").unlink()
-    with pytest.raises(TabelaForaDoCacheError, match="repita a chamada"):
-        stf.listar_dados_abertos(TEMAS)
-    assert len(stf.listar_dados_abertos(TEMAS)) == 3
+    next(pasta.glob("*.csv")).unlink()
+    with pytest.raises(TabelaForaDoCacheError):
+        stf.listar_dados_abertos(TEMAS, atualizar=False)
+    assert len(stf.listar_dados_abertos(TEMAS)) == 3  # baixa de novo
     (pasta / "descricao.json").write_text("{", encoding="utf-8")
     with pytest.raises(PastaRecusadaError, match="corrompido"):
         raspador(tmp_path).listar_dados_abertos(TEMAS)
@@ -289,7 +332,7 @@ def test_copia_apagada_ou_corrompida(abrir, tmp_path):
 
 def _ler(tmp_path, titulo: str, tipo: _qlik.Tipo, *celulas: str) -> pd.DataFrame:
     arquivo = tmp_path / "t.csv"
-    arquivo.write_text("\r\n".join(["Processo," + titulo, *(f'ADI 1,"{c}"' for c in celulas)]), encoding="utf-8")
+    arquivo.write_bytes("\r\n".join(["Processo," + titulo, *(f'ADI 1,"{c}"' for c in celulas)]).encode())
     descricao = _qlik.Descricao("v", len(celulas), {"Processo": "texto", titulo: tipo})
     return corte_aberta.ler_tabela(arquivo, descricao)
 
@@ -308,7 +351,15 @@ def test_numero_so_e_convertido_sem_perda(tmp_path, celulas, esperado):
 
 def test_data_ilegivel_deixa_a_coluna_em_texto(tmp_path):
     assert _ler(tmp_path, "Data baixa", "data", "01/02/2024", "**Cancelado**")["data_baixa"][1] == "**Cancelado**"
-    assert _ler(tmp_path, "Julgado em", "data", "01/02/2024")["julgado_em"][0] == datetime.date(2024, 2, 1)
+    assert _ler(tmp_path, "Julgado em", "data", "01/02/2024 00:00:00")["julgado_em"][0] == datetime.date(2024, 2, 1)
+    assert _ler(tmp_path, "Julgado em", "data", "01/02/2024 10:00:00")["julgado_em"][0] == "01/02/2024 10:00:00"
+
+
+def test_hora_nao_sobrescreve_coluna_do_portal(tmp_path):
+    (tmp_path / "t.csv").write_bytes(b"Data baixa,Data hora baixa\r\n01/02/2024 08:00:00,03/04/2025 10:11:12\r\n")
+    tipos: dict[str, _qlik.Tipo] = {"Data baixa": "data", "Data hora baixa": "texto"}
+    linha = corte_aberta.ler_tabela(tmp_path / "t.csv", _qlik.Descricao("v", 1, tipos)).iloc[0]
+    assert (linha["data_baixa"], linha["data_hora_baixa"]) == ("01/02/2024 08:00:00", datetime.date(2025, 4, 3))
 
 
 def test_titulos_que_dao_o_mesmo_nome(tmp_path):

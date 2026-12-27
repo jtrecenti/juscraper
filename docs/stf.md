@@ -308,3 +308,5 @@ mostra: confira se estão em dia antes de usar.
 - **Se o portal recusar.** Muitas cargas seguidas fizeram o portal responder 403 por
   algumas horas. O raspador para no primeiro 403 (`BotChallengeBlockedError`), sem insistir: espere e
   repita a chamada mais tarde.
+- **Download interrompido.** Repita a chamada: ela continua de onde parou. A cópia anterior só
+  sai quando a nova está inteira e conferida.

@@ -27,7 +27,6 @@ import requests
 from juscraper.courts.stf import corte_aberta
 from juscraper.courts.stf._qlik import Descricao
 from juscraper.courts.stf.client import STFScraper
-from juscraper.utils.cache_de_arquivos import CacheDeArquivos
 
 from ._util import dump, encurtar, samples_dir_for
 
@@ -70,10 +69,9 @@ def main(pasta: str) -> None:
     with patch.object(corte_aberta, "ler_catalogo", guardar):
         for tabela, escolhas in _LINHAS.items():
             stf.listar_dados_abertos(tabela)
-            cache = CacheDeArquivos(Path(pasta) / "dados_abertos" / tabela)
-            if (descricao := corte_aberta.ler_descricao(cache)) is None:
-                raise FileNotFoundError(cache.pasta)
-            corpo, linhas = _recortar(cache.pasta / "tabela.csv", escolhas)
+            copia = Path(pasta) / "dados_abertos" / tabela
+            descricao = Descricao(**json.loads((copia / "descricao.json").read_text(encoding="utf-8")))
+            corpo, linhas = _recortar(next(copia.glob("*.csv")), escolhas)
             logger.info("[stf] %s: %d de %d linhas", tabela, linhas, descricao.linhas)
             dump(destino / f"{tabela}.csv", corpo)
             recorte = Descricao(descricao.versao, linhas, descricao.tipos)

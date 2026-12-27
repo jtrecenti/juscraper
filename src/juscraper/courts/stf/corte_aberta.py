@@ -6,7 +6,8 @@ import csv
 import functools
 import json
 import re
-from collections.abc import Iterator
+import warnings
+from collections.abc import Iterable, Iterator
 from dataclasses import asdict
 from datetime import time
 from pathlib import Path
@@ -20,9 +21,9 @@ from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import chave_de_comparacao
 from juscraper.core.download import gravar_textos
-from juscraper.core.exceptions import PaginaInesperadaError, PastaRecusadaError
+from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, PastaRecusadaError
 from juscraper.core.http import HTTPScraper
-from juscraper.core.tabelas import coerce_br_date_and_datetime_columns, coerce_br_date_columns
+from juscraper.core.tabelas import coerce_br_date_and_datetime_columns
 from juscraper.utils.cache_de_arquivos import ArquivoRemoto, CacheDeArquivos
 
 from ._qlik import (
@@ -46,7 +47,6 @@ _VALIDADE_DA_SESSAO = 10 * 60
 _VAZIOS = ["", "-", "*NI*"]
 # O número com zero à esquerda ou mais de 15 algarismos é código (o número único do CNJ), e a conversão o estragaria.
 _NUMERO = r"-?(0|[1-9]\d{0,14}|[1-9]\d{0,2}(\.\d{3}){1,4})(,\d+)?"
-_ARQUIVO = "tabela.csv"
 _DESCRICAO = "descricao.json"
 
 
@@ -90,7 +90,9 @@ class DadosAbertosMixin(HTTPScraper):
             BotChallengeBlockedError: O portal recusou o pedido (403); não há nova tentativa.
             PaginaInesperadaError: O portal mudou, ou o arquivo veio sem todas as linhas.
             PastaRecusadaError: A pasta da tabela está em uso por outra execução ou corrompida.
-            requests.ConnectionError: A exportação ou o download não terminou.
+            ErroDeGravacaoError: Falha ao gravar a cópia.
+            requests.ConnectionError: A exportação ou o download não terminou; repetir a chamada continua o download.
+            requests.HTTPError: O portal respondeu com erro; o 5xx, depois das tentativas, é ``RetryExhaustedError``.
 
         Returns:
             Uma linha por linha da tabela, com as colunas dela em minúsculas e sem
@@ -104,50 +106,50 @@ class DadosAbertosMixin(HTTPScraper):
             >>> temas = stf.listar_dados_abertos("repercussao_geral_temas")
         """
         inp = InputListarDadosAbertosSTF(tabela=tabela, atualizar=atualizar)
-        nome = self._atualizar_tabela(inp.tabela) if inp.atualizar else self._tabela_gravada(inp.tabela)
-        cache = CacheDeArquivos(self._pasta / nome)
-        gravada = ler_descricao(cache)
-        if gravada is None:  # alguém apagou o arquivo depois da conferência desta sessão
-            self._tabelas_conferidas.discard(nome)
-            raise TabelaForaDoCacheError(f"STF: a cópia de {nome} saiu de {cache.pasta}; repita a chamada.")
-        try:
-            return ler_tabela(cache.pasta / _ARQUIVO, gravada)
-        except PaginaInesperadaError:
-            (cache.pasta / _ARQUIVO).unlink()  # a próxima chamada a exporta de novo
-            self._tabelas_conferidas.discard(nome)
-            raise
+        if not inp.atualizar:
+            return self._ler_gravada(inp.tabela)
+        conferida = _opcoes(self._tabelas_conferidas).procurar(inp.tabela)
+        if conferida and (copia := _ler_copia(self._cache(conferida))) is not None:
+            return copia
+        return self._atualizar_tabela(inp.tabela)
 
     @property
     def _pasta(self) -> Path:
         return self.cache_path / "dados_abertos"
 
-    def _tabela_gravada(self, tabela: str) -> str:
-        gravadas = sorted(pasta.name for pasta in self._pasta.glob("*") if ler_descricao(CacheDeArquivos(pasta)))
-        try:
-            return _opcoes(gravadas, "entre as tabelas já baixadas").valor(tabela)
-        except ValueError as exc:
+    def _cache(self, nome: str) -> CacheDeArquivos:
+        return CacheDeArquivos(self._pasta / nome)
+
+    def _ler_gravada(self, tabela: str) -> pd.DataFrame:
+        """A cópia local da ``tabela``, sem pedido."""
+        gravadas = sorted(arquivo.parent.name for arquivo in self._pasta.glob(f"*/{_DESCRICAO}"))
+        nome = _opcoes(gravadas).procurar(tabela)
+        if nome is None or (copia := _ler_copia(self._cache(nome))) is None:
             raise TabelaForaDoCacheError(
                 f"STF: {tabela!r} ainda não está em {self._pasta}. Chame sem atualizar=False para baixá-la. "
                 f"Já baixadas: {', '.join(gravadas) or 'nenhuma'}."
-            ) from exc
+            )
+        return copia
 
-    def _atualizar_tabela(self, tabela: str) -> str:
-        """Baixa a ``tabela`` se a do portal é outra; devolve o nome dela."""
-        with contextlib.suppress(ValueError):  # a já conferida dispensa o catálogo
-            return _opcoes(sorted(self._tabelas_conferidas), "entre as tabelas conferidas").valor(tabela)
+    def _atualizar_tabela(self, tabela: str) -> pd.DataFrame:
+        """A ``tabela`` em dia com o portal, baixada de novo só se ele a recarregou."""
         tabelas = self._tabelas_do_portal()
         do_portal = {item.nome: item for item in tabelas}
-        nome = _opcoes(list(do_portal), "no painel de dados abertos").valor(tabela)
-        cache = CacheDeArquivos(self._pasta / nome)
-        with cache.atualizando():
-            self._baixar_se_mudou(do_portal[nome], cache)
+        nome = _opcoes(do_portal).valor(tabela)
+        cache = self._cache(nome)
+        try:
+            with cache.atualizando():
+                em_dia = self._baixar_se_mudou(do_portal[nome], cache)
+        except BotChallengeBlockedError:
+            self._painel = None  # pode ser só a sessão, que a próxima chamada abre de novo
+            raise
         self._painel = (monotonic(), tabelas)
         self._tabelas_conferidas.add(nome)
-        return nome
+        return em_dia
 
     def _tabelas_do_portal(self) -> list[TabelaDoPainel]:
         """O catálogo do painel, cujo pedido também abre a sessão do Qlik; relido quando ela pode ter vencido."""
-        if self._painel and monotonic() - self._painel[0] < _VALIDADE_DA_SESSAO:
+        if self._painel and 0 <= monotonic() - self._painel[0] < _VALIDADE_DA_SESSAO:
             return self._painel[1]
         with contextlib.suppress(KeyError):  # sem o cookie vencido, o portal abre outra sessão
             self.session.cookies.clear(HOST)
@@ -156,25 +158,40 @@ class DadosAbertosMixin(HTTPScraper):
         self._painel = (monotonic(), tabelas)
         return tabelas
 
-    def _baixar_se_mudou(self, tabela: TabelaDoPainel, cache: CacheDeArquivos) -> None:
+    def _baixar_se_mudou(self, tabela: TabelaDoPainel, cache: CacheDeArquivos) -> pd.DataFrame:
+        gravada = _ler_descricao(cache)
         with self.intervalo_entre_pedidos.pedido(self.sleep_time), abrir_tabela(tabela, self.session) as conexao:
             descricao = conexao.descrever()
-            if (gravada := ler_descricao(cache)) and gravada.versao == descricao.versao:
-                return
-            url = conexao.exportar()
+            mudou = gravada is None or gravada.versao != descricao.versao
+            url = conexao.exportar() if mudou else ""
+        if not mudou and (copia := _ler_copia(cache)) is not None:
+            return copia
         # O CSV vem em pedaços, sem o tamanho, que só a resposta a um trecho informa. Com gzip, o portal
         # não responde ao pedido de um trecho (27/12/2026).
         with self._pedir(url, {"Range": "bytes=0-0", "Accept-Encoding": "identity"}) as resposta:
             tamanho = resposta.headers.get("Content-Range", "").rpartition("/")[2]
         if not tamanho.isdecimal():
-            raise PaginaInesperadaError(
-                f"STF: o portal não informou o tamanho de {tabela.nome}.",
-                tribunal="STF", etapa="dados abertos", url=PAINEL_URL,
-            )
-        remoto = ArquivoRemoto(nome=_ARQUIVO, url=url, tamanho=int(tamanho), versao=descricao.versao)
+            raise _inesperado(f"o portal não informou o tamanho de {tabela.nome}")
+        # O endereço da exportação muda a cada uma, e os bytes da mesma versão, não: com um endereço fixo no lugar
+        # dele, o download interrompido continua na chamada seguinte.
+        remoto = ArquivoRemoto(
+            nome=_nome_do_csv(descricao), url=f"{PAINEL_URL}#{tabela.nome}", tamanho=int(tamanho),
+            versao=descricao.versao,
+        )
         with tqdm(total=remoto.tamanho, desc=f"STF: {tabela.nome}", unit="B", unit_scale=True) as barra:
-            cache.baixar(remoto, self._pedir, barra.update)
+            cache.baixar(remoto, lambda _url, cabecalhos: self._pedir(url, cabecalhos), barra.update)
+        arquivo = cache.caminho(remoto)
+        try:
+            lida = ler_tabela(arquivo, descricao)
+        except PaginaInesperadaError:
+            arquivo.unlink()  # a cópia anterior continua valendo, e a próxima chamada exporta de novo
+            raise
         gravar_textos({cache.pasta / _DESCRICAO: json.dumps(asdict(descricao), ensure_ascii=False, indent=1)})
+        for anterior in cache.pasta.glob("*.csv*"):
+            if anterior != arquivo:
+                with contextlib.suppress(PermissionError):  # aberto por outra execução, no Windows
+                    anterior.unlink()
+        return lida
 
     @contextlib.contextmanager
     def _pedir(self, url: str, cabecalhos: dict[str, str]) -> Iterator[requests.Response]:
@@ -188,46 +205,68 @@ class DadosAbertosMixin(HTTPScraper):
             yield resposta
 
 
-def _opcoes(nomes: list[str], onde: str) -> Opcoes[str]:
+def _inesperado(problema: str) -> PaginaInesperadaError:
+    return PaginaInesperadaError(f"STF: {problema}.", tribunal="STF", etapa="dados abertos", url=PAINEL_URL)
+
+
+def _opcoes(nomes: Iterable[str]) -> Opcoes[str]:
     """As tabelas pelo nome, que também vale com espaço no lugar do ``_``."""
     opcoes = [Opcao(nome, nome, apelidos=(nome.replace("_", " "),)) for nome in nomes]
-    return Opcoes(opcoes, rotulo="STF", filtro="tabela", onde=onde)
+    return Opcoes(opcoes, rotulo="STF", filtro="tabela", onde="no painel de dados abertos")
 
 
-def ler_descricao(cache: CacheDeArquivos) -> Descricao | None:
-    """A descrição da cópia local; ``None`` sem o arquivo, ou com um que não é o dela (a sessão caiu entre os dois)."""
+def _nome_do_csv(descricao: Descricao) -> str:
+    """Um arquivo por versão: quem lê a anterior não vê a troca no meio."""
+    return f"{re.sub(r'[^0-9A-Za-z]', '', descricao.versao)}.csv"
+
+
+def _ler_descricao(cache: CacheDeArquivos) -> Descricao | None:
+    """A descrição da cópia local, gravada só depois de o CSV dela ser conferido; ``None`` se falta um dos dois."""
     arquivo = cache.pasta / _DESCRICAO
-    versoes = [gravado.versao for gravado in cache.gravados() if gravado.nome == _ARQUIVO]
-    if not versoes or not arquivo.is_file():
+    if not arquivo.is_file():
         return None
     try:
         descricao = Descricao(**json.loads(arquivo.read_text(encoding="utf-8")))
     except (TypeError, ValueError) as exc:
         raise PastaRecusadaError(f"{arquivo} está corrompido: apague a pasta {cache.pasta}.") from exc
-    return descricao if descricao.versao == versoes[0] else None
+    return descricao if _nome_do_csv(descricao) in {gravado.nome for gravado in cache.gravados()} else None
+
+
+def _ler_copia(cache: CacheDeArquivos) -> pd.DataFrame | None:
+    """A cópia local; ``None`` sem ela."""
+    for _ in range(2):  # outra execução pode trocar a versão entre ler a descrição e abrir o CSV
+        if (descricao := _ler_descricao(cache)) is None:
+            break
+        with contextlib.suppress(FileNotFoundError):
+            return ler_tabela(cache.pasta / _nome_do_csv(descricao), descricao)
+    return None
 
 
 def ler_tabela(caminho: Path, descricao: Descricao) -> pd.DataFrame:
     """O CSV exportado como tabela, com os tipos da ``descricao``.
 
     Raises:
-        PaginaInesperadaError: Faltam linhas ou colunas no arquivo.
+        PaginaInesperadaError: O arquivo não se lê, ou faltam linhas ou colunas nele.
     """
-    with caminho.open(encoding="utf-8", newline="") as arquivo:
-        titulos = next(csv.reader(arquivo), [])
-    nomes = _nomes_das_colunas(titulos)
-    lida = pd.read_csv(
-        caminho, dtype=str, header=0, names=nomes, index_col=False, encoding="utf-8",
-        keep_default_na=False, na_values=_VAZIOS, skip_blank_lines=False,
-    ) if titulos else pd.DataFrame()
+    try:
+        with caminho.open(encoding="utf-8", newline="") as arquivo:
+            titulos = next(csv.reader(arquivo), [])
+        nomes = _nomes_das_colunas(titulos)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", pd.errors.ParserWarning)  # a linha com campo a mais, que ele cortaria
+            lida = pd.read_csv(
+                caminho, dtype=str, header=0, names=nomes, index_col=False, encoding="utf-8",
+                keep_default_na=False, na_values=_VAZIOS, skip_blank_lines=False,
+            ) if titulos else pd.DataFrame()
+    except (pd.errors.ParserError, pd.errors.ParserWarning, UnicodeDecodeError, csv.Error) as exc:
+        raise _inesperado(f"a tabela exportada não se lê ({exc}); repita a chamada") from exc
     if set(titulos) != set(descricao.tipos) or len(lida) != descricao.linhas:
-        raise PaginaInesperadaError(
-            f"STF: a tabela exportada tem {len(lida)} linhas e {len(titulos)} colunas, e o painel informa "
-            f"{descricao.linhas} e {len(descricao.tipos)}. O arquivo foi descartado: repita a chamada.",
-            tribunal="STF", etapa="dados abertos", url=PAINEL_URL,
+        raise _inesperado(
+            f"a tabela exportada tem {len(lida)} linhas e {len(titulos)} colunas, e o painel informa "
+            f"{descricao.linhas} e {len(descricao.tipos)}; repita a chamada"
         )
     for nome, titulo in zip(nomes, titulos, strict=True):
-        lida = _converter(lida, nome, descricao.tipos[titulo])
+        _converter(lida, nome, descricao.tipos[titulo])
     return lida
 
 
@@ -243,24 +282,24 @@ def _nomes_das_colunas(titulos: list[str]) -> list[str]:
     return nomes
 
 
-def _converter(tabela: pd.DataFrame, coluna: str, tipo: Tipo) -> pd.DataFrame:
-    """A ``coluna`` no ``tipo``; fica em texto se alguma célula não se ler assim, para nada sumir."""
+def _converter(tabela: pd.DataFrame, coluna: str, tipo: Tipo) -> None:
+    """Põe a ``coluna`` no ``tipo``; ela fica em texto se alguma célula não se ler assim, para nada sumir."""
     preenchidas = tabela[coluna].dropna()
     if tipo == "numero":
-        if not preenchidas.str.fullmatch(_NUMERO).all():
-            return tabela
-        numeros = pd.to_numeric(preenchidas.str.replace(".", "", regex=False).str.replace(",", ".", regex=False))
-        inteiros = not preenchidas.str.contains(",", regex=False).any()
-        tabela[coluna] = numeros.astype("Int64" if inteiros else "float64").reindex(tabela.index)
-        return tabela
-    if coluna.startswith("data"):  # com ``*NI*`` em alguma linha, o portal a marca como texto
-        convertida = coerce_br_date_and_datetime_columns(tabela.copy(deep=False), [coluna])
-    elif tipo == "data":
-        convertida = coerce_br_date_columns(tabela.copy(deep=False), [coluna])
-    else:
-        return tabela
-    if convertida[coluna].notna().sum() != len(preenchidas):
-        return tabela
-    novas = [nome for nome in convertida.columns if nome not in tabela.columns]
-    tem_hora = any(hora.time() != time.min for nome in novas for hora in convertida[nome].dropna())
-    return convertida if tem_hora else convertida.drop(columns=novas)
+        if preenchidas.str.fullmatch(_NUMERO).all():
+            numeros = pd.to_numeric(preenchidas.str.replace(".", "", regex=False).str.replace(",", ".", regex=False))
+            inteiros = not preenchidas.str.contains(",", regex=False).any()
+            tabela[coluna] = numeros.astype("Int64" if inteiros else "float64").reindex(tabela.index)
+        return
+    de_data = coluna.startswith("data")  # com ``*NI*`` em alguma linha, o portal marca a data como texto
+    if tipo != "data" and not de_data:
+        return
+    lida = coerce_br_date_and_datetime_columns(pd.DataFrame({"data": tabela[coluna]}), ["data"])
+    if lida["data"].notna().sum() != len(preenchidas):
+        return
+    if any(hora.time() != time.min for hora in lida["data_hora"].dropna()):
+        coluna_da_hora = f"data_hora{coluna.removeprefix('data')}"
+        if not de_data or coluna_da_hora in tabela.columns:
+            return
+        tabela.insert(list(tabela.columns).index(coluna) + 1, coluna_da_hora, lida["data_hora"])
+    tabela[coluna] = lida["data"]

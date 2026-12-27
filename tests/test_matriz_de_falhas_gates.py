@@ -231,9 +231,6 @@ ENGOLE_JUSTIFICADO: dict[str, str] = {
         "a página 1 de uma nova passada que não é lida faz a passada não contar; a seguinte tenta de novo, "
         "a primeira já está na pasta, e o aviso das decisões que faltam cobra a diferença"
     ),
-    "courts/stf/corte_aberta.py:DadosAbertosMixin._tabela_gravada": (
-        "o nome que não está entre as tabelas já baixadas vira TabelaForaDoCacheError; não há pedido"
-    ),
     "courts/stm/schemas.py:InputListarSessoesSTM._converter_datas": "validação de datas da entrada, antes de pedir",
     "utils/varios_tribunais.py:_classes": (
         "recusa das siglas de jus.cjsg e jus.cjpg antes de qualquer pedido, juntada num ValueError só"

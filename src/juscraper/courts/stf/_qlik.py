@@ -13,6 +13,7 @@ import ssl
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal
 
 import requests
@@ -38,7 +39,7 @@ _OBJETO = re.compile(r"(\w+):\s*'([\w-]+)'")
 
 Tipo = Literal["texto", "numero", "data"]
 # O que o Qlik diz do formato da coluna; o que falta aqui (``U``, desconhecido) é texto.
-_TIPOS: dict[str, Tipo] = {"D": "data", "TS": "data", "I": "numero", "F": "numero"}
+_TIPOS: dict[str, Tipo] = {"D": "data", "TS": "data", "I": "numero", "R": "numero", "F": "numero", "M": "numero"}
 
 
 @dataclass(frozen=True)
@@ -151,8 +152,7 @@ def abrir_tabela(tabela: TabelaDoPainel, sessao: requests.Session) -> Iterator[C
             origin=Origin(f"https://{HOST}"),
             additional_headers={"Cookie": cookies or ""},
             user_agent_header=str(sessao.headers["User-Agent"]),
-            # Os certificados do requests: o Python do instalador do macOS vem sem os do sistema.
-            ssl=ssl.create_default_context(cafile=DEFAULT_CA_BUNDLE_PATH),
+            ssl=ssl.create_default_context(cafile=_certificados(sessao)),
             open_timeout=_PRAZO_DA_CONEXAO,
             # A exportação de tabela grande deixa a conexão muda por mais tempo do que o ping espera.
             ping_interval=None,
@@ -165,8 +165,14 @@ def abrir_tabela(tabela: TabelaDoPainel, sessao: requests.Session) -> Iterator[C
         raise requests.ConnectionError(f"STF: {url} recusou a conexão: {exc}") from exc
     except (WebSocketException, OSError) as exc:
         raise requests.ConnectionError(f"STF: a conexão com {url} não se completou: {exc}") from exc
-    except (KeyError, TypeError, json.JSONDecodeError) as exc:
+    except (AttributeError, KeyError, TypeError, json.JSONDecodeError) as exc:
         raise _inesperado(f"o Qlik respondeu fora do formato ({type(exc).__name__}: {exc})", url) from exc
+
+
+def _certificados(sessao: requests.Session) -> str:
+    """Os da ``sessao`` (o ``REQUESTS_CA_BUNDLE``) ou os do requests: o Python do macOS vem sem os do sistema."""
+    verificar = sessao.merge_environment_settings(PAINEL_URL, {}, None, None, None)["verify"]
+    return verificar if isinstance(verificar, str) and Path(verificar).is_file() else DEFAULT_CA_BUNDLE_PATH
 
 
 def _inesperado(problema: str, url: str = PAINEL_URL) -> PaginaInesperadaError:

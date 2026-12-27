@@ -85,7 +85,7 @@ def _arquivo_com_troca(arquivo: Path, troca: str, pasta: Path) -> Path:
     texto = decodificar_html(arquivo.read_bytes())
     if arquivo.suffix == ".csv":  # os nomes das colunas ficam, e nada vai às pontas, onde seria outra linha
         cabecalho, fim, linhas = texto.partition("\n")
-        copia.write_text(f"{cabecalho}{fim}{_ENTRE_PALAVRAS.sub(troca, linhas)}", encoding="utf-8")
+        copia.write_bytes(f"{cabecalho}{fim}{_ENTRE_PALAVRAS.sub(troca, linhas)}".encode())
         return copia
     copia.write_text(_texto_com_troca(texto, troca), encoding="utf-8")
     return copia

@@ -106,7 +106,7 @@ def test_listar_dados_abertos_ao_vivo(tmp_path):
     assert list(df.columns) == ["ano", "qde_acervo_anual"]
     assert df["ano"].min() == 1988
     assert (df["qde_acervo_anual"] > 0).all()
-    arquivo = tmp_path / "dados_abertos" / "controle_concentrado_acervo" / "tabela.csv"
+    (arquivo,) = (tmp_path / "dados_abertos" / "controle_concentrado_acervo").glob("*.csv")
     baixada_em = arquivo.stat().st_mtime_ns
     jus.scraper("stf", cache_path=tmp_path).listar_dados_abertos("controle_concentrado_acervo")
     assert arquivo.stat().st_mtime_ns == baixada_em
