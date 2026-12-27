@@ -13,15 +13,18 @@ TJMG publica, sem validar formato, e e ``None`` quando a celula esta vazia.
 from __future__ import annotations
 
 import re
+from typing import NamedTuple
 
-from juscraper.common.cnj import CNJ_FORMATADO
+from juscraper.common.cnj import CNJ_FORMATADO, clean_cnj
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import clean_html
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, MOTIVO_RESPOSTA_INESPERADA
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html, remover_elemento
 from juscraper.core.tabelas import coerce_br_date_columns
 
-_BLOCK_SEP = re.compile(r'<table width="100%" class="tabela_formulario">')
+_BLOCK_TAG = '<table width="100%" class="tabela_formulario">'
+_BLOCK_SEP = re.compile(_BLOCK_TAG)
+_TOTAL_RE = re.compile(r"(Processos nesta p\S*gina</u>:\s*)(\d+)")
 _CNJ_RE = re.compile(rf"NUMERA\S*O \S*NICA:\s*({CNJ_FORMATADO})")
 _PARTES_LINK_RE = re.compile(r"proc_partes_advogados2\.jsp\?listaProcessos=(\d{17})")
 _PRINCIPAL_RE = re.compile(r'id="campoPrincipal"[^>]*>\s*<b>\s*Principal')
@@ -63,6 +66,67 @@ def _blocos_de_recurso(html: str) -> list[tuple[str, str]]:
     return [(block, m.group(1)) for block in _BLOCK_SEP.split(html)[1:] if (m := _CNJ_RE.search(block))]
 
 
+def _numero_interno(block: str) -> str | None:
+    """O numero TJMG do recurso, do cabecalho do bloco ou do link das partes; ``None`` sem nenhum dos dois."""
+    if interno := re.search(r"MERO TJMG:\s*(\d\.\d{4}\.\d{2}\.\d{6}-\d/\d{3})", block):
+        return interno.group(1)
+    link = _PARTES_LINK_RE.search(block)
+    return format_numero_tjmg(link.group(1)) if link else None
+
+
+def separar_por_numero(html: str, numeros: list[str]) -> dict[str, str | None] | None:
+    """A pagina de resultado de cada um dos ``numeros`` (so digitos) pedidos juntos; ``None`` no que o portal nao tem.
+
+    O portal responde a um CNJ com todos os recursos da base (o numero TJMG sem
+    a sequencia, ``1.0000.21.077223-2``) em que ha recurso com ele, inclusive os
+    de CNJ proprio, como o agravo; e ao numero TJMG, com aquele recurso so. A
+    mesma regra refaz a pagina de cada numero, com os recursos na ordem do lote,
+    que e a da consulta de um so (conferido em 26/12/2026, #1479).
+
+    Devolve ``None`` quando a ligacao nao e certa: total da pagina ausente ou
+    diferente do de recursos lidos, recurso sem numero TJMG ou que nao e de
+    nenhum dos ``numeros``.
+    """
+    if _NOT_FOUND_RE.search(html):
+        return dict.fromkeys(numeros)
+    recursos = [
+        _Recurso(block, clean_cnj(cnj), clean_cnj(_numero_interno(block) or ""))
+        for block, cnj in _blocos_de_recurso(html)
+    ]
+    do_numero = {numero: _recursos_do_numero(recursos, numero) for numero in numeros}
+    ligados = {recurso for lista in do_numero.values() for recurso in lista}
+    total = _TOTAL_RE.search(html)
+    if total is None or int(total.group(2)) != len(recursos) or not ligados.issuperset(recursos):
+        return None
+    cabecalho = _BLOCK_SEP.split(html, maxsplit=1)[0]
+    return {numero: _pagina_com(cabecalho, lista) if lista else None for numero, lista in do_numero.items()}
+
+
+class _Recurso(NamedTuple):
+    """Um bloco da pagina de resultado, com o CNJ e o numero TJMG so em digitos (vazio, se a pagina nao o traz)."""
+
+    block: str
+    cnj: str
+    interno: str
+
+    @property
+    def base(self) -> str:
+        """O numero TJMG sem os tres digitos da sequencia."""
+        return self.interno[:-3]
+
+
+def _recursos_do_numero(recursos: list[_Recurso], numero: str) -> list[_Recurso]:
+    """Os recursos que a consulta so de ``numero`` traria: os das bases do CNJ, ou o do numero TJMG."""
+    bases = {recurso.base for recurso in recursos if recurso.cnj == numero}
+    return [r for r in recursos if r.interno and (r.base in bases or r.interno == numero)]
+
+
+def _pagina_com(cabecalho: str, recursos: list[_Recurso]) -> str:
+    """A pagina de resultado so com ``recursos``, com o total deles no cabecalho."""
+    inicio = _TOTAL_RE.sub(rf"\g<1>{len(recursos)}", cabecalho)
+    return _BLOCK_TAG.join([inicio, *(recurso.block for recurso in recursos)])
+
+
 def motivo_do_resultado(html: str) -> str | None:
     """Motivo de falha da pagina ``proc_resultado2.jsp`` que nao traz recurso; ``None`` quando traz.
 
@@ -86,18 +150,11 @@ def parse_resultado(html: str) -> list[dict]:
     rows = []
     for block, cnj in _blocos_de_recurso(html):
         link = _PARTES_LINK_RE.search(block)
-        interno = re.search(r"MERO TJMG:\s*(\d\.\d{4}\.\d{2}\.\d{6}-\d/\d{3})", block)
-        if interno:
-            processo_interno: str | None = interno.group(1)
-        elif link:
-            processo_interno = format_numero_tjmg(link.group(1))
-        else:
-            processo_interno = None
         # O aviso de segredo aparece logo apos o cabecalho, antes do proximo bloco.
         segredo = link is None and bool(_SEGREDO_RE.search(block))
         rows.append({
             "processo": cnj,
-            "processo_interno": processo_interno,
+            "processo_interno": _numero_interno(block),
             "segredo_justica": segredo,
             "situacao": _field_by_id(block, "campoStatus"),
             "secretaria": _field_by_id(block, "campoSecretaria"),

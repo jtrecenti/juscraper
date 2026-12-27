@@ -19,6 +19,8 @@ Samples capturados de ``www4.tjmg.jus.br/juridico/sf`` em 26/09/2026:
   raspador le: o portal so pede o captcha em parte do dia (o 401 foi as 10h40 de 01/12/2026, e as 20h30 a
   consulta respondia sem captcha).
 
+* ``resultado_lote`` — cinco numeros num pedido so (``test_consulta_em_lote_contract.py``).
+
 Recaptura: ``python -m tests.fixtures.capture.tjmg_cposg``. Os processos
 evoluem no tribunal (baixa, novos recursos, anonimizacao de nomes), entao
 uma recaptura pode exigir ajustar os valores esperados abaixo.
@@ -77,6 +79,9 @@ EXPECTED_COLUMNS = {
     "partes",
     "motivo_falha",
 }
+
+# As rotas simuladas aqui sao uma por numero; o lote esta em ``test_consulta_em_lote_contract.py``.
+pytestmark = pytest.mark.usefixtures("um_por_pedido")
 
 
 @pytest.fixture

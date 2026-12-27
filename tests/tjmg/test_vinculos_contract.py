@@ -172,7 +172,7 @@ def test_tipo_sai_da_classe_abreviada_do_tjmg(classe, tipo):
     assert _da_pagina("0000359-79.2020.8.13.0205", html)[0][2] == tipo
 
 
-@pytest.mark.usefixtures("pausas")
+@pytest.mark.usefixtures("pausas", "um_por_pedido")
 @responses.activate
 def test_lote_traz_todo_numero_pedido_na_ordem_com_e_sem_pasta(tmp_path):
     add_cposg(RESULTADO_URL, MULTI, "resultado_multi")
@@ -204,7 +204,7 @@ def test_lote_traz_todo_numero_pedido_na_ordem_com_e_sem_pasta(tmp_path):
     assert feitos == len(rotas_enviadas()) == 4
 
 
-@pytest.mark.usefixtures("txtcaptcha_falso", "pausas")
+@pytest.mark.usefixtures("txtcaptcha_falso", "pausas", "um_por_pedido")
 @responses.activate
 def test_captcha_recusado_para_o_lote_e_o_aviso_manda_rodar_o_vinculos():
     for numero in NUMEROS_401:
