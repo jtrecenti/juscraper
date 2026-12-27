@@ -342,6 +342,19 @@ def lido(rotulo: str, resultado: object, vazio: Callable[[], _T]) -> _T:
         return vazio()
 
 
+def _o_que_o_resultado_traz(resultados: list[Resultado], falhas: list[Falha]) -> str:
+    """A frase da mensagem que separa os tribunais completos dos que deram só uma parte."""
+    # O tribunal consultado em mais de um lote pode ter um que deu certo e outro que falhou.
+    com_falha = {sigla for sigla, _, _ in falhas}
+    siglas = dict.fromkeys(sigla for sigla, _ in resultados)
+    deram_certo = [sigla for sigla in siglas if sigla not in com_falha]
+    parciais = [sigla for sigla in siglas if sigla in com_falha]
+    partes = [f"completos: {', '.join(deram_certo)}"] if deram_certo else []
+    if parciais:
+        partes.append(f"o parcial de {', '.join(parciais)}")
+    return f".resultado traz {' e '.join(partes)}" if partes else "nenhum tribunal deu dados a .resultado"
+
+
 def falha_parcial(
     rotulo: str,
     resultados: list[Resultado],
@@ -351,12 +364,7 @@ def falha_parcial(
 ) -> ColetaParcialError:
     """O ``ColetaParcialError`` com a junção do coletado (``juntar()``), lida no primeiro acesso a ``resultado``."""
     falharam = "; ".join(f"{sigla}: {descricao}" for sigla, descricao, _ in falhas)
-    deram_certo = [sigla for sigla, resultado in resultados if not isinstance(resultado, ColetaParcialError)]
-    parciais = [sigla for sigla, resultado in resultados if isinstance(resultado, ColetaParcialError)]
-    partes = [f"completos: {', '.join(deram_certo)}"] if deram_certo else []
-    if parciais:
-        partes.append(f"o parcial de {', '.join(parciais)}")
-    traz = f".resultado traz {' e '.join(partes)}" if partes else "nenhum tribunal deu dados a .resultado"
+    traz = _o_que_o_resultado_traz(resultados, falhas)
     definitivas = [sigla for sigla, _, erro in falhas if not repetir_resolve(causa_original(erro))]
     dicas = []
     if retomada is not None and len(definitivas) < len(falhas):

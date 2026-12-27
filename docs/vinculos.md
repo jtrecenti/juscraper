@@ -23,7 +23,7 @@ df[["id_cnj", "tribunal", "fonte", "situacao", "sentido", "tipo", "processo_vinc
 | 1005229-55.2023.4.06.3801 | TRF6 | cpopg | vinculado | relacionado | outro | 1002345-87.2022.4.06.3801 |  |
 | 0000001-00.2024.8.21.0001 | TJRS |  | nao_informado |  |  |  | sem_consulta |
 
-O tribunal sai do próprio número, como em [`jus.cpopg`](processos-varios-tribunais.md), e cada número vai ao `vinculos` do raspador dele, um tribunal por vez. Para um tribunal só, `jus.scraper("tjsp").vinculos(...)` devolve a mesma tabela.
+O tribunal sai do próprio número, como em [`jus.cpopg`](processos-varios-tribunais.md), e cada número vai ao `vinculos` do raspador dele, um tribunal por vez. O da Justiça Federal de Minas anterior ao TRF6 (`4.01.38xx`) vai ao TRF6 e, se ele não o tem, ao TRF1. Do que o TRF6 tem, os recursos antigos no 2º grau do TRF1 não vêm: para eles, chame `jus.scraper("trf1").vinculos`. Para um tribunal só, `jus.scraper("tjsp").vinculos(...)` devolve a mesma tabela.
 
 ## O que cada tribunal mostra
 

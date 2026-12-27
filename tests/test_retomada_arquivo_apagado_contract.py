@@ -190,7 +190,10 @@ REPRESENTADOS: dict[tuple[str, str], tuple[str, str]] = {
 }
 
 # O que a classe de um representado (ou do representante) pode trocar da família, por não tocar a retomada.
-TROCAS_ACEITAS = {"_configure_session": "o adaptador TLS do TJCE"}
+TROCAS_ACEITAS = {
+    "_configure_session": "o adaptador TLS do TJCE",
+    "_avisar_dos_numeros": "o aviso do TRF1 sobre os números de Minas, antes da consulta",
+}
 
 # Dívida de contrato: método com ``retomada`` que grava arquivo e devolve o caminho sem conferir que ele existe.
 PENDENTES: dict[tuple[str, str], str] = {}

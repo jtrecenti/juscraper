@@ -580,7 +580,9 @@ def cpopg(
     TRF6 (eproc). O número de outro tribunal, e o inválido, não é pedido:
     sai em ``processos`` com ``motivo_falha`` ``sem_consulta`` ou
     ``entrada_invalida``, e um ``UserWarning`` os lista. No TJSP, a consulta é
-    a do eSAJ: o processo que corre no eproc sai ``nao_encontrado``.
+    a do eSAJ: o processo que corre no eproc sai ``nao_encontrado``. O da
+    Justiça Federal de Minas anterior ao TRF6 (``4.01.38xx``) é consultado no
+    TRF6, para onde quase todos foram em 2022, e, se ele não o tem, no TRF1.
 
     Args:
         processos: Número CNJ ou coleção deles (lista, tupla, a coluna de um
@@ -613,7 +615,8 @@ def cpopg(
     Raises:
         ValueError: Antes de qualquer pedido: ``download_pecas`` sem
             ``diretorio`` (ou o contrário), ou ``download_pecas`` com número
-            de tribunal cujo ``cpopg`` não baixa peças (o TRF6).
+            de tribunal cujo ``cpopg`` não baixa peças (o TRF6, aonde vão
+            também os números ``4.01.38xx``).
         TypeError: ``processos`` não é texto nem coleção de textos.
         ColetaParcialError: Algum tribunal falhou. Os demais são consultados
             mesmo assim; ``.resultado`` traz o dicionário de tabelas, com os
@@ -640,7 +643,9 @@ def cposg(
     Como :func:`cpopg`, com o ``cposg`` de cada raspador: o do TJSP, o do
     TJMG e o do TRF1 e do TRF3 (API do PJe). No TJMG, o número pedido traz
     todos os recursos dele, uma página de ``processos`` por recurso, com o
-    número do recurso em ``processo``.
+    número do recurso em ``processo``. Os números da Justiça Federal de Minas
+    (``4.01.38xx``) vão ao TRF1, que avisa que eles passaram ao TRF6, cujo 2º
+    grau o juscraper não consulta.
 
     Args:
         processos: Número CNJ ou coleção deles (lista, tupla, a coluna de um
@@ -676,7 +681,8 @@ def vinculos(processos: str | Iterable[str], *, retomada: str | Path | None = No
     """Lista os recursos, cumprimentos de sentença e outros processos ligados a cada número, de vários tribunais.
 
     Cada número vai ao ``vinculos`` do raspador do tribunal dele, que sai do
-    próprio número, como em :func:`cpopg`, um tribunal por vez, e as tabelas,
+    próprio número, como em :func:`cpopg` (também na escolha entre o TRF6 e o
+    TRF1 dos números de Minas), um tribunal por vez, e as tabelas,
     que têm as mesmas colunas em todos, viram uma só. O que cada portal
     mostra, e o que fica de fora, está na página
     [Processos ligados](../vinculos.md).
