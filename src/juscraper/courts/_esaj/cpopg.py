@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import errno
 import functools
-import shutil
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
@@ -33,6 +32,8 @@ from juscraper.common.sob_demanda import modulo_sob_demanda, pd, valor_sob_deman
 from .base import EsajSearchScraper
 
 if TYPE_CHECKING:
+    import shutil as _shutil
+
     from ...core import download as _core_download
     from ...schemas import RetomadaMixin
     from ...utils import lote as _lote
@@ -51,6 +52,7 @@ if TYPE_CHECKING:
     from .recaptcha import RecaptchaDoCpopg
     from .schemas import InputCPOPGDownloadEsaj, InputCPOPGEsaj
 else:
+    _shutil = modulo_sob_demanda("shutil")
     _core_download = modulo_sob_demanda("juscraper.core.download")
     _lote = modulo_sob_demanda("juscraper.utils.lote")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
@@ -340,7 +342,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             )
             if inp.diretorio is not None:
                 result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), inp.diretorio)
-        shutil.rmtree(pasta)
+        _shutil.rmtree(pasta)
         return result
 
     def cpopg_download(
@@ -451,7 +453,7 @@ class EsajCpopgScraper(EsajSearchScraper):
                 opcoes=_retomada.OpcoesDaPasta(unidade="item", identidade=identidade),
                 baixar=lambda retomada: baixar(str(raiz), retomada),
             ))
-        shutil.rmtree(raiz)
+        _shutil.rmtree(raiz)
         return pasta
 
     def _cpopg_na_retomada(self, inp: InputCPOPGDownloadEsaj, base: str, diretorio: str | Path | None) -> str:
