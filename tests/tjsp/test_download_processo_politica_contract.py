@@ -222,9 +222,8 @@ def test_erro_de_disco_no_segundo_incidente_nao_deixa_o_primeiro(tmp_path, mocke
     Antes, o cposg gravava cada incidente direto no ``.html``; o primeiro
     ficava na pasta e era lido como o processo inteiro, sem linha de falha.
     """
-    paginas = [("CD1", "<html>primeiro</html>"), ("CD2", "<html>segundo</html>")]
-    mocker.patch("juscraper.courts._esaj.cposg_download.processos_da_busca", return_value=paginas)
-    mocker.patch("juscraper.courts._esaj.cposg_download._incluir_movimentacoes", side_effect=lambda html, *_: html)
+    paginas = {"CD1": "<html>primeiro</html>", "CD2": "<html>segundo</html>"}
+    mocker.patch("juscraper.courts._esaj.cposg_download.buscar_processos", return_value=paginas)
     gravar = Path.write_text
 
     def gravar_falhando_no_segundo(caminho: Path, *args: Any, **kwargs: Any) -> int:
