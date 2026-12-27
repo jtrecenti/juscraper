@@ -6,13 +6,16 @@ responde a TLS de navegador (medido em 02/12/2026).
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import ClassVar
 
+from ...common.avisos import avisar
+from ...common.cnj import da_justica_federal_de_minas
 from ...core.http import RequestPolicy
 from .._pje_api.base import PJeAPIScraper
 from .._pje_api.download import AplicacaoPJe
 from .._pje_api.schemas import CnjInputPJe
+from .exceptions import ProcessosDeMinasNoTRF6Warning
 from .schemas import InputCpopgTRF1, InputCposgTRF1
 
 #: Raiz da API da consulta pública de 1º grau.
@@ -32,6 +35,9 @@ class TRF1Scraper(PJeAPIScraper):
     Perfis HTTP ajustáveis com ``politica=``: ``"api"`` (busca e detalhe,
     timeout de leitura de 60 s) e ``"documento"`` (PDF das peças, timeout de
     leitura de 120 s), sem nova tentativa em timeout ou erro de conexão.
+
+    Os processos da Justiça Federal de Minas (``4.01.38xx``) passaram ao TRF6 em 2022: aqui, faltam ou
+    aparecem parados naquele ano, e as consultas avisam (:class:`ProcessosDeMinasNoTRF6Warning`).
     """
 
     TRIBUNAL_NAME: str = APLICACAO_1G.tribunal
@@ -43,3 +49,15 @@ class TRF1Scraper(PJeAPIScraper):
         "api": RequestPolicy(timeout=(10.0, 60.0), expect_json=True),
         "documento": RequestPolicy(timeout=(10.0, 120.0)),
     }
+
+    def _avisar_dos_numeros(self, cnjs: Sequence[object], metodo: str) -> None:
+        """Avisa dos números da Justiça Federal de Minas, que passaram ao TRF6."""
+        de_minas = sum(da_justica_federal_de_minas(cnj) for cnj in cnjs)
+        if de_minas:
+            avisar(
+                f"TRF1Scraper.{metodo}: {de_minas} de {len(cnjs)} número(s) são da Justiça Federal de Minas Gerais "
+                "(4.01.38xx), que passou ao TRF6 em 2022. No TRF1, eles podem não aparecer ou aparecer sem o "
+                'andamento posterior; no 1º grau, consulte antes jus.scraper("trf6"), como fazem jus.cpopg e '
+                "jus.vinculos.",
+                ProcessosDeMinasNoTRF6Warning,
+            )

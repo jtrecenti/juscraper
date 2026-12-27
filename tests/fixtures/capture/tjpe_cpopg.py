@@ -5,9 +5,9 @@ desafio quando ele aparece)::
 
     uv sync --extra dev --extra navegador
     uv run playwright install chromium
-    uv run python -m tests.fixtures.capture.tjpe_cpopg [cpopg] [vinculos]
+    uv run python -m tests.fixtures.capture.tjpe_cpopg [cpopg] [vinculos] [outros]
 
-Sem argumento, captura os dois.
+Sem argumento, captura os três.
 
 Os arquivos gravados em ``tests/tjpe/samples/cpopg/`` e o que muda entre
 capturas estão no README desta pasta (seção "TJPE cpopg").
@@ -39,6 +39,7 @@ from juscraper.courts._trf.download import (
     FORMULARIO,
     LISTVIEW_PATH,
     MOVIMENTACOES,
+    OUTROS_INTERESSADOS,
     MovsPagination,
     conferir,
     extract_documento_urls,
@@ -51,6 +52,7 @@ from ._util import (
     capturar_paginado,
     capturar_paginas_de_erro,
     capturar_pecas,
+    capturar_quadro_de_pessoas,
     dump_juntos,
     respostas_do_cpopg,
     rotas,
@@ -82,6 +84,9 @@ MISSING_CNJ = "00000000020998170001"
 # da execução em "Processo referência".
 PRINCIPAL_CNJ = "0000700-22.2024.8.17.3320"
 DERIVADO_CNJ = "0000001-94.2025.8.17.3320"
+
+# Processo com 344 pessoas no polo passivo e 13 outros interessados (26/12/2026).
+OUTROS_CNJ = "0025498-92.2023.8.17.3090"
 
 # Cliente sem cara de navegador que pede HTML: o WAF costuma desafiar, mas nem
 # sempre (HTTP 200 em 26/11 e 30/11/2026). Só estes dois cabeçalhos; com os
@@ -173,7 +178,15 @@ def _main_vinculos() -> None:
     dump_juntos(samples_dir_for("tjpe", "cpopg"), arquivos)
 
 
-CAPTURAS = {"cpopg": _main_cpopg, "vinculos": _main_vinculos}
+def _main_outros() -> None:
+    """Grava o detalhe de ``OUTROS_CNJ``, com 13 outros interessados, e a página 2 deles."""
+    nomes = ("detail_outros_interessados.html", "outros_interessados_page_2.html")
+    scraper = TJPEConsultaPublicaScraper(sleep_time=3)
+    arquivos = capturar_quadro_de_pessoas(scraper, OUTROS_CNJ, OUTROS_INTERESSADOS, nomes, eh_desafio_waf)
+    dump_juntos(samples_dir_for("tjpe", "cpopg"), arquivos)
+
+
+CAPTURAS = {"cpopg": _main_cpopg, "vinculos": _main_vinculos, "outros": _main_outros}
 
 
 def main(metodos: list[str]) -> None:

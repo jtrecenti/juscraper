@@ -202,6 +202,7 @@ COLUNAS_DETALHE: tuple[str, ...] = (
     *_PROCESS_LABELS.values(),
     "polo_ativo",
     "polo_passivo",
+    "outros_interessados",
     "movimentacoes",
     "documentos",
 )
@@ -218,6 +219,7 @@ def parse_detail(html: str) -> dict[str, Any]:
     record: dict[str, Any] = _parse_property_views(doc)
     record["polo_ativo"] = _parse_polo(doc, "processoPartesPoloAtivoResumidoList")
     record["polo_passivo"] = _parse_polo(doc, "processoPartesPoloPassivoResumidoList")
+    record["outros_interessados"] = _parse_polo(doc, "processoParteOutrosInteressadosResumidoList")
     record["movimentacoes"] = _parse_movimentacoes(doc)
     record["documentos"] = _parse_documentos(doc)
     return record

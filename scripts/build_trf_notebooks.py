@@ -338,9 +338,9 @@ df[["id_cnj", "processo", "classe", "orgao_julgador"]]
         code("df.columns.tolist()"),
         md(
             """
-The first three columns are the canonical scalars; the trailing four are
-list-typed and carry the nested arrays (parties, movements, attached
-documents).
+The columns before `polo_ativo`, plus `id_cnj` and `motivo_falha`, hold one
+value per cell; `polo_ativo`, `polo_passivo`, `outros_interessados`,
+`movimentacoes` and `documentos` are lists of dicts.
 """
         ),
         md("## Inspecting movements"),

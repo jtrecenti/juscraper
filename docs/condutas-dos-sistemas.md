@@ -632,7 +632,7 @@ Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado tam
 
 ### Movimentações atrás de um botão
 
-**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras, e só as 10 primeiras partes de cada polo; o resto fica nos números de página sob cada tabela. No eproc do TRF6, ela mostra só os 10 últimos eventos, e os outros ficam atrás do link "Clique aqui para listar todos os eventos", no fim da página.
+**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras, e só as 10 primeiras pessoas de cada polo e do quadro "Outros interessados", onde ficam o Ministério Público como fiscal da lei, os terceiros e os peritos; o resto fica nos números de página sob cada tabela. No eproc do TRF6, ela mostra só os 10 últimos eventos, e os outros ficam atrás do link "Clique aqui para listar todos os eventos", no fim da página.
 
 **Por que passa despercebido.** A página do processo vem completa, com partes, classe e assunto.
 
@@ -718,6 +718,26 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 *Fontes:* cronograma e notícias do TJSP de [13/02/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=106145), [11/06/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=108392), [31/03/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=113889), [09/04/2026](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113957) e [10/12/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=116287); medição em [#164](https://github.com/jtrecenti/juscraper/issues/164). O `cjpg` e o `cjsg` do TJSP buscam também no eproc, com `fonte="eproc"` (só nele) ou `fonte="ambos"` (nos dois, somados). O padrão continua `fonte="esaj"`, e a busca só no eSAJ avisa quando o período pedido chega à data em que parte da instância passou a decidir no eproc.
 
 No TJMG, as sentenças e a busca antiga das turmas recursais também continuam no ar quase sem decisões novas. Em 25/12/2026, "dano moral" tinha 71.112 sentenças publicadas em 2016 e 3 em 2025, e a busca antiga das turmas quase não tinha decisões publicadas depois de 2023. As decisões das turmas no PJe, de 2019 a 2026, ficam em outra busca do mesmo portal ([#1335](https://github.com/jtrecenti/juscraper/issues/1335)).
+
+### Processo que mudou de tribunal, com uma cópia parada no antigo
+
+**O que os sistemas fazem.** A Justiça Federal de Minas Gerais era do TRF1 e passou ao TRF6 em agosto de 2022. Os processos mudaram de tribunal e mantiveram o número, que continua dizendo TRF1 (`4.01.38xx`). A consulta do TRF1 ainda mostra a maior parte deles, com as movimentações até a mudança, e não diz que o processo segue em outro lugar. Outros ela não mostra. No DataJud, cada tribunal tem o seu registro do mesmo processo.
+
+**Por que passa despercebido.** Quem procura pelo número vai ao tribunal que ele indica, e o TRF1 responde com um processo que parece completo: classe, partes e movimentações, a última em 2022.
+
+**O efeito na pesquisa.** O processo parece parado há anos, ou não existir. Em 26/12/2026, foram consultados 12 números de Minas nos dois tribunais:
+
+| Situação | Processos |
+| --- | --- |
+| No TRF6 com mais andamento que no TRF1 | 7 |
+| Só no TRF6 | 1 |
+| Nos dois, com o andamento atual no TRF1 | 1 |
+| Só no TRF1 | 2 |
+| Em nenhum dos dois | 1 |
+
+Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 29/04/2026. No DataJud, de 3.739 números de Minas ajuizados em cinco dias e registrados no TRF6, 2.944 (79%) estavam também no TRF1; quem consultava só o índice do TRF1 perdia os outros. Os processos que começaram no segundo grau (`4.01.0000`) e nas turmas recursais não dizem no número de que estado são, e por isso não dá para saber quais foram para o TRF6.
+
+*Fonte:* [#1470](https://github.com/jtrecenti/juscraper/issues/1470) (sondagens de 26/12/2026). `jus.cpopg` e `jus.vinculos` procuram esses números no TRF6 e, se ele não os tem, no TRF1; o DataJud, consultado pelo número, usa os dois índices; e as consultas do TRF1 avisam.
 
 ### Decisões monocráticas que param numa data
 

@@ -523,6 +523,7 @@ GRAVACOES_DE_ARQUIVO = {
         "o PDF da monocrática, com o sha256 no nome: o portal não dá código estável à decisão, e o token do PDF "
         "só sai na página da busca, por isso não há destino a conferir antes do pedido"
     ),
+    "utils/processos_em_varios.py": "o registro dos lotes do repasse na pasta da retomada, e não um download",
 }
 
 

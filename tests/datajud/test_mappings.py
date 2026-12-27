@@ -1,7 +1,12 @@
 """Testes de cobertura dos mapeamentos do DataJud (refs #56)."""
 import pytest
 
-from juscraper.aggregators.datajud.mappings import ID_JUSTICA_TRIBUNAL_TO_ALIAS, TRIBUNAL_TO_ALIAS, alias_do_cnj
+from juscraper.aggregators.datajud.mappings import (
+    ID_JUSTICA_TRIBUNAL_TO_ALIAS,
+    TRIBUNAL_TO_ALIAS,
+    alias_do_cnj,
+    aliases_da_busca,
+)
 
 
 class TestIdJusticaTribunalToAlias:
@@ -130,3 +135,13 @@ class TestCodigoDaUf:
     def test_cnj_do_tjmg_consulta_o_indice_do_tjmg(self):
         assert alias_do_cnj("5000001-23.2024.8.13.0024") == "api_publica_tjmg"
         assert alias_do_cnj("1000001-23.2024.8.11.0041") == "api_publica_tjmt"
+
+
+def test_numero_de_minas_vai_aos_indices_do_trf6_e_do_trf1():
+    """Em 26/12/2026, 21% dos números ``4.01.38xx`` do índice do TRF6 faltavam no do TRF1."""
+    minas, goias = "0000963-15.2016.4.01.3805", "1008828-35.2021.4.01.3502"
+    assert aliases_da_busca(None, [minas, goias]) == [
+        ("api_publica_trf6", ["00009631520164013805"]),
+        ("api_publica_trf1", ["00009631520164013805", "10088283520214013502"]),
+    ]
+    assert aliases_da_busca("TRF1", minas) == [("api_publica_trf1", minas)]

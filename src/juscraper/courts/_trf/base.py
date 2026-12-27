@@ -50,6 +50,7 @@ from .download import (
     DETALHE,
     DOCUMENTOS,
     MOVIMENTACOES,
+    OUTROS_INTERESSADOS,
     POLO_ATIVO,
     POLO_PASSIVO,
     FormFieldIds,
@@ -259,7 +260,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         detail = fetch_detail(self, self.BASE_URL, ca)
         # A página 2 das tabelas e a 1ª peça esperam o intervalo desde o detalhe.
         self.intervalo_entre_pedidos.marcar_pedido()
-        for tabela in (POLO_ATIVO, POLO_PASSIVO, MOVIMENTACOES, DOCUMENTOS):
+        for tabela in (POLO_ATIVO, POLO_PASSIVO, OUTROS_INTERESSADOS, MOVIMENTACOES, DOCUMENTOS):
             detail = com_paginas_extras(self, detail, tabela, ca)
         return detail
 
@@ -449,8 +450,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,
                 ``assunto``, ``data_distribuicao`` (``date``), ``orgao_julgador``,
                 ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
-                ``polo_passivo``, ``movimentacoes``, ``documentos`` (nas duas,
-                ``data`` em ``date`` e ``data_hora`` em ``datetime``) e
+                ``polo_passivo``, ``outros_interessados``, ``movimentacoes``,
+                ``documentos`` (nas duas, ``data`` em ``date`` e ``data_hora`` em ``datetime``) e
                 ``motivo_falha``; com ``download_pecas=True``, também ``pecas``
                 (caminhos gravados) e ``pecas_falhas`` (``{"id", "motivo_falha"}``
                 das que faltam). ``motivo_falha`` é ``None`` no processo

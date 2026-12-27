@@ -43,10 +43,13 @@ def registrar_busca(sample: str = "cpopg/search_one_result.html"):
     )
 
 
-def registrar_detalhe(sample: str = "cpopg/detail_normal.html"):
+def registrar_detalhe(detalhe: str | bytes = "cpopg/detail_normal.html"):
+    """O detalhe: os bytes dados ou o sample ``detalhe``."""
+    if isinstance(detalhe, str):
+        detalhe = load_sample_bytes("tjpe", detalhe)
     responses.add(
         responses.GET,
         DETAIL_URL,
-        body=load_sample_bytes("tjpe", sample),
+        body=detalhe,
         content_type="text/html",
     )

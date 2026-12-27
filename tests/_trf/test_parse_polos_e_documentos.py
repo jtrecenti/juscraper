@@ -2,7 +2,8 @@
 
 Os samples são detalhes reais do TRF5, do TJPE e do TRF3 de antes da API
 (``tests/_trf/samples``). Cada polo é uma tabela própria
-(``processoPartesPoloAtivoResumidoList`` e ``...PassivoResumidoList``) com o
+(``processoPartesPoloAtivoResumidoList`` e ``...PassivoResumidoList``), como os
+outros interessados (``processoParteOutrosInteressadosResumidoList``), com o
 participante e a situação nas duas últimas células de cada linha.
 """
 
@@ -28,7 +29,7 @@ def _parte(participante: str) -> Linha:
 
 
 @pytest.mark.parametrize(
-    ("tribunal", "nome", "ativo", "passivo"),
+    ("tribunal", "nome", "ativo", "passivo", "outros"),
     [
         pytest.param(
             "trf5",
@@ -38,6 +39,7 @@ def _parte(participante: str) -> Linha:
                 _parte("Advogado Ficticio 1 - OAB AL00000 - CPF: 000.000.000-00 (ADVOGADO)"),
             ],
             [_parte("Parte Ficticia 1 - CPF: 000.000.000-00 (RECLAMADO)")],
+            [],
             id="trf5",
         ),
         pytest.param(
@@ -50,6 +52,7 @@ def _parte(participante: str) -> Linha:
                 )
             ],
             [_parte("PANIFICADORA OLIVEIRA LTDA - ME - CNPJ: 10.249.263/0001-92 (ESPÓLIO)")],
+            [],
             id="tjpe",
         ),
         pytest.param(
@@ -64,18 +67,25 @@ def _parte(participante: str) -> Linha:
                     "UNIÃO FEDERAL - CNPJ: 26.9XX.XXX/XXXX-XX (EXECUTADO) Procuradoria-Regional da União da 3ª Região"
                 )
             ],
+            [
+                _parte(
+                    "MINISTERIO PUBLICO FEDERAL - PR/SP - CNPJ: 26.989.715/0031-28 (FISCAL DA LEI) "
+                    "Procuradoria Regional da República da 3ª Região"
+                )
+            ],
             id="trf3-jsf",
         ),
     ],
 )
 def test_polos_trazem_participante_e_situacao_de_cada_linha(
-    tribunal: str, nome: str, ativo: list[Linha], passivo: list[Linha]
+    tribunal: str, nome: str, ativo: list[Linha], passivo: list[Linha], outros: list[Linha]
 ) -> None:
     """Cada polo sai da própria tabela, uma parte por linha, com a situação da última célula."""
     registro = _detalhe(tribunal, nome)
 
     assert registro["polo_ativo"] == ativo
     assert registro["polo_passivo"] == passivo
+    assert registro["outros_interessados"] == outros
 
 
 def _documento(id_documento: str | None, data_hora: datetime, descricao: str) -> dict[str, Any]:
