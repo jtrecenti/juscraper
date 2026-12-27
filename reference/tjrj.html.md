@@ -4,7 +4,7 @@ Referência completa do raspador do TJRJ. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjrj.client.TJRJScraper
 
-Base: `PastaDeDownloadMixin`, `CjsgDownloadScraper`[[`InputCJSGTJRJ`](#juscraper.courts.tjrj.schemas.InputCJSGTJRJ)]
+Base: `PastaDeDownloadMixin`, `CjsgDownloadScraper`
 
 Raspador do Tribunal de Justiça do Rio de Janeiro.
 
@@ -38,6 +38,68 @@ Consulta processual de segundo grau não implementada.
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJRJ`](#juscraper.courts.tjrj.schemas.InputCJSGTJRJ)
+
+#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
+
+Baixa os resultados brutos da pesquisa de jurisprudência.
+
+Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg); veja lá a lista completa.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
+  * **ValidationError** – Para os demais erros do schema.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
+        foi baixado em `resultado`.
+* **Retorna:**
+  Lista de respostas do portal ou, com `retomada`, o caminho da
+  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg_parse) aceita os dois formatos.
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjba = jus.scraper("tjba")
+>>> paginas = tjba.cjsg_download("dano moral", paginas=1)
+```
+
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 #### \_\_init_\_(sleep_time=1.0, `*`, download_path=None, politica=None)
 
@@ -225,64 +287,6 @@ nas páginas já gravadas: refaça a busca numa pasta nova.
 >>> tjrj = jus.scraper("tjrj")
 >>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
 >>> df = tjrj.baixar_acordaos(df, diretorio="tjrj")
-```
-
-#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
-
-Baixa os resultados brutos da pesquisa de jurisprudência.
-
-Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg); veja lá a lista completa.
-
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg).
-* **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
-  * **ValidationError** – Para os demais erros do schema.
-  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, com o que
-        foi baixado em `resultado`.
-* **Retorna:**
-  Lista de respostas do portal ou, com `retomada`, o caminho da
-  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg_parse) aceita os dois formatos.
-* **Tipo de retorno:**
-  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjba = jus.scraper("tjba")
->>> paginas = tjba.cjsg_download("dano moral", paginas=1)
-```
-
-#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
-
-#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
-
-O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
-
-Um por instância, compartilhado entre threads; usado em
-`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### set_download_path(path)
-
-Define a pasta dos downloads.
-
-* **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
-  uma pasta temporária é criada no primeiro uso.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tse = jus.scraper("tse")
->>> tse.set_download_path("dados/tse")
 ```
 
 ## Schemas de entrada

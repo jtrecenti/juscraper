@@ -858,23 +858,6 @@ não pôde ser obtido. Nos dois casos, nenhum item seguinte passaria.</p>
 </dd></dl>
 
 <dl class="py exception">
-<dt class="sig sig-object py" id="juscraper.core.exceptions.CredencialRecusadaError">
-<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.core.exceptions.</span></span><span class="sig-name descname"><span class="pre">CredencialRecusadaError</span></span><a class="headerlink" href="#juscraper.core.exceptions.CredencialRecusadaError" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.HTTPError" title="(em Requests v2.34.2)"><code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPError</span></code></a>, <a class="reference internal" href="#juscraper.core.exceptions.FalhaDeAutenticacaoError" title="juscraper.core.exceptions.FalhaDeAutenticacaoError"><code class="xref py py-class docutils literal notranslate"><span class="pre">FalhaDeAutenticacaoError</span></code></a></p>
-<p>HTTP 401 da credencial de quem usa a biblioteca: a chave do DataJud, o token da PDPJ e do JusBR.</p>
-<p>É <code class="docutils literal notranslate"><span class="pre">requests.HTTPError</span></code>, com a mesma resposta, e propaga em todo laço. O
-401 dos demais raspadores (sessão aberta pelo portal) vira falha da linha.</p>
-</dd></dl>
-
-<dl class="py exception">
-<dt class="sig sig-object py" id="juscraper.core.exceptions.PrazoTotalEsgotadoError">
-<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.core.exceptions.</span></span><span class="sig-name descname"><span class="pre">PrazoTotalEsgotadoError</span></span><a class="headerlink" href="#juscraper.core.exceptions.PrazoTotalEsgotadoError" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Timeout" title="(em Requests v2.34.2)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Timeout</span></code></a></p>
-<p>O pedido HTTP passou do prazo total (<code class="docutils literal notranslate"><span class="pre">juscraper.core.sessao.prazo_total</span></code>), embora cada leitura viesse a tempo.</p>
-<p>É <code class="docutils literal notranslate"><span class="pre">requests.Timeout</span></code> e é tratado como qualquer timeout.</p>
-</dd></dl>
-
-<dl class="py exception">
 <dt class="sig sig-object py" id="juscraper.core.exceptions.PastaRecusadaError">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.core.exceptions.</span></span><span class="sig-name descname"><span class="pre">PastaRecusadaError</span></span><a class="headerlink" href="#juscraper.core.exceptions.PastaRecusadaError" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">ValueError</span></code></a></p>
@@ -1005,13 +988,13 @@ mudança de contrato da API. <a class="reference internal" href="#juscraper.core
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>response</strong> (<a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Response" title="(em Requests v2.34.2)"><em>Response</em></a>) – A resposta cujo corpo não é JSON.</p></li>
+<li><p><strong>response</strong> (<a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Response" title="(em Requests v2.34.2)"><em>requests.Response</em></a>) – A resposta cujo corpo não é JSON.</p></li>
 <li><p><strong>url</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Endereço que vai na mensagem. <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <code class="docutils literal notranslate"><span class="pre">response.url</span></code>.</p></li>
 <li><p><strong>attempts</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a>) – Quantas vezes o corpo foi lido.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#juscraper.core.exceptions.InvalidJSONResponseError" title="juscraper.core.exceptions.InvalidJSONResponseError"><em>InvalidJSONResponseError</em></a></p>
+<dd class="field-even"><p><a class="reference internal" href="#juscraper.core.exceptions.InvalidJSONResponseError" title="juscraper.core.exceptions.InvalidJSONResponseError">InvalidJSONResponseError</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1024,12 +1007,12 @@ mudança de contrato da API. <a class="reference internal" href="#juscraper.core
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>response</strong> (<a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Response" title="(em Requests v2.34.2)"><em>Response</em></a>) – A resposta com o JSON fora da forma.</p></li>
+<li><p><strong>response</strong> (<a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Response" title="(em Requests v2.34.2)"><em>requests.Response</em></a>) – A resposta com o JSON fora da forma.</p></li>
 <li><p><strong>url</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Endereço que vai na mensagem. <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <code class="docutils literal notranslate"><span class="pre">response.url</span></code>.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference internal" href="#juscraper.core.exceptions.InvalidJSONResponseError" title="juscraper.core.exceptions.InvalidJSONResponseError"><em>InvalidJSONResponseError</em></a></p>
+<dd class="field-even"><p><a class="reference internal" href="#juscraper.core.exceptions.InvalidJSONResponseError" title="juscraper.core.exceptions.InvalidJSONResponseError">InvalidJSONResponseError</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -1165,8 +1148,6 @@ para quem já sabe disso silenciar só este aviso:
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.core.exceptions.FalhaDeAutenticacaoError"><code class="docutils literal notranslate"><span class="pre">FalhaDeAutenticacaoError</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.core.exceptions.CredencialRecusadaError"><code class="docutils literal notranslate"><span class="pre">CredencialRecusadaError</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.core.exceptions.PrazoTotalEsgotadoError"><code class="docutils literal notranslate"><span class="pre">PrazoTotalEsgotadoError</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.core.exceptions.PastaRecusadaError"><code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.core.exceptions.ColetaParcialError"><code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.core.exceptions.ColetaParcialError.__init__"><code class="docutils literal notranslate"><span class="pre">ColetaParcialError.__init__()</span></code></a></li>

@@ -305,23 +305,6 @@ Propaga em todo laço: nenhum item seguinte passaria sem novo token ou novo logi
 `passageira` diz se repetir a mesma chamada pode passar sem novo token.
 `interrupcao` nomeia o erro na nota das falhas anteriores (“do 401”).
 
-### *exception* juscraper.core.exceptions.CredencialRecusadaError
-
-Base: [`HTTPError`](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError), [`FalhaDeAutenticacaoError`](#juscraper.core.exceptions.FalhaDeAutenticacaoError)
-
-HTTP 401 da credencial de quem usa a biblioteca: a chave do DataJud, o token da PDPJ e do JusBR.
-
-É `requests.HTTPError`, com a mesma resposta, e propaga em todo laço. O
-401 dos demais raspadores (sessão aberta pelo portal) vira falha da linha.
-
-### *exception* juscraper.core.exceptions.PrazoTotalEsgotadoError
-
-Base: [`Timeout`](https://requests.readthedocs.io/en/latest/api/#requests.Timeout)
-
-O pedido HTTP passou do prazo total (`juscraper.core.sessao.prazo_total`), embora cada leitura viesse a tempo.
-
-É `requests.Timeout` e é tratado como qualquer timeout.
-
 ### *exception* juscraper.core.exceptions.PastaRecusadaError
 
 Base: [`ValueError`](https://docs.python.org/3/builtins/exceptions.html#ValueError)
@@ -425,11 +408,11 @@ Guarda o contexto da requisição e monta a mensagem.
 O erro do corpo que não é JSON, com status, `Content-Type` e o começo do corpo ([`TRECHO_DO_CORPO`](#juscraper.core.exceptions.TRECHO_DO_CORPO)).
 
 * **Parâmetros:**
-  * **response** ([*Response*](https://requests.readthedocs.io/en/latest/api/#requests.Response)) – A resposta cujo corpo não é JSON.
+  * **response** ([*requests.Response*](https://requests.readthedocs.io/en/latest/api/#requests.Response)) – A resposta cujo corpo não é JSON.
   * **url** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Endereço que vai na mensagem. `None` usa `response.url`.
   * **attempts** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Quantas vezes o corpo foi lido.
 * **Tipo de retorno:**
-  [*InvalidJSONResponseError*](#juscraper.core.exceptions.InvalidJSONResponseError)
+  [InvalidJSONResponseError](#juscraper.core.exceptions.InvalidJSONResponseError)
 
 #### *classmethod* fora_da_forma(response, `*`, url=None)
 
@@ -438,10 +421,10 @@ O erro do corpo JSON que não tem a forma do endpoint, com o mesmo contexto de [
 Para a forma interna conferida depois de `exigir_json` (objeto sem a chave esperada).
 
 * **Parâmetros:**
-  * **response** ([*Response*](https://requests.readthedocs.io/en/latest/api/#requests.Response)) – A resposta com o JSON fora da forma.
+  * **response** ([*requests.Response*](https://requests.readthedocs.io/en/latest/api/#requests.Response)) – A resposta com o JSON fora da forma.
   * **url** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Endereço que vai na mensagem. `None` usa `response.url`.
 * **Tipo de retorno:**
-  [*InvalidJSONResponseError*](#juscraper.core.exceptions.InvalidJSONResponseError)
+  [InvalidJSONResponseError](#juscraper.core.exceptions.InvalidJSONResponseError)
 
 ## Avisos do escopo do `cjsg`
 

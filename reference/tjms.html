@@ -525,12 +525,6 @@ como <code class="docutils literal notranslate"><span class="pre">politica</span
 <dd><p>apelido de <a class="reference internal" href="tjac.html#juscraper.courts._esaj.schemas.InputCJSGEsajPuro" title="juscraper.courts._esaj.schemas.InputCJSGEsajPuro"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGEsajPuro</span></code></a></p>
 </dd></dl>
 
-<dl class="py attribute">
-<dt class="sig sig-object py" id="juscraper.courts.tjms.client.TJMSScraper.PADRAO_DA_CONSULTA">
-<span class="sig-name descname"><span class="pre">PADRAO_DA_CONSULTA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Padronizar</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cpopg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_cpopg&gt;,</span> <span class="pre">'cposg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_cposg&gt;}</span></span><a class="headerlink" href="#juscraper.courts.tjms.client.TJMSScraper.PADRAO_DA_CONSULTA" title="Link para esta definição">¶</a></dt>
-<dd><p>Leva a saída do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e do <code class="docutils literal notranslate"><span class="pre">cposg</span></code> ao formato comum de <code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code>.</p>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjms.client.TJMSScraper.baixar_acordao">
 <span class="sig-name descname"><span class="pre">baixar_acordao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cd_acordao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cd_foro</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao" title="Link para esta definição">¶</a></dt>
@@ -1622,6 +1616,12 @@ comarca/foro, então <code class="docutils literal notranslate"><span class="pre
 </div>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="juscraper.courts.tjms.client.TJMSScraper.session">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">session</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Session" title="(em Requests v2.34.2)"><span class="pre">Session</span></a></span><a class="headerlink" href="#juscraper.courts.tjms.client.TJMSScraper.session" title="Link para esta definição">¶</a></dt>
+<dd><p>Sessão HTTP do raspador, criada por <code class="docutils literal notranslate"><span class="pre">nova_sessao</span></code> e configurada na primeira leitura.</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjms.client.TJMSScraper.set_download_path">
 <span class="sig-name descname"><span class="pre">set_download_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjms.client.TJMSScraper.set_download_path" title="Link para esta definição">¶</a></dt>
@@ -2166,7 +2166,6 @@ vez; o citado nas duas, uma em cada. As falhas saem também num
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.INPUT_CJPG"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.INPUT_CJPG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.INPUT_CJSG</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.PADRAO_DA_CONSULTA"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.PADRAO_DA_CONSULTA</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.baixar_acordao()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.baixar_acordaos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.baixar_sentenca"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.baixar_sentenca()</span></code></a></li>
@@ -2193,6 +2192,7 @@ vez; o citado nas duas, uma em cada. As falhas saem também num
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.listar_orgaos"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.listar_orgaos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.listar_relatores"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.listar_relatores()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.listar_varas"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.listar_varas()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.session"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.session</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.set_download_path()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.url_cpopg"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.url_cpopg</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.url_cposg"><code class="docutils literal notranslate"><span class="pre">TJMSScraper.url_cposg</span></code></a></li>

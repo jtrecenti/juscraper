@@ -21,13 +21,9 @@ com ou sem `casChecked` (sonda de 2026-12-15); ver
 
 apelido de [`InputCJSGEsajPuro`](tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
-#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_cpopg>, 'cposg': <function padronizar_cposg>}*
-
-Leva a saída do `cpopg` e do `cposg` ao formato comum de `jus.cpopg` e `jus.cposg`.
-
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
-Cria a sessão HTTP e resolve os perfis de requisição.
+Resolve os perfis de requisição; a sessão HTTP nasce no primeiro uso.
 
 * **Parâmetros:**
   * **tribunal_name** – Sigla do tribunal; vazio usa o nome da classe.
@@ -692,6 +688,10 @@ Lista os relatores, com o id aceito pelo filtro `relator` de [`cjsg()`](#juscrap
 >>> import juscraper as jus
 >>> relatores = jus.scraper("tjsp").listar_relatores()
 ```
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
 
 #### set_download_path(path)
 

@@ -484,16 +484,10 @@ com ou sem <code class="docutils literal notranslate"><span class="pre">casCheck
 <dd><p>apelido de <a class="reference internal" href="tjac.html#juscraper.courts._esaj.schemas.InputCJSGEsajPuro" title="juscraper.courts._esaj.schemas.InputCJSGEsajPuro"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGEsajPuro</span></code></a></p>
 </dd></dl>
 
-<dl class="py attribute">
-<dt class="sig sig-object py" id="juscraper.courts.tjam.client.TJAMScraper.PADRAO_DA_CONSULTA">
-<span class="sig-name descname"><span class="pre">PADRAO_DA_CONSULTA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Padronizar</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cpopg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_cpopg&gt;,</span> <span class="pre">'cposg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_cposg&gt;}</span></span><a class="headerlink" href="#juscraper.courts.tjam.client.TJAMScraper.PADRAO_DA_CONSULTA" title="Link para esta definição">¶</a></dt>
-<dd><p>Leva a saída do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e do <code class="docutils literal notranslate"><span class="pre">cposg</span></code> ao formato comum de <code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code>.</p>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjam.client.TJAMScraper.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjam.client.TJAMScraper.__init__" title="Link para esta definição">¶</a></dt>
-<dd><p>Cria a sessão HTTP e resolve os perfis de requisição.</p>
+<dd><p>Resolve os perfis de requisição; a sessão HTTP nasce no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1324,6 +1318,12 @@ do <code class="docutils literal notranslate"><span class="pre">cjpg</span></cod
 </div>
 </dd></dl>
 
+<dl class="py property">
+<dt class="sig sig-object py" id="juscraper.courts.tjam.client.TJAMScraper.session">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">session</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Session" title="(em Requests v2.34.2)"><span class="pre">Session</span></a></span><a class="headerlink" href="#juscraper.courts.tjam.client.TJAMScraper.session" title="Link para esta definição">¶</a></dt>
+<dd><p>Sessão HTTP do raspador, criada por <code class="docutils literal notranslate"><span class="pre">nova_sessao</span></code> e configurada na primeira leitura.</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjam.client.TJAMScraper.set_download_path">
 <span class="sig-name descname"><span class="pre">set_download_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjam.client.TJAMScraper.set_download_path" title="Link para esta definição">¶</a></dt>
@@ -1738,7 +1738,6 @@ vez; o citado nas duas, uma em cada. As falhas saem também num
 <li><a class="reference internal" href="#">TJAM: <code class="docutils literal notranslate"><span class="pre">TJAMScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper"><code class="docutils literal notranslate"><span class="pre">TJAMScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.INPUT_CJSG</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.PADRAO_DA_CONSULTA"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.PADRAO_DA_CONSULTA</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.baixar_acordao_por_processo"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.baixar_acordao_por_processo()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.baixar_acordaos_por_processo"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.baixar_acordaos_por_processo()</span></code></a></li>
@@ -1759,6 +1758,7 @@ vez; o citado nas duas, uma em cada. As falhas saem também num
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.listar_juizes_prolatores"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.listar_juizes_prolatores()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.listar_orgaos"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.listar_orgaos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.listar_relatores"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.listar_relatores()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.session"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.session</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.set_download_path()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.url_cpopg"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.url_cpopg</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.url_cposg"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.url_cposg</span></code></a></li>

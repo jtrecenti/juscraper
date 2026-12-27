@@ -15,6 +15,17 @@ refeita uma vez com `size` menor.
 
 apelido de [`InputListarProcessosDataJud`](#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud)
 
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
+
 #### \_\_init_\_(api_key=None, `*`, sleep_time=0.5, politica=None)
 
 Cria o raspador do DataJud.
@@ -164,13 +175,6 @@ onde parou, e o retorno traz a pasta inteira.
 ...     paginas=1,
 ... )
 ```
-
-#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
-
-O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
-
-Um por instância, compartilhado entre threads; usado em
-`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
 
 ## Schemas de entrada
 

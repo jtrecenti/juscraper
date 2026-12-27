@@ -49,10 +49,6 @@ apelido de [`InputCJPGEsaj`](#juscraper.courts._esaj.schemas.InputCJPGEsaj)
 
 apelido de [`InputCJSGEsajPuro`](tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
-#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_cpopg>, 'cposg': <function padronizar_cposg>}*
-
-Leva a saída do `cpopg` e do `cposg` ao formato comum de `jus.cpopg` e `jus.cposg`.
-
 #### baixar_acordao(cd_acordao, cd_foro, diretorio=None)
 
 Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.
@@ -929,6 +925,10 @@ comarca/foro, então `id_pai`/`caminho` carregam essa hierarquia.
 >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
 >>> varas = tjsp.listar_varas()
 ```
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
 
 #### set_download_path(path)
 
