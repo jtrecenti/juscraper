@@ -80,6 +80,7 @@ def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
         "orgao_julgador",
         "polo_ativo",
         "polo_passivo",
+        "outros_interessados",
         "movimentacoes",
         "documentos",
     }
