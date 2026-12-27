@@ -25,14 +25,14 @@ import itertools
 import re
 from collections.abc import Callable, Iterable, Iterator
 from datetime import date
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, NamedTuple
 from urllib.parse import parse_qs, urlparse
 
 from ...common.caminhos import safe_path_component
 from ...common.cnj import format_cnj, split_cnj
 from ...common.datas import ler_data_br
 from ...core.exceptions import PaginaInesperadaError
-from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
+from ...core.html import HtmlElement, css_first, css_select, element_text, inner_html, parse_html
 from ...utils.pagination import PaginaEsperada, exigir_pagina
 from .secoes import julgamentos_do_processo
 
@@ -48,7 +48,7 @@ e ao acórdão por processo.
 """
 
 _SEM_INFORMACOES = "Não existem informações disponíveis"
-_ETAPA_DA_BUSCA = "cposg search.do"
+ETAPA_DA_BUSCA = "cposg search.do"
 _LINK_DA_LISTAGEM = "a.linkProcesso"
 _INCIDENTE_DO_MODAL = "input#processoSelecionado"
 
@@ -187,6 +187,34 @@ def codigos_dos_links(
     return codigos
 
 
+def conferir_busca_refeita(listados: set[str], codigos: Iterable[str], cnj: str, tribunal: str, etapa: str) -> None:
+    """Levanta se a busca refeita não lista um processo que uma tentativa anterior listou; anota os novos.
+
+    Sem isto, o processo já listado sairia da tabela em silêncio, ou o número
+    sairia ``nao_encontrado``. Uma nova busca pode trazê-lo de volta.
+
+    Args:
+        listados: Os códigos das buscas anteriores do número; recebe os desta.
+        codigos: Os códigos desta busca; vazio quando ela diz não ter o número.
+        cnj: Número buscado, para a mensagem.
+        tribunal: Sigla do tribunal, para a mensagem.
+        etapa: O pedido da busca (``"cposg search.do"``).
+
+    Raises:
+        PaginaInesperadaError: Falta algum dos ``listados``.
+    """
+    codigos = set(codigos)
+    faltam = listados - codigos
+    listados |= codigos
+    if faltam:
+        raise PaginaInesperadaError(
+            f"{tribunal} {etapa}: a nova busca de {cnj} não trouxe {', '.join(sorted(faltam))}, "
+            "que a anterior listou.",
+            tribunal=tribunal,
+            etapa=etapa,
+        )
+
+
 def processos_da_busca(
     get: Callable[..., requests.Response], url_cposg: str, cnj: str, tribunal: str,
 ) -> list[tuple[str, str]] | None:
@@ -270,21 +298,21 @@ def buscar_processos(
     if busca_sem_informacoes(doc):
         return None
     codigos = _codigos_da_busca(doc, cnj, tribunal, resposta.url)
-    esperada = pagina_do_processo(tribunal, _ETAPA_DA_BUSCA)
+    esperada = pagina_do_processo(tribunal, ETAPA_DA_BUSCA)
     if codigos is None and esperada.reconhece(resposta.text):
         return {_codigo_da_pagina_aberta(resposta, cnj, tribunal): resposta.text}
     if codigos:
         # O código impróprio levanta aqui, antes de qualquer show.do; o repetido sai uma vez.
         return {safe_path_component(codigo, field="processo.codigo"): None for codigo in codigos}
     if codigos is None or mensagem_do_esaj(doc) is not None:
-        raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema_da_busca(doc, cnj, esperada), resposta.url)
+        raise erro_da_busca(tribunal, ETAPA_DA_BUSCA, problema_da_busca(doc, cnj, esperada), resposta.url)
     # Listagem ou modal vazios. O seletor na mensagem evita que a marcação
     # mudada passe por processo inexistente.
     if listagem_de_processos(doc) is not None:
         problema = f"a busca de {cnj} abriu a listagem sem nenhum processo (nenhum {_LINK_DA_LISTAGEM})"
     else:
         problema = f"a busca de {cnj} abriu o modal de incidentes sem nenhum processo (nenhum {_INCIDENTE_DO_MODAL})"
-    raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema, resposta.url, MarcacaoInesperadaError)
+    raise erro_da_busca(tribunal, ETAPA_DA_BUSCA, problema, resposta.url, MarcacaoInesperadaError)
 
 
 def erro_da_busca(
@@ -317,14 +345,14 @@ def _codigos_da_busca(doc: HtmlElement, cnj: str, tribunal: str, url: str) -> li
     """
     if listagem_de_processos(doc) is not None:
         hrefs = (str(link.get("href") or "") for link in css_select(doc, _LINK_DA_LISTAGEM))
-        return codigos_dos_links(hrefs, cnj, tribunal, _ETAPA_DA_BUSCA, url)
+        return codigos_dos_links(hrefs, cnj, tribunal, ETAPA_DA_BUSCA, url)
     if css_first(doc, "#modalIncidentes") is None:
         return None
     codigos = [str(entrada.get("value") or "") for entrada in css_select(doc, _INCIDENTE_DO_MODAL)]
     if "" in codigos:
         posicao = codigos.index("") + 1
         problema = f"a busca de {cnj} listou processos, mas sem o código (value) do {posicao}º incidente do modal"
-        raise erro_da_busca(tribunal, _ETAPA_DA_BUSCA, problema, url, MarcacaoInesperadaError)
+        raise erro_da_busca(tribunal, ETAPA_DA_BUSCA, problema, url, MarcacaoInesperadaError)
     return codigos
 
 
@@ -338,7 +366,7 @@ def _codigo_da_pagina_aberta(resposta: requests.Response, cnj: str, tribunal: st
     if cd_processo is None:
         raise erro_da_busca(
             tribunal,
-            _ETAPA_DA_BUSCA,
+            ETAPA_DA_BUSCA,
             f"a página do processo {cnj} que a busca abriu não traz o cdProcesso, "
             "que confere o processo e pede as movimentações",
             resposta.url,
@@ -381,6 +409,74 @@ def rota_das_movimentacoes(html_processo: str) -> Literal["pagina", "ajax"] | No
     if css_first(doc, "#tabelaTodasMovimentacoes") is not None:
         return "pagina"
     return None
+
+
+class ListaAParte(NamedTuple):
+    """A lista de movimentações que o eSAJ carrega à parte: o id do container e o seletor da linha."""
+
+    container: str
+    linha: str
+
+
+LISTA_DO_CPOPG = ListaAParte("containerMovimentacoes", "tr.containerMovimentacao")
+LISTA_DO_CPOSG = ListaAParte("containerMovimentacoesAjax", "tr.movimentacaoProcesso")
+
+
+def lista_da_pagina(doc: HtmlElement, lista: ListaAParte) -> HtmlElement | None:
+    """O elemento que traz as linhas de movimentação da página; ``None`` quando elas faltam.
+
+    É ``#tabelaTodasMovimentacoes``, onde a lista vem na própria página, ou o
+    container de ``lista`` já preenchido. A tabela sem linhas ao lado do
+    container não conta: as movimentações são as do container.
+    """
+    todas = css_first(doc, "#tabelaTodasMovimentacoes")
+    container = css_first(doc, f"#{lista.container}")
+    if container is None:
+        return todas
+    return next((no for no in (todas, container) if no is not None and css_first(no, lista.linha) is not None), None)
+
+
+def falta_a_lista(html: str, lista: ListaAParte) -> bool:
+    """Se a página traz o container de ``lista`` e nenhuma linha de movimentação, nem nele nem na tabela ao lado."""
+    if lista.container not in html:  # a página que já traz tudo dispensa a leitura
+        return False
+    doc = parse_html(html)
+    return css_first(doc, f"#{lista.container}") is not None and lista_da_pagina(doc, lista) is None
+
+
+def partir_no_container(html: str, lista: ListaAParte, tribunal: str, etapa: str) -> tuple[str, str] | None:
+    """A página que o eSAJ mandou, dividida no ponto do container em que a lista entra; ``None`` se ela já a traz.
+
+    A página sem o container também sai ``None`` (:func:`falta_a_lista`). O
+    corte é no texto, e não na árvore, para o resto do arquivo gravado ficar
+    como o portal o mandou.
+
+    Raises:
+        MarcacaoInesperadaError: Não se acha no HTML o ponto do container. Sem
+            o erro, o processo sairia como lido e sem movimentações.
+    """
+    if not falta_a_lista(html, lista):
+        return None
+    # O id pode aparecer também num comentário ou num script: vale a tag em que o texto posto depois dela
+    # cai mesmo no container.
+    for tag in re.finditer(rf"""<\w[^>]*\sid\s*=\s*["']?{lista.container}(?=["'\s>])[^>]*>""", html):
+        antes, depois = html[:tag.end()], html[tag.end():]
+        marcada = parse_html(f'{antes}<i id="ponto-da-lista"></i>{depois}')
+        if css_first(marcada, f"#{lista.container} > #ponto-da-lista") is not None:
+            return antes, depois
+    raise MarcacaoInesperadaError(
+        f"{tribunal} {etapa}: a página do processo não traz as movimentações, e a marcação de "
+        f"#{lista.container}, onde elas entrariam, mudou.",
+        tribunal=tribunal,
+        etapa=etapa,
+    )
+
+
+def juntar_no_container(partes: tuple[str, str], bloco: HtmlElement, botao: re.Pattern[str]) -> str:
+    """A página de :func:`partir_no_container` com a lista de ``bloco`` no container e sem o ``botao`` que a pediria."""
+    corpo = bloco.find("body")
+    antes, depois = partes
+    return botao.sub("", f"{antes}{inner_html(bloco if corpo is None else corpo)}{depois}", count=1)
 
 
 def parse_cursor(html: str) -> str | None:

@@ -296,6 +296,23 @@ def test_falha_parcial_repete_busca_sem_refazer_o_documento_completo(tmp_path, c
     assert pausa.call_args_list == [call(0.2)]
 
 
+@pytest.mark.parametrize("nova_busca", ["sem_informacoes", "sem_o_primeiro"])
+def test_nova_busca_sem_um_processo_ja_listado_e_refeita(tmp_path, contexto, nova_busca):
+    """O processo que a primeira busca listou não some da pasta, nem o número sai ``nao_encontrado``."""
+    sessao, resposta, extrair, _, diretorio = contexto
+    outra = resposta
+    links = [LINKS, LINKS[1:], LINKS]
+    if nova_busca == "sem_informacoes":
+        outra = Mock(text=load_sample("tjsp", "cpopg/search_sem_informacoes.html"), status_code=200)
+        links = [LINKS, LINKS]
+    extrair.side_effect = links
+    sessao.get.side_effect = [
+        resposta, _documento("Decisão"), Mock(status_code=500), outra, resposta, _documento("Petição"),
+    ]
+    _baixar_um(sessao, tmp_path, 0, extrair)
+    assert sorted(f.name for f in diretorio.iterdir()) == [f"{CNJ_LIMPO}_PRIMEIRO.html", f"{CNJ_LIMPO}_SEGUNDO.html"]
+
+
 def test_processo_que_pede_senha_fica_de_fora_e_nao_e_pedido_de_novo(tmp_path, contexto):
     """O processo que pede a senha, numa busca com outro legível, fica de fora e vai para o aviso do lote.
 
