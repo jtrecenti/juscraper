@@ -592,11 +592,16 @@ def falhas_de_documentos(
     ]
 
 
-def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
-    """:func:`avisar_falhas` dos CNJs com motivo, como ``processo <cnj>: <motivo>`` (:func:`falha_de_processo`)."""
+def avisar_falhas_de_processos(
+    cnjs: list[str], motivos: list[str | None], metodo: str, *, sinal_nao_encontrado: str | None = None
+) -> None:
+    """:func:`avisar_falhas` dos CNJs com motivo, como ``processo <cnj>: <motivo>`` (:func:`falha_de_processo`).
+
+    ``sinal_nao_encontrado`` é o do tribunal cuja consulta deixa de fora mais que o processo inexistente ou sob sigilo.
+    """
     falhas = [falha_de_processo(c, m) for c, m in zip(cnjs, motivos, strict=True) if m]
     avisar_falhas(
         falhas, metodo, "consulta(s) de processo",
         "As linhas correspondentes saem com o conteúdo None, ou só com a parte que chegou antes da falha.",
-        sinal_nao_encontrado="o processo não está na consulta pública ou está sob sigilo",
+        sinal_nao_encontrado=sinal_nao_encontrado or "o processo não está na consulta pública ou está sob sigilo",
     )

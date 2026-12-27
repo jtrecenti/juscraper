@@ -124,6 +124,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
     PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_pje}
     #: Campo de classe do formulário (o autocomplete ``classeJudicial``).
     CLASSE_FIELD_NAME: str = "classeJudicial"
+    #: O que ``nao_encontrado`` quer dizer nesta instalação, para o aviso; ``None`` usa o texto comum.
+    SINAL_NAO_ENCONTRADO: ClassVar[str | None] = None
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cpopg": RequestPolicy(timeout=30),
@@ -340,7 +342,9 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _avisar(self, cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
         """Um ``UserWarning`` com os CNJs que falharam, atribuído ao método público ``metodo``."""
-        avisar_falhas_de_processos(cnjs, motivos, self._rotulo(metodo))
+        avisar_falhas_de_processos(
+            cnjs, motivos, self._rotulo(metodo), sinal_nao_encontrado=self.SINAL_NAO_ENCONTRADO
+        )
 
     # --- public API ------------------------------------------------------
 
@@ -371,7 +375,11 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         inp, cnjs = self._validar(id_cnj, "cpopg_download", **kwargs)
         if inp.retomada is not None:
             pasta = self._baixar_na_pasta(inp, cnjs, None)
-            avisar_falhas_da_tabela(self.cpopg_parse(pasta), self._rotulo("cpopg_download"))
+            avisar_falhas_da_tabela(
+                self.cpopg_parse(pasta),
+                self._rotulo("cpopg_download"),
+                sinal_nao_encontrado=self.SINAL_NAO_ENCONTRADO,
+            )
             return pasta
         consultas = self._baixar(cnjs)
         self._avisar(cnjs, [c.motivo for c in consultas], "cpopg_download")
@@ -483,7 +491,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             df = self._tabela(self._baixar(cnjs, pecas_dir), cnjs, pecas=download_pecas)
         else:
             df = self._ler_pasta(self._baixar_na_pasta(inp, cnjs, pecas_dir), pecas=download_pecas)
-        avisar_falhas_da_tabela(df, self._rotulo("cpopg"))
+        avisar_falhas_da_tabela(df, self._rotulo("cpopg"), sinal_nao_encontrado=self.SINAL_NAO_ENCONTRADO)
         return df
 
     def vinculos(self, processos: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
@@ -553,7 +561,9 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
         fonte = FonteDeVinculos(self.TRIBUNAL_NAME, "cpopg", ler, logger)
         tabela = coletar_vinculos(inp, fonte, sleep_time=self.sleep_time, encerrar=self._sessao_recusada_sempre)
-        avisar_falhas_dos_vinculos(tabela, self._rotulo("vinculos"))
+        avisar_falhas_dos_vinculos(
+            tabela, self._rotulo("vinculos"), sinal_nao_encontrado=self.SINAL_NAO_ENCONTRADO
+        )
         self._avisar_derivados_incompletos(tabela, incompletos)
         return tabela
 
