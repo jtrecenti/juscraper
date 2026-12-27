@@ -143,7 +143,8 @@ def _completar_documentos(
         # A página que já traz as movimentações (TJAC, TJAM e TJCE) não tem o container vazio.
         falta = baixar_movimentacoes and _CONTAINER_VAZIO.search(html)
         (sem_movimentacoes if falta else concluidos)[cd] = html
-    # Só depois do último show.do: se um deles falha, nenhuma lista foi pedida à toa.
+    # Só depois do último show.do: se um deles falha até o fim, nenhuma lista, que pode ter dezenas de
+    # páginas, foi pedida à toa. Em troca, a falha dele faz reabrir os processos ainda sem movimentações.
     for cd, html in sem_movimentacoes.items():
         concluidos[cd] = _incluir_movimentacoes(html, cd, get, raspador)
     return {cd: concluidos[cd] for cd in processos}
