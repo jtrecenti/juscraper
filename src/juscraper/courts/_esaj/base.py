@@ -114,6 +114,12 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             ``baixar_acordaos_por_processo`` recusam sem pedido
             (:meth:`_baixar_lote`). O ``baixar_acordaos`` do TJSP a leva à rota
             do eproc.
+        CPOSG_PATH: Rota da consulta de 2º grau, relativa a ``BASE_URL`` e
+            terminada em barra: ``"cposg/"`` no TJSP; ``"cposg5/"`` no TJAC,
+            onde ``cposg/`` responde 503, no TJAL, onde ``cposg/`` serve o
+            "Portal de Serviços" sem a consulta, no TJCE e no TJMS;
+            ``"cposgcr/"`` no TJAM, onde ``cposg/`` responde 503 e ``cposg5/``
+            leva ao login do portal.
         TURMAS_RECURSAIS_NO_CPOSG: Se a consulta de 2º grau traz os processos
             das turmas recursais. Onde não traz (TJSP), o
             ``baixar_acordaos_por_processo`` recusa a linha delas sem pedido.
@@ -155,6 +161,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         padrao={"tipo_decisao": "acordao"},
     )
     FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset()
+    CPOSG_PATH: ClassVar[str]
     TURMAS_RECURSAIS_NO_CPOSG: ClassVar[bool] = True
 
     # Arvores de selecao do eSAJ (classes/assuntos/orgaos), uma por chave
@@ -175,6 +182,11 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
     }
     # Os pedidos ao eSAJ levam estes headers, por cima dos da sessão; o TJSP os troca pelos de Chrome.
     headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = dict.fromkeys(perfis_http, HEADERS_DO_ESAJ)
+
+    @property
+    def url_cposg(self) -> str:
+        """``BASE_URL`` mais ``CPOSG_PATH``: a raiz das páginas do ``cposg``."""
+        return f"{self.BASE_URL}{self.CPOSG_PATH}"
 
     def __init__(
         self,

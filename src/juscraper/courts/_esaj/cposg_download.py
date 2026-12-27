@@ -1,4 +1,4 @@
-"""Downloads processes from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG)."""
+"""Baixa os processos da consulta de 2º grau (``cposg``) do eSAJ, pelo número CNJ."""
 from __future__ import annotations
 
 import logging
@@ -14,21 +14,25 @@ from ...common.cnj import clean_cnj, format_cnj
 from ...core.download import gravar_textos
 from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
 from ...core.http import RaspadorHTTP
-from .._esaj.falhas_processo import NaRetomada, baixar_processos
-from .._esaj.processo import paginas_movimentacoes, processos_da_busca
-from .._esaj.tentativas import TIMEOUT as _TIMEOUT
-from .._esaj.tentativas import com_novas_tentativas, verificar_bloqueio
+from .falhas_processo import NaRetomada, baixar_processos
+from .processo import paginas_movimentacoes, processos_da_busca
+from .tentativas import TIMEOUT as _TIMEOUT
+from .tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
     from ...core.intervalo import IntervaloEntrePedidos
 
 
 class _RaspadorCposg(RaspadorHTTP, Protocol):
-    """Contrato estrutural do raspador do cposg (:class:`~juscraper.courts.tjsp.client.TJSPScraper`)."""
+    """Contrato estrutural do raspador do cposg (:class:`~juscraper.courts._esaj.cposg.EsajCposgScraper`)."""
 
-    u_base: str
+    TRIBUNAL_NAME: str
     session: requests.Session
     sleep_time: float
+
+    @property
+    def url_cposg(self) -> str:
+        """Raiz das páginas do cposg, terminada em barra."""
 
     @property
     def intervalo_entre_pedidos(self) -> IntervaloEntrePedidos:
@@ -53,9 +57,9 @@ def baixar_cposg(
     na_retomada: NaRetomada | None = None,
     baixar_movimentacoes: bool = True,
 ) -> dict[str, str]:
-    """Downloads the HTML of one or more processes from the CPOSG.
+    """Baixa o HTML de um ou mais processos do cposg.
 
-    A sessão, a raiz do eSAJ e a pausa são as de ``raspador``. Com
+    A sessão, a raiz da consulta e a pausa são as de ``raspador``. Com
     ``na_retomada``, cada processo vai para a pasta como
     ``na_retomada.tabela_do_processo`` (:func:`~juscraper.courts._esaj.falhas_processo.baixar_processos`).
     Cada processo começa a ``sleep_time`` ou mais do fim do anterior pelo
@@ -70,7 +74,7 @@ def baixar_cposg(
             sai ``nao_encontrado``. Vazio quando todos foram baixados. As falhas
             ficam gravadas em ``<download_path>/cposg``, de onde
             ``cposg_parse_manager`` as lê; o ``UserWarning`` delas sai de
-            ``TJSPScraper.cposg_download``. O laço, as novas tentativas e o
+            ``EsajCposgScraper.cposg_download``. O laço, as novas tentativas e o
             motivo de cada falha são os do cpopg (:func:`~juscraper.courts._esaj.falhas_processo.baixar_processos`
             e :func:`~juscraper.courts._esaj.tentativas.com_novas_tentativas`).
     """
@@ -103,21 +107,19 @@ def _baixar_um_cposg(
     que já tem as movimentações não as pede de novo na tentativa seguinte.
     """
     id_clean = clean_cnj(id_cnj)
-    session, u_base = raspador.session, raspador.u_base
-    get = partial(_get, session)
-    url_movimentacoes = f"{u_base}cposg/carregarMovimentacoesAjax.do"
+    get = partial(_get, raspador.session)
     # Documentos completos de uma tentativa que falhou depois deles.
     concluidos: dict[str, str] = {}
 
     def baixar() -> dict[str, str] | None:
-        paginas = processos_da_busca(get, f"{u_base}cposg/", format_cnj(id_clean), "TJSP", verificar_bloqueio)
+        paginas = processos_da_busca(
+            get, raspador.url_cposg, format_cnj(id_clean), raspador.TRIBUNAL_NAME, verificar_bloqueio,
+        )
         if paginas is None:
             return None
         for cd, html in paginas:
             if cd not in concluidos:
-                concluidos[cd] = (
-                    _incluir_movimentacoes(html, cd, get, url_movimentacoes) if baixar_movimentacoes else html
-                )
+                concluidos[cd] = _incluir_movimentacoes(html, cd, get, raspador) if baixar_movimentacoes else html
         return {cd: concluidos[cd] for cd, _ in paginas}
 
     documentos = com_novas_tentativas(baixar, id_clean, raspador.sleep_time, logger)
@@ -140,21 +142,23 @@ def _get(session: requests.Session, url: str, **kwargs: Any) -> requests.Respons
 
 
 def _incluir_movimentacoes(
-    html: str, cd_processo: str, get: Callable[..., requests.Response], url_movimentacoes: str,
+    html: str, cd_processo: str, get: Callable[..., requests.Response], raspador: _RaspadorCposg,
 ) -> str:
     """Grava no HTML do processo a lista completa de movimentações.
 
     O arquivo fica como a página no navegador depois de "Exibir movimentações"
     e de "Mais" até a última página, e o parser lê só o arquivo. Página sem o
-    container vazio (formato antigo, com ``tabelaTodasMovimentacoes``) sai
-    como veio. ``cd_processo`` é o código já conferido na página
+    container vazio (a que já traz ``tabelaTodasMovimentacoes``, como no TJAC,
+    no TJAM e no TJCE) sai como veio. ``cd_processo`` é o código já conferido na página
     (``processos_da_busca``). Página de movimentações fora do formato levanta
     ``PaginaInesperadaError`` (``paginas_movimentacoes``): gravada, ela leria
     como processo sem movimentações, ou com a lista cortada.
     """
     if not _CONTAINER_VAZIO.search(html):
         return html
-    paginas = paginas_movimentacoes(get, url_movimentacoes, cd_processo, "TJSP")
+    paginas = paginas_movimentacoes(
+        get, f"{raspador.url_cposg}carregarMovimentacoesAjax.do", cd_processo, raspador.TRIBUNAL_NAME,
+    )
     # ``paginas_movimentacoes`` confere cada página (a primeira com a tabela,
     # as seguintes com a linha de metadados) antes de entregá-la.
     bloco = parse_html(next(paginas))

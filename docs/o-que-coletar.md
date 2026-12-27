@@ -103,7 +103,7 @@ res = jus.cpopg(["1000149-71.2024.8.26.0346", "0800123-45.2023.4.05.8300"])
 
 #### Do processo aos recursos e cumprimentos de sentença
 
-Um processo costuma dar origem a outros, com número próprio: o cumprimento de sentença, um incidente, um agravo. No TJSP, TJAC, TJAL, TJAM, TJCE e TJMS, `vinculos` lista os que a página de 1º grau aponta, e também volta do cumprimento ao processo principal. No TJSP, ele consulta também o 2º grau, onde estão a apelação e o agravo de instrumento:
+Um processo costuma dar origem a outros, com número próprio: o cumprimento de sentença, um incidente, um agravo. No TJSP, TJAC, TJAL, TJAM, TJCE e TJMS, `vinculos` lista os que a página de 1º grau aponta, e também volta do cumprimento ao processo principal. Ele consulta também o 2º grau, onde estão a apelação e o agravo de instrumento:
 
 ```python
 df = tjsp.vinculos(["1000149-71.2024.8.26.0346", "0000564-95.2025.8.26.0068"])
@@ -129,7 +129,7 @@ A coluna `situacao` separa três respostas:
 - `nao_informado`: não dá para saber. A consulta falhou (o motivo fica em `motivo_falha`), o processo não está nesse sistema, a página não trouxe essa parte, ou a busca só listou processos de outro número (que saem em linhas próprias).
 
 :::{warning}
-`sem_vinculo` vale só para a consulta da coluna `fonte`. A página de 1º grau pode dizer que não há recursos quando há, porque a apelação e o agravo de instrumento costumam ficar só na consulta de 2º grau. No TJSP, veja a linha do `cposg`: `nao_encontrado` em `motivo_falha` quer dizer que a consulta pública de 2º grau não mostra o número, porque não há recurso ou porque ele corre em segredo de justiça. No TJAC, TJAL, TJAM, TJCE e TJMS, `vinculos` só consulta o 1º grau: não conte `sem_vinculo` como "processo sem recurso".
+`sem_vinculo` vale só para a consulta da coluna `fonte`. A página de 1º grau pode dizer que não há recursos quando há, porque a apelação e o agravo de instrumento costumam ficar só na consulta de 2º grau. Veja a linha do `cposg`: `nao_encontrado` em `motivo_falha` quer dizer que a consulta pública de 2º grau não mostra o número, porque não há recurso ou porque ele corre em segredo de justiça. Não conte `sem_vinculo` como "processo sem recurso".
 :::
 
 Em quatro tribunais que usam o PJe, `vinculos` devolve a mesma tabela, mas cada sistema mostra uma parte:

@@ -26,16 +26,19 @@ Tabelas geradas em 2026-12-26.
 | STM | `baixar_inteiro_teor` | Não verificado | - | - |
 | STM | `baixar_inteiros_teores` | Não verificado | - | - |
 | TJAC | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
+| TJAC | `cposg` | Não verificado | - | - |
 | TJAC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJAC | `baixar_acordao_por_processo` | Não verificado | - | - |
 | TJAC | `baixar_acordaos_por_processo` | Não verificado | - | - |
 | TJAC | `vinculos` | Não verificado | - | - |
 | TJAL | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
+| TJAL | `cposg` | Não verificado | - | - |
 | TJAL | `cjsg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `baixar_acordao_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `baixar_acordaos_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `vinculos` | Não verificado | - | - |
 | TJAM | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
+| TJAM | `cposg` | Não verificado | - | - |
 | TJAM | `cjsg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJAM | `baixar_acordao_por_processo` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJAM | `baixar_acordaos_por_processo` | Funcionando | 2026-12-16 | 2027-01-15 |
@@ -44,6 +47,7 @@ Tabelas geradas em 2026-12-26.
 | TJBA | `baixar_acordao` | Não verificado | - | - |
 | TJBA | `baixar_acordaos` | Não verificado | - | - |
 | TJCE | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
+| TJCE | `cposg` | Não verificado | - | - |
 | TJCE | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJCE | `baixar_acordao` | Não verificado | - | - |
 | TJCE | `baixar_acordaos` | Não verificado | - | - |
@@ -65,6 +69,7 @@ Tabelas geradas em 2026-12-26.
 | TJMS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMS | `cjpg` | Não verificado | - | - |
 | TJMS | `cpopg` | Não verificado | - | - |
+| TJMS | `cposg` | Não verificado | - | - |
 | TJMS | `baixar_acordao` | Não verificado | - | - |
 | TJMS | `baixar_acordaos` | Não verificado | - | - |
 | TJMS | `baixar_sentenca` | Não verificado | - | - |

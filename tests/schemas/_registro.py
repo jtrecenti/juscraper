@@ -66,6 +66,9 @@ FORA_DO_REGISTRO: dict[str, str] = {
 #: Tribunais com ``vinculos``, nos mapas de Input e de Output, com o mesmo schema.
 _COM_VINCULOS = ("tjac", "tjal", "tjam", "tjce", "tjms", "tjpe", "tjsp", "trf1", "trf3", "trf5", "trf6")
 
+#: O ``cposg`` da família eSAJ, nos mapas de Input e de Output, com o mesmo schema.
+_COM_CPOSG_DO_ESAJ = [(sigla, "cposg") for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")]
+
 #: Tribunais com download em lote (``juscraper.utils.lote.baixar_em_lote``), nos mapas de Input e de Output.
 _COM_BAIXAR_ACORDAOS = ("tjce", "tjms", "tjsp")
 _COM_BAIXAR_ACORDAOS_POR_PROCESSO = ("tjac", "tjal", "tjam", "tjsp")
@@ -93,7 +96,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjam", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjce", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjms", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
-    ("tjsp", "cposg"): ("juscraper.courts.tjsp.schemas", "InputCPOSGTJSP"),
+    **dict.fromkeys(_COM_CPOSG_DO_ESAJ, ("juscraper.courts._esaj.schemas", "InputCPOSGEsaj")),
     **{
         (sigla, "vinculos"): ("juscraper.schemas.consulta", "InputVinculos")
         for sigla in _COM_VINCULOS
@@ -236,7 +239,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjam", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
     ("tjce", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
     ("tjms", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
-    ("tjsp", "cposg"): ("juscraper.courts.tjsp.schemas", "OutputCPOSGTJSP"),
+    **dict.fromkeys(_COM_CPOSG_DO_ESAJ, ("juscraper.courts._esaj.schemas", "OutputCPOSGEsaj")),
     **{
         (sigla, "vinculos"): ("juscraper.schemas.consulta", "OutputVinculos")
         for sigla in _COM_VINCULOS

@@ -1,4 +1,5 @@
 """Scraper for the Tribunal de Justiça de Mato Grosso do Sul (TJMS)."""
+import re
 from dataclasses import replace
 from typing import Any
 
@@ -6,17 +7,20 @@ from ...core.token_no_navegador import TokenNoNavegadorMixin
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper
-from .._esaj.cpopg import EsajCpopgScraper
+from .._esaj.cposg import EsajCposgScraper
 from .._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_do_cpopg
+from .._esaj.vinculos_cposg import NumeroAntigo
 
 
 # O cpopg, o cjpg e o cjsg vêm por três mixins da família, e a soma passa de ``max-parents`` sem ser hierarquia funda.
 class TJMSScraper(  # pylint: disable=too-many-ancestors
-    TokenNoNavegadorMixin, EsajCpopgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper
+    TokenNoNavegadorMixin, EsajCposgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper
 ):
-    """TJMS no eSAJ: ``cjsg``, ``cjpg``, ``cpopg`` e os PDFs do acórdão (``baixar_acordao``) e da sentença.
+    """TJMS no eSAJ: ``cjsg``, ``cjpg``, ``cpopg``, ``cposg`` e os PDFs do acórdão (``baixar_acordao``) e da sentença.
 
-    A busca do ``cpopg`` exige o token de um reCAPTCHA v3. O raspador abre o
+    A consulta de 2º grau (``cposg``, em ``cposg5/``) responde sem login e sem
+    captcha (sonda de 2026-12-26). A do ``cpopg`` exige o token de um reCAPTCHA v3, e
+    o ``vinculos``, que lê os dois graus, também. O raspador abre o
     Chrome da máquina (ou o Chromium, ou o Edge) numa janela com perfil
     temporário, só para gerar os tokens; a janela fica aberta para as chamadas
     seguintes e fecha com ``close()``, na saída de ``with jus.scraper("tjms")
@@ -39,6 +43,10 @@ class TJMSScraper(  # pylint: disable=too-many-ancestors
     BASE_URL = "https://esaj.tjms.jus.br/"
     TRIBUNAL_NAME = "TJMS"
     CPOPG_PATH = "cpopg5/"
+    CPOSG_PATH = "cposg5/"
+    # O número antes do CNJ, com o foro, o ano, o sequencial e o dígito, sem pontos: 023020000700 é o
+    # 0000070-70.2002.8.12.0023 (página de 26/12/2026).
+    NUMERO_ANTIGO = NumeroAntigo(re.compile(r"(?P<foro>\d{3})(?P<ano>\d{2})(?P<num>\d{6})\d$"))
     # O cjsg do TJMS serve 100 decisões por página, nas abas de acórdãos e de monocráticas (medido em 28/11/2026).
     CJSG_RESULTADOS_POR_PAGINA = 100
     ESCOPO_CJSG = replace(EsajSearchScraper.ESCOPO_CJSG, por_pagina=str(CJSG_RESULTADOS_POR_PAGINA))

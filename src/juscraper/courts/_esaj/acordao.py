@@ -408,17 +408,11 @@ class EsajAcordaoScraper(EsajSearchScraper):
     """Base eSAJ que baixa o PDF da decisão, acórdão ou monocrática, de linhas do cjsg; ver o docstring do módulo.
 
     Atributos que o tribunal define:
-        CPOSG_PATH: Caminho da consulta de 2º grau, relativo a ``BASE_URL``
-            (``"cposg5/"`` no TJAC, onde ``cposg/`` responde 503, e no
-            TJAL, onde ``cposg/`` serve o "Portal de Serviços" sem a consulta;
-            ``"cposgcr/"`` no TJAM, onde ``cposg/`` responde 503 e ``cposg5/``
-            leva ao login do portal).
         TIPOS_DOCUMENTO_ACORDAO: Valores de ``deTipoDocDigital`` aceitos como
             acórdão. O TJAC tipa o acórdão de embargos como "Embargos de
             Declaração" (probe 2026-10, processo 0700021-98.2018.8.01.0001).
     """
 
-    CPOSG_PATH: ClassVar[str]
     TIPOS_DOCUMENTO_ACORDAO: ClassVar[frozenset[str]] = frozenset({"Acórdão"})
 
     def baixar_acordao_por_processo(
@@ -627,7 +621,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
             PaginaInesperadaError: Busca ou ``show.do`` fora do formato
                 (:func:`~juscraper.courts._esaj.processo.processos_da_busca`).
         """
-        paginas = processos_da_busca(self._get_espacado, f"{self.BASE_URL}{self.CPOSG_PATH}", cnj, self.tribunal_name)
+        paginas = processos_da_busca(self._get_espacado, self.url_cposg, cnj, self.tribunal_name)
         if paginas is None:
             raise ProcessoNaoEncontradoError(
                 cnj,
@@ -662,7 +656,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
             return parse_movimentacoes(html_processo, cd_processo, tribunal)[0]
         movimentacoes: list[Movimentacao] = []
         linhas = 0
-        url = f"{self.BASE_URL}{self.CPOSG_PATH}carregarMovimentacoesAjax.do"
+        url = f"{self.url_cposg}carregarMovimentacoesAjax.do"
         for html in paginas_movimentacoes(self._get_espacado, url, cd_processo, tribunal):
             pagina, datas = parse_movimentacoes(html, cd_processo, tribunal, inicio=linhas)
             movimentacoes += pagina
@@ -724,7 +718,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
 
         try:
             resposta = self._get_espacado(
-                f"{self.BASE_URL}{self.CPOSG_PATH}verificarAcessoMovimentacao.do",
+                f"{self.url_cposg}verificarAcessoMovimentacao.do",
                 params={
                     "cdDocumento": mov.cd_documento,
                     "origemRecurso": "M",

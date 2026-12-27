@@ -17,8 +17,8 @@ import pandas as pd
 import pytest
 
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_manager
+from juscraper.courts._esaj.cposg_parse import cposg_parse_manager
 from juscraper.courts._esaj.parse import cjsg_parse_manager
-from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager
 from tests._esaj._cpopg import SEM_MOVIMENTACOES
 from tests._helpers import load_sample_bytes
 

@@ -26,7 +26,7 @@ from tests._helpers import classe_da_sigla, falsificar_metodo
 
 COM_A_CONSULTA = {
     "cpopg": {"TJAC", "TJAL", "TJAM", "TJCE", "TJMS", "TJSP", "TJPE", "TRF5", "TRF1", "TRF3", "TRF6"},
-    "cposg": {"TJSP", "TJMG", "TRF1", "TRF3"},
+    "cposg": {"TJAC", "TJAL", "TJAM", "TJCE", "TJMS", "TJSP", "TJMG", "TRF1", "TRF3"},
     "vinculos": {
         "TJAC", "TJAL", "TJAM", "TJCE", "TJMS", "TJSP", "TJMG", "TJPE", "TRF1", "TRF3", "TRF5", "TRF6",
     },
