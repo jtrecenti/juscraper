@@ -7,7 +7,6 @@ from typing import ClassVar
 from pydantic import Field, StrictBool, field_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
-from ...common.texto import chave_de_comparacao
 from ...schemas import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
@@ -27,17 +26,17 @@ from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 _ORDINAIS = ("Primeira", "Segunda", "Terceira", "Quarta", "Quinta", "Sexta")
 
 
-def _numerado(ordem: int, tipo: str) -> Opcao[str]:
-    nome = f"{_ORDINAIS[ordem - 1]} {tipo}"
-    slug = chave_de_comparacao(nome).replace(" ", "-")
-    return Opcao(nome, slug, apelidos=(slug, f"{ordem}ª {tipo}", f"{ordem}. {tipo}", f"{ordem} {tipo}"))
+def _numerado(ordem: int, tipo: str, tipo_no_conjunto: str) -> Opcao[str]:
+    ordinal = _ORDINAIS[ordem - 1]
+    slug = f"{ordinal.lower()}-{tipo_no_conjunto}"
+    return Opcao(f"{ordinal} {tipo}", slug, apelidos=(slug, f"{ordem}ª {tipo}", f"{ordem}. {tipo}", f"{ordem} {tipo}"))
 
 
 ORGAOS = Opcoes(
     [
         Opcao("Corte Especial", "corte-especial", apelidos=("corte-especial",)),
-        *(_numerado(ordem, "Seção") for ordem in range(1, 4)),
-        *(_numerado(ordem, "Turma") for ordem in range(1, 7)),
+        *(_numerado(ordem, "Seção", "secao") for ordem in range(1, 4)),
+        *(_numerado(ordem, "Turma", "turma") for ordem in range(1, 7)),
     ],
     rotulo="STJ",
     filtro="orgao_julgador",
