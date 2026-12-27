@@ -277,24 +277,21 @@ class TxtcaptchaAusenteError(ExtraAusenteError, RuntimeError):
 
 
 class NavegadorIndisponivelError(_RecriaSemInit, RuntimeError):
-    """O Chromium do Playwright, que obtém o cookie do AWS WAF, não abriu nesta máquina.
+    """Falta instalar o Chromium do Playwright, que obtém o cookie do AWS WAF, ou uma biblioteca de que ele precisa.
 
-    Em geral, falta instalá-lo (``playwright install chromium``): o extra
-    ``juscraper[navegador]`` traz só o pacote. O portal não bloqueou nada; como o
-    :class:`ExtraAusenteError`, propaga, porque nenhuma consulta seguinte passaria.
+    O extra ``juscraper[navegador]`` traz só o pacote. O portal não bloqueou
+    nada; como o :class:`ExtraAusenteError`, propaga, porque nenhuma consulta
+    seguinte passaria.
 
     Attributes:
         tribunal: Sigla do tribunal que precisou do navegador.
     """
 
-    def __init__(self, tribunal: str, motivo: str, complemento: str = "") -> None:
-        """Monta a mensagem com o ``motivo`` do Playwright e o que rodar; ``complemento`` vai no fim."""
+    def __init__(self, tribunal: str, falta: str, comando: str, complemento: str = "") -> None:
+        """Monta a mensagem com o que ``falta`` e o ``comando`` que o instala; ``complemento`` vai no fim."""
         self.tribunal = tribunal
-        super().__init__(
-            f"{tribunal}: o Chromium do Playwright, que obtém o cookie do AWS WAF, não abriu ({motivo}). "
-            "Rode `playwright install chromium` ou, no Linux em que faltam bibliotecas do sistema, "
-            f"`playwright install --with-deps chromium`. {complemento}".rstrip()
-        )
+        mensagem = f"{tribunal}: a obtenção do cookie do AWS WAF precisa {falta}. Rode `{comando}`."
+        super().__init__(f"{mensagem} {complemento}" if complemento else mensagem)
 
 
 class BotChallengeBlockedError(_RecriaSemInit):

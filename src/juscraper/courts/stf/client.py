@@ -270,7 +270,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
-            NavegadorIndisponivelError: O Chromium do Playwright não abriu; rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
 
         Returns:
             Uma linha por documento. A ``ementa`` só vem nos acórdãos; o texto
@@ -317,7 +317,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
-            NavegadorIndisponivelError: O Chromium do Playwright não abriu; rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
 
         Returns:
             Quantos documentos há de cada tipo: ``acordaos``, ``decisoes`` (as
@@ -361,7 +361,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
-            NavegadorIndisponivelError: O Chromium do Playwright não abriu; rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
 
         Returns:
             Colunas ``faceta``, ``valor`` e ``n``. A primeira linha é
@@ -444,7 +444,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             ColetaParcialError: Com ``retomada``, o bloqueio do WAF com processos por pedir.
             ExtraAusenteError: O Playwright, que obtém o cookie do WAF, não está
                 instalado (extra ``juscraper[navegador]``).
-            NavegadorIndisponivelError: O Chromium do Playwright não abriu; rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
 
         Returns:
             Uma linha por peça, na ordem dos autos: ``processo``, ``incidente``,
@@ -508,7 +508,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
-            NavegadorIndisponivelError: O Chromium do Playwright não abriu; rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
 
         Returns:
             Caminho do PDF gravado.
@@ -546,7 +546,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
                 ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
             PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
             ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
-            NavegadorIndisponivelError: O Chromium do Playwright não abriu; rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
 
         Returns:
             As linhas da entrada com ``caminho_peca`` (``None`` na falha) e

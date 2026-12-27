@@ -310,7 +310,7 @@ def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mock
 def test_sem_o_chromium_o_erro_chega_ao_usuario_e_nao_vira_bloqueio(tjpe, mocker):
     mocker.patch(
         "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=NavegadorIndisponivelError("TJPE", "Executable doesn't exist"),
+        side_effect=NavegadorIndisponivelError("TJPE", "do Chromium", "playwright install chromium"),
     )
     _desafio()
 

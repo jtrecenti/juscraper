@@ -42,6 +42,17 @@ USER_AGENT = (
 # sem ele, como a que o TJPE devolveu no lugar do formulario da consulta publica.
 _MARCADORES_DESAFIO = (b"gokuProps", b"awsWafCookieDomainList")
 
+# O que o ``launch()`` do Playwright diz quando falta algo na maquina, o que falta e o comando que instala. As
+# outras falhas dele (prazo, falta de memoria) podem passar na chamada seguinte.
+_FALTA_NA_INSTALACAO = (
+    ("Executable doesn't exist", "do Chromium do Playwright, que não está instalado", "playwright install chromium"),
+    (
+        "missing dependencies",
+        "de bibliotecas do sistema que o Chromium usa e que não estão instaladas",
+        "playwright install --with-deps chromium",
+    ),
+)
+
 _CANCELADA = "A obtencao do cookie foi cancelada."
 
 
@@ -105,9 +116,9 @@ def requisitar_com_renovacao(
 
     Raises:
         WafChallengeError: Quando o WAF desafia de novo logo depois da renovacao,
-            ou quando ``renovar`` falha (cookie nao emitido).
+            ou quando ``renovar`` falha (cookie nao emitido, navegador que cai).
         ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
-        NavegadorIndisponivelError: Quando o Chromium do Playwright nao abre, em geral por nao estar instalado.
+        NavegadorIndisponivelError: Quando falta instalar o Chromium do Playwright.
         Exception: Outra falha de ``renovar`` que a matriz de falhas manda propagar
             (``ImportError`` inclusive), como veio.
     """
@@ -124,11 +135,11 @@ def requisitar_com_renovacao(
     try:
         waf.renovar()
     except Exception as exc:
-        # O extra ausente, a instalacao quebrada (``ImportError``) e o Chromium que nao
-        # abre nao sao bloqueio do portal: propagam, pela matriz de falhas.
+        # O extra ausente, a instalacao quebrada (``ImportError``) e o Chromium por
+        # instalar nao sao bloqueio do portal: propagam, pela matriz de falhas.
         if falha_propaga(exc):
             raise
-        # O cookie nao emitido vale para a sessao inteira; por item, viraria
+        # O cookie nao emitido ou o navegador que cai valem para a sessao inteira; por item, viraria
         # "nao encontrado" e relancaria o navegador.
         raise WafChallengeError(waf.tribunal, url, motivo=str(exc)) from exc
     try:
@@ -158,7 +169,7 @@ def obter_waf_token(
 
     Raises:
         ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
-        NavegadorIndisponivelError: Quando o Chromium do Playwright nao abre, em geral por nao estar instalado.
+        NavegadorIndisponivelError: Quando falta instalar o Chromium do Playwright.
         RuntimeError: Quando o cookie nao aparece dentro de ``timeout``.
 
     No Ctrl-C, o controle volta na hora, mas o navegador so fecha ao fim do
@@ -190,10 +201,10 @@ def _obtain_waf_token(
         try:
             browser = pw.chromium.launch(headless=True, channel="chromium")
         except Error as exc:
-            # Nenhuma pagina foi pedida: a falha e desta maquina. A mensagem do Playwright traz o motivo na
-            # primeira linha e, abaixo, uma moldura de texto, que fica na causa.
-            motivo = str(exc).split("\n", 1)[0].rstrip(": ")
-            raise NavegadorIndisponivelError(tribunal, motivo, alternativa) from exc
+            for trecho, falta, comando in _FALTA_NA_INSTALACAO:
+                if trecho in str(exc):
+                    raise NavegadorIndisponivelError(tribunal, falta, comando, alternativa) from exc
+            raise
         try:
             context = browser.new_context(user_agent=USER_AGENT, locale="pt-BR")
             page = context.new_page()

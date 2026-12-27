@@ -2958,8 +2958,8 @@ erro, qualquer que seja o método:
   - um login que falhou;
   - qualquer `ImportError` (um extra opcional ausente ou uma instalação
     quebrada);
-  - o Chromium do Playwright que não abre, em geral por não estar instalado
-    (`NavegadorIndisponivelError`, no STF e no TJPE);
+  - o Chromium do Playwright por instalar (`NavegadorIndisponivelError`, no STF
+    e no TJPE);
   - uma pasta de `retomada=` recusada.
 
   O 401 e o login que falhou carregam as falhas dos itens anteriores numa

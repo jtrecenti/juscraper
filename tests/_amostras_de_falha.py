@@ -51,7 +51,9 @@ from tests._helpers import erro_http
 AMOSTRAS: dict[str, Callable[[], BaseException]] = {
     "ImportError": lambda: ImportError("cannot import name 'x' from 'y'"),
     "ExtraAusenteError": lambda: ExtraAusenteError("curl_cffi", "tls", uso="a consulta"),
-    "NavegadorIndisponivelError": lambda: NavegadorIndisponivelError("STF", "Executable doesn't exist"),
+    "NavegadorIndisponivelError": lambda: NavegadorIndisponivelError(
+        "STF", "do Chromium", "playwright install chromium"
+    ),
     "CredencialRecusadaError": lambda: CredencialRecusadaError("401 Client Error", response=erro_http(401).response),
     "FalhaDeAutenticacaoError": lambda: FalhaDeAutenticacaoError("o login não vale mais"),
     "ErroSsoPdpj": lambda: RenovacaoPdpjError("o SSO recusou a renovação"),
