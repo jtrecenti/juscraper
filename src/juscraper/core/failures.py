@@ -264,6 +264,11 @@ ao lote só com o motivo, porque a falha virou linha mais dentro.
 """
 
 
+def resposta_final(motivo: str | None) -> bool:
+    """Se a consulta que saiu com ``motivo`` não muda ao ser repetida: sem falha, ou com um definitivo."""
+    return motivo is None or motivo in MOTIVOS_DEFINITIVOS
+
+
 def motivo_que_encerra(motivos: Iterable[str | None]) -> str | None:
     """O primeiro de ``motivos`` em :data:`MOTIVOS_QUE_ENCERRAM`; ``None`` sem nenhum."""
     return next((motivo for motivo in motivos if motivo in MOTIVOS_QUE_ENCERRAM), None)

@@ -48,7 +48,7 @@ import juscraper as jus
 from juscraper.courts.tjmg.captcha import exigir_captcha
 from juscraper.courts.tjmg.cposg_download import CAPTCHA_CPOSG
 
-from ._util import dump_juntos, request_fn_da_sessao, samples_dir_for
+from ._util import dump_juntos, request_fn_da_sessao, respostas_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -85,14 +85,9 @@ LOTE = [
 def capturar_lote(dest: Path) -> None:
     """Grava ``resultado_lote.html``, a pagina que o ``vinculos`` recebe quando pede os numeros de ``LOTE`` juntos."""
     scraper = jus.scraper("tjmg")
-    paginas: list[bytes] = []
-
-    def _guardar(resposta: requests.Response, *_args: object, **_kwargs: object) -> None:
-        if "proc_resultado2.jsp" in resposta.url and resposta.status_code == 200:
-            paginas.append(resposta.content.replace(b"\r\n", b"\n"))
-
-    scraper.session.hooks["response"].append(_guardar)
-    scraper.vinculos(LOTE)
+    with respostas_da_sessao(scraper.session) as respostas:
+        scraper.vinculos(LOTE)
+    paginas = [r.content.replace(b"\r\n", b"\n") for r in respostas if "resultado2" in r.url and r.status_code == 200]
     if len(paginas) != 1:
         raise SystemExit(f"TJMG cposg: o lote custou {len(paginas)} paginas; resultado_lote.html nao foi gravado")
     dump_juntos(dest, {"resultado_lote.html": paginas[0]})

@@ -7,24 +7,25 @@ referência são os samples de um número só.
 """
 from __future__ import annotations
 
-from urllib.parse import parse_qs, urlparse
-
 import pytest
 import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tjmg.cposg_parse import parse_resultado, separar_por_numero
-from tests._helpers import linhas_com_none, load_sample, relogio_do_intervalo, trocar, trocar_todas, urls_enviadas
+from tests._helpers import linhas_com_none, relogio_do_intervalo, trocar, trocar_todas
 from tests.tjmg._helpers import (
     MULTI,
     NAO_ENCONTRADO,
     NUMEROS_401,
+    PARTES_URL,
     RESULTADO_URL,
     SINGLE,
     add_captcha_cposg,
     add_cposg,
     add_cposg_numero,
+    numeros_consultados,
+    pagina_de_resultado,
 )
 
 COM_AGRAVOS, AGRAVO, SEGREDO = "50000905320218130064", "07722407420218130000", "50055464220238130701"
@@ -34,14 +35,9 @@ DE_UM_SO = {COM_AGRAVOS: "agravos", AGRAVO: "agravos", SEGREDO: "segredo", ANTIG
 TENTATIVAS = jus.scraper("tjmg").perfis_http["cposg"].max_retries
 
 
-def _pagina(nome: str) -> str:
-    return load_sample("tjmg", f"cposg/resultado_{nome}.html", encoding="iso-8859-1")
-
-
 def _pedidos() -> list[list[str]]:
     """Os números de cada pedido à página de resultado, na ordem."""
-    consultas = [parse_qs(urlparse(url).query) for url in urls_enviadas() if "proc_resultado2" in url]
-    return [consulta["listaProcessos"][0].split(",") for consulta in consultas]
+    return [numeros.split(",") for numeros in numeros_consultados()]
 
 
 def _add_lote_que_falha(numeros: list[str], status: int) -> None:
@@ -51,7 +47,7 @@ def _add_lote_que_falha(numeros: list[str], status: int) -> None:
 
 def test_cada_numero_recebe_os_recursos_da_consulta_de_um_so():
     """Mesmos recursos, campos e ordem, inclusive os do agravo, que divide a base com outro número pedido."""
-    paginas = separar_por_numero(_pagina("lote"), LOTE)
+    paginas = separar_por_numero(pagina_de_resultado("lote"), LOTE)
 
     assert paginas is not None
     assert list(paginas) == LOTE
@@ -59,7 +55,7 @@ def test_cada_numero_recebe_os_recursos_da_consulta_de_um_so():
     # A situação e o cartório mudam com o processo; o resto da página é o do sample de um número só.
     vivos = {"situacao", "secretaria"}
     for numero, sample in DE_UM_SO.items():
-        lidos, esperados = parse_resultado(paginas[numero] or ""), parse_resultado(_pagina(sample))
+        lidos, esperados = parse_resultado(paginas[numero] or ""), parse_resultado(pagina_de_resultado(sample))
         assert [{k: v for k, v in r.items() if k not in vivos} for r in lidos] == [
             {k: v for k, v in r.items() if k not in vivos} for r in esperados
         ]
@@ -67,7 +63,7 @@ def test_cada_numero_recebe_os_recursos_da_consulta_de_um_so():
 
 
 def test_numero_tjmg_recebe_so_o_recurso_dele():
-    paginas = separar_por_numero(_pagina("multi"), ["10000261492847002", MULTI])
+    paginas = separar_por_numero(pagina_de_resultado("multi"), ["10000261492847002", MULTI])
 
     assert paginas is not None
     internos = [[r["processo_interno"] for r in parse_resultado(pagina or "")] for pagina in paginas.values()]
@@ -75,20 +71,22 @@ def test_numero_tjmg_recebe_so_o_recurso_dele():
 
 
 def test_so_numeros_que_o_portal_nao_tem():
-    assert separar_por_numero(_pagina("not_found"), NUMEROS_401) == dict.fromkeys(NUMEROS_401)
+    assert separar_por_numero(pagina_de_resultado("not_found"), NUMEROS_401) == dict.fromkeys(NUMEROS_401)
 
 
 @pytest.mark.parametrize(
     ("html", "numeros"),
     [
         pytest.param(
-            trocar_todas(_pagina("multi"), "paginar=-19\">", "paginar=21\"><a>"),
+            trocar_todas(pagina_de_resultado("multi"), "paginar=-19\">", "paginar=21\"><a>"),
             [MULTI, SINGLE],
             id="com-proxima-pagina",
         ),
-        pytest.param(_pagina("lote"), LOTE[:-1], id="recurso-de-numero-que-nao-foi-pedido"),
-        pytest.param(trocar(_pagina("multi"), "gina</u>: 2", "gina</u>: 3"), [MULTI, SINGLE], id="recurso-faltando"),
-        pytest.param(trocar(_pagina("multi"), "gina</u>: 2", "gina"), [MULTI, SINGLE], id="sem-total"),
+        pytest.param(pagina_de_resultado("lote"), LOTE[:-1], id="recurso-de-numero-que-nao-foi-pedido"),
+        pytest.param(
+            trocar(pagina_de_resultado("multi"), "gina</u>: 2", "gina</u>: 3"), [MULTI, SINGLE], id="recurso-faltando"
+        ),
+        pytest.param(trocar(pagina_de_resultado("multi"), "gina</u>: 2", "gina"), [MULTI, SINGLE], id="sem-total"),
         pytest.param("<html>Sistema em manutenção</html>", [MULTI, SINGLE], id="outra-pagina"),
     ],
 )
@@ -132,6 +130,21 @@ def test_cposg_pede_os_resultados_juntos_e_as_partes_de_cada_recurso(mocker):
         separados = [tjmg.cposg(MULTI), tjmg.cposg(NAO_ENCONTRADO)]
     assert linhas_com_none(junto[:2]) == linhas_com_none(separados[0])
     assert junto["motivo_falha"][2] == separados[1]["motivo_falha"][0] == "nao_encontrado"
+
+
+@pytest.mark.usefixtures("pausas")
+@responses.activate
+def test_partes_do_recurso_que_dois_numeros_dividem_sao_pedidas_uma_vez():
+    """O agravo traz os mesmos quatro recursos do processo de origem."""
+    add_cposg(RESULTADO_URL, f"{COM_AGRAVOS},{AGRAVO}", "resultado_agravos")
+    for sequencia in range(1, 5):
+        add_cposg(PARTES_URL, f"10000210772232{sequencia:03d}", "partes_single")
+
+    df = jus.scraper("tjmg").cposg([COM_AGRAVOS, AGRAVO])
+
+    assert len(responses.calls) == 5
+    assert df["id_cnj"].tolist() == [COM_AGRAVOS] * 4 + [AGRAVO] * 4
+    assert df["partes"].notna().all()
 
 
 @pytest.mark.usefixtures("pausas")

@@ -23,7 +23,6 @@ from juscraper.core.html import HtmlElement, css_select, element_text, parse_htm
 from juscraper.core.tabelas import coerce_br_date_columns
 
 _BLOCK_TAG = '<table width="100%" class="tabela_formulario">'
-_BLOCK_SEP = re.compile(_BLOCK_TAG)
 _TOTAL_RE = re.compile(r"(Processos nesta p\S*gina</u>:\s*)(\d+)")
 _SEM_PROXIMA_RE = re.compile(r'id="frmProximo"[^>]*>\s*&nbsp;\s*</form>')
 _CNJ_RE = re.compile(rf"NUMERA\S*O \S*NICA:\s*({CNJ_FORMATADO})")
@@ -64,7 +63,7 @@ def extract_partes_ids(html: str) -> list[str]:
 
 def _blocos_de_recurso(html: str) -> list[tuple[str, str]]:
     """``(bloco, CNJ)`` de cada bloco da pagina de resultado com a numeracao unica; os demais nao sao recurso."""
-    return [(block, m.group(1)) for block in _BLOCK_SEP.split(html)[1:] if (m := _CNJ_RE.search(block))]
+    return [(block, m.group(1)) for block in html.split(_BLOCK_TAG)[1:] if (m := _CNJ_RE.search(block))]
 
 
 def _numero_interno(block: str) -> str | None:
@@ -95,14 +94,14 @@ def separar_por_numero(html: str, numeros: list[str]) -> dict[str, str | None] |
         _Recurso(block, clean_cnj(cnj), clean_cnj(_numero_interno(block) or ""))
         for block, cnj in _blocos_de_recurso(html)
     ]
-    do_numero = {numero: _recursos_do_numero(recursos, numero) for numero in numeros}
-    ligados = {recurso for lista in do_numero.values() for recurso in lista}
     total = _TOTAL_RE.search(html)
     if total is None or int(total.group(2)) != len(recursos) or not _SEM_PROXIMA_RE.search(html):
         return None
-    if not ligados.issuperset(recursos):
+    do_numero = {numero: _recursos_do_numero(recursos, numero) for numero in numeros}
+    ligados = {recurso.interno for lista in do_numero.values() for recurso in lista}
+    if not all(recurso.interno in ligados for recurso in recursos):
         return None
-    cabecalho = _BLOCK_SEP.split(html, maxsplit=1)[0]
+    cabecalho = html.partition(_BLOCK_TAG)[0]
     return {numero: _pagina_com(cabecalho, lista) if lista else None for numero, lista in do_numero.items()}
 
 

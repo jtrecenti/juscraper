@@ -40,6 +40,7 @@ from juscraper.core.failures import (
     capturar_falha_do_item,
     e_status,
     motivo_que_encerra,
+    resposta_final,
 )
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -162,6 +163,7 @@ class _Lote:
     consulta: ConsultaDoTJMG = CONSULTA_CPOSG
     fila: list[str] = field(default_factory=list)
     lidos: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
+    partes_lidas: dict[str, str] = field(default_factory=dict)
     falhas_de_captcha_seguidas: int = 0
     sem_consulta: int = 0
     intervalo: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
@@ -177,7 +179,7 @@ class _Lote:
         resultado, motivo = self.resultado(numero)
         if resultado is not None:
             for n in extract_partes_ids(resultado) if self.consulta.com_partes else ():
-                partes[n], motivos_partes[n] = self.pagina(PARTES_URL, n)
+                partes[n], motivos_partes[n] = self.partes(n)
         return _Consulta({
             "id_cnj": numero,
             "resultado": resultado,
@@ -192,17 +194,27 @@ class _Lote:
             numeros, self.fila = self.fila[:NUMEROS_POR_PEDIDO], self.fila[NUMEROS_POR_PEDIDO:]
             if len(numeros) > 1 and self.falhas_de_captcha_seguidas < MAX_FALHAS_DE_CAPTCHA_SEGUIDAS:
                 self.lidos = self._pedir_juntos(numeros)
+            self.partes_lidas = {}
         if numero in self.lidos:
             return self.lidos.pop(numero)
         html, motivo = self.pagina(RESULTADO_URL, numero)
         return html, motivo if html is None else motivo_do_resultado(html)
 
+    def partes(self, numero_tjmg: str) -> tuple[str | None, str | None]:
+        """A :meth:`pagina` de partes do recurso, pedida uma vez por lote: o agravo e o processo dele a dividem."""
+        if numero_tjmg in self.partes_lidas:
+            return self.partes_lidas[numero_tjmg], None
+        html, motivo = self.pagina(PARTES_URL, numero_tjmg)
+        if html is not None:
+            self.partes_lidas[numero_tjmg] = html
+        return html, motivo
+
     def _pedir_juntos(self, numeros: list[str]) -> dict[str, tuple[str | None, str | None]]:
         """O :meth:`resultado` de cada numero, num pedido so; vazio quando e preciso pedir um por um."""
         html, motivo = self.pagina(RESULTADO_URL, ",".join(numeros))
         if html is None:
-            # O bloqueio encerra o lote no primeiro numero, sem repetir o pedido.
-            return {numeros[0]: (None, motivo)} if motivo in MOTIVOS_QUE_ENCERRAM else {}
+            # O bloqueio vale para todos, sem repetir o pedido: o laco para no primeiro.
+            return dict.fromkeys(numeros, (None, motivo)) if motivo in MOTIVOS_QUE_ENCERRAM else {}
         paginas = separar_por_numero(html, numeros)
         if paginas is None:
             logger.warning(
@@ -370,7 +382,7 @@ def baixar_numeros(
     """
     valido = partial(numero_de_processo_valido, digitos=consulta.digitos)
     gravadas = {} if retomada is None else retomada.gravadas()
-    prontos = {n for n, gravada in gravadas.items() if gravada.motivo is None or gravada.motivo in MOTIVOS_DEFINITIVOS}
+    prontos = {posicao for posicao, gravada in gravadas.items() if resposta_final(gravada.motivo)}
     por_consultar = (n for posicao, n in enumerate(numeros, start=1) if posicao not in prontos and valido(n))
     lote = _Lote(request_fn, sleep_time, consulta, list(dict.fromkeys(por_consultar)))
     consultas = consultar_em_lote(
