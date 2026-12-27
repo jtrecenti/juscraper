@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import re
+from functools import partial
 from typing import Any
 from urllib.parse import urlparse
 
@@ -163,8 +164,8 @@ class PJe1xDaSecao(TRFConsultaScraper):
         """Só a busca de um CNJ de 20 dígitos, sem o detalhe: o id do processo, com o motivo da falha."""
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             id_assinado, motivo = consultar_processo(
-                lambda numero: self._renovando_a_sessao(self._buscar_com_captcha, numero),
-                format_cnj(cnj), tribunal=self.TRIBUNAL_NAME, logger=logger,
+                partial(self._renovando_a_sessao, self._buscar_com_captcha), format_cnj(cnj),
+                tribunal=self.TRIBUNAL_NAME, logger=logger,
             )
         return ConsultaComPecas(id_assinado, motivo, [], [])
 

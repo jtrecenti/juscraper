@@ -38,7 +38,8 @@ _NOS_DOIS = (
 _SEM_O_EXTRA = (
     "a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado "
     "no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025; o 1.x não foi consultado porque "
-    "exige ler um captcha: instale o extra com pip install 'juscraper[captcha]' e peça de novo"
+    "exige ler um captcha: se o número aponta uma seção, instale o extra com pip install 'juscraper[captcha]' e peça "
+    "de novo"
 )
 
 

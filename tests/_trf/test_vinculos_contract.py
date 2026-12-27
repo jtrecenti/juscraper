@@ -98,6 +98,22 @@ def test_numero_que_a_busca_nao_acha_ainda_mostra_os_derivados(txtcaptcha_falso)
     assert URLS["trf5"][1] not in [url.split("?")[0] for url in urls_enviadas()]
 
 
+@responses.activate
+def test_numero_que_so_o_1x_tem_mostra_so_os_derivados_do_2x(txtcaptcha_falso):
+    txtcaptcha_falso.resposta = [pje1x.CODIGO]
+    pje1x.formulario()
+    pje1x.buscas("busca")
+    registrar_portal(
+        "trf5", ausentes=frozenset({pje1x.PROCESSO}), com_derivados=frozenset({pje1x.PROCESSO})
+    )
+
+    df = jus.scraper("trf5").vinculos(pje1x.PROCESSO)
+
+    assert valores_das_linhas(df, ["situacao", "processo_vinculado", "motivo_falha"]) == [
+        ["vinculado", DERIVADO["trf5"], None]
+    ]
+
+
 @pytest.mark.parametrize("sigla", SIGLAS)
 @responses.activate
 def test_numero_que_a_consulta_nao_tem_sai_nao_encontrado(sigla, txtcaptcha_falso):
