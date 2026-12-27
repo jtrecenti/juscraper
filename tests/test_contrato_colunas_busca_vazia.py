@@ -40,7 +40,9 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     **dict.fromkeys(
         [("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg"), ("tjce", "cpopg"), ("tjms", "cpopg")], _DETALHE
     ),
-    ("tjsp", "cposg"): _DETALHE,
+    **dict.fromkeys(
+        [(sigla, "cposg") for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms")], _DETALHE
+    ),
     ("tjmg", "cposg"): _DETALHE,
     ("trf5", "cpopg"): _DETALHE,
     ("tjpe", "cpopg"): _DETALHE,

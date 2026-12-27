@@ -34,4 +34,6 @@ class CpopgComumEsaj:
         vinculos = jus.scraper(self.sigla, download_path=str(tmp_path)).vinculos(self.cnj)
 
         assert set(vinculos["id_cnj"]) == {self.cnj}
-        assert set(vinculos["situacao"]) <= {"vinculado", "sem_vinculo"}
+        # O 2º grau, consultado também, pode não ter o número.
+        do_primeiro = vinculos[vinculos["fonte"] == "cpopg"]
+        assert set(do_primeiro["situacao"]) <= {"vinculado", "sem_vinculo"}

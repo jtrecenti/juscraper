@@ -223,12 +223,36 @@ PARSER_LEVANTA = "que o parser levanta de propósito"
 _RECUSA_SEM_CRITERIO = f"recusa do portal à busca sem critério, {PARSER_LEVANTA}"
 
 
-def _cposg_tjsp(arquivo: str) -> pd.DataFrame:
-    """``cposg_parse`` do TJSP numa pasta só com o sample: ele lê a pasta do download, e com um arquivo sai vazio."""
+def _cposg_esaj(arquivo: str) -> pd.DataFrame:
+    """``cposg_parse`` do eSAJ, o mesmo nos seis tribunais, numa pasta só com o sample.
+
+    Ele lê a pasta do download, e com um arquivo sai vazio.
+    """
     with tempfile.TemporaryDirectory() as pasta:
         shutil.copy(arquivo, pasta)
         tabela: pd.DataFrame = jus.scraper("tjsp").cposg_parse(pasta)
         return tabela
+
+
+_CPOSG_SEM_PROCESSO = {
+    "search.html": "lista de busca, lida no download para achar os processos",
+    "search_sem_informacoes.html": "busca sem processo, lida no download (nao_encontrado)",
+}
+_CPOSG_MOVIMENTACOES = {"movimentacoes_*.html": "página extra de movimentações, juntada no download"}
+
+
+def _cposg_de_acordao(cenario: str) -> Leitura:
+    """As páginas de 2º grau que o download do acórdão já gravou, das quais ``show_*.html`` são os processos."""
+    return Leitura(
+        _caminho,
+        parser=_cposg_esaj,
+        pasta=f"acordao/{cenario}",
+        ignorar={
+            "search.html": _CPOSG_SEM_PROCESSO["search.html"],
+            "pasta_*.html": "pasta digital do acórdão, lida pelo baixar_acordao_por_processo",
+            "verificar_acesso_*.html": "acesso a um documento, lido pelo baixar_acordao_por_processo",
+        },
+    )
 
 
 _ESAJ_CJSG = Leitura(_caminho)
@@ -312,12 +336,24 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("tjsp", "cposg"): Leitura(
         _caminho,
-        parser=_cposg_tjsp,
+        parser=_cposg_esaj,
         ignorar={
             "show.html": f"mensagem de erro do eSAJ na busca, que não é processo, {PARSER_LEVANTA}",
             "search*.html": "lista de busca, lida no download para achar o processo",
             "open.html": "redirecionamento do eSAJ, lido no download",
             "movimentacoes_pagina_*.html": "página extra de movimentações, juntada no download",
+        },
+    ),
+    ("tjac", "cposg"): _cposg_de_acordao("monocratica_e_acordao"),
+    ("tjam", "cposg"): _cposg_de_acordao("modal_incidentes"),
+    ("tjal", "cposg"): Leitura(_caminho, parser=_cposg_esaj, ignorar=_CPOSG_SEM_PROCESSO | _CPOSG_MOVIMENTACOES),
+    ("tjce", "cposg"): Leitura(_caminho, parser=_cposg_esaj, ignorar=_CPOSG_SEM_PROCESSO),
+    ("tjms", "cposg"): Leitura(
+        _caminho,
+        parser=_cposg_esaj,
+        # Aqui a busca abre o processo.
+        ignorar={
+            "search_sem_informacoes.html": _CPOSG_SEM_PROCESSO["search_sem_informacoes.html"], **_CPOSG_MOVIMENTACOES,
         },
     ),
     ("tjba", "cjsg"): Leitura(
@@ -589,7 +625,10 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
         [(sigla, "cpopg") for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms")],
         "devolve 8 tabelas; o Output cobre só o pivot (processo, em basicos)",
     ),
-    ("tjsp", "cposg"): "devolve as tabelas do processo em colunas aninhadas; o Output cobre só o pivot (processo)",
+    **dict.fromkeys(
+        [(sigla, "cposg") for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms")],
+        "devolve as tabelas do processo em colunas aninhadas; o Output cobre só o pivot (processo)",
+    ),
     ("trf5", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("tjpe", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("trf6", "cpopg"): "o Output cobre só o pivot (id_cnj); o detalhe do eproc vem descrito no Returns: do cpopg",

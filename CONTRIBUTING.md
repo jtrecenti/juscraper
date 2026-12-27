@@ -145,7 +145,7 @@ Limites conhecidos:
 
 - o campo que a API repassa com o nome dela (`dataJulgamento`, `_raw`, `detalhes`, `@timestamp`), e o que vem dentro dele, sai como a API o manda;
 - `data_crime` do `listar_processos` do STM é texto livre, com intervalos ("08/01/2010 a 08/01/2010");
-- o `historico` do `cposg` do TJSP é lista de células sem nome, em texto;
+- o `historico` do `cposg` do eSAJ é lista de células sem nome, em texto;
 - o filtro de data do TJDFT, do TJES e do TJRN compara o dia em UTC, e a tabela traz o dia de Brasília: o registro das 21:00 às 23:59 de Brasília entra na janela do dia seguinte. A data sem hora que a fonte tira de um instante em UTC, como a assinatura do 1º grau do TJRN (`2026-11-20`, com a publicação em `2026-11-20T01:30:40.805Z`), sai como veio, o dia em UTC, porque sem a hora não há o que converter. O horário é o de Brasília, e não o do tribunal: no TJRN, cujo estado não tinha horário de verão, a hora das 02:00 às 02:59 UTC nos verões até 2019 sai no dia seguinte ao de Natal; no TJMT, a hora com fuso sai em Brasília, e a sem fuso, como a API a grava. A hora repetida no fim do horário de verão (23:00 às 23:59) sai igual nas duas vezes;
 - o PDPJ não diz o fuso da hora (`2020-04-22T19:28:49.17`): `data_hora*` sai como veio, sem conferência de que seja o horário de Brasília;
 - a coluna de data que não passou pelo conversor e não tem nenhuma data sai com `None`, e não `NaT`: a fachada reconhece a coluna de datas pelo valor (a toda em `NaT` é de datas). A `data_hora*` da tabela vazia fica em `object`, e não em `datetime64`;

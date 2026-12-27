@@ -669,6 +669,38 @@ PDF_FALSO = b"%PDF-1.4\n% corpo curto: os testes so conferem o prefixo e a grava
 """Corpo do ``getPDF.do`` nos contratos do acórdão; o parser não lê o PDF."""
 
 
+def registrar_paginas_do_cposg(pasta: Path, raiz: str, cnj: str | None = None) -> None:
+    """Registra a busca, os processos e as movimentações do ``cposg`` gravados em ``pasta``, sob a rota ``raiz``.
+
+    ``search.html`` responde à busca de ``cnj`` (a qualquer uma, sem ele); ``show_<cd>.html``, ao ``show.do`` do
+    processo; e ``movimentacoes_<cd>_<n>.html``, ao cursor gravado na página ``n - 1``.
+    """
+    html = "text/html;charset=UTF-8"
+    for arquivo in sorted(pasta.iterdir()):
+        nome, corpo = arquivo.stem, arquivo.read_bytes()
+        if nome == "search":
+            numero = {} if cnj is None else {"dePesquisaNuUnificado": cnj}
+            responses.add(
+                responses.GET, f"{raiz}search.do", body=corpo, content_type=html,
+                match=[matchers.query_param_matcher(numero, strict_match=False)],
+            )
+        elif nome.startswith("show_"):
+            responses.add(
+                responses.GET, f"{raiz}show.do", body=corpo, content_type=html,
+                match=[matchers.query_param_matcher({"processo.codigo": nome.removeprefix("show_")})],
+            )
+        elif nome.startswith("movimentacoes_"):
+            cd, indice = nome.removeprefix("movimentacoes_").rsplit("_", 1)
+            params = {"cdProcesso": cd}
+            if indice != "0":
+                anterior = (pasta / f"movimentacoes_{cd}_{int(indice) - 1}.html").read_text(encoding="utf-8")
+                params["cursor"] = parse_cursor(anterior) or ""
+            responses.add(
+                responses.GET, f"{raiz}carregarMovimentacoesAjax.do", body=corpo, content_type=html,
+                match=[matchers.query_param_matcher(params)],
+            )
+
+
 def registrar_rota_acordao(
     tribunal: str, cenario: str, base_url: str, cposg: str, *, samples: Path = _SAMPLES_ROOT
 ) -> None:
@@ -685,26 +717,10 @@ def registrar_rota_acordao(
     raiz = f"{base_url}{cposg}"
     # O cposg e a pasta digital declaram UTF-8; sem o charset, o requests leria latin-1.
     html = "text/html;charset=UTF-8"
+    registrar_paginas_do_cposg(pasta, raiz)
     for arquivo in sorted(pasta.iterdir()):
         nome, corpo = arquivo.stem, arquivo.read_bytes()
-        if nome == "search":
-            responses.add(responses.GET, f"{raiz}search.do", body=corpo, content_type=html)
-        elif nome.startswith("show_"):
-            responses.add(
-                responses.GET, f"{raiz}show.do", body=corpo, content_type=html,
-                match=[matchers.query_param_matcher({"processo.codigo": nome.removeprefix("show_")})],
-            )
-        elif nome.startswith("movimentacoes_"):
-            cd, indice = nome.removeprefix("movimentacoes_").rsplit("_", 1)
-            params = {"cdProcesso": cd}
-            if indice != "0":
-                anterior = (pasta / f"movimentacoes_{cd}_{int(indice) - 1}.html").read_text(encoding="utf-8")
-                params["cursor"] = parse_cursor(anterior) or ""
-            responses.add(
-                responses.GET, f"{raiz}carregarMovimentacoesAjax.do", body=corpo, content_type=html,
-                match=[matchers.query_param_matcher(params)],
-            )
-        elif nome.startswith("verificar_acesso_"):
+        if nome.startswith("verificar_acesso_"):
             cd, documento = nome.removeprefix("verificar_acesso_").rsplit("_", 1)
             responses.add(
                 responses.GET, f"{raiz}verificarAcessoMovimentacao.do", body=corpo, content_type=html,

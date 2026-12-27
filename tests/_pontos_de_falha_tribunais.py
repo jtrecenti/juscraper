@@ -28,7 +28,7 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.sessao import CompressaoNaoSuportadaError
-from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
+from juscraper.courts._esaj import cjpg_download, cpopg_parse, cposg_parse, tentativas
 from juscraper.courts._esaj import cpopg_download as tjsp_cpopg
 from juscraper.courts._esaj.acordao import Movimentacao
 from juscraper.courts._esaj.base import EsajSearchScraper
@@ -39,6 +39,7 @@ from juscraper.courts._esaj.cjpg_download import (
     _pedir_pagina,
 )
 from juscraper.courts._esaj.cpopg_download import _PecasPublicas
+from juscraper.courts._esaj.cposg_parse import _linhas
 from juscraper.courts._esaj.falhas_processo import baixar_processos
 from juscraper.courts._esaj.parse import ler_diretorio
 from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_transporte_passageira
@@ -50,8 +51,6 @@ from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjpr import client as tjpr_client
 from juscraper.courts.tjrr import download as tjrr_download
 from juscraper.courts.tjrr.download import _BaixarPdfs, _Monocratica
-from juscraper.courts.tjsp import cposg_parse
-from juscraper.courts.tjsp.cposg_parse import _linhas
 from juscraper.courts.tjsp.eproc import coleta as eproc_coleta
 from juscraper.courts.tjsp.eproc.busca import BuscaNoEproc
 from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc
@@ -438,7 +437,7 @@ PONTOS: dict[str, Ponto] = {
     ),
     "courts/_esaj/cpopg_parse.py:ler_arquivos": Ponto(esperado_sem_encerramento, _leitura_do_cpopg),
     "courts/tjrr/download.py:_BaixarPdfs.__call__": Ponto(esperado_sem_encerramento, _pdf_da_monocratica_do_tjrr),
-    "courts/tjsp/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
+    "courts/_esaj/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
     "courts/tjsp/eproc/coleta.py:ColetaNoEproc.coletar": Ponto(esperado_na_pagina, _coleta_do_eproc),
     "courts/tjsp/duas_consultas.py:somar_a_segunda": Ponto(esperado_na_pagina, _ambos_no_tjsp),
 }

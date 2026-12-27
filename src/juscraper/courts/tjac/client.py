@@ -1,14 +1,14 @@
 """Scraper for the Tribunal de Justiça do Acre (TJAC)."""
 from .._esaj.acordao import EsajAcordaoScraper
-from .._esaj.cpopg import EsajCpopgScraper
+from .._esaj.cposg import EsajCposgScraper
 
 
-class TJACScraper(EsajCpopgScraper, EsajAcordaoScraper):
+class TJACScraper(EsajCposgScraper, EsajAcordaoScraper):
     """Raspador do Tribunal de Justiça do Acre, na plataforma eSAJ.
 
     Oferece o ``cjsg``, o ``cpopg`` (com os documentos públicos das
-    movimentações por ``download_pecas``; ver :mod:`juscraper.courts._esaj.cpopg`)
-    e o PDF do acórdão pela movimentação do processo
+    movimentações por ``download_pecas``; ver :mod:`juscraper.courts._esaj.cpopg`),
+    o ``cposg`` (:mod:`juscraper.courts._esaj.cposg`) e o PDF do acórdão pela movimentação do processo
     (``baixar_acordao_por_processo``). A rota direta do ``cd_acordao`` do cjsg
     pede reCAPTCHA no TJAC (sonda de 2026-11-28); ver
     :mod:`juscraper.courts._esaj.acordao`.

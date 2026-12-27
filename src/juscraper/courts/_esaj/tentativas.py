@@ -1,11 +1,11 @@
 """Tentativas e prazo dos pedidos do eSAJ feitos direto na ``requests.Session``.
 
 :data:`TENTATIVAS`, :data:`TIMEOUT` e :func:`falha_de_transporte_passageira`
-valem para o cpopg e o cposg do TJSP e para o cjpg do eSAJ (TJSP e TJMS), que
+valem para o cpopg, o cposg e o cjpg (TJSP e TJMS), que
 não passam pelo retry de :class:`~juscraper.core.http.HTTPScraper`. O cjsg do
 eSAJ usa ``_request_with_retry``, com prazo próprio (ver :mod:`.download`).
 
-O download de um processo (o ``cpopg`` da família e o ``cposg`` do TJSP) refaz
+O download de um processo (o ``cpopg`` e o ``cposg``) refaz
 o processo pelo mesmo laço, :func:`com_novas_tentativas`, e pelo mesmo
 critério, :func:`falha_passageira`.
 
