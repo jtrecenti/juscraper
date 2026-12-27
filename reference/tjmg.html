@@ -981,7 +981,8 @@ com ele, sem pedido.</p>
 <dd><p>Baixa o HTML de resultado e de partes de cada processo, com os argumentos de <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cposg" title="juscraper.courts.tjmg.client.TJMGScraper.cposg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cposg()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Um dicionário por número, na ordem, que <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cposg_parse" title="juscraper.courts.tjmg.client.TJMGScraper.cposg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cposg_parse()</span></code></a> lê –     <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>, <code class="docutils literal notranslate"><span class="pre">resultado</span></code> (HTML ou <code class="docutils literal notranslate"><span class="pre">None</span></code>), <code class="docutils literal notranslate"><span class="pre">partes</span></code>
+<dd class="field-odd"><p>Um dicionário por número, na ordem, que <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cposg_parse" title="juscraper.courts.tjmg.client.TJMGScraper.cposg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cposg_parse()</span></code></a> lê –     <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>, <code class="docutils literal notranslate"><span class="pre">resultado</span></code> (HTML ou <code class="docutils literal notranslate"><span class="pre">None</span></code>; de vários números, a
+parte de cada um na página pedida para todos), <code class="docutils literal notranslate"><span class="pre">partes</span></code>
 (<code class="docutils literal notranslate"><span class="pre">{número</span> <span class="pre">TJMG:</span> <span class="pre">HTML</span> <span class="pre">ou</span> <span class="pre">None}</span></code>), <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> (da página de
 resultado) e <code class="docutils literal notranslate"><span class="pre">motivo_falha_partes</span></code> (<code class="docutils literal notranslate"><span class="pre">{número</span> <span class="pre">TJMG:</span> <span class="pre">motivo}</span></code>).
 Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta.</p>
@@ -1021,7 +1022,9 @@ Com <code class="docutils literal notranslate"><span class="pre">retomada</span>
 <dd><p>Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por recurso.</p>
 <p>Usa a consulta pública de 2ª instância (<code class="docutils literal notranslate"><span class="pre">www4.tjmg.jus.br/juridico/sf</span></code>).
 Em parte do dia, o portal pede o captcha do <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg" title="juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, que o
-raspador resolve com o <code class="docutils literal notranslate"><span class="pre">txtcaptcha</span></code> (extra <code class="docutils literal notranslate"><span class="pre">[captcha]</span></code>).</p>
+raspador resolve com o <code class="docutils literal notranslate"><span class="pre">txtcaptcha</span></code> (extra <code class="docutils literal notranslate"><span class="pre">[captcha]</span></code>). Os recursos
+de até 20 números vêm num pedido, refeito um número por vez se falhar; as
+partes, num pedido por recurso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -1086,8 +1089,9 @@ que outro dependa (<code class="docutils literal notranslate"><span class="pre">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.vinculos">
 <span class="sig-name descname"><span class="pre">vinculos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processos</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.vinculos" title="Link para esta definição">¶</a></dt>
 <dd><p>Lista os processos ligados a cada número, lidos da consulta de 2º grau: os recursos e o principal deles.</p>
-<p>Faz um pedido por número, o da página de resultado do <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cposg" title="juscraper.courts.tjmg.client.TJMGScraper.cposg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cposg()</span></code></a>,
-sem as de partes. Nada é inferido por partes ou assunto. O que corre só
+<p>Pede só a página de resultado do <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cposg" title="juscraper.courts.tjmg.client.TJMGScraper.cposg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cposg()</span></code></a>, sem as de partes, a de
+até 20 números num pedido; o pedido que falha é refeito um número por
+vez. Nada é inferido por partes ou assunto. O que corre só
 no 1º grau, como o cumprimento de sentença, não aparece. Segue um nível
 só: para os embargos de um agravo que tem número próprio, chame de novo
 com o número do agravo.</p>

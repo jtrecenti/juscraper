@@ -406,7 +406,8 @@ falha de uma linha não interrompe o lote.
 Baixa o HTML de resultado e de partes de cada processo, com os argumentos de [`cposg()`](#juscraper.courts.tjmg.client.TJMGScraper.cposg).
 
 * **Retorna:**
-  Um dicionário por número, na ordem, que [`cposg_parse()`](#juscraper.courts.tjmg.client.TJMGScraper.cposg_parse) lê –     `id_cnj`, `resultado` (HTML ou `None`), `partes`
+  Um dicionário por número, na ordem, que [`cposg_parse()`](#juscraper.courts.tjmg.client.TJMGScraper.cposg_parse) lê –     `id_cnj`, `resultado` (HTML ou `None`; de vários números, a
+  parte de cada um na página pedida para todos), `partes`
   (`{número TJMG: HTML ou None}`), `motivo_falha` (da página de
   resultado) e `motivo_falha_partes` (`{número TJMG: motivo}`).
   Com `retomada`, a pasta.
@@ -433,7 +434,9 @@ Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por re
 
 Usa a consulta pública de 2ª instância (`www4.tjmg.jus.br/juridico/sf`).
 Em parte do dia, o portal pede o captcha do [`cjsg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjsg), que o
-raspador resolve com o `txtcaptcha` (extra `[captcha]`).
+raspador resolve com o `txtcaptcha` (extra `[captcha]`). Os recursos
+de até 20 números vêm num pedido, refeito um número por vez se falhar; as
+partes, num pedido por recurso.
 
 * **Parâmetros:**
   * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – CNJ (20 dígitos), que traz todos os recursos vinculados, ou
@@ -484,8 +487,9 @@ raspador resolve com o `txtcaptcha` (extra `[captcha]`).
 
 Lista os processos ligados a cada número, lidos da consulta de 2º grau: os recursos e o principal deles.
 
-Faz um pedido por número, o da página de resultado do [`cposg()`](#juscraper.courts.tjmg.client.TJMGScraper.cposg),
-sem as de partes. Nada é inferido por partes ou assunto. O que corre só
+Pede só a página de resultado do [`cposg()`](#juscraper.courts.tjmg.client.TJMGScraper.cposg), sem as de partes, a de
+até 20 números num pedido; o pedido que falha é refeito um número por
+vez. Nada é inferido por partes ou assunto. O que corre só
 no 1º grau, como o cumprimento de sentença, não aparece. Segue um nível
 só: para os embargos de um agravo que tem número próprio, chame de novo
 com o número do agravo.
