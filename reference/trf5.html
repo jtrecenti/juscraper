@@ -472,7 +472,8 @@
 <p>Raspador do TRF5 (1º grau): consulta pública do PJe 2.x e, para o que ela não mostra, do PJe 1.x.</p>
 <p>O <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> procura no PJe 1.x da seção judiciária, que o número indica, o processo que o 2.x não acha, como os
 baixados que não foram migrados em 2025. Cada busca no 1.x exige ler um captcha de imagem, com o extra
-<code class="docutils literal notranslate"><span class="pre">juscraper[captcha]</span></code>; sem ele, só o 2.x é consultado, e o aviso diz isso. O <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> usa só o 2.x.</p>
+<code class="docutils literal notranslate"><span class="pre">juscraper[captcha]</span></code>; sem ele, só o 2.x é consultado, e o aviso diz isso. O <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> só confere se o número
+está no 1.x e não traz os vínculos de lá.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.trf5.client.TRF5Scraper.BASE_URL">
 <span class="sig-name descname"><span class="pre">BASE_URL</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'https://pje1g.trf5.jus.br/pjeconsulta/'</span></span><a class="headerlink" href="#juscraper.courts.trf5.client.TRF5Scraper.BASE_URL" title="Link para esta definição">¶</a></dt>
@@ -736,9 +737,10 @@ busca dividida por data de autuação.</p>
 campo. <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> fica vazio quando a consulta tem o
 processo e não mostra vínculo; sai <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> quando
 ela não tem o número (que não existe ou está em segredo de
-justiça), numa linha a mais se ainda assim houver derivados, e
-o motivo da falha quando não respondeu. <code class="docutils literal notranslate"><span class="pre">sentido</span></code> é o que o
-outro processo é para o pedido: <code class="docutils literal notranslate"><span class="pre">principal</span></code> ou <code class="docutils literal notranslate"><span class="pre">derivado</span></code>.
+justiça; no TRF5, o número é procurado também no PJe 1.x da
+seção judiciária, de onde não vêm vínculos), numa linha a mais
+se ainda assim houver derivados, e o motivo da falha quando não
+respondeu. <code class="docutils literal notranslate"><span class="pre">sentido</span></code> é o que o outro processo é para o pedido: <code class="docutils literal notranslate"><span class="pre">principal</span></code> ou <code class="docutils literal notranslate"><span class="pre">derivado</span></code>.
 <code class="docutils literal notranslate"><span class="pre">tipo</span></code> é <code class="docutils literal notranslate"><span class="pre">cumprimento</span></code>, <code class="docutils literal notranslate"><span class="pre">recurso</span></code> ou <code class="docutils literal notranslate"><span class="pre">outro</span></code>, só pelo
 nome da classe, que o PJe não dá para o principal.
 <code class="docutils literal notranslate"><span class="pre">id_vinculado</span></code> é o código do derivado no PJe, e <code class="docutils literal notranslate"><span class="pre">data</span></code> sai

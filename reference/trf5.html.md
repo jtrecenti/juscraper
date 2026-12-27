@@ -10,7 +10,8 @@ Raspador do TRF5 (1º grau): consulta pública do PJe 2.x e, para o que ela não
 
 O `cpopg` procura no PJe 1.x da seção judiciária, que o número indica, o processo que o 2.x não acha, como os
 baixados que não foram migrados em 2025. Cada busca no 1.x exige ler um captcha de imagem, com o extra
-`juscraper[captcha]`; sem ele, só o 2.x é consultado, e o aviso diz isso. O `vinculos` usa só o 2.x.
+`juscraper[captcha]`; sem ele, só o 2.x é consultado, e o aviso diz isso. O `vinculos` só confere se o número
+está no 1.x e não traz os vínculos de lá.
 
 #### BASE_URL *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'https://pje1g.trf5.jus.br/pjeconsulta/'*
 
@@ -205,9 +206,10 @@ busca dividida por data de autuação.
     campo. `motivo_falha` fica vazio quando a consulta tem o
     processo e não mostra vínculo; sai `nao_encontrado` quando
     ela não tem o número (que não existe ou está em segredo de
-    justiça), numa linha a mais se ainda assim houver derivados, e
-    o motivo da falha quando não respondeu. `sentido` é o que o
-    outro processo é para o pedido: `principal` ou `derivado`.
+    justiça; no TRF5, o número é procurado também no PJe 1.x da
+    seção judiciária, de onde não vêm vínculos), numa linha a mais
+    se ainda assim houver derivados, e o motivo da falha quando não
+    respondeu. `sentido` é o que o outro processo é para o pedido: `principal` ou `derivado`.
     `tipo` é `cumprimento`, `recurso` ou `outro`, só pelo
     nome da classe, que o PJe não dá para o principal.
     `id_vinculado` é o código do derivado no PJe, e `data` sai

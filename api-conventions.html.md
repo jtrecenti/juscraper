@@ -2901,7 +2901,7 @@ No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
 `nao_encontrado` é o processo que a consulta pública não devolve: o que não
 existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
 grau. O portal não diz qual dos casos é. No TRF5, o `cpopg`
-procura também no PJe antigo (1.x), onde ficaram os baixados que não foram
+(e o `vinculos`) procura também no PJe antigo (1.x), onde ficaram os baixados que não foram
 migrados em 2025 ([Condutas dos sistemas](condutas-dos-sistemas.html.md)). Sem o
 extra `captcha`, ele não consegue: o aviso diz isso, e a `retomada` feita depois
 com o extra procura de novo os que ficaram `nao_encontrado`.
