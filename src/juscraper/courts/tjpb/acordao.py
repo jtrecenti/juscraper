@@ -14,7 +14,6 @@ nenhuma de 18 monocráticas nem no de 7 de 18 acórdãos.
 """
 from __future__ import annotations
 
-import logging
 import re
 from zlib import crc32
 
@@ -24,11 +23,9 @@ from juscraper.common.texto import html_para_texto
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
-from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
+from juscraper.utils.lote import codigo_da_celula
 
 from .schemas import BASE_URL
-
-logger = logging.getLogger("juscraper.tjpb")
 
 PERFIL_ACORDAO = "acordao"
 """Perfil HTTP do inteiro teor, declarado em ``TJPBScraper.perfis_http``."""
@@ -115,6 +112,3 @@ def html_do_documento(resposta: requests.Response, id_documento: str) -> str:
     if not _IMAGEM.search(html) and not html_para_texto(html):
         raise DocumentoIndisponivelError(id_documento)
     return f"{_CABECALHO}{html}"
-
-
-LOTE_ACORDAOS = DownloadEmLote(colunas=("id_documento",), logger=logger, sinal_nao_encontrado=_SEM_DOCUMENTO)

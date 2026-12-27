@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
+from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_LIMITE_DE_REQUISICOES,
@@ -20,24 +21,31 @@ from juscraper.core.http import STATUS_PASSAGEIROS, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper
-from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.consulta_em_lote import seguidos
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
-from juscraper.utils.pagination import Chamada
-from juscraper.utils.pagination.retomada import Retomada
+from juscraper.utils.pagination._chamada import Chamada
 
-from .download import (
-    INTERVALO_INTEIRO_TEOR,
-    PORTAL,
-    baixar_paginas_da_busca,
-    inteiro_teor_url,
-    ler_catalogo,
-    normalizar_codigo_decisao,
-    pdf_da_resposta,
-    sem_pdf_na_busca,
-)
-from .parse import COLUNAS_CLASSES, COLUNAS_NORMAS, cjsg_tabela, parse_lista, parse_registros
-from .schemas import InputBaixarInteirosTeoresTSE, InputCJSGTSE, normalizar_tribunal
+if TYPE_CHECKING:
+    from juscraper.core import download as _core_download
+    from juscraper.utils.pagination.retomada import Retomada
+
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from . import schemas as _schemas_mod
+    from .schemas import InputCJSGTSE
+
+    _CatalogosTSE = CjsgComCatalogos[InputCJSGTSE]
+    _BaseTSE = CjsgScraper[InputCJSGTSE]
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tse.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tse.parse")
+    _schemas_mod = modulo_sob_demanda("juscraper.courts.tse.schemas")
+    _CatalogosTSE = CjsgComCatalogos
+    _BaseTSE = CjsgScraper
+
+_PORTAL = "https://jurisprudencia.tse.jus.br"
+_INTERVALO_INTEIRO_TEOR = 10.0
 
 logger = logging.getLogger("juscraper.tse")
 
@@ -49,7 +57,7 @@ HCAPTCHA_DO_TSE = CaptchaNaPagina(
     captcha="hCaptcha",
     uso="a busca de jurisprudência do TSE",
     parametro='jus.scraper("tse", navegador=...)',
-    url=f"{PORTAL}/#/jurisprudencia/pesquisa",
+    url=f"{_PORTAL}/#/jurisprudencia/pesquisa",
     pronto="() => window.hcaptcha && document.querySelector('iframe[data-hcaptcha-widget-id]')",
     executar="""async (ms) => {
         const prazo = new Promise((_, falhar) => setTimeout(() => falhar(new Error("prazo esgotado")), ms));
@@ -103,9 +111,13 @@ def _com_as_sem_pdf(tabela: pd.DataFrame, sem_pdf: np.ndarray, baixadas: pd.Data
     return tabela.assign(**{COLUNA_CAMINHO_INTEIRO_TEOR: caminhos, COLUNA_MOTIVO_FALHA: motivos})
 
 
+def _cjsg_parse_tse(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_tabela(raw_pages)
+
+
 # O token, a pasta e as listas do formulário vêm por mixins, e a soma passa de ``max-parents`` sem ser hierarquia funda.
 class TSEScraper(  # pylint: disable=too-many-ancestors
-    TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGTSE], CjsgScraper[InputCJSGTSE]
+    TokenNoNavegadorMixin, PastaDeDownloadMixin, _CatalogosTSE, _BaseTSE
 ):
     """Raspador do Tribunal Superior Eleitoral.
 
@@ -128,7 +140,10 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
             :meth:`close` (ou a saída de ``with jus.scraper("tse") as tse:``).
     """
 
-    INPUT_CJSG = InputCJSGTSE
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTSE]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tse.schemas:InputCJSGTSE")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Só o TSE, sem os TREs (`tribunal`): acórdãos e resoluções (`tipo_decisao`)",
         por_pagina="250",
@@ -138,7 +153,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
         procura="ementa",
         padrao={"tipo_decisao": None, "tribunal": "tse"},
     )
-    _cjsg_parse = staticmethod(cjsg_tabela)
+    _cjsg_parse = staticmethod(_cjsg_parse_tse)
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         # A página de 250 decisões passa de 4 MB. Cada nova tentativa leva um
@@ -150,7 +165,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
         # intervalo que o serviço aceita: a 2 s, o backoff padrão, ela voltaria
         # recusada. A recusa por excesso de requisições vem em HTTP 200 e não
         # é retentada; ver ``pdf_da_resposta``.
-        "inteiro_teor": RequestPolicy(timeout=120, max_retries=2, base_backoff=INTERVALO_INTEIRO_TEOR),
+        "inteiro_teor": RequestPolicy(timeout=120, max_retries=2, base_backoff=_INTERVALO_INTEIRO_TEOR),
     }
 
     # Na classe: o serviço limita por cliente, e duas instâncias somam pedidos.
@@ -159,7 +174,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
     def __init__(
         self,
         *,
-        sleep_time: float = INTERVALO_INTEIRO_TEOR,
+        sleep_time: float = _INTERVALO_INTEIRO_TEOR,
         download_path: str | None = None,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         navegador: str | None = None,
@@ -169,7 +184,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
         self.set_download_path(download_path)
 
     def _baixar_cjsg(self, inp: InputCJSGTSE, retomada: Retomada | None) -> list:
-        return baixar_paginas_da_busca(
+        return _download_mod.baixar_paginas_da_busca(
             inp,
             request_fn=self._request_with_retry,
             gerar_token=self._gerador_de_token(HCAPTCHA_DO_TSE),
@@ -289,7 +304,9 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
     def _catalogo(self, catalogo: str, tribunal: str) -> object:
-        return ler_catalogo(self._request_with_retry, catalogo, normalizar_tribunal(tribunal))
+        return _download_mod.ler_catalogo(
+            self._request_with_retry, catalogo, _schemas_mod.normalizar_tribunal(tribunal)
+        )
 
     def listar_classes(self, tribunal: str = "tse") -> pd.DataFrame:
         """Lista as classes processuais do formulário de jurisprudência do TSE ou dos TREs.
@@ -313,7 +330,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
             >>> classes = tse.listar_classes()
             >>> classes_tre_sp = tse.listar_classes(tribunal="tre-sp")
         """
-        return parse_registros(self._catalogo("classes", tribunal), "classes", COLUNAS_CLASSES)
+        return _parse_mod.parse_registros(self._catalogo("classes", tribunal), "classes", _parse_mod.COLUNAS_CLASSES)
 
     def listar_relatores(self, tribunal: str = "tse") -> pd.DataFrame:
         """Lista os relatores do formulário de jurisprudência do TSE ou dos TREs.
@@ -331,7 +348,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
             >>> tse = jus.scraper("tse")
             >>> relatores = tse.listar_relatores(tribunal="tre-sp")
         """
-        return parse_lista(self._catalogo("relatorias", tribunal), "relatorias", "relator")
+        return _parse_mod.parse_lista(self._catalogo("relatorias", tribunal), "relatorias", "relator")
 
     def listar_eleicoes(self, tribunal: str = "tse") -> pd.DataFrame:
         """Lista as eleições do formulário de jurisprudência do TSE ou dos TREs.
@@ -347,7 +364,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
             >>> tse = jus.scraper("tse")
             >>> eleicoes = tse.listar_eleicoes()
         """
-        return parse_lista(self._catalogo("eleicoes", tribunal), "eleicoes", "eleicao")
+        return _parse_mod.parse_lista(self._catalogo("eleicoes", tribunal), "eleicoes", "eleicao")
 
     def listar_normas(self, tribunal: str = "tse") -> pd.DataFrame:
         """Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos TREs.
@@ -364,7 +381,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
             >>> tse = jus.scraper("tse")
             >>> normas = tse.listar_normas()
         """
-        return parse_registros(self._catalogo("normas", tribunal), "normas", COLUNAS_NORMAS)
+        return _parse_mod.parse_registros(self._catalogo("normas", tribunal), "normas", _parse_mod.COLUNAS_NORMAS)
 
     def baixar_inteiro_teor(
         self, codigo_decisao: int | np.integer | float | str, diretorio: str | Path | None = None
@@ -400,15 +417,17 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
             >>> tse = jus.scraper("tse")
             >>> caminho = tse.baixar_inteiro_teor(3522031)
         """
-        codigo = normalizar_codigo_decisao(codigo_decisao)
+        codigo = _download_mod.normalizar_codigo_decisao(codigo_decisao)
         destino = Path(diretorio or self.download_path) / "inteiro_teor" / f"{codigo}.pdf"
 
         def pedir() -> bytes:
             with self._intervalo_inteiro_teor.pedido(self.sleep_time):
-                resposta = self._request_with_retry("GET", inteiro_teor_url(codigo), perfil="inteiro_teor")
-            return pdf_da_resposta(resposta, codigo)
+                resposta = self._request_with_retry(
+                    "GET", _download_mod.inteiro_teor_url(codigo), perfil="inteiro_teor"
+                )
+            return _download_mod.pdf_da_resposta(resposta, codigo)
 
-        return baixar_arquivo(destino, pedir)
+        return _core_download.baixar_arquivo(destino, pedir)
 
     def baixar_inteiros_teores(
         self,
@@ -472,7 +491,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
             >>> df = tse.baixar_inteiros_teores(df, diretorio="tse")
         """
         # O validador do schema transforma a coleção em lista: o construtor tipado não aceita o ``Iterable``.
-        inp = InputBaixarInteirosTeoresTSE.model_validate(
+        inp = _schemas_mod.InputBaixarInteirosTeoresTSE.model_validate(
             {"codigos_decisao": codigos_decisao, "diretorio": diretorio, "retomada": retomada}
         )
         if isinstance(codigos_decisao, pd.DataFrame):
@@ -481,7 +500,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
             tabela = pd.DataFrame({COLUNA_CODIGO_DECISAO: pd.Series(inp.codigos_decisao, dtype=object)})
         if inp.retomada is not None:
             tabela = tabela.reset_index(drop=True)
-        sem_pdf = sem_pdf_na_busca(tabela)
+        sem_pdf = _download_mod.sem_pdf_na_busca(tabela)
         chamada = Chamada("TSE", "TSEScraper.baixar_inteiros_teores")
         baixadas = baixar_em_lote(
             tabela[~sem_pdf],

@@ -4,29 +4,52 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, valor_sob_demanda
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
+from juscraper.utils.pagination._chamada import PastaDeRetomada
 
-from ...utils.consulta_padrao import Padronizar, padronizar_pje
-from .._trf.schemas import InputCpopgTRF
 from .consulta_publica import TJPEConsultaPublicaScraper
-from .download import BASE_URL as _CJSG_URL
-from .download import cjsg_download
-from .parse import cjsg_parse
-from .schemas import InputCJSGTJPE
+
+if TYPE_CHECKING:
+    from juscraper.utils import pagination as _pagination
+
+    from ...utils import consulta_padrao as _consulta_padrao
+    from ...utils.consulta_padrao import Padronizar
+    from .._trf.schemas import InputCpopgTRF
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from .schemas import InputCJSGTJPE
+
+    _CatalogosTJPE = CjsgComCatalogos[InputCJSGTJPE]
+else:
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _consulta_padrao = modulo_sob_demanda("juscraper.utils.consulta_padrao")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjpe.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjpe.parse")
+    _CatalogosTJPE = CjsgComCatalogos
 
 
-class TJPEScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGTJPE]):
+def _cjsg_download_tjpe(*args: Any, **kwargs: Any) -> list:
+    return _download_mod.cjsg_download(*args, **kwargs)
+
+
+class TJPEScraper(PastaDeDownloadMixin, _CatalogosTJPE):
     """Raspador do Tribunal de Justiça de Pernambuco."""
 
     cposg = sem_cposg
-    INPUT_CJSG = InputCJSGTJPE
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJPE]
+        INPUT_CPOPG: type[InputCpopgTRF]
+        PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjpe.schemas:InputCJSGTJPE")
+        INPUT_CPOPG = atributo_sob_demanda("juscraper.courts._trf.schemas:InputCpopgTRF")
+        PADRAO_DA_CONSULTA = valor_sob_demanda(lambda: {"cpopg": _consulta_padrao.padronizar_pje})
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Só acórdãos, do 2º grau e das turmas recursais (`tipo_decisao`)",
         por_pagina="100",
@@ -34,13 +57,9 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGTJPE]):
         monocraticas=False,
         padrao={"tipo_decisao": "acordaos"},
     )
-    _cjsg_download = staticmethod(cjsg_download)
+    _cjsg_download = staticmethod(_cjsg_download_tjpe)
 
-    BASE_URL = _CJSG_URL
-    #: Schema do ``cpopg``, o mesmo da família PJe ConsultaPública dos TRFs.
-    INPUT_CPOPG = InputCpopgTRF
-    #: Leva a saída do ``cpopg`` ao formato comum de ``jus.cpopg`` (:mod:`juscraper.utils.consulta_padrao`).
-    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_pje}
+    BASE_URL = "https://consultajurisprudencia.app.tjpe.jus.br"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
@@ -270,7 +289,8 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGTJPE]):
         Raises:
             PaginaInesperadaError: Página sem a lista de decisões.
         """
-        return tabela_da_retomada(raw_pages, cjsg_parse, tribunal="TJPE", metodo="cjsg")
+        tabela_da_retomada = _pagination.tabela_da_retomada
+        return tabela_da_retomada(raw_pages, _parse_mod.cjsg_parse, tribunal="TJPE", metodo="cjsg")
 
     def cjsg(
         self,

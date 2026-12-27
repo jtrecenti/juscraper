@@ -3,50 +3,72 @@
 from __future__ import annotations
 
 import functools
+import logging
 from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-from juscraper.common.sob_demanda import np, pd, requests
-from juscraper.core.download import baixar_arquivo
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import (
+    atributo_sob_demanda,
+    modulo_sob_demanda,
+    np,
+    pd,
+    requests,
+    valor_sob_demanda,
+)
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestPolicy
-from juscraper.core.waf import USER_AGENT
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.lote import baixar_do_cjsg
-from juscraper.utils.pagination import (
-    Chamada,
-    PastaDeRetomada,
-    baixar_com_retomada,
-    baixar_em_sequencia,
-    tabela_da_retomada,
-)
-from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
-from juscraper.utils.params import apply_input_pipeline_search
+from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
+from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
 
-from .acordao import (
-    DOCUMENTO_URL,
-    LOTE_ACORDAOS,
-    PAUSA_ENTRE_DOCUMENTOS,
-    conteudo_do_documento,
-    uuid_da_linha,
+if TYPE_CHECKING:
+    from juscraper.core import download as _core_download
+    from juscraper.core import waf as _waf
+    from juscraper.utils import pagination as _pagination
+    from juscraper.utils import params as _params
+    from juscraper.utils.pagination import retomada as _retomada_mod
+    from juscraper.utils.pagination.retomada import OpcoesDaPasta, Retomada
+
+    from . import acordao as _acordao
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from . import schemas as _schemas_mod
+    from .download import Escopo
+    from .schemas import InputCJPGTJTO, InputCJSGTJTO
+
+    _BaseTJTO = CjsgScraper[InputCJSGTJTO]
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _waf = modulo_sob_demanda("juscraper.core.waf")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _retomada_mod = modulo_sob_demanda("juscraper.utils.pagination.retomada")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _acordao = modulo_sob_demanda("juscraper.courts.tjto.acordao")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjto.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjto.parse")
+    _schemas_mod = modulo_sob_demanda("juscraper.courts.tjto.schemas")
+    _BaseTJTO = CjsgScraper
+
+logger = logging.getLogger("juscraper.tjto")
+
+# Segundos, no mínimo, entre dois pedidos de inteiro teor: o AWS WAF conta buscas e documentos juntos.
+_PAUSA_ENTRE_DOCUMENTOS = 120.0
+
+_LOTE_ACORDAOS = DownloadEmLote(
+    colunas=("uuid",),
+    logger=logger,
+    sinal_nao_encontrado="o documento.php respondeu sem documento para o uuid",
 )
-from .download import (
-    PRIMEIRO_GRAU,
-    RESULTS_PER_PAGE,
-    Escopo,
-    _fetch_ementa,
-    cjsg_download_manager,
-    eh_bloqueio_waf,
-    escopos_do_cjsg,
-)
-from .parse import cjpg_parse_manager, cjsg_parse_manager
-from .schemas import InputBaixarAcordaosTJTO, InputCJPGTJTO, InputCJSGTJTO
 
 
-class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
+def _cjsg_parse_tjto(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_parse_manager(raw_pages)
+
+
+class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
     """Raspador do Tribunal de Justiça do Tocantins.
 
     Entre dois inteiros teores, a pausa é a maior entre ``sleep_time`` e 120 s (:meth:`baixar_acordao`).
@@ -56,7 +78,16 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJTO"
-    INPUT_CJSG = InputCJSGTJTO
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJTO]
+        INPUT_CJPG: type[InputCJPGTJTO]
+        _opcoes_da_pasta: ClassVar[OpcoesDaPasta]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjto.schemas:InputCJSGTJTO")
+        INPUT_CJPG = atributo_sob_demanda("juscraper.courts.tjto.schemas:InputCJPGTJTO")
+        _opcoes_da_pasta = valor_sob_demanda(
+            lambda: _retomada_mod.OpcoesDaPasta(identidade={"tamanho_pagina": _download_mod.RESULTS_PER_PAGE})
+        )
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Só acórdãos, do 2º grau e das turmas recursais (`tipo_documento`, `segundo_grau`, "
         "`turmas_recursais`)",
@@ -68,9 +99,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         palavras="qualquer",
         padrao={"tipo_documento": "acordaos"},
     )
-    INPUT_CJPG = InputCJPGTJTO
-    _cjsg_parse = staticmethod(cjsg_parse_manager)
-    _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
+    _cjsg_parse = staticmethod(_cjsg_parse_tjto)
 
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 
@@ -78,13 +107,13 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         "ementa": RequestPolicy(timeout=30, expect_json=True),
         "cjsg": RequestPolicy(timeout=60),
         # Uma nova tentativa, a 120 s, e não em segundos: o WAF conta cada pedido.
-        "acordao": RequestPolicy(timeout=60, max_retries=2, base_backoff=PAUSA_ENTRE_DOCUMENTOS),
+        "acordao": RequestPolicy(timeout=60, max_retries=2, base_backoff=_PAUSA_ENTRE_DOCUMENTOS),
     }
 
     def _configure_session(self, session: requests.Session) -> None:
         super()._configure_session(session)
         # O AWS WAF do portal responde 403 ao user agent que não é de navegador.
-        session.headers["User-Agent"] = USER_AGENT
+        session.headers["User-Agent"] = _waf.USER_AGENT
 
     def _levantar_bloqueio_waf(self, resp: requests.Response) -> None:
         """Levanta quando o AWS WAF desafia (HTTP 202 vazio) ou pede CAPTCHA (HTTP 405).
@@ -94,7 +123,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         ``aws-waf-token`` de um navegador só troca o desafio por CAPTCHA. Sem
         esta checagem, o 202 vazio sairia como busca sem resultados.
         """
-        if eh_bloqueio_waf(resp):
+        if _download_mod.eh_bloqueio_waf(resp):
             raise BotChallengeBlockedError(
                 self.tribunal_name, resp.url, bot_manager="AWS WAF",
                 mensagem=(
@@ -111,10 +140,10 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
     # --- cjsg (2o grau e turmas recursais) ---
 
     def _baixar_cjsg(self, inp: InputCJSGTJTO, retomada: Retomada | None) -> list:
-        return baixar_em_sequencia(
-            escopos_do_cjsg(inp),
+        return _pagination.baixar_em_sequencia(
+            _download_mod.escopos_do_cjsg(inp),
             functools.partial(self._buscar, inp),
-            cjsg_parse_manager,
+            _parse_mod.cjsg_parse_manager,
             tribunal=self.tribunal_name,
             retomada=retomada,
         )
@@ -123,7 +152,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         # A busca inteira conta como um pedido no intervalo do raspador, que espaça
         # também o inteiro teor e o ementa.php: o WAF conta os pedidos juntos.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._com_pedidos(cjsg_download_manager, inp, escopo=escopo)(retomada)
+            return self._com_pedidos(_download_mod.cjsg_download_manager, inp, escopo=escopo)(retomada)
 
     def cjsg(
         self,
@@ -203,7 +232,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
             Uma string HTML por página; com ``retomada``, a pasta, que
                 :meth:`cjpg_parse` lê.
         """
-        inp = apply_input_pipeline_search(
+        inp = _params.apply_input_pipeline_search(
             self.INPUT_CJPG,
             "TJTOScraper.cjpg_download()",
             pesquisa=pesquisa,
@@ -217,11 +246,12 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
             numero_processo=numero_processo,
             soementa=soementa,
         )
+        baixar_com_retomada = _pagination.baixar_com_retomada
         return baixar_com_retomada(
             inp,
             tribunal="TJTO",
             metodo="cjpg",
-            baixar=lambda retomada: self._buscar(inp, PRIMEIRO_GRAU, retomada),
+            baixar=lambda retomada: self._buscar(inp, _download_mod.PRIMEIRO_GRAU, retomada),
             opcoes=self._opcoes_da_pasta,
         )
 
@@ -234,7 +264,8 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         Returns:
             O DataFrame de :meth:`cjpg`.
         """
-        return tabela_da_retomada(resultados_brutos, cjpg_parse_manager, tribunal="TJTO", metodo="cjpg")
+        tabela_da_retomada = _pagination.tabela_da_retomada
+        return tabela_da_retomada(resultados_brutos, _parse_mod.cjpg_parse_manager, tribunal="TJTO", metodo="cjpg")
 
     def cjpg(  # noqa: PLR0913 - filtros da API pública
         self,
@@ -337,7 +368,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
             >>> ementa = tjto.cjsg_ementa(df["uuid"].iloc[0])
         """
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return _fetch_ementa(self._request_with_retry, uuid)
+            return _download_mod.fetch_ementa(self._request_with_retry, uuid)
 
     # --- inteiro teor ---
 
@@ -383,16 +414,18 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
             >>> df = tjto.cjsg("dano moral", paginas=1)
             >>> caminho = tjto.baixar_acordao(df["uuid"].iloc[0])
         """
-        codigo = uuid_da_linha(uuid)
+        codigo = _acordao.uuid_da_linha(uuid)
         destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.html"
 
         def pedir() -> bytes:
             # O intervalo que a busca e o ementa.php também marcam: o WAF conta os pedidos juntos.
-            with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, PAUSA_ENTRE_DOCUMENTOS)):
-                resposta = self._request_with_retry("GET", DOCUMENTO_URL, params={"uuid": codigo}, perfil="acordao")
-            return conteudo_do_documento(resposta, codigo)
+            with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, _PAUSA_ENTRE_DOCUMENTOS)):
+                resposta = self._request_with_retry(
+                    "GET", _acordao.DOCUMENTO_URL, params={"uuid": codigo}, perfil="acordao"
+                )
+            return _acordao.conteudo_do_documento(resposta, codigo)
 
-        return baixar_arquivo(destino, pedir)
+        return _core_download.baixar_arquivo(destino, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -434,5 +467,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
             >>> df = tjto.cjsg("dano moral", paginas=1)
             >>> df = tjto.baixar_acordaos(df.head(3), diretorio="tjto", retomada="tjto_acordaos")
         """
-        inp = InputBaixarAcordaosTJTO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJTO", "TJTOScraper.baixar_acordaos"))
+        inp = _schemas_mod.InputBaixarAcordaosTJTO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_do_cjsg(
+            self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJTO", "TJTOScraper.baixar_acordaos")
+        )

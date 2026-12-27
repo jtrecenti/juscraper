@@ -7,16 +7,21 @@ responde a TLS de navegador (medido em 02/12/2026).
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import ClassVar
+from typing import TYPE_CHECKING, ClassVar
+
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda
 
 from ...common.avisos import avisar
-from ...common.cnj import da_justica_federal_de_minas
 from ...core.http import RequestPolicy
+from .._pje_api.aplicacao import AplicacaoPJe
 from .._pje_api.base import PJeAPIScraper
-from .._pje_api.download import AplicacaoPJe
-from .._pje_api.schemas import CnjInputPJe
 from .exceptions import ProcessosDeMinasNoTRF6Warning
-from .schemas import InputCpopgTRF1, InputCposgTRF1
+
+if TYPE_CHECKING:
+    from ...common import cnj as _cnj
+    from .._pje_api.schemas import CnjInputPJe
+else:
+    _cnj = modulo_sob_demanda("juscraper.common.cnj")
 
 #: Raiz da API da consulta pública de 1º grau.
 API_URL_1G = "https://pje1g-consultapublica.trf1.jus.br/consultapublica/api"
@@ -43,8 +48,12 @@ class TRF1Scraper(PJeAPIScraper):
     TRIBUNAL_NAME: str = APLICACAO_1G.tribunal
     APLICACAO_1G: ClassVar[AplicacaoPJe] = APLICACAO_1G
     APLICACAO_2G: ClassVar[AplicacaoPJe] = APLICACAO_2G
-    INPUT_CPOPG: type[CnjInputPJe] = InputCpopgTRF1
-    INPUT_CPOSG: type[CnjInputPJe] = InputCposgTRF1
+    if TYPE_CHECKING:
+        INPUT_CPOPG: type[CnjInputPJe]
+        INPUT_CPOSG: type[CnjInputPJe]
+    else:
+        INPUT_CPOPG = atributo_sob_demanda("juscraper.courts.trf1.schemas:InputCpopgTRF1")
+        INPUT_CPOSG = atributo_sob_demanda("juscraper.courts.trf1.schemas:InputCposgTRF1")
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "api": RequestPolicy(timeout=(10.0, 60.0), expect_json=True),
         "documento": RequestPolicy(timeout=(10.0, 120.0)),
@@ -52,7 +61,7 @@ class TRF1Scraper(PJeAPIScraper):
 
     def _avisar_dos_numeros(self, cnjs: Sequence[object], metodo: str) -> None:
         """Avisa dos números da Justiça Federal de Minas, que passaram ao TRF6."""
-        de_minas = sum(da_justica_federal_de_minas(cnj) for cnj in cnjs)
+        de_minas = sum(_cnj.da_justica_federal_de_minas(cnj) for cnj in cnjs)
         if de_minas:
             avisar(
                 f"TRF1Scraper.{metodo}: {de_minas} de {len(cnjs)} número(s) são da Justiça Federal de Minas Gerais "

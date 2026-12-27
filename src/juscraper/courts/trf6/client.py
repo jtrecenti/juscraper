@@ -10,12 +10,11 @@ import logging
 import os
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
-from typing import Any, ClassVar, NamedTuple
+from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd, requests, valor_sob_demanda
 
 from ...common.avisos import avisar
-from ...common.cnj import cnj_da_entrada, cnj_formatado, format_cnj, numero_de_processo_valido
 from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumentos_desconhecidos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -28,32 +27,49 @@ from ...core.failures import (
     linha_com_colunas,
 )
 from ...core.pecas import avisar_falhas_da_tabela, sem_o_processo
-from ...core.sessao import nova_sessao, timeout_em_tupla, timeout_valido
-from ...core.tabelas import coerce_br_date_and_datetime_columns, tabela
-from ...schemas import InputVinculos
-from ...utils.consulta_em_lote import (
-    LoteDeItens,
-    consultar_em_lote,
-    consultar_processo,
-    linhas_de_processos,
-    seguidos,
-)
-from ...utils.consulta_padrao import Padronizar, nao_encontrado_na_linha_so_com_numero
-from ...utils.pagination import (
-    OpcoesDaPasta,
-    PastaDeRetomada,
-    Retomada,
-    anotacao_da_pasta,
-    baixar_com_retomada,
-    exigir_pagina,
-    tabela_da_retomada,
-)
-from ...utils.params import validar_entrada
-from ...utils.vinculos import linha_sem_informacao, linhas_do_processo, tabela_de_vinculos
-from .download import DETALHE, HEADERS, faltam_eventos, fetch_detail
-from .padrao import padronizar_cpopg
-from .parse import COLUNAS_DETALHE, parse_detail, parse_relacionados
-from .schemas import InputCpopgTRF6
+from ...core.prazos import timeout_em_tupla, timeout_valido
+from ...utils.pagination._chamada import PastaDeRetomada
+
+if TYPE_CHECKING:
+    from ... import schemas as _schemas_gerais
+    from ...common import cnj as _cnj
+    from ...core import sessao as _sessao_mod
+    from ...core import tabelas as _tabelas
+    from ...schemas import InputVinculos
+    from ...utils import consulta_em_lote as _consulta_em_lote
+    from ...utils import consulta_padrao as _consulta_padrao
+    from ...utils import pagination as _pagination
+    from ...utils import params as _params
+    from ...utils import vinculos as _vinculos_mod
+    from ...utils.consulta_padrao import Padronizar
+    from ...utils.pagination import Retomada
+    from . import download as _download_mod
+    from . import padrao as _padrao_mod
+    from . import parse as _parse_mod
+    from . import schemas as _schemas_mod
+    from .schemas import InputCpopgTRF6
+else:
+    _schemas_gerais = modulo_sob_demanda("juscraper.schemas")
+    _cnj = modulo_sob_demanda("juscraper.common.cnj")
+    _sessao_mod = modulo_sob_demanda("juscraper.core.sessao")
+    _tabelas = modulo_sob_demanda("juscraper.core.tabelas")
+    _consulta_em_lote = modulo_sob_demanda("juscraper.utils.consulta_em_lote")
+    _consulta_padrao = modulo_sob_demanda("juscraper.utils.consulta_padrao")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _vinculos_mod = modulo_sob_demanda("juscraper.utils.vinculos")
+    _download_mod = modulo_sob_demanda("juscraper.courts.trf6.download")
+    _padrao_mod = modulo_sob_demanda("juscraper.courts.trf6.padrao")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.trf6.parse")
+    _schemas_mod = modulo_sob_demanda("juscraper.courts.trf6.schemas")
+
+    def __getattr__(nome: str) -> object:
+        """Mantém ``parse_detail`` acessível para patches em testes sem carregar ``parse`` no import."""
+        if nome == "parse_detail":
+            valor = _parse_mod.parse_detail
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 logger = logging.getLogger("juscraper.trf6")
 
@@ -65,14 +81,16 @@ def _detalhe_em_dataframe(rows: list[dict[str, Any]], *depois: str) -> pd.DataFr
 
     ``data_autuacao`` sai em ``date``, e ``data_hora_autuacao``, em ``datetime``.
     """
-    linhas = [linha_com_colunas(row, COLUNAS_DETALHE) for row in rows]
-    df = tabela(linhas, [*COLUNAS_DETALHE, "id_cnj", *depois])
-    return coerce_br_date_and_datetime_columns(df, ["data_autuacao"])
+    colunas = _parse_mod.COLUNAS_DETALHE
+    linhas = [linha_com_colunas(row, colunas) for row in rows]
+    df = _tabelas.tabela(linhas, [*colunas, "id_cnj", *depois])
+    return _tabelas.coerce_br_date_and_datetime_columns(df, ["data_autuacao"])
 
 
 def _detalhe_conferido(html: str) -> dict[str, Any]:
     """:func:`parse_detail` do HTML conferido; outra página no lugar do detalhe levanta ``PaginaInesperadaError``."""
-    return parse_detail(exigir_pagina(html, DETALHE))
+    ler = globals().get("parse_detail") or _parse_mod.parse_detail
+    return ler(_pagination.exigir_pagina(html, _download_mod.DETALHE))
 
 
 class _Consulta(NamedTuple):
@@ -87,7 +105,11 @@ class TRF6Scraper(BaseScraper):
 
     BASE_URL = "https://eproc1g.trf6.jus.br/eproc/"
     #: Leva a saída do ``cpopg`` ao formato comum de ``jus.cpopg`` (:mod:`juscraper.utils.consulta_padrao`).
-    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_cpopg}
+    if TYPE_CHECKING:
+        PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]]
+    else:
+        PADRAO_DA_CONSULTA = valor_sob_demanda(lambda: {"cpopg": _padrao_mod.padronizar_cpopg})
+    _session: requests.Session | None = None
 
     def __init__(
         self,
@@ -130,24 +152,38 @@ class TRF6Scraper(BaseScraper):
                 f"recebido {timeout!r}"
             )
         super().__init__("TRF6")
-        self.session = nova_sessao()
-        self.session.headers.update(HEADERS)
+        self._session = None
         self.sleep_time = sleep_time
         self.max_captcha_attempts = max_captcha_attempts
         self.max_captcha_esgotado_seguidos = max_captcha_esgotado_seguidos
         self.timeout: float | tuple[float, float] = timeout_em_tupla(timeout)
 
+    @property
+    def session(self) -> requests.Session:
+        """Sessão HTTP do raspador, criada por ``nova_sessao`` na primeira leitura."""
+        if self._session is None:
+            sessao = _sessao_mod.nova_sessao()
+            sessao.headers.update(_download_mod.HEADERS)
+            self._session = sessao
+        return self._session
+
+    @session.setter
+    def session(self, valor: requests.Session) -> None:
+        self._session = valor
+
     # --- internal helpers -----------------------------------------------
 
     def _validar(self, id_cnj: str | Iterable[str], metodo: str, /, **kwargs: Any) -> tuple[InputCpopgTRF6, list[str]]:
         """A entrada validada e os CNJs, os válidos sem máscara e os inválidos como vieram."""
-        inp = validar_entrada(InputCpopgTRF6, f"TRF6Scraper.{metodo}", {"id_cnj": id_cnj, **kwargs})
-        return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
+        inp = _params.validar_entrada(
+            _schemas_mod.InputCpopgTRF6, f"TRF6Scraper.{metodo}", {"id_cnj": id_cnj, **kwargs}
+        )
+        return inp, [_cnj.cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _fetch_one(self, id_cnj_clean: str) -> str | None:
         """HTML do detalhe de um CNJ; ``None`` se a consulta não o traz."""
-        formatted = format_cnj(id_cnj_clean)
-        return fetch_detail(
+        formatted = _cnj.format_cnj(id_cnj_clean)
+        return _download_mod.fetch_detail(
             self.session,
             formatted,
             max_captcha_attempts=self.max_captcha_attempts,
@@ -158,9 +194,10 @@ class TRF6Scraper(BaseScraper):
         """Detalhe HTML e motivo de falha de cada CNJ, na ordem da entrada; com ``retomada``, na pasta de ``metodo``."""
         if retomada is not None and metodo == "cpopg":
             _marcar_eventos_cortados(retomada)
+        consultar_em_lote = _consulta_em_lote.consultar_em_lote
         return consultar_em_lote(
             cnjs,
-            LoteDeItens[str, _Consulta](
+            _consulta_em_lote.LoteDeItens[str, _Consulta](
                 self._consultar,
                 lambda _cnj, motivo: _Consulta(None, motivo),
                 sleep_time=self.sleep_time,
@@ -168,7 +205,7 @@ class TRF6Scraper(BaseScraper):
                 tabela_do_item=lambda cnj, consulta: _TABELAS[metodo]([consulta], [cnj]),
                 # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
                 sem_dados=sem_o_processo,
-                valido=numero_de_processo_valido,
+                valido=_cnj.numero_de_processo_valido,
             ),
             retomada=retomada,
             descricao=f"TRF6 {metodo}",
@@ -176,11 +213,12 @@ class TRF6Scraper(BaseScraper):
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF6 | InputVinculos, cnjs: list[str], metodo: str = "cpopg") -> str:
         """O lote com a pasta de ``inp.retomada``; devolve a pasta, com a linha de cada CNJ."""
+        baixar_com_retomada = _pagination.baixar_com_retomada
         return str(baixar_com_retomada(
             inp,
             tribunal="TRF6",
             metodo=metodo,
-            opcoes=OpcoesDaPasta(unidade="item"),
+            opcoes=_pagination.OpcoesDaPasta(unidade="item"),
             baixar=lambda retomada: self._baixar(cnjs, retomada, metodo),
         ))
 
@@ -192,12 +230,13 @@ class TRF6Scraper(BaseScraper):
         pasta = self._baixar_na_pasta(inp, cnjs, metodo)
         if metodo == "cpopg":
             return self.cpopg_parse(pasta)
+        tabela_da_retomada = _pagination.tabela_da_retomada
         return tabela_da_retomada(pasta, lambda _: montar([], []), tribunal="TRF6", metodo=metodo)
 
     def _captcha_errando_sempre(self, consultas: list[_Consulta]) -> bool:
         """Se as últimas ``max_captcha_esgotado_seguidos`` consultas esgotaram o captcha."""
         limite = self.max_captcha_esgotado_seguidos
-        if limite is None or not seguidos(MOTIVO_CAPTCHA_ESGOTADO, int(limite))(consultas):
+        if limite is None or not _consulta_em_lote.seguidos(MOTIVO_CAPTCHA_ESGOTADO, int(limite))(consultas):
             return False
         logger.warning(
             "TRF6: captcha recusado em %d CNJs seguidos; os CNJs restantes, se houver, saem captcha_esgotado "
@@ -208,7 +247,7 @@ class TRF6Scraper(BaseScraper):
 
     def _consultar(self, cnj: str) -> _Consulta:
         """A consulta de um CNJ; a falha vem no motivo, e não como exceção."""
-        return _Consulta(*consultar_processo(self._fetch_one, cnj, tribunal="TRF6", logger=logger))
+        return _Consulta(*_consulta_em_lote.consultar_processo(self._fetch_one, cnj, tribunal="TRF6", logger=logger))
 
     @staticmethod
     def _avisar(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
@@ -268,10 +307,11 @@ class TRF6Scraper(BaseScraper):
             ValueError: ``htmls`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         if isinstance(htmls, (str, os.PathLike)):
+            tabela_da_retomada = _pagination.tabela_da_retomada
             df = tabela_da_retomada(htmls, lambda _: _tabela([], []), tribunal="TRF6", metodo="cpopg")
             # O processo ausente que a versão 0.7.0 gravou não tem motivo.
-            df = nao_encontrado_na_linha_so_com_numero(df)
-            antiga = anotacao_da_pasta(htmls) != _PASTA_COM_TODOS_OS_EVENTOS
+            df = _consulta_padrao.nao_encontrado_na_linha_so_com_numero(df)
+            antiga = _pagination.anotacao_da_pasta(htmls) != _PASTA_COM_TODOS_OS_EVENTOS
             return _com_motivo_nos_cortados(df) if antiga else df
         if id_cnj_list is None:
             raise TypeError("TRF6Scraper.cpopg_parse exige id_cnj_list com a lista de htmls")
@@ -280,8 +320,10 @@ class TRF6Scraper(BaseScraper):
                 "htmls and id_cnj_list must have the same length "
                 f"({len(htmls)} != {len(id_cnj_list)})"
             )
-        motivos = [MOTIVO_RESPOSTA_PARCIAL if html and faltam_eventos(html) else None for html in htmls]
-        rows = linhas_de_processos(id_cnj_list, htmls, motivos, parse=_detalhe_conferido, logger=logger)
+        motivos = [MOTIVO_RESPOSTA_PARCIAL if html and _download_mod.faltam_eventos(html) else None for html in htmls]
+        rows = _consulta_em_lote.linhas_de_processos(
+            id_cnj_list, htmls, motivos, parse=_detalhe_conferido, logger=logger
+        )
         self._avisar(id_cnj_list, [r.pop(COLUNA_MOTIVO_FALHA) for r in rows], "cpopg_parse")
         df = _detalhe_em_dataframe(rows)
         _avisar_sem_polos(df, "cpopg_parse")
@@ -386,8 +428,8 @@ class TRF6Scraper(BaseScraper):
             >>> df = trf6.vinculos("1005229-55.2023.4.06.3801")
             >>> df[["processo_vinculado", "relacao"]]
         """
-        inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
-        cnjs = list(dict.fromkeys(cnj_da_entrada(processo) for processo in inp.processos))
+        inp = _schemas_gerais.InputVinculos.model_validate({"processos": processos, "retomada": retomada})
+        cnjs = list(dict.fromkeys(_cnj.cnj_da_entrada(processo) for processo in inp.processos))
         df = self._coletar(inp, cnjs, "vinculos")
         avisar_falhas(
             falhas_de_processos(df, "id_cnj"),
@@ -403,7 +445,8 @@ def _tabela(consultas: list[_Consulta], cnjs: list[str]) -> pd.DataFrame:
     """As linhas das ``consultas``, como no :meth:`TRF6Scraper.cpopg`, com ``motivo_falha``."""
     htmls = [c.html for c in consultas]
     motivos = [c.motivo for c in consultas]
-    rows = linhas_de_processos(cnjs, htmls, motivos, parse=parse_detail, logger=logger)
+    ler = globals().get("parse_detail") or _parse_mod.parse_detail
+    rows = _consulta_em_lote.linhas_de_processos(cnjs, htmls, motivos, parse=ler, logger=logger)
     return _detalhe_em_dataframe(rows, COLUNA_MOTIVO_FALHA)
 
 
@@ -445,19 +488,19 @@ def _com_motivo_nos_cortados(df: pd.DataFrame) -> pd.DataFrame:
 
 def _tabela_de_vinculos(consultas: list[_Consulta], cnjs: list[str]) -> pd.DataFrame:
     """As linhas do :meth:`TRF6Scraper.vinculos`; a consulta que respondeu sem o processo sai ``nao_encontrado``."""
-    lidas = linhas_de_processos(
+    lidas = _consulta_em_lote.linhas_de_processos(
         cnjs, [c.html for c in consultas], [c.motivo for c in consultas],
-        parse=lambda html: {"relacionados": parse_relacionados(html)}, logger=logger,
+        parse=lambda html: {"relacionados": _parse_mod.parse_relacionados(html)}, logger=logger,
     )
     linhas = []
     for lida in lidas:
-        consulta = {"id_cnj": cnj_formatado(lida["id_cnj"]), "tribunal": "TRF6", "fonte": "cpopg"}
+        consulta = {"id_cnj": _cnj.cnj_formatado(lida["id_cnj"]), "tribunal": "TRF6", "fonte": "cpopg"}
         if "relacionados" in lida:
             # Sem relacionados, a página omite a seção, sem dizer que não há.
-            linhas += linhas_do_processo(consulta, lida["relacionados"], sem_vinculo=False)
+            linhas += _vinculos_mod.linhas_do_processo(consulta, lida["relacionados"], sem_vinculo=False)
         else:
-            linhas.append(linha_sem_informacao(consulta, lida[COLUNA_MOTIVO_FALHA]))
-    return tabela_de_vinculos(linhas)
+            linhas.append(_vinculos_mod.linha_sem_informacao(consulta, lida[COLUNA_MOTIVO_FALHA]))
+    return _vinculos_mod.tabela_de_vinculos(linhas)
 
 
 _TABELAS: dict[str, Callable[[list[_Consulta], list[str]], pd.DataFrame]] = {

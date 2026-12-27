@@ -179,6 +179,9 @@ def _fetch_ementa(request_fn: RequestFn, uuid: str) -> dict[Any, Any]:
     return doc
 
 
+fetch_ementa = _fetch_ementa
+
+
 def cjsg_download_manager(
     inp: InputCJSGTJTO | InputCJPGTJTO,
     *,

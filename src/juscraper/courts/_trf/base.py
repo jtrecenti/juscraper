@@ -13,16 +13,19 @@ from dataclasses import dataclass, field
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, TypeVar
+from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
-import requests
-from pydantic import ValidationError
-
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import (
+    atributo_sob_demanda,
+    modulo_sob_demanda,
+    np,
+    pd,
+    pydantic,
+    requests,
+    valor_sob_demanda,
+)
 
 from ...common.avisos import avisar
-from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido, split_cnj
-from ...core.anti_bot import BROWSER_HEADERS
 from ...core.base import PastaDeDownloadMixin, exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -36,40 +39,62 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, sem_o_processo
-from ...core.tabelas import coerce_br_date_columns, tabela
-from ...schemas import InputVinculos
-from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
-from ...utils.consulta_padrao import Padronizar, nao_encontrado_na_linha_so_com_numero, padronizar_pje
-from ...utils.divisao.coleta import hoje
-from ...utils.lote import arquivo_sumiu
-from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
-from ...utils.params import raise_on_extra_kwargs
-from ...utils.vinculos import FonteDeVinculos, VinculosLidos, avisar_falhas_dos_vinculos, coletar_vinculos
-from .derivados import PaginaDeDerivados, dividir_por_data
-from .download import (
-    DETALHE,
-    DOCUMENTOS,
-    MOVIMENTACOES,
-    OUTROS_INTERESSADOS,
-    POLO_ATIVO,
-    POLO_PASSIVO,
-    FormFieldIds,
-    SessaoExpiradaError,
-    SessaoRenovadaExpiradaError,
-    build_search_payload,
-    ca_da_busca,
-    com_paginas_extras,
-    conferir,
-    extract_documento_urls,
-    extract_form_field_ids,
-    fetch_detail,
-    fetch_documento,
-    fetch_form,
-    submit_search,
-)
-from .parse import COLUNAS_DETALHE, parse_detail
-from .schemas import InputCpopgTRF
-from .vinculos_parse import derivados_da_busca, principal_do_detalhe
+from ...utils.pagination._chamada import PastaDeRetomada
+
+if TYPE_CHECKING:
+    from ... import schemas as _schemas_gerais
+    from ...common import cnj as _cnj
+    from ...core import anti_bot as _anti_bot
+    from ...core import tabelas as _tabelas
+    from ...utils import consulta_em_lote as _consulta_em_lote
+    from ...utils import consulta_padrao as _consulta_padrao
+    from ...utils import lote as _lote
+    from ...utils import pagination as _pagination
+    from ...utils import params as _params
+    from ...utils import vinculos as _vinculos_mod
+    from ...utils.consulta_padrao import Padronizar
+    from ...utils.divisao import coleta as _divisao_coleta
+    from ...utils.pagination import Retomada
+    from ...utils.vinculos import VinculosLidos
+    from . import derivados as _derivados
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from . import vinculos_parse as _vinculos_parse
+    from .derivados import PaginaDeDerivados
+    from .download import FormFieldIds, SessaoRenovadaExpiradaError
+    from .schemas import InputCpopgTRF
+else:
+    _schemas_gerais = modulo_sob_demanda("juscraper.schemas")
+    _cnj = modulo_sob_demanda("juscraper.common.cnj")
+    _anti_bot = modulo_sob_demanda("juscraper.core.anti_bot")
+    _tabelas = modulo_sob_demanda("juscraper.core.tabelas")
+    _consulta_em_lote = modulo_sob_demanda("juscraper.utils.consulta_em_lote")
+    _consulta_padrao = modulo_sob_demanda("juscraper.utils.consulta_padrao")
+    _lote = modulo_sob_demanda("juscraper.utils.lote")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _vinculos_mod = modulo_sob_demanda("juscraper.utils.vinculos")
+    _divisao_coleta = modulo_sob_demanda("juscraper.utils.divisao.coleta")
+    _derivados = modulo_sob_demanda("juscraper.courts._trf.derivados")
+    _download_mod = modulo_sob_demanda("juscraper.courts._trf.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts._trf.parse")
+    _vinculos_parse = modulo_sob_demanda("juscraper.courts._trf.vinculos_parse")
+
+    _PATCHAVEIS = {
+        "build_search_payload": _download_mod,
+        "ca_da_busca": _download_mod,
+        "fetch_detail": _download_mod,
+        "parse_detail": _parse_mod,
+        "submit_search": _download_mod,
+    }
+
+    def __getattr__(nome: str) -> object:
+        """Mantém símbolos patcháveis em testes acessíveis sem carregar ``download`` nem ``parse`` no import."""
+        if nome in _PATCHAVEIS:
+            valor = getattr(_PATCHAVEIS[nome], nome)
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 logger = logging.getLogger("juscraper._trf")
 
@@ -88,8 +113,11 @@ def _detalhe_em_dataframe(rows: list[dict[str, Any]], *depois: str) -> pd.DataFr
 
     ``data_distribuicao`` (``DD/MM/AAAA`` no portal) sai em ``date``.
     """
-    linhas = [linha_com_colunas(row, COLUNAS_DETALHE) for row in rows]
-    return coerce_br_date_columns(tabela(linhas, [*COLUNAS_DETALHE, "id_cnj", *depois]), ["data_distribuicao"])
+    colunas = _parse_mod.COLUNAS_DETALHE
+    linhas = [linha_com_colunas(row, colunas) for row in rows]
+    return _tabelas.coerce_br_date_columns(
+        _tabelas.tabela(linhas, [*colunas, "id_cnj", *depois]), ["data_distribuicao"]
+    )
 
 
 _Consulta = ConsultaComPecas[str]
@@ -120,9 +148,12 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
     #: Sigla (``"TRF5"``): log, barra de progresso e mensagens.
     TRIBUNAL_NAME: str = ""
     #: Schema dos argumentos do ``cpopg`` (``extra="forbid"``).
-    INPUT_CPOPG: type[InputCpopgTRF] = InputCpopgTRF
-    #: Leva a saída do ``cpopg`` ao formato comum de ``jus.cpopg`` (:mod:`juscraper.utils.consulta_padrao`).
-    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_pje}
+    if TYPE_CHECKING:
+        INPUT_CPOPG: type[InputCpopgTRF]
+        PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]]
+    else:
+        INPUT_CPOPG = atributo_sob_demanda("juscraper.courts._trf.schemas:InputCpopgTRF")
+        PADRAO_DA_CONSULTA = valor_sob_demanda(lambda: {"cpopg": _consulta_padrao.padronizar_pje})
     #: Campo de classe do formulário (o autocomplete ``classeJudicial``).
     CLASSE_FIELD_NAME: str = "classeJudicial"
     #: Parâmetro do endereço do detalhe que leva o token da busca.
@@ -172,7 +203,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _configure_session(self, session: requests.Session) -> None:
         """Cabeçalhos de navegador no lugar do User-Agent do juscraper."""
-        session.headers.update(BROWSER_HEADERS)
+        session.headers.update(_anti_bot.BROWSER_HEADERS)
 
     # --- per-tribunal hook ----------------------------------------------
 
@@ -191,15 +222,16 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _ler_detalhe(self, html: str) -> dict[str, Any]:
         """O detalhe como um registro com as colunas de :data:`COLUNAS_DETALHE`."""
-        return parse_detail(html)
+        ler = globals().get("parse_detail") or _parse_mod.parse_detail
+        return ler(html)
 
     def _documentos(self, html: str) -> list[tuple[str, str]]:
         """Os pares ``(token, id)`` das peças do detalhe."""
-        return extract_documento_urls(html)
+        return _download_mod.extract_documento_urls(html)
 
     def _baixar_documento(self, ca: str, doc_id: str) -> bytes:
         """O conteúdo conferido de uma peça de :meth:`_documentos`."""
-        return fetch_documento(self, self.BASE_URL, ca, doc_id)
+        return _download_mod.fetch_documento(self, self.BASE_URL, ca, doc_id)
 
     def _conferir_leitura(self, _df: pd.DataFrame, _metodo: str) -> None:
         """Avisa sobre as linhas lidas da tabela pronta de ``cpopg`` ou ``cpopg_parse``; aqui, nada."""
@@ -217,8 +249,10 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
     def _ensure_field_ids(self) -> FormFieldIds:
         """Os ids do formulário, guardados por sessão; o ``GET`` do formulário abre a sessão do PJe."""
         if self._field_ids is None:
-            form_html = fetch_form(self, self.BASE_URL)
-            self._field_ids = extract_form_field_ids(form_html, self.CLASSE_FIELD_NAME, self.TRIBUNAL_NAME)
+            form_html = _download_mod.fetch_form(self, self.BASE_URL)
+            self._field_ids = _download_mod.extract_form_field_ids(
+                form_html, self.CLASSE_FIELD_NAME, self.TRIBUNAL_NAME
+            )
             logger.debug("%s field IDs: %s", self.TRIBUNAL_NAME, self._field_ids)
         return self._field_ids
 
@@ -240,7 +274,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         try:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 resultado = refazer()
-        except SessaoExpiradaError:
+        except _download_mod.SessaoExpiradaError:
             self._renovacoes_falhas += 1
             raise
         self._renovacoes_falhas = 0
@@ -263,10 +297,10 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         rotulo = self._rotulo(metodo)
         try:
             inp = self.INPUT_CPOPG.model_validate({"id_cnj": id_cnj, **kwargs}, context={"metodo": rotulo})
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, rotulo, schema_cls=self.INPUT_CPOPG)
+        except pydantic.ValidationError as exc:
+            _params.raise_on_extra_kwargs(exc, rotulo, schema_cls=self.INPUT_CPOPG)
             raise
-        return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
+        return inp, [_cnj.cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _fetch_one(self, id_cnj_clean: str) -> str | None:
         """HTML do detalhe de um CNJ, com todas as páginas das tabelas; ``None`` se a consulta não o traz."""
@@ -276,7 +310,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         """``consultar(cnj)``; se a sessão expirou, o que acontece num lote longo, renova e tenta uma vez mais."""
         try:
             resultado = consultar(cnj)
-        except SessaoExpiradaError as exc:
+        except _download_mod.SessaoExpiradaError as exc:
             logger.info("%s Renovando a sessão e tentando %s de novo.", exc, cnj)
             return self._em_sessao_renovada(lambda: consultar(cnj))
         self._renovacoes_falhas = 0
@@ -284,14 +318,23 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _fetch_one_na_sessao(self, id_cnj_clean: str) -> str | None:
         """Busca, detalhe e páginas extras de um CNJ na sessão atual (abre a sessão se preciso)."""
-        ca = ca_da_busca(self._buscar(numero=format_cnj(id_cnj_clean)), self.TRIBUNAL_NAME)
+        ca_fn = globals().get("ca_da_busca") or _download_mod.ca_da_busca
+        detalhe_fn = globals().get("fetch_detail") or _download_mod.fetch_detail
+        ca = ca_fn(self._buscar(numero=_cnj.format_cnj(id_cnj_clean)), self.TRIBUNAL_NAME)
         if not ca:
             return None
-        detail = fetch_detail(self, self.BASE_URL, ca)
+        detail = detalhe_fn(self, self.BASE_URL, ca)
         # A página 2 das tabelas e a 1ª peça esperam o intervalo desde o detalhe.
         self.intervalo_entre_pedidos.marcar_pedido()
-        for tabela_do_detalhe in (POLO_ATIVO, POLO_PASSIVO, OUTROS_INTERESSADOS, MOVIMENTACOES, DOCUMENTOS):
-            detail = com_paginas_extras(self, detail, tabela_do_detalhe, ca)
+        tabelas = (
+            _download_mod.POLO_ATIVO,
+            _download_mod.POLO_PASSIVO,
+            _download_mod.OUTROS_INTERESSADOS,
+            _download_mod.MOVIMENTACOES,
+            _download_mod.DOCUMENTOS,
+        )
+        for tabela_do_detalhe in tabelas:
+            detail = _download_mod.com_paginas_extras(self, detail, tabela_do_detalhe, ca)
         return detail
 
     def _buscar(
@@ -299,8 +342,10 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
     ) -> str:
         """A busca pelo número do processo ou pelo do processo referência, no período, na sessão atual."""
         ids = self._ensure_field_ids()
-        payload = build_search_payload(numero, ids, self._classe_payload_fields(ids), referencia, autuacao)
-        return submit_search(self, self.BASE_URL, payload)
+        payload_fn = globals().get("build_search_payload") or _download_mod.build_search_payload
+        enviar_fn = globals().get("submit_search") or _download_mod.submit_search
+        payload = payload_fn(numero, ids, self._classe_payload_fields(ids), referencia, autuacao)
+        return enviar_fn(self, self.BASE_URL, payload)
 
     def _baixar(
         self, cnjs: list[str], pecas_dir: str | None = None, retomada: Retomada | None = None
@@ -310,9 +355,10 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         Com ``retomada``, cada CNJ vai para a pasta como a linha de :meth:`_tabela`.
         """
         self._comecar_lote()
+        consultar_em_lote = _consulta_em_lote.consultar_em_lote
         return consultar_em_lote(
             cnjs,
-            LoteDeItens[str, _Consulta](
+            _consulta_em_lote.LoteDeItens[str, _Consulta](
                 lambda cnj: self._consultar(cnj, pecas_dir),
                 # A renovação que falha nas peças encerra o lote numa linha lida, sem motivo.
                 lambda _cnj, motivo: _Consulta(None, motivo or MOTIVO_RESPOSTA_INESPERADA, [], []),
@@ -323,9 +369,9 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
                 # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
                 sem_dados=sem_o_processo,
-                valido=numero_de_processo_valido,
+                valido=_cnj.numero_de_processo_valido,
                 # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
-                refazer=None if pecas_dir is None else partial(arquivo_sumiu, "pecas"),
+                refazer=None if pecas_dir is None else partial(_lote.arquivo_sumiu, "pecas"),
             ),
             retomada=retomada,
             descricao=f"{self.TRIBUNAL_NAME} cpopg",
@@ -333,24 +379,28 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:
         """O lote com a pasta de ``inp.retomada``; devolve a pasta, com a linha de cada CNJ."""
+        baixar_com_retomada = _pagination.baixar_com_retomada
         return str(baixar_com_retomada(
             inp,
             tribunal=self.TRIBUNAL_NAME,
             metodo="cpopg",
-            opcoes=OpcoesDaPasta(unidade="item"),
+            opcoes=_pagination.OpcoesDaPasta(unidade="item"),
             baixar=lambda retomada: self._baixar(cnjs, pecas_dir, retomada),
         ))
 
     def _ler_pasta(self, pasta: PastaDeRetomada, *, pecas: bool = False) -> pd.DataFrame:
         """A tabela da pasta; o processo ausente que a versão 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
-        return nao_encontrado_na_linha_so_com_numero(tabela_da_retomada(
+        tabela_da_retomada = _pagination.tabela_da_retomada
+        return _consulta_padrao.nao_encontrado_na_linha_so_com_numero(tabela_da_retomada(
             pasta, lambda _: self._tabela([], [], pecas=pecas), tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
         ))
 
     def _tabela(self, consultas: list[_Consulta], cnjs: list[str], *, pecas: bool) -> pd.DataFrame:
         """As linhas das ``consultas``, como no :meth:`cpopg`; com ``pecas``, as colunas das peças."""
         htmls = [c.bruto for c in consultas]
-        rows = linhas_de_processos(cnjs, htmls, [c.motivo for c in consultas], parse=self._ler_detalhe, logger=logger)
+        rows = _consulta_em_lote.linhas_de_processos(
+            cnjs, htmls, [c.motivo for c in consultas], parse=self._ler_detalhe, logger=logger
+        )
         df = _detalhe_em_dataframe(rows, COLUNA_MOTIVO_FALHA)
         if pecas:
             df["pecas"] = [c.pecas for c in consultas]
@@ -360,7 +410,9 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _consultar(self, cnj: str, pecas_dir: str | None) -> _Consulta:
         """A consulta de um CNJ (peças só com ``pecas_dir``)."""
-        html, motivo = consultar_processo(self._fetch_one, cnj, tribunal=self.TRIBUNAL_NAME, logger=logger)
+        html, motivo = _consulta_em_lote.consultar_processo(
+            self._fetch_one, cnj, tribunal=self.TRIBUNAL_NAME, logger=logger
+        )
         if html is None or pecas_dir is None:
             return _Consulta(html, motivo, [], [])
         return self._pecas_do_processo(cnj, html, pecas_dir)
@@ -447,11 +499,13 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 "htmls and id_cnj_list must have the same length "
                 f"({len(htmls)} != {len(id_cnj_list)})"
             )
-        rows = linhas_de_processos(
+        rows = _consulta_em_lote.linhas_de_processos(
             id_cnj_list,
             htmls,
             [None] * len(htmls),
-            parse=lambda html: self._ler_detalhe(conferir(html, DETALHE, self.TRIBUNAL_NAME)),
+            parse=lambda html: self._ler_detalhe(
+                _download_mod.conferir(html, _download_mod.DETALHE, self.TRIBUNAL_NAME)
+            ),
             logger=logger,
         )
         self._avisar(id_cnj_list, [r.pop(COLUNA_MOTIVO_FALHA) for r in rows], "cpopg_parse")
@@ -585,7 +639,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             >>> df = trf5.vinculos(["0801032-05.2019.4.05.8103", "0031394-13.2025.4.05.8103"])
             >>> df[["id_cnj", "situacao", "sentido", "processo_vinculado", "classe"]]
         """
-        inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
+        inp = _schemas_gerais.InputVinculos.model_validate({"processos": processos, "retomada": retomada})
         self._comecar_lote()
         incompletos: list[str] = []
 
@@ -595,12 +649,12 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 incompletos.append(numero)
             return lidos
 
-        fonte = FonteDeVinculos(self.TRIBUNAL_NAME, "cpopg", ler, logger)
-        tabela = coletar_vinculos(
+        fonte = _vinculos_mod.FonteDeVinculos(self.TRIBUNAL_NAME, "cpopg", ler, logger)
+        tabela = _vinculos_mod.coletar_vinculos(
             inp, fonte, sleep_time=self.sleep_time,
             encerrar=self._sessao_recusada_sempre, segue=self._bloqueio_e_de_parte,
         )
-        avisar_falhas_dos_vinculos(
+        _vinculos_mod.avisar_falhas_dos_vinculos(
             tabela, self._rotulo("vinculos"), sinal_nao_encontrado=self._sinal_nao_encontrado("vinculos")
         )
         self._avisar_derivados_incompletos(tabela, incompletos)
@@ -615,10 +669,10 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         do_detalhe, motivo = self._consultar_vinculos(self._principal_na_sessao, numero)
         # Com o bloqueio ou a sessão que não se renova, outro pedido só insiste na recusa.
         if motivo in MOTIVOS_QUE_ENCERRAM or self._renovacoes_falhas:
-            return VinculosLidos([], motivo=motivo)
+            return _vinculos_mod.VinculosLidos([], motivo=motivo)
         self.intervalo_entre_pedidos.marcar_pedido()
-        principal, lidos = do_detalhe or VinculosLidos([]), self._ler_derivados(numero)
-        return VinculosLidos(
+        principal, lidos = do_detalhe or _vinculos_mod.VinculosLidos([]), self._ler_derivados(numero)
+        return _vinculos_mod.VinculosLidos(
             [*principal.vinculos, *lidos.vinculos],
             lidos.incompletos,
             motivo_de_varios_pedidos(motivo, principal.motivo, lidos.motivo),
@@ -626,15 +680,19 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _consultar_vinculos(self, consultar: Callable[[str], _T], numero: str) -> tuple[_T | None, str | None]:
         """``consultar(numero)``, com a sessão renovada se preciso, e o motivo da falha."""
-        return consultar_processo(
+        return _consulta_em_lote.consultar_processo(
             partial(self._renovando_a_sessao, consultar), numero, tribunal=self.TRIBUNAL_NAME, logger=logger
         )
 
     def _principal_na_sessao(self, numero: str) -> VinculosLidos:
-        ca = ca_da_busca(self._buscar(numero=numero), self.TRIBUNAL_NAME)
+        ca_fn = globals().get("ca_da_busca") or _download_mod.ca_da_busca
+        detalhe_fn = globals().get("fetch_detail") or _download_mod.fetch_detail
+        ca = ca_fn(self._buscar(numero=numero), self.TRIBUNAL_NAME)
         if not ca:
-            return VinculosLidos([], motivo=MOTIVO_NAO_ENCONTRADO)
-        return VinculosLidos(principal_do_detalhe(fetch_detail(self, self.BASE_URL, ca), numero))
+            return _vinculos_mod.VinculosLidos([], motivo=MOTIVO_NAO_ENCONTRADO)
+        return _vinculos_mod.VinculosLidos(
+            _vinculos_parse.principal_do_detalhe(detalhe_fn(self, self.BASE_URL, ca), numero)
+        )
 
     def _ler_derivados(self, numero: str) -> VinculosLidos:
         """Os derivados de ``numero``, com a busca dividida por data quando a página não mostra todos.
@@ -646,7 +704,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         def buscar(inicio: date | None, fim: date | None) -> PaginaDeDerivados | None:
             def na_sessao(referencia: str) -> PaginaDeDerivados:
                 pagina = self._buscar(referencia=referencia, autuacao=(inicio, fim))
-                return derivados_da_busca(pagina, self.TRIBUNAL_NAME)
+                return _vinculos_parse.derivados_da_busca(pagina, self.TRIBUNAL_NAME)
 
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 pagina, motivo = self._consultar_vinculos(na_sessao, numero)
@@ -655,13 +713,13 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
         inteira = buscar(None, None)
         if inteira is None:
-            return VinculosLidos([], motivo=motivos[-1])
-        fim = hoje()
+            return _vinculos_mod.VinculosLidos([], motivo=motivos[-1])
+        fim = _divisao_coleta.hoje()
         # O derivado é autuado depois do principal; os lados abertos da divisão cobrem a exceção.
-        inicio = date(min(max(int(split_cnj(numero)["ano"]), 1900), fim.year), 1, 1)
-        achados, completos = dividir_por_data(inteira, buscar, inicio, fim)
+        inicio = date(min(max(int(_cnj.split_cnj(numero)["ano"]), 1900), fim.year), 1, 1)
+        achados, completos = _derivados.dividir_por_data(inteira, buscar, inicio, fim)
         em_ordem = (achados[codigo] for codigo in sorted(achados, key=int))
-        return VinculosLidos(
+        return _vinculos_mod.VinculosLidos(
             [derivado for derivado in em_ordem if derivado["processo_vinculado"] != numero],
             # Com a falha, o motivo já diz por que faltam.
             incompletos=not completos and motivos[-1] is None,
@@ -738,7 +796,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         try:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 conteudo = self._baixar_documento(ca_na_sessao, doc_id)
-        except SessaoExpiradaError as exc:
+        except _download_mod.SessaoExpiradaError as exc:
             if sessao.renovada:
                 sessao.redirecionadas += 1
                 if sessao.redirecionadas >= _REDIRECIONADAS_QUE_ENCERRAM:
@@ -755,7 +813,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _sessao_renovada_expirada(self, cnj: str, doc_id: str) -> SessaoRenovadaExpiradaError:
         """O erro que encerra as peças de ``cnj``; a mensagem é a linha do log do encerramento."""
-        return SessaoRenovadaExpiradaError(
+        return _download_mod.SessaoRenovadaExpiradaError(
             f"{self.TRIBUNAL_NAME} peça: a peça {doc_id} do {cnj} é a {_REDIRECIONADAS_QUE_ENCERRAM}ª seguida "
             "redirecionada ao login depois da renovação da sessão; a sessão renovada expirou de novo, e as peças "
             "restantes do processo vão para pecas_falhas sem ser pedidas."

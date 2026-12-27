@@ -12,7 +12,6 @@ as súmulas, HTTP 500 (3 de 3 no mesmo dia).
 """
 from __future__ import annotations
 
-import logging
 import re
 
 import requests
@@ -20,11 +19,9 @@ import requests
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
-from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
+from juscraper.utils.lote import codigo_da_celula
 
 from .download import PORTAL
-
-logger = logging.getLogger("juscraper.tjpi")
 
 PERFIL_ACORDAO = "acordao"
 """Perfil HTTP do inteiro teor, declarado em ``TJPIScraper.perfis_http``."""
@@ -99,6 +96,3 @@ def conteudo_do_documento(resposta: requests.Response, id_documento: str) -> byt
 def _tem_a_decisao(bloco: HtmlElement) -> bool:
     """Se o bloco traz texto, além da citação que o portal põe no fim, ou a decisão digitalizada."""
     return bool(css_select(bloco, "img") or _CITACAO_NO_FIM.sub("", element_text(bloco)).strip())
-
-
-LOTE_ACORDAOS = DownloadEmLote(colunas=("id_documento",), logger=logger, sinal_nao_encontrado=_SEM_DOCUMENTO)

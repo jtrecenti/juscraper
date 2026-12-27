@@ -6,15 +6,11 @@ import os
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
-import requests
-from pydantic import ValidationError
-
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd, pydantic, requests, valor_sob_demanda
 
 from ...common.avisos import avisar
-from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -27,33 +23,54 @@ from ...core.failures import (
 from ...core.http import HTTPScraper
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, sem_o_processo
-from ...core.tls import montar_tls_navegador
-from ...schemas import InputVinculos
-from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
-from ...utils.consulta_padrao import Padronizar, nao_encontrado_na_linha_so_com_numero, padronizar_pje
-from ...utils.lote import arquivo_sumiu
-from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
-from ...utils.params import raise_on_extra_kwargs
-from ...utils.vinculos import (
-    FonteDeVinculos,
-    VinculosLidos,
-    avisar_falhas_dos_vinculos,
-    coletar_nos_graus,
-    coletar_vinculos,
-)
-from .download import (
-    API_HEADERS,
-    PROCESSOS_COM_O_NUMERO,
-    AplicacaoPJe,
-    baixar_dados_do_numero,
-    baixar_documento,
-    baixar_processo,
-    motivo_dos_recursos,
-    token_valido,
-)
-from .parse import COLUNAS_DETALHE, _itens, parse_processo, tabela_de_processos
-from .schemas import CnjInputPJe
-from .vinculos import vinculos_dos_dados
+from ...utils.pagination._chamada import PastaDeRetomada
+from .aplicacao import AplicacaoPJe
+
+if TYPE_CHECKING:
+    from ... import schemas as _schemas_gerais
+    from ...common import cnj as _cnj
+    from ...core import tls as _tls
+    from ...schemas import InputVinculos
+    from ...utils import consulta_em_lote as _consulta_em_lote
+    from ...utils import consulta_padrao as _consulta_padrao
+    from ...utils import lote as _lote
+    from ...utils import pagination as _pagination
+    from ...utils import params as _params
+    from ...utils import vinculos as _vinculos_mod
+    from ...utils.consulta_padrao import Padronizar
+    from ...utils.pagination import Retomada
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from . import vinculos as _pje_vinculos
+    from .schemas import CnjInputPJe
+else:
+    _schemas_gerais = modulo_sob_demanda("juscraper.schemas")
+    _cnj = modulo_sob_demanda("juscraper.common.cnj")
+    _tls = modulo_sob_demanda("juscraper.core.tls")
+    _consulta_em_lote = modulo_sob_demanda("juscraper.utils.consulta_em_lote")
+    _consulta_padrao = modulo_sob_demanda("juscraper.utils.consulta_padrao")
+    _lote = modulo_sob_demanda("juscraper.utils.lote")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _vinculos_mod = modulo_sob_demanda("juscraper.utils.vinculos")
+    _download_mod = modulo_sob_demanda("juscraper.courts._pje_api.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts._pje_api.parse")
+    _pje_vinculos = modulo_sob_demanda("juscraper.courts._pje_api.vinculos")
+
+    _PATCHAVEIS = {
+        "baixar_dados_do_numero": _download_mod,
+        "baixar_documento": _download_mod,
+        "parse_processo": _parse_mod,
+        "token_valido": _download_mod,
+    }
+
+    def __getattr__(nome: str) -> object:
+        """Mantém símbolos patcháveis em testes acessíveis sem carregar ``download`` nem ``parse`` no import."""
+        if nome in _PATCHAVEIS:
+            valor = getattr(_PATCHAVEIS[nome], nome)
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 _Consulta = ConsultaComPecas[dict[str, Any]]
 """Consulta de um CNJ, com os envelopes JSON em ``bruto``."""
@@ -105,7 +122,12 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
     #: Schema dos argumentos do ``cposg`` (``extra="forbid"``).
     INPUT_CPOSG: type[CnjInputPJe]
     #: Leva a saída do ``cpopg`` e do ``cposg`` ao formato comum de ``jus.cpopg`` e ``jus.cposg``.
-    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_pje, "cposg": padronizar_pje}
+    if TYPE_CHECKING:
+        PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]]
+    else:
+        PADRAO_DA_CONSULTA = valor_sob_demanda(
+            lambda: {"cpopg": _consulta_padrao.padronizar_pje, "cposg": _consulta_padrao.padronizar_pje}
+        )
 
     def __init__(
         self,
@@ -126,10 +148,10 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _configure_session(self, session: requests.Session) -> None:
         """Cabeçalhos de uma chamada XHR do Chrome e TLS de navegador nas instalações que o exigem."""
-        session.headers.update(API_HEADERS)
+        session.headers.update(_download_mod.API_HEADERS)
         bases = [app.api_url for app in (self.APLICACAO_1G, self.APLICACAO_2G) if app.tls_navegador]
         if bases:
-            montar_tls_navegador(session, bases, self.TRIBUNAL_NAME)
+            _tls.montar_tls_navegador(session, bases, self.TRIBUNAL_NAME)
 
     # --- internos -------------------------------------------------------
 
@@ -140,10 +162,10 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         rotulo = f"{type(self).__name__}.{endpoint}"
         try:
             inp = schema.model_validate({"id_cnj": id_cnj, **kwargs}, context={"metodo": rotulo})
-        except ValidationError as exc:
-            raise_on_extra_kwargs(exc, rotulo, schema_cls=schema)
+        except pydantic.ValidationError as exc:
+            _params.raise_on_extra_kwargs(exc, rotulo, schema_cls=schema)
             raise
-        return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
+        return inp, [_cnj.cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _alvo(self, endpoint: str) -> tuple[type[CnjInputPJe], AplicacaoPJe]:
         """Schema de entrada e instalação que atendem ``cpopg`` ou ``cposg``."""
@@ -167,14 +189,15 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
         def consultar(cnj: str) -> _Consulta:
             consulta = self._consultar(cnj, app, pecas_dir)
-            if consulta.bruto is not None and PROCESSOS_COM_O_NUMERO in consulta.bruto:
-                repetidos[format_cnj(cnj)] = consulta.bruto[PROCESSOS_COM_O_NUMERO]
+            if consulta.bruto is not None and _download_mod.PROCESSOS_COM_O_NUMERO in consulta.bruto:
+                repetidos[_cnj.format_cnj(cnj)] = consulta.bruto[_download_mod.PROCESSOS_COM_O_NUMERO]
             return consulta
 
+        consultar_em_lote = _consulta_em_lote.consultar_em_lote
         with _avisando_mesmo_numero(repetidos, f"{type(self).__name__}.{endpoint}"):
             return consultar_em_lote(
                 cnjs,
-                LoteDeItens[str, _Consulta](
+                _consulta_em_lote.LoteDeItens[str, _Consulta](
                     consultar,
                     lambda _cnj, motivo: _Consulta(None, motivo, [], []),
                     sleep_time=self.sleep_time,
@@ -182,9 +205,9 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
                     motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
                     # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
                     sem_dados=sem_o_processo,
-                    valido=numero_de_processo_valido,
+                    valido=_cnj.numero_de_processo_valido,
                     # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
-                    refazer=None if pecas_dir is None else partial(arquivo_sumiu, "pecas"),
+                    refazer=None if pecas_dir is None else partial(_lote.arquivo_sumiu, "pecas"),
                 ),
                 retomada=retomada,
                 descricao=f"{self.TRIBUNAL_NAME} {endpoint}",
@@ -192,14 +215,16 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:
         """A consulta de um CNJ (peças só com ``pecas_dir``)."""
-        bruto, motivo = consultar_processo(
-            lambda c: baixar_processo(self._request_with_retry, app, format_cnj(c), sleep_time=self.sleep_time),
+        bruto, motivo = _consulta_em_lote.consultar_processo(
+            lambda c: _download_mod.baixar_processo(
+                self._request_with_retry, app, _cnj.format_cnj(c), sleep_time=self.sleep_time
+            ),
             cnj,
             tribunal=self.TRIBUNAL_NAME,
             logger=self._logger,
         )
         # O processo com recurso paginado que falhou sai com os dados e o motivo dele (baixar_processo).
-        motivo = motivo or motivo_dos_recursos(bruto)
+        motivo = motivo or _download_mod.motivo_dos_recursos(bruto)
         if bruto is None or pecas_dir is None:
             return _Consulta(bruto, motivo, [], [])
         consulta = self._pecas_do_processo(cnj, bruto, app, pecas_dir)
@@ -222,9 +247,13 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
                 "Baixe de novo com o *_download."
             )
         # O motivo do recurso que falhou vem no bruto, também no fluxo em duas etapas.
-        motivos = [motivo or motivo_dos_recursos(bruto) for bruto, motivo in zip(brutos, motivos, strict=True)]
-        rows = linhas_de_processos(id_cnj_list, brutos, motivos, parse=parse_processo, logger=self._logger)
-        return [linha_com_colunas(row, ("id_cnj", *COLUNAS_DETALHE)) for row in rows]
+        motivos = [
+            motivo or _download_mod.motivo_dos_recursos(bruto)
+            for bruto, motivo in zip(brutos, motivos, strict=True)
+        ]
+        ler = globals().get("parse_processo") or _parse_mod.parse_processo
+        rows = _consulta_em_lote.linhas_de_processos(id_cnj_list, brutos, motivos, parse=ler, logger=self._logger)
+        return [linha_com_colunas(row, ("id_cnj", *_parse_mod.COLUNAS_DETALHE)) for row in rows]
 
     def _avisar_dos_numeros(self, cnjs: Sequence[object], metodo: str) -> None:
         """Gancho do tribunal, antes dos pedidos: avisa do número que deve estar em outro lugar. Aqui, nada."""
@@ -247,7 +276,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             raise TypeError(f"{type(self).__name__}.{metodo} exige id_cnj_list com a lista de brutos")
         rows = self._linhas(brutos, id_cnj_list, [None] * len(brutos))
         self._avisar(id_cnj_list, [row.pop(COLUNA_MOTIVO_FALHA) for row in rows], metodo)
-        return tabela_de_processos(rows, ["id_cnj", *COLUNAS_DETALHE])
+        return _parse_mod.tabela_de_processos(rows, ["id_cnj", *_parse_mod.COLUNAS_DETALHE])
 
     def _download(
         self, endpoint: str, metodo: str, id_cnj: str | Iterable[str], **kwargs: Any
@@ -272,24 +301,26 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         self, inp: CnjInputPJe, cnjs: list[str], app: AplicacaoPJe, endpoint: str, pecas_dir: str | None
     ) -> str:
         """O lote com a pasta de ``inp.retomada``; devolve a pasta, com a linha de cada CNJ."""
+        baixar_com_retomada = _pagination.baixar_com_retomada
         return str(baixar_com_retomada(
             inp,
             tribunal=self.TRIBUNAL_NAME,
             metodo=endpoint,
-            opcoes=OpcoesDaPasta(unidade="item"),
+            opcoes=_pagination.OpcoesDaPasta(unidade="item"),
             baixar=lambda retomada: self._baixar(cnjs, app, endpoint, pecas_dir, retomada),
         ))
 
     def _ler_pasta(self, pasta: PastaDeRetomada, endpoint: str, *, pecas: bool = False) -> pd.DataFrame:
         """A tabela da pasta; o processo ausente que a versão 0.7.0 gravou sem motivo sai ``nao_encontrado``."""
-        return nao_encontrado_na_linha_so_com_numero(tabela_da_retomada(
+        tabela_da_retomada = _pagination.tabela_da_retomada
+        return _consulta_padrao.nao_encontrado_na_linha_so_com_numero(tabela_da_retomada(
             pasta, lambda _: self._tabela([], [], pecas=pecas), tribunal=self.TRIBUNAL_NAME, metodo=endpoint,
         ))
 
     def _tabela(self, consultas: list[_Consulta], cnjs: list[str], *, pecas: bool) -> pd.DataFrame:
         """As linhas das ``consultas``, com ``motivo_falha`` por último e, com ``pecas``, as colunas das peças."""
         rows = self._linhas([c.bruto for c in consultas], cnjs, [c.motivo for c in consultas])
-        df = tabela_de_processos(rows, ["id_cnj", *COLUNAS_DETALHE, COLUNA_MOTIVO_FALHA])
+        df = _parse_mod.tabela_de_processos(rows, ["id_cnj", *_parse_mod.COLUNAS_DETALHE, COLUNA_MOTIVO_FALHA])
         # Sem isto, o primeiro CNJ que falha põe motivo_falha logo depois de id_cnj.
         df[COLUNA_MOTIVO_FALHA] = df.pop(COLUNA_MOTIVO_FALHA)
         if pecas:
@@ -335,7 +366,10 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         self._intervalo_pecas.marcar_pedido()
         id_processo = bruto["busca"]["idProcesso"]
         proc_dir = Path(base_dir) / cnj
-        pecas = [self._peca(cnj, doc, proc_dir, app, id_processo) for doc in _itens(bruto.get("documentos") or [])]
+        pecas = [
+            self._peca(cnj, doc, proc_dir, app, id_processo)
+            for doc in _parse_mod.itens_das_paginas(bruto.get("documentos") or [])
+        ]
         return baixar_pecas(bruto, pecas, rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=self._logger)
 
     def _peca(
@@ -348,7 +382,8 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         """
         id_documento = _id_documento(doc)
         falha = {"id": id_documento, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
-        if not token_valido(id_documento):
+        validar_token = globals().get("token_valido") or _download_mod.token_valido
+        if not isinstance(id_documento, str) or not validar_token(id_documento):
             self._logger.warning("Peça do %s pulada: id de documento inválido %r", cnj, id_documento)
             return falha
         path = proc_dir / f"{id_documento}.pdf"
@@ -359,8 +394,9 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _pedir_documento(self, app: AplicacaoPJe, id_documento: str, id_processo: str) -> bytes:
         """O PDF do documento, a ``sleep_time`` ou mais do fim do pedido anterior (dos envelopes, na 1ª peça)."""
+        baixar = globals().get("baixar_documento") or _download_mod.baixar_documento
         with self._intervalo_pecas.pedido(self.sleep_time):
-            return baixar_documento(self._request_with_retry, app, id_documento, id_processo)
+            return baixar(self._request_with_retry, app, id_documento, id_processo)
 
     # --- API pública ----------------------------------------------------
 
@@ -586,20 +622,21 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             >>> df = trf1.vinculos(["1008828-35.2021.4.01.3502", "1014683-55.2022.4.01.3600"])
             >>> df[["id_cnj", "fonte", "situacao", "sentido", "processo_vinculado", "classe"]]
         """
-        inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
+        inp = _schemas_gerais.InputVinculos.model_validate({"processos": processos, "retomada": retomada})
         self._avisar_dos_numeros(inp.processos, "vinculos")
-        tabela = coletar_nos_graus(inp, self._vinculos_do_grau)
-        avisar_falhas_dos_vinculos(tabela, f"{type(self).__name__}.vinculos")
+        tabela = _vinculos_mod.coletar_nos_graus(inp, self._vinculos_do_grau)
+        _vinculos_mod.avisar_falhas_dos_vinculos(tabela, f"{type(self).__name__}.vinculos")
         return tabela
 
     def _vinculos_do_grau(self, inp: InputVinculos, grau: str) -> pd.DataFrame:
         """A tabela do :meth:`vinculos` com o que a consulta de ``grau`` diz."""
         _, app = self._alvo(grau)
+        baixar_dados = globals().get("baixar_dados_do_numero") or _download_mod.baixar_dados_do_numero
 
-        def ler(numero: str) -> VinculosLidos:
-            brutos = baixar_dados_do_numero(self._request_with_retry, app, numero, sleep_time=self.sleep_time)
+        def ler(numero: str) -> _vinculos_mod.VinculosLidos:
+            brutos = baixar_dados(self._request_with_retry, app, numero, sleep_time=self.sleep_time)
             motivo = None if brutos else MOTIVO_NAO_ENCONTRADO
-            return VinculosLidos(vinculos_dos_dados(brutos, numero, grau), motivo=motivo)
+            return _vinculos_mod.VinculosLidos(_pje_vinculos.vinculos_dos_dados(brutos, numero, grau), motivo=motivo)
 
-        fonte = FonteDeVinculos(self.TRIBUNAL_NAME, grau, ler, self._logger)
-        return coletar_vinculos(inp, fonte, sleep_time=self.sleep_time)
+        fonte = _vinculos_mod.FonteDeVinculos(self.TRIBUNAL_NAME, grau, ler, self._logger)
+        return _vinculos_mod.coletar_vinculos(inp, fonte, sleep_time=self.sleep_time)
