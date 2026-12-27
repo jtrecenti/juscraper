@@ -969,11 +969,21 @@ instalado e de um computador com tela:</p>
 <span class="n">tse</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tse"</span><span class="p">)</span>  <span class="c1"># ou jus.scraper("tse", navegador="/caminho/do/chrome")</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"propaganda antecipada"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="n">tre_sp</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"abuso de poder"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">tribunal</span><span class="o">=</span><span class="s2">"tre-sp"</span><span class="p">)</span>
+<span class="n">consultas</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
+    <span class="s2">""</span><span class="p">,</span>
+    <span class="n">classe</span><span class="o">=</span><span class="s2">"Consulta"</span><span class="p">,</span>
+    <span class="n">tipo_decisao</span><span class="o">=</span><span class="p">[</span><span class="s2">"Acórdão"</span><span class="p">,</span> <span class="s2">"Resolução"</span><span class="p">,</span> <span class="s2">"Decisão monocrática"</span><span class="p">],</span>
+    <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/01/2020"</span><span class="p">,</span>
+    <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/12/2020"</span><span class="p">,</span>
+<span class="p">)</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">classe</span></code> recebe o nome ou a sigla de <code class="docutils literal notranslate"><span class="pre">listar_classes()</span></code>. Com ela ou com uma
+data, o termo pode ficar em branco (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>), e a busca traz tudo o que os filtros
+alcançam.</p>
 <p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> não roda no Google Colab nem em CI. Se o hCaptcha mostrar um desafio
 na janela, a coleta para com <code class="docutils literal notranslate"><span class="pre">TokenDoCaptchaError</span></code>; se a API recusar o token
-duas vezes na mesma página, com <code class="docutils literal notranslate"><span class="pre">VerificacaoAntirroboError</span></code>. O erro do servidor
+três vezes na mesma página, com <code class="docutils literal notranslate"><span class="pre">VerificacaoAntirroboError</span></code>. O erro do servidor
 (HTTP 429 ou 5xx) é repetido com um token novo a cada tentativa, como manda o
 perfil <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> de <code class="docutils literal notranslate"><span class="pre">politica=</span></code> (três tentativas por padrão); se persiste, a coleta
 para com <code class="docutils literal notranslate"><span class="pre">ServidorDaBuscaError</span></code>. Nos três casos, espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000

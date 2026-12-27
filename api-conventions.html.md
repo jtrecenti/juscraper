@@ -148,6 +148,7 @@ específico desse erro), com os parâmetros que satisfazem o portal. Uma
 | `cjsg` do TJPI                       | `pesquisa` (os filtros não bastam)                                                                                                                                      |
 | `cjsg` do TJRJ                       | `pesquisa`                                                                                                                                                              |
 | `cjsg` do TRF3                       | `pesquisa` ou um filtro                                                                                                                                                 |
+| `cjsg` do TSE                        | `pesquisa`, `classe` ou uma data (`tribunal` e `tipo_decisao` não bastam: a busca seria o acervo inteiro, e a API só entrega os primeiros 10.000 resultados)            |
 | `listar_comunicacoes` do ComunicaCNJ | `pesquisa` ou `numero_processo`                                                                                                                                         |
 
 Quando um portal recusa a busca mesmo assim, o erro traz a mensagem do
@@ -245,7 +246,7 @@ Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores`, os `orgaos` e a
 `classe` do TJBA, a classe, o órgão, o relator e o `tipo_processo` do TJRS, a classe do TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud, o relator, a classe e o órgão do
-TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna “Filtrar por” do STM. Todos seguem uma regra só:
+TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna “Filtrar por” do STM, a classe do TSE. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -259,6 +260,9 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna “Filtrar por” do STM.
   (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
   o sufixo do juiz de direito leva também a opção com ele (`"X"` traz `"X"`
   e `"X (JD Convocado)"`).
+- Na `classe` do TSE, valem o nome e a sigla, e os dois levam a todas as siglas
+  da classe: `"Consulta"`, `"CTA"` e `"CtaEl"` trazem as mesmas decisões, das
+  siglas `CTA`, `CTA_` e `CtaEl`. Para ficar com uma só, filtre a coluna `siglaClasse`.
 - No `cjpg` do TJMG e no `cjsg` dele com `base` diferente de `"acordaos"`, o
   portal aceita um código só por filtro, e um mesmo juiz pode ter mais de um.
   Esse nome levanta `ValueError` com as opções, e o código entre parênteses
@@ -293,7 +297,7 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna “Filtrar por” do STM.
   para trazê-los, repita a busca com cada um, com o espaço.
 - A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
   listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
-  TJPA, o menu “Filtrar por” do STM, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
+  TJPA, o menu “Filtrar por” do STM, as classes do TSE, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
   primeira busca que a usa e fica guardada no raspador, sem prazo de
   validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem

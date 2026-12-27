@@ -468,7 +468,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.tse.client.TSEScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tse.client.</span></span><span class="sig-name descname"><span class="pre">TSEScraper</span></span><a class="headerlink" href="#juscraper.courts.tse.client.TSEScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">TokenNoNavegadorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE" title="juscraper.courts.tse.schemas.InputCJSGTSE"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTSE</span></code></a>]</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">TokenNoNavegadorMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgComCatalogos</span></code>[<a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE" title="juscraper.courts.tse.schemas.InputCJSGTSE"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTSE</span></code></a>], <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE" title="juscraper.courts.tse.schemas.InputCJSGTSE"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTSE</span></code></a>]</p>
 <p>Raspador do Tribunal Superior Eleitoral.</p>
 <p>Cobre a busca de jurisprudência do TSE e dos TREs (<a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.cjsg" title="juscraper.courts.tse.client.TSEScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>), que
 precisa do Chrome da máquina para o captcha, e o que o portal entrega sem
@@ -536,7 +536,8 @@ coleta para.</p>
 (<code class="docutils literal notranslate"><span class="pre">AND</span></code>, <code class="docutils literal notranslate"><span class="pre">OR</span></code>, <code class="docutils literal notranslate"><span class="pre">NOT</span></code>, aspas para a frase exata). Palavras
 soltas trazem as decisões com todas elas. <code class="docutils literal notranslate"><span class="pre">E</span></code>, <code class="docutils literal notranslate"><span class="pre">OU</span></code> e
 <code class="docutils literal notranslate"><span class="pre">NÃO</span></code>, que o formulário do portal traduz, aqui são palavras
-comuns.</p></li>
+comuns. Pode ser <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> com <code class="docutils literal notranslate"><span class="pre">classe</span></code> ou uma data, para listar
+tudo o que os filtros alcançam.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgtse"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTSE</span></code>.</p></li>
 </ul>
@@ -559,10 +560,11 @@ explícitas, as páginas vêm como a API as serviu.</p>
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> ausente, ou filtro desconhecido.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Data inválida, início posterior ao fim, <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>
-    ou <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> desconhecido, ou página além dos
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Data inválida, início posterior ao fim, <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>,
+    <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> ou <code class="docutils literal notranslate"><span class="pre">classe</span></code> desconhecidos, ou página além dos
     primeiros 10.000 resultados.</p></li>
-<li><p><strong>ValidationError</strong> – Filtro inválido, como <code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code> acima de 250.</p></li>
+<li><p><strong>ValidationError</strong> – Filtro inválido, como <code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code> acima de
+    250, ou busca sem <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code> nem data.</p></li>
 <li><p><strong>TokenDoCaptchaError</strong> – O Chrome não deu o token (o hCaptcha pediu um
     desafio, a janela foi fechada, ou não há Chrome, Chromium ou
     Edge instalado); fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.core.token_no_navegador</span></code>.</p></li>
@@ -628,6 +630,16 @@ chaves da API saem com o nome dela (<code class="docutils literal notranslate"><
 <span class="gp">... </span>    <span class="n">tipo_decisao</span><span class="o">=</span><span class="p">[</span><span class="s2">"Acórdão"</span><span class="p">,</span> <span class="s2">"Decisão monocrática"</span><span class="p">],</span>
 <span class="gp">... </span>    <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/01/2024"</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/12/2024"</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
+</pre></div>
+</div>
+<p>As consultas julgadas em 2020, sem termo de busca:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">consultas</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="s2">""</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">classe</span><span class="o">=</span><span class="s2">"Consulta"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">tipo_decisao</span><span class="o">=</span><span class="p">[</span><span class="s2">"Acórdão"</span><span class="p">,</span> <span class="s2">"Resolução"</span><span class="p">,</span> <span class="s2">"Decisão monocrática"</span><span class="p">],</span>
+<span class="gp">... </span>    <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/01/2020"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/12/2020"</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
 </pre></div>
 </div>
@@ -1021,6 +1033,12 @@ uma pasta temporária é criada no primeiro uso.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.classe">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">classe</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NomeOuLista</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.classe" title="Link para esta definição">¶</a></dt>
+<dd><p>Nomes ou siglas das classes, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TSEScraper.listar_classes()</span></code>. O portal guarda a mesma classe com mais de uma sigla: <code class="docutils literal notranslate"><span class="pre">Consulta</span></code>, <code class="docutils literal notranslate"><span class="pre">CTA</span></code> ou <code class="docutils literal notranslate"><span class="pre">CtaEl</span></code> trazem as três da consulta (<code class="docutils literal notranslate"><span class="pre">CTA</span></code>, <code class="docutils literal notranslate"><span class="pre">CTA_</span></code> e <code class="docutils literal notranslate"><span class="pre">CtaEl</span></code>). Com <code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tres&quot;</span></code>, uma sigla pode ser outra classe em algum TRE (<code class="docutils literal notranslate"><span class="pre">REC</span></code>, por exemplo): confira a coluna <code class="docutils literal notranslate"><span class="pre">classe</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tse.schemas.InputCJSGTSE.buscar_em">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">buscar_em</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NoneUsaOPadrao</span><span class="p"><span class="pre">[</span></span><span class="pre">BuscarEm</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'ementa'</span></span><a class="headerlink" href="#juscraper.courts.tse.schemas.InputCJSGTSE.buscar_em" title="Link para esta definição">¶</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> soma o texto completo da decisão aos campos da busca padrão, como a caixa “Incluir inteiro teor” do portal; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa o padrão.</p>
@@ -1172,6 +1190,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.tribunal"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.tribunal</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.tipo_decisao"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.tipo_decisao</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.classe"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.classe</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.buscar_em"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.buscar_em</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.tamanho_pagina</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tse.schemas.InputCJSGTSE.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGTSE.retomada</span></code></a></li>

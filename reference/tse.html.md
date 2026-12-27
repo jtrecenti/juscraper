@@ -4,7 +4,7 @@ Referência completa do raspador do TSE. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.tse.client.TSEScraper
 
-Base: `TokenNoNavegadorMixin`, `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTSE`](#juscraper.courts.tse.schemas.InputCJSGTSE)]
+Base: `TokenNoNavegadorMixin`, `PastaDeDownloadMixin`, `CjsgComCatalogos`[[`InputCJSGTSE`](#juscraper.courts.tse.schemas.InputCJSGTSE)], `CjsgScraper`[[`InputCJSGTSE`](#juscraper.courts.tse.schemas.InputCJSGTSE)]
 
 Raspador do Tribunal Superior Eleitoral.
 
@@ -61,7 +61,8 @@ coleta para.
     (`AND`, `OR`, `NOT`, aspas para a frase exata). Palavras
     soltas trazem as decisões com todas elas. `E`, `OU` e
     `NÃO`, que o formulário do portal traduz, aqui são palavras
-    comuns.
+    comuns. Pode ser `""` com `classe` ou uma data, para listar
+    tudo o que os filtros alcançam.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtse) de `InputCJSGTSE`.
 * **Tipo de retorno:**
@@ -81,10 +82,11 @@ explícitas, as páginas vêm como a API as serviu.
 
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `pesquisa` ausente, ou filtro desconhecido.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida, início posterior ao fim, `tribunal`
-        ou `tipo_decisao` desconhecido, ou página além dos
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida, início posterior ao fim, `tribunal`,
+        `tipo_decisao` ou `classe` desconhecidos, ou página além dos
         primeiros 10.000 resultados.
-  * **ValidationError** – Filtro inválido, como `tamanho_pagina` acima de 250.
+  * **ValidationError** – Filtro inválido, como `tamanho_pagina` acima de
+        250, ou busca sem `pesquisa`, `classe` nem data.
   * **TokenDoCaptchaError** – O Chrome não deu o token (o hCaptcha pediu um
         desafio, a janela foi fechada, ou não há Chrome, Chromium ou
         Edge instalado); fica em `juscraper.core.token_no_navegador`.
@@ -141,6 +143,18 @@ explícitas, as páginas vêm como a API as serviu.
 ...     tipo_decisao=["Acórdão", "Decisão monocrática"],
 ...     data_julgamento_inicio="01/01/2024",
 ...     data_julgamento_fim="31/12/2024",
+... )
+```
+
+As consultas julgadas em 2020, sem termo de busca:
+
+```pycon
+>>> consultas = tse.cjsg(
+...     "",
+...     classe="Consulta",
+...     tipo_decisao=["Acórdão", "Resolução", "Decisão monocrática"],
+...     data_julgamento_inicio="01/01/2020",
+...     data_julgamento_fim="31/12/2020",
 ... )
 ```
 
@@ -448,6 +462,10 @@ Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o
 #### *field* tipo_decisao *: NomeOuLista* *= None*
 
 Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
+
+#### *field* classe *: NomeOuLista* *= None*
+
+Nomes ou siglas das classes, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) de `TSEScraper.listar_classes()`. O portal guarda a mesma classe com mais de uma sigla: `Consulta`, `CTA` ou `CtaEl` trazem as três da consulta (`CTA`, `CTA_` e `CtaEl`). Com `tribunal="tres"`, uma sigla pode ser outra classe em algum TRE (`REC`, por exemplo): confira a coluna `classe`.
 
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
 

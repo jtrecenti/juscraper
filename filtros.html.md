@@ -77,6 +77,7 @@ Filtros de `InputCJSGTSE`, passados por `**kwargs`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `tribunal` (`str`, padrão `'tse'`). `"tse"`, `"tres"` (os 27 TREs juntos) ou um TRE (`"tre-sp"`).
 * `tipo_decisao` (`str | list[str] | None`, padrão `None`). Tipos de decisão, [pelo nome da opção](api-conventions.html.md#id1): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
+* `classe` (`str | list[str] | None`, padrão `None`). Nomes ou siglas das classes, [pelo nome da opção](api-conventions.html.md#id1) de :meth:`TSEScraper.listar_classes`. O portal guarda a mesma classe com mais de uma sigla: `Consulta`, `CTA` ou `CtaEl` trazem as três da consulta (`CTA`, `CTA_` e `CtaEl`). Com `tribunal="tres"`, uma sigla pode ser outra classe em algum TRE (`REC`, por exemplo): confira a coluna `classe`.
 * `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` soma o texto completo da decisão aos campos da busca padrão, como a caixa “Incluir inteiro teor” do portal; `None` usa o padrão.
 * `tamanho_pagina` (`int | None`, padrão `250`, de 1 a 250). Cada página pede um token do captcha; `None` usa o padrão.
 
