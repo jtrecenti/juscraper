@@ -78,8 +78,11 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
         É o ``motivo_na_pasta`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens`.
         Com a peça passageira, o processo sai na tabela sem ``motivo_falha``,
         mas a retomada o pede de novo, e :func:`baixar_pecas` pede só as peças
-        que faltam.
+        que faltam. A falha passageira vale também sobre o motivo definitivo
+        (o ``nao_encontrado`` de quem só pôde consultar parte das fontes).
         """
+        if self.motivo in MOTIVOS_DEFINITIVOS:
+            return self.passageira or self.motivo
         return self.motivo or self.passageira
 
 
@@ -251,12 +254,12 @@ def consultas_da_tabela(motivos: Sequence[object], pecas_falhas: Sequence[object
     return consultas
 
 
-def avisar_falhas_da_tabela(df: pd.DataFrame, rotulo: str) -> None:
+def avisar_falhas_da_tabela(df: pd.DataFrame, rotulo: str, *, sinal_nao_encontrado: str | None = None) -> None:
     """Os avisos do lote lidos da tabela do ``cpopg``: os processos e, com ``pecas_falhas``, as peças."""
     if df.empty:
         return
     cnjs = df["id_cnj"].tolist()
     motivos = [m if isinstance(m, str) else None for m in df[COLUNA_MOTIVO_FALHA]]
-    avisar_falhas_de_processos(cnjs, motivos, rotulo)
+    avisar_falhas_de_processos(cnjs, motivos, rotulo, sinal_nao_encontrado=sinal_nao_encontrado)
     if "pecas_falhas" in df.columns:
         avisar_falhas_de_pecas(cnjs, consultas_da_tabela(motivos, df["pecas_falhas"].tolist()), rotulo)

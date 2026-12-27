@@ -4,9 +4,12 @@ As tabelas que cruzam tribunais ficam em ``tests/schemas/test_domain_rejection.p
 """
 from __future__ import annotations
 
+import warnings
+
 import pytest
 from pydantic import ValidationError
 
+from juscraper.common.exceptions import TermoSoNaEmentaWarning
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from tests.tjrn._cjsg import FILTROS_SEM_EMENTA
 
@@ -120,3 +123,38 @@ def test_tjrn_aceita_termo_na_ementa_de_quem_tem(pesquisa, filtros):
 def test_nome_em_branco_e_sem_filtro(campo, valor):
     """O download mandava ``" "`` como a lista ``[" "]``, um filtro por nome em branco."""
     assert getattr(InputCJSGTJRN(pesquisa="x", **{campo: valor}), campo) is None
+
+
+@pytest.mark.parametrize(
+    ("filtros", "avisa"),
+    [
+        ({}, True),
+        ({"buscar_em": "ementa"}, False),
+        ({"buscar_em": "inteiro_teor"}, False),
+        ({"pesquisa": ""}, False),
+        ({"pesquisa": "de"}, False),
+        ({"decisoes": "Decisão"}, True),
+        ({"decisoes": "Decisão", "buscar_em": "ementa"}, True),
+        ({"decisoes": "Decisão", "buscar_em": "inteiro_teor"}, False),
+        ({"decisoes": "Acórdão"}, False),
+    ],
+)
+def test_termo_na_ementa_avisa_dos_tipos_sem_ementa(filtros, avisa):
+    """Monocráticas e sentenças quase nunca têm ementa, onde o termo é procurado (#1462)."""
+    with warnings.catch_warnings(record=True) as registro:
+        warnings.simplefilter("always")
+        InputCJSGTJRN(**{"pesquisa": "dano moral", **filtros})
+
+    mensagens = [str(aviso.message) for aviso in registro if aviso.category is TermoSoNaEmentaWarning]
+    assert len(mensagens) == avisa
+    assert all('buscar_em="inteiro_teor"' in mensagem for mensagem in mensagens)
+
+
+@pytest.mark.parametrize(
+    ("filtros", "cita_sentencas"), [({}, True), ({"grau": "2"}, False), ({"jurisdicoes": "TJ"}, False)]
+)
+def test_aviso_so_cita_as_sentencas_que_o_filtro_alcanca(filtros, cita_sentencas):
+    with pytest.warns(TermoSoNaEmentaWarning) as avisos:
+        InputCJSGTJRN(pesquisa="dano moral", **filtros)
+
+    assert ("sentenças" in str(avisos[0].message)) == cita_sentencas

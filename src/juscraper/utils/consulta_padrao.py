@@ -143,13 +143,14 @@ def advogados_da_coluna(partes: pd.DataFrame, ler: Callable[[Any], dict[str, obj
 
 
 # "Nome[ - OAB <oab>][ - CPF: <doc>| - CNPJ: <doc>] (<tipo>)[ <procuradoria>]"; o tipo pode ter um
-# parêntese dentro ("EXECUTADO(A)") e o nome, não. A procuradoria não começa por " - ".
+# parêntese dentro ("EXECUTADO(A)") e o nome, não. A procuradoria não começa por " - " nem por
+# parêntese, que é do tipo ("MINISTÉRIO PÚBLICO FEDERAL (MPF) (AUTOR)").
 _PARTICIPANTE_PJE = re.compile(
     r"^(?P<nome>.+?)"
-    r"(?: - OAB (?P<oab>[A-Z]{2}\s?\d+[A-Z]?))?"
+    r"(?: - OAB (?P<oab>[A-Z]{2}\s?\d+(?:-?[A-Z])?))?"
     r"(?: - (?:CPF|CNPJ): (?P<documento>[\dX*./-]+))?"
     r" \((?P<tipo>(?:[^()]|\([^()]*\))+)\)"
-    r"(?: (?P<procuradoria>[^-\s].*))?$"
+    r"(?: (?P<procuradoria>[^-(\s].*))?$"
 )
 
 

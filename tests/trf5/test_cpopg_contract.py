@@ -6,6 +6,7 @@ different form field IDs (``j_id162`` vs ``j_id165``).
 """
 from __future__ import annotations
 
+import re
 import tempfile
 
 import pandas as pd
@@ -80,6 +81,7 @@ def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
         "orgao_julgador",
         "polo_ativo",
         "polo_passivo",
+        "outros_interessados",
         "movimentacoes",
         "documentos",
     }
@@ -116,6 +118,20 @@ def test_cpopg_missing_process_keeps_detail_columns_empty() -> None:
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj", "motivo_falha"]
     _assert_detalhe_vazio(df)
     assert df.iloc[0]["motivo_falha"] == "nao_encontrado"
+
+
+@pytest.mark.parametrize("pasta", [None, "retomada"])
+@pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download", "vinculos"])
+@pytest.mark.usefixtures("txtcaptcha_falso")
+@responses.activate
+def test_aviso_do_ausente_diz_se_o_pje_1x_foi_consultado(metodo: str, pasta: str | None, tmp_path) -> None:
+    """O ``cpopg`` procura também no PJe 1.x, e o ``vinculos`` não: o aviso de cada um diz isso."""
+    _formulario()
+    _busca("search_no_results.html")
+
+    onde = "o vinculos não consulta o 1.x" if metodo == "vinculos" else "nem a consulta do PJe 2.x nem a do PJe 1.x"
+    with pytest.warns(UserWarning, match=rf"^TRF5Scraper\.{metodo}: .*: nao_encontrado\. .*{re.escape(onde)}"):
+        getattr(jus.scraper("trf5", sleep_time=0), metodo)(CNJ_AUSENTE, retomada=pasta and tmp_path / pasta)
 
 
 @responses.activate

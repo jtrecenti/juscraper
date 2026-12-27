@@ -243,11 +243,14 @@ def coletar_vinculos(
     )
 
 
-def avisar_falhas_dos_vinculos(tabela: pd.DataFrame, metodo: str) -> None:
+def avisar_falhas_dos_vinculos(
+    tabela: pd.DataFrame, metodo: str, *, sinal_nao_encontrado: str | None = None
+) -> None:
     """Um ``UserWarning`` com os números que falharam; o que falhou só numa das fontes sai com o nome dela.
 
     O ``nao_encontrado`` numa das duas fontes fica de fora: o agravo não está no 1º grau, nem o processo sem
-    recurso, no 2º.
+    recurso, no 2º. ``sinal_nao_encontrado`` é como em
+    :func:`~juscraper.core.failures.avisar_falhas_de_processos`.
     """
     fontes = set(tabela["fonte"])
     motivos: dict[str | None, dict[str, str]] = {}
@@ -266,8 +269,8 @@ def avisar_falhas_dos_vinculos(tabela: pd.DataFrame, metodo: str) -> None:
             ]
     avisar_falhas(
         falhas, metodo, "consulta(s) de processo", "Eles saem com uma linha nao_informado.",
-        sinal_nao_encontrado="a consulta pública não mostra o número, que pode não existir ou estar em segredo de "
-        "justiça",
+        sinal_nao_encontrado=sinal_nao_encontrado
+        or "a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça",
     )
 
 

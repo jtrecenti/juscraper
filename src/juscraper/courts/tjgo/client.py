@@ -13,6 +13,7 @@ from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, Retomada
 
@@ -47,6 +48,13 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
     cpopg = sem_cpopg
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJGO
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Todas as instâncias do seletor, com as turmas recursais (`segundo_grau`, `turmas_recursais`), sem "
+        "dizer o tipo da decisão",
+        por_pagina="50",
+        le_o_termo="Todas as palavras; aspas buscam a frase exata",
+        monocraticas=None,
+    )
     _cjsg_parse = staticmethod(cjsg_parse)
 
     USER_AGENT = (
@@ -88,7 +96,7 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no TJGO (Projudi).
+        """Busca decisões no TJGO (Projudi), do 2º grau e das turmas recursais, sem dizer o tipo de cada uma.
 
         A busca exige um token do Cloudflare Turnstile a cada termo; as
         páginas seguintes do mesmo termo vêm sem token. O raspador abre o
@@ -124,7 +132,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         compare com um termo muito comum antes de ler uma queda.
 
         Args:
-            pesquisa: Termo de busca livre; aspas duplas buscam a frase exata.
+            pesquisa: Termo de busca livre. Palavras soltas trazem as decisões
+                com todas elas; aspas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJGO) de :class:`InputCJSGTJGO`.
 

@@ -320,6 +320,40 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 *Fonte:* [#495](https://github.com/jtrecenti/juscraper/issues/495), [#573](https://github.com/jtrecenti/juscraper/pull/573). O juscraper recusa o redirecionamento e avisa que o portal mudou de endereço.
 
+### Duas palavras: as duas, ou qualquer uma
+
+**O que o sistema faz.** Na busca `dano moral`, a maioria dos portais traz as decisões com as duas palavras. Outros trazem as que têm qualquer uma delas. Para exigir as duas nestes, é preciso ligá-las com o operador do portal, e o operador não é o mesmo: `AND` no TJBA, no TJES e no TJRO; `E` ou `AND` no TJTO. No TJBA, no TJES e no TJRO, `E` não é operador.
+
+**Por que passa despercebido.** A página não diz como junta as palavras, e as primeiras decisões da lista costumam ter as duas. Quem escreve `usucapião E extraordinária` no portal errado também recebe resultados.
+
+**O efeito na pesquisa.** A mesma busca mede coisas diferentes em cada tribunal. Busca por `usucapião xqzwptk`, em que a segunda palavra não existe, em 25 e 26/12/2026:
+
+| Portal | Sem operador | Com `E` | Com `AND` | Entre aspas |
+| --- | ---: | ---: | ---: | ---: |
+| TJBA | 2.148 | 2.890.010 | 0 | 0 |
+| TJES | não medido | 1.870 | 0 | 0 |
+| TJRO | 2.966 | 2.966 | 0 | 0 |
+| TJTO | 2.055 | 0 | 0 | 0 |
+
+No TJBA, o `E` conta como mais uma palavra, que quase toda decisão tem. O Falcão, da Justiça do Trabalho, também traz qualquer uma (5.430 na mesma busca sem operador); os operadores dele não foram medidos.
+
+A mesma busca deu zero no TJSP, TJDFT, TJGO, TJMG, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRR, TJRS, TJSC, TRF3 e ComunicaCNJ, que exigem todas as palavras. As aspas buscam a frase exata em quase todos. Busca por `extraordinária usucapião`, nessa ordem, em 26/12/2026:
+
+| Portal | Sem aspas | Com aspas |
+| --- | ---: | ---: |
+| TJSP | 39.140 | 65 |
+| TJRS | 5.211 | 37 |
+| TJPR | 4.516 | 28 |
+| TJSC | 3.976 | 2 |
+| TJPE | 1.422 | 3 |
+| TJRJ (2ª instância, cível, 2023 e 2024) | 831 | 1 |
+| TJPB | 406 | 406 |
+| TJRN | 310 | 0 |
+
+No TJPB, as aspas não mudam nada, e não há como pedir a frase. O TJMT não foi medido: o portal respondia com HTTP 503 em 26/12/2026.
+
+*Fonte:* [#1465](https://github.com/jtrecenti/juscraper/issues/1465). O juscraper envia o termo como foi escrito; a docstring de cada `cjsg` diz, em `pesquisa`, como o portal junta as palavras, e `jus.cjsg` avisa quando os tribunais pedidos diferem.
+
 ### Outros filtros descartados
 
 - **TJRN:** a data em formato diferente é descartada, e um termo de busca feito só de preposições conta como busca vazia, que traz tudo.
@@ -634,7 +668,7 @@ Na busca do TJPI, o texto que o portal oferece para copiar em cada resultado tam
 
 ### Movimentações atrás de um botão
 
-**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras, e só as 10 primeiras partes de cada polo; o resto fica nos números de página sob cada tabela. No eproc do TRF6, ela mostra só os 10 últimos eventos, e os outros ficam atrás do link "Clique aqui para listar todos os eventos", no fim da página.
+**O que os sistemas fazem.** No TJSP, as movimentações do processo passaram a aparecer só depois do clique em "Exibir movimentações", cinco por vez. Na consulta de segundo grau do TJAL, a página do processo trazia a lista inteira de movimentações até 11/12/2026; em 23/12/2026, ela vinha sem nenhuma, e o navegador as buscava à parte, cinco por vez, depois de abrir a página. Não houve aviso. No PJe (TRF5 e TJPE; no TRF1 e no TRF3, até a troca da consulta pública por uma API, em 2026), a página do processo mostra só as 15 primeiras, e só as 10 primeiras pessoas de cada polo e do quadro "Outros interessados", onde ficam o Ministério Público como fiscal da lei, os terceiros e os peritos; o resto fica nos números de página sob cada tabela. No eproc do TRF6, ela mostra só os 10 últimos eventos, e os outros ficam atrás do link "Clique aqui para listar todos os eventos", no fim da página.
 
 **Por que passa despercebido.** A página do processo vem completa, com partes, classe e assunto.
 
@@ -720,6 +754,46 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 *Fontes:* cronograma e notícias do TJSP de [13/02/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=106145), [11/06/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=108392), [31/03/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=113889), [09/04/2026](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113957) e [10/12/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=116287); medição em [#164](https://github.com/jtrecenti/juscraper/issues/164). O `cjpg` e o `cjsg` do TJSP buscam também no eproc, com `fonte="eproc"` (só nele) ou `fonte="ambos"` (nos dois, somados). O padrão continua `fonte="esaj"`, e a busca só no eSAJ avisa quando o período pedido chega à data em que parte da instância passou a decidir no eproc.
 
 No TJMG, as sentenças e a busca antiga das turmas recursais também continuam no ar quase sem decisões novas. Em 25/12/2026, "dano moral" tinha 71.112 sentenças publicadas em 2016 e 3 em 2025, e a busca antiga das turmas quase não tinha decisões publicadas depois de 2023. As decisões das turmas no PJe, de 2019 a 2026, ficam em outra busca do mesmo portal ([#1335](https://github.com/jtrecenti/juscraper/issues/1335)).
+
+### Processo que mudou de tribunal, com uma cópia parada no antigo
+
+**O que os sistemas fazem.** A Justiça Federal de Minas Gerais era do TRF1 e passou ao TRF6 em agosto de 2022. Os processos mudaram de tribunal e mantiveram o número, que continua dizendo TRF1 (`4.01.38xx`). A consulta do TRF1 ainda mostra a maior parte deles, com as movimentações até a mudança, e não diz que o processo segue em outro lugar. Outros ela não mostra. No DataJud, cada tribunal tem o seu registro do mesmo processo.
+
+**Por que passa despercebido.** Quem procura pelo número vai ao tribunal que ele indica, e o TRF1 responde com um processo que parece completo: classe, partes e movimentações, a última em 2022.
+
+**O efeito na pesquisa.** O processo parece parado há anos, ou não existir. Em 26/12/2026, foram consultados 12 números de Minas nos dois tribunais:
+
+| Situação | Processos |
+| --- | --- |
+| No TRF6 com mais andamento que no TRF1 | 7 |
+| Só no TRF6 | 1 |
+| Nos dois, com o andamento atual no TRF1 | 1 |
+| Só no TRF1 | 2 |
+| Em nenhum dos dois | 1 |
+
+Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 29/04/2026. No DataJud, de 3.739 números de Minas ajuizados em cinco dias e registrados no TRF6, 2.944 (79%) estavam também no TRF1; quem consultava só o índice do TRF1 perdia os outros. Os processos que começaram no segundo grau (`4.01.0000`) e nas turmas recursais não dizem no número de que estado são, e por isso não dá para saber quais foram para o TRF6.
+
+*Fonte:* [#1470](https://github.com/jtrecenti/juscraper/issues/1470) (sondagens de 26/12/2026). `jus.cpopg` e `jus.vinculos` procuram esses números no TRF6 e, se ele não os tem, no TRF1; o DataJud, consultado pelo número, usa os dois índices; e as consultas do TRF1 avisam.
+
+### Processo encerrado que ficou só no sistema antigo
+
+**O que o sistema faz.** A Justiça Federal da 5ª Região trocou de versão do PJe em 2025. O [Ato 423/2025](https://espacomemoria.jfpe.jus.br/biblioteca/atos/Ato_423_2025.pdf) mandou migrar os processos em tramitação para o PJe 2.x. Os outros ficaram no PJe 1.x, que continua no ar com uma consulta para cada seção judiciária (Alagoas, Ceará, Paraíba, Pernambuco, Rio Grande do Norte e Sergipe). A consulta do PJe 2.x, a única das varas e dos juizados que a página de busca processual do tribunal lista, responde que não achou nada, sem dizer que o processo pode estar na outra.
+
+**Por que passa despercebido.** A resposta é a mesma do número que não existe e do processo em segredo de justiça.
+
+**O efeito na pesquisa.** Quem consulta uma lista de processos perde sobretudo os encerrados, e o que sobra parece mais lento e menos resolvido do que é. Em 26/12/2026, 13 de 13 ações civis públicas que o DataJud registra no 1º grau do TRF5 (sete com número de 2023 e seis com número mais antigo) não apareciam no PJe 2.x. No DataJud, todas tinham baixa definitiva.
+
+| Onde os números foram procurados (26/12/2026) | Resultado |
+| --- | --- |
+| PJe 2.x, 15 números: os 13 e mais um de Alagoas e um de Sergipe | nenhum achado |
+| PJe 1.x, 6 dos 15, de cinco seções | os 6 achados |
+| PJe 1.x do Ceará | erro 503 em quase todos os pedidos, em três tentativas |
+
+Dos 6, cinco tinham como último evento a baixa definitiva, e o de Alagoas, uma certidão de trânsito em julgado. Um deles veio da Justiça estadual e manteve o número do TJPE. O processo migrado também aparece no PJe 1.x, numa cópia que termina no envio ao "outro sistema eletrônico"; um processo baixado já no PJe 2.x aparece nele. No DataJud, 811.710 dos 1.442.610 processos de 1º grau no PJe do TRF5 (56%) têm baixa definitiva. É o máximo que pode estar nessa situação, e não a medida dela, porque a conta inclui os que foram baixados já no PJe 2.x.
+
+No TJPE, que usa o mesmo sistema, a consulta mostra processo arquivado: um de três consultados, todos com baixa no DataJud, apareceu. Os outros dois, de 2014 e 2015, não, e não sabemos por quê.
+
+*Fontes:* [consultas do PJe](https://www.trf5.jus.br/index.php/pje) e Atos 423 e [454/2025](https://www.jfal.jus.br/noticias/6482/Ato%20da%20Presidencia%20454-2025.%20Suspensa%CC%83o%20prazo%20-%20migrac%CC%A7a%CC%83o%20PJe%20(1).pdf) do TRF5; sondagens de 26/12/2026. O `cpopg` do TRF5 procura no PJe 1.x da seção judiciária o que o 2.x não acha, com o extra `captcha`; sem ele, um aviso diz que o 1.x não foi consultado. O `vinculos` consulta só o 2.x.
 
 ### Decisões monocráticas que param numa data
 
@@ -808,7 +882,7 @@ No TJPR, a busca também começa na ementa, e o formulário oferece "INTEIRO TEO
 
 Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a lista da busca no inteiro teor mostra ainda o começo da decisão no lugar da ementa que não existe, sem dizer que não é uma ementa; o juscraper deixa a coluna `ementa` vazia nessas linhas.
 
-*Fontes:* [#1461](https://github.com/jtrecenti/juscraper/issues/1461) (TJPR; o `cjsg` procura na ementa, e nas duas com `buscar_em="inteiro_teor"`) e [#1332](https://github.com/jtrecenti/juscraper/issues/1332) (TJSC). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela.
+*Fontes:* [#1461](https://github.com/jtrecenti/juscraper/issues/1461) (TJPR; o `cjsg` procura na ementa, e nas duas com `buscar_em="inteiro_teor"`) e [#1332](https://github.com/jtrecenti/juscraper/issues/1332) (TJSC). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela. O `cjsg` do TJSC e o do TJRN, onde só os acórdãos e umas poucas monocráticas têm ementa, emitem um `TermoSoNaEmentaWarning` na busca que alcança os tipos sem ementa ([#1462](https://github.com/jtrecenti/juscraper/issues/1462)).
 
 ### Resposta que pesa mais que o conteúdo
 

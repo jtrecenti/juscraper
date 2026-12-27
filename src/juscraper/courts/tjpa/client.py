@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
 from .download import RESULTS_PER_PAGE, cjsg_download_manager
@@ -22,6 +23,14 @@ class TJPAScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJPA], CjsgScraper[
     cpopg = sem_cpopg
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJPA
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Acórdãos e monocráticas, do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`)",
+        por_pagina="100",
+        le_o_termo="Na ementa e no inteiro teor; qualquer uma das palavras; `E` exige todas",
+        monocraticas=True,
+        procura="inteiro teor",
+        palavras="qualquer",
+    )
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
     _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
@@ -38,7 +47,7 @@ class TJPAScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJPA], CjsgScraper[
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência do 2º grau e das turmas recursais no TJPA.
+        """Busca acórdãos e decisões monocráticas do 2º grau e das turmas recursais no TJPA.
 
         Args:
             pesquisa: Termo livre, procurado na ementa e no inteiro teor; o portal

@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -24,6 +25,17 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRN"
     INPUT_CJSG = InputCJSGTJRN
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos "
+        "(`buscar_em`)",
+        por_pagina="10",
+        le_o_termo='Na ementa; todas as palavras, menos "e" e "ou" minúsculos, que o portal ignora; aspas buscam a '
+        "frase exata",
+        monocraticas=False,
+        monocraticas_sem_termo=True,
+        procura="ementa",
+        padrao={"buscar_em": "ementa"},
+    )
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
     BASE_URL = "https://jurisprudencia.tjrn.jus.br"
@@ -40,13 +52,23 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no TJRN.
+        """Busca acórdãos no TJRN, pela ementa; as monocráticas e as sentenças com o termo, só com ``buscar_em``.
+
+        Por padrão, o termo é procurado na ementa, e as monocráticas, as sentenças
+        e os despachos quase nunca têm uma: a busca aceita todos os tipos, mas traz
+        na prática só acórdãos, do tribunal e das turmas recursais. "dano moral",
+        em março de 2025, achava 1.185 decisões na ementa e 6.222 no inteiro
+        teor, com ``buscar_em="inteiro_teor"``. A busca com
+        termo que os alcança avisa, com
+        :class:`~juscraper.common.exceptions.TermoSoNaEmentaWarning`, salvo se a
+        chamada escolhe ``buscar_em``.
 
         Args:
             pesquisa: Termo procurado no campo de ``buscar_em`` (por padrão, a
-                ementa). O portal ignora as preposições e as conjunções ``e`` e
-                ``ou`` em minúsculas: termo só com elas, como ``"de"``, conta
-                como busca vazia.
+                ementa). Palavras soltas trazem as decisões com todas elas;
+                aspas buscam a frase exata. O portal ignora as preposições e as
+                conjunções ``e`` e ``ou`` em minúsculas: termo só com elas,
+                como ``"de"``, conta como busca vazia.
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJRN) de :class:`InputCJSGTJRN`.
 
@@ -71,6 +93,11 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
             ValidationError: Filtro inválido, combinação que o portal não
                 atende, ou id no lugar do nome em ``classe``,
                 ``orgao_julgador``, ``relator`` ou ``colegiado``.
+
+        Avisos:
+            ``TermoSoNaEmentaWarning``: Busca com termo na ementa que alcança
+            tipos quase sempre sem ementa. Subclasse de ``UserWarning``, em
+            ``juscraper.common.exceptions``.
 
         Returns:
             Uma linha por decisão. ``instancia`` diz de quem ela é

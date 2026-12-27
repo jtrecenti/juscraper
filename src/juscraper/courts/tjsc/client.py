@@ -10,6 +10,7 @@ from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
 from juscraper.utils.pagination.retomada import OpcoesDaPasta
@@ -31,6 +32,16 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJSC"
     INPUT_CJSG = InputCJSGTJSC
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Todos os tipos, inclusive das turmas recursais (`segundo_grau`, `turmas_recursais`); na ementa, na "
+        "prática, acórdãos (`buscar_em`)",
+        por_pagina="100",
+        le_o_termo="Na ementa; todas as palavras; aspas buscam a frase exata",
+        monocraticas=False,
+        monocraticas_sem_termo=True,
+        procura="ementa",
+        padrao={"buscar_em": "ementa"},
+    )
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
     _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
@@ -51,7 +62,16 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no TJSC.
+        """Busca acórdãos no TJSC, pela ementa; as monocráticas e as sentenças com o termo, só com ``buscar_em``.
+
+        Por padrão, o termo é procurado na ementa, e as monocráticas, as sentenças
+        e os despachos quase nunca têm uma: a busca aceita todos os tipos, mas traz
+        na prática só acórdãos, do tribunal e das turmas recursais. Em 24/12/2026,
+        "direito" achava 0 sentenças na ementa e 77.583 no inteiro teor, com
+        ``buscar_em="inteiro_teor"``. A busca com
+        termo que os alcança avisa, com
+        :class:`~juscraper.common.exceptions.TermoSoNaEmentaWarning`, salvo se a
+        chamada escolhe ``buscar_em`` e não pede esses tipos.
 
         O portal só ordena pela data, e as decisões do mesmo dia trocam de lugar
         entre um pedido e outro: uma página pode repetir uma decisão de outra e
@@ -65,7 +85,9 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
         repetidas, compare ``id_jurisprudencia``.
 
         Args:
-            pesquisa: Termo de busca livre, procurado no campo de ``buscar_em``.
+            pesquisa: Termo de busca livre, procurado no campo de
+                ``buscar_em``. Palavras soltas trazem as decisões com todas
+                elas; aspas buscam a frase exata.
             paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJSC) de :class:`InputCJSGTJSC`.
 
@@ -82,6 +104,9 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
                 ``resultado`` traz as que vieram.
 
         Avisos:
+            ``TermoSoNaEmentaWarning``: Busca com termo na ementa que alcança
+            tipos quase sempre sem ementa. Subclasse de ``UserWarning``, em
+            ``juscraper.common.exceptions``.
             ``UserWarning``: Registro sem número de processo (nem link nem texto
             ``<numero>/TJSC``), que sai com ``processo`` vazio; ou a busca
             inteira que, depois de repassar as páginas, ainda não soma o total; ou

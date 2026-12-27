@@ -122,7 +122,7 @@ samples `cposg/resultado_*.html` e `cposg/partes_*.html`; as particularidades
 
 ## TJPE cpopg
 
-`python -m tests.fixtures.capture.tjpe_cpopg [cpopg] [vinculos]` recaptura os samples da
+`python -m tests.fixtures.capture.tjpe_cpopg [cpopg] [vinculos] [outros]` recaptura os samples da
 consulta pública do PJe de 1º grau. Precisa do extra `navegador` (`uv sync --extra
 dev --extra navegador` e `uv run playwright install chromium`): quando o AWS WAF
 desafia, o raspador obtém o cookie pelo Playwright e repete a requisição.
@@ -148,6 +148,8 @@ formulário com HTTP 200: o script avisa (`logger.warning`), mantém o
 | `cpopg/peca_erro.html` | a página de erro do PJe (`error.seam`), aonde vai a peça pedida com um `ca` válido e um `idProcessoDoc` que não existe |
 | `cpopg/detail_derivado.html` | detalhe do `DERIVADO_CNJ`, com o `PRINCIPAL_CNJ` em "Processo referência" |
 | `cpopg/search_derivados.html` | busca pelo `PRINCIPAL_CNJ` no campo "Processo referência" |
+| `cpopg/detail_outros_interessados.html` | detalhe do `OUTROS_CNJ`: 13 pessoas no quadro "Outros interessados", 10 na página 1 |
+| `cpopg/outros_interessados_page_2.html` | a página 2 desse quadro (POST dos números de página, da mesma consulta), com as 3 que faltam |
 
 O `jsessionid`, o nó do servidor, os tokens dos links das peças e as chaves do
 desafio mudam a cada captura; as buscas vêm idênticas. Os contratos leem esses

@@ -230,19 +230,19 @@ def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monke
 
 
 def _cposg_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-    """Dois números; a página do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
+    """Dois números; a página que tem o 1º, junto do 2º ou só, levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
     pedidos: list[str] = []
     numeros = ["00003597920208130205", "10000264083767001"]
 
     def get(_request_fn: object, _url: str, numero: str) -> str:
         pedidos.append(numero)
-        if numero == numeros[0]:
+        if numeros[0] in numero:
             raise exc
         return "<html></html>"
 
     monkeypatch.setattr(tjmg_cposg, "_get", get)
     subiu = sobe_ou(exc, lambda: tjmg_cposg.baixar_numeros(numeros, Mock(), sleep_time=0))
-    return subiu or (LINHA if pedidos == numeros else ENCERRA)
+    return subiu or (LINHA if pedidos == [",".join(numeros), *numeros] else ENCERRA)
 
 
 def _turmas_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:

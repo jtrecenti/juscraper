@@ -5,10 +5,12 @@ usa duas paginas:
 
 1. ``proc_resultado2.jsp?listaProcessos=<numero>`` — aceita CNJ (20 digitos)
    ou numero TJMG (17 digitos) e lista todos os recursos daquele numero
-   (dados resumidos + flag de segredo de justica).
+   (dados resumidos + flag de segredo de justica). Aceita ate 20 numeros,
+   separados por virgula, e mistura os recursos deles; quem os separa e
+   :func:`~.cposg_parse.separar_por_numero`.
 2. ``proc_partes_advogados2.jsp?listaProcessos=<numero TJMG>`` — partes e
    advogados (com OAB) de um recurso. So aceita o numero TJMG; com CNJ o
-   backend responde HTTP 500.
+   backend responde HTTP 500. Um recurso por pedido: de varios, so vem o primeiro.
 
 Em parte do dia, o portal pede o captcha numerico do TJMG antes da consulta: o
 JavaScript pergunta a ``ValidacaoCaptchaAction.exibirCaptcha`` e, sem sessao
@@ -31,11 +33,14 @@ from juscraper.core.exceptions import CaptchaEsgotadoError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
+    MOTIVO_NAO_ENCONTRADO,
     MOTIVOS_DEFINITIVOS,
+    MOTIVOS_QUE_ENCERRAM,
     avisar_falhas,
     capturar_falha_do_item,
     e_status,
     motivo_que_encerra,
+    resposta_final,
 )
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -43,7 +48,7 @@ from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote
 from juscraper.utils.pagination.retomada import Retomada
 
 from .captcha import STATUS_SESSAO_EXPIRADA, PortalCaptcha, exigir_captcha, repetir_revalidando
-from .cposg_parse import cposg_parse, extract_partes_ids, format_numero_tjmg, motivo_do_resultado
+from .cposg_parse import cposg_parse, extract_partes_ids, format_numero_tjmg, motivo_do_resultado, separar_por_numero
 from .schemas import DIGITOS_TJMG
 
 logger = logging.getLogger("juscraper.tjmg")
@@ -87,6 +92,9 @@ def _corpo_dwr_cposg(code: str, _jsessionid: str) -> str:
 
 CAPTCHA_CPOSG = PortalCaptcha(BASE, _corpo_dwr_cposg, PERFIL_CPOSG)
 """Captcha da consulta de 2a instancia (``www4``), validado por DWR 3."""
+
+NUMEROS_POR_PEDIDO = 20
+"""O maximo do formulario de consulta em lote (``cMAX_PROCS``, em ``proc_massiva2.js``)."""
 
 MAX_FALHAS_DE_CAPTCHA_SEGUIDAS = 3
 """Paginas seguidas com falha de captcha que param o lote, como o ``max_captcha_esgotado_seguidos`` do TRF6."""
@@ -143,11 +151,19 @@ class _Lote:
     7 requisicoes). Com :data:`MAX_FALHAS_DE_CAPTCHA_SEGUIDAS` paginas seguidas
     assim, o lote para: as paginas seguintes saem ``captcha_esgotado``, sem
     requisicao.
+
+    A pagina de resultado e pedida para ate :data:`NUMEROS_POR_PEDIDO` numeros
+    de ``fila`` (os por consultar, sem repeticao, na ordem do laco) quando
+    chega a vez do primeiro deles. O lote que falha, ou cujos recursos nao se
+    ligam com certeza aos numeros, e refeito um por um.
     """
 
     request_fn: RequestFn
     sleep_time: float
     consulta: ConsultaDoTJMG = CONSULTA_CPOSG
+    fila: list[str] = field(default_factory=list)
+    lidos: dict[str, tuple[str | None, str | None]] = field(default_factory=dict)
+    partes_lidas: dict[str, str] = field(default_factory=dict)
     falhas_de_captcha_seguidas: int = 0
     sem_consulta: int = 0
     intervalo: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
@@ -160,11 +176,10 @@ class _Lote:
         """
         partes: dict[str, str | None] = {}
         motivos_partes: dict[str, str | None] = {}
-        resultado, motivo = self.pagina(RESULTADO_URL, numero)
+        resultado, motivo = self.resultado(numero)
         if resultado is not None:
-            motivo = motivo_do_resultado(resultado)
             for n in extract_partes_ids(resultado) if self.consulta.com_partes else ():
-                partes[n], motivos_partes[n] = self.pagina(PARTES_URL, n)
+                partes[n], motivos_partes[n] = self.partes(n)
         return _Consulta({
             "id_cnj": numero,
             "resultado": resultado,
@@ -172,6 +187,45 @@ class _Lote:
             "motivo_falha": motivo,
             "motivo_falha_partes": motivos_partes,
         })
+
+    def resultado(self, numero: str) -> tuple[str | None, str | None]:
+        """``(html, motivo)`` da pagina de resultado do numero: do lote dele ou, sem ela, de um pedido so seu."""
+        if self.fila and self.fila[0] == numero:
+            numeros, self.fila = self.fila[:NUMEROS_POR_PEDIDO], self.fila[NUMEROS_POR_PEDIDO:]
+            if len(numeros) > 1 and self.falhas_de_captcha_seguidas < MAX_FALHAS_DE_CAPTCHA_SEGUIDAS:
+                self.lidos = self._pedir_juntos(numeros)
+            self.partes_lidas = {}
+        if numero in self.lidos:
+            return self.lidos.pop(numero)
+        html, motivo = self.pagina(RESULTADO_URL, numero)
+        return html, motivo if html is None else motivo_do_resultado(html)
+
+    def partes(self, numero_tjmg: str) -> tuple[str | None, str | None]:
+        """A :meth:`pagina` de partes do recurso, pedida uma vez por lote: o agravo e o processo dele a dividem."""
+        if numero_tjmg in self.partes_lidas:
+            return self.partes_lidas[numero_tjmg], None
+        html, motivo = self.pagina(PARTES_URL, numero_tjmg)
+        if html is not None:
+            self.partes_lidas[numero_tjmg] = html
+        return html, motivo
+
+    def _pedir_juntos(self, numeros: list[str]) -> dict[str, tuple[str | None, str | None]]:
+        """O :meth:`resultado` de cada numero, num pedido so; vazio quando e preciso pedir um por um."""
+        html, motivo = self.pagina(RESULTADO_URL, ",".join(numeros))
+        if html is None:
+            # O bloqueio vale para todos, sem repetir o pedido: o laco para no primeiro.
+            return dict.fromkeys(numeros, (None, motivo)) if motivo in MOTIVOS_QUE_ENCERRAM else {}
+        paginas = separar_por_numero(html, numeros)
+        if paginas is None:
+            logger.warning(
+                "TJMG %s: a resposta de %d numeros nao se liga a eles com certeza; consultando um por um.",
+                self.consulta.nome,
+                len(numeros),
+            )
+            return {}
+        return {
+            numero: (pagina, MOTIVO_NAO_ENCONTRADO if pagina is None else None) for numero, pagina in paginas.items()
+        }
 
     def pagina(self, url: str, numero: str) -> tuple[str | None, str | None]:
         """``(html, None)`` da pagina, ou ``(None, motivo)`` quando a consulta falha ou o lote ja parou.
@@ -326,7 +380,11 @@ def baixar_numeros(
     (``consulta.digitos``) sai ``entrada_invalida`` no laco, sem
     pedido nem espera.
     """
-    lote = _Lote(request_fn, sleep_time, consulta)
+    valido = partial(numero_de_processo_valido, digitos=consulta.digitos)
+    gravadas = {} if retomada is None else retomada.gravadas()
+    prontos = {posicao for posicao, gravada in gravadas.items() if resposta_final(gravada.motivo)}
+    por_consultar = (n for posicao, n in enumerate(numeros, start=1) if posicao not in prontos and valido(n))
+    lote = _Lote(request_fn, sleep_time, consulta, list(dict.fromkeys(por_consultar)))
     consultas = consultar_em_lote(
         numeros,
         LoteDeItens(
@@ -334,7 +392,7 @@ def baixar_numeros(
             _sem_pedido,
             sleep_time=0,  # o intervalo e por pagina, no _Lote
             tabela_do_item=lambda _numero, feita: consulta.tabela_do_item(feita.item),
-            valido=partial(numero_de_processo_valido, digitos=consulta.digitos),
+            valido=valido,
         ),
         retomada=retomada,
         descricao=f"TJMG {consulta.nome}",

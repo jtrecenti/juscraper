@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import contextlib
 import os
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from functools import partial
 from pathlib import Path
 from typing import Any, ClassVar
@@ -226,6 +226,9 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         rows = linhas_de_processos(id_cnj_list, brutos, motivos, parse=parse_processo, logger=self._logger)
         return [linha_com_colunas(row, ("id_cnj", *COLUNAS_DETALHE)) for row in rows]
 
+    def _avisar_dos_numeros(self, cnjs: Sequence[object], metodo: str) -> None:
+        """Gancho do tribunal, antes dos pedidos: avisa do número que deve estar em outro lugar. Aqui, nada."""
+
     def _avisar(self, cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
         """Um ``UserWarning`` com os CNJs que falharam, atribuído ao método público ``metodo``."""
         avisar_falhas_de_processos(cnjs, motivos, f"{type(self).__name__}.{metodo}")
@@ -256,6 +259,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             f"para baixar as peças, use {endpoint}(..., download_pecas=True)",
         )
         inp, cnjs = self._validar(schema, metodo, id_cnj, **kwargs)
+        self._avisar_dos_numeros(cnjs, metodo)
         if inp.retomada is not None:
             pasta = self._baixar_na_pasta(inp, cnjs, app, endpoint, None)
             avisar_falhas_da_tabela(self._parse(pasta, None, endpoint, metodo), f"{type(self).__name__}.{metodo}")
@@ -307,6 +311,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         inp, cnjs = self._validar(
             schema, endpoint, id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
+        self._avisar_dos_numeros(cnjs, endpoint)
         pecas_dir = self._pasta_das_pecas(
             diretorio=inp.diretorio, download_pecas=inp.download_pecas, com_retomada=inp.retomada is not None
         )
@@ -582,6 +587,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             >>> df[["id_cnj", "fonte", "situacao", "sentido", "processo_vinculado", "classe"]]
         """
         inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
+        self._avisar_dos_numeros(inp.processos, "vinculos")
         tabela = coletar_nos_graus(inp, self._vinculos_do_grau)
         avisar_falhas_dos_vinculos(tabela, f"{type(self).__name__}.vinculos")
         return tabela

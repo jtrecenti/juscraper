@@ -38,6 +38,7 @@ class _RaspadorTRF(RaspadorHTTP, Protocol):
 
     BASE_URL: str
     TRIBUNAL_NAME: str
+    PARAMETRO_DO_DETALHE: str
     sleep_time: float
 
     @property
@@ -154,7 +155,7 @@ def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
     return any(urlparse(r.url).path.endswith("/login.seam") for r in resposta.history)
 
 
-def _bot_challenge_guard(scraper: _RaspadorTRF) -> Callable[[requests.Response], None]:
+def conferir_bloqueio(scraper: _RaspadorTRF) -> Callable[[requests.Response], None]:
     """O ``on_response`` que levanta no 403 do Akamai sem retentar: o bloqueio é da sessão toda."""
     return lambda resp: check_bot_challenge(resp, scraper.TRIBUNAL_NAME)
 
@@ -274,7 +275,7 @@ def ca_da_busca(search_html: str, tribunal: str) -> str | None:
         PaginaInesperadaError: A tabela não tem o corpo esperado, ou tem linha sem o link
             ``ca=`` (o processo achado sairia como ausente).
     """
-    linhas = _corpo(search_html, _TBODY_DA_BUSCA_RE)
+    linhas = corpo_da_tabela(search_html, _TBODY_DA_BUSCA_RE)
     ca = extract_ca_token(linhas) if linhas else None
     if linhas is None or ("<tr" in linhas and ca is None):
         raise PaginaInesperadaError(
@@ -292,7 +293,7 @@ def fetch_form(
     """``GET`` do formulário; devolve o texto UTF-8, conferido como :data:`FORMULARIO`."""
     url = base_url + LISTVIEW_PATH
     resp = requisitar_pelo_raspador(scraper)(
-        "GET", url, perfil="cpopg", on_response=_bot_challenge_guard(scraper)
+        "GET", url, perfil="cpopg", on_response=conferir_bloqueio(scraper)
     )
     return conferir(resp.text, FORMULARIO, scraper.TRIBUNAL_NAME, url=resp.url)
 
@@ -314,7 +315,7 @@ def submit_search(
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
             "X-Requested-With": "XMLHttpRequest",
         },
-        on_response=_bot_challenge_guard(scraper),
+        on_response=conferir_bloqueio(scraper),
     )
     return conferir(resp.text, BUSCA, scraper.TRIBUNAL_NAME, url=resp.url)
 
@@ -332,10 +333,10 @@ def fetch_detail(
     resp = requisitar_pelo_raspador(scraper)(
         "GET",
         url,
-        params={"ca": ca_token},
+        params={scraper.PARAMETRO_DO_DETALHE: ca_token},
         perfil="cpopg",
         headers={"Referer": base_url + LISTVIEW_PATH},
-        on_response=_bot_challenge_guard(scraper),
+        on_response=conferir_bloqueio(scraper),
     )
     return conferir(resp.content.decode("latin-1"), DETALHE, scraper.TRIBUNAL_NAME, url=resp.url)
 
@@ -485,15 +486,15 @@ def fetch_movs_page(
         data=info.campos(page),
         perfil="cpopg",
         headers={
-            "Referer": f"{url}?ca={ca_token}",
+            "Referer": f"{url}?{scraper.PARAMETRO_DO_DETALHE}={ca_token}",
             "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
         },
-        on_response=_bot_challenge_guard(scraper),
+        on_response=conferir_bloqueio(scraper),
     )
     return resp.content.decode("utf-8")
 
 
-_TBODY_OPEN_RE = re.compile(r'<tbody[^>]*\bid="[^"]*:processoEvento:tb"[^>]*>', re.IGNORECASE)
+_TBODY_OPEN_RE = re.compile(r'<tbody[^>]*\bid="(?:[^"]*:)?processoEvento:tb"[^>]*>', re.IGNORECASE)
 _DOCS_TBODY_OPEN_RE = re.compile(r'<tbody[^>]*\bid="[^"]*:processoDocumentoGridTab:tb"[^>]*>', re.IGNORECASE)
 
 
@@ -504,7 +505,7 @@ def _limites_do_corpo(html: str, tbody: re.Pattern[str]) -> tuple[int, int] | No
     return None if m is None or fim == -1 else (m.end(), fim)
 
 
-def _corpo(html: str, tbody: re.Pattern[str]) -> str | None:
+def corpo_da_tabela(html: str, tbody: re.Pattern[str]) -> str | None:
     """O conteúdo (as linhas) do ``<tbody>`` aberto por ``tbody``, ou ``None`` quando ele falta ou não fecha."""
     limites = _limites_do_corpo(html, tbody)
     return None if limites is None else html[limites[0] : limites[1]]
@@ -553,7 +554,7 @@ def fetch_documento(
         params={"ca": ca_token, "idProcessoDoc": id_processo_doc, "codigo": ""},
         perfil="cpopg",
         headers={"Referer": base_url + DETAIL_PATH},
-        on_response=_bot_challenge_guard(scraper),
+        on_response=conferir_bloqueio(scraper),
     )
     return conferir(resp, PECA, scraper.TRIBUNAL_NAME, url=resp.url).content
 
@@ -612,19 +613,20 @@ class TabelaPaginada(NamedTuple):
         if limites is None:
             return detail_html
         fim = limites[1]
-        return detail_html[:fim] + "".join(_corpo(p, self.tbody) or "" for p in extras) + detail_html[fim:]
+        return detail_html[:fim] + "".join(corpo_da_tabela(p, self.tbody) or "" for p in extras) + detail_html[fim:]
 
 
 MOVIMENTACOES = TabelaPaginada("movimentações", _MOVS_PANEL_MARKER, _DOCS_PANEL_MARKER, _TBODY_OPEN_RE)
 DOCUMENTOS = TabelaPaginada("documentos", _DOCS_PANEL_MARKER, None, _DOCS_TBODY_OPEN_RE)
 
 
-def _polo(itens: str, tabela: str, fim: str) -> TabelaPaginada:
+def tabela_do_polo(itens: str, painel: str, fim: str, lista: str) -> TabelaPaginada:
+    """A tabela das partes de um polo; ``lista`` é a expressão do id dela, sem o prefixo ``j_idNNN:``."""
     return TabelaPaginada(
         itens,
-        f"{tabela}ResumidoDiv",
+        painel,
         fim,
-        re.compile(rf'<tbody[^>]*\bid="[^"]*:{tabela}Resumido\w+:tb"[^>]*>', re.IGNORECASE),
+        re.compile(rf'<tbody[^>]*\bid="(?:[^"]*:)?{lista}:tb"[^>]*>', re.IGNORECASE),
         linhas_por_pagina=10,
         paginador=_paginador_do_polo,
         pagina_ativa=re.compile(r'class="rich-datascr-act[^"]*"[^>]*>\s*(\d+)\s*<'),
@@ -632,13 +634,19 @@ def _polo(itens: str, tabela: str, fim: str) -> TabelaPaginada:
     )
 
 
+def _polo(itens: str, tabela: str, fim: str) -> TabelaPaginada:
+    return tabela_do_polo(itens, f"{tabela}ResumidoDiv", fim, rf"{tabela}Resumido\w+")
+
+
 POLO_ATIVO = _polo("partes do polo ativo", "processoPartesPoloAtivo", "processoPartesPoloPassivoResumidoDiv")
 POLO_PASSIVO = _polo(
     "partes do polo passivo", "processoPartesPoloPassivo", "processoParteOutrosInteressadosResumidoDiv"
 )
+OUTROS_INTERESSADOS = _polo("outros interessados", "processoParteOutrosInteressados", _MOVS_PANEL_MARKER)
 
-# O resumo sob cada tabela do detalhe: ``<span ...>106 resultados encontrados</span>``.
-_CONTAGEM_RE = re.compile(r">\s*(\d+) resultados encontrados\s*<")
+# O resumo sob cada tabela do detalhe: ``<span ...>106 resultados encontrados</span>`` ou, no PJe 1.x do TRF5,
+# ``Foram encontrados:  109 resultados``.
+_CONTAGEM_RE = re.compile(r">\s*(?:Foram encontrados:\s*)?(\d+) resultados(?: encontrados)?\s*<")
 
 
 def linhas_da_tabela(html: str, tabela: TabelaPaginada) -> list[str] | None:
@@ -646,7 +654,7 @@ def linhas_da_tabela(html: str, tabela: TabelaPaginada) -> list[str] | None:
 
     O texto, e não o HTML, identifica a linha: os ids recomeçam a cada página.
     """
-    linhas = _corpo(html, tabela.tbody)
+    linhas = corpo_da_tabela(html, tabela.tbody)
     if linhas is None:
         return None
     corpo = parse_html(f'<table><tbody id="__juscraper_tb">{linhas}</tbody></table>')

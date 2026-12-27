@@ -24,11 +24,11 @@ from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
-    MOTIVOS_DEFINITIVOS,
     MOTIVOS_QUE_ENCERRAM,
     capturar_falha_do_item,
     exemplos_do_aviso,
     motivo_de_varios_pedidos,
+    resposta_final,
 )
 from juscraper.core.intervalo import IntervaloEntrePedidos
 
@@ -261,7 +261,7 @@ def _consulta_sem_repetir(
         return copy.deepcopy(feitas[item])
     consulta = _consulta_do_item(item, lote, espera)
     motivo = _motivo_da_consulta(lote, consulta)
-    if motivo is None or motivo in MOTIVOS_DEFINITIVOS:
+    if resposta_final(motivo):
         feitas[item] = consulta
     return consulta
 
@@ -297,13 +297,14 @@ class LoteEncerradoError(RuntimeError):
 def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> str | None:
     """O motivo que a pasta guarda para o item: o da coluna de falha da tabela, se houver, ou o da consulta.
 
-    Das linhas com motivos diferentes, vale o de :func:`~juscraper.core.failures.motivo_de_varios_pedidos`.
+    Dos motivos diferentes, os das linhas e o da consulta, vale o de
+    :func:`~juscraper.core.failures.motivo_de_varios_pedidos`.
     O parse acrescenta motivo, não apaga. Do item com várias tabelas, vale a primeira.
     """
     tabela = _primeira_tabela(tabelas)
     if COLUNA_MOTIVO_FALHA not in tabela.columns:
         return motivo
-    return motivo_de_varios_pedidos(*tabela[COLUNA_MOTIVO_FALHA].dropna().astype(str)) or motivo
+    return motivo_de_varios_pedidos(*tabela[COLUNA_MOTIVO_FALHA].dropna().astype(str), motivo)
 
 
 def _primeira_tabela(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame]) -> pd.DataFrame:
@@ -318,13 +319,11 @@ def _itens_pendentes(
     gravados = {} if pasta is None else pasta.gravados
     for posicao, cnj in enumerate(cnjs, start=1):
         gravado = gravados.get(posicao)
-        if gravado is None:
-            yield posicao, cnj
-        elif gravado.motivo is not None:
-            if gravado.motivo not in MOTIVOS_DEFINITIVOS:
-                yield posicao, cnj
-        elif refazer is not None and pasta is not None and refazer(pasta.retomada, posicao):
-            yield posicao, cnj
+        if gravado is not None and resposta_final(gravado.motivo):
+            sem_falha = gravado.motivo is None
+            if not (sem_falha and refazer is not None and pasta is not None and refazer(pasta.retomada, posicao)):
+                continue
+        yield posicao, cnj
 
 
 def linhas_de_processos(

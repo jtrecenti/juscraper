@@ -24,7 +24,7 @@ def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao(portal):
     with pytest.warns(UserWarning, match=r"em 1 dia, .*passam dos 15 primeiros.*: 2025-12-29 \(19\)") as avisos:
         df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=POR_PAGINA)
 
-    assert len(avisos) == 2  # o da primeira divisão e o do dia acima do teto
+    assert len(avisos) == 3  # o das monocráticas do PJe, o da primeira divisão e o do dia acima do teto
     # O dia 30 inteiro (1 decisão) e as 15 primeiras do dia 29, da janela mais recente para a mais antiga.
     assert len(df) == 16
     assert df["data_publicacao"].is_monotonic_decreasing

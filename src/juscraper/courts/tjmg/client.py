@@ -15,6 +15,7 @@ from juscraper.core.download import baixar_arquivo, baixar_com_extensao
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_em_lote, recusar_monocratica
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
@@ -96,6 +97,16 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
 
     cpopg = sem_cpopg
     INPUT_CJSG = InputCJSGTJMG
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só acórdãos de 2º grau, com um aviso de que as turmas recursais ficam de fora; elas, as "
+        "monocráticas e a Vice-Presidência, com `base` no `cjsg` do TJMG",
+        por_pagina="50",
+        le_o_termo="Na ementa; todas as palavras; aspas buscam a frase exata",
+        monocraticas=False,
+        turmas_recursais=False,
+        procura="ementa",
+        padrao={"base": "acordaos"},
+    )
     INPUT_CJPG = InputCJPGTJMG
 
     BASE_URL = "https://www5.tjmg.jus.br/jurisprudencia"
@@ -179,10 +190,12 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca decisões no TJMG: acórdãos (o padrão), monocráticas, Vice-Presidência e turmas recursais.
+        """Busca acórdãos do 2º grau no TJMG; monocráticas, Vice-Presidência e turmas recursais, só com ``base``.
 
         Args:
-            pesquisa: Termo de busca livre.
+            pesquisa: Termo de busca livre, procurado na ementa. Palavras
+                soltas trazem as decisões com todas elas; aspas buscam a frase
+                exata. Fora dos acórdãos, quem escolhe é ``modo_busca``.
             paginas: Páginas 1-based; ``None`` baixa todas. Na busca
                 categorizada (acórdãos de repetitivos), uma lista por categoria,
                 vale para cada lista.
@@ -586,7 +599,8 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
 
         Returns:
             Um dicionário por número, na ordem, que :meth:`cposg_parse` lê:
-                ``id_cnj``, ``resultado`` (HTML ou ``None``), ``partes``
+                ``id_cnj``, ``resultado`` (HTML ou ``None``; de vários números, a
+                parte de cada um na página pedida para todos), ``partes``
                 (``{número TJMG: HTML ou None}``), ``motivo_falha`` (da página de
                 resultado) e ``motivo_falha_partes`` (``{número TJMG: motivo}``).
                 Com ``retomada``, a pasta.
@@ -609,7 +623,9 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
 
         Usa a consulta pública de 2ª instância (``www4.tjmg.jus.br/juridico/sf``).
         Em parte do dia, o portal pede o captcha do :meth:`cjsg`, que o
-        raspador resolve com o ``txtcaptcha`` (extra ``[captcha]``).
+        raspador resolve com o ``txtcaptcha`` (extra ``[captcha]``). Os recursos
+        de até 20 números vêm num pedido, refeito um número por vez se falhar; as
+        partes, num pedido por recurso.
 
         Args:
             id_cnj: CNJ (20 dígitos), que traz todos os recursos vinculados, ou
@@ -664,8 +680,9 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
     ) -> pd.DataFrame:
         """Lista os processos ligados a cada número, lidos da consulta de 2º grau: os recursos e o principal deles.
 
-        Faz um pedido por número, o da página de resultado do :meth:`cposg`,
-        sem as de partes. Nada é inferido por partes ou assunto. O que corre só
+        Pede só a página de resultado do :meth:`cposg`, sem as de partes, a de
+        até 20 números num pedido; o pedido que falha é refeito um número por
+        vez. Nada é inferido por partes ou assunto. O que corre só
         no 1º grau, como o cumprimento de sentença, não aparece. Segue um nível
         só: para os embargos de um agravo que tem número próprio, chame de novo
         com o número do agravo.

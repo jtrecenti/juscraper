@@ -23,7 +23,7 @@ df[["id_cnj", "tribunal", "fonte", "situacao", "sentido", "tipo", "processo_vinc
 | 1005229-55.2023.4.06.3801 | TRF6 | cpopg | vinculado | relacionado | outro | 1002345-87.2022.4.06.3801 |  |
 | 0000001-00.2024.8.21.0001 | TJRS |  | nao_informado |  |  |  | sem_consulta |
 
-O tribunal sai do próprio número, como em [`jus.cpopg`](processos-varios-tribunais.md), e cada número vai ao `vinculos` do raspador dele, um tribunal por vez. Para um tribunal só, `jus.scraper("tjsp").vinculos(...)` devolve a mesma tabela.
+O tribunal sai do próprio número, como em [`jus.cpopg`](processos-varios-tribunais.md), e cada número vai ao `vinculos` do raspador dele, um tribunal por vez. O da Justiça Federal de Minas anterior ao TRF6 (`4.01.38xx`) vai ao TRF6 e, se ele não o tem, ao TRF1. Do que o TRF6 tem, os recursos antigos no 2º grau do TRF1 não vêm: para eles, chame `jus.scraper("trf1").vinculos`. Para um tribunal só, `jus.scraper("tjsp").vinculos(...)` devolve a mesma tabela.
 
 ## O que cada tribunal mostra
 
@@ -75,6 +75,7 @@ A coluna `situacao` separa três respostas:
 - **Nada é deduzido.** Dois processos com as mesmas partes ou o mesmo assunto só aparecem ligados quando a fonte os liga.
 - **Taxas não se comparam entre tribunais.** Como cada portal mostra uma parte, a diferença entre dois tribunais pode ser só a do que cada um publica.
 - **No TJSP, a consulta é a do eSAJ.** O processo que corre no eproc sai `nao_encontrado`.
+- **No TRF5, a consulta é a do PJe 2.x.** O processo que ficou no PJe 1.x, como os baixados que não foram migrados em 2025, sai `nao_encontrado`, embora o `cpopg` o ache.
 
 ## Quando um tribunal falha
 

@@ -13,7 +13,7 @@ from ...common.cnj import CNJ_FORMATADO_RE, cnj_formatado
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from .derivados import PaginaDeDerivados
-from .parse import _norm_ws, pares_do_detalhe
+from .parse import norm_ws, pares_do_detalhe
 
 LIMITE_DA_BUSCA = 30
 """Quantos processos a busca mostra, no máximo, sem paginador.
@@ -72,6 +72,6 @@ def _derivado(linha: HtmlElement) -> dict[str, Any]:
         "sentido": "derivado",
         "processo_vinculado": numero.group(0) if numero else None,
         "id_vinculado": codigo.group(1) if codigo else None,
-        "classe": None if celula is None else _norm_ws(celula.text) or None,
+        "classe": None if celula is None else norm_ws(celula.text) or None,
         "relacao": _REFERENCIA,
     }

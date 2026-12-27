@@ -114,7 +114,8 @@ class ComunicaCNJScraper(HTTPScraper):
 
         Args:
             pesquisa: Termo livre buscado no texto da comunicação; dispensável
-                com ``numero_processo``.
+                com ``numero_processo``. Palavras soltas trazem as comunicações
+                com todas elas.
             paginas: Páginas 1-based: ``int`` (``3`` são as três primeiras),
                 ``list``, ``range`` ou ``None`` (todas).
             **kwargs: [Filtros](../filtros.md#InputListarComunicacoesComunicaCNJ) de

@@ -73,7 +73,8 @@ def _captcha(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _aviso(caso: Caso) -> Any:
     return pytest.warns(
-        UserWarning, match=rf"^{caso.sigla.upper()}Scraper\.{caso.metodo}: .*: nao_encontrado\. .*está sob sigilo\."
+        UserWarning,
+        match=rf"^{caso.sigla.upper()}Scraper\.{caso.metodo}: .*: nao_encontrado\. .*(sob sigilo|segredo de justiça)",
     )
 
 

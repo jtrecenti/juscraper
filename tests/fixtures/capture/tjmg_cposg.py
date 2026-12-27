@@ -4,6 +4,7 @@ Run from repo root::
 
     python -m tests.fixtures.capture.tjmg_cposg
     python -m tests.fixtures.capture.tjmg_cposg --dest /tmp/tjmg_cposg  # para comparar
+    python -m tests.fixtures.capture.tjmg_cposg --so-lote  # so o resultado_lote.html, num pedido
 
 Roda o ``cposg_download`` real do ``TJMGScraper`` (mesmo ``request_fn``,
 User-Agent e parametros) e grava, por um hook de resposta da sessao, os
@@ -13,6 +14,9 @@ bytes crus de cada pagina em ``tests/tjmg/samples/cposg/``:
 - ``partes_<...>.html`` — GET ``proc_partes_advogados2.jsp?listaProcessos=<numero TJMG>``
   para os recursos listados em ``CASOS``; os demais recursos sao baixados
   pelo raspador, mas nao gravados.
+
+- ``resultado_lote.html`` — a mesma pagina com os numeros de ``LOTE`` num
+  pedido so, como o ``vinculos`` a pede.
 
 Grava tambem o captcha da consulta, resolvido pelo caminho do raspador
 (``exigir_captcha`` com ``CAPTCHA_CPOSG``), em ``captcha.png`` e
@@ -44,7 +48,7 @@ import juscraper as jus
 from juscraper.courts.tjmg.captcha import exigir_captcha
 from juscraper.courts.tjmg.cposg_download import CAPTCHA_CPOSG
 
-from ._util import dump_juntos, request_fn_da_sessao, samples_dir_for
+from ._util import dump_juntos, request_fn_da_sessao, respostas_da_sessao, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
@@ -68,6 +72,25 @@ CASOS: list[tuple[str, str, dict[str, str]]] = [
     ("agravos", "5000090-53.2021.8.13.0064", {}),
     ("not_found", "1234567-89.2020.8.13.0024", {}),
 ]
+
+LOTE = [
+    "5000090-53.2021.8.13.0064",  # o ``agravos``: dois agravos com CNJ proprio na mesma base
+    "1234567-89.2020.8.13.0024",  # nao existe
+    "0772240-74.2021.8.13.0000",  # um dos agravos: divide a base com o primeiro
+    "5005546-42.2023.8.13.0701",  # em segredo de justica
+    "0037050-21.2010.8.13.0439",  # o ``baixado``: sem o numero TJMG no cabecalho
+]
+
+
+def capturar_lote(dest: Path) -> None:
+    """Grava ``resultado_lote.html``, a pagina que o ``vinculos`` recebe quando pede os numeros de ``LOTE`` juntos."""
+    scraper = jus.scraper("tjmg")
+    with respostas_da_sessao(scraper.session) as respostas:
+        scraper.vinculos(LOTE)
+    paginas = [r.content.replace(b"\r\n", b"\n") for r in respostas if "resultado2" in r.url and r.status_code == 200]
+    if len(paginas) != 1:
+        raise SystemExit(f"TJMG cposg: o lote custou {len(paginas)} paginas; resultado_lote.html nao foi gravado")
+    dump_juntos(dest, {"resultado_lote.html": paginas[0]})
 
 
 def capturar(dest: Path) -> None:
@@ -132,9 +155,13 @@ def main() -> None:
         default=None,
         help="Diretorio de saida (padrao: tests/tjmg/samples/cposg/).",
     )
+    parser.add_argument("--so-lote", action="store_true", help="Grava so o resultado_lote.html.")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    capturar(args.dest or samples_dir_for("tjmg", "cposg"))
+    dest = args.dest or samples_dir_for("tjmg", "cposg")
+    if not args.so_lote:
+        capturar(dest)
+    capturar_lote(dest)
 
 
 if __name__ == "__main__":
