@@ -17,6 +17,7 @@ imagem foi lida (21/12/2026, ``tests/tjmg/samples/cjsg/captcha.png``).
 from __future__ import annotations
 
 import contextlib
+import importlib.util
 import sys
 import tempfile
 import threading
@@ -44,6 +45,16 @@ def exigir_txtcaptcha(tribunal: str) -> ModuleType:
     with importando_extra(TxtcaptchaAusenteError(tribunal)):
         import txtcaptcha  # noqa: PLC0415 - extra opcional
     return cast(ModuleType, txtcaptcha)  # o pacote não tem tipos (override do mypy)
+
+
+def txtcaptcha_instalado() -> bool:
+    """Se o ``txtcaptcha`` está instalado, sem o importar (ele carrega o torch).
+
+    Para o raspador que só às vezes precisa ler um captcha e segue sem ele.
+    """
+    if "txtcaptcha" in sys.modules:
+        return sys.modules["txtcaptcha"] is not None
+    return importlib.util.find_spec("txtcaptcha") is not None
 
 
 # A chave do oneDNN é do processo: duas leituras em threads trocariam o valor uma da outra.

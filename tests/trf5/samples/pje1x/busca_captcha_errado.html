@@ -1,0 +1,589 @@
+<?xml version="1.0"?>
+<html lang="pt_BR" xmlns="http://www.w3.org/1999/xhtml"><head><title></title><script id="org.ajax4jsf.queue_script" type="text/javascript">//<![CDATA[
+if (typeof A4J != 'undefined') { if (A4J.AJAX) { with (A4J.AJAX) {if (!EventQueue.getQueue('org.richfaces.queue.global')) { EventQueue.addQueue(new EventQueue('org.richfaces.queue.global',null,null)) };}}};
+//]]>
+</script><link class="user" href="/pjeconsulta/styleSkinInfox/padrao.css" rel="stylesheet" type="text/css" /><script src="/pjeconsulta/js/liveclock.js" type="text/javascript">
+</script><script src="/pjeconsulta/js/jqueryExt.js" type="text/javascript">
+</script><link class="user" href="/pjeconsulta/stylesheet/dropzone/dropzone.css" rel="stylesheet" type="text/css" /><link class="user" href="/pjeconsulta/stylesheet/dropzone/pje-dropzone.css" rel="stylesheet" type="text/css" /><script src="/pjeconsulta/js/jquery.maskedinput-1.2.2.js" type="text/javascript">
+</script><script src="/pjeconsulta/js/components.js" type="text/javascript">
+</script><script src="/pjeconsulta/js/util.js" type="text/javascript">
+</script></head><body><div id="pageBody" class="pageBody"><script type="text/javascript">//<![CDATA[
+     
+                //Remover quando a funcao estiver funcionando na util.js
+                        function openPopUp(id, url) {
+                                var featurePopUp = "width=800, height=600, resizable=YES, scrollbars=YES, status=NO, location=NO";
+                                var popUp = window.open(url, id, featurePopUp); 
+                                popUp.moveTo(0, 0);
+                                return popUp;
+                        }
+                //]]>
+</script> <style type="text/css">/*<![CDATA[*/
+ 
+                                
+                    div{
+                    font-size:  !important; 
+                }
+                
+                /*Classes para linhas zebradas da tabela*/
+                        .even-row {
+                           background-color: #e7e7e7;
+                        }
+                        .odd-row {
+                           background-color: #f7f7f7;
+                        }
+                                                                
+                        /* CSS para as Paginas */       
+                        html, body {
+                                height: 100%;
+                                background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/site_gradiente.png") !important;        
+                                background-repeat: repeat-x !important;
+                                background-color:#F2F7FB ;                                      
+                        }       
+                        body {
+                            background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/site_gradiente.png ") !important;
+                                background-repeat:no-repeat;
+                                background-position:center top !important;
+                        }                               
+                                                                
+                        .subBorda{        
+                                width: 99%;
+                                padding: 3px;   
+                                background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/img_bgCorpo.png");
+                                background-position: right top;
+                                background-repeat: repeat-y;
+                                margin:0 auto;
+                                padding-top: 10px;
+                                
+                                background-color:#B0D2DD ;
+                                color:#FFFFFF;
+                                font-size: 14pt; 
+                                text-align: left;
+                                                                        
+                                -webkit-border-top-right-radius: 7px;
+                                -webkit-border-top-left-radius: 7px;
+                                -moz-border-radius-topleft: 7px;
+                                -moz-border-radius-topright: 7px;                   
+                        }
+                        
+                        /* CSS para os Forms */
+                        select {
+                                border: 0px;
+                                background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/select.png");
+                                background-repeat: no-repeat;
+                                background-position: top;
+                                background-color: transparent;
+                                /*Add o width para teste*/
+                                width: 250px;
+                        }       
+                                        
+                        option{
+                            background-color:#EBF1F8;               
+                        }       
+                        
+                                        
+                        
+                        /* Foi separada essa classe CSS para manter combatibilidade entres os componentes 
+                                .inputText, .rich-calendar-input  {
+                                        border: 0px;
+                                        font-size: 12px;
+                                        background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/input_text01.png ");
+                                        background-repeat: no-repeat;
+                                        background-position: top left;                  
+                                        color: black;           
+                                }
+                        */              
+                        .rich-calendar-input  {
+                                border: 0px;
+                                font-size: 12px;
+                                background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/input_text01.png ");
+                                background-repeat: no-repeat;
+                                background-position: top left;                  
+                                color: black;
+                                height: 15px;                           
+                        }
+                        
+                        .inputText {
+                                border: 0px;
+                                font-size: 12px;
+                                background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/input_text01.png ");
+                                background-repeat: no-repeat;
+                                background-position: top left;                  
+                                color: black;
+                                /*Add o width e height para teste*/
+                                width: 250px;
+                                height: 15px;           
+                        }
+                                
+                        
+                        
+                        textarea, select {
+                                border: 1px solid #C2E9F3;
+                                font-size: 12px;
+                                background:#EBF1F8;
+                                color: black;
+                        }
+                                                
+                        .inputTextMiniW100 {
+                                border: 0px;
+                                font-size: 12px;
+                                background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/inputTextMini-W100.png");
+                                background-repeat: no-repeat;
+                                background-position: top left;                  
+                                color: black;
+                        }                                               
+                                                
+                        .inputTextMiniW69 {
+                                border: 0px;
+                                font-size: 12px;
+                                background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/inputTextMini-W69.png");
+                                background-repeat: no-repeat;
+                                background-position: top left;                  
+                                color: black;
+                        }
+                        
+                        .inputTextMiniW25 {
+                                border: 0px;
+                                font-size: 12px;
+                                background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/inputTextMini-W25.png");
+                                background-repeat: no-repeat;
+                                background-position: top left;                  
+                                color: black;
+                        }
+                        
+                        .foneDDD {
+                                border: 0px;
+                                font-size: 12px;
+                                background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/inputTextMini-W25.png");
+                                background-repeat: no-repeat;
+                                background-position: top left;                  
+                                color: black;
+                        }
+                        
+                        .foneNormal {
+                                border: 0px;
+                                font-size: 12px;
+                                background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/inputTextMini-W100.png");
+                                background-repeat: no-repeat;
+                                background-position: top left;                  
+                                color: black;
+                        }
+
+                        input[type='submit'],input[type='button'], .buttons {
+                                height: 22px !important;
+                                min-width: 80px;
+                                margin: 5px;
+                                padding: 0px 12px 3px;
+                                background-color: transparent;                                  
+                                border: solid 1px #C2E9F3;
+                                -webkit-border-radius: 6px;
+                                -moz-border-radius: 6px;                                                                
+                        }
+                        
+                        .linkButton {
+                                padding: 3px 12px;
+                                font-size: 14px;
+                        }
+                        
+                        .inputTreeHeader {
+                                background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/tree.png");
+                                background-repeat: no-repeat;
+                                background-position: right;                     
+                                background-color: white !important;
+                                color: black !important;
+                                border: none !important;
+                                font-size: 12px;
+                                font-weight: normal;
+                                text-align: left;               
+                        }
+                        
+                        .inputTreeBody {
+                                position: absolute;
+                                background-color: white;
+                                padding: 1px !important;
+                                border: solid 1px #C2E9F3;
+                                width: 224px !important;
+                                max-height: 250px !important;
+                                z-index: 10;
+                        }
+                        
+                        .suggest {
+                                background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/suggest.png") !important;                               
+                                background-repeat: no-repeat;
+                                background-position: top;                               
+                                padding-right: 20px;
+                                border: 0px solid;
+                        }
+                        
+                        .suggest450 {
+                                background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/suggest450.png") !important;                            
+                                background-repeat: no-repeat;
+                                background-position: top;                               
+                                padding-right: 20px;
+                                border: 0px solid;
+                        }
+                                
+                        /* Pagina do Login*/
+                        .modSup{
+                                width: 350px;
+                                height: 39px;
+                                background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/login/bgSup.png");
+                                background-repeat: no-repeat;
+                        }       
+                        .modInf{
+                            width: 350px;
+                                height: 39px;
+                                background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/login/bgInf.png");
+                                background-repeat: no-repeat;
+                        }       
+                        .modEsq{
+                            width:40px;
+                                height:172px;
+                                background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/login/bg1.png");
+                                background-repeat:no-repeat;
+                        }       
+                        .modDir{
+                            width:450px;
+                            height:172px;
+                            font-family: Arial, Helvetica, sans-serif; 
+                            font-weight: bold; 
+                            color: #FFFFFF; 
+                            font-size: 24px;
+                                background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/login/bg2.png    ");
+                                background-repeat:no-repeat;
+                        }
+                        .modCentral{
+                            width:350px;
+                                background-image:url("/pjeconsulta/styleSkinInfox/azul/imagens/login/bgCentro.png");
+                                background-repeat:repeat-y;
+                        }       
+                        .modPesqEsq{ 
+                            width: 38px;
+                                height: 25px;
+                                margin-top:0px;
+                            background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/imgBgPes1.png");
+                                background-repeat:no-repeat;
+                        }
+                        
+                        .modPesqBg{
+                            background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/imgBgPes2.png");
+                                background-repeat:repeat-x;
+                        }
+                        
+                        .modPesqInputText{
+                            border: 0px;                                                            
+                            width:134px;
+                            height: 16px;                  
+                            background-color:transparent;
+                            background-image: url("/pjeconsulta/styleSkinInfox/azul/imagens/img_textPesq.png");
+                            background-repeat: no-repeat;                           
+                            font-size: 11px; 
+                            color:white;
+                            padding-left:3px;                       
+                        }       
+                        
+                        .required {
+                                color: red;
+                                padding-left: 2px;
+                        }
+                        
+                        #papeisUsuarioForm option {
+                                background-color: #ECF4FE;
+                                color: #57627E;
+                                text-align: left;
+                        }
+                                                                                                                                
+            /*]]>*/
+</style> <div class="bordaBox"><b class="b1"></b> <b class="b2"></b> <b class="b3"></b> <b class="b4"></b> <div class="conteudo"><div id="j_id74" class="tituloPagina">Consulta Pública</div><div class="subBorda"><div id="divOverflow" style="color: black"><!-- Aki ficara o conteudo da pagina --><form id="j_id77" name="j_id77" method="post" action="/pjeconsulta/ConsultaPublica/listView.seam"><script id="j_id77:j_id78" type="text/javascript">//<![CDATA[
+                renderizarModal=function(){A4J.AJAX.Submit('j_id77',null,{'similarityGroupingId':'j_id77:j_id78','oncomplete':function(request,event,data){Richfaces.showModalPanel('captchaPanel')},'parameters':{'j_id77:j_id78':'j_id77:j_id78'} } )};
+                //]]>
+</script><script id="j_id77:j_id79" type="text/javascript">//<![CDATA[
+                resetarValidadoCaptcha=function(){A4J.AJAX.Submit('j_id77',null,{'similarityGroupingId':'j_id77:j_id79','parameters':{'j_id77:j_id79':'j_id77:j_id79'} } )};
+                //]]>
+</script><input type="hidden" autocomplete="off" name="j_id77" value="j_id77" /><input type="hidden" autocomplete="off" name="autoScroll" value="" /><input type="hidden" autocomplete="off" name="j_id77:j_idcl" value="" /><input type="hidden" autocomplete="off" name="j_id77:_link_hidden_" value="" /><script type="text/javascript">//<![CDATA[
+function clear_j_id77() {
+_clearJSFFormParameters('j_id77','',['j_id77:j_idcl','j_id77:_link_hidden_']);
+}
+function clearFormHiddenParams_j_id77(){clear_j_id77();}
+function clearFormHiddenParams_j_id77(){clear_j_id77();}
+clear_j_id77();
+//]]>
+</script><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id1" autocomplete="off" /></form><script type="text/javascript">//<![CDATA[
+RichFaces.tabPanel['j_id80']={'id':'j_id80','ontabchange':''} ;
+//]]>
+</script><table border="0" cellpadding="0" cellspacing="0" class="rich-tabpanel" id="j_id80" style="width:"><tbody><tr><td align="left" class="rich-tab-bottom-line"><form id="j_id80:_form" name="j_id80:_form" method="post" style="margin:0; padding:0; display: inline;" action="/pjeconsulta/ConsultaPublica/listView.seam"><!--table  border="0" cellpadding="0" cellspacing="0" style="position:relative;top:1px"--><table border="0" cellpadding="0" cellspacing="0"><tbody><tr><td><img alt="" height="1" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" style="width: 1px; ;border:0" /></td><td id="pesquisar_cell" style="height: 100%; vertical-align: bottom;" class="rich-tabhdr-cell-active"><table border="0" cellpadding="0" cellspacing="0" id="pesquisar_shifted" onclick="if (RichFaces.isTabActive('pesquisar_lbl')) return false; if (!RichFaces.onTabChange(event, 'j_id80','pesquisar')) return false;var _formName = A4J.findForm(this).id; var _paramName = 'pesquisar_server_submit'; var _params = new Object(); _params[_paramName] = _paramName; _JSFFormSubmit('pesquisar', _formName, null, _params);this.onclick = null; _clearJSFFormParameters(_formName, null, [_paramName]);" style="position:relative; top:1px;;height : 100%;"><tbody><tr><td class="rich-tabhdr-side-border"><img alt="" height="1" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" style="border:0" width="1" /></td><td class="rich-tabhdr-side-cell"><table border="0" cellpadding="0" cellspacing="0" style="height: 100%; width: 100%;"><tbody><tr><td id="pesquisar_lbl" onmouseover="RichFaces.overTab(this);" onmouseout="RichFaces.outTab(this);" class="rich-tab-header rich-tab-active">Pesquisar</td></tr></tbody></table></td><td class="rich-tabhdr-side-border"><img alt="" height="1" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" style="border:0" width="1" /></td></tr></tbody></table></td><td><img alt="" height="1" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" style="width: 1px; ;border:0" /></td></tr></tbody></table><div style="display: none;"><script type="text/javascript">//<![CDATA[
+RichFaces.panelTabs['j_id80']=[{'id':'pesquisar','cellInactiveClass':'rich\x2Dtabhdr\x2Dcell\x2Dinactive','activeClass':'rich\x2Dtab\x2Dheader rich\x2Dtab\x2Dactive    ','inactiveClass':'rich\x2Dtab\x2Dheader rich\x2Dtab\x2Dinactive    ','name':'pesquisar','ontableave':'','cellActiveClass':'rich\x2Dtabhdr\x2Dcell\x2Dactive','ontabenter':''} ] ;
+//]]>
+</script></div><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id1" autocomplete="off" /></form></td></tr><tr><td id="pesquisar" style=";height:100%"><table border="0" cellpadding="10" cellspacing="0" class="rich-tabpanel-content-position" width="100%"><tbody><tr><td class="rich-tabpanel-content" style=";"><table width="100%"><tbody><tr><td style="float: left; width: 100%;"><div id="consultaPublicaReRenderDiv"><div><form id="consultaPublicaForm" name="consultaPublicaForm" method="post" class="edit" enctype="application/x-www-form-urlencoded" action="/pjeconsulta/ConsultaPublica/listView.seam"><div class="rich-panel" id="consultaPublicaForm:j_id84" style="height:;width:;"><div class="rich-panel-header" id="consultaPublicaForm:j_id84_header">Pesquisar</div><div class="rich-panel-body" id="consultaPublicaForm:j_id84_body"><span id="consultaPublicaForm:Processo"><div id="consultaPublicaForm:Processo:jurisdicaoSecaoDecoration"><div class="propertyView" style="float: left; width: 250px !important; ; height: 35px;"><div id="consultaPublicaForm:Processo:jurisdicaoSecaoDecoration:fieldjurisdicaoSecaoDiv" class="name"><label for="consultaPublicaForm:Processo:jurisdicaoSecaoDecoration:jurisdicaoSecao" class="">Seção/Subseção<span id="consultaPublicaForm:Processo:jurisdicaoSecaoDecoration:spanNotRequired" class="required"></span></label></div><span class="value"><div id="consultaPublicaForm:Processo:jurisdicaoSecaoDecoration:j_id96"><select id="consultaPublicaForm:Processo:jurisdicaoSecaoDecoration:jurisdicaoSecao" name="consultaPublicaForm:Processo:jurisdicaoSecaoDecoration:jurisdicaoSecao" class="" size="1" onchange="A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:jurisdicaoSecaoDecoration:j_id98','control':this,'parameters':{'consultaPublicaForm:Processo:jurisdicaoSecaoDecoration:j_id98':'consultaPublicaForm:Processo:jurisdicaoSecaoDecoration:j_id98','ajaxSingle':'consultaPublicaForm:Processo:jurisdicaoSecaoDecoration:jurisdicaoSecao'} ,'status':'_viewRoot:status'} )" onclick="" style="" tabindex=""><option value="org.jboss.seam.ui.NoSelectionConverter.noSelectionValue" selected="selected">[Todos]</option><option value="0">Arapiraca</option><option value="1">Maceió</option><option value="2">Santana do Ipanema</option><option value="3">TRF - 5ª Região</option><option value="4">União dos Palmares</option></select></div><span style=""></span></span></div></div><div id="consultaPublicaForm:Processo:numeroProcessoDiv"><!-- <ui:param name="numeroProcessoMask" value="9999999-99.9999.4.05.9999" />  --><div id="consultaPublicaForm:Processo:ProcessoDecoration"><div class="propertyView" style="float: left; width: 250px !important; ; height: 35px;"><div id="consultaPublicaForm:Processo:ProcessoDecoration:fieldProcessoDiv" class="name"><label for="consultaPublicaForm:Processo:ProcessoDecoration:Processo" class="">Processo<span id="consultaPublicaForm:Processo:ProcessoDecoration:spanNotRequired" class="required"></span></label></div><span class="value"><div id="consultaPublicaForm:Processo:ProcessoDecoration:j_id112"><script type="text/javascript">//<![CDATA[
+  jQuery(document).ready(function() {
+        var selector = "#consultaPublicaForm\\:Processo\\:ProcessoDecoration\\:Processo";
+        try {
+                selector = eval("#consultaPublicaForm\\:Processo\\:ProcessoDecoration\\:Processo");
+        } catch (e) {}
+        jQuery(selector).mask('9999999-99.9999.9.99.9999',{fixed:true});
+ });
+//]]>
+</script><input id="consultaPublicaForm:Processo:ProcessoDecoration:Processo" type="text" name="consultaPublicaForm:Processo:ProcessoDecoration:Processo" value="0000000-00.2099.4.05.8000" class=" inputText" maxlength="255" onblur="" onchange="" onkeypress="" onkeyup="" size="0" style="" tabindex="" /></div><span style=""></span></span></div></div></div> <script language="javascript" type="text/javascript">//<![CDATA[
+        function limparValue(idInput){
+                document.getElementById(idInput).value="";
+        }
+//]]>
+</script> <script type="text/javascript">//<![CDATA[
+        jQuery(function($){
+           jQuery.mask.definitions['~']='[./A-Za-z0-9-]';
+        });
+
+//]]>
+</script><div id="consultaPublicaForm:Processo:j_id119"><div class="propertyView" style="float: left; width: 250px !important; ; height: 35px;"><div id="consultaPublicaForm:Processo:j_id119:fieldProcessoDiv" class="name"><label for="consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario" class="">Processo associado/originário/referência<span id="consultaPublicaForm:Processo:j_id119:spanNotRequired" class="required"></span></label></div><span class="value"><div id="consultaPublicaForm:Processo:j_id119:j_id129"><div id="consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginarioGeral" style="width:250px;"><div id="consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginarioValor" style="position: relative !important; float: left;"><script type="text/javascript">//<![CDATA[
+  jQuery(document).ready(function() {
+        var selector = "#consultaPublicaForm\\:Processo\\:j_id119\\:numeroProcessoPesqsuisaOriginario";
+        try {
+                selector = eval("#consultaPublicaForm\\:Processo\\:j_id119\\:numeroProcessoPesqsuisaOriginario");
+        } catch (e) {}
+        jQuery(selector).mask('9999999-99.9999.9.99.9999');
+ });
+//]]>
+</script><input id="consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario" type="text" name="consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario" value="" class=" inputText" maxlength="255" onblur="" onchange="" onkeypress="" onkeyup="" size="0" style="width:212px;" tabindex="" /></div><div id="consultaPublicaForm:Processo:j_id119:j_id132" style=" float: left;"><div class="rich-ddmenu-label rich-ddmenu-label-unselect formatacaoParaDropDowMenuNumeroProcessoMascaras" id="consultaPublicaForm:Processo:j_id119:j_id133" style="text-align:left; padding: 0 0;"><div class="rich-label-text-decor"><img src="/pjeconsulta/img/document-number.png" style="cursor:pointer" title="Selecionar máscara" /></div><div style="margin: 0px; padding: 0px; border: 0px; position: absolute; z-index: 100;"><div id="consultaPublicaForm:Processo:j_id119:j_id133_menu" class="rich-menu-list-border" style="display: none; z-index: 2;"><div class="rich-menu-list-bg"><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id135" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id135','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id135':'consultaPublicaForm:Processo:j_id119:j_id135'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id135:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id135:anchor">20 digitos - (7-2.4.1.2.4) = NNNNNNN-DD.AAAA.J.TR.OOOO</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id136" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id136','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id136':'consultaPublicaForm:Processo:j_id119:j_id136'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id136:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id136:anchor">10 dígitos - (2.7-1) = AA.NNNNNNN-N</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id137" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id137','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id137':'consultaPublicaForm:Processo:j_id119:j_id137'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id137:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id137:anchor">10 dígitos - (4.5-1) = AAAA.NNNNN-N</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id138" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id138','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id138':'consultaPublicaForm:Processo:j_id119:j_id138'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id138:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id138:anchor">10 dígitos - (2.2.5-1) = AA.NN.NNNNN-N</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id139" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id139','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id139':'consultaPublicaForm:Processo:j_id119:j_id139'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id139:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id139:anchor">12 dígitos - (3.2.6-1) = NNN.AA.NNNNNN-N</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id140" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id140','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id140':'consultaPublicaForm:Processo:j_id119:j_id140'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id140:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id140:anchor">12 dígitos - (4.7-1) = AAAA.NNNNNNN-N</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id141" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id141','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id141':'consultaPublicaForm:Processo:j_id119:j_id141'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id141:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id141:anchor">13 dígitos - (4.4.4-1) = AAAA.NNNN.NNNN-N</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id142" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id142','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id142':'consultaPublicaForm:Processo:j_id119:j_id142'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id142:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id142:anchor">13 dígitos - (4.3.5-1) = AAAA.NNN.NNNNN-N</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id143" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id143','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id143':'consultaPublicaForm:Processo:j_id119:j_id143'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id143:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id143:anchor">14 dígitos - (3.4.6-1) = NNN.AAAA.NNNNNN-N</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id144" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id144','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id144':'consultaPublicaForm:Processo:j_id119:j_id144'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id144:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id144:anchor">15 dígitos - (4.2.2.6-1) = AAAA.NN.NN.NNNNNN-N</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id145" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id145','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id145':'consultaPublicaForm:Processo:j_id119:j_id145'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id145:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id145:anchor">17 dígitos - (4.7/4-2) = NNNN.NNNNNNN/AAAA.NN</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id146" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id146','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id146':'consultaPublicaForm:Processo:j_id119:j_id146'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id146:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id146:anchor">18 dígitos - (1.2.3.6/4-2) = N.NN.NNN.NNNNNN/NNNN-NN</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id147" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id147','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id147':'consultaPublicaForm:Processo:j_id119:j_id147'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id147:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id147:anchor">Outras formatações (campo livre)</span></div><div class="rich-menu-item rich-menu-item-enabled" id="consultaPublicaForm:Processo:j_id119:j_id148" onclick="RichFaces.Menu.updateItem(event,this);;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id148','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:Processo:j_id119:j_id148':'consultaPublicaForm:Processo:j_id119:j_id148'} } )" style="font-size: 9px;"><span class="rich-menu-item-icon" id="consultaPublicaForm:Processo:j_id119:j_id148:icon"><img alt="" height="16" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="16" /></span><span class="rich-menu-item-label" id="consultaPublicaForm:Processo:j_id119:j_id148:anchor">17 dígitos - (4.4.3.6) = AAAA.JJJJ.OOO.NNNNNN</span></div><div class="rich-menu-list-strut"><div class="rich-menu-list-strut" style="">&#160;</div></div></div></div><script id="consultaPublicaForm:Processo:j_id119:j_id133_menu_script" type="text/javascript">//<![CDATA[
+new RichFaces.Menu.Layer('consultaPublicaForm:Processo:j_id119:j_id133_menu',{'delay':50,'hideDelay':800} ).asDropDown('consultaPublicaForm:Processo:j_id119:j_id133',{'onEvt':'onclick','direction':'bottom'} ).addItems([['consultaPublicaForm:Processo:j_id119:j_id135',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id136',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id137',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id138',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id139',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id140',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id141',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id142',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id143',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id144',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id145',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id146',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id147',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ,['consultaPublicaForm:Processo:j_id119:j_id148',{'onselect':function(event){limparValue('consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginario');},'style':'font\x2Dsize: 9px;'} ] ] );
+//]]>
+</script></div></div></div><div id="consultaPublicaForm:Processo:j_id119:j_id149" style="position: relative !important; float: left;"><a href="#" id="consultaPublicaForm:Processo:j_id119:j_id150" name="consultaPublicaForm:Processo:j_id119:j_id150" onclick="A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:Processo:j_id119:j_id150','parameters':{'consultaPublicaForm:Processo:j_id119:j_id150':'consultaPublicaForm:Processo:j_id119:j_id150','ajaxSingle':'consultaPublicaForm:Processo:j_id119:j_id150'} } );return false;"><img src="/pjeconsulta/img/clear_off.gif" title="Remover máscara" /></a></div><div id="consultaPublicaForm:Processo:j_id119:acoesBuscarnumeroProcessoPesqsuisaOriginario"></div><div id="consultaPublicaForm:Processo:j_id119:numeroProcessoPesqsuisaOriginarioTitulo" style="clear:both;width:250px"><font style="white-space: pre-wrap; font-size: 8px;">20 digitos - (7-2.4.1.2.4) = NNNNNNN-DD.AAAA.J.TR.OOOO</font></div></div></div><span style=""></span></span></div></div></span><span id="consultaPublicaForm:nomeParte"><div id="consultaPublicaForm:nomeParte:nomeParteDecoration"><div class="propertyView" style="float: left; width: 250px !important; ; height: 35px;"><div id="consultaPublicaForm:nomeParte:nomeParteDecoration:fieldnomeParteDiv" class="name"><label for="consultaPublicaForm:nomeParte:nomeParteDecoration:nomeParte" class="">Nome da Parte<span id="consultaPublicaForm:nomeParte:nomeParteDecoration:spanNotRequired" class="required"></span></label></div><span class="value"><div id="consultaPublicaForm:nomeParte:nomeParteDecoration:j_id168"><input id="consultaPublicaForm:nomeParte:nomeParteDecoration:nomeParte" type="text" name="consultaPublicaForm:nomeParte:nomeParteDecoration:nomeParte" class=" inputText" maxlength="255" onblur="" onkeypress="" style="" /></div><span style=""></span></span></div></div></span> <span id="consultaPublicaForm:nomeParteAdvogado"><script type="text/javascript">//<![CDATA[
+  
+                        function onlyString(obj){
+                                valor = obj.value;
+                                obj.value = valor.replace(/\d/g,"");
+                                valor = obj.value;
+                                obj.value =  valor.replace(/\W/g,"");
+                        }
+
+                        function toName(obj) {
+                                nome = trim(obj.value);
+                                nome = nome.replace(/\s+/g, " ");
+                                nome = nome.split(" ");
+                                if(nome[1] == " " || nome[2] == " "){
+                                        alert('Informe um segundo nome para a pesquisa.');
+                                        return;
+                                }
+                                return nome;
+                        }
+
+                        function trim(obj){
+                                return obj.replace(/^\s*/, "").replace(/\s*$/, "");
+                        }
+
+                        function validarNomePassado(nome){
+                                v = toName(nome);
+                                if(v.length == 1){
+                                        alert('Informe um segundo nome para a pesquisa.');
+                                        nome.value = "";
+                                        nome.focus();
+                                        return false;
+                                }
+                                return true;
+                        }
+        //]]>
+</script><div id="consultaPublicaForm:nomeParteAdvogado:nomeParteAdvogadoDecoration"><div class="propertyView" style="float: left; width: 250px !important; ; height: 35px;"><div id="consultaPublicaForm:nomeParteAdvogado:nomeParteAdvogadoDecoration:fieldnomeParteAdvogadoDiv" class="name"><label for="consultaPublicaForm:nomeParteAdvogado" class=""><span id="consultaPublicaForm:nomeParteAdvogado:nomeParteAdvogadoDecoration:spanNotRequired" class="required"></span></label></div><span class="value"><div id="consultaPublicaForm:nomeParteAdvogado:nomeParteAdvogadoDecoration:j_id182"><div id="consultaPublicaForm:nomeParteAdvogado:nomeParteAdvogadoDecoration:nomeParteAdvogadoDecoration"><div style="width: 100% !important"><div class="name" style="">Nome do Advogado</div><div class="value" style=""><input id="consultaPublicaForm:nomeParteAdvogado:nomeParteAdvogadoDecoration:nomeParteAdvogadoDecoration:nomeParteAdvogado" type="text" name="consultaPublicaForm:nomeParteAdvogado:nomeParteAdvogadoDecoration:nomeParteAdvogadoDecoration:nomeParteAdvogado" class=" inputText" maxlength="255" onblur="" onchange="validarNomePassado(this);" onkeypress="" onkeyup="" size="0" style="width: 100% !important" tabindex="" /></div></div></div></div><span style=""></span></span></div></div></span><span id="consultaPublicaForm:classeJudicial"><div id="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial"><div class="propertyView" style="float: left; width: 250px !important; ; height: 35px;"><div id="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:fieldclasseJudicialDiv" class="name"><label for="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:classeJudicial" class="">Classe Judicial<span id="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:spanNotRequired" class="required"></span></label></div><span class="value"><div id="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id204"><table><tbody><tr><td><input id="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:classeJudicial" type="text" name="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:classeJudicial" value="" class="suggest" maxlength="250" onblur="" onchange="if(this.value != '') return false;;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id206','control':this,'containerId':'consultaPublicaForm:classeJudicial:j_id194','parameters':{'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id206':'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id206','ajaxSingle':'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:classeJudicial'} ,'status':'_viewRoot:status'} )" onkeyup="" style="width: 230px" /><div id="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207" class="rich-sb-common-container" style="display:none; z-index: 201;width:800px;height:200px;;;"><div class="rich-sb-ext-decor-1"><div class="rich-sb-ext-decor-2" style=";; border-width: null null null null ;"><table border="0" cellpadding="0" cellspacing="1" class="rich-sb-ext-decor-3"><tbody><tr><td><div class="_suggestion_size_ rich-sb-overflow" style="width:796px;height:196px;"><table width="100%" id="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207:suggest" border="0"><tbody><tr style="display:none;"><td></td></tr></tbody></table></div></td></tr></tbody></table></div></div><div class="rich-sb-shadow" style="opacity:0.1; filter:alpha(opacity=10);top: 4px; left: 4px;"></div></div><div id="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207_script" style="display:none;"><script type="text/javascript">//<![CDATA[
+Richfaces.onAvailable('consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:classeJudicial', function() { new RichFaces.Suggestion('consultaPublicaForm','consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:classeJudicial','consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207',{'similarityGroupingId':'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207','onselect':function(suggestion,event){;A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207:j_id210','eventsQueue':'suggest','containerId':'consultaPublicaForm:classeJudicial:j_id194','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207:j_id210':'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207:j_id210','ajaxSingle':'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207'} ,'status':'_viewRoot:status'} )},'implicitEventsQueue':'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207','width':'800','eventsQueue':'suggest','containerId':'consultaPublicaForm:classeJudicial:j_id194','parameters':{'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207':'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207','ajaxSingle':'consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207'} ,'status':'_viewRoot:status','frequency':1.0,'minChars':'1'} );
+});
+//]]>
+</script></div><iframe src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalorg/richfaces/renderkit/html/images/spacer.gif" id="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207_iframe" style="position:absolute;display:none;z-index:200;"></iframe><input type="hidden" autocomplete="off" id="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207_selection" name="consultaPublicaForm:classeJudicial:idDecorateclasseJudicial:j_id207_selection" /></td><td><div></div></td></tr></tbody></table></div><span style=""></span></span></div></div></span><span id="consultaPublicaForm:numeroCPFCNPJ"><div id="consultaPublicaForm:numeroCPFCNPJ:divCPFouCNPJ" style="display: inline;"><div id="consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ"><div class="propertyView" style="float: left; width: 250px !important; ; height: 35px;"><div id="consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:fieldnumeroCPFCNPJDiv" class="name"><label for="consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:j_id229" class=""><label style="">CNPJ</label> <label>/</label> <label style="text-decoration: line-through;">CPF</label><span id="consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:spanNotRequired" class="required"></span></label></div><span class="value"><div id="consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:j_id228"><input type="checkbox" name="consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:j_id229" onclick="A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:j_id230','control':this,'parameters':{'consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:j_id230':'consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:j_id230','ajaxSingle':'consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:j_id229'} } )" /><script type="text/javascript">//<![CDATA[
+  jQuery(document).ready(function() {
+        var selector = "#consultaPublicaForm\\:numeroCPFCNPJ\\:numeroCPFCNPJRadioCPFCNPJ\\:numeroCPFCNPJCNPJ";
+        try {
+                selector = eval("#consultaPublicaForm\\:numeroCPFCNPJ\\:numeroCPFCNPJRadioCPFCNPJ\\:numeroCPFCNPJCNPJ");
+        } catch (e) {}
+        jQuery(selector).mask('99.999.999/9999-99');
+ });
+//]]>
+</script><input id="consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:numeroCPFCNPJCNPJ" type="text" name="consultaPublicaForm:numeroCPFCNPJ:numeroCPFCNPJRadioCPFCNPJ:numeroCPFCNPJCNPJ" value="" class="inputText" style="width: 217px !important; margin-left: 11px;" /></div><span style=""></span></span></div></div></div></span> <span id="consultaPublicaForm:numeroOABParte"><script type="text/javascript">//<![CDATA[
+  
+                        function onlyNumber(obj){
+                                valor = obj.value;
+                                obj.value = valor.replace(/\D/g,"");
+                        }  
+                //]]>
+</script> <script type="text/javascript">//<![CDATA[
+  
+                        function onlyString(obj){
+                                valor = obj.value;
+                                obj.value = valor.replace(/\d/g,"");
+                                valor = obj.value;
+                                obj.value =  valor.replace(/\W/g,"");
+                        }
+                //]]>
+</script><div id="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration"><div class="propertyView" style="float: left; width: 250px !important; ; height: 35px;"><div id="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:fieldnumeroOABParteDiv" class="name"><label for="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:numeroOABParteEstadoCombo" class="">OAB<span id="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:spanNotRequired" class="required"></span></label></div><span class="value"><div id="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:j_id249"><table><tbody><tr><td><select id="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:numeroOABParteEstadoCombo" name="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:numeroOABParteEstadoCombo" size="1" style="width: 100px !important"><option value="org.jboss.seam.ui.NoSelectionConverter.noSelectionValue" selected="selected">Selecione...</option><option value="5">AC</option><option value="6">AL</option><option value="7">AP</option><option value="8">AM</option><option value="9">BA</option><option value="10">CE</option><option value="11">DF</option><option value="12">ES</option><option value="13">GO</option><option value="14">MA</option><option value="15">MT</option><option value="16">MS</option><option value="17">MG</option><option value="18">PA</option><option value="19">PB</option><option value="20">PR</option><option value="21">PE</option><option value="22">PI</option><option value="23">RJ</option><option value="24">RN</option><option value="25">RS</option><option value="26">RO</option><option value="27">RR</option><option value="28">SC</option><option value="29">SP</option><option value="30">SE</option><option value="31">TO</option></select></td><td>-</td><td><input id="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:numeroOABParte" type="text" name="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:numeroOABParte" value="" class=" inputTextMiniW69" maxlength="7" onkeyup="onlyNumber(this)" style="width: 70px !important;" /></td><td>-</td><td><input type="text" name="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:j_id258" value="" class=" inputTextMiniW25" maxlength="1" onkeyup="onlyString(this)" style="text-transform: uppercase !important; width: 30px !important" /><img id="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:fieldnumeroOABParteEditTipImg" src="/pjeconsulta/img/help.gif" style="height:13px; margin-left:3px; margin-bottom:0px;" /><span class="rich-tool-tip" id="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:j_id259" style="z-index:99; background-color:#FFFFFF; border-color:#BED6F8; padding:5px; font-weight:normal; width: 255px;"><span id="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:j_id259content">Informar o seu registro de inscrição na OAB: UF (obrigatório), número (obrigatório) e letra (apenas se houver). Caso não exista letra na inscrição, o último espaço, destinado a essa informação, não deverá ser preenchido.</span><span id="consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:j_id259script" style="display:none"><script type="text/javascript" id="scriptconsultaPublicaForm:numeroOABParte:numeroOABParteDecoration:j_id259">//<![CDATA[
+new ToolTip("consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:j_id259","consultaPublicaForm:numeroOABParte:numeroOABParteDecoration:fieldnumeroOABParteEditTipImg",{'showEvent':'mouseover'} );
+//]]>
+</script></span></span></td></tr></tbody></table></div><span style=""></span></span></div></div></span> <span id="consultaPublicaForm:captcha"><!--
+          IBPM - Ferramenta de produtividade Java
+          Copyright (c) 1986-2009 Infox Tecnologia da Informação Ltda.
+         
+          Este programa é software livre; você pode redistribuí-lo e/ou modificá-lo 
+          sob os termos da GNU GENERAL PUBLIC LICENSE (GPL) conforme publicada pela 
+          Free Software Foundation; versão 2 da Licença.
+          Este programa é distribuído na expectativa de que seja útil, porém, SEM 
+          NENHUMA GARANTIA; nem mesmo a garantia implícita de COMERCIABILIDADE OU 
+          ADEQUAÇÃO A UMA FINALIDADE ESPECÍFICA.
+          
+          Consulte a GNU GPL para mais detalhes.
+          Você deve ter recebido uma cópia da GNU GPL junto com este programa; se não, 
+          veja em http://www.gnu.org/licenses/  
+        --><span id="consultaPublicaForm:captcha:renderCaptcha" style="cursor: pointer;"><img id="consultaPublicaForm:captcha:captchaImg" src="/pjeconsulta/seam/resource/captcha?f=1798333644847" onclick="A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:captcha:j_id266','oncomplete':function(request,event,data){selectCaptcha()},'parameters':{'consultaPublicaForm:captcha:j_id266':'consultaPublicaForm:captcha:j_id266','ajaxSingle':'consultaPublicaForm:captcha:captchaImg'} } )" style="width: 170px; height: 40px;" title="Clique aqui para gerar uma nova imagem" /><img id="consultaPublicaForm:captcha:captchaRefresh" src="/pjeconsulta/img/refresh.gif" onclick="A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:captcha:j_id267','oncomplete':function(request,event,data){selectCaptcha()},'parameters':{'consultaPublicaForm:captcha:j_id267':'consultaPublicaForm:captcha:j_id267','ajaxSingle':'consultaPublicaForm:captcha:captchaRefresh'} } )" style="vertical-align: top; margin-top: 5px;" title="Clique aqui para gerar uma nova imagem" /></span><div id="consultaPublicaForm:captcha:j_id268"><div class="propertyView" style="float: left; width: 250px !important; ; height: 35px;"><div id="consultaPublicaForm:captcha:j_id268:fieldcaptchaDiv" class="name"><label for="consultaPublicaForm:captcha:j_id268:verifyCaptcha" class="errors"><span id="consultaPublicaForm:captcha:j_id268:spanNotRequired" class="required"></span></label><span style="position: absolute; margin-top: -5px" class="errorFields errors">Resposta incorreta.</span></div><span class="value errors"><div id="consultaPublicaForm:captcha:j_id268:j_id277"><p><label for="consultaPublicaForm:captcha:j_id268:verifyCaptcha" style="font-weight:bold;margin-left:1px;">Digite os caracteres da imagem:</label><label for="consultaPublicaForm:captcha:j_id268:verifyCaptcha" style="font-weight:bold;color:red;">*</label><img alt="" class="rich-spacer" height="1" id="consultaPublicaForm:captcha:j_id268:j_id283" src="/pjeconsulta/pjeOffice/a4j/g/3_3_3.Finalimages/spacer.gif" width="3px" /><input id="consultaPublicaForm:captcha:j_id268:verifyCaptcha" type="text" name="consultaPublicaForm:captcha:j_id268:verifyCaptcha" value="000000" class="inputText" maxlength="6" style="width:55px !important" /></p><script type="text/javascript">//<![CDATA[
+                                function selectCaptcha(){
+                                        $("consultaPublicaForm:captcha:j_id268:verifyCaptcha").select();
+                                }
+                                        selectCaptcha();
+                        //]]>
+</script></div><span style=""></span></span></div></div></span> <div style="clear: both"></div></div></div><div style="float:left;"><input class="dr-tbpnl-tb-inact rich-tab-inactive" id="consultaPublicaForm:pesq" name="consultaPublicaForm:pesq" onclick="A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:pesq','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:pesq':'consultaPublicaForm:pesq'} ,'status':'_viewRoot:status'} );return false;" value="Pesquisar" type="button" /><input class="dr-tbpnl-tb-inact rich-tab-inactive" id="consultaPublicaForm:limpa" name="consultaPublicaForm:limpa" onclick="A4J.AJAX.Submit('consultaPublicaForm',event,{'similarityGroupingId':'consultaPublicaForm:limpa','oncomplete':function(request,event,data){},'parameters':{'consultaPublicaForm:limpa':'consultaPublicaForm:limpa','ajaxSingle':'consultaPublicaForm:limpa'} ,'status':'_viewRoot:status'} );return false;" value="Nova Consulta" style="width: 120px !important" type="button" /></div><input type="hidden" autocomplete="off" name="consultaPublicaForm" value="consultaPublicaForm" /><input type="hidden" autocomplete="off" name="autoScroll" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaForm:j_idcl" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaForm:_link_hidden_" value="" /><script type="text/javascript">//<![CDATA[
+function clear_consultaPublicaForm() {
+_clearJSFFormParameters('consultaPublicaForm','',['consultaPublicaForm:j_idcl','consultaPublicaForm:_link_hidden_']);
+}
+function clearFormHiddenParams_consultaPublicaForm(){clear_consultaPublicaForm();}
+function clearFormHiddenParams_consultaPublicaForm(){clear_consultaPublicaForm();}
+clear_consultaPublicaForm();
+//]]>
+</script><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id1" autocomplete="off" /></form></div></div></td><td style="width:75%" valign="top"><div id="gridDivConsultaPublica"><span id="dialogMessageContainer"><script type="text/javascript">//<![CDATA[
+                var divOverflow = $("divOverflow");
+                if (divOverflow != null) {
+                        divOverflow.onscroll = function() {
+                                $("dialogMessage").style.marginTop = divOverflow.scrollTop + "px";                      
+                        };
+                }
+                function showDialogMessage() {
+                        element = $("dialogMessage");
+                        element.style.visibility = "visible";
+                        if (divOverflow != null) {
+                                element.style.marginTop = divOverflow.scrollTop + "px";
+                        }
+                }
+                function hideDialogMessage() {
+                        element = $("dialogMessage");
+                        element.style.visibility = "hidden";
+                }       
+                function actionDialogMessage() {
+                        var globalMessages = 'false'; 
+                        if(globalMessages == 'true') {  
+                                if('true' == 'true') {          
+                                        if(jQuery('dt[class=error formMessage]').html() == null) {
+                                                showDialogMessage();
+                                                setTimeout("hideDialogMessage()", "6000");                                      
+                                        } else {
+                                                showDialogMessage();
+                                        }       
+                                }                       
+                        }       
+                }       
+                //Executar o dialog ao fazer uma requisição AJAX ou NÃO-AJAX no formulário.     
+                window.onload = function() {
+                        actionDialogMessage();  
+                }               
+                actionDialogMessage();
+        //]]>
+</script> <style type="text/css">/*<![CDATA[*/
+                
+                        #dialogMessage {
+                                visibility:hidden;
+                                position:absolute;   
+                                top:30%;
+                                left:36%;                       
+                                width:300px;                            
+                                height:auto;
+                                min-height:100px;
+                                background-color:white;                                 
+                                border:1px solid #BCC1BD;
+                                font-size:11px; 
+                                padding:2px;                            
+                                z-index:10000;                          
+                        }               
+                        #dialogMessage #title {
+                                height:18px;
+                                font-weight:bold;               
+                                color:#57627E;
+                                border:1px solid #BED6F8;
+                                background-color:#BED6F8;
+                        }                       
+                
+        /*]]>*/
+</style> <div id="dialogMessage" style=""><div id="title">Mensagem<img src="/pjeconsulta/img/closeMP.gif" onclick="hideDialogMessage();" style="float: right; margin-top: 1px; margin-right: 1px; cursor: pointer;" /></div><div style="overflow:auto;"><dl id="Message" class="rich-messages" style="display: none; margin: 5px;"><dt></dt></dl></div></div></span> <style type="text/css">/*<![CDATA[*/
+                .noMaskClass .rich-mpnl-mask-div {
+                        display: none;
+                }
+                
+                .semTituloNaGrid {
+                        display: none;
+                        height: 0px;
+                }
+                
+                .tableContent{
+                        padding: 0px 0px 0px 275px;
+                        overflow: visible;
+                }
+                
+                .tableContentNoLeft{
+                        padding: 0px 0px 0px 0px;
+                        overflow: visible;
+                }
+                
+                .searchFormArea{
+                        float: left;
+                        width: 275px;
+                        margin-left: -275px;
+                }
+                
+                .tableArea{
+                        float: left;
+                        width: 99%;
+                }
+        /*]]>*/
+</style><div id="j_id305" class="tableContentNoLeft"><div class="tableArea" style=""><div class="rich-panel" id="consultaPublicaList2Panel" style="float: left; margin-left:10px; width: 99%;;"><div class="rich-panel-header" id="consultaPublicaList2Panel_header">Processo</div><div class="rich-panel-body panel" id="consultaPublicaList2Panel_body"><dl id="consultaPublicaList2Messages" class="rich-messages" style="display: none; float:left; margin: 5px"><dt></dt></dl><script type="text/javascript">//<![CDATA[
+                                                        if ($('consultaPublicaList2Messages')) {
+                                                                setTimeout("if ($('consultaPublicaList2Messages')) $('consultaPublicaList2Messages').style.display='none'", 5000);
+                                                        }
+                                                //]]>
+</script><table class="rich-table" id="consultaPublicaList2" border="0" cellpadding="0" cellspacing="0"><colgroup span="4"></colgroup><thead class="rich-table-thead"><tr class="rich-table-subheader"><th class="rich-table-subheadercell" scope="col" id="consultaPublicaList2:j_id313header"><div id="consultaPublicaList2:j_id313header:sortDiv"><div id="consultaPublicaList2:j_id314"></div></div></th><th class="rich-table-subheadercell" scope="col" colspan="1" id="consultaPublicaList2:j_id326header"><div id="consultaPublicaList2:j_id326header:sortDiv"><form id="consultaPublicaList2:j_id328" name="consultaPublicaList2:j_id328" method="post" action="/pjeconsulta/ConsultaPublica/listView.seam"><span style=";">Processo</span><input type="hidden" autocomplete="off" name="consultaPublicaList2:j_id328" value="consultaPublicaList2:j_id328" /><input type="hidden" autocomplete="off" name="autoScroll" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaList2:j_id328:_link_hidden_" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaList2:j_id328:j_idcl" value="" /><script type="text/javascript">//<![CDATA[
+function clear_consultaPublicaList2_3Aj_id328() {
+_clearJSFFormParameters('consultaPublicaList2:j_id328','',['consultaPublicaList2:j_id328:_link_hidden_','consultaPublicaList2:j_id328:j_idcl']);
+}
+function clearFormHiddenParams_consultaPublicaList2_3Aj_id328(){clear_consultaPublicaList2_3Aj_id328();}
+function clearFormHiddenParams_consultaPublicaList2_j_id328(){clear_consultaPublicaList2_3Aj_id328();}
+clear_consultaPublicaList2_3Aj_id328();
+//]]>
+</script><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id1" autocomplete="off" /></form></div></th><th class="rich-table-subheadercell" scope="col" colspan="1" id="consultaPublicaList2:j_id379header"><div id="consultaPublicaList2:j_id379header:sortDiv"><form id="consultaPublicaList2:j_id381" name="consultaPublicaList2:j_id381" method="post" action="/pjeconsulta/ConsultaPublica/listView.seam"><span style=";">Assunto</span><input type="hidden" autocomplete="off" name="consultaPublicaList2:j_id381" value="consultaPublicaList2:j_id381" /><input type="hidden" autocomplete="off" name="autoScroll" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaList2:j_id381:j_idcl" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaList2:j_id381:_link_hidden_" value="" /><script type="text/javascript">//<![CDATA[
+function clear_consultaPublicaList2_3Aj_id381() {
+_clearJSFFormParameters('consultaPublicaList2:j_id381','',['consultaPublicaList2:j_id381:j_idcl','consultaPublicaList2:j_id381:_link_hidden_']);
+}
+function clearFormHiddenParams_consultaPublicaList2_3Aj_id381(){clear_consultaPublicaList2_3Aj_id381();}
+function clearFormHiddenParams_consultaPublicaList2_j_id381(){clear_consultaPublicaList2_3Aj_id381();}
+clear_consultaPublicaList2_3Aj_id381();
+//]]>
+</script><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id1" autocomplete="off" /></form></div></th><th class="rich-table-subheadercell" scope="col" colspan="1" id="consultaPublicaList2:j_id402header"><div id="consultaPublicaList2:j_id402header:sortDiv"><form id="consultaPublicaList2:j_id404" name="consultaPublicaList2:j_id404" method="post" action="/pjeconsulta/ConsultaPublica/listView.seam"><span style=";">Último Evento</span><input type="hidden" autocomplete="off" name="consultaPublicaList2:j_id404" value="consultaPublicaList2:j_id404" /><input type="hidden" autocomplete="off" name="autoScroll" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaList2:j_id404:_link_hidden_" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaList2:j_id404:j_idcl" value="" /><script type="text/javascript">//<![CDATA[
+function clear_consultaPublicaList2_3Aj_id404() {
+_clearJSFFormParameters('consultaPublicaList2:j_id404','',['consultaPublicaList2:j_id404:_link_hidden_','consultaPublicaList2:j_id404:j_idcl']);
+}
+function clearFormHiddenParams_consultaPublicaList2_3Aj_id404(){clear_consultaPublicaList2_3Aj_id404();}
+function clearFormHiddenParams_consultaPublicaList2_j_id404(){clear_consultaPublicaList2_3Aj_id404();}
+clear_consultaPublicaList2_3Aj_id404();
+//]]>
+</script><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id1" autocomplete="off" /></form></div></th></tr></thead><tbody id="consultaPublicaList2:tb"><tr class="rich-table-row rich-table-firstrow" onmouseover="c=this.style.backgroundColor; this.style.backgroundColor='#f1f1f1'" onmouseout="this.style.backgroundColor=c"><td class="rich-table-cell" id="consultaPublicaList2:0:j_id313" rowspan="1" style="width: 40px; padding:2px 0px 0px 0px; text-align:center; border: solid 1px; border-color: #CCCCCC; ;"><form id="consultaPublicaList2:0:j_id315" name="consultaPublicaList2:0:j_id315" method="post" action="/pjeconsulta/ConsultaPublica/listView.seam"><div style="width: 40px"><a href="#" id="consultaPublicaList2:0:j_id315:j_id318" name="consultaPublicaList2:0:j_id315:j_id318" onclick="openPopUp('214378popUpDetalhesProcessoConsultaPublica', '/pjeconsulta/ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam?signedIdProcessoTrf=7f6c8e25ef47ece29b949d79714eb4f0');;A4J.AJAX.Submit('consultaPublicaList2:0:j_id315',event,{'similarityGroupingId':'consultaPublicaList2:0:j_id315:j_id318','containerId':'consultaPublicaList2:0:j_id315:j_id316','parameters':{'consultaPublicaList2:0:j_id315:j_id318':'consultaPublicaList2:0:j_id315:j_id318'} } );return false;" target="214378popUpDetalhesProcessoConsultaPublica"><img src="/pjeconsulta/img/view.gif" title="Ver Detalhes" /></a></div><input type="hidden" autocomplete="off" name="consultaPublicaList2:0:j_id315" value="consultaPublicaList2:0:j_id315" /><input type="hidden" autocomplete="off" name="autoScroll" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaList2:0:j_id315:_link_hidden_" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaList2:0:j_id315:j_idcl" value="" /><script type="text/javascript">//<![CDATA[
+function clear_consultaPublicaList2_3A0_3Aj_id315() {
+_clearJSFFormParameters('consultaPublicaList2:0:j_id315','',['consultaPublicaList2:0:j_id315:_link_hidden_','consultaPublicaList2:0:j_id315:j_idcl']);
+}
+function clearFormHiddenParams_consultaPublicaList2_3A0_3Aj_id315(){clear_consultaPublicaList2_3A0_3Aj_id315();}
+function clearFormHiddenParams_consultaPublicaList2_0_j_id315(){clear_consultaPublicaList2_3A0_3Aj_id315();}
+clear_consultaPublicaList2_3A0_3Aj_id315();
+//]]>
+</script><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id1" autocomplete="off" /></form></td><td class="rich-table-cell" id="consultaPublicaList2:0:j_id326" colspan="1" rowspan="1"><div id="consultaPublicaList2:0:divClasseJudicial" style="float:left; width:100%;"><span style="font-weight: bold;">AÇÃO CIVIL PÚBLICA</span><span style=""></span></div><br /><div id="consultaPublicaList2:0:divProcesso" style="float:left;"><div id="consultaPublicaList2:0:divNumeroProcesso" style="float:left;margin-right:8px;"><form id="consultaPublicaList2:0:numeroProcessoForm" name="consultaPublicaList2:0:numeroProcessoForm" method="post" action="/pjeconsulta/ConsultaPublica/listView.seam"><input type="hidden" autocomplete="off" name="consultaPublicaList2:0:numeroProcessoForm" value="consultaPublicaList2:0:numeroProcessoForm" /><input type="hidden" autocomplete="off" name="autoScroll" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaList2:0:numeroProcessoForm:j_idcl" value="" /><input type="hidden" autocomplete="off" name="consultaPublicaList2:0:numeroProcessoForm:_link_hidden_" value="" /><script type="text/javascript">//<![CDATA[
+function clear_consultaPublicaList2_3A0_3AnumeroProcessoForm() {
+_clearJSFFormParameters('consultaPublicaList2:0:numeroProcessoForm','',['consultaPublicaList2:0:numeroProcessoForm:j_idcl','consultaPublicaList2:0:numeroProcessoForm:_link_hidden_']);
+}
+function clearFormHiddenParams_consultaPublicaList2_3A0_3AnumeroProcessoForm(){clear_consultaPublicaList2_3A0_3AnumeroProcessoForm();}
+function clearFormHiddenParams_consultaPublicaList2_0_numeroProcessoForm(){clear_consultaPublicaList2_3A0_3AnumeroProcessoForm();}
+clear_consultaPublicaList2_3A0_3AnumeroProcessoForm();
+//]]>
+</script><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id1" autocomplete="off" /></form>0810052-96.2023.4.05.8000S</div></div><div id="consultaPublicaList2:0:divSeparador" style="float:left; margin-bottom:20px;"></div><div id="consultaPublicaList2:0:divPartesProcesso" style="clear:both; width:100%;"><table width="100%" cellpadding="0" cellspacing="0"><tbody><tr><td><span style="font-weight: normal;"><b>AUTOR</b> CONSELHO REGIONAL DE ODONTOLOGIA DE ALAGOAS</span></td></tr><tr><td><span style="font-weight: normal;"><b>RÉU</b> MUNICIPIO DE QUEBRANGULO</span></td></tr></tbody></table></div><div id="consultaPublicaList2:0:divOrgaoJulgador" style="float:left;clear:both;font-weight: normal;">8ª VARA FEDERAL<br /></div><div id="consultaPublicaList2:0:divRelator" style="float:left; clear:both;"></div></td><td class="rich-table-cell" id="consultaPublicaList2:0:j_id379" colspan="1" rowspan="1"><div style="width: 100%;" class=""><span style="" title="">DIREITO ADMINISTRATIVO E OUTRAS MATÉRIAS DE DIREITO PÚBLICO|Servidor Público Civil|Sistema Remuneratório e Benefícios|Piso Salarial|</span></div></td><td class="rich-table-cell" id="consultaPublicaList2:0:j_id402" colspan="1" rowspan="1"><div style="width: 100%;" class=""><span style="" title="">Juntada de Certidão de Trânsito em Julgado</span></div></td></tr></tbody></table><span style="float: right; margin-right: 1%;">Foram encontrados: 1 resultados</span><div id="j_id434" style="clear:both;"><center></center></div></div></div></div></div></div></td></tr></tbody></table></td></tr></tbody></table></td></tr></tbody></table></div></div></div><b class="b4"></b> <b class="b3"></b> <b class="b2"></b> <b class="b1"></b></div><script type="text/javascript">//<![CDATA[
+    function ajusta() {
+                cl='.subBorda'  
+                jQuery(cl).css('height', document.body.clientHeight - jQuery(cl).offset().top - 40)
+        }
+        window.onresize=ajusta;
+        ajusta();
+        //]]>
+</script></div><meta name="Ajax-Update-Ids" content="pageBody" /><span id="ajax-view-state"><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id1" autocomplete="off" /></span><meta id="Ajax-Response" name="Ajax-Response" content="true" /><span id="org.ajax4jsf.oncomplete"></span><meta name="Ajax-Update-Ids" content="pageBody" /><span id="ajax-view-state"><input type="hidden" name="javax.faces.ViewState" id="javax.faces.ViewState" value="j_id1" autocomplete="off" /></span><meta id="Ajax-Response" name="Ajax-Response" content="true" /><span id="org.ajax4jsf.oncomplete"></span></body></html>

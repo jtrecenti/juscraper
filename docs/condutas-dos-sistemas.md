@@ -751,13 +751,13 @@ Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 2
 | --- | --- |
 | PJe 2.x, 15 números: os 13 e mais um de Alagoas e um de Sergipe | nenhum achado |
 | PJe 1.x, 6 dos 15, de cinco seções | os 6 achados |
-| PJe 1.x do Ceará | fora do ar (erro 503) em duas tentativas |
+| PJe 1.x do Ceará | erro 503 em quase todos os pedidos, em três tentativas |
 
 Dos 6, cinco tinham como último evento a baixa definitiva, e o de Alagoas, uma certidão de trânsito em julgado. Um deles veio da Justiça estadual e manteve o número do TJPE. O processo migrado também aparece no PJe 1.x, numa cópia que termina no envio ao "outro sistema eletrônico"; um processo baixado já no PJe 2.x aparece nele. No DataJud, 811.710 dos 1.442.610 processos de 1º grau no PJe do TRF5 (56%) têm baixa definitiva. É o máximo que pode estar nessa situação, e não a medida dela, porque a conta inclui os que foram baixados já no PJe 2.x.
 
 No TJPE, que usa o mesmo sistema, a consulta mostra processo arquivado: um de três consultados, todos com baixa no DataJud, apareceu. Os outros dois, de 2014 e 2015, não, e não sabemos por quê.
 
-*Fontes:* [consultas do PJe](https://www.trf5.jus.br/index.php/pje) e Atos 423 e [454/2025](https://www.jfal.jus.br/noticias/6482/Ato%20da%20Presidencia%20454-2025.%20Suspensa%CC%83o%20prazo%20-%20migrac%CC%A7a%CC%83o%20PJe%20(1).pdf) do TRF5; sondagens de 26/12/2026. O juscraper consulta só o PJe 2.x, e o aviso do `nao_encontrado` diz onde procurar o processo no 1.x.
+*Fontes:* [consultas do PJe](https://www.trf5.jus.br/index.php/pje) e Atos 423 e [454/2025](https://www.jfal.jus.br/noticias/6482/Ato%20da%20Presidencia%20454-2025.%20Suspensa%CC%83o%20prazo%20-%20migrac%CC%A7a%CC%83o%20PJe%20(1).pdf) do TRF5; sondagens de 26/12/2026. O `cpopg` do TRF5 procura no PJe 1.x da seção judiciária o que o 2.x não acha, com o extra `captcha`; sem ele, um aviso diz que o 1.x não foi consultado. O `vinculos` consulta só o 2.x.
 
 ### Decisões monocráticas que param numa data
 

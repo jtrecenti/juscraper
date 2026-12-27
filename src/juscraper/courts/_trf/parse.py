@@ -26,7 +26,7 @@ _PROCESS_LABELS = {
 }
 
 
-def _norm_ws(text: str | None) -> str | None:
+def norm_ws(text: str | None) -> str | None:
     if text is None:
         return None
     s = re.sub(r"\s+", " ", text).strip()
@@ -55,12 +55,12 @@ def _pares_em_negrito(value_el: HtmlElement) -> Iterator[tuple[str | None, str |
     for em_negrito, texto in _iterar_textos_em_negrito(value_el):
         if em_negrito:
             if rotulo is not None:
-                yield rotulo, _norm_ws(" ".join(textos))
-            rotulo, textos = _norm_ws(texto), []
+                yield rotulo, norm_ws(" ".join(textos))
+            rotulo, textos = norm_ws(texto), []
         elif rotulo is not None:
             textos.append(texto)
     if rotulo is not None:
-        yield rotulo, _norm_ws(" ".join(textos))
+        yield rotulo, norm_ws(" ".join(textos))
 
 
 def pares_do_detalhe(doc: HtmlElement) -> Iterator[tuple[str | None, str | None]]:
@@ -70,9 +70,9 @@ def pares_do_detalhe(doc: HtmlElement) -> Iterator[tuple[str | None, str | None]
         value_el = css_first(div, ".value")
         if label_el is None or value_el is None:
             continue
-        label = _norm_ws(element_text(label_el))
+        label = norm_ws(element_text(label_el))
         if label:
-            yield label, _norm_ws(element_text(value_el, " "))
+            yield label, norm_ws(element_text(value_el, " "))
         else:
             yield from _pares_em_negrito(value_el)
 
@@ -94,9 +94,9 @@ def _chave_do_rotulo(rotulo: str | None) -> str | None:
     return next((key for visible, key in _PROCESS_LABELS.items() if rotulo.startswith(visible)), None)
 
 
-def _elemento_por_sufixo(doc: HtmlElement, tag: str, suffix: str) -> HtmlElement | None:
-    sufixo = f":{suffix}"
-    return next((e for e in doc.iter(tag) if (e.get("id") or "").endswith(sufixo)), None)
+def elemento_por_sufixo(doc: HtmlElement, tag: str, suffix: str) -> HtmlElement | None:
+    """O primeiro ``tag`` cujo id é ``suffix``, com ou sem o prefixo ``j_idNNN:``."""
+    return next((e for e in doc.iter(tag) if f":{e.get('id')}".endswith(f":{suffix}")), None)
 
 
 def _parse_polo(doc: HtmlElement, suffix: str) -> list[dict[str, str | None]]:
@@ -105,7 +105,7 @@ def _parse_polo(doc: HtmlElement, suffix: str) -> list[dict[str, str | None]]:
     Usa as duas últimas células da linha, porque há implantação com uma célula vazia antes. Só o ``<tbody>`` das
     partes: com mais de 10, o ``<tfoot>`` traz os números de página noutra tabela, que sairiam como partes.
     """
-    linhas = _elemento_por_sufixo(doc, "tbody", f"{suffix}:tb")
+    linhas = elemento_por_sufixo(doc, "tbody", f"{suffix}:tb")
     if linhas is None:
         return []
     out: list[dict[str, str | None]] = []
@@ -113,20 +113,20 @@ def _parse_polo(doc: HtmlElement, suffix: str) -> list[dict[str, str | None]]:
         cells = list(tr.iter("td"))
         if len(cells) < 2:
             continue
-        participante = _norm_ws(element_text(cells[-2], " "))
-        situacao = _norm_ws(element_text(cells[-1], " "))
+        participante = norm_ws(element_text(cells[-2], " "))
+        situacao = norm_ws(element_text(cells[-1], " "))
         if participante:
             out.append({"participante": participante, "situacao": situacao})
     return out
 
 
-_MOV_RE = re.compile(
+MOV_RE = re.compile(
     r"^\s*(\d{2}/\d{2}/\d{4}\s+\d{2}:\d{2}:\d{2})\s*-\s*(.+?)\s*$",
     flags=re.DOTALL,
 )
 
 
-def _data_e_hora(texto: str | None) -> dict[str, date | datetime | None]:
+def data_e_hora(texto: str | None) -> dict[str, date | datetime | None]:
     """``data`` (``date``) e ``data_hora`` (``datetime``) de "dd/mm/aaaa hh:mm:ss" ou "aaaa-mm-dd hh:mm:ss.fff"."""
     data, data_hora = ler_data_e_hora_br(texto)
     if data is None:
@@ -136,7 +136,7 @@ def _data_e_hora(texto: str | None) -> dict[str, date | datetime | None]:
 
 def _parse_movimentacoes(doc: HtmlElement) -> list[dict[str, Any]]:
     """Lê a tabela de movimentações como ``[{data, data_hora, descricao, documento}, ...]``."""
-    table = _elemento_por_sufixo(doc, "table", "processoEvento")
+    table = elemento_por_sufixo(doc, "table", "processoEvento")
     if table is None:
         return []
     out: list[dict[str, Any]] = []
@@ -144,18 +144,18 @@ def _parse_movimentacoes(doc: HtmlElement) -> list[dict[str, Any]]:
         cells = list(tr.iter("td"))
         if not cells:
             continue
-        mov_text = _norm_ws(element_text(cells[0], " "))
+        mov_text = norm_ws(element_text(cells[0], " "))
         if not mov_text:
             continue
-        m = _MOV_RE.match(mov_text)
+        m = MOV_RE.match(mov_text)
         if m:
-            data, descricao = m.group(1), _norm_ws(m.group(2))
+            data, descricao = m.group(1), norm_ws(m.group(2))
         else:
             data, descricao = None, mov_text
         documento = (
-            _norm_ws(element_text(cells[1], " ")) if len(cells) > 1 else None
+            norm_ws(element_text(cells[1], " ")) if len(cells) > 1 else None
         )
-        out.append({**_data_e_hora(data), "descricao": descricao, "documento": documento})
+        out.append({**data_e_hora(data), "descricao": descricao, "documento": documento})
     return out
 
 
@@ -175,7 +175,7 @@ def _parse_documentos(doc: HtmlElement) -> list[dict[str, Any]]:
     (``<dd/mm/aaaa HH:MM:SS> - <descricao>``). Fora dos dois formatos, a linha
     vai inteira para ``descricao``.
     """
-    table = _elemento_por_sufixo(doc, "table", "processoDocumentoGridTab")
+    table = elemento_por_sufixo(doc, "table", "processoDocumentoGridTab")
     if table is None:
         return []
     out: list[dict[str, Any]] = []
@@ -183,18 +183,18 @@ def _parse_documentos(doc: HtmlElement) -> list[dict[str, Any]]:
         cells = list(tr.iter("td"))
         if not cells:
             continue
-        text = _norm_ws(element_text(cells[0], " ")) or ""
+        text = norm_ws(element_text(cells[0], " ")) or ""
         # Strip the "Visualizar documentos" link prefix when present.
         text = re.sub(r"^Visualizar documentos\s*", "", text, flags=re.IGNORECASE)
         text = text.strip(" |")
         if not text:
             continue
         if m := _DOC_RE.search(text):
-            out.append({"id": m.group(1), **_data_e_hora(_norm_ws(m.group(2))), "descricao": _norm_ws(m.group(3))})
-        elif m := _MOV_RE.match(text):
-            out.append({"id": None, **_data_e_hora(m.group(1)), "descricao": _norm_ws(m.group(2))})
+            out.append({"id": m.group(1), **data_e_hora(norm_ws(m.group(2))), "descricao": norm_ws(m.group(3))})
+        elif m := MOV_RE.match(text):
+            out.append({"id": None, **data_e_hora(m.group(1)), "descricao": norm_ws(m.group(2))})
         else:
-            out.append({"id": None, **_data_e_hora(None), "descricao": text})
+            out.append({"id": None, **data_e_hora(None), "descricao": text})
     return out
 
 

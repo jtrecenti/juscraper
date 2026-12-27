@@ -3,29 +3,125 @@
 Consulta pública do PJe 2.x em ``pje1g.trf5.jus.br/pjeconsulta/``, na família
 :mod:`juscraper.courts._trf`. O formulário traz o reCAPTCHA, mas não o exige.
 
-O PJe 1.x de cada seção judiciária (``pje.jfpe.jus.br``, ``pje.jfpb.jus.br``...)
-continua no ar com os processos que não foram migrados em 2025, como os
-baixados, e é outra aplicação, com captcha de imagem em cada busca: não é
-consultado aqui (ver ``docs/condutas-dos-sistemas.md``).
+O processo que o 2.x não mostra é procurado no PJe 1.x da seção judiciária
+(:mod:`.pje1x`), onde ficaram os que não foram migrados em 2025, como os
+baixados (ver ``docs/condutas-dos-sistemas.md``).
 """
 from __future__ import annotations
 
-from typing import ClassVar
+from dataclasses import asdict
+from functools import cached_property
+from typing import Any
 
+from juscraper.common.sob_demanda import pd
+
+from ...common.avisos import avisar
+from ...common.celula import celula_vazia
+from ...core.captcha import txtcaptcha_instalado
+from ...core.failures import MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_CONSULTA, exemplos_do_aviso
+from ...core.pecas import ConsultaComPecas
 from .._trf.base import TRFConsultaScraper
+from .pje1x import PJe1xDaSecao, secao_do_numero
+from .pje1x_parse import EVENTO_DA_MIGRACAO, MARCADOR, parse_detail
+
+# Consultas seguidas ao PJe 1.x de uma seção que falham e fazem o lote parar de pedir a ela.
+_FALHAS_QUE_ENCERRAM_A_SECAO = 2
+
+_PODE_NAO_EXISTIR = "que pode não existir ou estar em segredo de justiça"
+_NOS_DOIS = (
+    "nem a consulta do PJe 2.x nem a do PJe 1.x da seção judiciária do número, quando ele aponta uma, mostram o "
+    f"processo, {_PODE_NAO_EXISTIR}"
+)
+_SEM_O_EXTRA = (
+    "a consulta do PJe 2.x não mostra o processo, e a do PJe 1.x da seção judiciária, onde ficaram os baixados que não "
+    "foram migrados em 2025, não foi feita porque exige ler um captcha: instale o extra com pip install "
+    "'juscraper[captcha]' e peça de novo"
+)
+_SO_NO_2X = (
+    "a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado "
+    "no PJe 1.x, como os baixados que não foram migrados em 2025; o vinculos não consulta o 1.x"
+)
 
 
 class TRF5Scraper(TRFConsultaScraper):
-    """Raspador do TRF5: consulta pública do PJe 2.x (1º grau).
+    """Raspador do TRF5 (1º grau): consulta pública do PJe 2.x e, para o que ela não mostra, do PJe 1.x.
 
-    O processo que ficou no PJe 1.x da seção judiciária, como os baixados que não foram migrados em 2025, sai
-    ``nao_encontrado``, igual ao que não existe ou está em segredo de justiça; o aviso diz onde procurá-lo.
+    O ``cpopg`` procura no PJe 1.x da seção judiciária, que o número indica, o processo que o 2.x não acha, como os
+    baixados que não foram migrados em 2025. Cada busca no 1.x exige ler um captcha de imagem, com o extra
+    ``juscraper[captcha]``; sem ele, só o 2.x é consultado, e o aviso diz isso. O ``vinculos`` usa só o 2.x.
     """
 
     BASE_URL = "https://pje1g.trf5.jus.br/pjeconsulta/"
     TRIBUNAL_NAME = "TRF5"
-    SINAL_NAO_ENCONTRADO: ClassVar[str | None] = (
-        "a consulta do PJe 2.x não mostra o processo, que pode não existir, estar em segredo de justiça ou ter ficado "
-        "no PJe 1.x, como os baixados que não foram migrados em 2025; procure-o na \"Consulta Pública PJe 1.X\" da "
-        "seção judiciária, em https://www.trf5.jus.br/index.php/pje"
-    )
+
+    @cached_property
+    def _secoes(self) -> dict[str, PJe1xDaSecao]:
+        """O PJe 1.x de cada seção já consultada, pela sigla do estado."""
+        return {}
+
+    @cached_property
+    def _falhas_da_secao(self) -> dict[str, list[str]]:
+        """Os motivos das falhas seguidas de cada seção no lote atual."""
+        return {}
+
+    def _sinal_nao_encontrado(self, metodo: str) -> str | None:
+        if metodo == "vinculos":
+            return _SO_NO_2X
+        return _NOS_DOIS if txtcaptcha_instalado() else _SEM_O_EXTRA
+
+    def _comecar_lote(self) -> None:
+        super()._comecar_lote()
+        self._falhas_da_secao.clear()
+
+    def _consultar(self, cnj: str, pecas_dir: str | None) -> ConsultaComPecas[str]:
+        """A consulta de um CNJ no PJe 2.x e, se ele não o acha, no 1.x da seção judiciária do número."""
+        consulta = super()._consultar(cnj, pecas_dir)
+        uf = secao_do_numero(cnj)
+        if consulta.motivo != MOTIVO_NAO_ENCONTRADO or uf is None:
+            return consulta
+        if not txtcaptcha_instalado():
+            # A pasta de ``retomada`` não guarda como definitivo o que só o 2.x respondeu.
+            return consulta._replace(passageira=MOTIVO_SEM_CONSULTA)
+        falhas = self._falhas_da_secao.setdefault(uf, [])
+        if len(falhas) >= _FALHAS_QUE_ENCERRAM_A_SECAO:
+            return consulta._replace(motivo=falhas[-1])
+        consulta = self._secao(uf).consultar(cnj, pecas_dir)
+        if consulta.motivo in {None, MOTIVO_NAO_ENCONTRADO}:
+            falhas.clear()
+        else:
+            falhas.append(consulta.motivo)
+        return consulta
+
+    def _secao(self, uf: str) -> PJe1xDaSecao:
+        """O PJe 1.x da seção ``uf``, com a política e o intervalo deste raspador; a sessão dura entre os lotes."""
+        if uf not in self._secoes:
+            politica = {nome: asdict(perfil) for nome, perfil in self._perfis_http.items()}
+            self._secoes[uf] = PJe1xDaSecao(uf, politica=politica)
+        secao = self._secoes[uf]
+        secao.sleep_time = self.sleep_time
+        return secao
+
+    def _ler_detalhe(self, html: str) -> dict[str, Any]:
+        return parse_detail(html) if MARCADOR in html else super()._ler_detalhe(html)
+
+    def _conferir_leitura(self, df: pd.DataFrame, metodo: str) -> None:
+        """Avisa do processo lido no 1.x que já passou para o 2.x: a cópia do 1.x parou na migração."""
+        if df.empty:  # sem linhas, a tabela não tem colunas
+            return
+        paradas = [
+            cnj
+            for cnj, jurisdicao, movimentacoes in zip(
+                df["id_cnj"], df["jurisdicao"], df["movimentacoes"], strict=True
+            )
+            # Só o detalhe do 1.x não traz a jurisdição: no 2.x, o mesmo evento é parte da história do processo.
+            if celula_vazia(jurisdicao)
+            and isinstance(movimentacoes, list)
+            and movimentacoes
+            and str(movimentacoes[0]["descricao"]).startswith(EVENTO_DA_MIGRACAO)
+        ]
+        if paradas:
+            avisar(
+                f"{self._rotulo(metodo)}: {len(paradas)} processo(s) saíram com os dados do PJe 1.x, parados na "
+                f"migração para o PJe 2.x, que não os mostra (podem estar em segredo de justiça): "
+                f"{'; '.join(exemplos_do_aviso(paradas))}."
+            )
