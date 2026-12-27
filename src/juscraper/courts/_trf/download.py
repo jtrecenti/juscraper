@@ -636,6 +636,7 @@ POLO_ATIVO = _polo("partes do polo ativo", "processoPartesPoloAtivo", "processoP
 POLO_PASSIVO = _polo(
     "partes do polo passivo", "processoPartesPoloPassivo", "processoParteOutrosInteressadosResumidoDiv"
 )
+OUTROS_INTERESSADOS = _polo("outros interessados", "processoParteOutrosInteressados", _MOVS_PANEL_MARKER)
 
 # O resumo sob cada tabela do detalhe: ``<span ...>106 resultados encontrados</span>``.
 _CONTAGEM_RE = re.compile(r">\s*(\d+) resultados encontrados\s*<")
