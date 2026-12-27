@@ -18,13 +18,14 @@ from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError
 from juscraper.courts.tse.download import (
     CAMPO_INTEIRO_TEOR,
     CAMPOS_DA_BUSCA,
+    INTERVALO_BUSCA,
     PORTAL,
     ServidorDaBuscaError,
     VerificacaoAntirroboError,
 )
 from juscraper.courts.tse.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tse.schemas import TIPOS_DECISAO_DO_PORTAL, OutputCJSGTSE
-from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample, trocar_o_chrome_dos_tokens
+from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample, trocar_o_chrome_dos_tokens, urls_enviadas
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -50,6 +51,7 @@ AMOSTRAS = (
     "single_page.json",
     "tre_sp.json",
     "decisoes_antigas.json",
+    "classe_sem_termo.json",
 )
 
 
@@ -66,6 +68,27 @@ def _registros(sample: str) -> list[dict]:
 
 def _add(sample: str, url: str = URL_TSE) -> None:
     responses.add(responses.POST, url, body=load_sample("tse", f"cjsg/{sample}"), content_type="application/json")
+
+
+def _url_classes(tribunal: str) -> str:
+    return f"https://sjur-pesquisa-api.tse.jus.br/{tribunal}/sjur-pesquisa-backend/rest/public/pesquisa/classes"
+
+
+def _add_classes(tribunal: str = "tse") -> None:
+    pasta = "catalogos" if tribunal == "tse" else f"catalogos_{tribunal}"
+    responses.add(
+        responses.POST,
+        _url_classes(tribunal),
+        body=load_sample("tse", f"{pasta}/classes.json"),
+        content_type="application/json",
+    )
+
+
+def _siglas_enviadas(chamada) -> list[str]:
+    siglas: list[str]
+    [siglas] = [c["terms"]["siglaClasse.keyword"] for c in _consulta(chamada)["bool"]["must"]
+                if "siglaClasse.keyword" in c.get("terms", {})]
+    return siglas
 
 
 def _tokens_enviados() -> list[str]:
@@ -302,6 +325,100 @@ def test_tres_vai_sem_o_filtro_da_sigla():
     jus.scraper("tse").cjsg("abuso de poder", paginas=1, tamanho_pagina=3, tribunal="tres")
 
     assert _consulta(responses.calls[0])["bool"]["filter"] == []
+
+
+@pytest.mark.parametrize(
+    ("classe", "siglas"),
+    [
+        # A mesma classe tem mais de uma sigla: o nome e qualquer uma delas levam a todas.
+        ("Consulta", ["CTA", "CTA_", "CtaEl"]),
+        ("consulta", ["CTA", "CTA_", "CtaEl"]),
+        ("CtaEl", ["CTA", "CTA_", "CtaEl"]),
+        ("cta", ["CTA", "CTA_", "CtaEl"]),
+        # O nome com espaço sobrando no catálogo.
+        ("Agravo em Recurso Especial Eleitoral", ["AREspEl", "ARESPE"]),
+        (["Lista Tríplice", "CTA"], ["LT", "CTA", "CTA_", "CtaEl"]),
+    ],
+)
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_classe_vai_com_todas_as_siglas_do_nome(classe, siglas):
+    _add_classes()
+    _add("classe_sem_termo.json")
+
+    df = jus.scraper("tse").cjsg("", paginas=1, classe=classe, tamanho_pagina=3)
+
+    _, busca = responses.calls
+    assert _siglas_enviadas(busca) == siglas
+    assert set(df["siglaClasse"]) == {"CTA", "CtaEl"}
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_sigla_sem_descricao_leva_so_a_ela():
+    """Nos TREs, siglas sem relação têm o mesmo nome, "Descrição inexistente"."""
+    _add_classes("tre-ac")
+    _add("classe_sem_termo.json", URL_TRES)
+
+    jus.scraper("tse").cjsg("", paginas=1, classe="I2", tribunal="tre-ac")
+
+    assert _siglas_enviadas(responses.calls[1]) == ["I2"]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_a_lista_de_classes_e_do_tribunal_e_lida_uma_vez():
+    tse = jus.scraper("tse")
+    for tribunal, url in (("tse", URL_TSE), ("tse", URL_TSE), ("tre-ac", URL_TRES)):
+        _add_classes(tribunal)
+        _add("classe_sem_termo.json", url)
+        tse.cjsg("", paginas=1, classe="Consulta", tribunal=tribunal)
+
+    assert urls_enviadas() == [_url_classes("tse"), URL_TSE, URL_TSE, _url_classes("tre-ac"), URL_TRES]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_a_lista_de_classes_e_a_busca_respeitam_a_pausa(pausas):
+    _add_classes()
+    _add("results_normal_page_01.json")
+    _add("results_normal_page_02.json")
+
+    jus.scraper("tse").cjsg("propaganda", paginas=[1, 2], classe="Consulta", tamanho_pagina=3)
+
+    assert pausas == [INTERVALO_BUSCA] * 2
+
+
+@responses.activate
+def test_classe_desconhecida_e_recusada_antes_do_navegador(tokens):
+    _add_classes()
+
+    with pytest.raises(ValueError, match=r"classe 'Consulda' não está na lista.*Consulta"):
+        jus.scraper("tse").cjsg("", paginas=1, classe="Consulda")
+
+    assert tokens == []
+    assert len(responses.calls) == 1
+
+
+@pytest.mark.parametrize("pesquisa", ["", "   "])
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_busca_sem_termo_manda_o_asterisco_do_formulario(pesquisa):
+    """Com o texto vazio, a API responderia zero, sem erro; o formulário manda ``*``."""
+    _add("single_page.json")
+
+    jus.scraper("tse").cjsg(pesquisa, paginas=1, data_julgamento_inicio="01/03/2024", data_julgamento_fim="10/03/2024")
+
+    [chamada] = responses.calls
+    assert _consulta(chamada)["bool"]["must"][0]["query_string"]["query"] == "*"
+
+
+@pytest.mark.parametrize("filtros", [{}, {"tribunal": "tre-sp"}, {"tipo_decisao": "Acórdão"}, {"classe": " "}])
+def test_busca_sem_termo_classe_nem_data_e_recusada(tokens, filtros):
+    with pytest.raises(ValueError, match="TSE cjsg: informe ao menos um de: pesquisa, classe"):
+        jus.scraper("tse").cjsg("", paginas=1, **filtros)
+
+    assert tokens == []
 
 
 @pytest.mark.parametrize(

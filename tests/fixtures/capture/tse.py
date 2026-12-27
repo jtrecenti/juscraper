@@ -6,7 +6,8 @@ Run from repo root::
 
 ``python -m tests.fixtures.capture.tse catalogos`` captures only the catalogs;
 ``python -m tests.fixtures.capture.tse cjsg`` only the search, which opens the
-local Chrome to mint the hCaptcha tokens (extra ``navegador`` and a screen).
+local Chrome to mint the hCaptcha tokens (extra ``navegador`` and a screen);
+file names after ``cjsg`` capture only those scenarios.
 The full-text service refuses requests less than ~10 s apart, so the script
 waits between them; the ``excesso_requisicoes`` scenario is two requests in a
 row on purpose.
@@ -20,12 +21,13 @@ import requests
 
 import juscraper as jus
 from juscraper.core.token_no_navegador import ChromeDoCaptcha
-from juscraper.courts.tse.client import HCAPTCHA_DO_TSE, INTERVALO_BUSCA
+from juscraper.courts.tse.client import HCAPTCHA_DO_TSE
 from juscraper.courts.tse.download import (
     CABECALHOS_DA_BUSCA,
     CATALOGO_BODY,
     CATALOGOS,
     EXCESSO_DE_REQUISICOES,
+    INTERVALO_BUSCA,
     INTERVALO_INTEIRO_TEOR,
     MAX_RESULTADOS,
     build_cjsg_payload,
@@ -119,6 +121,18 @@ CENARIOS_CJSG = (
         1,
         lambda d: {item["siglaTribunalJE"] for item in d["content"]} == {"TRE-SP"},
     ),
+    # Sem termo, pela classe, que o portal guarda com mais de uma sigla; as três são as do catálogo.
+    (
+        "classe_sem_termo.json",
+        {
+            "pesquisa": "",
+            "classe": ["CTA", "CTA_", "CtaEl"],
+            "data_julgamento_inicio": "25/08/2020",
+            "data_julgamento_fim": "25/08/2020",
+        },
+        1,
+        lambda d: {item["siglaClasse"] for item in d["content"]} == {"CTA", "CtaEl"},
+    ),
     # Decisões de antes do número único: sem ``numeroUnicoFormatado``.
     (
         "decisoes_antigas.json",
@@ -136,11 +150,15 @@ CENARIOS_CJSG = (
 )
 
 
-def capturar_cjsg(session: requests.Session) -> None:
-    """Capture the search scenarios, each page with a fresh hCaptcha token from the local Chrome."""
+def capturar_cjsg(session: requests.Session, arquivos: list[str]) -> None:
+    """Capture the search scenarios (only ``arquivos``, if given), each page with a fresh token from the Chrome."""
+    if desconhecidos := set(arquivos) - {filename for filename, *_ in CENARIOS_CJSG}:
+        raise SystemExit(f"[tse] cenário desconhecido: {sorted(desconhecidos)}")
     dest = samples_dir_for("tse", "cjsg")
     with ChromeDoCaptcha(HCAPTCHA_DO_TSE) as chrome:
         for filename, filtros, pagina, confere in CENARIOS_CJSG:
+            if arquivos and filename not in arquivos:
+                continue
             inp = InputCJSGTSE(tamanho_pagina=TAMANHO_DA_AMOSTRA, **filtros)
             payload = build_cjsg_payload(inp, pagina - 1, chrome.token())
             response = session.post(busca_url(inp.tribunal), json=payload, headers=CABECALHOS_DA_BUSCA, timeout=120)
@@ -150,6 +168,8 @@ def capturar_cjsg(session: requests.Session) -> None:
             dump(dest / filename, response.content)
             logger.info("wrote cjsg/%s", filename)
             time.sleep(INTERVALO_BUSCA)
+    if arquivos:
+        return
     # Token que o hCaptcha não emitiu: a recusa da API.
     inp = InputCJSGTSE(tamanho_pagina=TAMANHO_DA_AMOSTRA, **NORMAL)
     response = session.post(
@@ -166,11 +186,11 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="[tse] %(message)s")
     # A sessão do raspador, para capturar com os cabeçalhos que ele manda.
     session = jus.scraper("tse").session
-    if sys.argv[1:] not in ([], ["catalogos"], ["cjsg"]):
-        raise SystemExit("uso: python -m tests.fixtures.capture.tse [catalogos | cjsg]")
-    if sys.argv[1:] == ["cjsg"]:
-        capturar_cjsg(session)
+    if sys.argv[1:2] == ["cjsg"]:
+        capturar_cjsg(session, sys.argv[2:])
         return
+    if sys.argv[1:] not in ([], ["catalogos"]):
+        raise SystemExit("uso: python -m tests.fixtures.capture.tse [catalogos | cjsg [arquivo ...]]")
     capturar_catalogos(session)
     if not sys.argv[1:]:
         capturar_inteiro_teor(session)
