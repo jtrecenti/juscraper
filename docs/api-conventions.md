@@ -2993,7 +2993,8 @@ erro, qualquer que seja o método:
 | `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
 
 **Bloqueio e erro de disco.** Um bloqueio anti-robô vale para a sessão
-inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
+inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE, salvo o
+PJe 1.x do TRF5, abaixo) e em
 `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` do
 eSAJ, o primeiro `bloqueio_anti_bot` encerra o lote: as linhas seguintes
 recebem o mesmo motivo sem pedido, e as linhas já lidas ficam no

@@ -14,7 +14,7 @@ from juscraper.core.exceptions import BloqueioAntiBotWarning, PaginaInesperadaEr
 from juscraper.courts._trf.parse import COLUNAS_DETALHE
 from juscraper.courts.trf5.pje1x import id_da_busca, secao_do_numero
 from tests._extra_ausente import simular_extra_ausente
-from tests._helpers import corpo_form_enviado, valores_das_linhas
+from tests._helpers import corpo_form_enviado, load_sample_bytes, valores_das_linhas
 from tests.trf5 import _cpopg as pje2x
 from tests.trf5 import _pje1x as pje1x
 from tests.trf5._cpopg import _busca, _formulario
@@ -192,6 +192,21 @@ def test_bloqueio_na_busca_do_1x_nao_gasta_outro_captcha(captcha) -> None:
     assert list(df["motivo_falha"]) == ["bloqueio_anti_bot"] * 2
     assert pje1x.pedidos() == ["GET busca", *UMA_BUSCA]
     assert len(captcha.chamadas) == 1
+
+
+@responses.activate
+def test_desafio_do_f5_no_detalhe_do_1x_e_bloqueio() -> None:
+    _ausente_no_2x()
+    pje1x.formulario()
+    pje1x.buscas("busca")
+    responses.add(
+        responses.GET, f"{pje1x.base()}ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam",
+        body=load_sample_bytes("trf6", "cpopg/form_desafio_f5.html"),
+    )
+    with pytest.warns(BloqueioAntiBotWarning):
+        df = _trf5().cpopg([pje1x.CNJ, pje1x.CNJ_AUSENTE])
+    assert list(df["motivo_falha"]) == ["bloqueio_anti_bot"] * 2
+    assert pje1x.pedidos() == ["GET busca", *UMA_BUSCA, "GET detalhe"]
 
 
 @responses.activate

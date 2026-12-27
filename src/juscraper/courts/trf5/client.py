@@ -50,6 +50,9 @@ class TRF5Scraper(TRFConsultaScraper):
     baixados que não foram migrados em 2025. Cada busca no 1.x exige ler um captcha de imagem, com o extra
     ``juscraper[captcha]``; sem ele, só o 2.x é consultado, e o aviso diz isso. O ``vinculos`` só confere se o número
     está no 1.x e não traz os vínculos de lá.
+
+    O ``bloqueio_anti_bot`` do 1.x de uma seção não encerra o lote: só ela deixa de receber pedidos, e os números dela
+    que o 2.x não acha saem com esse motivo. O bloqueio do 2.x encerra o lote.
     """
 
     BASE_URL = "https://pje1g.trf5.jus.br/pjeconsulta/"

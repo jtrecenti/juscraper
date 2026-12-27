@@ -24,7 +24,7 @@ import requests
 
 from juscraper.core.html import css_first, element_text, parse_html
 
-from ...core.anti_bot import check_bot_challenge, conferir_rejeicao_f5
+from ...core.anti_bot import check_bot_challenge, conferir_desafio_f5, conferir_rejeicao_f5
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
 from ...core.http import RaspadorHTTP, requisitar_pelo_raspador
@@ -156,11 +156,12 @@ def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
 
 
 def conferir_bloqueio(scraper: _RaspadorTRF) -> Callable[[requests.Response], None]:
-    """O ``on_response`` que levanta sem retentar no 403 do Akamai e na página de bloqueio do F5."""
+    """O ``on_response`` que levanta sem retentar no 403 do Akamai e no bloqueio e no desafio do F5."""
 
     def conferir_resposta(resp: requests.Response) -> None:
         check_bot_challenge(resp, scraper.TRIBUNAL_NAME)
         conferir_rejeicao_f5(resp, scraper.TRIBUNAL_NAME)
+        conferir_desafio_f5(resp, scraper.TRIBUNAL_NAME, "Aguarde alguns minutos antes de tentar de novo.")
 
     return conferir_resposta
 
