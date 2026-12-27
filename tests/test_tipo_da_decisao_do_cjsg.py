@@ -6,7 +6,6 @@ sumiria do filtro sem aviso. Vazia é o que o portal não diz, e a lista de valo
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, get_args
 
@@ -39,6 +38,7 @@ SEM_A_COLUNA: dict[str, str] = {
 VAZIA_NOS_SAMPLES: dict[str, str] = {
     "tjpb": "a resposta não diz o tipo; quem o põe é o download, pela busca pedida (tests/tjpb/)",
 }
+RAIZ = Path(__file__).resolve().parents[1]
 TIPOS: tuple[str, ...] = get_args(TipoDaDecisao)
 ACORDAO, MONOCRATICA, SENTENCA = TIPOS[:3]
 
@@ -75,8 +75,8 @@ def test_as_excecoes_sao_de_raspadores_com_cjsg():
 
 def test_a_documentacao_explica_cada_valor():
     """A tabela de ``docs/varios-tribunais.md`` tem uma linha por valor, na ordem deles."""
-    pagina = Path("docs/varios-tribunais.md").read_text(encoding="utf-8")
-    secao = pagina.split("### Os tipos de decisão")[1].split("```")[0]
+    pagina = (RAIZ / "docs" / "varios-tribunais.md").read_text(encoding="utf-8")
+    secao = pagina.split("### Os tipos de decisão")[1].split("\n## ")[0]
 
     assert re.findall(r"^\| `(\w+)` \|", secao, re.MULTILINE) == list(TIPOS)
 
@@ -89,17 +89,17 @@ def test_tjpi_le_o_tipo_da_etiqueta_da_linha(etiqueta, esperado):
     assert tipo_no_tjpi(etiqueta) == esperado
 
 
-@pytest.mark.parametrize("sigla", ["tjpi", "tjro", "tjsc", "tse"])
-def test_todo_tipo_que_o_filtro_do_portal_aceita_tem_valor(sigla):
+@pytest.mark.parametrize(
+    ("tipo_de", "rotulos"),
+    [
+        pytest.param(tipo_no_tjpi, [rotulo for rotulo in get_args(TipoTJPI) if rotulo], id="tjpi"),
+        pytest.param(lambda rotulo: tipo_no_tjro({"tipo": rotulo, "grau_jurisdicao": 2}), TIPOS_TJRO, id="tjro"),
+        pytest.param(tipo_no_tjsc, TIPOS_DOCUMENTO, id="tjsc"),
+        pytest.param(TIPO_NO_TSE.get, TIPOS_DECISAO, id="tse"),
+    ],
+)
+def test_todo_tipo_que_o_filtro_do_portal_aceita_tem_valor(tipo_de, rotulos):
     """Tipo novo na lista do formulário pede um valor na coluna."""
-    casos: dict[str, tuple[Callable[[str], str | None], Iterable[str]]] = {
-        "tjpi": (tipo_no_tjpi, [rotulo for rotulo in get_args(TipoTJPI) if rotulo]),
-        "tjro": (lambda rotulo: tipo_no_tjro({"tipo": rotulo, "grau_jurisdicao": 2}), TIPOS_TJRO),
-        "tjsc": (tipo_no_tjsc, TIPOS_DOCUMENTO),
-        "tse": (TIPO_NO_TSE.get, TIPOS_DECISAO),
-    }
-    tipo_de, rotulos = casos[sigla]
-
     assert {rotulo: tipo_de(rotulo) for rotulo in rotulos if tipo_de(rotulo) not in TIPOS} == {}
 
 
@@ -124,19 +124,21 @@ def _tipos_por(tabela: pd.DataFrame, coluna: str) -> dict[object, set[object]]:
         ("tjpi", "acordaos.html", "tipo", {"Acórdão de 2º Grau": ACORDAO}),
         ("tjmg", "vice_presidencia.html", "base", {"vice_presidencia": "decisao_presidencia"}),
         ("tjmg", "turmas_recursais_2012.html", "tipo_documento", {"Voto de Sessão": "voto", "Ata de Sessão": "ata"}),
-        ("tjmg", "turmas_recursais_pje_page_01.html", "tipo_documento", {"Ementa": "ementa"}),
-        ("tjrs", "results_normal_page_02.json", "tipo_documento", {"Admissibilidade": "admissibilidade"}),
+        ("tjmg", "turmas_recursais_pje_page_01.html", "tipo_documento", {"Acórdão": ACORDAO, "Ementa": "ementa"}),
+        (
+            "tjrs", "results_normal_page_02.json", "tipo_documento",
+            {"Acordao": ACORDAO, "Monocratica": MONOCRATICA, "Admissibilidade": "admissibilidade"},
+        ),
         (
             "tse", "decisoes_antigas.json", "tipo_decisao_portal",
-            {"Resolução": "resolucao", "Decisão sem resolução": "decisao_sem_resolucao"},
+            {"Acórdão": ACORDAO, "Resolução": "resolucao", "Decisão sem resolução": "decisao_sem_resolucao"},
         ),
     ],
 )
 def test_cada_rotulo_do_portal_sai_com_o_tipo_dele(sigla, arquivo, coluna, esperado):
     (tabela,) = tabelas_do_resultado(resultado_lido(sigla, "cjsg", arquivo)).values()
-    tipos = _tipos_por(tabela, coluna)
 
-    assert {rotulo: tipos[rotulo] for rotulo in esperado} == {rotulo: {tipo} for rotulo, tipo in esperado.items()}
+    assert _tipos_por(tabela, coluna) == {rotulo: {tipo} for rotulo, tipo in esperado.items()}
 
 
 @pytest.mark.parametrize(

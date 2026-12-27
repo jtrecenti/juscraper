@@ -99,7 +99,12 @@ fora = ["ementa", "relatorio", "voto", "ata", "sumula", "tese", "termo_audiencia
 df[~df["tipo_decisao"].isin(fora)]  # só decisões, e as linhas sem tipo
 ```
 
-O juscraper não deduz o tipo pela classe nem pelo texto. A coluna sai vazia quando o portal não o diz, e o segundo filtro acima mantém essas linhas, que o primeiro perde:
+Em dois tribunais, os dois filtros tiram mais do que linhas repetidas:
+
+- nas turmas recursais do TJMG, a parte pode ser o único documento do julgamento. Até 2018, há processos só com o voto e a ata: para não perdê-los, conte processos, e não linhas;
+- no TJRO, o texto da ementa só vem na linha `ementa`, e a do acórdão tem a coluna `ementa` vazia. Para ter os dois, junte as linhas antes de filtrar, como explica o `cjsg` do [TJRO](tribunais/tjro.md).
+
+O juscraper não deduz o tipo pela classe nem pelo texto. A coluna sai vazia quando o portal não o diz ou quando o rótulo dele não basta, e o segundo filtro acima mantém essas linhas, que o primeiro perde:
 
 - em toda linha do TJGO e do STM, cuja busca não diz o tipo;
 - nas bases antigas do TJES (os `core` `legado` e `turma_recursal_legado`), que também não dizem;

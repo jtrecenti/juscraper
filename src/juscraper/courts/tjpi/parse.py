@@ -10,7 +10,7 @@ from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import normalizar_texto
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
-from juscraper.schemas.cjsg import TipoDaDecisao, instancia_do_orgao
+from juscraper.schemas.cjsg import TipoDaDecisao, instancia_do_orgao, tipo_pelo_comeco
 
 #: O link de cada decisão, ``/jurisprudences/<id>/public``.
 _LINK_DA_DECISAO = re.compile(r"/jurisprudences/(\d+)/public")
@@ -149,7 +149,7 @@ _TIPO_DO_ROTULO: dict[str, TipoDaDecisao] = {
 
 def _tipo_da_decisao(rotulo: str) -> TipoDaDecisao | None:
     """O tipo pelo começo da etiqueta do portal, que segue com o grau ("Acórdão de 2º Grau")."""
-    return next((tipo for comeco, tipo in _TIPO_DO_ROTULO.items() if rotulo.startswith(comeco)), None)
+    return tipo_pelo_comeco(rotulo, _TIPO_DO_ROTULO)
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:

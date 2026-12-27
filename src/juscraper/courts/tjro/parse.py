@@ -6,7 +6,7 @@ from juscraper.common.cnj import format_cnj
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_columns
-from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, instancia_do_orgao
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, decisao_do_grau, instancia_do_orgao
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
@@ -42,11 +42,8 @@ def _tipo_da_decisao(source: dict) -> TipoDaDecisao | None:
     """O tipo pelo ``tipo`` do documento; a "DECISÃO" é monocrática no 2º grau, e do juiz no 1º."""
     if source.get("tipo") != "DECISÃO":
         return _TIPO_DO_ROTULO.get(source.get("tipo"))
-    grau = str(source.get("grau_jurisdicao"))
     # O grau vale para a decisão sem o órgão, que ``_instancia`` não situa.
-    if grau == "2" or _instancia(source):
-        return "monocratica"
-    return "decisao_primeiro_grau" if grau == "1" else None
+    return "monocratica" if _instancia(source) else decisao_do_grau(source.get("grau_jurisdicao"))
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:

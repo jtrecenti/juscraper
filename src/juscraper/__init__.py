@@ -429,7 +429,8 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             tribunais (``"sumula"``, ``"resolucao"``, ``"ementa"``...; ver "Buscar
             em vários tribunais" na documentação), pelo que o portal declara,
             sem dedução pela classe nem pelo texto. Sai vazia em toda linha do
-            TJGO e do STM, que não dizem o tipo.
+            TJGO e do STM, que não dizem o tipo, e onde o rótulo do portal não
+            basta, como na "monocrática" do TJBA que veio do SAJ.
 
     Raises:
         ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem

@@ -20,7 +20,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao, instancia_do_orgao
+from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao, instancia_do_orgao, tipo_pelo_comeco
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 #: Os tipos de documento do formulário e o valor de cada um em ``selTipoDocumento[]``, nas cinco origens
@@ -62,7 +62,7 @@ _TIPO_DO_COMECO: dict[str, TipoDaDecisao] = {
 
 def tipo_da_decisao(tipo: str | None) -> TipoDaDecisao | None:
     """O tipo pelo nome do tipo de documento."""
-    return next((valor for comeco, valor in _TIPO_DO_COMECO.items() if (tipo or "").startswith(comeco)), None)
+    return tipo_pelo_comeco(tipo, _TIPO_DO_COMECO)
 
 
 _OPCOES_DE_TIPO = Opcoes(

@@ -557,7 +557,7 @@ usava os nomes ou os comportamentos antigos.
 `tipo_decisao` diz o que é cada decisão com os mesmos valores em todo `cjsg`:
 `"acordao"`, `"monocratica"`, `"sentenca"` e, para os outros documentos que
 alguns portais publicam, os da [lista de tipos](varios-tribunais.md#tipos-de-decisao).
-Sai vazia quando o portal não diz o tipo. Em dois tribunais,
+Sai vazia quando o portal não diz o tipo ou o rótulo dele não basta. Em dois tribunais,
 a coluna já existia com o rótulo do portal, que passa para
 `tipo_decisao_portal`, sem mudança:
 
