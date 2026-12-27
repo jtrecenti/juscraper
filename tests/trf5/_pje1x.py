@@ -41,11 +41,11 @@ def formulario(uf: str = "al") -> None:
     responses.add(responses.GET, _url("captcha", uf), body=sample("captcha.jpg"), content_type="image/jpeg")
 
 
-def buscas(*nomes: str) -> None:
+def buscas(*nomes: str, uf: str = "al") -> None:
     """As buscas, na ordem, cada uma com o sample ``<nome>.html``; a última se repete."""
     for nome in nomes:
         responses.add(
-            responses.POST, _url("busca", "al"), body=sample(f"{nome}.html"), content_type="text/xml;charset=UTF-8"
+            responses.POST, _url("busca", uf), body=sample(f"{nome}.html"), content_type="text/xml;charset=UTF-8"
         )
 
 

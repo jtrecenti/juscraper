@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 import re
+from functools import partial
 from typing import Any
 from urllib.parse import urlparse
 
@@ -24,6 +25,7 @@ from ...core.exceptions import CaptchaEsgotadoError, PaginaInesperadaError
 from ...core.html import css_first, css_select, parse_html
 from ...core.http import requisitar_pelo_raspador
 from ...core.pecas import ConsultaComPecas
+from ...utils.consulta_em_lote import consultar_processo
 from ...utils.pagination import PaginaEsperada
 from .._trf.base import TRFConsultaScraper
 from .._trf.download import (
@@ -157,6 +159,15 @@ class PJe1xDaSecao(TRFConsultaScraper):
         """A consulta de um CNJ de 20 dígitos, com o motivo da falha; as peças, só com ``pecas_dir``."""
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return self._consultar(cnj, pecas_dir)
+
+    def procurar(self, cnj: str) -> ConsultaComPecas[str]:
+        """Só a busca de um CNJ de 20 dígitos, sem o detalhe: o id do processo, com o motivo da falha."""
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            id_assinado, motivo = consultar_processo(
+                partial(self._renovando_a_sessao, self._buscar_com_captcha), format_cnj(cnj),
+                tribunal=self.TRIBUNAL_NAME, logger=logger,
+            )
+        return ConsultaComPecas(id_assinado, motivo, [], [])
 
     def _renovar_sessao(self) -> None:
         self._campos = None

@@ -1,4 +1,4 @@
-"""O ``cpopg`` do TRF5 procura no PJe 1.x da seção judiciária o processo que o PJe 2.x não acha."""
+"""O ``cpopg`` e o ``vinculos`` do TRF5 procuram no PJe 1.x da seção judiciária o processo que o 2.x não acha."""
 from __future__ import annotations
 
 import warnings
@@ -13,7 +13,7 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._trf.parse import COLUNAS_DETALHE
 from juscraper.courts.trf5.pje1x import id_da_busca, secao_do_numero
 from tests._extra_ausente import simular_extra_ausente
-from tests._helpers import corpo_form_enviado
+from tests._helpers import corpo_form_enviado, valores_das_linhas
 from tests.trf5 import _cpopg as pje2x
 from tests.trf5 import _pje1x as pje1x
 from tests.trf5._cpopg import _busca, _formulario
@@ -169,6 +169,69 @@ def test_sem_o_extra_o_aviso_manda_instalar_e_a_retomada_procura_de_novo(monkeyp
     df = _trf5().cpopg(pje1x.CNJ, retomada=tmp_path / "pasta")
     assert df["processo"].item() == pje1x.PROCESSO
     assert df["motivo_falha"].isna().all()
+
+
+@responses.activate
+def test_vinculos_do_numero_que_so_o_1x_tem_sai_sem_nao_encontrado() -> None:
+    """O 1.x não mostra vínculo: só a busca pelo número é feita, sem o detalhe."""
+    _ausente_no_2x()
+    pje1x.formulario()
+    pje1x.buscas("busca")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        df = _trf5().vinculos(pje1x.CNJ)
+
+    colunas = ["id_cnj", "situacao", "processo_vinculado", "motivo_falha"]
+    assert valores_das_linhas(df, colunas) == [[pje1x.PROCESSO, "nao_informado", None, None]]
+    assert pje1x.pedidos() == ["GET busca", *UMA_BUSCA]
+
+
+@responses.activate
+def test_vinculos_do_ausente_nos_dois_e_nao_encontrado() -> None:
+    _ausente_no_2x()
+    pje1x.formulario()
+    pje1x.buscas("busca_vazia")
+    with pytest.warns(UserWarning, match=r"^TRF5Scraper\.vinculos: .*nem a consulta do PJe 2.x nem a do PJe 1.x"):
+        df = _trf5().vinculos(pje1x.CNJ_AUSENTE)
+    assert valores_das_linhas(df, ["situacao", "motivo_falha"]) == [["nao_informado", "nao_encontrado"]]
+
+
+@responses.activate
+def test_vinculos_do_numero_que_o_2x_acha_nao_vai_ao_1x(captcha) -> None:
+    pje2x.registrar_ate_o_detalhe()
+    assert _trf5().vinculos(pje2x.CNJ)["motivo_falha"].isna().all()
+    assert not captcha.chamadas
+    assert not pje1x.pedidos()
+
+
+@responses.activate
+def test_vinculos_para_de_pedir_a_secao_fora_do_ar() -> None:
+    _ausente_no_2x()
+    responses.add(responses.GET, f"{pje1x.base('ce')}ConsultaPublica/listView.seam", body=requests.ConnectionError())
+    pje1x.formulario()
+    pje1x.buscas("busca")
+    do_ceara = [f"000000{i}0020994058100" for i in range(4)]
+    with pytest.warns(UserWarning, match="conexao"):
+        df = _trf5().vinculos([*do_ceara, pje1x.CNJ])
+    assert valores_das_linhas(df, ["motivo_falha"]) == [["conexao"]] * 4 + [[None]]
+    assert pje1x.pedidos("ce") == ["GET busca"] * 2
+
+
+@responses.activate
+def test_vinculos_sem_o_extra_manda_instalar_e_a_retomada_procura_de_novo(monkeypatch, tmp_path) -> None:
+    _ausente_no_2x()
+    pje1x.formulario()
+    pje1x.buscas("busca")
+    with monkeypatch.context() as sem_extra:
+        simular_extra_ausente(sem_extra, "txtcaptcha")
+        with pytest.warns(UserWarning, match=r"pip install 'juscraper\[captcha\]'"):
+            df = _trf5().vinculos(pje1x.CNJ, retomada=tmp_path / "pasta")
+    assert df["motivo_falha"].item() == "nao_encontrado"
+    assert not pje1x.pedidos()
+
+    df = _trf5().vinculos(pje1x.CNJ, retomada=tmp_path / "pasta")
+    assert valores_das_linhas(df, ["situacao", "motivo_falha"]) == [["nao_informado", None]]
 
 
 @responses.activate
