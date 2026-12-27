@@ -1,4 +1,4 @@
-"""Schemas pydantic do eSAJ: ``cjsg`` (TJAC/TJAL/TJAM/TJCE/TJMS), ``cjpg`` (TJSP/TJMS), ``cpopg`` e downloads em lote.
+"""Schemas pydantic do eSAJ: ``cjsg`` (TJAC/TJAL/TJAM/TJCE/TJMS), ``cjpg`` (TJSP/TJMS), ``cpopg``, ``cposg`` e lotes.
 
 O ``cjsg`` do TJSP diverge (sem ``data_publicacao_*``, e com ``baixar_sg`` como nome
 antigo da instância, em vez de ``origem``) e tem schema próprio em
@@ -6,9 +6,8 @@ antigo da instância, em vez de ``origem``) e tem schema próprio em
 tribunal construído sobre :class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`.
 Os de ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas`` servem às bases de
 :mod:`~juscraper.courts._esaj.acordao`, :mod:`~juscraper.courts._esaj.acordao_cjsg`
-e :mod:`~juscraper.courts._esaj.sentenca`. Os do ``cpopg`` servem a
-:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper` (TJAC, TJAL, TJAM,
-TJCE e TJSP).
+e :mod:`~juscraper.courts._esaj.sentenca`. Os do ``cpopg`` e do ``cposg`` servem a
+:class:`~juscraper.courts._esaj.cposg.EsajCposgScraper` (os seis tribunais).
 """
 from __future__ import annotations
 
@@ -354,7 +353,7 @@ class OutputBaixarSentencasEsaj(OutputCJPGEsaj):
 
 
 class ConsultaPorCnjEsaj(CnjInputBase, RetomadaMixin):
-    """Filtros ``id_cnj`` e ``retomada`` da consulta processual do eSAJ (``cpopg`` e, no TJSP, ``cposg``)."""
+    """Filtros ``id_cnj`` e ``retomada`` da consulta processual do eSAJ (``cpopg`` e ``cposg``)."""
 
     # ``id_cnj`` é um número CNJ ou qualquer coleção deles (lista, tupla, a
     # coluna de um DataFrame), guardada como lista
@@ -400,6 +399,18 @@ class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
 
 class OutputCPOPGEsaj(SaidaAberta):
     """Colunas de :meth:`EsajCpopgScraper.cpopg`: as que identificam o processo; as demais estão no ``Returns`` dele."""
+
+    id_cnj: str | None = None
+    cd_processo: str | None = None
+    processo: str | None  # None na linha entrada_invalida da célula vazia
+
+
+class InputCPOSGEsaj(ConsultaPorCnjEsaj):
+    """Filtros de :meth:`EsajCposgScraper.cposg` e :meth:`EsajCposgScraper.cposg_download`."""
+
+
+class OutputCPOSGEsaj(SaidaAberta):
+    """Colunas de :meth:`EsajCposgScraper.cposg`: as que identificam o processo; as demais estão no ``Returns`` dele."""
 
     id_cnj: str | None = None
     cd_processo: str | None = None

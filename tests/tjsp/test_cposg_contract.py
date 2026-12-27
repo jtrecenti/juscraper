@@ -18,8 +18,8 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.courts._esaj.cposg_parse import cposg_parse_manager, cposg_parse_single_html
 from juscraper.courts._esaj.processo import parse_cursor
-from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager, cposg_parse_single_html
 from tests._helpers import (
     caminho_do_sample,
     chamadas_para,

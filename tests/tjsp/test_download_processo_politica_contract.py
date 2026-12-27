@@ -56,7 +56,7 @@ GRAUS = [
     ),
     Grau(
         "cposg", _registrar_cposg, "cposg/show.html",
-        "juscraper.courts.tjsp.cposg_download._incluir_movimentacoes",
+        "juscraper.courts._esaj.cposg_download._incluir_movimentacoes",
     ),
 ]
 
@@ -223,8 +223,8 @@ def test_erro_de_disco_no_segundo_incidente_nao_deixa_o_primeiro(tmp_path, mocke
     ficava na pasta e era lido como o processo inteiro, sem linha de falha.
     """
     paginas = [("CD1", "<html>primeiro</html>"), ("CD2", "<html>segundo</html>")]
-    mocker.patch("juscraper.courts.tjsp.cposg_download.processos_da_busca", return_value=paginas)
-    mocker.patch("juscraper.courts.tjsp.cposg_download._incluir_movimentacoes", side_effect=lambda html, *_: html)
+    mocker.patch("juscraper.courts._esaj.cposg_download.processos_da_busca", return_value=paginas)
+    mocker.patch("juscraper.courts._esaj.cposg_download._incluir_movimentacoes", side_effect=lambda html, *_: html)
     gravar = Path.write_text
 
     def gravar_falhando_no_segundo(caminho: Path, *args: Any, **kwargs: Any) -> int:

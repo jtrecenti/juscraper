@@ -154,7 +154,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
         ],
     },
     "esaj": _area_de_tribunal(
-        # TJAC, TJAL, TJAM, TJCE e TJMS herdam do `_esaj`; o TJSP tem cpopg e cposg próprios.
+        # TJAC, TJAL, TJAM, TJCE e TJMS herdam do `_esaj`, como o TJSP.
         mutar=[
             "src/juscraper/courts/_esaj/*",
             "src/juscraper/courts/tjsp/*",

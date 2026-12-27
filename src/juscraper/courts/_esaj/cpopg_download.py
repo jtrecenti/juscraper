@@ -298,7 +298,7 @@ def baixar_cpopg(  # noqa: PLR0913 - as opções do lote só por nome, com o CAP
             ficam gravadas em ``<download_path>/cpopg``, de onde
             ``cpopg_parse_manager`` as lê; o ``UserWarning`` delas sai de
             ``<tribunal>Scraper.cpopg_download``. O laço e o motivo de cada falha
-            são os do cposg do TJSP (:func:`~.falhas_processo.baixar_processos`).
+            são os do cposg (:func:`~.falhas_processo.baixar_processos`).
     """
     pecas = (
         _PecasPublicas(raspador.sleep_time, raspador.intervalo_entre_pedidos, pasta=pasta_pecas)

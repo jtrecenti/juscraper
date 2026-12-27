@@ -16,8 +16,8 @@ import responses
 
 import juscraper as jus
 from juscraper.courts._esaj.cpopg_download import DownloadDoCpopg, baixar_cpopg, baixar_um_cpopg
+from juscraper.courts._esaj.cposg_download import _baixar_um_cposg
 from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
-from juscraper.courts.tjsp.cposg_download import _baixar_um_cposg
 from tests._helpers import relogio_do_intervalo, trocar, urls_enviadas
 
 ESAJ = "https://esaj.tjsp.jus.br"

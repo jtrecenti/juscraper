@@ -26,7 +26,7 @@ from .secoes import linhas_da_tabela, tabela_da_secao
 
 logger = logging.getLogger("juscraper.esaj.vinculos")
 
-_INCIDENTES = "Incidentes, ações incidentais, recursos e execuções de sentenças"
+INCIDENTES = "Incidentes, ações incidentais, recursos e execuções de sentenças"
 _APENSOS = "Apensos, Entranhados e Unificados"
 _COLUNAS_DOS_APENSOS = ("file_path", "numero", "classe", "apensamento", "motivo")
 
@@ -130,7 +130,7 @@ def _vinculos_da_pagina(doc: HtmlElement, dados: dict[str, Any], id_cnj: str | N
                 "processo_vinculado": _outro_cnj(incidente["id_incidente"], id_cnj),
                 "id_vinculado": incidente["cd_incidente"],
                 "classe": incidente["classe"],
-                "relacao": _INCIDENTES,
+                "relacao": INCIDENTES,
                 "data": incidente["data"],
             }
             for incidente in incidentes_da_pagina(doc, dados["file_path"])
