@@ -227,6 +227,17 @@ def chave_de_comparacao(texto: str) -> str:
     return " ".join(para_ascii(texto).split()).casefold()
 
 
+def palavras(texto: str) -> str:
+    """As palavras e os números do texto, sem acento, caixa nem pontuação, com um espaço em volta de cada um.
+
+    Examples: Exemplo
+        >>> palavras("Habeas Corpus (HC) 97.935")
+        ' habeas corpus hc 97935 '
+    """
+    chave = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", chave_de_comparacao(texto))
+    return f" {' '.join(re.findall('[a-z0-9]+', chave))} "
+
+
 # Na chave de comparação, em que "Desª." já é "desa." e "Des.ª", "des.a": "Des.", "Des(a).", "Des.(a)",
 # "Desembargadora", "Juíza", "Juiz(a) de Direito", "JDS. DES.".
 _TITULOS_RE = re.compile(

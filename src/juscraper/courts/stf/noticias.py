@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from juscraper.common.datas import ler_data_e_hora_iso, ler_limite
 from juscraper.common.sob_demanda import pd
-from juscraper.common.texto import chave_de_comparacao, clean_html, html_para_texto
+from juscraper.common.texto import clean_html, html_para_texto, palavras
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.tabelas import tabela
 from juscraper.utils.pagination import RespostaJson
@@ -32,6 +32,25 @@ COLUNAS_NOTICIAS = [
 ]
 
 
+# O WordPress procura cada termo em separado, e não a frase; com mais de nove, procura o texto inteiro de uma vez.
+_MAX_TERMOS = 9
+
+
+def busca_do_portal(pesquisa: str) -> str:
+    """Os termos que vão ao portal, que acha toda notícia com todos eles; :func:`filtrar_pelo_termo` tira as demais.
+
+    O número vai em grupos de três dígitos, que casam com ``"349703"`` e ``"349.703"``.
+    Medido em 27/12/2026, em recortes de 2002, 2008 e 2021: das notícias que o filtro
+    local acha no período inteiro, a busca do portal não perdeu nenhuma.
+
+    Examples: Exemplo
+        >>> busca_do_portal("(RE) 349.703")
+        're 349 703'
+    """
+    termos = re.sub(r"(?<=\d)(?=(?:\d{3})+(?!\d))", " ", palavras(pesquisa)).split()
+    return " ".join(list(dict.fromkeys(termos))[:_MAX_TERMOS])
+
+
 def ler_resposta(resposta: requests.Response) -> dict[str, Any]:
     """A lista da API com o total da busca, que só vem no cabeçalho."""
     total = resposta.headers.get("X-WP-Total", "")
@@ -39,6 +58,11 @@ def ler_resposta(resposta: requests.Response) -> dict[str, Any]:
         "total": int(total) if total.isdecimal() else None,
         "noticias": exigir_json(resposta, list, url=resposta.url),
     }
+
+
+def e_alem_da_ultima(erro: requests.HTTPError) -> bool:
+    """Se o erro é o 400 com que a API responde à página depois da última."""
+    return erro.response is not None and "rest_post_invalid_page_number" in erro.response.text
 
 
 def build_noticias_params(inp: InputListarNoticiasSTF, pagina: int) -> dict[str, Any]:
@@ -50,6 +74,8 @@ def build_noticias_params(inp: InputListarNoticiasSTF, pagina: int) -> dict[str,
         "order": "desc",
         "_fields": "id,date,link,title,excerpt,content",
     }
+    if inp.pesquisa:
+        params["search"] = busca_do_portal(inp.pesquisa)
     # O ``after`` e o ``before`` deixam de fora o instante que recebem, na hora de Brasília e em segundos, como a
     # ``date`` da notícia. Medido em 27/12/2026: 29, 30 e 31/12/2008 têm 6, 3 e 6 notícias, e os três dias juntos, 15.
     formato = inp.BACKEND_DATE_FORMAT
@@ -78,17 +104,6 @@ def _noticia(item: dict[str, Any]) -> dict[str, Any]:
 def tabela_de_noticias(respostas: list[dict[str, Any]]) -> pd.DataFrame:
     """Uma linha por notícia, na ordem das páginas."""
     return tabela([_noticia(item) for dados in respostas for item in RESPOSTA.lista(dados) or []], COLUNAS_NOTICIAS)
-
-
-def palavras(texto: str) -> str:
-    """As palavras e os números do texto, sem acento, caixa nem pontuação, com um espaço em volta de cada um.
-
-    Examples: Exemplo
-        >>> palavras("Habeas Corpus (HC) 97.935")
-        ' habeas corpus hc 97935 '
-    """
-    chave = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", chave_de_comparacao(texto))
-    return f" {' '.join(re.findall('[a-z0-9]+', chave))} "
 
 
 def filtrar_pelo_termo(noticias: pd.DataFrame, termo: str) -> pd.DataFrame:

@@ -8,6 +8,7 @@ from pydantic import ConfigDict, Field, StrictBool, field_validator, model_valid
 
 from ...common.identidade import ImpressaoNaIdentidade
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
+from ...common.texto import palavras
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
@@ -198,13 +199,12 @@ class InputListarNoticiasSTF(PaginasMixin, DataPublicacaoMixin, RetomadaMixin):
     """Filtros de :meth:`STFScraper.listar_noticias`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
+    PISO_DA_DATA: ClassVar[date] = date(2001, 1, 22)  # a primeira notícia do portal
 
-    # Fora da identidade da pasta: o termo só escolhe linhas do que já foi baixado.
     pesquisa: NoneUsaOPadrao[str] = Field(
         default="",
-        exclude=True,
-        description="Palavras seguidas a procurar no título, no resumo e no texto, sem diferença de acento, caixa nem "
-        "pontuação. A busca é feita depois de baixar o período: não diminui os pedidos.",
+        description="Palavras inteiras e seguidas, no título, no resumo ou no texto, sem diferença de acento, caixa "
+        "nem pontuação.",
     )
 
     model_config = ConfigDict(extra="forbid")
@@ -212,7 +212,7 @@ class InputListarNoticiasSTF(PaginasMixin, DataPublicacaoMixin, RetomadaMixin):
     @field_validator("pesquisa")
     @classmethod
     def _com_letra_ou_numero(cls, valor: str) -> str:
-        if valor and not any(c.isalnum() for c in valor):
+        if valor and not palavras(valor).strip():
             raise ValueError("pesquisa precisa de alguma letra ou número; None traz todas as notícias do período")
         return valor
 

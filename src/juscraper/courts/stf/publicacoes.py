@@ -4,20 +4,21 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING, Any, Literal, TypeVar
 
-from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd, requests
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import HTTPScraper
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from juscraper.common import datas as _datas
     from juscraper.core import planilha as _planilha
     from juscraper.core import tabelas as _tabelas
     from juscraper.utils import pagination as _pagination
     from juscraper.utils import params as _params
     from juscraper.utils.pagination import Retomada
     from juscraper.utils.pagination import laco as _laco
+    from juscraper.utils.pagination import repasse as _repasse
+    from juscraper.utils.pagination import retomada as _retomada
 
     from . import estatisticas as _estatisticas
     from . import informativos as _informativos
@@ -27,8 +28,9 @@ if TYPE_CHECKING:
 else:
     _planilha = modulo_sob_demanda("juscraper.core.planilha")
     _tabelas = modulo_sob_demanda("juscraper.core.tabelas")
-    _datas = modulo_sob_demanda("juscraper.common.datas")
     _laco = modulo_sob_demanda("juscraper.utils.pagination.laco")
+    _repasse = modulo_sob_demanda("juscraper.utils.pagination.repasse")
+    _retomada = modulo_sob_demanda("juscraper.utils.pagination.retomada")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
     _params = modulo_sob_demanda("juscraper.utils.params")
     _estatisticas = modulo_sob_demanda("juscraper.courts.stf.estatisticas")
@@ -169,17 +171,15 @@ class PublicacoesMixin(HTTPScraper):
         """Lista as notícias do portal do STF, com o texto inteiro, da mais nova para a mais antiga.
 
         O portal tem notícias desde 22/01/2001: eram 65.550 em 27/12/2026, em páginas
-        de 100. Informe o período para não pedir as mais de 650 páginas. Para vários
-        termos no mesmo período, baixe uma vez sem ``pesquisa`` e filtre a tabela,
-        ou use a mesma pasta de ``retomada``, que não pede de novo o que já tem.
+        de 100. Sem termo nem período, são mais de 650 pedidos.
 
         Args:
             pesquisa: Palavras seguidas a procurar no título, no resumo e no texto
-                (``"ADI 3510"`` acha ``"(ADI) 3510"`` e ``"ADI 3.510"``). A procura
-                é feita aqui, no período baixado, porque a do portal não acha o
-                processo pelo número. ``None`` traz todas.
-            paginas: Páginas 1-based do período, antes de ``pesquisa``; ``None``
-                baixa todas.
+                (``"ADI 3510"`` acha ``"(ADI) 3510"`` e ``"ADI 3.510"``). O portal
+                acha as notícias com as palavras em qualquer lugar, e o método tira
+                as que não as têm seguidas. ``None`` traz todas.
+            paginas: Páginas 1-based da busca do portal; com ``pesquisa``, cada
+                uma pode dar menos de 100 linhas. ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputListarNoticiasSTF) de :class:`InputListarNoticiasSTF`.
 
         Raises:
@@ -190,7 +190,7 @@ class PublicacoesMixin(HTTPScraper):
             PaginaInesperadaError: Resposta sem a contagem, ou página dentro do
                 total vazia ou repetida.
             ColetaParcialError: Falha depois de outra página lida; ``.resultado``
-                traz as notícias baixadas, sem o filtro de ``pesquisa``.
+                traz as notícias baixadas, com as que ``pesquisa`` tiraria.
 
         Returns:
             Uma linha por notícia: ``id_noticia``, ``data_publicacao``,
@@ -201,17 +201,20 @@ class PublicacoesMixin(HTTPScraper):
         Examples: Exemplo
             >>> import juscraper as jus
             >>> stf = jus.scraper("stf")
-            >>> df = stf.listar_noticias("ADI 3510", data_publicacao_inicio="01/05/2008",
-            ...                          data_publicacao_fim="31/05/2008")
+            >>> df = stf.listar_noticias("ADI 3510")
+            >>> maio = stf.listar_noticias(data_publicacao_inicio="01/05/2008", data_publicacao_fim="31/05/2008")
         """
         schema = _schemas.InputListarNoticiasSTF
-        _datas.converter_intervalo_usuario(kwargs, "data_publicacao", schema.BACKEND_DATE_FORMAT)
-        inp = _params.validar_entrada(
-            schema, "STFScraper.listar_noticias()",
-            {"pesquisa": pesquisa, "paginas": _params.normalize_paginas(paginas), **kwargs},
+        if kwargs.get("retomada") is not None and kwargs.get("data_publicacao_fim") is None:
+            # Com o início, o pipeline fixa na pasta o fim aberto: a notícia de amanhã não muda o total de hoje.
+            kwargs["data_publicacao_inicio"] = kwargs.get("data_publicacao_inicio") or schema.PISO_DA_DATA
+        inp = _params.apply_input_pipeline_search(
+            schema, "STFScraper.listar_noticias()", pesquisa=pesquisa, paginas=paginas, kwargs=kwargs,
         )
         brutos = _pagination.baixar_com_retomada(
-            inp, tribunal="STF", metodo="listar_noticias", baixar=lambda retomada: self._baixar_noticias(inp, retomada)
+            inp, tribunal="STF", metodo="listar_noticias",
+            baixar=lambda retomada: self._baixar_noticias(inp, retomada),
+            opcoes=_retomada.OpcoesDaPasta(identidade={"tamanho_pagina": _noticias.POR_PAGINA}),
         )
         df = _pagination.tabela_da_retomada(
             brutos, _noticias.tabela_de_noticias, tribunal="STF", metodo="listar_noticias"
@@ -219,11 +222,21 @@ class PublicacoesMixin(HTTPScraper):
         return _noticias.filtrar_pelo_termo(df, inp.pesquisa) if inp.pesquisa else df
 
     def _baixar_noticias(self, inp: InputListarNoticiasSTF, retomada: Retomada | None) -> list[dict[str, Any]]:
-        def buscar(pagina: int) -> dict[str, Any]:
+        def pedir(pagina: int) -> dict[str, Any]:
             return _noticias.ler_resposta(self._request_with_retry(
                 "GET", _noticias.NOTICIAS_URL, params=_noticias.build_noticias_params(inp, pagina),
                 perfil="noticias", headers=_HEADERS_DAS_NOTICIAS,
             ))
+
+        def buscar(pagina: int) -> dict[str, Any]:
+            try:
+                return pedir(pagina)
+            except requests.HTTPError as erro:
+                if pagina == 1 or not _noticias.e_alem_da_ultima(erro):
+                    raise
+            # A resposta da página que não existe vem sem o total: a primeira o diz.
+            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+                return {**pedir(1), "noticias": []}
 
         return _pagination.baixar_paginas_pedidas(
             inp.paginas_normalizadas,
@@ -239,5 +252,7 @@ class PublicacoesMixin(HTTPScraper):
                 itens="notícias",
                 retomada=retomada,
                 intervalo=self.intervalo_entre_pedidos,
+                # Notícias do mesmo minuto não têm ordem certa, e uma pode sair em duas páginas no lugar de outra.
+                repasse=_repasse.Repasse(1, _noticias.RESPOSTA.lista),
             ),
         )

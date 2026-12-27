@@ -62,7 +62,6 @@ PERMITIDOS: dict[tuple[str, str], str] = {
         "a seção é Literal; a chave a leva ao valor do Literal, que recusa o resto"
     ),
     ("courts/stf/estatisticas.py", "_Tabela.titulo"): "acha a tabela pelo título, lido no arquivo do STF",
-    ("courts/stf/noticias.py", "palavras"): "procura o termo no texto das notícias, e não numa lista de opções",
     ("courts/tjpr/parse.py", "<módulo>"): "lê a ementa pendente na resposta, não um nome digitado",
     ("courts/tjpr/parse.py", "_ementa_pendente"): "lê a ementa pendente na resposta, não um nome digitado",
 }
