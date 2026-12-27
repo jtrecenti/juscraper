@@ -11,21 +11,28 @@ from importlib import import_module
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast, overload
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 
 from ...core.exceptions import ColetaParcialError
-from ...core.tabelas import sem_repetidos
-from ...utils.params import trocar_datas_renomeadas
 from .base import EsajSearchScraper
-from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
-from .janelas import BuscaDoEsaj
 from .pessoas import MAGISTRADOS_CJPG, PopupDePessoas
-from .retomada import ler_pasta_do_esaj
-from .schemas import InputCJPGEsaj
 from .sentenca import EsajSentencaScraper
 
 if TYPE_CHECKING:
+    from ...core import tabelas as _core_tabelas
+    from ...utils import params as _params
     from ...utils.pagination.retomada import Retomada
+    from . import cjpg_parse as _cjpg_parse_mod
+    from . import janelas as _janelas
+    from . import retomada as _retomada
+    from .janelas import BuscaDoEsaj
+    from .schemas import InputCJPGEsaj
+else:
+    _core_tabelas = modulo_sob_demanda("juscraper.core.tabelas")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _cjpg_parse_mod = modulo_sob_demanda("juscraper.courts._esaj.cjpg_parse")
+    _janelas = modulo_sob_demanda("juscraper.courts._esaj.janelas")
+    _retomada = modulo_sob_demanda("juscraper.courts._esaj.retomada")
 
 CHAVE_DA_DECISAO = "cd_documento"
 """A coluna que identifica a decisão do cjpg: o código do documento, do link de inteiro teor (#1089).
@@ -39,20 +46,23 @@ processos, e nenhum ``cd_documento`` se repetia entre processos diferentes.
 
 def trocar_data_do_cjpg(kwargs: dict[str, Any], tribunal: str) -> None:
     """Passa ``data_julgamento_*``, o nome antigo do filtro (#1469), a ``data_disponibilizacao_*`` em ``kwargs``."""
-    trocar_datas_renomeadas(
+    _params.trocar_datas_renomeadas(
         kwargs, tribunal, "cjpg", "O eSAJ só filtra as sentenças pela data da disponibilização."
     )
 
 
 def sem_decisoes_repetidas(tabela: pd.DataFrame) -> pd.DataFrame:
     """A tabela do cjpg sem a linha que repete outra decisão (``cd_documento``); a linha sem ele fica."""
-    return sem_repetidos(tabela, CHAVE_DA_DECISAO)
+    return _core_tabelas.sem_repetidos(tabela, CHAVE_DA_DECISAO)
 
 
 class EsajCjpgScraper(EsajSentencaScraper):
     """Base eSAJ com ``cjpg`` e o PDF da sentença de cada linha dele (``baixar_sentenca``)."""
 
-    INPUT_CJPG: type[InputCJPGEsaj] = InputCJPGEsaj
+    if TYPE_CHECKING:
+        INPUT_CJPG: type[InputCJPGEsaj]
+    else:
+        INPUT_CJPG = atributo_sob_demanda("juscraper.courts._esaj.schemas:InputCJPGEsaj")
 
     # Alem das arvores de cjsg herdadas de EsajSearchScraper, as de 1o grau
     # (cjpg). Os stems do cjpg sao no SINGULAR (``classeTreeSelect`` etc.),
@@ -224,7 +234,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
     def _busca_cjpg(self) -> BuscaDoEsaj:
         """O ``cjpg`` para o :meth:`_run_search`, pelos ganchos privados da família."""
-        return BuscaDoEsaj(
+        return _janelas.BuscaDoEsaj(
             endpoint="cjpg",
             input_cls=self.INPUT_CJPG,
             dedup_key=CHAVE_DA_DECISAO,
@@ -243,7 +253,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         :func:`~juscraper.courts._esaj.janelas.somar_contagens_por_janela`.
         """
         r0 = import_module("juscraper.courts._esaj.cjpg_download").fetch_cjpg_first_page(self, inp)
-        return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
+        return _cjpg_parse_mod.cjpg_n_results(r0.content, tribunal=self.tribunal_name)
 
     def cjpg_download(
         self,
@@ -310,8 +320,12 @@ class EsajCjpgScraper(EsajSentencaScraper):
     def _cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """O :meth:`cjpg_parse` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
         try:
-            tabela = ler_pasta_do_esaj(
-                path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",
+            tabela = _retomada.ler_pasta_do_esaj(
+                path,
+                _cjpg_parse_mod.cjpg_ler_paginas,
+                _cjpg_parse_mod.cjpg_parse_manager,
+                tribunal=self.tribunal_name,
+                metodo="cjpg",
             )
         except ColetaParcialError as erro:
             erro.ajustar_resultado(sem_decisoes_repetidas)

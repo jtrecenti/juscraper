@@ -291,7 +291,6 @@ def motivo_de_varios_pedidos(*motivos: str | None) -> str | None:
 _MOTIVO_POR_TIPO_LOCAL: tuple[tuple[type[BaseException], str], ...] = (
     (InvalidJSONResponseError, "json_invalido"),
     (BotChallengeBlockedError, MOTIVO_BLOQUEIO_ANTI_BOT),
-    (PaginaInesperadaError, MOTIVO_RESPOSTA_INESPERADA),
 )
 
 
@@ -332,6 +331,8 @@ def motivo_falha(exc: BaseException) -> str:
             return motivo
     if (motivo_req := _motivo_do_requests(exc)) is not None:
         return motivo_req
+    if isinstance(exc, PaginaInesperadaError):
+        return MOTIVO_RESPOSTA_INESPERADA
     raise TypeError(f"Exceção sem motivo de falha no vocabulário: {type(exc).__name__}.") from exc
 
 

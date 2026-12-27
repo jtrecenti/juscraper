@@ -15,20 +15,27 @@ Para conferir se um valor é de um módulo opcional ou tardio sem carregá-lo, h
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from importlib import import_module
 from types import ModuleType
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Generic, TypeVar
+
+_T = TypeVar("_T")
 
 if TYPE_CHECKING:
     import jwt
     import lxml.html as lxml_html
     import numpy as np
     import pandas as pd
+    import pydantic
     import requests
     from lxml import etree as lxml_etree
     from tqdm import tqdm
     from tqdm.auto import tqdm as tqdm_auto
+
+    def modulo_sob_demanda(nome: str) -> ModuleType:
+        """Proxy de módulo para ``nome``, importado só na primeira leitura de atributo."""
+        return import_module(nome)
 else:
 
     class _ModuloSobDemanda(ModuleType):
@@ -44,13 +51,15 @@ else:
         """Repassa os atributos do módulo sob demanda sem cacheá-los, para patches em testes continuarem valendo."""
 
         def __getattr__(self, nome: str) -> object:
-            return getattr(import_module(self.__name__), nome)
+            modulo = sys.modules.get(self.__name__) or import_module(self.__name__)
+            return getattr(modulo, nome)
 
     np = _ModuloSobDemanda("numpy")
     pd = _ModuloSobDemanda("pandas")
     jwt = _ModuloDinamico("jwt")
     lxml_html = _ModuloDinamico("lxml.html")
     lxml_etree = _ModuloDinamico("lxml.etree")
+    pydantic = _ModuloDinamico("pydantic")
     requests = _ModuloDinamico("requests")
 
     class _BarraDesligada:
@@ -94,7 +103,57 @@ else:
         """Abre ``tqdm.auto.tqdm`` sob demanda; com ``disable=True``, evita carregar o pacote."""
         return _abrir_barra("tqdm.auto", args, kwargs)
 
-__all__ = ["jwt", "lxml_etree", "lxml_html", "np", "pd", "requests", "tipos_carregados", "tqdm", "tqdm_auto"]
+    def modulo_sob_demanda(nome: str) -> ModuleType:
+        """Proxy de módulo para ``nome``, importado só na primeira leitura de atributo."""
+        return _ModuloDinamico(nome)
+
+
+class _AtributoSobDemanda(Generic[_T]):
+    """Descritor de classe que resolve um valor na primeira leitura e o fixa na classe declarante."""
+
+    def __init__(self, resolver: Callable[[], _T]) -> None:
+        self._resolver = resolver
+        self._alvo = ""
+
+    def __set_name__(self, _dono: type, nome: str) -> None:
+        self._alvo = nome
+
+    def __get__(self, _instancia: object, dono: type | None = None) -> _T:
+        valor = self._resolver()
+        if dono is not None and self._alvo:
+            for classe in dono.__mro__:
+                if vars(classe).get(self._alvo) is self:
+                    setattr(classe, self._alvo, valor)
+                    break
+        return valor
+
+
+def atributo_sob_demanda(destino: str) -> _AtributoSobDemanda[Any]:
+    """Descritor de classe para ``"modulo:simbolo"``, importado só na primeira leitura do atributo."""
+    modulo, simbolo = destino.split(":", 1)
+    return _AtributoSobDemanda(lambda: getattr(import_module(modulo), simbolo))
+
+
+def valor_sob_demanda(fabrica: Callable[[], _T]) -> _AtributoSobDemanda[_T]:
+    """Descritor de classe que calcula ``fabrica()`` na primeira leitura e fixa o resultado na classe."""
+    return _AtributoSobDemanda(fabrica)
+
+
+__all__ = [
+    "atributo_sob_demanda",
+    "jwt",
+    "lxml_etree",
+    "lxml_html",
+    "modulo_sob_demanda",
+    "np",
+    "pd",
+    "pydantic",
+    "requests",
+    "tipos_carregados",
+    "tqdm",
+    "tqdm_auto",
+    "valor_sob_demanda",
+]
 
 
 def tipos_carregados(modulo: str, *nomes: str) -> tuple[type, ...]:

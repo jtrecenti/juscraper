@@ -15,7 +15,6 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 
 from juscraper.common.avisos import avisar
 from juscraper.common.datas import IntervaloDeDatas, partir_em
-from juscraper.common.sob_demanda import tqdm
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (

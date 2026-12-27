@@ -104,6 +104,7 @@ def _classes_dos_nos() -> lxml_etree.ElementDefaultClassLookup:
         entity=lxml_html.HtmlEntity,
     )
 
+
 _MB = 1024 * 1024
 
 LIMITE_DO_HTML = 50 * _MB
@@ -295,9 +296,10 @@ def _textos_visiveis(node: HtmlElement) -> Iterator[str]:
             yield filho.tail
 
 
-# Os nós de texto como ``str`` comum, na ordem da página, sem criar em Python o elemento de cada um (o
-# ``itertext`` cria); medido em 25/12/2026, metade do tempo dele nas linhas do eSAJ.
-_TEXTOS = etree.XPath("descendant::text()", smart_strings=False)
+@functools.cache
+def _textos_xpath() -> lxml_etree.XPath:
+    """XPath dos nós de texto como ``str`` comum (metade do tempo de ``itertext`` nas linhas do eSAJ)."""
+    return lxml_etree.XPath("descendant::text()", smart_strings=False)
 
 
 def _juntar_textos(textos: Iterable[str], separator: str, *, strip: bool) -> str:
@@ -318,7 +320,7 @@ def element_text(node: HtmlElement | None, separator: str = "", *, strip: bool =
         return _juntar_textos(_textos_visiveis(node), separator, strip=strip)
     if not strip and not separator:
         return node.text_content()
-    return _juntar_textos(cast("list[str]", _TEXTOS(node)), separator, strip=strip)
+    return _juntar_textos(cast("list[str]", _textos_xpath()(node)), separator, strip=strip)
 
 
 def element_classes(node: HtmlElement) -> list[str]:

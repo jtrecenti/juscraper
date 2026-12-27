@@ -21,7 +21,6 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
 from importlib import import_module
-from importlib.metadata import version
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeAlias
 
 from juscraper.common.sob_demanda import np, requests, tipos_carregados
@@ -40,6 +39,7 @@ if TYPE_CHECKING:
     from requests.structures import CaseInsensitiveDict
 
     ERROS_DE_REDE: tuple[type[requests.RequestException], ...]
+    USER_AGENT_DO_JUSCRAPER: str
 
 _TRAVA_SESSAO = threading.Lock()
 
@@ -75,8 +75,12 @@ STATUS_PASSAGEIROS: frozenset[int] = RETRYABLE_STATUSES - {403}
 No PDPJ e no JusBR, com token válido, o 403 nega um recurso (uma peça
 sigilosa, por exemplo); na busca do TSE, o caminho de um TRE o devolve sempre."""
 
-USER_AGENT_DO_JUSCRAPER = f"juscraper/{version('juscraper')} (https://github.com/jtrecenti/juscraper)"
-"""O ``User-Agent`` da sessão de todo raspador (:class:`HTTPScraper`); o de navegador é o de :mod:`.waf`."""
+
+@functools.cache
+def _user_agent_do_juscraper() -> str:
+    """O ``User-Agent`` da sessão de todo raspador (:class:`HTTPScraper`); o de navegador é o de :mod:`.waf`."""
+    versao = import_module("importlib.metadata").version("juscraper")
+    return f"juscraper/{versao} (https://github.com/jtrecenti/juscraper)"
 
 
 def _max_retries_valido(valor: object) -> bool:
@@ -89,18 +93,23 @@ def _erros_de_conexao() -> tuple[type[requests.RequestException], ...]:
     """Falhas que ``RequestPolicy.retry_on_connection_error`` retenta."""
     return (requests.ConnectionError, requests.exceptions.ChunkedEncodingError)
 
+
 @functools.cache
 def _erros_de_rede() -> tuple[type[requests.RequestException], ...]:
-    """Falhas de rede que ``HTTPScraper._request_with_retry`` submete à política; o eSAJ as repete nos laços próprios."""
+    """Falhas de rede submetidas à política em ``_request_with_retry``; o eSAJ as repete nos laços próprios."""
     return (*_erros_de_conexao(), requests.Timeout)
 
 
 if not TYPE_CHECKING:
 
     def __getattr__(nome: str) -> object:
-        """Carrega ``ERROS_DE_REDE`` sob demanda para não importar ``requests`` na criação do raspador."""
+        """Carrega ``ERROS_DE_REDE`` e ``USER_AGENT_DO_JUSCRAPER`` sob demanda."""
         if nome == "ERROS_DE_REDE":
-            valor = _erros_de_rede()
+            valor: object = _erros_de_rede()
+            globals()[nome] = valor
+            return valor
+        if nome == "USER_AGENT_DO_JUSCRAPER":
+            valor = _user_agent_do_juscraper()
             globals()[nome] = valor
             return valor
         raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
@@ -323,7 +332,7 @@ class HTTPScraper(BaseScraper):
             with _TRAVA_SESSAO:
                 if self._session is None:
                     sessao: requests.Session = import_module("juscraper.core.sessao").nova_sessao()
-                    sessao.headers.update({"User-Agent": USER_AGENT_DO_JUSCRAPER})
+                    sessao.headers.update({"User-Agent": _user_agent_do_juscraper()})
                     self._configure_session(sessao)
                     self._session = sessao
         return self._session

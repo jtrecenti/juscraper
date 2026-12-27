@@ -28,35 +28,51 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd, valor_sob_demanda
 
-from ...core.download import gravar_arquivo, pdf_ja_baixado
-from ...schemas import RetomadaMixin
-from ...utils.consulta_padrao import Padronizar
-from ...utils.lote import arquivo_sumiu
-from ...utils.pagination import (
-    OpcoesDaPasta,
-    Retomada,
-    baixar_com_retomada,
-    e_pasta_de_retomada,
-    recusar_diretorio_com_retomada,
-    tabela_da_retomada,
-    tabelas_da_retomada,
-)
 from .base import EsajSearchScraper
-from .cpopg_download import baixar_cpopg, caminho_do_documento
-from .cpopg_parse import com_identidade, cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
-from .download import pasta_da_chamada
-from .falhas_processo import (
-    NaRetomada,
-    avisar_falhas_da_pasta,
-    avisar_falhas_de_processo,
-)
-from .padrao import padronizar_cpopg
-from .schemas import InputCPOPGDownloadEsaj, InputCPOPGEsaj
 
 if TYPE_CHECKING:
+    from ...core import download as _core_download
+    from ...schemas import RetomadaMixin
+    from ...utils import lote as _lote
+    from ...utils import pagination as _pagination
+    from ...utils.consulta_padrao import Padronizar
+    from ...utils.pagination import Retomada
+    from ...utils.pagination import retomada as _retomada
+    from . import cpopg_download as _cpopg_dl
+    from . import cpopg_parse as _cpopg_parse
+    from . import download as _esaj_dl
+    from . import falhas_processo as _falhas_proc
+    from . import padrao as _padrao
+    from . import schemas as _schemas
+    from .falhas_processo import NaRetomada
     from .recaptcha import RecaptchaDoCpopg
+    from .schemas import InputCPOPGDownloadEsaj, InputCPOPGEsaj
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _lote = modulo_sob_demanda("juscraper.utils.lote")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _retomada = modulo_sob_demanda("juscraper.utils.pagination.retomada")
+    _cpopg_dl = modulo_sob_demanda("juscraper.courts._esaj.cpopg_download")
+    _cpopg_parse = modulo_sob_demanda("juscraper.courts._esaj.cpopg_parse")
+    _esaj_dl = modulo_sob_demanda("juscraper.courts._esaj.download")
+    _falhas_proc = modulo_sob_demanda("juscraper.courts._esaj.falhas_processo")
+    _padrao = modulo_sob_demanda("juscraper.courts._esaj.padrao")
+    _schemas = modulo_sob_demanda("juscraper.courts._esaj.schemas")
+
+    def __getattr__(nome: str) -> object:
+        """Mantém ``tabelas_do_processo`` acessível para patches em testes sem carregar ``cpopg_parse`` no import."""
+        if nome == "tabelas_do_processo":
+            valor = _cpopg_parse.tabelas_do_processo
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+
+
+def _padrao_da_consulta_cpopg() -> Mapping[str, Padronizar]:
+    """Mapa de padronização do ``cpopg``, montado sob demanda para não carregar ``padrao`` no import."""
+    return {"cpopg": _padrao.padronizar_cpopg}
 
 
 def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | Path) -> pd.DataFrame:
@@ -80,7 +96,7 @@ def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | P
         except OSError as exc:
             if exc.errno != errno.EXDEV:
                 raise
-            gravar_arquivo(pdf.read_bytes(), novo)
+            _core_download.gravar_arquivo(pdf.read_bytes(), novo)
             pdf.unlink()
         novos[caminho] = str(novo)
     # ``dict.get`` e não ``Series.map``: a linha sem PDF continua ``None``, e não ``NaN``.
@@ -121,12 +137,13 @@ def _pdf_no_destino(arquivo: str, documento: str, origem: str, destino: str | Pa
 
 def _pdf_baixado(pasta_processo: Path, documento: str) -> str | None:
     """O PDF do ``documento`` na pasta do processo, ou ``None``: o vazio, ou que não começa com ``%PDF-``, falta."""
-    pdf = caminho_do_documento(pasta_processo, documento)
-    return str(pdf) if pdf_ja_baixado(pdf) else None
+    pdf = _cpopg_dl.caminho_do_documento(pasta_processo, documento)
+    return str(pdf) if _core_download.pdf_ja_baixado(pdf) else None
 
 
-_pdf_sumiu = functools.partial(arquivo_sumiu, "caminho_documento", tabela="movimentacoes")
-"""O ``refazer`` do lote com peças: o processo gravado com um PDF de ``caminho_documento`` que sumiu do destino."""
+def _pdf_sumiu(retomada: Retomada, posicao: int) -> bool:
+    """O ``refazer`` do lote com peças: o processo gravado com um PDF de ``caminho_documento`` que sumiu do destino."""
+    return _lote.arquivo_sumiu("caminho_documento", retomada, posicao, tabela="movimentacoes")
 
 
 def _com_documentos(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
@@ -154,7 +171,7 @@ def avisar_falhas_de_basicos(basicos: pd.DataFrame, metodo: str, onde: str) -> N
     numero = basicos.reindex(columns=["processo"])["processo"]
     if "id_processo" in basicos.columns:
         numero = numero.fillna(basicos["id_processo"])
-    avisar_falhas_da_pasta(basicos.assign(processo=numero), "processo", metodo, onde)
+    _falhas_proc.avisar_falhas_da_pasta(basicos.assign(processo=numero), "processo", metodo, onde)
 
 
 class EsajCpopgScraper(EsajSearchScraper):
@@ -166,7 +183,10 @@ class EsajCpopgScraper(EsajSearchScraper):
 
     CPOPG_PATH: ClassVar[str] = "cpopg/"
     #: Leva a saída do ``cpopg`` ao formato comum de ``jus.cpopg`` (:mod:`juscraper.utils.consulta_padrao`).
-    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {"cpopg": padronizar_cpopg}
+    if TYPE_CHECKING:
+        PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]]
+    else:
+        PADRAO_DA_CONSULTA = valor_sob_demanda(_padrao_da_consulta_cpopg)
 
     @property
     def url_cpopg(self) -> str:
@@ -291,7 +311,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             >>> tabelas = tjac.cpopg("0000000-00.0000.8.01.0001")
             >>> partes = tabelas["partes"]
         """
-        return self._cpopg(InputCPOPGEsaj.model_validate({
+        return self._cpopg(_schemas.InputCPOPGEsaj.model_validate({
             "id_cnj": id_cnj, "baixar_movimentacoes": baixar_movimentacoes,
             "download_pecas": download_pecas, "diretorio": diretorio, "retomada": retomada,
         }))
@@ -301,7 +321,7 @@ class EsajCpopgScraper(EsajSearchScraper):
         ids = inp.id_cnj
         # Lote vazio: nada foi pedido, e o parse da pasta vazia levantaria.
         if not ids:
-            return tabelas_vazias()
+            return _cpopg_parse.tabelas_vazias()
         if inp.retomada is not None:
             tabelas = self.cpopg_parse(self._cpopg_na_retomada(inp, self.download_path, inp.diretorio))
             avisar_falhas_de_basicos(tabelas["basicos"], self._rotulo("cpopg"), "Eles saem na tabela basicos")
@@ -310,11 +330,13 @@ class EsajCpopgScraper(EsajSearchScraper):
         # A leitura e a mudança dos PDFs para ``diretorio`` ficam dentro do
         # ``with``: o erro ou a interrupção mantém a pasta, com os PDFs ainda
         # não movidos, e o caminho dela vai numa nota.
-        with pasta_da_chamada(self.download_path, "cpopg_composto") as pasta:
+        with _esaj_dl.pasta_da_chamada(self.download_path, "cpopg_composto") as pasta:
             # Sem o aviso do download: o parse lê as falhas que ele gravou na
             # pasta e avisa uma vez só, junto com as de leitura.
             self._baixar_cpopg(inp, str(pasta))
-            result = _com_documentos(cpopg_parse_manager(str(pasta), metodo=self._rotulo("cpopg"), pedidos=ids))
+            result = _com_documentos(
+                _cpopg_parse.cpopg_parse_manager(str(pasta), metodo=self._rotulo("cpopg"), pedidos=ids)
+            )
             if inp.diretorio is not None:
                 result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), inp.diretorio)
         shutil.rmtree(pasta)
@@ -362,7 +384,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos sem
                 ``download_pecas=True``, antes de qualquer pedido.
         """
-        return self._cpopg_download(InputCPOPGDownloadEsaj.model_validate({
+        return self._cpopg_download(_schemas.InputCPOPGDownloadEsaj.model_validate({
             "id_cnj": id_cnj, "baixar_movimentacoes": baixar_movimentacoes,
             "download_pecas": download_pecas, "retomada": retomada,
         }), diretorio)
@@ -372,20 +394,20 @@ class EsajCpopgScraper(EsajSearchScraper):
         if inp.retomada is not None:
             if not inp.download_pecas:
                 # Sem as peças, ``diretorio`` guardaria só a pasta temporária de cada processo.
-                recusar_diretorio_com_retomada(diretorio, inp.retomada)
+                _pagination.recusar_diretorio_com_retomada(diretorio, inp.retomada)
             base = str(diretorio or self.download_path)
             pasta = self._cpopg_na_retomada(inp, base, diretorio)
             # Da tabela, e não do índice (:func:`motivos_da_pasta`): o índice traz também o motivo da
             # peça que falhou, que já sai no aviso das peças e não está em ``basicos``.
-            basicos = tabela_da_retomada(
-                pasta, lambda _: tabelas_vazias()["basicos"], tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
+            basicos = _pagination.tabela_da_retomada(
+                pasta, lambda _: _cpopg_parse.tabelas_vazias()["basicos"], tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
             )
             avisar_falhas_de_basicos(
                 basicos, self._rotulo("cpopg_download"), "Eles saem na tabela basicos de cpopg_parse",
             )
             return pasta
         falhas = self._baixar_cpopg(inp, str(diretorio or self.download_path))
-        avisar_falhas_de_processo(
+        _falhas_proc.avisar_falhas_de_processo(
             falhas, [], self._rotulo("cpopg_download"),
             "Esses processos ficam sem arquivo; cpopg_parse os devolve na tabela basicos",
         )
@@ -400,7 +422,7 @@ class EsajCpopgScraper(EsajSearchScraper):
         pasta_pecas: str | Path | None = None,
     ) -> dict[str, str]:
         """Download do cpopg sem o aviso, que fica com quem chama: ``cpopg_download`` ou o parse do ``cpopg``."""
-        return baixar_cpopg(
+        return _cpopg_dl.baixar_cpopg(
             self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas, captcha=self._captcha_do_cpopg()
         )
 
@@ -422,10 +444,10 @@ class EsajCpopgScraper(EsajSearchScraper):
         (:func:`~juscraper.courts._esaj.download.pasta_da_chamada`). Serve
         também ao ``cposg`` e ao ``vinculos``.
         """
-        with pasta_da_chamada(base, f"{metodo}_composto") as raiz:
-            pasta = str(baixar_com_retomada(
+        with _esaj_dl.pasta_da_chamada(base, f"{metodo}_composto") as raiz:
+            pasta = str(_pagination.baixar_com_retomada(
                 inp, tribunal=self.TRIBUNAL_NAME, metodo=metodo,
-                opcoes=OpcoesDaPasta(unidade="item", identidade=identidade),
+                opcoes=_retomada.OpcoesDaPasta(unidade="item", identidade=identidade),
                 baixar=lambda retomada: baixar(str(raiz), retomada),
             ))
         shutil.rmtree(raiz)
@@ -451,15 +473,21 @@ class EsajCpopgScraper(EsajSearchScraper):
         na_busca = destino if diretorio is not None else None
 
         def baixar(raiz: str, retomada: Retomada | None) -> object:
+            ler_proc: Callable[[list[Path], dict[str, str]], dict[str, pd.DataFrame]] = (
+                globals().get("tabelas_do_processo") or _cpopg_parse.tabelas_do_processo
+            )
+
             def tabela_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
-                tabelas = _com_documentos(tabelas_do_processo(arquivos, sem_arquivo))
+                tabelas = _com_documentos(ler_proc(arquivos, sem_arquivo))
                 if destino is not None:
                     tabelas["movimentacoes"] = _apontar_documentos(tabelas["movimentacoes"], raiz, destino)
                 return tabelas
 
             # Sem peças, a pasta não guarda caminho de arquivo, e a consulta refeita é só a de motivo passageiro.
             refazer = None if destino is None else _pdf_sumiu
-            na_retomada = None if retomada is None else NaRetomada(retomada, tabela_do_processo, refazer=refazer)
+            na_retomada = (
+                None if retomada is None else _falhas_proc.NaRetomada(retomada, tabela_do_processo, refazer=refazer)
+            )
             return self._baixar_cpopg(inp, raiz, na_retomada=na_retomada, pasta_pecas=destino)
 
         return self._na_retomada(inp, base, "cpopg", baixar, {"diretorio": na_busca})
@@ -493,13 +521,14 @@ class EsajCpopgScraper(EsajSearchScraper):
                 ``cpopg_parse_manager``.
             FileNotFoundError: Quando ``path`` não existe.
         """
-        if e_pasta_de_retomada(path):
+        if _pagination.e_pasta_de_retomada(path):
             vazias = {
-                nome: functools.partial(pd.DataFrame, columns=vazia.columns) for nome, vazia in tabelas_vazias().items()
+                nome: functools.partial(pd.DataFrame, columns=vazia.columns)
+                for nome, vazia in _cpopg_parse.tabelas_vazias().items()
             }
-            gravadas = tabelas_da_retomada(path, vazias, tribunal=self.TRIBUNAL_NAME, metodo="cpopg")
-            tabelas = {nome: com_identidade(gravada) for nome, gravada in gravadas.items()}
+            gravadas = _pagination.tabelas_da_retomada(path, vazias, tribunal=self.TRIBUNAL_NAME, metodo="cpopg")
+            tabelas = {nome: _cpopg_parse.com_identidade(gravada) for nome, gravada in gravadas.items()}
             # A junção põe as colunas na ordem em que aparecem; a ordem fixa é a de sem retomada.
-            tabelas["basicos"] = ordenar_basicos(tabelas["basicos"])
+            tabelas["basicos"] = _cpopg_parse.ordenar_basicos(tabelas["basicos"])
             return tabelas
-        return _com_documentos(cpopg_parse_manager(str(path), metodo=self._rotulo("cpopg_parse")))
+        return _com_documentos(_cpopg_parse.cpopg_parse_manager(str(path), metodo=self._rotulo("cpopg_parse")))

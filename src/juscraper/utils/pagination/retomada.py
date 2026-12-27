@@ -34,28 +34,6 @@ if TYPE_CHECKING:
 _Brutos = TypeVar("_Brutos")
 
 
-class Chamada(NamedTuple):
-    """O método público que roda o lote, para o aviso e a pasta da retomada, e o tribunal dele.
-
-    Attributes:
-        tribunal: Sigla, para a pasta e as mensagens da retomada.
-        metodo: Nome qualificado do método público (``"Raspador.baixar"``),
-            ou só o endpoint (``"baixar"``).
-    """
-
-    tribunal: str
-    metodo: str
-
-    @property
-    def endpoint(self) -> str:
-        """O nome do método sem a classe: ``"Raspador.baixar"`` vira ``"baixar"``."""
-        return self.metodo.rsplit(".", 1)[-1]
-
-
-SEM_CHAMADA = Chamada("", "")
-"""A :class:`Chamada` da coleta sem pasta de retomada, que não precisa dizer tribunal nem método."""
-
-
 class _Parte(NamedTuple):
     """A linha de uma parte na tabela ``partes``, com ``filhas`` em JSON; a ainda não registrada tem tudo vazio."""
 

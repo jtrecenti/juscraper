@@ -20,11 +20,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Any, Literal
-
-from pydantic import BaseModel
+from typing import TYPE_CHECKING, Any, Literal
 
 from juscraper.common.sob_demanda import pd
+
+if TYPE_CHECKING:
+    from pydantic import BaseModel
 
 from ...common.avisos import avisar
 from ...common.datas import (

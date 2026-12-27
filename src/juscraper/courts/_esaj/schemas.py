@@ -46,10 +46,9 @@ from ...schemas.cjsg import (
 )
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.types import REGRA_DA_DATA, DataConvertida
+from .escolha_da_decisao import TipoDecisao
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
-TipoDecisao = Literal["acordao", "monocratica"]
-"""As duas abas da jurisprudência de 2º grau do eSAJ."""
 
 MAX_PASSADAS = 3
 """Passadas pela busca, contando a primeira, por padrão (``max_passadas``).

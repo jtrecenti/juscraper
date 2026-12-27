@@ -22,10 +22,7 @@ from ...schemas.mixins import (
     PaginasMixin,
     RetomadaMixin,
 )
-
-TipoModal = Literal["referencia_legislativa", "notas", "thesaurus"]
-TIPOS_MODAL: tuple[TipoModal, ...] = ("referencia_legislativa", "notas", "thesaurus")
-"""Os modais do acórdão, na ordem dos botões do portal: referência legislativa, notas e indexação (tesauro)."""
+from ._tipos import TIPOS_MODAL, TipoModal
 
 
 class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):

@@ -4,18 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, ClassVar, NoReturn
+from typing import TYPE_CHECKING, Any, ClassVar, NoReturn
 
 from juscraper.common.avisos import avisar
-from juscraper.common.sob_demanda import np, pd
-from juscraper.core.download import baixar_com_extensao
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, valor_sob_demanda
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
-from juscraper.utils.pagination import Chamada, OpcoesDaPasta, PastaDeRetomada
+from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
 
-from . import parse
 from .acordao import (
     EXTENSOES,
     INTEIRO_TEOR_URL,
@@ -25,19 +23,55 @@ from .acordao import (
     extensao_do_arquivo,
     hash_da_linha,
 )
-from .download import COLUNAS_DA_DECISAO, IDENTIDADE_DA_CHAVE, cjsg_download, copias_na_mesma_pagina
 from .exceptions import DecisoesRepetidasWarning
-from .schemas import InputBaixarAcordaosTJBA, InputCJSGTJBA
+
+if TYPE_CHECKING:
+    from juscraper.core import download as _core_download
+    from juscraper.utils.pagination import retomada as _retomada
+    from juscraper.utils.pagination.retomada import OpcoesDaPasta
+
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from . import schemas as _schemas
+    from .schemas import InputCJSGTJBA
+
+    _CatalogosTJBA = CjsgComCatalogos[InputCJSGTJBA]
+    _BaseTJBA = CjsgScraper[InputCJSGTJBA]
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _retomada = modulo_sob_demanda("juscraper.utils.pagination.retomada")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjba.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjba.parse")
+    _schemas = modulo_sob_demanda("juscraper.courts.tjba.schemas")
+    _CatalogosTJBA = CjsgComCatalogos
+    _BaseTJBA = CjsgScraper
+
+
+def _baixar_cjsg_tjba(*args: Any, **kwargs: Any) -> list:
+    return _download_mod.cjsg_download(*args, **kwargs)
+
+
+def _ler_cjsg_tjba(resultados: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_parse(resultados)
 
 
 class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as listas do portal e o parser são mixins
-    ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJBA], CjsgScraper[InputCJSGTJBA]
+    ConstrutorComPastaMixin, _CatalogosTJBA, _BaseTJBA
 ):
     """Raspador do Tribunal de Justiça do Estado da Bahia."""
 
     TRIBUNAL_NAME = "TJBA"
     cposg = sem_cposg
-    INPUT_CJSG = InputCJSGTJBA
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJBA]
+        _tipos_da_pasta_antiga: ClassVar[Mapping[str, str | None]]
+        _opcoes_da_pasta: ClassVar[OpcoesDaPasta]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjba.schemas:InputCJSGTJBA")
+        _tipos_da_pasta_antiga = atributo_sob_demanda("juscraper.courts.tjba.parse:TIPOS_DA_PASTA_ANTIGA")
+        _opcoes_da_pasta = valor_sob_demanda(
+            lambda: _retomada.OpcoesDaPasta(identidade=_download_mod.IDENTIDADE_DA_CHAVE)
+        )
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Acórdãos do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`), inclusive os do "
         "SAJ, que o portal rotula de monocráticas; sem termo de busca, também as monocráticas do PJe. Só o "
@@ -50,10 +84,8 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         palavras="qualquer",
         padrao={"tipo_acordaos": True},
     )
-    _cjsg_download = staticmethod(cjsg_download)
-    _cjsg_parse = staticmethod(parse.cjsg_parse)
-    _tipos_da_pasta_antiga = parse.TIPOS_DA_PASTA_ANTIGA
-    _opcoes_da_pasta = OpcoesDaPasta(identidade=IDENTIDADE_DA_CHAVE)
+    _cjsg_download = staticmethod(_baixar_cjsg_tjba)
+    _cjsg_parse = staticmethod(_ler_cjsg_tjba)
 
     BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 
@@ -84,13 +116,13 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         """
         tabela = super().cjsg_parse(resultados_brutos)
         # Sem o ``hash``, a chave (``_chave_da_decisao``) tem mais campos que ``COLUNAS_DA_DECISAO``.
-        n_repetidas = int((tabela.duplicated(COLUNAS_DA_DECISAO) & tabela["hash"].notna()).sum())
+        n_repetidas = int((tabela.duplicated(_download_mod.COLUNAS_DA_DECISAO) & tabela["hash"].notna()).sum())
         if n_repetidas:
             quantas = "1 decisão veio repetida" if n_repetidas == 1 else f"{n_repetidas} decisões vieram repetidas"
             # A tabela da pasta de ``retomada`` não diz a página de cada linha.
             n_copias, onde = 0, "em página que a pasta não informa"
             if isinstance(resultados_brutos, list):
-                n_copias, onde = copias_na_mesma_pagina(resultados_brutos), "em outra página"
+                n_copias, onde = _download_mod.copias_na_mesma_pagina(resultados_brutos), "em outra página"
             motivos = []
             if n_copias:
                 motivos.append(
@@ -105,8 +137,8 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
                 )
             avisar(
                 f"TJBA: {quantas} no resultado. {' '.join(motivos)} Para tirar as repetidas, use "
-                f"{', '.join(COLUNAS_DA_DECISAO)}, que identificam a decisão. A coleta completa (paginas=None) já "
-                "as tira e repassa as páginas.",
+                f"{', '.join(_download_mod.COLUNAS_DA_DECISAO)}, que identificam a decisão. A coleta completa "
+                "(paginas=None) já as tira e repassa as páginas.",
                 DecisoesRepetidasWarning,
             )
         return tabela
@@ -280,7 +312,7 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
                 )
             return resposta.content, extensao_do_arquivo(resposta, codigo)
 
-        return baixar_com_extensao(pasta, codigo, EXTENSOES, pedir)
+        return _core_download.baixar_com_extensao(pasta, codigo, EXTENSOES, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -321,5 +353,5 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
             >>> df = tjba.cjsg("dano moral", paginas=1, turmas_recursais=False)
             >>> df = tjba.baixar_acordaos(df, diretorio="tjba", retomada="tjba_acordaos")
         """
-        inp = InputBaixarAcordaosTJBA(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        inp = _schemas.InputBaixarAcordaosTJBA(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJBA", "TJBAScraper.baixar_acordaos"))

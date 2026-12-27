@@ -14,7 +14,7 @@ from __future__ import annotations
 import html
 import re
 from collections.abc import Iterable
-from typing import Any, NamedTuple
+from typing import Any
 
 from juscraper.common.sob_demanda import pd
 
@@ -23,6 +23,7 @@ from ...common.texto import desfazer_mojibake
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import COLUNA_MOTIVO_FALHA
 from ...core.tabelas import coerce_br_date_and_datetime_columns
+from ._tipos import ConsultaDeMovimentacoes
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.movimentacoes`, na ordem.
 COLUNAS = [
@@ -45,23 +46,6 @@ _MOVIMENTACAO = re.compile(
     re.S,
 )
 _QUEBRA = re.compile(r"<br\s*/?>", re.IGNORECASE)
-
-
-class ConsultaDeMovimentacoes(NamedTuple):
-    """O que o download traz de um processo: o fragmento do modal, ou o motivo da falha.
-
-    Attributes:
-        id_processo: O id do processo (o ``id_processo`` de ``listar_processos``), como veio na entrada.
-        html: O fragmento do modal; ``""`` quando o portal respondeu vazio, ``None`` na falha.
-        motivo: O motivo da falha (:data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`), ``None`` sem falha.
-            A resposta vazia sai com ``motivo``
-            :data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA` no download, para a retomada
-            pedi-la de novo, e com ``vazio`` ``True`` e sem motivo na tabela.
-    """
-
-    id_processo: Any
-    html: str | None
-    motivo: str | None
 
 
 def _texto(trecho: str) -> str | None:

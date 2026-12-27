@@ -35,8 +35,8 @@ from ...utils.pagination import (
     resolve_total_pages,
 )
 from .classes import com_classe_e_assunto
+from .escolha_da_decisao import TipoDecisao
 from .processo import mensagem_do_esaj
-from .schemas import TipoDecisao
 
 logger = logging.getLogger("juscraper._esaj.parse")
 

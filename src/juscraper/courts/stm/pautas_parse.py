@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
-from typing import Any, NamedTuple
+from typing import Any
 
 from juscraper.common.sob_demanda import pd
 
 from ...common.cnj import format_cnj
 from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
+from ._tipos import ConsultaDePauta
 from .listar_sessoes_parse import linha_do_registro, registros_da_pagina
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.pautas`, na ordem.
@@ -41,23 +42,6 @@ _COLUNA_DA_CHAVE = {
     "IdProcesso": "id_processo_eproc",
 }
 _IGNORADAS = frozenset({"DT_RowId", "col_acoes", "col_checkbox", "col_detalhes", "IdOrgaoJulgador"})
-
-
-class ConsultaDePauta(NamedTuple):
-    """O que o download traz da pauta de uma sessão: as páginas do DataTables, ou o motivo da falha.
-
-    Attributes:
-        id_sessao: O id da sessão, como veio na entrada.
-        paginas: As respostas JSON da pauta; ``None`` na falha.
-        motivo: O motivo da falha (:data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`), ``None`` sem falha.
-            A pauta vazia (``paginas`` ``[]``) leva o motivo interno
-            :data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA`, que só vai para o índice da pasta
-            de ``retomada`` e não sai na tabela.
-    """
-
-    id_sessao: Any
-    paginas: list[Any] | None
-    motivo: str | None
 
 
 def _linha(registro: Mapping[str, Any]) -> dict[str, Any]:

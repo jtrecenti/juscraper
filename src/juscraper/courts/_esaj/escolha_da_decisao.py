@@ -25,14 +25,22 @@ from __future__ import annotations
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import get_args
+from typing import Literal, get_args
 
-from .schemas import TipoDecisao
+TipoDecisao = Literal["acordao", "monocratica"]
 
 TIPOS_DECISAO: frozenset[str] = frozenset(get_args(TipoDecisao))
 
 DIAS_ANTES_DA_PUBLICACAO = 3
 """Até quantos dias antes da ``data_publicacao`` a monocrática é a da linha: o fim de semana, no TJAC de 2014."""
+
+SINAL_NAO_ENCONTRADO = "a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça"
+"""Sinal do ``nao_encontrado`` no aviso agregado, para ``sinal_nao_encontrado`` de ``avisar_falhas``.
+
+O eSAJ responde igual ao número inexistente e ao processo em segredo de
+justiça, que a consulta pública não mostra. Serve ao cpopg do eSAJ, ao cposg do TJSP
+e ao acórdão por processo.
+"""
 
 
 @dataclass(frozen=True)

@@ -39,13 +39,6 @@ FALLBACK_DIVISOR = 4
 FALLBACK_MIN_SIZE = 100
 FALLBACK_RETRY_STATUS = {504}
 
-# Status que o perfil ``"busca"`` do ``DatajudScraper`` repete com espera, antes
-# de qualquer fallback: o servidor pediu para tentar de novo mais tarde. O 429
-# vem com ``es_rejected_execution_exception`` quando a fila de busca do cluster
-# enche, sinal de sobrecarga e não da consulta. O 500 fica de fora, porque costuma ser erro da
-# consulta, e o 504 tem o fallback de ``size`` acima.
-STATUS_REPETIVEIS = frozenset({429, 502, 503})
-
 
 def build_listar_processos_payload(
     inp: InputListarProcessosDataJud,
