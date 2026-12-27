@@ -26,7 +26,8 @@ _TITULO_RE = re.compile(r"\s*<h4>\s*([^<]*?)\s*<")
 _ID_ARQUIVO_RE = re.compile(
     r"abrirArquivo\('ConsultaJurisprudencia',\s*'(\d+)'\)"
 )
-# Paragrafo da data, rotulado "Julgado em ..." desde nov/2026 (antes, "Publicado em", com a mesma data).
+# Paragrafo da data, rotulado "Julgado em ..." desde nov/2026 (antes, "Publicado em", com a mesma data). É a data da
+# publicação, a que o filtro do formulário compara, e não a do julgamento (medido em 26/12/2026).
 _DATA_RE = re.compile(r"Julgado em\s*(\d{2}/\d{2}/\d{4}(?:\s+\d{2}:\d{2}:\d{2})?)?")
 
 
@@ -120,7 +121,7 @@ def _parse_block(block: str) -> dict:
         "orgao_julgador": orgao_julgador,
         "instancia": _instancia(orgao_julgador),
         "relator": relator,
-        "data_julgamento": ler_data_br(data_raw, com_hora=True),
+        "data_publicacao": ler_data_br(data_raw, com_hora=True),
         "texto": texto,
         "ementa": texto,
     }

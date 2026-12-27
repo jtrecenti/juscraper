@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from juscraper.common.cnj import CNJ_FORMATADO_RE
-from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager
+from juscraper.courts._esaj.cposg_parse import cposg_parse_manager
 from juscraper.utils.consulta_padrao import (
     COLUNAS_DAS_TABELAS,
     padronizar_pje,
@@ -60,7 +60,11 @@ def test_partes_com_advogados_em_nome_e_oab(sigla, metodo):
         assert all(set(advogado) == {"nome", "oab"} for advogado in advogados)
 
 
-@pytest.mark.parametrize(("sigla", "metodo"), [c for c in CONSULTAS if c.id != "tjmg.cposg"])
+# No TJAL e no TJMS, a página do cposg vem sem as movimentações, que o download junta: ver
+# ``tests/_esaj/test_cposg_familia_contract.py``.
+@pytest.mark.parametrize(
+    ("sigla", "metodo"), [c for c in CONSULTAS if c.id not in {"tjmg.cposg", "tjal.cposg", "tjms.cposg"}]
+)
 def test_movimentacoes_com_o_andamento_em_movimento(sigla, metodo):
     movimentacoes = pd.concat([t["movimentacoes"] for t in _padronizadas(sigla, metodo).values()], ignore_index=True)
     assert not movimentacoes.empty

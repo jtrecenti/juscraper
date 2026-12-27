@@ -648,10 +648,11 @@ def cposg(
 ) -> dict[str, pd.DataFrame]:
     """Consulta processos de segundo grau de vários tribunais, cada um no tribunal do número.
 
-    Como :func:`cpopg`, com o ``cposg`` de cada raspador: o do TJSP, o do
-    TJMG e o do TRF1 e do TRF3 (API do PJe). No TJMG, o número pedido traz
-    todos os recursos dele, uma página de ``processos`` por recurso, com o
-    número do recurso em ``processo``. Os números da Justiça Federal de Minas
+    Como :func:`cpopg`, com o ``cposg`` de cada raspador: o do eSAJ
+    (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS), o do TJMG e o do TRF1 e do TRF3
+    (API do PJe). No TJMG, o número pedido traz todos os recursos dele, uma
+    página de ``processos`` por recurso, com o número do recurso em
+    ``processo``; no eSAJ, os que a busca do número lista. Os números da Justiça Federal de Minas
     (``4.01.38xx``) vão ao TRF1, que avisa que eles passaram ao TRF6, cujo 2º
     grau o juscraper não consulta.
 
@@ -667,13 +668,13 @@ def cposg(
             tribunal (``<diretorio>/trf1``). Só com ``download_pecas=True``.
 
     Returns:
-        As tabelas de :func:`cpopg`. Do ``cposg`` do TJSP vêm também
+        As tabelas de :func:`cpopg`. Do ``cposg`` do eSAJ vêm também
             ``decisoes``, ``composicao``, ``primeira_inst`` e ``historico``.
 
     Raises:
         ValueError: Antes de qualquer pedido: ``download_pecas`` sem
             ``diretorio`` (ou o contrário), ou ``download_pecas`` com número
-            do TJSP ou do TJMG, cujo ``cposg`` não baixa peças.
+            de tribunal cujo ``cposg`` não baixa peças (os do eSAJ e o TJMG).
         TypeError: ``processos`` não é texto nem coleção de textos.
         ColetaParcialError: Algum tribunal falhou; como em :func:`cpopg`.
 

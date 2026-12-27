@@ -1,4 +1,4 @@
-"""Linhas de falha da consulta processual do eSAJ (o ``cpopg`` da família e o ``cposg`` do TJSP).
+"""Linhas de falha da consulta processual do eSAJ (o ``cpopg`` e o ``cposg``).
 
 O processo que não foi baixado, ou cujo arquivo não pôde ser lido, fica no
 resultado numa linha com ``motivo_falha`` (#460). Os helpers aqui servem aos

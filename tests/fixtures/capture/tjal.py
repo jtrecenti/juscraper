@@ -7,6 +7,7 @@ Run from repo root::
 import logging
 
 from ._esaj_cpopg import capture_cpopg_partes, capture_cpopg_samples, cnj_ficticio, com_reu_preso
+from ._esaj_cposg import capture_cposg_samples
 from ._util import (
     CasoDeAcordao,
     capture_acordao_samples,
@@ -40,6 +41,10 @@ ACORDAO_CASOS = [
     CasoDeAcordao("monocratica_e_acordao", "0812322-80.2026.8.02.0000", "29/09/2026"),
 ]
 
+# Apelação e embargos de declaração com o mesmo número, no modal de incidentes da busca (26/12/2026). O cenário
+# embargos traz só as páginas de movimentações até o acórdão.
+CPOSG_CNJ = "0741201-23.2025.8.02.0001"
+
 
 def main() -> None:
     """Capture cjsg, cpopg and acórdão samples for TJAL."""
@@ -56,6 +61,7 @@ def main() -> None:
     )
     capture_cpopg()
     capture_acordao_samples("tjal", ACORDAO_CASOS)
+    capture_cposg_samples("tjal", CPOSG_CNJ, cnj_ficticio(9999999, 2024, "02", "0001"))
 
 
 # Processo cível com poucas movimentações e documento público (10/12/2026).

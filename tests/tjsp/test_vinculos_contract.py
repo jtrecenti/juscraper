@@ -15,7 +15,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
-from juscraper.courts.tjsp.cposg_parse import cabecalho_da_pagina
+from juscraper.courts._esaj.cposg_parse import cabecalho_da_pagina
 from tests._esaj._cpopg_familia_contract import registrar_busca
 from tests._helpers import chamadas_para, linhas_com_none, load_sample, load_sample_bytes, rotas_enviadas, trocar
 from tests.tjsp._cposg_contract import CD_PROCESSO, CNJ, ESAJ, registrar_busca_do_cposg
@@ -345,7 +345,7 @@ def test_pagina_que_o_parser_recusa_sai_ao_lado_da_lida(tmp_path, mocker):
     })
     _fora_do_primeiro_grau(COM_DOIS_AGRAVOS)
     mocker.patch(
-        "juscraper.courts.tjsp.vinculos_cposg.cabecalho_da_pagina",
+        "juscraper.courts._esaj.vinculos_cposg.cabecalho_da_pagina",
         side_effect=[AttributeError("página mudou"), mocker.DEFAULT], wraps=cabecalho_da_pagina,
     )
 

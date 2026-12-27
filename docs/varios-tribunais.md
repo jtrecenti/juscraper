@@ -45,7 +45,7 @@ Abrem a tabela, nesta ordem, as colunas que existem com o mesmo nome e o mesmo t
 | --- | --- |
 | `tribunal` | Sigla do tribunal, em maiúsculas (`"TJSP"`) |
 | `processo` | Número do processo no formato CNJ |
-| `data_julgamento` | Data do julgamento (`datetime.date`) |
+| `data_julgamento` | Data do julgamento (`datetime.date`). Vazia no TJGO e no TJPI, que só dão a da publicação |
 | `data_publicacao` | Data da publicação (`datetime.date`) |
 | `classe` | Classe processual, como o portal a escreve |
 | `assunto` | Assunto do processo, como o portal o escreve. No eSAJ, sai do texto "Classe/Assunto" quando ele se separa sem adivinhar (ver [Convenções da API](api-conventions.md)) |

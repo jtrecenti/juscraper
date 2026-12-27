@@ -40,9 +40,9 @@ from pathlib import Path
 import lxml.html
 import pytest
 
+from juscraper.courts._esaj.cposg_parse import cposg_parse_single_html
 from juscraper.courts._esaj.parse import cjsg_ler_paginas, parse_arvore
 from juscraper.courts.stm.parse import cjsg_parse_manager as stm_cjsg_parse
-from juscraper.courts.tjsp.cposg_parse import cposg_parse_single_html
 from juscraper.courts.trf6.parse import parse_detail
 from tests._helpers import load_sample, load_sample_bytes, sem_gc
 

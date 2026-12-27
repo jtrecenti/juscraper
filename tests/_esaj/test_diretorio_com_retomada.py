@@ -48,8 +48,8 @@ def test_tjsp_com_eproc_recusa_diretorio_com_retomada(metodo, fonte, tmp_path):
 
 
 CONSULTAS = [
-    *((sigla, "cpopg_download") for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms")),
-    ("tjsp", "cposg_download"),
+    (sigla, metodo)
+    for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms") for metodo in ("cpopg_download", "cposg_download")
 ]
 
 

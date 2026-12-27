@@ -35,6 +35,7 @@ from tests._ast_do_pacote import argumento_nomeado, nome_chamado
 from tests._esaj._cpopg_familia_contract import CNJS as CNJ_DO_CPOPG
 from tests._esaj._cpopg_familia_contract import registrar_busca as esaj_registrar_busca
 from tests._esaj._cpopg_familia_contract import trocar_o_recaptcha
+from tests._esaj._cposg_familia_contract import registrar_cposg, registrar_sem_cposg
 from tests._esaj._portal_cjpg import PortalFalso as PortalCjpgEsaj
 from tests._esaj.cjsg import add_get as esaj_add_get
 from tests._esaj.cjsg import add_post as esaj_add_post
@@ -394,8 +395,20 @@ def _cpopg(sigla: str, metodo: str = "cpopg") -> Callable[[Any], Chamada]:
     def registrar(mocker) -> Chamada:
         trocar_o_recaptcha(mocker)
         esaj_registrar_busca(sigla, cnj)
+        if metodo == "vinculos" and sigla != "tjsp":  # uma pasta por grau; o 2º não tem o número
+            registrar_sem_cposg(sigla, cnj)
         raspador = jus.scraper(sigla, sleep_time=0)
         return lambda pasta: getattr(raspador, metodo)(cnj, retomada=pasta)
+
+    return registrar
+
+
+def _cposg(sigla: str) -> Callable[[Any], Chamada]:
+    """O ``cposg`` da família eSAJ, com o processo de ``_cposg_familia_contract.py``."""
+
+    def registrar(_mocker) -> Chamada:
+        cnj = registrar_cposg(sigla)
+        return lambda pasta: jus.scraper(sigla, sleep_time=0).cposg(cnj, retomada=pasta)
 
     return registrar
 
@@ -523,6 +536,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("tjpe", "cpopg"): _tjpe,
     **{(sigla, "cpopg"): _cpopg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     **{(sigla, "vinculos"): _cpopg(sigla, "vinculos") for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
+    **{(sigla, "cposg"): _cposg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     ("tjsp", "vinculos"): _tjsp_vinculos,
     **{(sigla, "cjpg"): _esaj_cjpg(sigla) for sigla in ("tjms", "tjsp")},
     ("tjmt", "cjsg"): _tjmt,

@@ -1,4 +1,4 @@
-"""Parses downloaded files from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG)."""
+"""Lê as páginas da consulta de 2º grau (``cposg``) do eSAJ."""
 
 from __future__ import annotations
 
@@ -13,18 +13,24 @@ from juscraper.common.sob_demanda import pd
 from ...common.avisos import avisar
 from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.datas import e_data_ausente, ler_data_br
-from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
+from ...core.failures import (
+    COLUNA_MOTIVO_FALHA,
+    MOTIVO_RESPOSTA_INESPERADA,
+    descrever_erro,
+    falha_vira_linha,
+    linha_com_colunas,
+)
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from .._esaj.cpopg_parse import arquivos_candidatos, nenhum_arquivo_lido, pasta_do_grau, split_incident_header
-from .._esaj.falhas_processo import (
+from .cpopg_parse import arquivos_candidatos, nenhum_arquivo_lido, pasta_do_grau, split_incident_header
+from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
     cnj_da_pasta,
     codigo_do_arquivo,
     numero_da_chave,
 )
-from .._esaj.parse import DATA_AUSENTE
-from .._esaj.secoes import julgamentos_do_processo, linhas_do_historico_de_classes
+from .parse import DATA_AUSENTE
+from .secoes import julgamentos_do_processo, linhas_do_historico_de_classes
 
 _FIELD_MAPPING = (
     ('classe', 'classe'),
@@ -65,13 +71,8 @@ _OUTPUT_COLUMNS = (
 _DETAIL_TABLE_STYLE = 'margin-left:15px; margin-top:1px;'
 
 
-def cposg_parse(path: str) -> pd.DataFrame:
-    """Interpreta os arquivos HTML do CPOSG em ``path``."""
-    return cposg_parse_manager(path)
-
-
 def cposg_parse_manager(
-    path: str, metodo: str = "TJSPScraper.cposg_parse", pedidos: list | None = None,
+    path: str, metodo: str = "cposg_parse", pedidos: list | None = None,
 ) -> pd.DataFrame:
     """Interpreta o arquivo HTML do CPOSG em ``path``, ou os da pasta, em um DataFrame.
 
@@ -147,13 +148,17 @@ def _linhas(arquivos: Iterable[Path], sem_arquivo: dict[str, str]) -> tuple[list
         if linhas:
             dados.extend({**linha, **identidade} for linha in linhas)
             continue
-        dados.append({**identidade, 'processo': pedido, COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA})
+        dados.append(_linha_de_falha(pedido, MOTIVO_RESPOSTA_INESPERADA) | identidade)
         falhas.append(f"{arq}: {MOTIVO_RESPOSTA_INESPERADA} ({erro})")
     dados.extend(
-        {'id_cnj': numero_da_chave(cnj), 'processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo}
-        for cnj, motivo in sem_arquivo.items()
+        _linha_de_falha(numero_da_chave(cnj), motivo) for cnj, motivo in sem_arquivo.items()
     )
     return dados, falhas
+
+
+def _linha_de_falha(numero: str | None, motivo: str) -> dict:
+    """A linha do processo sem dados: o número pedido e o motivo, com ``None`` (e não ``NaN``) nas demais colunas."""
+    return linha_com_colunas({'id_cnj': numero, 'processo': numero, COLUNA_MOTIVO_FALHA: motivo}, _OUTPUT_COLUMNS)
 
 
 def _extract_header(doc: HtmlElement) -> dict:
@@ -415,8 +420,8 @@ def cposg_parse_single_html(html_path: str | Path) -> list[dict]:
 
     if css_select(doc, '.linkProcesso'):
         return []
-    # Formato antigo: tabelaTodasMovimentacoes. Atual: o eSAJ carrega as
-    # movimentações à parte, e cposg_download as grava em tabelaMovimentacoesAjax.
+    # A página traz a lista inteira em tabelaTodasMovimentacoes, ou o eSAJ a carrega
+    # à parte, e cposg_download a grava em tabelaMovimentacoesAjax.
     movs_table = css_first(doc, '#tabelaTodasMovimentacoes')
     if movs_table is None:
         movs_table = css_first(doc, '#tabelaMovimentacoesAjax')

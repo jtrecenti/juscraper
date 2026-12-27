@@ -1,4 +1,4 @@
-"""Capture cjsg, cjpg and cpopg samples for TJMS.
+"""Capture cjsg, cjpg, cposg and cpopg samples for TJMS.
 
 Run from repo root, from a residential IP (``esaj.tjms.jus.br`` does not
 answer datacenter IPs)::
@@ -22,6 +22,7 @@ import juscraper as jus
 from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_do_cpopg
 
 from ._esaj_cpopg import _Busca, capture_cpopg_samples, cnj_ficticio
+from ._esaj_cposg import capture_cposg_samples
 from ._util import (
     SEM_CASCHECKED,
     build_session,
@@ -135,6 +136,8 @@ def capture_sentenca_pdf() -> None:
 # Processo cível com documento público e mais de 20 movimentações (23/12/2026).
 CPOPG_CNJ = "0823846-34.2022.8.12.0001"
 CPOPG_CNJ_INEXISTENTE = cnj_ficticio(9999999, 2024, "12", "0001")
+# Apelação que a busca do 2º grau abre direto, com as movimentações à parte e o julgamento em RTF (26/12/2026).
+CPOSG_CNJ = "0000070-70.2002.8.12.0023"
 
 
 def capture_cpopg() -> None:
@@ -154,7 +157,7 @@ def capture_cpopg() -> None:
 
 
 def main() -> None:
-    """Capture cjsg and cjpg samples for TJMS."""
+    """Capture cjsg, cjpg and cposg samples for TJMS."""
     capture_cjsg_samples(
         tribunal="tjms",
         base_url="https://esaj.tjms.jus.br/",
@@ -171,6 +174,7 @@ def main() -> None:
     capture_cjpg_sem_campo("tjms", build_session(), ESAJ_BASE)
     capture_sentenca_pdf()
     capture_getarquivo_nao_pdf("tjms", build_session(), ESAJ_BASE, ACORDAO_SEM_CASCHECKED, SEM_CASCHECKED)
+    capture_cposg_samples("tjms", CPOSG_CNJ, CPOPG_CNJ_INEXISTENTE)
 
 
 if __name__ == "__main__":

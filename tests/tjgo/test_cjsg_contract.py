@@ -28,7 +28,7 @@ from tests.tjgo._helpers import TAMANHO_DOS_SAMPLES, formularios, paginas_pedida
 pytestmark = pytest.mark.usefixtures("pausas", "tokens")
 
 CJSG_FIELDS = {
-    "processo", "id_arquivo", "orgao_julgador", "instancia", "relator", "data_julgamento", "texto", "ementa",
+    "processo", "id_arquivo", "orgao_julgador", "instancia", "relator", "data_publicacao", "texto", "ementa",
 }
 PAGINA_1 = "results_normal_page_01.html"
 PAGINA_2 = "results_normal_page_02.html"
@@ -266,9 +266,9 @@ def test_cjsg_parse_sem_paginas_traz_as_colunas():
 
 
 def test_cjsg_colunas_sao_as_do_output():
-    """As colunas são ``processo``, ``data_julgamento``, ``ementa`` e os campos próprios de ``OutputCJSGTJGO``."""
+    """As colunas são ``processo``, ``ementa`` e os campos próprios de ``OutputCJSGTJGO``."""
     proprios = set(OutputCJSGTJGO.model_fields) - set(OutputCJSGBase.model_fields)
-    assert {"processo", "data_julgamento", "ementa"} | proprios == CJSG_FIELDS
+    assert {"processo", "ementa"} | proprios == CJSG_FIELDS
 
 
 def test_a_primeira_decisao_da_pagina():
@@ -283,7 +283,7 @@ def test_a_primeira_decisao_da_pagina():
     assert primeira["id_arquivo"] == "591273812"
     assert primeira["orgao_julgador"] == "2ª Turma Recursal dos Juizados Especiais"
     assert primeira["relator"] == "VITOR UMBELINO SOARES JUNIOR - (MAGISTRADO UPJ SEGUNDO GRAU)"
-    assert primeira["data_julgamento"] == date(2026, 12, 23)
+    assert primeira["data_publicacao"] == date(2026, 12, 23)
     assert primeira["texto"].startswith("EMENTA: JUIZADO ESPECIAL CÍVEL.")
 
 

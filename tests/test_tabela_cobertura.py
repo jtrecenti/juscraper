@@ -30,7 +30,7 @@ def test_notebook_manual_detecta_divergencia_da_cobertura(sigla, alteracao, monk
     if alteracao == "metodo_vira_stub":
         metodos.remove(next(m for m in metodos if m.startswith("baixar_acordaos")))
     else:
-        metodos.append("cposg")
+        metodos.append("cjpg")
     # Isola a prova dos notebooks: a tabela de docs/tribunais.md também mudaria.
     monkeypatch.setattr(tabela_cobertura, "cobertura", lambda: grupos)
     monkeypatch.setattr(tabela_cobertura, "substituir", lambda texto, *_: texto)
@@ -72,7 +72,7 @@ def test_notebook_manual_reprova_linha_com_disponibilidade_invalida(tmp_path, mo
     original = tabela_cobertura.NOTEBOOKS_MANUAIS["tjac"]
     notebook = json.loads(original.read_text(encoding="utf-8"))
     notebook["cells"][0]["source"] = [
-        linha.replace("| cposg   | No", "| cposg   | Maybe") for linha in notebook["cells"][0]["source"]
+        linha.replace("| cjpg    | No", "| cjpg    | Maybe") for linha in notebook["cells"][0]["source"]
     ]
     assert any("Maybe" in linha for linha in notebook["cells"][0]["source"])
     alterado = tmp_path / "tjac.ipynb"
@@ -127,15 +127,15 @@ def test_heranca_e_stubs_na_cobertura():
     grupos = tabela_cobertura.cobertura()
     # TJAC herda o cpopg do mixin eSAJ, o cjsg da base eSAJ e o download de acórdão da base de movimentação.
     assert grupos["tribunais"]["tjac"] == [
-        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
+        "cpopg", "cposg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJAL, idem, com a consulta de 2º grau em cposg5/ (#467).
     assert grupos["tribunais"]["tjal"] == [
-        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
+        "cpopg", "cposg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJAM, idem, com a consulta de 2º grau em cposgcr/ (#468).
     assert grupos["tribunais"]["tjam"] == [
-        "cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
+        "cpopg", "cposg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJMG implementa cposg; o cpopg dele é stub.
     assert grupos["tribunais"]["tjmg"] == [
