@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 
 from .download import PERFIL_CJSG, cjsg_download_manager
 from .parse import cjsg_parse_manager
@@ -21,6 +22,14 @@ class TJRSScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRS], CjsgScraper[
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRS"
     INPUT_CJSG = InputCJSGTJRS
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo "
+        "Tribunal de Alçada, separados em `instancia` e em `nome_tribunal`",
+        por_pagina="10",
+        le_o_termo="Na ementa; todas as palavras; aspas buscam a frase exata, e aspas sem fechar dão erro do portal",
+        monocraticas=True,
+        procura="ementa",
+    )
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
@@ -62,10 +71,11 @@ class TJRSScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRS], CjsgScraper[
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Pesquisa jurisprudência do TJRS.
+        """Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o antigo Tribunal de Alçada.
 
         Args:
-            pesquisa: Termo de busca livre; obrigatório.
+            pesquisa: Termo de busca livre; obrigatório. Palavras soltas trazem
+                as decisões com todas elas; aspas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` busca todas. ``paginas=3`` baixa
                 as páginas 1 a 3.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJRS) de :class:`InputCJSGTJRS`.

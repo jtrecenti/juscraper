@@ -74,6 +74,7 @@ TESTES_COMUNS_TRIBUNAIS = [
     "tests/test_contrato_paginas_explicitas.py",
     "tests/test_data_ausente_na_saida.py",
     "tests/test_ementa_paragrafos.py",
+    "tests/test_escopo_do_cjsg.py",
     "tests/test_filtros_conferidos_contract.py",
     "tests/test_filtros_recusados.py",
     "tests/test_filtros_so_nomeados.py",

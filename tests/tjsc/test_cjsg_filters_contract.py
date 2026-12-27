@@ -1,4 +1,5 @@
 """Filter-propagation contract for TJSC cjsg."""
+import warnings
 from urllib.parse import parse_qs
 
 import pandas as pd
@@ -8,6 +9,7 @@ from pydantic import ValidationError
 from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
+from juscraper.common.exceptions import TermoSoNaEmentaWarning
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
 from juscraper.courts.tjsc.parse import cjsg_parse_manager
 from juscraper.courts.tjsc.schemas import TIPOS_DOCUMENTO, InputCJSGTJSC
@@ -178,3 +180,28 @@ def test_tipos_documento_sao_os_que_os_resultados_trazem():
         for nome in ("results_normal_page_01", "processo_sem_link", "monocratica")
     ]
     assert set(cjsg_parse_manager(paginas)["tipo_documento"]) <= set(TIPOS_DOCUMENTO)
+
+
+@pytest.mark.parametrize(
+    ("filtros", "avisa"),
+    [
+        ({}, True),
+        ({"buscar_em": None}, True),
+        ({"buscar_em": "ementa"}, False),
+        ({"buscar_em": "inteiro_teor"}, False),
+        ({"pesquisa": " "}, False),
+        ({"tipo_documento": "Sentenças"}, True),
+        ({"tipo_documento": ["Acórdãos do Tribunal de Justiça", "Sentenças"], "buscar_em": "ementa"}, True),
+        ({"tipo_documento": "Sentenças", "buscar_em": "inteiro_teor"}, False),
+        ({"tipo_documento": "Acórdãos do Tribunal de Justiça"}, False),
+    ],
+)
+def test_termo_na_ementa_avisa_dos_tipos_sem_ementa(filtros, avisa):
+    """Monocráticas e sentenças quase nunca têm ementa, onde o termo é procurado (#1462)."""
+    with warnings.catch_warnings(record=True) as registro:
+        warnings.simplefilter("always")
+        InputCJSGTJSC(**{"pesquisa": "dano moral", **filtros})
+
+    mensagens = [str(aviso.message) for aviso in registro if aviso.category is TermoSoNaEmentaWarning]
+    assert len(mensagens) == avisa
+    assert all('buscar_em="inteiro_teor"' in mensagem for mensagem in mensagens)

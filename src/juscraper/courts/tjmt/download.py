@@ -1,7 +1,9 @@
 """Baixa resultados brutos da pesquisa de jurisprudência do TJMT."""
 import requests
 
+from juscraper.common.avisos import avisar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE
+from juscraper.common.exceptions import MonocraticasDeForaWarning
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import TRECHO_DO_CORPO, InvalidJSONResponseError
 from juscraper.core.http import RequestFn
@@ -109,6 +111,17 @@ def _validate_response(data: dict, resp: requests.Response, resposta: RespostaJs
     )
 
 
+def _avisar_das_monocraticas(pagina: dict) -> None:
+    """Avisa de quantas monocráticas a busca só de acórdãos deixa de fora, pela contagem que a resposta já traz."""
+    total = pagina["value"].get("countDecisaoMonocratica")
+    if isinstance(total, int) and total > 0:
+        avisar(
+            f"TJMT: a busca traz só acórdãos, e a mesma busca tem {f'{total:,}'.replace(',', '.')} decisões "
+            'monocráticas. Para tê-las, busque também com tipo_consulta="DecisaoMonocratica".',
+            MonocraticasDeForaWarning,
+        )
+
+
 def _nome_da_api(value: str | None) -> str | None:
     """O nome de relator, órgão julgador ou classe na forma da API (:func:`normalizar_nome`); vazio não filtra."""
     return normalizar_nome(value or "") or None
@@ -196,9 +209,13 @@ def montar_busca(
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // quantidade, tribunal="TJMT")
     filtros = _filtros_da_api(inp)
     resposta = _RESPOSTAS[inp.tipo_consulta]
+    # Uma vez por busca, e só com a contagem do período inteiro: a coleta retomada pode começar por uma janela dele.
+    periodo = (inp.data_publicacao_inicio, inp.data_publicacao_fim)
+    falta_avisar = "tipo_consulta" not in inp.model_fields_set
 
     def _fetch_page(inicio: str | None, fim: str | None, pagina: int) -> dict:
         """A página 1-based da consulta; a API conta as páginas a partir de 0."""
+        nonlocal falta_avisar
         params = _build_params(inp, filtros, pagina=pagina - 1, inicio=inicio, fim=_to_end_of_day(fim))
         try:
             # O perfil ``expect_json`` levanta o 200 sem JSON que persiste nas
@@ -209,7 +226,11 @@ def montar_busca(
             raise TJMTJSONInvalidoError(
                 exc.url, exc.status_code, exc.attempts, exc.content_type, exc.snippet, forma_errada=exc.forma_errada
             ) from exc
-        return _validate_response(data, resp, resposta)
+        validada = _validate_response(data, resp, resposta)
+        if falta_avisar and (inicio, fim) == periodo:
+            falta_avisar = False
+            _avisar_das_monocraticas(validada)
+        return validada
 
     return BuscaComTeto(
         tribunal="TJMT",

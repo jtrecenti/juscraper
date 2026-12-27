@@ -124,7 +124,7 @@ def excecoes_do_pacote(base: type[_T]) -> list[type[_T]]:
     return [classe for classe in subclasses(base) if classe.__module__.startswith("juscraper.")]
 
 
-def classe_da_sigla(sigla: str) -> type:
+def classe_da_sigla(sigla: str) -> type[Any]:
     """Classe do raspador que ``jus.scraper(sigla)`` instancia, pelo mapa ``_SCRAPERS``."""
     return _classe(sigla)
 

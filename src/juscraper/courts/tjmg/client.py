@@ -15,6 +15,7 @@ from juscraper.core.download import baixar_arquivo, baixar_com_extensao
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_em_lote, recusar_monocratica
 from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
@@ -96,6 +97,16 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
 
     cpopg = sem_cpopg
     INPUT_CJSG = InputCJSGTJMG
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só acórdãos de 2º grau, com um aviso de que as turmas recursais ficam de fora; elas, as "
+        "monocráticas e a Vice-Presidência, com `base` no `cjsg` do TJMG",
+        por_pagina="50",
+        le_o_termo="Na ementa; todas as palavras; aspas buscam a frase exata",
+        monocraticas=False,
+        turmas_recursais=False,
+        procura="ementa",
+        padrao={"base": "acordaos"},
+    )
     INPUT_CJPG = InputCJPGTJMG
 
     BASE_URL = "https://www5.tjmg.jus.br/jurisprudencia"
@@ -179,10 +190,12 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca decisões no TJMG: acórdãos (o padrão), monocráticas, Vice-Presidência e turmas recursais.
+        """Busca acórdãos do 2º grau no TJMG; monocráticas, Vice-Presidência e turmas recursais, só com ``base``.
 
         Args:
-            pesquisa: Termo de busca livre.
+            pesquisa: Termo de busca livre, procurado na ementa. Palavras
+                soltas trazem as decisões com todas elas; aspas buscam a frase
+                exata. Fora dos acórdãos, quem escolhe é ``modo_busca``.
             paginas: Páginas 1-based; ``None`` baixa todas. Na busca
                 categorizada (acórdãos de repetitivos), uma lista por categoria,
                 vale para cada lista.

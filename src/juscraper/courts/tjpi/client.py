@@ -11,6 +11,7 @@ from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada
 from juscraper.utils.params import trocar_datas_renomeadas
@@ -46,6 +47,12 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJPI"
     INPUT_CJSG = InputCJSGTJPI
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Acórdãos, decisões terminativas (monocráticas), súmulas e teses, também das turmas recursais",
+        por_pagina="25",
+        le_o_termo="Todas as palavras; aspas buscam a frase exata",
+        monocraticas=True,
+    )
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
     BASE_URL = PORTAL
@@ -63,10 +70,11 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no TJPI.
+        """Busca acórdãos, decisões terminativas (monocráticas), súmulas e teses no TJPI, com as turmas recursais.
 
         Args:
-            pesquisa: Termo de busca livre; obrigatório.
+            pesquisa: Termo de busca livre; obrigatório. Palavras soltas trazem
+                as decisões com todas elas; aspas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJPI) de :class:`InputCJSGTJPI`.
 

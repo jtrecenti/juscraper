@@ -10,6 +10,7 @@ import requests
 from juscraper.common.sob_demanda import np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
 from .download import CJSG_HEADERS, RESULTS_PER_PAGE, SITE_URL, cjsg_download_manager
@@ -27,6 +28,17 @@ class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRO"
     INPUT_CJSG = InputCJSGTJRO
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Ementas e acórdãos de 2º grau e das turmas recursais (`tipo`), cada um numa linha: o acórdão "
+        "inteiro sai em `inteiro_teor`, com `ementa` vazia",
+        por_pagina="100",
+        le_o_termo="Qualquer uma das palavras; `AND` exige todas, e aspas (ou `termo_exato`) buscam a frase exata. `E` "
+        "não liga as palavras",
+        monocraticas=False,
+        uma_linha_por_decisao=False,
+        palavras="qualquer",
+        padrao={"tipo": ['EMENTA', 'ACÓRDÃO']},
+    )
     _cjsg_parse = staticmethod(cjsg_parse_manager)
     _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
 
@@ -48,10 +60,13 @@ class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no TJRO.
+        """Busca ementas e acórdãos no TJRO; decisões monocráticas, sentenças e votos, só com ``tipo``.
 
         Args:
-            pesquisa: Termo de busca livre.
+            pesquisa: Termo de busca livre. Palavras soltas trazem as decisões
+                com qualquer uma delas; para exigir todas, ligue-as com ``AND``
+                (``"dano AND moral"``); aspas buscam a frase exata, como
+                ``termo_exato``. ``E`` não liga as palavras.
             paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. O
                 portal entrega só os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJRO) de :class:`InputCJSGTJRO`.

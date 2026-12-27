@@ -14,6 +14,7 @@ from juscraper.core.download import baixar_com_extensao
 from juscraper.core.failures import descrever_erro
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
@@ -52,6 +53,16 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJPR"
     INPUT_CJSG = InputCJSGTJPR
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Acórdãos e monocráticas, também das turmas recursais, sem os precedentes da Corte IDH; com termo de "
+        'busca, ficam de fora as monocráticas sem ementa (`buscar_em="inteiro_teor"`, no `cjsg` do TJPR, as '
+        "traz)",
+        por_pagina="até 50",
+        le_o_termo="Na ementa; todas as palavras; aspas buscam a frase exata",
+        monocraticas=True,
+        procura="ementa",
+        padrao={"buscar_em": "ementa"},
+    )
 
     USER_AGENT = (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
@@ -208,10 +219,12 @@ class TJPRScraper(ConstrutorComPastaMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Pesquisa jurisprudência do TJPR.
+        """Busca acórdãos e monocráticas no TJPR; com termo, as monocráticas sem ementa só com ``buscar_em``.
 
         Args:
-            pesquisa: Termo de busca livre, procurado no campo de ``buscar_em``.
+            pesquisa: Termo de busca livre, procurado no campo de
+                ``buscar_em``. Palavras soltas trazem as decisões com todas
+                elas; aspas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` busca todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJPR) de :class:`InputCJSGTJPR`.
 

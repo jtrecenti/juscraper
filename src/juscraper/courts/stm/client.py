@@ -14,6 +14,7 @@ from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._cjsg import CjsgComCatalogos
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
@@ -89,6 +90,14 @@ class STMScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGSTM]):
     """
 
     INPUT_CJSG = InputCJSGSTM
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Sem filtro de tipo",
+        por_pagina="200",
+        le_o_termo="Na ementa; todas as palavras; `E`, `OU`, `NÃO`, aspas, `*` e `?`; com data, a expressão exata",
+        monocraticas=None,
+        turmas_recursais=None,
+        procura="ementa",
+    )
     _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
 
     # A Consulta Judicial Unificada fecha a conexão ociosa perto de 5 s, e o pedido que sai nesse instante pela
@@ -125,12 +134,13 @@ class STMScraper(PastaDeDownloadMixin, CjsgComCatalogos[InputCJSGSTM]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência do STM.
+        """Busca jurisprudência do STM, em todos os tipos de documento que o portal publica.
 
         Args:
             pesquisa: Termo de busca, com os operadores do portal: ``E``
-                (padrão entre palavras), ``OU``, ``NÃO``, aspas para expressão
-                exata e os curingas ``*`` e ``?``.
+                (padrão entre palavras: vêm as decisões com todas elas),
+                ``OU``, ``NÃO``, aspas para expressão exata e os curingas ``*``
+                e ``?``.
             paginas: Páginas 1-based, de 200 documentos; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGSTM) de :class:`InputCJSGSTM`.
                 Os de "Filtrar por" (``classe``, ``relator``, ``relator_acordao``,

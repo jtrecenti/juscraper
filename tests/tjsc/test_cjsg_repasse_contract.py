@@ -91,7 +91,7 @@ def test_paginas_explicitas_saem_como_o_portal_as_entrega():
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
-        brutas = jus.scraper("tjsc").cjsg_download("dano moral", paginas=[1, 2])
+        brutas = jus.scraper("tjsc").cjsg_download("dano moral", paginas=[1, 2], buscar_em="ementa")
 
     assert avisos == []
     assert [pagina.encode("latin-1") for pagina in brutas] == [_pagina(1), _pagina(2)]

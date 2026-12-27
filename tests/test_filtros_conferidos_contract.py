@@ -245,7 +245,7 @@ def test_busca_com_resultado_nao_avisa_do_nome_fora_da_lista():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         jus.scraper("tjrn", sleep_time=0).cjsg_download(
-            "dano moral", paginas=1, classe="Agravo Interno em Apelação Cível"
+            "dano moral", paginas=1, classe="Agravo Interno em Apelação Cível", decisoes="Acórdão"
         )
 
     assert corpo_json_enviado(buscas_feitas()[0])["jurisprudencia"]["id_classe_judicial"] == [

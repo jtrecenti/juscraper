@@ -533,6 +533,14 @@ def pagina_excecoes() -> str:
             "   :show-inheritance:",
             "```",
             "",
+            "## Avisos do escopo do `cjsg`",
+            "",
+            "```{eval-rst}",
+            ".. automodule:: juscraper.common.exceptions",
+            "   :members: EscoposDiferentesWarning, MonocraticasDeForaWarning, TermoSoNaEmentaWarning",
+            "   :show-inheritance:",
+            "```",
+            "",
         ]
     )
 
@@ -544,6 +552,17 @@ def corpo_filtros() -> str:
     filtros = carregar_script("_filtros", DOCS / "_filtros.py")
     texto: str = filtros.markdown()
     return texto
+
+
+def corpo_escopos() -> str:
+    """Tabela do escopo padrão de cada ``cjsg``, uma linha por escopo, do ``ESCOPO_CJSG`` dos raspadores."""
+    por_escopo: dict[tuple[str, str, str], list[str]] = {}
+    for r in raspadores():
+        if escopo := getattr(r.classe, "ESCOPO_CJSG", None):
+            por_escopo.setdefault((escopo.traz, escopo.por_pagina, escopo.le_o_termo), []).append(r.exibicao)
+    linhas = [f"| {', '.join(siglas)} | {' | '.join(celulas)} |" for celulas, siglas in por_escopo.items()]
+    cabecalho = "| Tribunal | O que a busca traz por padrão | Decisões por página | Como `pesquisa` é lida |"
+    return "\n".join([cabecalho, "| --- | --- | --- | --- |", *linhas, ""])
 
 
 CARIMBO = DOCS / "_gerado" / ".carimbo.json"
@@ -602,6 +621,7 @@ def gerar_tudo() -> None:
         (DOCS / "reference" / "index.md", indice_referencia()),
         (DOCS / "reference" / "excecoes.md", pagina_excecoes()),
         (DOCS / "_gerado" / "filtros.md", corpo_filtros()),
+        (DOCS / "_gerado" / "escopos.md", corpo_escopos()),
         (DOCS / "_gerado" / "toctree-tribunais.md", toctree_tribunais()),
     ):
         _escrever(destino, texto)

@@ -175,7 +175,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Consulta a Jurisprudência Nacional da Justiça do Trabalho.
+        """Consulta a jurisprudência da Justiça do Trabalho: acórdãos; os outros tipos, só com ``colecao``.
 
         O backend entrega ao usuário não autenticado só os 200 primeiros
         documentos de uma busca (20 páginas de 10, ou 40 de 5) e para a
@@ -221,6 +221,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Args:
             pesquisa: Termo de busca livre (parâmetro ``texto``). Obrigatório.
+                Palavras soltas trazem os documentos com qualquer uma delas.
             paginas: Páginas 1-based; ``None`` baixa todas. Página além do
                 200º documento levanta ``ValueError`` antes de qualquer
                 requisição.

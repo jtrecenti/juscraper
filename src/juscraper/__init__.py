@@ -361,9 +361,15 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
 
     Chama o ``cjsg`` de cada tribunal, um por vez, na ordem pedida, com os
     mesmos parâmetros, e junta as tabelas. A coluna ``tribunal`` diz de onde
-    veio cada linha. Cada portal mantém o próprio escopo de decisões, o próprio
-    tamanho de página e a própria sintaxe de ``pesquisa``: veja a página
-    [Buscar em vários tribunais](../varios-tribunais.md).
+    veio cada linha.
+
+    As contagens por tribunal não são comparáveis no padrão. Cada portal mantém o
+    próprio escopo: uns trazem só acórdãos, outros também monocráticas; uns
+    procuram o termo na ementa, outros no texto inteiro; com duas palavras, uns
+    exigem as duas, e outros, qualquer uma. Um
+    :class:`~juscraper.common.exceptions.EscoposDiferentesWarning` por chamada diz o
+    que muda entre os tribunais pedidos, e a página
+    [Buscar em vários tribunais](../varios-tribunais.md) traz a tabela completa.
 
     Só os parâmetros que querem dizer o mesmo em todo tribunal são aceitos.
     ``classe``, ``relator`` e ``orgao_julgador`` ficam de fora: o mesmo nome
@@ -391,7 +397,9 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             tribunal sem um dos filtros informados, ou cujo schema recusa a
             chamada, sai da busca, e um ``UserWarning`` diz quais e por quê;
             o ``ValueError`` só sai quando nenhum tribunal aceita a chamada.
-        pesquisa: Termo de busca, enviado a cada portal como ele o recebe.
+        pesquisa: Termo de busca, enviado a cada portal como ele o recebe. Com
+            mais de uma palavra, uns portais exigem todas e outros, qualquer uma;
+            a frase entre aspas vale na maioria deles.
         paginas: Páginas 1-based de cada tribunal; ``None`` baixa todas. A
             página tem tamanho diferente em cada portal.
         data_julgamento_inicio: Início do período de julgamento. O TJBA, o

@@ -1,15 +1,20 @@
 """Contratos offline do cjsg do TJMT."""
 import json
 import logging
+import warnings
 
 import pandas as pd
 import pytest
+import requests
 import responses
 from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.common.exceptions import MonocraticasDeForaWarning
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.courts.tjmt.download import montar_busca
+from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from tests._helpers import chamadas_para, corpo_da_pagina, load_sample, params_enviados, url_enviada
 from tests.tjmt._cjsg_contract import API_URL, TAMANHO_DOS_SAMPLES, _add_page, _params
 
@@ -203,3 +208,49 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
     pd.testing.assert_frame_equal(
         erro.value.resultado, scraper.cjsg("dano moral", paginas=[1], tamanho_pagina=TAMANHO_DOS_SAMPLES)
     )
+
+
+@pytest.mark.parametrize(
+    ("filtros", "monocraticas", "esperado"),
+    [
+        ({}, 53708, ["53.708 decisões monocráticas"]),
+        ({"data_publicacao_inicio": "01/01/2024", "data_publicacao_fim": "31/12/2024"}, 7, ["tem 7 decisões"]),
+        ({}, 0, []),
+        ({"tipo_consulta": "Acordao"}, 53708, []),
+    ],
+)
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_so_de_acordaos_avisa_uma_vez_das_monocraticas(mocker, filtros, monocraticas, esperado):
+    """A contagem das monocráticas já vem na resposta da busca de acórdãos (#1463)."""
+    mocker.patch("time.sleep")
+    for pagina, sample in enumerate(("cjsg/results_normal_page_01.json", "cjsg/single_page.json"), start=1):
+        corpo = json.loads(load_sample("tjmt", sample))
+        corpo["value"]["countDecisaoMonocratica"] = monocraticas
+        da_pagina = query_param_matcher({"indicePagina": str(pagina - 1)}, strict_match=False)
+        responses.get(API_URL, json=corpo, match=[da_pagina])
+
+    with warnings.catch_warnings(record=True) as registro:
+        warnings.simplefilter("always")
+        jus.scraper("tjmt").cjsg("dano moral", paginas=[1, 2], tamanho_pagina=TAMANHO_DOS_SAMPLES, **filtros)
+
+    mensagens = [str(aviso.message) for aviso in registro if aviso.category is MonocraticasDeForaWarning]
+    assert len(mensagens) == len(esperado)
+    assert all(trecho in mensagem for trecho, mensagem in zip(esperado, mensagens, strict=True))
+
+
+@responses.activate
+def test_aviso_das_monocraticas_so_com_a_contagem_do_periodo_inteiro():
+    """A coleta retomada pode começar por uma janela do período, cuja contagem seria menor que a da busca."""
+    corpo = json.loads(load_sample("tjmt", "cjsg/single_page.json"))
+    corpo["value"]["countDecisaoMonocratica"] = 7
+    responses.get(API_URL, json=corpo)
+    inp = InputCJSGTJMT(pesquisa="x", data_publicacao_inicio="2024-01-01", data_publicacao_fim="2024-12-31")
+    busca = montar_busca(
+        inp, request_fn=lambda metodo, url, *, params, **_: requests.request(metodo, url, params=params)
+    )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        busca.buscar("2024-01-01", "2024-06-30", 1)
+    with pytest.warns(MonocraticasDeForaWarning, match="7 decisões"):
+        busca.buscar("2024-01-01", "2024-12-31", 1)

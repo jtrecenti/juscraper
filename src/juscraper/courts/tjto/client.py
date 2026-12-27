@@ -16,6 +16,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestPolicy
 from juscraper.core.waf import USER_AGENT
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import (
     Chamada,
@@ -58,6 +59,17 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJTO"
     INPUT_CJSG = InputCJSGTJTO
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só acórdãos, do 2º grau e das turmas recursais (`tipo_documento`, `segundo_grau`, "
+        "`turmas_recursais`)",
+        por_pagina="100",
+        le_o_termo="No documento, e só na ementa com `soementa`; qualquer uma das palavras; `E` ou `AND` exige todas, "
+        "e aspas buscam a frase exata",
+        monocraticas=False,
+        procura="inteiro teor",
+        palavras="qualquer",
+        padrao={"tipo_documento": "acordaos"},
+    )
     INPUT_CJPG = InputCJPGTJTO
     _cjsg_parse = staticmethod(cjsg_parse_manager)
     _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
@@ -121,7 +133,7 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência do 2º grau e das turmas recursais no TJTO.
+        """Busca acórdãos no TJTO, com as turmas recursais; monocráticas e sentenças, só com ``tipo_documento``.
 
         Os acórdãos das duas instâncias vêm na mesma busca, na ordem pedida.
         As monocráticas (``tipo_documento="decisoes"``) custam uma busca por
@@ -130,7 +142,9 @@ class TJTOScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJTO]):
         sentenças são só das turmas, porque o tribunal não as tem.
 
         Args:
-            pesquisa: Termo de busca livre.
+            pesquisa: Termo de busca livre. Palavras soltas trazem as decisões
+                com qualquer uma delas; para exigir todas, ligue-as com ``E``
+                ou ``AND`` (``"dano E moral"``); aspas buscam a frase exata.
             paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. Nas
                 monocráticas, valem para cada busca: ``paginas=1`` traz a
                 primeira de cada instância. A menor página pedida sai

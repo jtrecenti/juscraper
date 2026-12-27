@@ -14,6 +14,7 @@ from ...common.avisos import avisar
 from ...common.celula import texto_da_celula
 from ...common.identidade import CAMPOS_RENOMEADOS
 from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
+from ...schemas.cjsg import EscopoDoCjsg
 from ...utils.lote import baixar_em_lote
 from ...utils.pagination import Chamada
 from .._esaj.acordao import EsajAcordaoScraper
@@ -96,6 +97,15 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         re.compile(r"(?P<foro>\d{3}\.(?:\d{2}\.)?)(?P<ano>\d{4}|\d{2})\.(?P<num>\d{6})\b"), {"583.00.": "0100"},
     )
     INPUT_CJSG = InputCJSGTJSP
+    ESCOPO_CJSG = EscopoDoCjsg(
+        traz="Só acórdãos, do 2º grau e do Colégio Recursal, só do eSAJ (`tipo_decisao`, `segundo_grau`, "
+        "`turmas_recursais`, `fonte`)",
+        por_pagina="20",
+        le_o_termo="No acórdão e na ementa, até 120 caracteres; todas as palavras; aspas buscam a frase exata",
+        monocraticas=False,
+        procura="inteiro teor",
+        padrao={"tipo_decisao": "acordao", "fonte": "esaj"},
+    )
     INPUT_CJPG = InputCJPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
     # O 403 dele é a recusa do firewall, que não passa em segundos: ``_resposta_do_eproc`` a repete minutos depois.
@@ -204,7 +214,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame | int:
-        """Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).
+        """Busca acórdãos no eSAJ do TJSP (CJSG); monocráticas, só com ``tipo_decisao``; as do eproc, só com ``fonte``.
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
         ``EsajSearchScraper.cjsg``, mas ``pesquisa`` aceita string vazia,
@@ -244,8 +254,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``fonte="eproc"`` e recebem o nome, e não o id, como no :meth:`cjpg`.
 
         Args:
-            pesquisa: Termo livre buscado no acórdão e na ementa. Vazio, a
-                busca vai só pelos filtros. Até 120 caracteres.
+            pesquisa: Termo livre buscado no acórdão e na ementa. Palavras
+                soltas trazem as decisões com todas elas; aspas buscam a frase
+                exata. Vazio, a busca vai só pelos filtros. Até 120 caracteres.
             paginas: Páginas 1-based; ``None`` baixa todas. Com ``"ambos"``,
                 vale para cada fonte.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJSP) de :class:`InputCJSGTJSP`.

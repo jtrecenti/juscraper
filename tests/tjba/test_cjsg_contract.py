@@ -44,7 +44,7 @@ def test_cjsg_avisa_da_decisao_repetida_entre_paginas(mocker):
     with pytest.warns(DecisoesRepetidasWarning, match=texto) as avisos:
         df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES, paginas=range(1, 3))
 
-    assert len(avisos) == 1
+    assert [aviso.category for aviso in avisos].count(DecisoesRepetidasWarning) == 1
     assert len(df) == 20
     assert df.duplicated(COLUNAS_DA_DECISAO).sum() == 1
 
