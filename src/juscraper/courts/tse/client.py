@@ -29,7 +29,7 @@ from juscraper.utils.pagination.retomada import Retomada
 from .download import (
     INTERVALO_INTEIRO_TEOR,
     PORTAL,
-    cjsg_download,
+    baixar_paginas_da_busca,
     inteiro_teor_url,
     ler_catalogo,
     normalizar_codigo_decisao,
@@ -169,7 +169,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
         self.set_download_path(download_path)
 
     def _baixar_cjsg(self, inp: InputCJSGTSE, retomada: Retomada | None) -> list:
-        return cjsg_download(
+        return baixar_paginas_da_busca(
             inp,
             request_fn=self._request_with_retry,
             gerar_token=self._gerador_de_token(HCAPTCHA_DO_TSE),

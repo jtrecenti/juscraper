@@ -311,7 +311,7 @@ def _corpo_com_token_novo(
 _RESPOSTA = RespostaJson(("totalRegistros",), ("content",), "codigoDecisao")
 
 
-def cjsg_download(
+def baixar_paginas_da_busca(
     inp: InputCJSGTSE,
     *,
     request_fn: RequestFn,
