@@ -156,7 +156,9 @@ sozinho passa do teto vem até o teto.
         perfil `"cjsg"`, ou JSON que não é objeto.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além da 1000, antes da requisição.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além da 1000, antes da requisição; ou, antes da busca,
+        nome em `id_orgao_julgador` ou `id_relator` fora da lista do
+        portal, com os mais parecidos, ou que vale para mais de um id.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada;
         `resultado` traz o que foi baixado, e a mensagem, as páginas
         ou o intervalo que faltam.
@@ -307,11 +309,11 @@ Id interno da classe no PJe, o campo `id_classe_judicial` de [https://pje-jurisp
 
 #### *field* id_orgao_julgador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Id interno do órgão julgador no PJe, o campo `id_orgao_julgador_colegiado` de [https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list](https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list). O nome levanta erro, e o id fora da lista, aviso.
+Nome do órgão julgador, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou o id interno dele no PJe, o campo `id_orgao_julgador_colegiado` de [https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list](https://pje-jurisprudencia.tjpb.jus.br/api/pje/orgaosJulgadores/list). A lista não traz todos os órgãos: os que faltam (em 26/12/2026, os de id `3`, `4`, `11` e `12`) só vão pelo id. O nome fora dela levanta erro, e o id, aviso.
 
 #### *field* id_relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Id interno do relator no PJe, o campo `id_relator` de [https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list](https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list). O nome levanta erro, e o id fora da lista, aviso.
+Nome do relator, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou o id interno dele no PJe, o campo `id_relator` de [https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list](https://pje-jurisprudencia.tjpb.jus.br/api/pje/relatores/list). O nome vale com ou sem o gabinete e o título que a lista põe antes dele. O que tem mais de um id, como `João Batista Barbosa`, levanta erro com eles. O nome fora da lista também levanta erro, e o id, aviso.
 
 #### *field* id_origem *: IdOrigem* *= '8,2'*
 

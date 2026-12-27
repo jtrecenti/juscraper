@@ -734,7 +734,7 @@ DataJud.</p></li>
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os <code class="docutils literal notranslate"><span class="pre">relatores</span></code>, os <code class="docutils literal notranslate"><span class="pre">orgaos</span></code> e a
 <code class="docutils literal notranslate"><span class="pre">classe</span></code> do TJBA, a classe, o órgão, o relator e o <code class="docutils literal notranslate"><span class="pre">tipo_processo</span></code> do TJRS, a classe do TJPE, o <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, o <code class="docutils literal notranslate"><span class="pre">relator</span></code>, o órgão e a classe do TJPA, a sigla
 da <code class="docutils literal notranslate"><span class="pre">classe</span></code> do STF, as categorias de <code class="docutils literal notranslate"><span class="pre">tipos_movimentacao</span></code> do DataJud, o relator, a classe e o órgão do
-TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna “Filtrar por” do STM, a classe do TSE. Todos seguem uma regra só:</p>
+TJES, do TJPI, do TJRN e do TJRO, o órgão e o relator do TJPB, o magistrado e o órgão do TJRJ, os filtros da coluna “Filtrar por” do STM, a classe do TSE. Todos seguem uma regra só:</p>
 <ul class="simple">
 <li><p>O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
 espaços: <code class="docutils literal notranslate"><span class="pre">&quot;cristovao</span> <span class="pre">suter&quot;</span></code> acha <code class="docutils literal notranslate"><span class="pre">&quot;CRISTÓVÃO</span> <span class="pre">SUTER&quot;</span></code>.</p></li>
@@ -748,6 +748,13 @@ TJRR, o <code class="docutils literal notranslate"><span class="pre">relator</sp
 (<code class="docutils literal notranslate"><span class="pre">&quot;apelação</span> <span class="pre">cível&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;apelacao</span> <span class="pre">civel&quot;</span></code>). No relator do TJMG, o nome sem
 o sufixo do juiz de direito leva também a opção com ele (<code class="docutils literal notranslate"><span class="pre">&quot;X&quot;</span></code> traz <code class="docutils literal notranslate"><span class="pre">&quot;X&quot;</span></code>
 e <code class="docutils literal notranslate"><span class="pre">&quot;X</span> <span class="pre">(JD</span> <span class="pre">Convocado)&quot;</span></code>).</p></li>
+<li><p>No TJPB, o relator vale com ou sem o gabinete e o título que a lista do portal põe antes do nome
+(<code class="docutils literal notranslate"><span class="pre">&quot;Gabinete</span> <span class="pre">06</span> <span class="pre">-</span> <span class="pre">Des.</span> <span class="pre">Fulano&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Des.</span> <span class="pre">Fulano&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;Fulano&quot;</span></code>). O portal aceita um id só, e alguns relatores têm
+mais de um: o nome deles levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com as opções, e o id ou o nome inteiro escolhe uma.</p></li>
+<li><p>No TJRJ, vários nomes e códigos vão num texto só, separados por <code class="docutils literal notranslate"><span class="pre">;</span></code>, e o título (<code class="docutils literal notranslate"><span class="pre">Des(a).</span></code>, <code class="docutils literal notranslate"><span class="pre">JDS.</span> <span class="pre">DES.</span></code>) não conta. O
+órgão é procurado nas competências e nas instâncias da busca. O nome das câmaras criminais e das turmas recursais
+criminais e fazendárias, que o formulário só mostra com a competência escolhida, custa de um a três pedidos a mais, uma
+vez por raspador, assim como o nome que não existe; o código não custa nenhum.</p></li>
 <li><p>Na <code class="docutils literal notranslate"><span class="pre">classe</span></code> do TSE, valem o nome e a sigla, e os dois levam a todas as siglas
 da classe: <code class="docutils literal notranslate"><span class="pre">&quot;Consulta&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;CTA&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;CtaEl&quot;</span></code> trazem as mesmas decisões, das
 siglas <code class="docutils literal notranslate"><span class="pre">CTA</span></code>, <code class="docutils literal notranslate"><span class="pre">CTA_</span></code> e <code class="docutils literal notranslate"><span class="pre">CtaEl</span></code>. Para ficar com uma só, filtre a coluna <code class="docutils literal notranslate"><span class="pre">siglaClasse</span></code>.</p></li>
@@ -785,14 +792,16 @@ com espaço sobrando. Vai o nome sem ele, e um <code class="docutils literal not
 para trazê-los, repita a busca com cada um, com o espaço.</p></li>
 <li><p>A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
 listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
-TJPA, o menu “Filtrar por” do STM, as classes do TSE, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
+TJPA, as listas do TJPB, o menu “Filtrar por” do STM, as classes do TSE, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
 primeira busca que a usa e fica guardada no raspador, sem prazo de
 validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
 (<code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjba&quot;)</span></code>). Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta já completa volta sem
 ler lista nenhuma.</p></li>
 </ul>
 <p>O código ou id da opção vale no lugar do nome em <code class="docutils literal notranslate"><span class="pre">orgaos</span></code> e <code class="docutils literal notranslate"><span class="pre">classe</span></code> do TJBA e em <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> e
-<code class="docutils literal notranslate"><span class="pre">relator</span></code> do TJRS. Outros filtros recebem só o id, e o nome neles levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> antes da busca:</p>
+<code class="docutils literal notranslate"><span class="pre">relator</span></code> do TJRS, em <code class="docutils literal notranslate"><span class="pre">id_orgao_julgador</span></code> e <code class="docutils literal notranslate"><span class="pre">id_relator</span></code> do TJPB e em <code class="docutils literal notranslate"><span class="pre">magistrado_codigo</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_codigo</span></code> do TJRJ. No TJPB e
+no TJRJ, o id que não está na lista do portal dá aviso: no TJPB, antes da busca, que segue; no TJRJ, quando a busca inteira
+vem vazia. Outros filtros recebem só o id, e o nome neles levanta <code class="docutils literal notranslate"><span class="pre">ValidationError</span></code> antes da busca:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -806,15 +815,11 @@ ler lista nenhuma.</p></li>
 <td><p>coluna <code class="docutils literal notranslate"><span class="pre">id</span></code> de <code class="docutils literal notranslate"><span class="pre">listar_classes()</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_assuntos()</span></code> e das outras listas</p></td>
 <td><p>zero decisões, sem erro</p></td>
 </tr>
-<tr class="row-odd"><td><p>TJPB: <code class="docutils literal notranslate"><span class="pre">id_classe</span></code>, <code class="docutils literal notranslate"><span class="pre">id_orgao_julgador</span></code> e <code class="docutils literal notranslate"><span class="pre">id_relator</span></code></p></td>
-<td><p>listas do portal, com o endereço na mensagem de erro e na <a class="reference internal" href="filtros.html"><span class="std std-doc">página de filtros</span></a></p></td>
+<tr class="row-odd"><td><p>TJPB: <code class="docutils literal notranslate"><span class="pre">id_classe</span></code></p></td>
+<td><p>lista do portal, com o endereço na mensagem de erro e na <a class="reference internal" href="filtros.html"><span class="std std-doc">página de filtros</span></a></p></td>
 <td><p>aviso antes da busca, que segue</p></td>
 </tr>
-<tr class="row-even"><td><p>TJRJ: <code class="docutils literal notranslate"><span class="pre">magistrado_codigo</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_codigo</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">value</span></code> da opção no combo do formulário de busca</p></td>
-<td><p>aviso, quando a busca inteira vem vazia</p></td>
-</tr>
-<tr class="row-odd"><td><p>TJRS: <code class="docutils literal notranslate"><span class="pre">assunto</span></code></p></td>
+<tr class="row-even"><td><p>TJRS: <code class="docutils literal notranslate"><span class="pre">assunto</span></code></p></td>
 <td><p>coluna <code class="docutils literal notranslate"><span class="pre">cod_assunto_cnj</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
 <td><p>zero decisões, sem erro</p></td>
 </tr>

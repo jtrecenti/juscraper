@@ -4,7 +4,7 @@ Referência completa do raspador do TJRJ. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjrj.client.TJRJScraper
 
-Base: `PastaDeDownloadMixin`, `CjsgDownloadScraper`
+Base: `PastaDeDownloadMixin`, `CjsgComCatalogos`
 
 Raspador do Tribunal de Justiça do Rio de Janeiro.
 
@@ -158,13 +158,16 @@ amplo em todos os anos leva horas ou dias: restrinja os anos ou use
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_julgamento_*` e
         `data_publicacao_*`.
-  * **ValidationError** – Filtro inválido, o nome no lugar do código em
+  * **ValidationError** – Filtro inválido, vírgula em
         `magistrado_codigo` ou `orgao_codigo`, `ano_inicio` depois de
         `ano_fim` (o portal devolveria zero documentos), ou
         `pesquisa` vazia, que o formulário não deixa buscar.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `ano_inicio`, `ano_fim` ou `competencia` que o
         formulário da origem não oferece (como `ano_inicio=2020`
-        com `origem="2"`), que o portal responderia com HTTP 500.
+        com `origem="2"`), que o portal responderia com HTTP 500; ou nome
+        de magistrado ou de órgão fora do formulário, com os mais parecidos
+        (o órgão é procurado nas competências e nas instâncias da busca).
+        Sai antes da busca.
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Formulário sem `__VIEWSTATE`, página sem
         `DocumentosConsulta` ou `ResultConsulta`, primeira sem
         `TotalDocs`, ou página dentro do total vazia, incompleta ou
@@ -325,11 +328,11 @@ Inclui as decisões monocráticas. `False` com `tipo_acordao=False` levanta `Val
 
 #### *field* magistrado_codigo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Códigos do magistrado, separados por `;`: o `value` da opção no combo `cmbMagistrado` do [formulário]([https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx](https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx)). O nome e a vírgula levantam `ValidationError`; o código que não existe dá zero decisões, com aviso quando a busca inteira vem vazia.
+Nome do magistrado, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), com ou sem o título (`Des(a).`, `Juiz(a)`, `JDS. DES.`), ou o código dele: o `value` da opção no combo `cmbMagistrado` do [formulário]([https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx](https://www3.tjrj.jus.br/ejuris/ConsultarJurisprudencia.aspx)). Para mais de um, separe com `;`; a vírgula levanta `ValidationError`. O código que não existe dá zero decisões, com aviso quando a busca inteira vem vazia.
 
 #### *field* orgao_codigo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Códigos do órgão julgador, separados por `;`, como `magistrado_codigo`: o `value` da opção no combo `cmbOrgaoJulgador`, que muda com a origem e a competência escolhidas no formulário (as câmaras criminais só aparecem na criminal).
+Nome do órgão julgador, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), ou o código, separados por `;` como em `magistrado_codigo`: o `value` da opção no combo `cmbOrgaoJulgador`. O nome é procurado nas competências e nas instâncias da busca. O das câmaras criminais e das turmas recursais criminais e fazendárias, que o formulário só mostra com a competência escolhida, custa de um a três pedidos a mais, uma vez por raspador; o código, nenhum.
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

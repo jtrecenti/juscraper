@@ -246,7 +246,7 @@ Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores`, os `orgaos` e a
 `classe` do TJBA, a classe, o órgão, o relator e o `tipo_processo` do TJRS, a classe do TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud, o relator, a classe e o órgão do
-TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna “Filtrar por” do STM, a classe do TSE. Todos seguem uma regra só:
+TJES, do TJPI, do TJRN e do TJRO, o órgão e o relator do TJPB, o magistrado e o órgão do TJRJ, os filtros da coluna “Filtrar por” do STM, a classe do TSE. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -260,6 +260,13 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna “Filtrar por” do STM,
   (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
   o sufixo do juiz de direito leva também a opção com ele (`"X"` traz `"X"`
   e `"X (JD Convocado)"`).
+- No TJPB, o relator vale com ou sem o gabinete e o título que a lista do portal põe antes do nome
+  (`"Gabinete 06 - Des. Fulano"`, `"Des. Fulano"` ou `"Fulano"`). O portal aceita um id só, e alguns relatores têm
+  mais de um: o nome deles levanta `ValueError` com as opções, e o id ou o nome inteiro escolhe uma.
+- No TJRJ, vários nomes e códigos vão num texto só, separados por `;`, e o título (`Des(a).`, `JDS. DES.`) não conta. O
+  órgão é procurado nas competências e nas instâncias da busca. O nome das câmaras criminais e das turmas recursais
+  criminais e fazendárias, que o formulário só mostra com a competência escolhida, custa de um a três pedidos a mais, uma
+  vez por raspador, assim como o nome que não existe; o código não custa nenhum.
 - Na `classe` do TSE, valem o nome e a sigla, e os dois levam a todas as siglas
   da classe: `"Consulta"`, `"CTA"` e `"CtaEl"` trazem as mesmas decisões, das
   siglas `CTA`, `CTA_` e `CtaEl`. Para ficar com uma só, filtre a coluna `siglaClasse`.
@@ -297,21 +304,22 @@ TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna “Filtrar por” do STM,
   para trazê-los, repita a busca com cada um, com o espaço.
 - A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
   listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
-  TJPA, o menu “Filtrar por” do STM, as classes do TSE, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
+  TJPA, as listas do TJPB, o menu “Filtrar por” do STM, as classes do TSE, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
   primeira busca que a usa e fica guardada no raspador, sem prazo de
   validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
   ler lista nenhuma.
 
 O código ou id da opção vale no lugar do nome em `orgaos` e `classe` do TJBA e em `classe`, `orgao_julgador` e
-`relator` do TJRS. Outros filtros recebem só o id, e o nome neles levanta `ValidationError` antes da busca:
+`relator` do TJRS, em `id_orgao_julgador` e `id_relator` do TJPB e em `magistrado_codigo` e `orgao_codigo` do TJRJ. No TJPB e
+no TJRJ, o id que não está na lista do portal dá aviso: no TJPB, antes da busca, que segue; no TJRJ, quando a busca inteira
+vem vazia. Outros filtros recebem só o id, e o nome neles levanta `ValidationError` antes da busca:
 
-| Filtro                                                                                      | Onde achar o id                                                                                                            | Id que não existe                       |
-|---------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|-----------------------------------------|
-| eSAJ: `classe`, `assunto`, `relator`, `orgao_julgador`, `comarca`, `juiz_prolator` e `vara` | coluna `id` de `listar_classes()`, `listar_assuntos()` e das outras listas                                                 | zero decisões, sem erro                 |
-| TJPB: `id_classe`, `id_orgao_julgador` e `id_relator`                                       | listas do portal, com o endereço na mensagem de erro e na [página de filtros](filtros.html.md) | aviso antes da busca, que segue         |
-| TJRJ: `magistrado_codigo` e `orgao_codigo`                                                  | `value` da opção no combo do formulário de busca                                                                           | aviso, quando a busca inteira vem vazia |
-| TJRS: `assunto`                                                                             | coluna `cod_assunto_cnj` do `cjsg`                                                                                         | zero decisões, sem erro                 |
+| Filtro                                                                                      | Onde achar o id                                                                                                           | Id que não existe               |
+|---------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------|---------------------------------|
+| eSAJ: `classe`, `assunto`, `relator`, `orgao_julgador`, `comarca`, `juiz_prolator` e `vara` | coluna `id` de `listar_classes()`, `listar_assuntos()` e das outras listas                                                | zero decisões, sem erro         |
+| TJPB: `id_classe`                                                                           | lista do portal, com o endereço na mensagem de erro e na [página de filtros](filtros.html.md) | aviso antes da busca, que segue |
+| TJRS: `assunto`                                                                             | coluna `cod_assunto_cnj` do `cjsg`                                                                                        | zero decisões, sem erro         |
 
 No TJPB, no TJRJ e no TJRS, o id fora da lista não é recusado, porque as listas dos portais deixam de fora opções que
 têm decisões.
