@@ -200,11 +200,12 @@ def coletar_vinculos(
     *,
     sleep_time: float,
     encerrar: Callable[[list[LinhasDoItem]], bool] | None = None,
+    segue: Callable[[], bool] | None = None,
 ) -> pd.DataFrame:
     """A tabela dos vínculos de cada número de ``inp`` numa fonte, com a pasta de ``inp.retomada``, se houver.
 
     O número repetido na entrada é consultado uma vez. A falha de um número vira a linha ``nao_informado``
-    com o motivo, sem aviso (:func:`avisar_falhas_dos_vinculos`). ``sleep_time`` e ``encerrar`` são os de
+    com o motivo, sem aviso (:func:`avisar_falhas_dos_vinculos`). ``sleep_time``, ``encerrar`` e ``segue`` são os de
     :class:`~juscraper.utils.consulta_em_lote.LoteDeItens`.
 
     Raises:
@@ -235,6 +236,7 @@ def coletar_vinculos(
                 sem_consulta,
                 sleep_time=sleep_time,
                 encerrar=encerrar,
+                segue=segue,
                 valido=numero_de_processo_valido,
             ),
             tabela_de_vinculos,
