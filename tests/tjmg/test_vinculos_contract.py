@@ -10,8 +10,16 @@ import responses
 import juscraper as jus
 from juscraper.courts.tjmg.vinculos_parse import vinculos_do_item
 from juscraper.schemas import OutputVinculos
-from tests._helpers import linhas_com_none, load_sample, rotas_enviadas, trocar, trocar_todas
-from tests.tjmg._helpers import MULTI, NAO_ENCONTRADO, NUMEROS_401, RESULTADO_URL, add_captcha_cposg, add_cposg
+from tests._helpers import linhas_com_none, rotas_enviadas, trocar, trocar_todas
+from tests.tjmg._helpers import (
+    MULTI,
+    NAO_ENCONTRADO,
+    NUMEROS_401,
+    RESULTADO_URL,
+    add_captcha_cposg,
+    add_cposg,
+    pagina_de_resultado,
+)
 
 DO_PROCESSO = "5000344-57.2025.8.13.0461"
 COM_AGRAVOS = "5000090-53.2021.8.13.0064"
@@ -20,10 +28,6 @@ ANTIGO, AGRAVO_ANTIGO = "0037050-21.2010.8.13.0439", "0204530-80.2010.8.13.0000"
 SEGREDO, AGRAVO_EM_SEGREDO = "5005546-42.2023.8.13.0701", "2212249-88.2024.8.13.0000"
 INICIAL = "Documento Origem (Petição inicial)"
 DA_BUSCA = "Resultado da busca pelo número"
-
-
-def _html(nome: str) -> str:
-    return load_sample("tjmg", f"cposg/resultado_{nome}.html", encoding="iso-8859-1")
 
 
 def _linhas(tabela: pd.DataFrame, colunas: list[str]) -> list[list]:
@@ -88,12 +92,12 @@ def test_recursos_de_mesmo_numero_sem_pedir_as_partes():
     ],
 )
 def test_vinculos_das_paginas_reais(cnj, sample, esperado):
-    assert _da_pagina(cnj, _html(sample)) == esperado
+    assert _da_pagina(cnj, pagina_de_resultado(sample)) == esperado
 
 
 def test_embargos_do_agravo_so_saem_na_consulta_do_agravo():
     """A página dos agravos com os embargos do /003 passados para o agravo /001."""
-    html = trocar(_html("agravos"), "10000210772232003</td>", "10000210772232001</td>")
+    html = trocar(pagina_de_resultado("agravos"), "10000210772232003</td>", "10000210772232001</td>")
     antes, embargos = html.rsplit("1.0000.21.077223-2/004", 1)
     html = f"{antes}1.0000.21.077223-2/004{trocar(embargos, COM_AGRAVOS, AGRAVO_1)}"
 
@@ -107,7 +111,7 @@ def test_embargos_do_agravo_so_saem_na_consulta_do_agravo():
 
 def test_principal_antigo_fora_da_pagina_sai_com_o_numero_da_fonte():
     """O outro recurso com a mesma origem é do principal, e fica para a consulta dele."""
-    html = trocar_todas(_html("baixado"), ANTIGO, AGRAVO_2)
+    html = trocar_todas(pagina_de_resultado("baixado"), ANTIGO, AGRAVO_2)
 
     assert _da_pagina(AGRAVO_ANTIGO, html) == [
         ["vinculado", "principal", "outro", "043910003705-0", None, INICIAL]
@@ -116,7 +120,7 @@ def test_principal_antigo_fora_da_pagina_sai_com_o_numero_da_fonte():
 
 def test_processo_do_tribunal_que_veio_de_um_recurso_tem_o_numero_dele_como_principal():
     """O /004 da página dos agravos com número próprio: ele vem do /003, que tem o número do processo."""
-    antes, embargos = _html("agravos").rsplit("1.0000.21.077223-2/004", 1)
+    antes, embargos = pagina_de_resultado("agravos").rsplit("1.0000.21.077223-2/004", 1)
     proprio = "0000001-11.2021.8.13.0000"
     html = f"{antes}1.0000.21.077223-2/004{trocar(embargos, COM_AGRAVOS, proprio)}"
 
@@ -132,7 +136,7 @@ def test_recurso_sem_numero_tjmg_na_pagina_nao_vira_origem_dos_outros():
         '<table width="100%" class="tabela_formulario"><tr><td><b>NUMERAÇÃO ÚNICA: 0000001-11.2021.8.13.0000</b>'
         "</td></tr></table><p>Processo em segredo de Justiça</p>"
     )
-    html = _html("baixado")
+    html = pagina_de_resultado("baixado")
 
     assert _da_pagina(ANTIGO, html + bloco) == [
         *_da_pagina(ANTIGO, html),
@@ -142,13 +146,13 @@ def test_recurso_sem_numero_tjmg_na_pagina_nao_vira_origem_dos_outros():
 
 @pytest.mark.parametrize("origem", ["APF 123/2024", "0"])
 def test_origem_que_nao_e_numero_de_processo_nao_vira_principal(origem):
-    html = trocar_todas(_html("single"), "0000359-79.2020.8.13.0205", AGRAVO_1)
+    html = trocar_todas(pagina_de_resultado("single"), "0000359-79.2020.8.13.0205", AGRAVO_1)
 
     assert _da_pagina(AGRAVO_1, trocar(html, "00003597920208130205</td>", f"{origem}</td>"))[0][0] == "nao_informado"
 
 
 def test_processo_do_tribunal_sem_origem_na_pagina_nao_vira_sem_vinculo():
-    html = trocar_todas(_html("single"), "0000359-79.2020.8.13.0205", AGRAVO_1)
+    html = trocar_todas(pagina_de_resultado("single"), "0000359-79.2020.8.13.0205", AGRAVO_1)
     html = trocar(html, "00003597920208130205</td>", "</td>")
 
     assert _da_pagina(AGRAVO_1, html) == [["nao_informado", *[None] * 5]]
@@ -167,12 +171,12 @@ def test_processo_do_tribunal_sem_origem_na_pagina_nao_vira_sem_vinculo():
     ],
 )
 def test_tipo_sai_da_classe_abreviada_do_tjmg(classe, tipo):
-    html = trocar(_html("single"), "Apelação Criminal", classe)
+    html = trocar(pagina_de_resultado("single"), "Apelação Criminal", classe)
 
     assert _da_pagina("0000359-79.2020.8.13.0205", html)[0][2] == tipo
 
 
-@pytest.mark.usefixtures("pausas")
+@pytest.mark.usefixtures("pausas", "um_por_pedido")
 @responses.activate
 def test_lote_traz_todo_numero_pedido_na_ordem_com_e_sem_pasta(tmp_path):
     add_cposg(RESULTADO_URL, MULTI, "resultado_multi")
@@ -204,7 +208,7 @@ def test_lote_traz_todo_numero_pedido_na_ordem_com_e_sem_pasta(tmp_path):
     assert feitos == len(rotas_enviadas()) == 4
 
 
-@pytest.mark.usefixtures("txtcaptcha_falso", "pausas")
+@pytest.mark.usefixtures("txtcaptcha_falso", "pausas", "um_por_pedido")
 @responses.activate
 def test_captcha_recusado_para_o_lote_e_o_aviso_manda_rodar_o_vinculos():
     for numero in NUMEROS_401:
@@ -236,7 +240,7 @@ def test_lote_vazio_nao_pede_nada():
 
 def test_cposg_traz_a_origem_e_a_marca_principal():
     """A marca sai em todo recurso de que outro dependa: na página de 25/12/2026, só na apelação embargada."""
-    df = jus.scraper("tjmg").cposg_parse([{"id_cnj": "", "resultado": _html("agravos")}])
+    df = jus.scraper("tjmg").cposg_parse([{"id_cnj": "", "resultado": pagina_de_resultado("agravos")}])
 
     assert df[["documento_origem", "tipo_documento_origem", "principal"]].to_numpy().tolist() == [
         ["50000905320218130064", "Petição inicial", False],

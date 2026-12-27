@@ -24,11 +24,11 @@ from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
-    MOTIVOS_DEFINITIVOS,
     MOTIVOS_QUE_ENCERRAM,
     capturar_falha_do_item,
     exemplos_do_aviso,
     motivo_de_varios_pedidos,
+    resposta_final,
 )
 from juscraper.core.intervalo import IntervaloEntrePedidos
 
@@ -261,7 +261,7 @@ def _consulta_sem_repetir(
         return copy.deepcopy(feitas[item])
     consulta = _consulta_do_item(item, lote, espera)
     motivo = _motivo_da_consulta(lote, consulta)
-    if motivo is None or motivo in MOTIVOS_DEFINITIVOS:
+    if resposta_final(motivo):
         feitas[item] = consulta
     return consulta
 
@@ -318,13 +318,11 @@ def _itens_pendentes(
     gravados = {} if pasta is None else pasta.gravados
     for posicao, cnj in enumerate(cnjs, start=1):
         gravado = gravados.get(posicao)
-        if gravado is None:
-            yield posicao, cnj
-        elif gravado.motivo is not None:
-            if gravado.motivo not in MOTIVOS_DEFINITIVOS:
-                yield posicao, cnj
-        elif refazer is not None and pasta is not None and refazer(pasta.retomada, posicao):
-            yield posicao, cnj
+        if gravado is not None and resposta_final(gravado.motivo):
+            sem_falha = gravado.motivo is None
+            if not (sem_falha and refazer is not None and pasta is not None and refazer(pasta.retomada, posicao)):
+                continue
+        yield posicao, cnj
 
 
 def linhas_de_processos(

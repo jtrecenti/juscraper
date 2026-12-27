@@ -16,7 +16,14 @@ import responses
 from responses import matchers
 
 from juscraper.courts.tjmg.client import TJMGScraper
-from tests._helpers import load_sample_bytes, query_param_subset_matcher, trocar
+from tests._helpers import (
+    chamadas_para,
+    load_sample,
+    load_sample_bytes,
+    params_enviados,
+    query_param_subset_matcher,
+    trocar,
+)
 
 BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
@@ -134,6 +141,16 @@ def add_cposg(
         content_type="text/html; charset=ISO-8859-1",
         match=[matchers.query_param_matcher({"listaProcessos": numero})],
     )
+
+
+def pagina_de_resultado(nome: str) -> str:
+    """O sample ``cposg/resultado_<nome>.html``."""
+    return load_sample("tjmg", f"cposg/resultado_{nome}.html", encoding="iso-8859-1")
+
+
+def numeros_consultados() -> list[str]:
+    """O ``listaProcessos`` de cada pedido à página de resultado, na ordem."""
+    return [str(params_enviados(pedido)["listaProcessos"]) for pedido in chamadas_para("proc_resultado2.jsp")]
 
 
 def add_captcha_cposg(*, recusado: bool = False) -> None:

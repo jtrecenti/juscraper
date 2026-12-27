@@ -15,7 +15,7 @@ from dataclasses import KW_ONLY, dataclass
 from typing import Generic, TypeGuard
 
 from ...common.celula import rotulo_da_celula
-from ...core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVOS_DEFINITIVOS
+from ...core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, resposta_final
 from ...utils.consulta_em_lote import LoteDeItens, _ComMotivo, _Consulta, _Item, consultar_em_lote
 from ...utils.pagination import Retomada
 
@@ -60,7 +60,7 @@ def id_sessao_valido(valor: object) -> TypeGuard[str]:
 
 def _repetir(consulta: _ComMotivo) -> bool:
     """Se a segunda rodada pede o item de novo: veio vazio ou falhou por motivo passageiro."""
-    return consulta.motivo is not None and consulta.motivo not in MOTIVOS_DEFINITIVOS
+    return not resposta_final(consulta.motivo)
 
 
 @dataclass(frozen=True)

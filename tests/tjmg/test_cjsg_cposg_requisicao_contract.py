@@ -340,7 +340,7 @@ def test_cposg_corpo_dwr_por_inteiro():
     assert df["processo_interno"].tolist() == ["1.0000.26.408376-7/001"]
 
 
-@pytest.mark.usefixtures("txtcaptcha_falso")
+@pytest.mark.usefixtures("txtcaptcha_falso", "um_por_pedido")
 @responses.activate
 def test_cposg_falha_que_nao_e_de_captcha_volta_a_contagem_a_zero(mocker):
     """Captcha, 500, captcha, captcha: a contagem volta a 0 no 500 e fica em 2, e o quinto número é consultado."""
