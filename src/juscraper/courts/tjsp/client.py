@@ -289,8 +289,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Uma linha por decisão (colunas de
                 :class:`OutputCJSGTJSP` — ``processo``, ``ementa``,
                 ``data_julgamento``, ``relator``, ``orgao_julgador``,
-                ``classe`` e ``instancia`` (``"segundo_grau"`` ou
-                ``"turma_recursal"``), mais ``cd_acordao``, ``classe_assunto`` e
+                ``classe``, ``instancia`` (``"segundo_grau"`` ou
+                ``"turma_recursal"``) e ``tipo_decisao`` (``"acordao"`` ou
+                ``"monocratica"``), mais ``cd_acordao``, ``classe_assunto`` e
                 ``assunto`` nas linhas do eSAJ e
                 ``id_jurisprudencia``, ``tipo_documento``,
                 ``relator_para_acordao`` e ``decisao`` nas do eproc), com

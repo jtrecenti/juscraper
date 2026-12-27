@@ -29,11 +29,12 @@ def test_turma_recursal_do_projudi_traz_o_documento_inteiro():
 
 
 def test_acordao_do_saj_vai_do_cabecalho_ao_voto_assinado():
-    """O portal o rotula de monocrática; a ``ementa`` é só a ementa."""
+    """O portal o rotula de monocrática, e o tipo sai vazio; a ``ementa`` é só a ementa."""
     linha = cjsg_parse([_busca("saj")]).iloc[0].to_dict()
     linhas = linha["inteiro_teor"].splitlines()
 
-    assert linha["tipo_decisao"] == "DECISAO_MONOCRATICA"
+    assert linha["tipo_decisao"] is None
+    assert linha["tipo_decisao_portal"] == "DECISAO_MONOCRATICA"
     assert linha["ementa"].strip().endswith("EMBARGOS REJEITADOS.")
     assert {"ACÓRDÃO", "É o relatório.", "VOTO", "É o voto."} <= set(linhas)
     assert linhas[-1] == "RELATORA"

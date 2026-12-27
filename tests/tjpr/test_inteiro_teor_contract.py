@@ -81,7 +81,7 @@ def test_texto_com_fim_de_div_e_e_comercial_sai_inteiro():
 
 
 @pytest.mark.parametrize(("sample", "tipos"), [
-    (PAGINA_1, {"Acórdão": 18, "Decisão monocrática": 22}),
+    (PAGINA_1, {"acordao": 18, "monocratica": 22}),
     ("cjsg/results_sem_termo.html", None),
 ])
 def test_id_tipo_e_url_de_cada_decisao(sample, tipos):
@@ -89,7 +89,9 @@ def test_id_tipo_e_url_de_cada_decisao(sample, tipos):
 
     assert df["id_documento"].str.fullmatch(r"\d+").all()
     assert df["id_documento"].is_unique
-    assert set(df["tipo_decisao"]) <= {"Acórdão", "Decisão monocrática"}
+    assert set(zip(df["tipo_decisao"], df["tipo_decisao_portal"], strict=True)) <= {
+        ("acordao", "Acórdão"), ("monocratica", "Decisão monocrática"),
+    }
     if tipos is not None:
         assert df["tipo_decisao"].value_counts().to_dict() == tipos
     for id_documento, url in zip(df["id_documento"], df["url_documento"], strict=True):
@@ -119,7 +121,7 @@ def test_cjsg_com_inteiro_teor_faz_um_pedido_por_pagina(pausas):
 
     assert list(df.columns) == [
         "processo", "orgao_julgador", "instancia", "relator", "data_julgamento", "ementa", "inteiro_teor",
-        "id_documento", "tipo_decisao", "url_documento", "fonte", "caso",
+        "id_documento", "tipo_decisao", "tipo_decisao_portal", "url_documento", "fonte", "caso",
     ]
     tj = df[df["fonte"] == "TJPR"]
     assert (tj["inteiro_teor"] == "Voto de " + tj["id_documento"] + ".\nÉ como voto.").all()

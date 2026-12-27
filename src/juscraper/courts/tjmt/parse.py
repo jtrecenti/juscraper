@@ -8,7 +8,7 @@ from typing import cast
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, esvaziar_data_ausente
-from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, instancia_do_orgao
 
 #: Como a API grava a data que falta: 01/01/0001, o mínimo de data do .NET (``"0001-01-01T00:00:00"``).
 #: Em 29/11/2026, 2.620 decisões monocráticas sem termo vinham assim em ``dataPublicacao``; em
@@ -18,6 +18,7 @@ DATA_AUSENTE = date(1, 1, 1)
 CJSG_COLUMNS = (
     "id",
     "tipo",
+    "tipo_decisao",
     "ementa",
     "inteiro_teor",
     "observacao",
@@ -81,12 +82,16 @@ def com_instancia(tabela: pd.DataFrame) -> pd.DataFrame:
     return tabela.assign(instancia=pd.Series(valores, index=tabela.index, dtype=object))
 
 
+_TIPO_DO_ROTULO: dict[object, TipoDaDecisao] = {"Acordao": "acordao", "DecisaoMonocratica": "monocratica"}
+
+
 def _mapear_resultado(item: dict) -> dict:
     conteudo = campo_de_texto(item, "conteudo", item.get("numeroUnicoFormatado"))
     ementa = html_para_texto(conteudo or "", preservar_quebras=True)
     return {
         "id": item.get("idDocumento"),
         "tipo": item.get("tipo"),
+        "tipo_decisao": _TIPO_DO_ROTULO.get(item.get("tipo")),
         "ementa": ementa,
         "inteiro_teor": _inteiro_teor(item, ementa),
         "observacao": item.get("observacao"),

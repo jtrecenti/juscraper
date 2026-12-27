@@ -21,7 +21,7 @@ from ....common.avisos import avisar
 from ....core.exceptions import PaginaInesperadaError
 from ....core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ....core.tabelas import coerce_br_date_columns, sem_repetidos, tabela
-from ....schemas.cjsg import Instancia
+from ....schemas.cjsg import Instancia, TipoDaDecisao
 from ....utils.pagination import PaginaEsperada, exigir_pagina
 
 Endpoint = Literal["cjpg", "cjsg"]
@@ -253,6 +253,9 @@ def ler_tabela(linhas: list[dict]) -> pd.DataFrame:
     return tabela(linhas, COLUNAS)
 
 
+_TIPO_DO_ROTULO: dict[object, TipoDaDecisao] = {"Acórdão": "acordao", "Decisão monocrática": "monocratica"}
+
+
 def com_fonte(resultado: pd.DataFrame, fonte: str) -> pd.DataFrame:
     """A tabela com a coluna ``"fonte"``, a última: ``"esaj"`` ou ``"eproc"``."""
     return resultado.assign(**{"fonte": fonte})
@@ -273,6 +276,7 @@ def tabela_do_eproc(endpoint: Endpoint, linhas: pd.DataFrame) -> pd.DataFrame:
     linhas = linhas.reindex(columns=[*linhas.columns, *({"sufixo"} - set(linhas.columns))])
     linhas = linhas.rename(columns={"sufixo": "instancia"})
     linhas["instancia"] = linhas["instancia"].map(_INSTANCIA_DO_SUFIXO.get)
+    linhas["tipo_decisao"] = linhas["tipo_documento"].map(_TIPO_DO_ROTULO.get).astype(object)
     if sem_instancia := int(linhas["instancia"].isna().sum()):
         avisar(
             f"{TRIBUNAL} eproc: {sem_instancia} de {len(linhas)} decisões saem com 'instancia' vazia, porque o número "

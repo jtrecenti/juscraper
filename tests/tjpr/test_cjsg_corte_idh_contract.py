@@ -24,7 +24,7 @@ from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 
 COLUNAS_TJ = [
     "processo", "orgao_julgador", "instancia", "relator", "data_julgamento", "ementa",
-    "id_documento", "tipo_decisao", "url_documento",
+    "id_documento", "tipo_decisao", "tipo_decisao_portal", "url_documento",
 ]
 COLUNAS_COM_CORTE_IDH = [*COLUNAS_TJ, "fonte", "caso"]
 # Linhas da Corte IDH truncadas em "Leia mais.." nas páginas 1 e 2 de

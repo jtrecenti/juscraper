@@ -8,8 +8,9 @@ de proteção identificou um comportamento incomum" e é tentada de novo com
 outro token. O corpo vai em ISO-8859-1, a codificação da página.
 """
 import re
-from datetime import date
+from datetime import date, datetime
 
+import pandas as pd
 import pytest
 import responses
 
@@ -28,7 +29,8 @@ from tests.tjgo._helpers import TAMANHO_DOS_SAMPLES, formularios, paginas_pedida
 pytestmark = pytest.mark.usefixtures("pausas", "tokens")
 
 CJSG_FIELDS = {
-    "processo", "id_arquivo", "orgao_julgador", "instancia", "relator", "data_julgamento", "texto", "ementa",
+    "processo", "id_arquivo", "orgao_julgador", "instancia", "relator", "data_publicacao",
+    "data_hora_publicacao", "texto", "ementa",
 }
 PAGINA_1 = "results_normal_page_01.html"
 PAGINA_2 = "results_normal_page_02.html"
@@ -266,9 +268,9 @@ def test_cjsg_parse_sem_paginas_traz_as_colunas():
 
 
 def test_cjsg_colunas_sao_as_do_output():
-    """As colunas são ``processo``, ``data_julgamento``, ``ementa`` e os campos próprios de ``OutputCJSGTJGO``."""
+    """As colunas são ``processo``, ``ementa`` e os campos próprios de ``OutputCJSGTJGO``."""
     proprios = set(OutputCJSGTJGO.model_fields) - set(OutputCJSGBase.model_fields)
-    assert {"processo", "data_julgamento", "ementa"} | proprios == CJSG_FIELDS
+    assert {"processo", "ementa"} | proprios == CJSG_FIELDS
 
 
 def test_a_primeira_decisao_da_pagina():
@@ -283,8 +285,19 @@ def test_a_primeira_decisao_da_pagina():
     assert primeira["id_arquivo"] == "591273812"
     assert primeira["orgao_julgador"] == "2ª Turma Recursal dos Juizados Especiais"
     assert primeira["relator"] == "VITOR UMBELINO SOARES JUNIOR - (MAGISTRADO UPJ SEGUNDO GRAU)"
-    assert primeira["data_julgamento"] == date(2026, 12, 23)
+    # A página mostra a data e a hora, com o rótulo "Julgado em".
+    assert primeira["data_publicacao"] == date(2026, 12, 23)
+    assert primeira["data_hora_publicacao"] == datetime.fromisoformat("2026-12-23T17:02:23")
     assert primeira["texto"].startswith("EMENTA: JUIZADO ESPECIAL CÍVEL.")
+
+
+def test_data_sem_a_hora_deixa_so_a_data_hora_vazia():
+    html = _sample(PAGINA_1)
+
+    linha = cjsg_parse([trocar(html, "23/12/2026 17:02:23", "23/12/2026")]).iloc[0]
+
+    assert linha["data_publicacao"] == date(2026, 12, 23)
+    assert linha["data_hora_publicacao"] is pd.NaT
 
 
 def test_o_numero_com_ponto_no_lugar_do_hifen_sai_no_formato_cnj():

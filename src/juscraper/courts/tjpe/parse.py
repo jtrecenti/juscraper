@@ -8,7 +8,7 @@ from juscraper.common.datas import ler_data_e_hora_iso, ler_data_iso
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import clean_document_text, sem_acento
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.schemas.cjsg import Instancia, instancia_do_orgao
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, instancia_do_orgao
 
 COLUNAS = [
     "processo",
@@ -30,8 +30,8 @@ COLUNAS = [
     "id_documento",
 ]
 
-# ``tipoSentenca`` da API; outro valor sai como veio.
-_TIPO_DECISAO = {"A": "acordao", "D": "monocratica"}
+# ``tipoSentenca`` da API; outro valor sai vazio.
+_TIPO_DECISAO: dict[object, TipoDaDecisao] = {"A": "acordao", "D": "monocratica"}
 
 
 def _texto(valor: object) -> str | None:
@@ -64,7 +64,6 @@ def _instancia(orgao: str | None) -> Instancia | None:
 
 def _linha(item: dict) -> dict:
     """Uma decisão da API nas colunas de :data:`COLUNAS`."""
-    tipo = item.get("tipoSentenca")
     # ``AAAA-MM-DD``, com ou sem a hora: o dia em ``data_*`` e, com a hora, ``data_hora_*``.
     julgamento, hora_do_julgamento = ler_data_e_hora_iso(item.get("dataJulgamentoString"))
     publicacao, hora_da_publicacao = ler_data_e_hora_iso(item.get("dataPublicacaoString"))
@@ -86,7 +85,7 @@ def _linha(item: dict) -> dict:
         "acordao": _texto(item.get("textoAcordao")),
         "decisao": _texto(item.get("textoDecisao")),
         "meio_tramitacao": item.get("origem"),
-        "tipo_decisao": _TIPO_DECISAO.get(tipo, tipo) if isinstance(tipo, str) else None,
+        "tipo_decisao": _TIPO_DECISAO.get(item.get("tipoSentenca")),
         "id_documento": item.get("chave"),
     }
 

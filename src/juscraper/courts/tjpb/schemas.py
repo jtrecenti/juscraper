@@ -15,7 +15,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia
+from ...schemas.cjsg import Instancia, TipoDaDecisao
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPBScraper``.
@@ -65,9 +65,11 @@ class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
         "quase não marca a origem das turmas (13 decisões com ``8`` em 17/12/2026): para elas, use "
         "``id_orgao_julgador``.",
     )
-    decisoes: bool = Field(
+    decisoes: bool | Literal["todas"] = Field(
         default=False,
-        description="Só as decisões monocráticas, sem os acórdãos (o seletor ``Decisões Monocráticas`` do portal).",
+        description="``True`` traz só as decisões monocráticas, sem os acórdãos (o seletor ``Decisões Monocráticas`` "
+        "do portal); ``\"todas\"``, os dois tipos, uma busca para cada, primeiro a dos acórdãos, e ``paginas`` vale "
+        "para cada uma.",
     )
 
     @field_validator(*LISTAS_DE_IDS, mode="before", json_schema_input_type=int | str | None)
@@ -93,6 +95,7 @@ class OutputCJSGTJPB(OutputCJSGBase):
 
     data_documento: date | None = None
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
     id_documento: str | None = None
 
 

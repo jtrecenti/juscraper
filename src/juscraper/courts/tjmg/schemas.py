@@ -25,7 +25,7 @@ from ...schemas import (
     SearchBase,
     TabelaDeEntrada,
 )
-from ...schemas.cjsg import Instancia, exigir_algum_criterio, informado
+from ...schemas.cjsg import Instancia, TipoDaDecisao, exigir_algum_criterio, informado
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from .acervos import ACERVOS
@@ -183,6 +183,7 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     tipo_documento: str | None = None
     base: str | None = None
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
 
 
 class InputCJPGTJMG(SearchBase, DataPublicacaoMixin, RetomadaMixin):

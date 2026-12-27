@@ -35,6 +35,7 @@ CANONICAS = [
     "classe",
     "assunto",
     "tipo_decisao",
+    "tipo_decisao_portal",
     "relator",
     "data_julgamento",
     "data_publicacao",
@@ -90,7 +91,7 @@ def test_cjsg_parse_da_os_nomes_canonicos(sample):
         assert linha["processo"] == (bruto["numeroUnicoFormatado"] or bruto["numeroProcesso"])
         # Texto de campo curto, sem os espaços que a API às vezes deixa no fim.
         assert linha["classe"] == bruto["descricaoClasse"]
-        assert linha["tipo_decisao"] == bruto["descricaoTipoDecisao"].strip()
+        assert linha["tipo_decisao_portal"] == bruto["descricaoTipoDecisao"].strip()
         assert linha["data_julgamento"] == bruto["dataDecisao"]
         assert linha["codigo_decisao"] == bruto["codigoDecisao"]
         # As listas aninhadas continuam como vêm.
@@ -154,7 +155,7 @@ def test_campos_saem_sem_o_destaque_do_termo_buscado():
 
     assert linha["processo"] == "0600023-85.2024.6.17.0061"
     assert linha["classe"] == "Recurso Especial Eleitoral"
-    assert linha["tipo_decisao"] == "Acórdão"
+    assert (linha["tipo_decisao"], linha["tipo_decisao_portal"]) == ("acordao", "Acórdão")
     assert linha["relator"] == "Cármen Lúcia"
     assert linha["catalogos"] == [{"nomeTema": "PARTIDO POLÍTICO - PROPAGANDA PARTIDÁRIA"}]
 

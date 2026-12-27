@@ -548,6 +548,43 @@ saiu na 0.7.0 e levanta `TypeError`:
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
 
+### `cjsg`: a coluna `tipo_decisao` com os mesmos valores em todos os tribunais (depois da 0.7.0)
+
+`tipo_decisao` diz o que é cada decisão com três valores, os mesmos em todo
+`cjsg`: `"acordao"`, `"monocratica"` e `"sentenca"`. Sai vazia quando o portal
+não diz o tipo ou quando o documento não é nenhum dos três. Em dois tribunais,
+a coluna já existia com o rótulo do portal, que passa para
+`tipo_decisao_portal`, sem mudança:
+
+| Tribunal | Antes, em `tipo_decisao` | Agora, em `tipo_decisao` |
+| --- | --- | --- |
+| TJBA | `"ACORDAO"` | `"acordao"` |
+| TJBA | `"DECISAO_MONOCRATICA"` | `"monocratica"`, ou vazia nas que vieram do SAJ, que na conferência eram todas acórdãos |
+| TJRN | `"Acórdão"` | `"acordao"` |
+| TJRN | `"Decisão"` | `"monocratica"`, ou vazia nas do 1º grau |
+| TJRN | `"Sentença"` | `"sentenca"` |
+
+```python
+# Antes
+df[df["tipo_decisao"] == "ACORDAO"]
+
+# Depois
+df[df["tipo_decisao"] == "acordao"]
+
+# O mesmo filtro de antes, pelo rótulo do portal
+df[df["tipo_decisao_portal"] == "ACORDAO"]
+```
+
+No TJPE, o tipo que não é acórdão nem monocrática sai vazio, e não com o
+código da API. Os filtros da busca não mudam: `decisoes`, no TJRN, continua a
+receber o nome do portal.
+
+No TJBA e no TJRN, as páginas que uma pasta de `retomada` guardou com o rótulo
+saem com os valores novos. A `"DECISAO_MONOCRATICA"` e a `"Decisão"` delas saem
+com o tipo vazio, porque a página guardada não diz se a decisão veio do SAJ nem
+de que grau é. Nos tribunais em que a coluna é nova, as páginas guardadas antes
+saem sem ela: para tê-la, colete numa pasta nova.
+
 ### eSAJ `cjsg` e `cjpg`: datas em `date` (depois da 0.7.0)
 
 No `cjsg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS), `data_julgamento` e
@@ -610,6 +647,9 @@ tabelas de tribunais diferentes pela mesma coluna dependia disso.
 | TJRN | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
 | TJES | `cjsg`, `cjsg_parse`, `cjpg`, `cjpg_parse` | (já em `date`) | `data_hora_juntada` |
 | TJDFT | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_publicacao` |
+| TJGO | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_publicacao` |
+| TJES | `cjsg`, `cjsg_parse` com `core="turma_recursal_legado"` | (já em `date`) | `data_hora_julgamento` |
+| TJRS | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, vazia onde o portal só grava o dia |
 | STM | `listar_processos` | `data_autuacao` (era `datetime`) | `data_hora_autuacao` |
 | STM | `movimentacoes` | `data` (era `datetime`) | `data_hora` |
 | PDPJ | `cpopg`, `pesquisa` | `data_atualizacao`; em `pesquisa`, também `data_ultimo_movimento` e `data_primeiro_ajuizamento` | `data_hora_*` de cada uma |
@@ -669,13 +709,14 @@ seguinte. O exemplo acima é 22:30 de 19/11 em Brasília, e saía 20/11.
 | Tribunal | Coluna em `date` cujo dia muda | Coluna em `datetime` |
 | --- | --- | --- |
 | TJRN | `data_publicacao`; `data_julgamento` no 2º grau | `data_hora_publicacao`, `data_hora_julgamento` |
-| TJES | `dt_juntada` | `data_hora_juntada` |
+| TJES | `dt_juntada`; `data_julgamento` com `core="turma_recursal_legado"` | `data_hora_juntada`, `data_hora_julgamento` |
+| TJRS | `data_julgamento`, nas poucas gravadas com a hora | `data_hora_julgamento` |
 | TJDFT | `data_publicacao` | `data_hora_publicacao` |
 | TJMT | `data_julgamento`, `data_publicacao`, quando gravadas com fuso | `data_hora_julgamento`, `data_hora_publicacao` |
 
 A meia-noite de Brasília escrita em UTC (`T03:00:00Z`, ou `T02:00:00Z` no
-horário de verão), como gravam o TJRS, o TJBA, o TJDFT e os cores legados do
-TJES, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
+horário de verão), como gravam o TJBA, o core `legado` do TJES, quase sempre o
+TJRS e, no julgamento, o TJDFT, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
 UTC (ver "Filtros de data"). No TJRN, a assinatura sem hora (1º grau) é o dia
 em UTC, e `data_julgamento` pode vir um dia depois de `data_publicacao` na
 mesma linha. Para ter o dia em UTC da 0.7.0 no TJRN, no TJES e no TJDFT,

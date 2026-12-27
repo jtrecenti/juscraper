@@ -12,6 +12,9 @@ from juscraper.courts.tjpb.download import CLASSES_URL, SEARCH_URL
 from tests._helpers import corpo_json_enviado, load_sample, timeout_enviado
 from tests.tjpb._helpers import add_get_classes
 
+_COLUNAS = [
+    "processo", "ementa", "data_julgamento", "data_documento", "instancia", "tipo_decisao", "id_documento",
+]
 _PAGINAS = {1: "results_normal_page_01", 2: "results_normal_page_02"}
 
 
@@ -35,7 +38,7 @@ def _portal(*, falha_na_pagina: int | None = None) -> None:
 def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
     df = jus.scraper("tjpb").cjsg_parse([json.loads(_sample("results_normal_page_01"))])
 
-    assert list(df.columns) == ["processo", "ementa", "data_julgamento", "data_documento", "instancia", "id_documento"]
+    assert list(df.columns) == _COLUNAS
     assert len(df) == 10
     assert df.iloc[0].to_dict() == {
         "processo": "0803201-29.2015.8.15.0751",
@@ -44,6 +47,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
         "data_julgamento": date(2024, 8, 23),
         "data_documento": pd.NaT,
         "instancia": None,
+        "tipo_decisao": None,  # quem o põe na página é o download
         "id_documento": "AZGBeMGTVRNZWoBh1-rr",
     }
     segunda = df.iloc[1].to_dict()
@@ -66,7 +70,11 @@ def test_busca_sem_filtros_manda_os_campos_vazios_e_a_pagina_de_cada_pedido(mock
         "id_relator": "", "dt_inicio": "", "dt_fim": "", "id_origem": "8,2", "decisoes": False,
     }
     assert corpos == [{"jurisprudencia": filtros, "page": 1}, {"jurisprudencia": filtros, "page": 2}]
-    assert brutos == [json.loads(_sample(_PAGINAS[1])), json.loads(_sample(_PAGINAS[2]))]
+    esperados = [json.loads(_sample(_PAGINAS[pagina])) for pagina in (1, 2)]
+    for esperado in esperados:
+        for hit in esperado["hits"]:
+            hit["tipo_decisao"] = "acordao"  # o download põe o tipo pedido, que o portal não repete
+    assert brutos == esperados
 
 
 @responses.activate
@@ -107,6 +115,28 @@ def test_retomada_grava_as_paginas_e_a_leitura_da_pasta_da_a_mesma_tabela(mocker
 
 
 @responses.activate
+def test_todas_faz_uma_busca_por_tipo_e_cada_linha_sai_com_o_seu(mocker, tmp_path):
+    """``decisoes="todas"``: os acórdãos e depois as monocráticas, cada busca com a sua parte da pasta."""
+    mocker.patch("time.sleep")
+    _portal()
+    tjpb = jus.scraper("tjpb")
+
+    df = tjpb.cjsg("dano moral", paginas=range(1, 3), decisoes="todas", retomada=tmp_path / "coleta")
+
+    buscas = [corpo_json_enviado(c.request) for c in responses.calls if c.request.method == "POST"]
+    assert [(busca["jurisprudencia"]["decisoes"], busca["page"]) for busca in buscas] == [
+        (False, 1), (False, 2), (True, 1), (True, 2),
+    ]
+    assert df["tipo_decisao"].tolist() == ["acordao"] * 20 + ["monocratica"] * 20
+    pedidos = len(responses.calls)
+    de_novo = jus.scraper("tjpb").cjsg(
+        "dano moral", paginas=range(1, 3), decisoes="todas", retomada=tmp_path / "coleta"
+    )
+    pd.testing.assert_frame_equal(de_novo, df)
+    assert len(responses.calls) == pedidos
+
+
+@responses.activate
 def test_pos_filtro_devolve_indice_novo_sem_coluna_a_mais(mocker):
     mocker.patch("time.sleep")
     _portal()
@@ -115,7 +145,7 @@ def test_pos_filtro_devolve_indice_novo_sem_coluna_a_mais(mocker):
         "dano moral", paginas=1, data_julgamento_inicio="2024-01-01", data_julgamento_fim="2025-12-31"
     )
 
-    assert list(df.columns) == ["processo", "ementa", "data_julgamento", "data_documento", "instancia", "id_documento"]
+    assert list(df.columns) == _COLUNAS
     assert df.index.tolist() == list(range(6))
     assert df["processo"].iloc[0] == "0803201-29.2015.8.15.0751"
 

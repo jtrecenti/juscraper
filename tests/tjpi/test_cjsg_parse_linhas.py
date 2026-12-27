@@ -13,8 +13,8 @@ from juscraper.core.html import css_select, element_text, parse_html
 from tests._helpers import load_sample
 
 COLUNAS = [
-    "processo", "tipo", "classe", "assunto", "relator", "orgao_julgador", "instancia", "data_publicacao", "ementa",
-    "resumo", "inteiro_teor", "id_documento",
+    "processo", "tipo", "tipo_decisao", "classe", "assunto", "relator", "orgao_julgador", "instancia",
+    "data_publicacao", "ementa", "resumo", "inteiro_teor", "id_documento",
 ]
 TIPO = "Decisão Terminativa de 2º Grau"
 
@@ -36,6 +36,7 @@ def test_colunas_na_ordem_com_a_data_convertida():
     assert list(df.columns) == COLUNAS
     assert df["data_publicacao"].tolist() == [date(2025, 9, 2)] * 25
     assert df["tipo"].tolist() == [TIPO] * 25
+    assert df["tipo_decisao"].tolist() == ["monocratica"] * 25
 
 
 def test_id_documento_e_o_do_link_da_decisao():
@@ -248,5 +249,5 @@ def test_busca_so_de_sumulas_traz_as_colunas_vazias():
     df = _resultado("Súmula de 2º Grau", texto)
 
     assert list(df.columns) == COLUNAS
-    assert df[["classe", "relator", "orgao_julgador", "instancia", "ementa"]].isna().all().all()
+    assert df[["classe", "relator", "orgao_julgador", "instancia", "ementa", "tipo_decisao"]].isna().all().all()
     assert df["inteiro_teor"].str.startswith("Enunciado.").all()

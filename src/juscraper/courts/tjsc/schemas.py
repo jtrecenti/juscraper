@@ -20,7 +20,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia, InstanciasMixin, instancia_do_orgao
+from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao, instancia_do_orgao
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 #: Os tipos de documento do formulário e o valor de cada um em ``selTipoDocumento[]``, nas cinco origens
@@ -47,6 +47,14 @@ _DO_PRIMEIRO_GRAU = ("Sentenças", "Despachos/Decisões do Primeiro Grau", "Term
 def instancia_do_tipo(tipo: str | None) -> Instancia | None:
     """De quem é o documento, pelo nome do tipo, que diz a instância; ``None`` nos do primeiro grau."""
     return None if tipo in _DO_PRIMEIRO_GRAU else instancia_do_orgao(tipo)
+
+
+def tipo_da_decisao(tipo: str | None) -> TipoDaDecisao | None:
+    """O tipo pelo nome do tipo de documento; ``None`` nos despachos e nos termos de audiência."""
+    if tipo == "Sentenças":
+        return "sentenca"
+    nome = tipo or ""
+    return "acordao" if nome.startswith("Acórdãos") else "monocratica" if nome.startswith("Decisões Mono") else None
 
 
 _OPCOES_DE_TIPO = Opcoes(
@@ -134,6 +142,7 @@ class OutputCJSGTJSC(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     id_jurisprudencia: str | None = None
     tipo_documento: str | None = None
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
 
 
 class InputBaixarAcordaosTJSC(InputBaixarDoCjsgBase):

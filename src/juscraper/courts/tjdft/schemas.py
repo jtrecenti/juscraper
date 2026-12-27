@@ -19,7 +19,7 @@ from ...schemas import (
     SearchBase,
     TamanhoPagina,
 )
-from ...schemas.cjsg import Instancia
+from ...schemas.cjsg import Instancia, TipoDaDecisao
 from .exceptions import MonocraticasSemDataDeJulgamentoWarning
 
 # Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400. É também o
@@ -63,4 +63,5 @@ class OutputCJSGTJDFT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacao
 
     data_hora_publicacao: datetime | None = None
     instancia: Instancia | None = None
+    tipo_decisao: TipoDaDecisao | None = None
     inteiro_teor: str | None = None

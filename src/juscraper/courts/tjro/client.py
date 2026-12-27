@@ -130,6 +130,10 @@ class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[
                 nas de 1º grau, como as sentenças. O filtro ``instancia`` é
                 outra coisa, o ``grau_jurisdicao``, que vale 2 também nas
                 turmas recursais.
+                ``tipo_decisao``, tirada de ``tipo``, é ``"acordao"``,
+                ``"monocratica"`` ou ``"sentenca"``. Sai vazia na ementa, no voto e
+                no relatório, que são partes do julgamento: filtrar por
+                ``"acordao"`` deixa uma linha por acórdão, sem a da ementa.
 
         Examples: Exemplo
             >>> import juscraper as jus

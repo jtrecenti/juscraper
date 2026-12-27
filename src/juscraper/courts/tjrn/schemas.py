@@ -18,7 +18,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia
+from ...schemas.cjsg import Instancia, TipoDaDecisao
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRNScraper``.
 Sistema = Literal["", "PJE", "SAJ"]
@@ -184,7 +184,8 @@ class OutputCJSGTJRN(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     classe: str | None = None
     colegiado: str | None = None
     instancia: Instancia | None = None
-    tipo_decisao: str | None = None
+    tipo_decisao: TipoDaDecisao | None = None
+    tipo_decisao_portal: str | None = None
     data_hora_julgamento: datetime | None = None
     data_hora_publicacao: datetime | None = None
     inteiro_teor: str | None = None
