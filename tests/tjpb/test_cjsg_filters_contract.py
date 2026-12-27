@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpb.download import SEARCH_URL, build_cjsg_payload
 from juscraper.courts.tjpb.schemas import LISTAS_DE_IDS, InputCJSGTJPB
 from tests._helpers import corpo_json_enviado, load_sample
@@ -119,14 +120,71 @@ def test_id_fora_da_lista_avisa_e_a_busca_segue(mocker, filtro):
 
 
 @responses.activate
-@pytest.mark.parametrize("filtro", list(LISTAS_DE_IDS))
-@pytest.mark.parametrize("nome", ["1ª Câmara Cível", "50,53", "５０"])
-def test_nome_no_lugar_do_id_levanta_antes_de_qualquer_pedido(filtro, nome):
+@pytest.mark.parametrize("nome", ["Apelação Cível", "50,53", "５０"])
+def test_nome_da_classe_levanta_antes_de_qualquer_pedido(nome):
     """Com o nome, a API respondia HTTP 500, depois das novas tentativas (26/12/2026)."""
-    with pytest.raises(ValidationError, match=f"id interno do PJe.*{LISTAS_DE_IDS[filtro][0]}"):
-        jus.scraper("tjpb").cjsg("dano moral", paginas=1, **{filtro: nome})
+    with pytest.raises(ValidationError, match=f"id interno do PJe.*{LISTAS_DE_IDS['id_classe'][0]}"):
+        jus.scraper("tjpb").cjsg("dano moral", paginas=1, id_classe=nome)
 
     assert not responses.calls
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("nome", "id_"),
+    [
+        ("Gabinete 02 - Desa. Maria de Fátima Moraes Bezerra Cavalcanti Maranhão", "18"),
+        ("Desa. Maria de Fatima Moraes Bezerra Cavalcanti Maranhao", "18"),
+        ("maria de fátima moraes bezerra cavalcanti maranhão", "18"),
+        ("Túlia Gomes de Souza Neves", "132"),
+        ("Des(a). Túlia Gomes de Souza Neves", "132"),
+        ("Leila Cristiani Correia de Freitas e Sousa", "139"),
+        ("Luiz Sílvio Ramalho Júnior", "16"),
+        # O nome inteiro escolhe entre os ids da mesma pessoa.
+        ("Des. José Aurélio da Cruz : Antigo", "13"),
+        ("Gabinete Vice-Presidência", "36"),
+    ],
+)
+def test_nome_do_relator_vale_com_e_sem_o_cargo(mocker, nome, id_):
+    mocker.patch("time.sleep")
+    add_get_classes()
+    add_get_lista("id_relator")
+    _add_busca()
+
+    jus.scraper("tjpb").cjsg("dano moral", paginas=1, id_relator=nome)
+
+    assert corpo_json_enviado(responses.calls[-1].request)["jurisprudencia"]["id_relator"] == id_
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("filtro", "nome", "mensagem"),
+    [
+        ("id_orgao_julgador", "5ª Câmara Cível", r"'6: 1ª Câmara Cível'.*3, 4, 11 e 12\), passe o id"),
+        ("id_relator", "Maria de Fátima Bezerra", r"'18: Gabinete 02 - Desa\. Maria.*para os que faltam, passe o id"),
+        ("id_relator", "João Batista Barbosa", r"mais de uma opção.*'127: Gabinete 18.*'93: Des\. João"),
+    ],
+)
+def test_nome_inexistente_ou_ambiguo_levanta_antes_da_busca(mocker, filtro, nome, mensagem):
+    mocker.patch("time.sleep")
+    add_get_classes()
+    add_get_lista(filtro)
+
+    with pytest.raises(ValueError, match=mensagem):
+        jus.scraper("tjpb").cjsg("dano moral", paginas=1, **{filtro: nome})
+
+    assert len(responses.calls) == 2  # o token e a lista
+
+
+@responses.activate
+def test_nome_com_a_lista_que_falha_levanta(mocker):
+    """Sem a lista não há id a enviar, e o nome daria HTTP 500."""
+    mocker.patch("time.sleep")
+    add_get_classes()
+    responses.add(responses.GET, LISTAS_DE_IDS["id_relator"][0], json=[])
+
+    with pytest.raises(PaginaInesperadaError, match=r"lista de opções de id_relator .* veio vazia"):
+        jus.scraper("tjpb").cjsg("dano moral", paginas=1, id_relator="João Benedito da Silva")
 
 
 @responses.activate
@@ -141,7 +199,7 @@ def test_listas_de_ids_sao_lidas_uma_vez_por_instancia(mocker):
     tjpb.cjsg("dano moral", paginas=1, id_classe=" 50 ")
     assert _pedidos(LISTAS_DE_IDS["id_classe"][0]) == 1
     tjpb.cjsg("dano moral", paginas=1, id_relator="18")
-    tjpb.cjsg("dano material", paginas=1, id_relator="18")
+    tjpb.cjsg("dano material", paginas=1, id_relator="Maria de Fátima Moraes Bezerra Cavalcanti Maranhão")
 
     assert _pedidos(LISTAS_DE_IDS["id_relator"][0]) == 1
     assert len(responses.calls) == 7  # três buscas, o token de cada uma e a lista

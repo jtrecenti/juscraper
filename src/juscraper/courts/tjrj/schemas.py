@@ -4,11 +4,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import BeforeValidator, Field, ValidationInfo, field_serializer, field_validator, model_validator
+from pydantic import BeforeValidator, Field, field_serializer, field_validator, model_validator
 
 from ...common.avisos import avisar
 from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
-from ...common.texto import e_codigo
+from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -37,7 +37,7 @@ _FAZENDARIA = "3"
 
 
 def codigos_de(filtro: str | None) -> list[str]:
-    """Os códigos de um filtro que os separa com ``;``."""
+    """Os códigos e os nomes de um filtro que os separa com ``;``."""
     return [codigo for parte in (filtro or "").split(";") if (codigo := parte.strip())]
 
 
@@ -106,17 +106,20 @@ class InputCJSGTJRJ(SearchBase, InstanciasMixin, RetomadaMixin):
     magistrado_codigo: str | None = Field(
         default=None,
         description=(
-            "Códigos do magistrado, separados por ``;``: o ``value`` da opção no combo ``cmbMagistrado`` do "
-            f"[formulário]({FORM_URL}). O nome e a vírgula levantam ``ValidationError``; o código que não existe dá "
-            "zero decisões, com aviso quando a busca inteira vem vazia."
+            f"Nome do magistrado, {PELO_NOME_DA_OPCAO}, com ou sem o título (``Des(a).``, ``Juiz(a)``, ``JDS. DES.``), "
+            "ou o código dele: o ``value`` da opção no combo ``cmbMagistrado`` do "
+            f"[formulário]({FORM_URL}). Para mais de um, separe com ``;``; a vírgula levanta ``ValidationError``. O "
+            "código que não existe dá zero decisões, com aviso quando a busca inteira vem vazia."
         ),
     )
     orgao_codigo: str | None = Field(
         default=None,
         description=(
-            "Códigos do órgão julgador, separados por ``;``, como ``magistrado_codigo``: o ``value`` da opção no "
-            "combo ``cmbOrgaoJulgador``, que muda com a origem e a competência escolhidas no "
-            "formulário (as câmaras criminais só aparecem na criminal)."
+            f"Nome do órgão julgador, {PELO_NOME_DA_OPCAO}, ou o código, separados por ``;`` como em "
+            "``magistrado_codigo``: o ``value`` da opção no combo ``cmbOrgaoJulgador``. O nome é procurado nas "
+            "competências e nas instâncias da busca. O das câmaras criminais e das turmas recursais criminais e "
+            "fazendárias, que o formulário só mostra com a competência escolhida, custa de um a três pedidos a mais, "
+            "uma vez por raspador; o código, nenhum."
         ),
     )
 
@@ -129,18 +132,15 @@ class InputCJSGTJRJ(SearchBase, InstanciasMixin, RetomadaMixin):
 
     @field_validator("magistrado_codigo", "orgao_codigo")
     @classmethod
-    def _codigos_separados_por_ponto_e_virgula(cls, value: str | None, info: ValidationInfo) -> str | None:
+    def _separados_por_ponto_e_virgula(cls, value: str | None) -> str | None:
+        # O nome vai ao download, que o leva ao codigo da opcao no formulario (``ColetaDoCjsg``): no lugar do codigo,
+        # ele da HTTP 500 em toda tentativa; o espaco em volta do codigo nao atrapalha (26/12/2026).
         # O JS do formulario junta os codigos escolhidos com ";" (``join(";")``)
         # e o servidor os separa do mesmo jeito; com virgula, responde HTTP 500
         # em toda tentativa (17/12/2026).
         if value is not None and "," in value:
-            raise ValueError(f'separe os codigos com ";", como o formulario do portal, e nao com virgula: {value!r}')
-        # O nome no lugar do codigo da HTTP 500 em toda tentativa; o espaco em volta do codigo nao atrapalha
-        # (26/12/2026).
-        if fora := [codigo for codigo in codigos_de(value) if not e_codigo(codigo)]:
             raise ValueError(
-                f"o TJRJ filtra pelo codigo, e nao pelo nome (recebido {fora}): use o value da opcao no combo "
-                f"{COMBO_DO_CODIGO[info.field_name or '']} do formulario, {FORM_URL}"
+                f'separe os codigos ou os nomes com ";", como o formulario do portal, e nao com virgula: {value!r}'
             )
         return value
 

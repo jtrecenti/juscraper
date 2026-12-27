@@ -46,13 +46,20 @@ class TestCJSGTJPB(CJSGComum):
             assert scraper.cjsg(TERMO, paginas=1, id_relator="999999").empty
 
     def test_filtro_id_orgao_julgador(self, scraper: TJPBScraper, brutos: list) -> None:
-        """Órgão 6, 1ª Câmara Cível."""
+        """Órgão 6, 1ª Câmara Cível; o nome dá o mesmo total."""
         com = scraper.cjsg_download(TERMO, paginas=1, id_orgao_julgador="6")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+        pelo_nome = scraper.cjsg_download(TERMO, paginas=1, id_orgao_julgador="1ª camara civel")
+        pd.testing.assert_frame_equal(scraper.cjsg_parse(pelo_nome), scraper.cjsg_parse(com))
+        assert total_da_pagina_1(_RESPOSTA, pelo_nome) == total_da_pagina_1(_RESPOSTA, com)
 
     def test_filtro_id_relator(self, scraper: TJPBScraper, brutos: list) -> None:
         com = scraper.cjsg_download(TERMO, paginas=1, id_relator="18")
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+        nome = "Maria de Fátima Moraes Bezerra Cavalcanti Maranhão"
+        pelo_nome = scraper.cjsg_download(TERMO, paginas=1, id_relator=nome)
+        pd.testing.assert_frame_equal(scraper.cjsg_parse(pelo_nome), scraper.cjsg_parse(com))
+        assert total_da_pagina_1(_RESPOSTA, pelo_nome) == total_da_pagina_1(_RESPOSTA, com)
 
     def test_filtro_id_origem(self, scraper: TJPBScraper, brutos: list) -> None:
         """O padrão é ``"8,2"``; só ``"8"`` deixa poucos resultados (13 de 49.764 sem data, em 17/12/2026)."""

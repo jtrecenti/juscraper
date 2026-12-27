@@ -7,6 +7,7 @@ from typing import ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
 
+from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...common.texto import e_codigo
 from ...schemas import (
     AutoChunkMixin,
@@ -49,13 +50,16 @@ class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     )
     id_orgao_julgador: str | None = Field(
         default=None,
-        description=f"Id interno do órgão julgador no PJe, {_onde_esta_o_id('id_orgao_julgador')}. O nome "
-        "levanta erro, e o id fora da lista, aviso.",
+        description=f"Nome do órgão julgador, {PELO_NOME_DA_OPCAO}, ou o id interno dele no PJe, "
+        f"{_onde_esta_o_id('id_orgao_julgador')}. A lista não traz todos os órgãos: os que faltam (em 26/12/2026, os "
+        "de id ``3``, ``4``, ``11`` e ``12``) só vão pelo id. O nome fora dela levanta erro, e o id, aviso.",
     )
     id_relator: str | None = Field(
         default=None,
-        description=f"Id interno do relator no PJe, {_onde_esta_o_id('id_relator')}. O nome levanta erro, e o "
-        "id fora da lista, aviso.",
+        description=f"Nome do relator, {PELO_NOME_DA_OPCAO}, ou o id interno dele no PJe, "
+        f"{_onde_esta_o_id('id_relator')}. O nome vale com ou sem o gabinete e o título que a lista põe antes dele. O "
+        "que tem mais de um id, como ``João Batista Barbosa``, levanta erro com eles. O nome fora da lista também "
+        "levanta erro, e o id, aviso.",
     )
     # Valores de ``ids_jurisdicoes`` em ``/api/pje/origens/list``. A lista separada
     # por vírgula é o formato do próprio backend, não uma lista do usuário.
@@ -74,18 +78,19 @@ class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
 
     @field_validator(*LISTAS_DE_IDS, mode="before", json_schema_input_type=int | str | None)
     @classmethod
-    def _exigir_id(cls, valor: object, info: ValidationInfo) -> object:
-        # Com o nome, ou com espaço em volta do id, a API responde HTTP 500 (26/12/2026). ``""`` é sem filtro, e fica
-        # como veio, para a pasta de ``retomada`` continuar a mesma.
+    def _id_ou_nome(cls, valor: object, info: ValidationInfo) -> object:
+        # Com o nome, ou com espaço em volta do id, a API responde HTTP 500 (26/12/2026): o download leva o nome do
+        # órgão e do relator ao id (``download.conferir_opcoes``). ``""`` é sem filtro, e fica como veio, para a pasta
+        # de ``retomada`` continuar a mesma.
         if not isinstance(valor, bool) and isinstance(valor, Integral):  # ``numpy.int64`` de uma coluna também
             return str(int(valor))
         if not isinstance(valor, str):
             return valor
         valor = valor.strip()
-        if valor and not e_codigo(valor):
+        if info.field_name == "id_classe" and valor and not e_codigo(valor):
             raise ValueError(
-                f"o TJPB filtra pelo id interno do PJe, e não pelo nome (recebido {valor!r}); o id é "
-                f"{_onde_esta_o_id(info.field_name or '')}"
+                f"o TJPB filtra a classe pelo id interno do PJe, e não pelo nome (recebido {valor!r}); o id é "
+                f"{_onde_esta_o_id('id_classe')}"
             )
         return valor
 

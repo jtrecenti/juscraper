@@ -12,7 +12,8 @@ from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demand
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.courts._cjsg import CjsgComCatalogos, sem_cpopg, sem_cposg
 from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg, rotulo_da_linha
 from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
 
@@ -28,7 +29,7 @@ if TYPE_CHECKING:
     from .download import ColetaDoCjsg
     from .schemas import InputCJSGTJRJ
 
-    _BaseTJRJ = CjsgDownloadScraper[InputCJSGTJRJ]
+    _BaseTJRJ = CjsgComCatalogos[InputCJSGTJRJ]
 else:
     _core_download = modulo_sob_demanda("juscraper.core.download")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
@@ -36,7 +37,7 @@ else:
     _download_mod = modulo_sob_demanda("juscraper.courts.tjrj.download")
     _parse_mod = modulo_sob_demanda("juscraper.courts.tjrj.parse")
     _schemas = modulo_sob_demanda("juscraper.courts.tjrj.schemas")
-    _BaseTJRJ = CjsgDownloadScraper
+    _BaseTJRJ = CjsgComCatalogos
 
     def __getattr__(nome: str) -> object:
         """Mantém ``abrir_formulario`` acessível para patches em testes sem carregar ``download`` no import."""
@@ -125,16 +126,19 @@ class TJRJScraper(PastaDeDownloadMixin, _BaseTJRJ):
         abrir = globals().get("abrir_formulario") or _download_mod.abrir_formulario
         formulario = functools.cache(lambda: abrir(self._request_with_retry))
 
-        coletas: list[ColetaDoCjsg] = []
+        # O formulário é adiado: a coleta que a pasta já tem inteira não o abre.
+        coletas: dict[str, ColetaDoCjsg] = {}
+        entre_pedidos = IntervaloEntrePedidos()
+        for origem in inp.origens.values():
+            coletas[origem] = _download_mod.ColetaDoCjsg(
+                inp, origem, formulario, self._request_with_retry, self.sleep_time,
+                da_pesquisa=coletas, catalogos=self._catalogos, entre_pedidos=entre_pedidos,
+            )
 
         def buscar(origem: str, da_busca: Retomada | None) -> list:
             # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                # O formulário é adiado: a coleta que a pasta já tem inteira não o abre.
-                coleta = _download_mod.ColetaDoCjsg(inp, origem, formulario, self._request_with_retry, self.sleep_time)
-                if inp.magistrado_codigo or inp.orgao_codigo:  # cada uma prende o HTML do formulário
-                    coletas.append(coleta)
-                return coleta.baixar(da_busca)
+                return coletas[origem].baixar(da_busca)
 
         try:
             paginas = _pagination.baixar_em_sequencia(
@@ -143,8 +147,7 @@ class TJRJScraper(PastaDeDownloadMixin, _BaseTJRJ):
         except ColetaParcialError as erro:
             erro.ajustar_resultado(_parse_mod.sem_processos_repetidos)  # a pasta guarda cada página como veio
             raise
-        if len(coletas) == len(inp.origens):  # a origem que a pasta já tem inteira não passa por ``buscar``
-            _download_mod.avisar_de_codigo_sem_decisao(coletas)
+        _download_mod.avisar_de_codigo_sem_decisao(list(coletas.values()))
         return paginas
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
@@ -196,13 +199,16 @@ class TJRJScraper(PastaDeDownloadMixin, _BaseTJRJ):
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_julgamento_*`` e
                 ``data_publicacao_*``.
-            ValidationError: Filtro inválido, o nome no lugar do código em
+            ValidationError: Filtro inválido, vírgula em
                 ``magistrado_codigo`` ou ``orgao_codigo``, ``ano_inicio`` depois de
                 ``ano_fim`` (o portal devolveria zero documentos), ou
                 ``pesquisa`` vazia, que o formulário não deixa buscar.
             ValueError: ``ano_inicio``, ``ano_fim`` ou ``competencia`` que o
                 formulário da origem não oferece (como ``ano_inicio=2020``
-                com ``origem="2"``), que o portal responderia com HTTP 500.
+                com ``origem="2"``), que o portal responderia com HTTP 500; ou nome
+                de magistrado ou de órgão fora do formulário, com os mais parecidos
+                (o órgão é procurado nas competências e nas instâncias da busca).
+                Sai antes da busca.
             PaginaInesperadaError: Formulário sem ``__VIEWSTATE``, página sem
                 ``DocumentosConsulta`` ou ``ResultConsulta``, primeira sem
                 ``TotalDocs``, ou página dentro do total vazia, incompleta ou
