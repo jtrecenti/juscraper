@@ -277,17 +277,18 @@ def test_desafio_no_meio_do_lote_preserva_as_linhas_anteriores(tjpe, obter):
     assert len(responses.calls) == 5
 
 
+@pytest.mark.parametrize(("erro", "trecho"), [
+    (SEM_PLAYWRIGHT, r"juscraper\[navegador\]"),
+    (NavegadorIndisponivelError("TJPE", "do Chromium", "playwright install chromium"), "playwright install chromium"),
+], ids=["sem_playwright", "sem_chromium"])
 @responses.activate
-def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
-    mocker.patch(
-        "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=SEM_PLAYWRIGHT,
-    )
+def test_sem_o_navegador_o_erro_chega_ao_usuario(tjpe, mocker, erro, trecho):
+    mocker.patch("juscraper.courts.tjpe.consulta_publica.obter_waf_token", side_effect=erro)
     _desafio()
 
-    # Sem a propagação, o ExtraAusenteError viraria linha só com id_cnj, como processo ausente.
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
-        tjpe.cpopg(CNJ)
+    # Sem a propagação, o erro viraria linha só com id_cnj, como processo ausente ou bloqueio do portal.
+    with pytest.raises(type(erro), match=trecho):
+        tjpe.cpopg([CNJ, OUTRO_CNJ])
 
 
 @responses.activate
@@ -304,18 +305,6 @@ def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mock
     # Sem a propagação, cada peça viraria warning e ``pecas`` sairia vazia.
     with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
-
-
-@responses.activate
-def test_sem_o_chromium_o_erro_chega_ao_usuario_e_nao_vira_bloqueio(tjpe, mocker):
-    mocker.patch(
-        "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=NavegadorIndisponivelError("TJPE", "do Chromium", "playwright install chromium"),
-    )
-    _desafio()
-
-    with pytest.raises(NavegadorIndisponivelError, match="playwright install chromium"):
-        tjpe.cpopg([CNJ, OUTRO_CNJ])
 
 
 @responses.activate
