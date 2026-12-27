@@ -32,6 +32,7 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
         le_o_termo='Na ementa; todas as palavras, menos "e" e "ou" minúsculos, que o portal ignora; aspas buscam a '
         "frase exata",
         monocraticas=False,
+        monocraticas_sem_termo=True,
         procura="ementa",
         padrao={"buscar_em": "ementa"},
     )
@@ -59,7 +60,7 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
         em março de 2025, achava 1.185 decisões na ementa e 6.222 no inteiro
         teor, com ``buscar_em="inteiro_teor"``. A busca com
         termo que os alcança avisa, com
-        :class:`~juscraper.common.avisos.TermoSoNaEmentaWarning`, salvo se a
+        :class:`~juscraper.common.exceptions.TermoSoNaEmentaWarning`, salvo se a
         chamada escolhe ``buscar_em``.
 
         Args:
@@ -96,7 +97,7 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
         Avisos:
             ``TermoSoNaEmentaWarning``: Busca com termo na ementa que alcança
             tipos quase sempre sem ementa. Subclasse de ``UserWarning``, em
-            ``juscraper.common.avisos``.
+            ``juscraper.common.exceptions``.
 
         Returns:
             Uma linha por decisão. ``instancia`` diz de quem ela é

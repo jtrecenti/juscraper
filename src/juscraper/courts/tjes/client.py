@@ -89,8 +89,7 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
             pesquisa: Termo de busca. Palavras soltas trazem as decisões com
                 qualquer uma delas; para exigir todas, ligue-as com ``AND``
                 (``"dano AND moral"``); aspas buscam a frase exata, como
-                ``busca_exata``. ``E`` não liga as palavras: conta como mais
-                uma.
+                ``busca_exata``. ``E`` não liga as palavras.
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJES) de :class:`InputCJSGTJES`.
 

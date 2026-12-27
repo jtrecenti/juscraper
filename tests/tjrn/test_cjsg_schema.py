@@ -9,7 +9,7 @@ import warnings
 import pytest
 from pydantic import ValidationError
 
-from juscraper.common.avisos import TermoSoNaEmentaWarning
+from juscraper.common.exceptions import TermoSoNaEmentaWarning
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from tests.tjrn._cjsg import FILTROS_SEM_EMENTA
 
@@ -148,3 +148,13 @@ def test_termo_na_ementa_avisa_dos_tipos_sem_ementa(filtros, avisa):
     mensagens = [str(aviso.message) for aviso in registro if aviso.category is TermoSoNaEmentaWarning]
     assert len(mensagens) == avisa
     assert all('buscar_em="inteiro_teor"' in mensagem for mensagem in mensagens)
+
+
+@pytest.mark.parametrize(
+    ("filtros", "cita_sentencas"), [({}, True), ({"grau": "2"}, False), ({"jurisdicoes": "TJ"}, False)]
+)
+def test_aviso_so_cita_as_sentencas_que_o_filtro_alcanca(filtros, cita_sentencas):
+    with pytest.warns(TermoSoNaEmentaWarning) as avisos:
+        InputCJSGTJRN(pesquisa="dano moral", **filtros)
+
+    assert ("sentenças" in str(avisos[0].message)) == cita_sentencas

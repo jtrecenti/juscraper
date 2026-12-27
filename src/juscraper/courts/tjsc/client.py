@@ -38,6 +38,7 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
         por_pagina="100",
         le_o_termo="Na ementa; todas as palavras; aspas buscam a frase exata",
         monocraticas=False,
+        monocraticas_sem_termo=True,
         procura="ementa",
         padrao={"buscar_em": "ementa"},
     )
@@ -69,7 +70,7 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
         "direito" achava 0 sentenças na ementa e 77.583 no inteiro teor, com
         ``buscar_em="inteiro_teor"``. A busca com
         termo que os alcança avisa, com
-        :class:`~juscraper.common.avisos.TermoSoNaEmentaWarning`, salvo se a
+        :class:`~juscraper.common.exceptions.TermoSoNaEmentaWarning`, salvo se a
         chamada escolhe ``buscar_em`` e não pede esses tipos.
 
         O portal só ordena pela data, e as decisões do mesmo dia trocam de lugar
@@ -105,7 +106,7 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
         Avisos:
             ``TermoSoNaEmentaWarning``: Busca com termo na ementa que alcança
             tipos quase sempre sem ementa. Subclasse de ``UserWarning``, em
-            ``juscraper.common.avisos``.
+            ``juscraper.common.exceptions``.
             ``UserWarning``: Registro sem número de processo (nem link nem texto
             ``<numero>/TJSC``), que sai com ``processo`` vazio; ou a busca
             inteira que, depois de repassar as páginas, ainda não soma o total; ou

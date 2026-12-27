@@ -452,11 +452,11 @@ filterwarnings = [
     # Busca do TJDFT por data de julgamento deixa de fora as monocráticas; o teste do aviso o captura.
     "ignore::juscraper.courts.tjdft.exceptions.MonocraticasSemDataDeJulgamentoWarning",
     # jus.cjsg em tribunais de escopo diferente avisa que as contagens não são comparáveis; o teste do aviso o captura.
-    "ignore::juscraper.common.avisos.EscoposDiferentesWarning",
+    "ignore::juscraper.common.exceptions.EscoposDiferentesWarning",
     # O cjsg do TJMT só de acórdãos e o do TJBA com termo avisam das monocráticas que ficam de fora; os testes o capturam.
-    "ignore::juscraper.common.avisos.MonocraticasDeForaWarning",
+    "ignore::juscraper.common.exceptions.MonocraticasDeForaWarning",
     # O cjsg do TJSC e do TJRN com termo na ementa avisa dos tipos sem ementa; os testes do aviso o capturam.
-    "ignore::juscraper.common.avisos.TermoSoNaEmentaWarning",
+    "ignore::juscraper.common.exceptions.TermoSoNaEmentaWarning",
 ]
 # Prazo por teste (pytest-timeout), local e no CI. Os `integration` ficam com PRAZO_INTEGRACAO (tests/conftest.py); os
 # notebooks rodam com --timeout=0 (o prazo é o --nbmake-timeout, por célula). Teste que precisa de mais tempo de propósito

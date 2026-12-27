@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from juscraper.common.avisos import MonocraticasDeForaWarning
+from juscraper.common.exceptions import MonocraticasDeForaWarning
 from juscraper.core.exceptions import PaginaInesperadaError, PastaRecusadaError
 from juscraper.courts.tjba.download import CLASSES_QUERY, ORGAOS_QUERY, RELATORES_QUERY
 from juscraper.courts.tjba.exceptions import AcordaosDoSajForaWarning

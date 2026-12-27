@@ -1,8 +1,9 @@
 """Baixa resultados brutos da pesquisa de jurisprudência do TJMT."""
 import requests
 
-from juscraper.common.avisos import MonocraticasDeForaWarning, avisar
+from juscraper.common.avisos import avisar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE
+from juscraper.common.exceptions import MonocraticasDeForaWarning
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import TRECHO_DO_CORPO, InvalidJSONResponseError
 from juscraper.core.http import RequestFn
@@ -208,7 +209,8 @@ def montar_busca(
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // quantidade, tribunal="TJMT")
     filtros = _filtros_da_api(inp)
     resposta = _RESPOSTAS[inp.tipo_consulta]
-    # Uma vez por busca, na primeira resposta, que na busca dividida por data é a do período inteiro.
+    # Uma vez por busca, e só com a contagem do período inteiro: a coleta retomada pode começar por uma janela dele.
+    periodo = (inp.data_publicacao_inicio, inp.data_publicacao_fim)
     a_avisar = [] if "tipo_consulta" in inp.model_fields_set else [_avisar_das_monocraticas]
 
     def _fetch_page(inicio: str | None, fim: str | None, pagina: int) -> dict:
@@ -224,7 +226,7 @@ def montar_busca(
                 exc.url, exc.status_code, exc.attempts, exc.content_type, exc.snippet, forma_errada=exc.forma_errada
             ) from exc
         validada = _validate_response(data, resp, resposta)
-        if a_avisar:
+        if a_avisar and (inicio, fim) == periodo:
             a_avisar.pop()(validada)
         return validada
 

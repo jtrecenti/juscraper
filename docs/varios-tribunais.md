@@ -127,7 +127,7 @@ df = jus.cjsg(["tjsp", "tjpr"], "dano moral", retomada="coleta")
 
 ## Um portal não é igual ao outro
 
-A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo padrão do próprio portal, e `paginas=1` não traz o mesmo número de decisões em todos. As contagens por tribunal, como as de `df.groupby("tribunal").size()`, não são comparáveis: com dois ou mais tribunais de escopo diferente, `jus.cjsg` emite um `EscoposDiferentesWarning` (subclasse de `UserWarning`, em `juscraper.common.avisos`), que agrupa os tribunais pelo que incluem (monocráticas, turmas recursais) e por como leem o termo.
+A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo padrão do próprio portal, e `paginas=1` não traz o mesmo número de decisões em todos. As contagens por tribunal, como as de `df.groupby("tribunal").size()`, não são comparáveis: com dois ou mais tribunais de escopo diferente, `jus.cjsg` emite um `EscoposDiferentesWarning` (subclasse de `UserWarning`, em `juscraper.common.exceptions`), que agrupa os tribunais pelo que incluem (monocráticas, turmas recursais) e por como leem o termo.
 
 Com mais de uma palavra em `pesquisa`, uns portais trazem as decisões com todas elas, e outros, com qualquer uma. O aviso diz quais. Para buscar uma expressão com o mesmo sentido em quase todos, ponha-a entre aspas (`'"dano moral"'`); no TJPB, as aspas não mudam a busca. As medições estão em [Duas palavras: as duas, ou qualquer uma](condutas-dos-sistemas.md#duas-palavras-as-duas-ou-qualquer-uma).
 

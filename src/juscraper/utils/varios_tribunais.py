@@ -12,7 +12,8 @@ from collections.abc import Callable, Container, Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypeVar, cast
 
-from juscraper.common.avisos import EscoposDiferentesWarning, avisar
+from juscraper.common.avisos import avisar
+from juscraper.common.exceptions import EscoposDiferentesWarning
 from juscraper.common.sob_demanda import pd
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError, causa_original
@@ -99,7 +100,11 @@ def buscar_em_varios(
     _recusar_ou_tirar(metodo, classes, _conferir_nos_schemas(metodo, classes, pesquisa, retomada, filtros), todos=todos)
 
     if metodo == "cjsg":
-        _avisar_dos_escopos({sigla: classe.ESCOPO_CJSG for sigla, classe in classes.items()})
+        com_termo, com_julgamento = bool(pesquisa.strip()), any(nome.startswith("data_julgamento") for nome in filtros)
+        _avisar_dos_escopos({
+            sigla: classe.ESCOPO_CJSG.na_busca(com_termo=com_termo, com_julgamento=com_julgamento)
+            for sigla, classe in classes.items()
+        })
 
     rotulo = f"jus.{metodo}()"
     tabelas, falhas = um_tribunal_por_vez(
@@ -142,6 +147,9 @@ def _avisar_dos_escopos(escopos: Mapping[str, EscopoDoCjsg]) -> None:
         "Com mais de uma palavra, a busca exige": _grupos(
             escopos, "palavras", {"todas": "todas em", "qualquer": "qualquer uma em", None: "não se sabe em"}
         ),
+        "A mesma decisão": _grupos(
+            escopos, "uma_linha_por_decisao", {True: "sai numa linha só em", False: "pode sair em duas linhas em"}
+        ),
     }
     lista = " ".join(f"{assunto}: {grupos}." for assunto, grupos in diferencas.items() if grupos)
     avisar(
@@ -152,7 +160,13 @@ def _avisar_dos_escopos(escopos: Mapping[str, EscopoDoCjsg]) -> None:
 
 
 def _escopo_comparado(escopo: EscopoDoCjsg) -> tuple[object, ...]:
-    return (escopo.monocraticas, escopo.turmas_recursais, escopo.procura, escopo.palavras)
+    return (
+        escopo.monocraticas,
+        escopo.turmas_recursais,
+        escopo.procura,
+        escopo.palavras,
+        escopo.uma_linha_por_decisao,
+    )
 
 
 def um_tribunal_por_vez(

@@ -35,6 +35,7 @@ class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[
         le_o_termo="Qualquer uma das palavras; `AND` exige todas, e aspas (ou `termo_exato`) buscam a frase exata. `E` "
         "não liga as palavras",
         monocraticas=False,
+        uma_linha_por_decisao=False,
         palavras="qualquer",
         padrao={"tipo": ['EMENTA', 'ACÓRDÃO']},
     )
@@ -65,8 +66,7 @@ class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[
             pesquisa: Termo de busca livre. Palavras soltas trazem as decisões
                 com qualquer uma delas; para exigir todas, ligue-as com ``AND``
                 (``"dano AND moral"``); aspas buscam a frase exata, como
-                ``termo_exato``. ``E`` não liga as palavras: conta como mais
-                uma.
+                ``termo_exato``. ``E`` não liga as palavras.
             paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. O
                 portal entrega só os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJRO) de :class:`InputCJSGTJRO`.

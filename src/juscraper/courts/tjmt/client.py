@@ -77,7 +77,7 @@ class TJMTScraper(ConstrutorMixin, CjsgDownloadScraper[InputCJSGTJMT]):
         """Busca acórdãos no TJMT; decisões monocráticas, só com ``tipo_consulta``, e sem os acórdãos.
 
         O padrão deixa as monocráticas de fora, e um
-        :class:`~juscraper.common.avisos.MonocraticasDeForaWarning` diz quantas
+        :class:`~juscraper.common.exceptions.MonocraticasDeForaWarning` diz quantas
         a mesma busca tem, pela contagem que já vem na resposta. Para ter os dois
         tipos, busque também com ``tipo_consulta="DecisaoMonocratica"`` e junte as
         tabelas; a coluna ``tipo`` diz o de cada linha. Os dois trazem as decisões

@@ -8,13 +8,14 @@ from __future__ import annotations
 import inspect
 import re
 import warnings
+from typing import Any
 
 import pandas as pd
 import pytest
 
 import juscraper as jus
 from juscraper import _SCRAPERS
-from juscraper.common.avisos import EscoposDiferentesWarning
+from juscraper.common.exceptions import EscoposDiferentesWarning
 from juscraper.schemas.cjsg import EscopoDoCjsg
 from tests._helpers import classe_da_sigla, gerador_docs
 
@@ -68,13 +69,13 @@ def test_a_tabela_da_documentacao_traz_todo_tribunal_com_cjsg():
     assert siglas == {sigla.upper() for sigla in SIGLAS}
 
 
-def _buscar(mocker, siglas: list[str]) -> list[str]:
+def _buscar(mocker, siglas: list[str], pesquisa: str = "dano moral", **filtros: Any) -> list[str]:
     """As mensagens de ``EscoposDiferentesWarning`` de um ``jus.cjsg`` com o ``cjsg`` dos tribunais trocado."""
     for sigla in siglas:
         mocker.patch.object(classe_da_sigla(sigla), "cjsg", return_value=pd.DataFrame({"processo": ["1"]}))
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
-        jus.cjsg(siglas, "dano moral")
+        jus.cjsg(siglas, pesquisa, **filtros)
     return [str(aviso.message) for aviso in avisos if aviso.category is EscoposDiferentesWarning]
 
 
@@ -99,3 +100,25 @@ def test_jus_cjsg_so_diz_o_que_muda(mocker):
 @pytest.mark.parametrize("siglas", [["tjsp"], ["tjac", "tjal"], ["tjrr", "tjrs"]])
 def test_jus_cjsg_nao_avisa_sem_diferenca_de_escopo(mocker, siglas):
     assert _buscar(mocker, siglas) == []
+
+
+_EM_MARCO = {"data_julgamento_inicio": "01/03/2025", "data_julgamento_fim": "31/03/2025"}
+
+
+def test_jus_cjsg_conta_o_tjdft_so_com_acordaos_na_busca_por_data_de_julgamento(mocker):
+    (com_tjsp,) = _buscar(mocker, ["tjdft", "tjsp"], **_EM_MARCO)
+    (com_tjrr,) = _buscar(mocker, ["tjdft", "tjrr"], **_EM_MARCO)
+
+    assert "Monocráticas" not in com_tjsp
+    assert "Monocráticas: entram em TJRR; ficam de fora em TJDFT." in com_tjrr
+
+
+def test_jus_cjsg_sem_termo_nao_fala_do_termo_e_conta_as_monocraticas(mocker):
+    """Sem termo, o TJRN e o TJSC trazem as monocráticas, que não têm a ementa em que ele seria procurado."""
+    assert _buscar(mocker, ["tjrn", "tjrr", "tjsc"], "", **_EM_MARCO) == []
+
+
+def test_jus_cjsg_avisa_da_decisao_em_duas_linhas(mocker):
+    (aviso,) = _buscar(mocker, ["tjro", "tjes"])
+
+    assert "A mesma decisão: sai numa linha só em TJES; pode sair em duas linhas em TJRO." in aviso

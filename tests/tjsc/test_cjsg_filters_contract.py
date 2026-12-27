@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
-from juscraper.common.avisos import TermoSoNaEmentaWarning
+from juscraper.common.exceptions import TermoSoNaEmentaWarning
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
 from juscraper.courts.tjsc.parse import cjsg_parse_manager
 from juscraper.courts.tjsc.schemas import TIPOS_DOCUMENTO, InputCJSGTJSC
@@ -186,6 +186,7 @@ def test_tipos_documento_sao_os_que_os_resultados_trazem():
     ("filtros", "avisa"),
     [
         ({}, True),
+        ({"buscar_em": None}, True),
         ({"buscar_em": "ementa"}, False),
         ({"buscar_em": "inteiro_teor"}, False),
         ({"pesquisa": " "}, False),

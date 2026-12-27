@@ -367,7 +367,7 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     próprio escopo: uns trazem só acórdãos, outros também monocráticas; uns
     procuram o termo na ementa, outros no texto inteiro; com duas palavras, uns
     exigem as duas, e outros, qualquer uma. Um
-    :class:`~juscraper.common.avisos.EscoposDiferentesWarning` por chamada diz o
+    :class:`~juscraper.common.exceptions.EscoposDiferentesWarning` por chamada diz o
     que muda entre os tribunais pedidos, e a página
     [Buscar em vários tribunais](../varios-tribunais.md) traz a tabela completa.
 

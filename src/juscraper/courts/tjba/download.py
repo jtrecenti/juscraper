@@ -29,7 +29,8 @@ para defeito ou para mudar esta lista. Entre parênteses, o que confere cada um.
 import functools
 from datetime import date
 
-from juscraper.common.avisos import MonocraticasDeForaWarning, avisar
+from juscraper.common.avisos import avisar
+from juscraper.common.exceptions import MonocraticasDeForaWarning
 from juscraper.common.identidade import impressao_dos_itens
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json

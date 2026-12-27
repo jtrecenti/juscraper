@@ -46,6 +46,7 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         le_o_termo="Qualquer uma das palavras; `AND` exige todas, e aspas buscam a frase exata. `E` não liga as "
         "palavras",
         monocraticas=False,
+        monocraticas_sem_termo=True,
         palavras="qualquer",
         padrao={"tipo_acordaos": True},
     )
@@ -137,7 +138,7 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         Vêm as decisões do 2º grau e das turmas recursais. Na busca com termo, o
         portal deixa de fora as monocráticas do PJe, o sistema atual, mesmo com os
         dois tipos ligados: um
-        :class:`~juscraper.common.avisos.MonocraticasDeForaWarning` avisa. Sem
+        :class:`~juscraper.common.exceptions.MonocraticasDeForaWarning` avisa. Sem
         termo, elas vêm.
 
         O portal desempata de um jeito diferente a cada pedido as decisões da
@@ -193,7 +194,7 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         Avisos:
             ``MonocraticasDeForaWarning``: Busca com termo e os dois tipos, que
             deixa de fora as monocráticas do PJe, publicadas de 2020 em diante.
-            Subclasse de ``UserWarning``, em ``juscraper.common.avisos``.
+            Subclasse de ``UserWarning``, em ``juscraper.common.exceptions``.
             ``UserWarning``: Na primeira divisão por data, com o total e o número
             aproximado de requisições, e, com ``auto_chunk=False``, quando a
             coleta para no teto.

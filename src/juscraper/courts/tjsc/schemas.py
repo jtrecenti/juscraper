@@ -5,7 +5,8 @@ from typing import ClassVar, Self
 
 from pydantic import Field, field_validator, model_validator
 
-from ...common.avisos import TermoSoNaEmentaWarning, avisar
+from ...common.avisos import avisar
+from ...common.exceptions import TermoSoNaEmentaWarning
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     BuscarEm,
@@ -86,6 +87,14 @@ class InputCJSGTJSC(SearchBase, InstanciasMixin, DataJulgamentoMixin, DataPublic
         if self.tipo_documento:
             self.recusar_junto_das_instancias("tipo_documento", "já diz a instância, no lugar de")
         return self
+
+    @model_validator(mode="before")
+    @classmethod
+    def _none_nao_escolhe_buscar_em(cls, dados: object) -> object:
+        """Tira o ``buscar_em=None``, que vale o padrão, para ele não contar como escolha em ``model_fields_set``."""
+        if isinstance(dados, dict) and dados.get("buscar_em", "") is None:
+            return {nome: valor for nome, valor in dados.items() if nome != "buscar_em"}
+        return dados
 
     @model_validator(mode="after")
     def _avisa_do_termo_na_ementa(self) -> Self:

@@ -28,6 +28,7 @@ class TJDFTScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJDFT]):
         por_pagina="40",
         le_o_termo="Na ementa, com sinônimos; todas as palavras; aspas buscam a frase exata",
         monocraticas=True,
+        monocraticas_com_julgamento=False,
         procura="ementa",
     )
     _cjsg_parse = staticmethod(cjsg_tabela)

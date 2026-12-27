@@ -536,7 +536,7 @@ def pagina_excecoes() -> str:
             "## Avisos do escopo do `cjsg`",
             "",
             "```{eval-rst}",
-            ".. automodule:: juscraper.common.avisos",
+            ".. automodule:: juscraper.common.exceptions",
             "   :members: EscoposDiferentesWarning, MonocraticasDeForaWarning, TermoSoNaEmentaWarning",
             "   :show-inheritance:",
             "```",
