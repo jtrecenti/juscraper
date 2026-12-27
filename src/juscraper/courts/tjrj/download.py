@@ -614,6 +614,7 @@ class ColetaDoCjsg:
         nome que falta.
         """
         yield _opcoes_do_combo(self.formulario_aberto.html, filtro)
+        self.entre_pedidos.marcar_pedido()  # o do formulário que acaba de abrir, de que o próximo se afasta
         for coleta in self.da_pesquisa.values():
             if coleta is not self:
                 with self.entre_pedidos.pedido(self.sleep_time):

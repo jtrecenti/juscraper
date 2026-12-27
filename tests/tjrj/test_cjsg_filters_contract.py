@@ -308,6 +308,22 @@ def test_orgao_inexistente_levanta_depois_das_listas_das_competencias_da_busca(m
 
 
 @responses.activate
+def test_as_listas_e_a_busca_respeitam_a_pausa(pausas):
+    _add_busca(origem_4=True)
+
+    with pytest.raises(ValueError, match="não está"):
+        jus.scraper("tjrj", sleep_time=7).cjsg("dano moral", paginas=1, orgao_codigo="Vigésima Câmara Criminal")
+    assert pausas == [7] * (len(responses.calls) - 1) == [7] * 4  # as duas origens e as três listas
+
+    pausas.clear()
+    jus.scraper("tjrj", sleep_time=7).cjsg(
+        "dano moral", paginas=1, ano_inicio=2024, competencia=2, turmas_recursais=False,
+        orgao_codigo="Primeira Câmara Criminal",
+    )
+    assert pausas == [7, 7]  # a lista e a busca
+
+
+@responses.activate
 def test_combo_sem_opcoes_nao_vira_nome_que_nao_existe():
     add_form_get(trocar(form_html(), 'name="ctl00$ContentPlaceHolder1$cmbMagistrado"', 'name="outro"'))
 
