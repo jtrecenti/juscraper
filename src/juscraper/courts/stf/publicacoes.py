@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 import functools
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Literal, TypeVar
 
 from juscraper.common.sob_demanda import modulo_sob_demanda, pd
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import HTTPScraper
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from juscraper.core import planilha as _planilha
     from juscraper.core import tabelas as _tabelas
     from juscraper.utils import params as _params
 
@@ -16,16 +19,18 @@ if TYPE_CHECKING:
     from . import informativos as _informativos
     from . import schemas as _schemas
 else:
+    _planilha = modulo_sob_demanda("juscraper.core.planilha")
     _tabelas = modulo_sob_demanda("juscraper.core.tabelas")
     _params = modulo_sob_demanda("juscraper.utils.params")
     _estatisticas = modulo_sob_demanda("juscraper.courts.stf.estatisticas")
     _informativos = modulo_sob_demanda("juscraper.courts.stf.informativos")
     _schemas = modulo_sob_demanda("juscraper.courts.stf.schemas")
 
+_T = TypeVar("_T")
+
 # Tira os cabeçalhos da API de jurisprudência, que a sessão manda por padrão.
 _HEADERS_DE_ARQUIVO = {"Accept": "*/*", "Origin": None, "Referer": None}
-# Como começam a planilha e a página salva.
-_INICIO_DOS_ARQUIVOS = (b"PK\x03\x04", b"MIME-Version:")
+_INICIO_DA_PAGINA_SALVA = b"MIME-Version:"
 
 
 class PublicacoesMixin(HTTPScraper):
@@ -35,19 +40,35 @@ class PublicacoesMixin(HTTPScraper):
     def _arquivos_baixados(self) -> dict[str, bytes]:
         return {}
 
-    def _arquivo_publicado(self, url: str) -> bytes:
-        """O conteúdo do arquivo, pedido só na primeira vez que este raspador o usa."""
-        if url not in self._arquivos_baixados:
-            with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                resposta = self._request_with_retry("GET", url, perfil="documento", headers=_HEADERS_DE_ARQUIVO)
-            if not resposta.content.startswith(_INICIO_DOS_ARQUIVOS):
-                raise PaginaInesperadaError(
-                    f"STF: {url} respondeu {resposta.headers.get('Content-Type')!r} no lugar do arquivo; "
-                    "tente de novo mais tarde.",
-                    tribunal="STF", etapa="arquivo", url=url,
-                )
-            self._arquivos_baixados[url] = resposta.content
-        return self._arquivos_baixados[url]
+    def _baixar_publicado(self, url: str) -> bytes:
+        """O arquivo cru, num pedido; levanta quando o site responde outra coisa."""
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            resposta = self._request_with_retry("GET", url, perfil="documento", headers=_HEADERS_DE_ARQUIVO)
+        if not resposta.content.startswith((_planilha.INICIO_DO_ZIP, _INICIO_DA_PAGINA_SALVA)):
+            raise PaginaInesperadaError(
+                f"STF: {url} respondeu {resposta.headers.get('Content-Type')!r} no lugar do arquivo; "
+                "tente de novo mais tarde.",
+                tribunal="STF", etapa="arquivo", url=url,
+            )
+        return resposta.content
+
+    def _ler_publicado(self, url: str, ler: Callable[[bytes], _T]) -> _T:
+        """O arquivo lido por ``ler``, pedido só na primeira vez que este raspador o usa.
+
+        Só fica guardado o arquivo que ``ler`` conseguiu ler: o que veio cortado é
+        pedido de novo na próxima chamada.
+        """
+        conteudo = self._arquivos_baixados.get(url) or self._baixar_publicado(url)
+        try:
+            lido = ler(conteudo)
+        except PaginaInesperadaError:
+            raise
+        except (ValueError, LookupError) as erro:
+            raise PaginaInesperadaError(
+                f"STF: {url} veio cortado ou mudou de formato ({erro}).", tribunal="STF", etapa="arquivo", url=url,
+            ) from erro
+        self._arquivos_baixados[url] = conteudo
+        return lido
 
     def listar_informativos(self) -> pd.DataFrame:
         """Lista os julgados de todos os Informativos do STF, desde o nº 1, de agosto de 1995.
@@ -80,7 +101,7 @@ class PublicacoesMixin(HTTPScraper):
             >>> informativos = stf.listar_informativos()
             >>> penais = informativos[informativos["ramo_direito"].str.contains("Direito Penal", na=False)]
         """
-        return _informativos.parse_informativos(self._arquivo_publicado(_informativos.INFORMATIVOS_URL))
+        return self._ler_publicado(_informativos.INFORMATIVOS_URL, _informativos.parse_informativos)
 
     def listar_estatisticas(
         self, serie: Literal["movimento", "classes", "controle_concentrado"] = "movimento"
@@ -122,7 +143,8 @@ class PublicacoesMixin(HTTPScraper):
         inp = _params.validar_entrada(
             _schemas.InputListarEstatisticasSTF, "STFScraper.listar_estatisticas()", {"serie": serie}
         )
-        conteudo = self._arquivo_publicado(_estatisticas.SERIES[inp.serie].url)
-        return _tabelas.tabela(
-            _estatisticas.parse_estatisticas(conteudo, inp.serie), _estatisticas.COLUNAS_ESTATISTICAS
+        linhas = self._ler_publicado(
+            _estatisticas.SERIES[inp.serie].url,
+            lambda conteudo: _estatisticas.parse_estatisticas(conteudo, inp.serie),
         )
+        return _tabelas.tabela(linhas, _estatisticas.COLUNAS_ESTATISTICAS)

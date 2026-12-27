@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 import re
 import zipfile
+import zlib
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 
@@ -45,12 +46,14 @@ def ler_xlsx(conteudo: bytes) -> dict[str, list[list[Celula]]]:
     arquivo pula não sai.
 
     Raises:
-        zipfile.BadZipFile: ``conteudo`` não é um zip, ou está cortado.
-        KeyError: O zip não é um ``.xlsx``.
+        ValueError: ``conteudo`` não é um ``.xlsx``, ou está cortado ou corrompido.
     """
-    with zipfile.ZipFile(io.BytesIO(conteudo)) as arquivo:
-        textos = _textos_compartilhados(arquivo)
-        return {nome: list(_linhas(arquivo, caminho, textos)) for nome, caminho in _abas(arquivo)}
+    try:
+        with zipfile.ZipFile(io.BytesIO(conteudo)) as arquivo:
+            textos = _textos_compartilhados(arquivo)
+            return {nome: list(_linhas(arquivo, caminho, textos)) for nome, caminho in _abas(arquivo)}
+    except (zipfile.BadZipFile, zlib.error, EOFError, LookupError, lxml_etree.XMLSyntaxError) as erro:
+        raise ValueError(f"não é uma planilha .xlsx inteira ({type(erro).__name__}: {erro})") from erro
 
 
 def _raiz(arquivo: zipfile.ZipFile, caminho: str) -> lxml_etree._Element:
@@ -79,16 +82,16 @@ def _textos_compartilhados(arquivo: zipfile.ZipFile) -> list[str]:
 
 
 def _linhas(arquivo: zipfile.ZipFile, caminho: str, textos: list[str]) -> Iterator[list[Celula]]:
-    """As linhas da aba, sem montar a árvore inteira: o XML da planilha dos informativos passa de 60 MB."""
-    xml = io.BytesIO(arquivo.read(caminho))
-    for _evento, linha in lxml_etree.iterparse(xml, tag=f"{_NS}row", resolve_entities=False, huge_tree=True):
-        celulas: list[Celula] = []
-        for celula in linha.iter(f"{_NS}c"):
-            coluna = _indice_da_coluna(celula.get("r"), len(celulas))
-            celulas.extend([None] * (coluna - len(celulas)))
-            celulas.append(_valor(celula, textos))
-        yield celulas
-        linha.clear()  # libera as células já lidas; a linha vazia que sobra pesa pouco
+    """As linhas da aba, lidas aos poucos: o XML da planilha dos informativos passa de 60 MB."""
+    with arquivo.open(caminho, mode="r") as xml:
+        for _evento, linha in lxml_etree.iterparse(xml, tag=f"{_NS}row", resolve_entities=False, huge_tree=True):
+            celulas: list[Celula] = []
+            for celula in linha.iter(f"{_NS}c"):
+                coluna = _indice_da_coluna(celula.get("r"), len(celulas))
+                celulas.extend([None] * (coluna - len(celulas)))
+                celulas.append(_valor(celula, textos))
+            yield celulas
+            linha.clear()  # libera as células já lidas; a linha vazia que sobra pesa pouco
 
 
 def _indice_da_coluna(referencia: str | None, seguinte: int) -> int:

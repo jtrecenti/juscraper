@@ -16,9 +16,10 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.courts.stf import estatisticas
 from juscraper.courts.stf.estatisticas import SERIES, parse_estatisticas
 from juscraper.courts.stf.informativos import INFORMATIVOS_URL, parse_informativos
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, trocar_todas
 
 openpyxl = import_module("openpyxl")
 
@@ -116,6 +117,14 @@ def test_planilha_de_outro_formato_levanta(informativos, mudar, mensagem):
         parse_informativos(_alterar(informativos, mudar))
 
 
+def test_julgado_sem_numero_nao_muda_os_outros(informativos):
+    df = parse_informativos(_alterar(informativos, lambda aba: setattr(aba["C3"], "value", None)))
+
+    assert df["processo"].iloc[0] == "ADI 2945"
+    assert df["processo"].isna().tolist() == [False, True, *[False] * 6]
+    assert df["numero"].dtype == "Int64"
+
+
 # --- estatísticas ----------------------------------------------------------------------
 
 
@@ -191,6 +200,40 @@ def test_pagina_no_lugar_do_arquivo_levanta_e_nao_fica_guardada(stf, metodo, inf
     assert len(getattr(stf, metodo)()) > 0
 
 
+@pytest.mark.parametrize("estragar", [
+    lambda certo: certo[: len(certo) // 2],
+    lambda _: _sample("movimento"),
+    lambda certo: _alterar(certo, lambda aba: setattr(aba["AB2"], "value", "sobra")),
+    lambda certo: _alterar(certo, lambda aba: setattr(aba["C2"], "value", "1, 2")),
+], ids=["cortado", "outro-formato", "celula-a-mais", "numero-que-e-texto"])
+@responses.activate
+def test_informativos_estragados_levantam_e_sao_pedidos_de_novo(stf, informativos, estragar):
+    responses.add(responses.GET, INFORMATIVOS_URL, body=estragar(informativos))
+    responses.add(responses.GET, INFORMATIVOS_URL, body=informativos)
+
+    with pytest.raises(PaginaInesperadaError, match="cortado ou mudou de formato"):
+        stf.listar_informativos()
+    assert len(stf.listar_informativos()) == 8
+
+
+@responses.activate
+def test_linha_do_movimento_com_celula_a_mais_levanta(stf):
+    responses.add(responses.GET, SERIES["movimento"].url, body=_trocar_no_html("movimento", ("112.938", "1</td><td>2")))
+
+    with pytest.raises(PaginaInesperadaError, match="cortado ou mudou de formato"):
+        stf.listar_estatisticas()
+
+
+def test_ano_que_falta_na_tabela_por_resultado_levanta(monkeypatch):
+    todas = vars(estatisticas)["_linhas_por_resultado"]
+    monkeypatch.setattr(
+        estatisticas, "_linhas_por_resultado", lambda tabelas: [n for n in todas(tabelas) if n["ano"] != 2025]
+    )
+
+    with pytest.raises(PaginaInesperadaError, match="decisões finais que não batem"):
+        parse_estatisticas(_sample("controle_concentrado"), "controle_concentrado")
+
+
 @responses.activate
 def test_arquivo_que_saiu_do_ar_levanta_o_404(stf):
     responses.add(responses.GET, INFORMATIVOS_URL, status=404)
@@ -205,8 +248,7 @@ def _trocar_no_html(serie: str, *trocas: tuple[str, str]) -> bytes:
     [html] = [p for p in email.message_from_bytes(conteudo).walk() if p.get_content_type() == "text/html"]
     texto = quopri.decodestring(str(html.get_payload())).decode("utf-8")
     for de, para in trocas:
-        assert de in texto
-        texto = texto.replace(de, para)
+        texto = trocar_todas(texto, de, para)
     inicio = conteudo[: conteudo.index(b"=EF=BB=BF")]
     return inicio + quopri.encodestring(texto.encode()) + b"\n--boundary1--\n"
 
@@ -289,5 +331,5 @@ def test_planilha_das_classes_cortada_levanta(cortar, mensagem):
 
 
 def test_pagina_salva_no_lugar_da_planilha_das_classes_levanta():
-    with pytest.raises(PaginaInesperadaError, match=r"não é uma planilha \.xlsx"):
+    with pytest.raises(ValueError, match=r"não é uma planilha \.xlsx"):
         parse_estatisticas(_sample("movimento"), "classes")

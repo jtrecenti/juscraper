@@ -90,7 +90,7 @@ def recortar_pagina(conteudo: bytes) -> bytes:
 def main() -> None:
     """Captura os quatro arquivos."""
     stf = STFScraper()
-    baixar = stf._arquivo_publicado  # noqa: SLF001 - o arquivo cru, sem o parser  # pylint: disable=protected-access
+    baixar = stf._baixar_publicado  # noqa: SLF001 - o arquivo cru, sem o parser  # pylint: disable=protected-access
     dump(samples_dir_for("stf", "listar_informativos") / "informativos.xlsx",
          recortar_planilha(baixar(INFORMATIVOS_URL)))
     pasta = samples_dir_for("stf", "listar_estatisticas")

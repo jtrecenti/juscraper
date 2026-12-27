@@ -54,6 +54,7 @@ def parse_informativos(conteudo: bytes) -> pd.DataFrame:
 
     Raises:
         PaginaInesperadaError: A planilha veio sem a aba, sem linhas ou sem alguma das colunas.
+        ValueError: O arquivo não é uma planilha inteira, ou um valor não é do tipo da coluna.
     """
     linhas = ler_xlsx(conteudo).get(_ABA) or [[]]
     cabecalho = [str(nome) for nome in linhas[0]]
@@ -69,10 +70,15 @@ def parse_informativos(conteudo: bytes) -> pd.DataFrame:
     julgados = [
         dict(zip(nomes, [*linha, *[None] * (len(nomes) - len(linha))], strict=True)) for linha in linhas[1:]
     ]
+    processos = [
+        None if None in (julgado["classe"], julgado["numero"]) else f"{julgado['classe']} {julgado['numero']}"
+        for julgado in julgados
+    ]
     datas = [_data(julgado["data_julgamento"]) or pd.NaT for julgado in julgados]
     df = pd.DataFrame(julgados, columns=nomes)
     df["data_julgamento"] = pd.Series(datas, index=df.index, dtype="object")
     # Sem o ``Int64``, a coluna com vazios sairia em ``float`` (o tema ``304.0``).
     df["tema_repercussao_geral"] = df["tema_repercussao_geral"].astype("Int64")
-    df.insert(1, "processo", df["classe"] + " " + df["numero"].astype(str))
+    df["numero"] = df["numero"].astype("Int64")
+    df.insert(1, "processo", processos)
     return df

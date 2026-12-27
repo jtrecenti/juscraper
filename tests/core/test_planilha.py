@@ -109,5 +109,5 @@ def test_celula_sem_referencia_erro_formula_e_anotacao_fonetica():
 
 
 def test_o_que_nao_e_planilha_levanta():
-    with pytest.raises(zipfile.BadZipFile):
+    with pytest.raises(ValueError, match="BadZipFile"):
         ler_xlsx(b"<html>manutencao</html>")

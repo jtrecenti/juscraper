@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING, NamedTuple, NoReturn
 
 from juscraper.common.texto import chave_de_comparacao
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.core.html import parse_html
-from juscraper.core.planilha import INICIO_DO_ZIP, Celula, ler_xlsx
+from juscraper.core.html import element_text, parse_html
+from juscraper.core.planilha import Celula, ler_xlsx
 
 if TYPE_CHECKING:
     from lxml.html import HtmlElement
@@ -87,7 +87,7 @@ def _tabelas_do_mhtml(conteudo: bytes, serie: str) -> list[_Tabela]:
         _Tabela(
             *_posicao(tabela),
             # O ``<br>`` separa palavras ("NEGADO<br>SEGUIMENTO"); o ``split`` tira também o ``&nbsp;`` da célula vazia.
-            [[" ".join(" ".join(celula.itertext()).split()) for celula in linha.iter("td", "th")]
+            [[" ".join(element_text(celula, " ").split()) for celula in linha.iter("td", "th")]
              for linha in tabela.iter("tr")],
         )
         for tabela in parse_html(corpo.decode("utf-8-sig")).iter("table")
@@ -178,17 +178,15 @@ def _celulas_conferidas(tabela: _Tabela) -> list[tuple[str, str, int]]:
         if texto
     ]
     dados = [celula for celula in celulas if _SOMA not in celula[:2]]
-    por_linha: Counter[str] = Counter()
-    por_coluna: Counter[str] = Counter()
+    # O ``Counter`` compara a chave ausente como zero: a soma que o STF deixou em branco.
+    somas = Counter({(linha, coluna): n for linha, coluna, n in celulas if _SOMA in (linha, coluna)})
+    esperadas: Counter[tuple[str, str]] = Counter()
     for linha, coluna, n in dados:
-        por_linha[linha] += n
-        por_coluna[coluna] += n
-    somas = {(linha, coluna): n for linha, coluna, n in celulas if _SOMA in (linha, coluna)}
-    esperadas = {(_SOMA, coluna): por_coluna[coluna] for coluna in cabecalho[1:] if coluna != _SOMA}
-    if _SOMA in cabecalho:
-        esperadas |= {(linha, _SOMA): n for linha, n in por_linha.items()}
-        esperadas[_SOMA, _SOMA] = sum(por_linha.values())
-    if any(somas.get(chave, 0) != n for chave, n in esperadas.items()):
+        esperadas[_SOMA, coluna] += n
+        if _SOMA in cabecalho:
+            esperadas[linha, _SOMA] += n
+            esperadas[_SOMA, _SOMA] += n
+    if somas != esperadas:
         _recusar(_CONTROLE, "trouxe uma tabela cuja soma não confere")
     return dados
 
@@ -214,15 +212,21 @@ def _linhas_por_resultado(candidatas: list[_Tabela]) -> list[dict]:
     ]
 
 
+def _conferir_resultados(por_classe: list[dict], por_resultado: list[dict]) -> None:
+    """O total de cada ano por resultado é o das decisões finais por classe, que começam antes."""
+    resultados = _por_ano(por_resultado)
+    inicio = min(resultados, default=0)
+    finais = _por_ano(n for n in por_classe if n["indicador"] == "decisoes_finais" and n["ano"] >= inicio)
+    if finais != resultados:
+        _recusar(_CONTROLE, "trouxe decisões finais que não batem entre a tabela por classe e a por resultado")
+
+
 def _parse_controle_concentrado(conteudo: bytes) -> list[dict]:
     tabelas = _tabelas_do_mhtml(conteudo, _CONTROLE)
     com_soma = [tabela for tabela in tabelas if tabela.linhas and tabela.linhas[-1][0] == _SOMA]
     por_classe = _linhas_por_classe(tabelas, [tabela for tabela in com_soma if "ADI" in tabela.linhas[0]])
     por_resultado = _linhas_por_resultado([tabela for tabela in com_soma if "ADI" not in tabela.linhas[0]])
-    # O total de cada ano por resultado é o das decisões finais por classe, que começam antes.
-    finais = _por_ano(linha for linha in por_classe if linha["indicador"] == "decisoes_finais")
-    if any(finais[ano] != n for ano, n in _por_ano(por_resultado).items()):
-        _recusar(_CONTROLE, "trouxe decisões finais que não batem entre a tabela por classe e a por resultado")
+    _conferir_resultados(por_classe, por_resultado)
     anos = [ano for tabela in tabelas if (ano := _ano_da_atualizacao(tabela.titulo)) is not None]
     if len(anos) != 1:
         _recusar(_CONTROLE, "veio sem a data em que foi gerado")
@@ -271,8 +275,6 @@ def _linhas_da_aba(aba: list[list[Celula]], indicador: str) -> Iterator[dict]:
 
 
 def _parse_classes(conteudo: bytes) -> list[dict]:
-    if not conteudo.startswith(INICIO_DO_ZIP):
-        _recusar(_CLASSES, "não é uma planilha .xlsx")
     abas = ler_xlsx(conteudo)
     linhas = []
     for nome, indicador in _ABAS_DAS_CLASSES.items():
