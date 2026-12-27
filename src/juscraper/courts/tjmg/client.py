@@ -257,8 +257,9 @@ class TJMGScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJMG]):
                 ``inteiro_teor``, ``tipo_documento``, ``id_acordao`` e ``base``. ``instancia``
                 é ``"turma_recursal"`` nas bases das turmas e ``"segundo_grau"`` nas
                 demais. ``tipo_decisao`` é ``"acordao"`` na base dos acórdãos e nos arquivos
-                "Acórdão" das turmas, ``"monocratica"`` na das monocráticas, e vazia nos
-                votos, nas atas, nas ementas e nas decisões da Vice-Presidência. As
+                "Acórdão" das turmas, ``"monocratica"`` na das monocráticas e
+                ``"decisao_presidencia"`` na da Vice-Presidência; nos outros arquivos
+                das turmas, é ``"voto"``, ``"ata"`` ou ``"ementa"``. As
                 monocráticas e a Vice-Presidência trazem a decisão inteira em
                 ``inteiro_teor``; as turmas recursais só dão o arquivo, que
                 :meth:`baixar_acordaos` baixa, numa linha por arquivo: até 2018,

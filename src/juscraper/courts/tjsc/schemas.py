@@ -49,12 +49,20 @@ def instancia_do_tipo(tipo: str | None) -> Instancia | None:
     return None if tipo in _DO_PRIMEIRO_GRAU else instancia_do_orgao(tipo)
 
 
+#: O começo do nome do tipo de documento -> ``tipo_decisao``. O portal junta despachos e decisões num tipo só.
+_TIPO_DO_COMECO: dict[str, TipoDaDecisao] = {
+    "Acórdãos": "acordao",
+    "Decisões Monocráticas": "monocratica",
+    "Sentenças": "sentenca",
+    "Despachos/Decisões da Vice-Presidência": "decisao_presidencia",
+    "Despachos/Decisões do Primeiro Grau": "decisao_primeiro_grau",
+    "Termos de Audiência": "termo_audiencia",
+}
+
+
 def tipo_da_decisao(tipo: str | None) -> TipoDaDecisao | None:
-    """O tipo pelo nome do tipo de documento; ``None`` nos despachos e nos termos de audiência."""
-    if tipo == "Sentenças":
-        return "sentenca"
-    nome = tipo or ""
-    return "acordao" if nome.startswith("Acórdãos") else "monocratica" if nome.startswith("Decisões Mono") else None
+    """O tipo pelo nome do tipo de documento."""
+    return next((valor for comeco, valor in _TIPO_DO_COMECO.items() if (tipo or "").startswith(comeco)), None)
 
 
 _OPCOES_DE_TIPO = Opcoes(

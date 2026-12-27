@@ -136,8 +136,10 @@ _INSTANCIA_DO_TRIBUNAL: dict[object, Instancia] = {
 }
 
 
-#: ``tipo_documento`` -> ``tipo_decisao``. A "Admissibilidade" dos recursos aos tribunais superiores fica de fora.
-_TIPO_DO_ROTULO: dict[object, TipoDaDecisao] = {'Acordao': 'acordao', 'Monocratica': 'monocratica'}
+#: ``tipo_documento`` -> ``tipo_decisao``.
+_TIPO_DO_ROTULO: dict[object, TipoDaDecisao] = {
+    'Acordao': 'acordao', 'Monocratica': 'monocratica', 'Admissibilidade': 'admissibilidade',
+}
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:

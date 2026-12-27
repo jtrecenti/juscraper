@@ -550,9 +550,10 @@ usava os nomes ou os comportamentos antigos.
 
 ### `cjsg`: a coluna `tipo_decisao` com os mesmos valores em todos os tribunais (depois da 0.7.0)
 
-`tipo_decisao` diz o que é cada decisão com três valores, os mesmos em todo
-`cjsg`: `"acordao"`, `"monocratica"` e `"sentenca"`. Sai vazia quando o portal
-não diz o tipo ou quando o documento não é nenhum dos três. Em dois tribunais,
+`tipo_decisao` diz o que é cada decisão com os mesmos valores em todo `cjsg`:
+`"acordao"`, `"monocratica"`, `"sentenca"` e, para os outros documentos que
+alguns portais publicam, os da [lista de tipos](varios-tribunais.md#tipos-de-decisao).
+Sai vazia quando o portal não diz o tipo. Em dois tribunais,
 a coluna já existia com o rótulo do portal, que passa para
 `tipo_decisao_portal`, sem mudança:
 
@@ -561,7 +562,7 @@ a coluna já existia com o rótulo do portal, que passa para
 | TJBA | `"ACORDAO"` | `"acordao"` |
 | TJBA | `"DECISAO_MONOCRATICA"` | `"monocratica"`, ou vazia nas que vieram do SAJ, que na conferência eram todas acórdãos |
 | TJRN | `"Acórdão"` | `"acordao"` |
-| TJRN | `"Decisão"` | `"monocratica"`, ou vazia nas do 1º grau |
+| TJRN | `"Decisão"` | `"monocratica"`, ou `"decisao_primeiro_grau"` nas do 1º grau |
 | TJRN | `"Sentença"` | `"sentenca"` |
 
 ```python

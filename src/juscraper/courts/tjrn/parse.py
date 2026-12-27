@@ -71,10 +71,13 @@ TIPOS_DA_PASTA_ANTIGA: dict[str, TipoDaDecisao | None] = {
 }
 
 
+_TIPO_DA_DECISAO_NO_GRAU: dict[str, TipoDaDecisao] = {"1": "decisao_primeiro_grau", "2": "monocratica"}
+
+
 def _tipo_da_decisao(rotulo: str | None, grau: object) -> TipoDaDecisao | None:
     """O tipo pelo rótulo do portal; a "Decisão" só é monocrática no 2º grau: no 1º, é a do juiz fora da sentença."""
-    if rotulo == "Decisão" and str(grau) == "2":
-        return "monocratica"
+    if rotulo == "Decisão":
+        return _TIPO_DA_DECISAO_NO_GRAU.get(str(grau))
     return TIPOS_DA_PASTA_ANTIGA.get(rotulo or "")
 
 

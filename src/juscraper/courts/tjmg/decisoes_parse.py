@@ -156,11 +156,16 @@ def _tabela(linhas: list[dict[str, str | None]], colunas: list[str]) -> pd.DataF
     return df
 
 
+_TIPO_DA_BASE: dict[str | None, TipoDaDecisao] = {
+    "monocraticas": "monocratica", "vice_presidencia": "decisao_presidencia",
+}
+#: O primeiro nome do documento das turmas, que segue com a sessão no sistema antigo ("Voto de Sessão").
+_TIPO_DO_DOCUMENTO: dict[str, TipoDaDecisao] = {"Acórdão": "acordao", "Voto": "voto", "Ata": "ata", "Ementa": "ementa"}
+
+
 def _tipo_da_decisao(base: str | None, documento: str | None) -> TipoDaDecisao | None:
-    """O tipo pela base das monocráticas ou pelo documento das turmas; ``None`` nas atas, nos votos e na Vice."""
-    if base == "monocraticas":
-        return "monocratica"
-    return "acordao" if documento == "Acórdão" else None
+    """O tipo pela base das monocráticas e da Vice-Presidência ou, nas turmas recursais, pelo documento."""
+    return _TIPO_DA_BASE.get(base) or _TIPO_DO_DOCUMENTO.get((documento or "").partition(" ")[0])
 
 
 def decisoes_parse(paginas: list[str]) -> pd.DataFrame:

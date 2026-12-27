@@ -142,11 +142,14 @@ _COLUNAS = [
 ]
 
 
+_TIPO_DO_ROTULO: dict[str, TipoDaDecisao] = {
+    "Acórdão": "acordao", "Decisão Terminativa": "monocratica", "Súmula": "sumula", "Tese": "tese",
+}
+
+
 def _tipo_da_decisao(rotulo: str) -> TipoDaDecisao | None:
-    """O tipo pela etiqueta do portal ("Acórdão de 2º Grau"); ``None`` nas súmulas e nas teses."""
-    if rotulo.startswith("Acórdão"):
-        return "acordao"
-    return "monocratica" if rotulo.startswith("Decisão Terminativa") else None
+    """O tipo pelo começo da etiqueta do portal, que segue com o grau ("Acórdão de 2º Grau")."""
+    return next((tipo for comeco, tipo in _TIPO_DO_ROTULO.items() if rotulo.startswith(comeco)), None)
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
