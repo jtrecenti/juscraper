@@ -79,7 +79,9 @@ LISTAS_DE_VALORES = frozenset(
         "listar_varas",
     }
 )
-AUXILIARES = CONFIGURACAO | AUTENTICACAO | LISTAS_DE_VALORES
+# Reorganizam uma tabela já baixada, sem consultar a fonte.
+SOBRE_A_TABELA = frozenset({"tabela_movimentos"})
+AUXILIARES = CONFIGURACAO | AUTENTICACAO | LISTAS_DE_VALORES | SOBRE_A_TABELA
 # ``*_download`` e ``*_parse`` são as etapas separadas de um endpoint que já aparece na linha.
 SUFIXOS_DE_ETAPA = ("_download", "_parse")
 

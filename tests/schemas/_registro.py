@@ -42,6 +42,7 @@ _LOOKUP = (
 )
 _DOCUMENTO = "baixa o documento de uma linha ja coletada; os argumentos sao os codigos dessa linha, sem filtros"
 _CONFIGURACAO = "configura o raspador, nao consulta o portal"
+_SOBRE_A_TABELA = "reorganiza uma tabela ja baixada; o argumento e ela, sem filtros"
 
 #: Downloads do documento de uma linha ja coletada: os unicos nomes de
 #: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
@@ -60,6 +61,7 @@ DOCUMENTOS = (
 FORA_DO_REGISTRO: dict[str, str] = {
     **dict.fromkeys(_TABELA_COBERTURA.LISTAS_DE_VALORES, _LOOKUP),
     **dict.fromkeys(_TABELA_COBERTURA.CONFIGURACAO, _CONFIGURACAO),
+    **dict.fromkeys(_TABELA_COBERTURA.SOBRE_A_TABELA, _SOBRE_A_TABELA),
     **dict.fromkeys(DOCUMENTOS, _DOCUMENTO),
 }
 

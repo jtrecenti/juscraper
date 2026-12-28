@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from . import paginacao as _paginacao
     from . import parse as _parse
     from . import schemas as _schemas
+    from . import tabelas as _tabelas_dos_movimentos
     from .mappings import AliasSelection
     from .parse import TotalDaConsulta, parse_datajud_api_response
     from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
@@ -56,6 +57,7 @@ else:
     _paginacao = modulo_sob_demanda("juscraper.aggregators.datajud.paginacao")
     _parse = modulo_sob_demanda("juscraper.aggregators.datajud.parse")
     _schemas = modulo_sob_demanda("juscraper.aggregators.datajud.schemas")
+    _tabelas_dos_movimentos = modulo_sob_demanda("juscraper.aggregators.datajud.tabelas")
 
     def __getattr__(nome: str) -> object:
         """Mantém ``call_datajud_api`` e ``parse_datajud_api_response`` acessíveis para patches em testes."""
@@ -409,6 +411,47 @@ class DatajudScraper(HTTPScraper):
                 coletado, lambda _: _parse.tabela_vazia(), tribunal="DataJud", metodo="listar_processos",
             )
         return coletado
+
+    @staticmethod
+    def tabela_movimentos(processos: pd.DataFrame) -> pd.DataFrame:
+        """Abre os movimentos de ``listar_processos(mostrar_movs=True)``: uma linha por movimento, sem pedido novo.
+
+        A API não diz quem pratica cada ato. ``agente`` e ``ramo`` saem da tabela de
+        movimentos do CNJ (TPU, versão de 05/11/2026), em que todo código fica abaixo
+        de ``Magistrado`` ou de ``Serventuário``:
+
+        - o agente é o da tabela, e não a pessoa que praticou o ato. A juntada de
+          petição sai como ``Serventuário``, embora a petição seja do advogado, e o ato
+          do assessor não se separa do ato do juiz;
+        - o movimento sem código, ou com código fora da tabela, sai com ``agente`` e
+          ``ramo`` vazios;
+        - o DataJud pode ter menos movimentos que o portal do tribunal, e parte dos
+          processos vem sem nenhum: eles não têm linha aqui.
+
+        Args:
+            processos: A tabela de :meth:`listar_processos` com ``mostrar_movs=True``,
+                inteira ou filtrada.
+
+        Returns:
+            Uma linha por movimento, na ordem dos processos e, em cada um, da data:
+                ``processo``, ``tribunal``, ``grau`` e ``id`` (o registro do DataJud), ``data``
+                e ``data_hora`` (como a API grava: ela diz UTC, mas no TJES é a hora de Brasília), ``codigo`` e
+                ``movimento`` (o nome que a API traz ou, na falta dele, o da tabela do CNJ),
+                ``complementos``, em texto, ``orgao_julgador`` (o do movimento), ``agente`` e
+                ``ramo`` (o nível abaixo do agente, como ``Despacho`` ou ``Distribuidor``).
+
+        Raises:
+            ValueError: Tabela sem a coluna ``movimentos``.
+            TypeError: Coluna ``movimentos`` em texto, como volta de um CSV.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> dj = jus.scraper("datajud")
+            >>> processos = dj.listar_processos(numero_processo="1000413-22.2017.8.26.0415", mostrar_movs=True)
+            >>> movimentos = dj.tabela_movimentos(processos)
+            >>> movimentos.groupby("agente").size()
+        """
+        return _tabelas_dos_movimentos.tabela_movimentos(processos)
 
     def _listar_aliases(
         self,
