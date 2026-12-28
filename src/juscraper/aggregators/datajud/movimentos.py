@@ -9,6 +9,8 @@ Cada tabela é um ramo inteiro da árvore, com o código, o código do pai e o n
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 #: O ramo 3, "Decisão", do ramo 1, "Magistrado". O despacho (11009 e os que estão abaixo dele, como o mero
 #: expediente, 11010) é outro ramo.
 MOVIMENTOS_DE_DECISAO: dict[int, tuple[int, str]] = {
@@ -745,13 +747,16 @@ JULGAMENTOS_QUE_NAO_SAO_SENTENCA: frozenset[int] = frozenset({
 })
 
 
+def subir_no_julgamento(codigo: int | None) -> Iterator[int]:
+    """O movimento e os que estão acima dele no ramo "Julgamento"; nada, se ele for de outro ramo."""
+    while codigo in MOVIMENTOS_DE_JULGAMENTO:
+        yield codigo
+        codigo = MOVIMENTOS_DE_JULGAMENTO[codigo][0]
+
+
 def _registra_sentenca(codigo: int) -> bool:
     """Se nem o movimento nem um dos que estão acima dele no ramo "Julgamento" é dos que não registram sentença."""
-    while codigo in MOVIMENTOS_DE_JULGAMENTO:
-        if codigo in JULGAMENTOS_QUE_NAO_SAO_SENTENCA:
-            return False
-        codigo = MOVIMENTOS_DE_JULGAMENTO[codigo][0]
-    return True
+    return JULGAMENTOS_QUE_NAO_SAO_SENTENCA.isdisjoint(subir_no_julgamento(codigo))
 
 
 #: Categoria de ``tipos_movimentacao`` -> códigos de movimento da TPU, que vão ao ``terms`` de ``movimentos.codigo``.

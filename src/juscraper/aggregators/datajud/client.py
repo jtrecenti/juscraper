@@ -453,6 +453,64 @@ class DatajudScraper(HTTPScraper):
         """
         return _tabelas_dos_movimentos.tabela_movimentos(processos)
 
+    @staticmethod
+    def tabela_resultados(processos: pd.DataFrame) -> pd.DataFrame:
+        """Diz o resultado do julgamento de cada processo (procedente, acordo, não provido...), sem pedido novo.
+
+        O resultado sai dos movimentos de ``listar_processos(mostrar_movs=True)``, pela
+        tabela de movimentos do CNJ (TPU, versão de 05/11/2026). É o que o tribunal
+        registrou, e não a leitura da decisão:
+
+        - num processo com mais de um julgamento, ``resultado`` é o do primeiro. Os
+          outros ficam em ``demais_resultados``, com a data. A sentença pode ter sido
+          anulada depois, e a de uma ação pode vir antes da de outra no mesmo processo;
+        - os embargos de declaração e a homologação da decisão de juiz leigo não dizem o
+          resultado do processo e só aparecem em ``demais_resultados``;
+        - o processo sem movimento de julgamento sai com ``resultado`` vazio, o que não
+          quer dizer improcedente nem pendente: o DataJud pode não ter o movimento;
+        - o julgamento sem categoria, como a pronúncia, sai com ``resultado`` vazio e com
+          ``codigo`` e ``movimento`` preenchidos.
+
+        As taxas de acerto medidas estão em
+        `Resultado do julgamento no DataJud
+        <https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html#resultado-do-julgamento-no-datajud>`__.
+
+        Args:
+            processos: A tabela de :meth:`listar_processos` com ``mostrar_movs=True``,
+                inteira ou filtrada.
+
+        Returns:
+            Uma linha por registro do DataJud, na ordem da tabela recebida. O processo que
+                passou por dois graus tem ao menos duas. As colunas são ``processo``, ``tribunal``,
+                ``grau``, ``id``, ``resultado``, ``codigo`` e ``movimento`` (os do julgamento
+                escolhido), ``data``, ``data_hora``, ``orgao_julgador`` e ``demais_resultados``, em
+                texto. Os valores de ``resultado`` são:
+
+                - do pedido: ``procedente``, ``procedente_em_parte``, ``improcedente``, ``acordo``,
+                  ``renuncia``, ``prescricao_ou_decadencia``, ``sem_resolucao_do_merito`` e
+                  ``extincao_da_execucao``;
+                - de mandado de segurança, habeas corpus e semelhantes: ``concedido``,
+                  ``concedido_em_parte`` e ``denegado``;
+                - do processo penal: ``absolvicao_sumaria`` e ``extincao_da_punibilidade``. A
+                  condenação sai como ``procedente``;
+                - do recurso: ``provido``, ``provido_em_parte``, ``nao_provido``,
+                  ``nao_conhecido``, ``seguimento_negado`` e ``prejudicado``.
+
+        Raises:
+            ValueError: Tabela sem a coluna ``movimentos``.
+            TypeError: Coluna ``movimentos`` em texto, como volta de um CSV.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> dj = jus.scraper("datajud")
+            >>> processos = dj.listar_processos(
+            ...     tribunal="TJES", tipos_movimentacao=["sentenca"], mostrar_movs=True, paginas=1
+            ... )
+            >>> resultados = dj.tabela_resultados(processos)
+            >>> resultados.groupby(["grau", "resultado"]).size()
+        """
+        return _tabelas_dos_movimentos.tabela_resultados(processos)
+
     def _listar_aliases(
         self,
         aliases: list[AliasSelection],

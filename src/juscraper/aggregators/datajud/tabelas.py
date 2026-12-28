@@ -8,11 +8,19 @@ from juscraper.common.sob_demanda import np, pd
 
 from ...common.datas import ler_data_e_hora_iso
 from .arvore_tpu import LUGARES, LugarNaArvore
+from .movimentos import MOVIMENTOS_DE_JULGAMENTO
+from .resultados import SEM_RESULTADO_PROPRIO, resultado_do_movimento
 
 #: As colunas de :meth:`~.client.DatajudScraper.tabela_movimentos`, presentes também na tabela vazia.
 COLUNAS_MOVIMENTOS = (
     "processo", "tribunal", "grau", "id", "data", "data_hora", "codigo", "movimento", "complementos",
     "orgao_julgador", "agente", "ramo",
+)
+
+#: As colunas de :meth:`~.client.DatajudScraper.tabela_resultados`, presentes também na tabela vazia.
+COLUNAS_RESULTADOS = (
+    "processo", "tribunal", "grau", "id", "resultado", "codigo", "movimento", "data", "data_hora",
+    "orgao_julgador", "demais_resultados",
 )
 
 _FORA_DA_TABELA = LugarNaArvore()
@@ -92,3 +100,34 @@ def tabela_movimentos(processos: pd.DataFrame) -> pd.DataFrame:
                 valores.append(linha.get(coluna))
     # ``Int64``: o movimento sem código faria os dos outros virarem ``float``.
     return pd.DataFrame(colunas).astype({"codigo": "Int64"})
+
+
+def _principal(julgamentos: list[dict[str, Any]]) -> dict[str, Any]:
+    """O julgamento que dá o resultado: o primeiro com categoria ou, sem nenhum, o primeiro que sobra."""
+    candidatos = [julgamento for julgamento in julgamentos if julgamento["codigo"] not in SEM_RESULTADO_PROPRIO]
+    com_categoria = (julgamento for julgamento in candidatos if resultado_do_movimento(julgamento["codigo"]))
+    return next(com_categoria, candidatos[0] if candidatos else {})
+
+
+def _resultado_do_registro(movimentos: list[dict[str, Any]]) -> dict[str, Any]:
+    """O resultado de um registro e, em texto, os outros julgamentos dele; vazio sem movimento de julgamento."""
+    julgamentos = [linha_do_movimento(m) for m in movimentos if m.get("codigo") in MOVIMENTOS_DE_JULGAMENTO]
+    principal = _principal(julgamentos)
+    demais = [
+        f"{julgamento['data'] or 'sem data'} {julgamento['movimento']} ({julgamento['codigo']})"
+        for julgamento in julgamentos
+        if julgamento is not principal
+    ]
+    return {
+        **principal,
+        "resultado": resultado_do_movimento(principal.get("codigo")),
+        "demais_resultados": "; ".join(demais) or None,
+    }
+
+
+def tabela_resultados(processos: pd.DataFrame) -> pd.DataFrame:
+    """A tabela de :meth:`~.client.DatajudScraper.tabela_resultados`."""
+    linhas = [
+        {**registro, **_resultado_do_registro(movimentos)} for registro, movimentos in movimentos_de(processos)
+    ]
+    return pd.DataFrame(linhas, columns=list(COLUNAS_RESULTADOS)).astype({"codigo": "Int64"})
