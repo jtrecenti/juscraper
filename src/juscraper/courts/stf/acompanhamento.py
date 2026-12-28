@@ -83,6 +83,7 @@ class AcompanhamentoSTFMixin(HTTPScraper):
 
     def _consultar_processo(self, entrada: object, abas: list[Aba]) -> ConsultaDoProcesso:
         """O cabeçalho e as ``abas`` de um processo, ou a linha com o motivo da falha."""
+        incidente = None
         with _failures.capturar_falha_do_item() as falha:
             incidente = self._incidente(_pecas_mod.exigir_pedido(entrada))
             cabecalho = _processos.parse_cabecalho(
@@ -93,7 +94,7 @@ class AcompanhamentoSTFMixin(HTTPScraper):
                 {aba: self._pagina_do_processo(_processos.ENDERECO_DA_ABA[aba], incidente) for aba in abas},
             )
         logger.warning("STF: erro ao consultar %s: %s", entrada, falha.exc)
-        return _sem_processo(entrada, falha.motivo)
+        return _sem_processo(entrada, falha.motivo, incidente)
 
     def consultar_processos(
         self,
@@ -185,7 +186,12 @@ def _da_pasta(pasta: str, abas: list[Aba]) -> dict[str, pd.DataFrame]:
     )
 
 
-def _sem_processo(entrada: object, motivo: str | None) -> ConsultaDoProcesso:
-    """O processo que falhou: só a linha de ``processos``, com o texto da entrada."""
-    linha = {"processo": _celula.texto_da_celula(entrada) or None, _failures.COLUNA_MOTIVO_FALHA: motivo}
+def _sem_processo(entrada: object, motivo: str | None, incidente: str | None = None) -> ConsultaDoProcesso:
+    """O processo que falhou: só a linha de ``processos``, com o texto da entrada e o incidente, se conhecido."""
+    pedido = _pecas_mod.ler_pedido(entrada)
+    linha = {
+        "processo": _celula.texto_da_celula(entrada) or None,
+        "incidente": incidente or (pedido.incidente if pedido else None),
+        _failures.COLUNA_MOTIVO_FALHA: motivo,
+    }
     return _processos.ConsultaDoProcesso({"processos": [linha]}, motivo)

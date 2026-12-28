@@ -132,6 +132,9 @@ def test_falha_sai_so_em_processos_e_o_lote_segue():
         "nao_encontrado", "nao_encontrado", "http_404", "entrada_invalida", "entrada_invalida", None,
     ]
     assert processos["processo"].where(processos["processo"].notna(), None).tolist() == [*entradas[:-1], "ADI 4"]
+    assert processos["incidente"].where(processos["incidente"].notna(), None).tolist() == [
+        None, INEXISTENTE, "77", None, None, INCIDENTE,
+    ]
     assert set(tabelas["partes"]["incidente"]) == set(tabelas["andamentos"]["incidente"]) == {INCIDENTE}
 
 

@@ -241,7 +241,7 @@ stf.consultar_processos(["ADI 4277"], abas=["informacoes", "decisoes"])
   partes. Os antigos podem vir sem assunto ou com "PROCESSO ANTIGO" no lugar dele.
 - **Falhas.** O processo que falha, mesmo que numa aba só, sai apenas em
   `processos`, com `motivo_falha`: assim, a falta de linhas em `partes` não se
-  confunde com um processo sem partes.
+  confunde com um processo sem partes. O processo repetido na lista repete as linhas.
 - **Coletas longas.** Use `retomada`, com uma pasta. Conferimos 20 processos em
   27/12/2026, sem bloqueio; o ritmo que o portal aceita em milhares deles não foi
   medido. Se ele recusar um pedido, a coleta para.

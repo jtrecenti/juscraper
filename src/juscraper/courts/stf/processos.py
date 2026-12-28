@@ -2,7 +2,7 @@
 
 O portal monta a página com um pedido por aba. O cabeçalho vem da página de
 impressão (``verImpressao.asp``), igual ao da página comum (``detalhe.asp``) e
-quase cinco vezes menor (14 KB contra 70 KB, em 27/12/2026). O incidente que
+umas quatro vezes menor (16 KB contra 70 KB, em 27/12/2026). O incidente que
 não existe responde 200 nas duas, sem o cabeçalho.
 """
 from __future__ import annotations
