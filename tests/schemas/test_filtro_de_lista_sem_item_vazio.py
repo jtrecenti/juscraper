@@ -83,7 +83,9 @@ def _lista_vazia_e_sem_filtro(schema: type[BaseModel], campo: str) -> bool:
 
     Os dois primeiros recusam a lista vazia por desenho; ``abas`` não é filtro, e ``[]`` traz só o cabeçalho.
     """
-    return campo not in {"paginas", "abas"} and (schema.__name__, campo) != ("InputBaixarModaisSTM", "tipos")
+    return campo != "paginas" and (schema.__name__, campo) not in {
+        ("InputBaixarModaisSTM", "tipos"), ("InputConsultarProcessosSTF", "abas"),
+    }
 
 
 def _aceita_texto_solto(schema: type[BaseModel], campo: str) -> bool:

@@ -12,9 +12,10 @@ from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
 from urllib.parse import urljoin
 
+from juscraper.common.cnj import CNJ_FORMATADO_RE
 from juscraper.common.datas import ler_data_br
 from juscraper.common.sob_demanda import pd
-from juscraper.common.texto import chave_de_comparacao, html_para_texto
+from juscraper.common.texto import html_para_texto
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import linha_com_colunas
 from juscraper.core.html import (
@@ -22,13 +23,12 @@ from juscraper.core.html import (
     css_first,
     css_select,
     element_classes,
-    element_text,
     inner_html,
     parse_html,
 )
 from juscraper.core.tabelas import tabela
 
-from .pecas import ProcessoNaoEncontradoError
+from .pecas import ProcessoNaoEncontradoError, texto_do_elemento
 
 PASTA_DO_PORTAL = "https://portal.stf.jus.br/processos/"
 CABECALHO_URL = f"{PASTA_DO_PORTAL}verImpressao.asp"
@@ -38,14 +38,10 @@ _CABECALHO = (
     *_CHAVE, "classe", "id_cnj", "relator", "relator_acordao", "relator_ultimo_incidente", "ultimo_incidente",
     "meio", "publicidade", "marcadores",
 )
-_INFORMACOES = (
-    "assunto", "data_protocolo", "orgao_origem", "origem", "numero_origem", "volumes", "folhas", "apensos",
-)
 _ANDAMENTO = ("data", "movimento", "julgador", "observacao", "invalido", "documentos")
 
-_CNJ = re.compile(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}")
 _RELATOR_DO_INCIDENTE = re.compile(r"(.*?)\s*\(([^()]*)\)")
-_PUBLICIDADES = frozenset({"publico", "sigiloso", "segredo de justica"})
+_PUBLICIDADES = frozenset({"Público", "Sigiloso", "Segredo de Justiça"})
 # "FULANO (40645/BA, 2251-A/RJ)", e também "01503/A/DF", "A1656/AM" e "DF024774/"; o parêntese com outra coisa
 # é do nome.
 _INSCRICAO = r"[A-Z]{0,2}\d[\d.]*[- ]?[A-Z]?/(?:[A-Z]/)?(?:[A-Z]{2})?/?"
@@ -60,10 +56,7 @@ _DADOS_DA_PROCEDENCIA = {
     "Número de Origem": "numero_origem",
 }
 _DADOS_DOS_QUADROS = {"Volumes": "volumes", "Folhas": "folhas", "Apensos": "apensos"}
-
-
-def _texto(elemento: HtmlElement | None) -> str:
-    return " ".join(element_text(elemento).split())
+_INFORMACOES = ("assunto", *_DADOS_DA_PROCEDENCIA.values(), *_DADOS_DOS_QUADROS.values())
 
 
 def _inesperada(o_que: str) -> PaginaInesperadaError:
@@ -83,11 +76,11 @@ def parse_cabecalho(html: str, incidente: str) -> dict[str, Any]:
     processo = css_first(pagina, "#classe-numero-processo")
     if processo is None:
         raise ProcessoNaoEncontradoError(f"de incidente {incidente}")
-    numero = _CNJ.search(_texto(css_first(pagina, ".processo-rotulo")))
+    numero = CNJ_FORMATADO_RE.search(texto_do_elemento(css_first(pagina, ".processo-rotulo")))
     return {
         "processo": " ".join(str(processo.get("value", "")).split()) or None,
         "incidente": incidente,
-        "classe": _texto(css_first(pagina, ".processo-classe")) or None,
+        "classe": texto_do_elemento(css_first(pagina, ".processo-classe")) or None,
         "id_cnj": numero[0] if numero else None,  # "Sem número único" nos antigos
         **_relatores(pagina),
         **_etiquetas(pagina),
@@ -95,13 +88,13 @@ def parse_cabecalho(html: str, incidente: str) -> dict[str, Any]:
 
 
 def _relatores(pagina: HtmlElement) -> dict[str, str | None]:
-    linhas = [_texto(linha).partition(":") for linha in css_select(pagina, ".processo-dados")]
-    pessoas = {chave_de_comparacao(rotulo.replace("(a)", "")): nome.strip() or None for rotulo, _, nome in linhas}
-    do_incidente = pessoas.get("relator do ultimo incidente")
+    linhas = [texto_do_elemento(linha).partition(":") for linha in css_select(pagina, ".processo-dados")]
+    pessoas = {rotulo.strip(): nome.strip() or None for rotulo, _, nome in linhas}
+    do_incidente = pessoas.get("Relator(a) do último incidente")
     com_sigla = _RELATOR_DO_INCIDENTE.fullmatch(do_incidente or "")
     return {
-        "relator": pessoas.get("relator"),
-        "relator_acordao": pessoas.get("redator do acordao"),
+        "relator": pessoas.get("Relator(a)"),
+        "relator_acordao": pessoas.get("Redator do acórdão"),
         "relator_ultimo_incidente": com_sigla[1] if com_sigla else do_incidente,
         "ultimo_incidente": com_sigla[2] if com_sigla else None,
     }
@@ -109,9 +102,9 @@ def _relatores(pagina: HtmlElement) -> dict[str, str | None]:
 
 def _etiquetas(pagina: HtmlElement) -> dict[str, Any]:
     """O meio, o sigilo e as outras etiquetas do alto da página ("Medida Liminar", "Réu Preso")."""
-    etiquetas = [_texto(etiqueta) for etiqueta in css_select(pagina, ".processo-titulo .badge")]
+    etiquetas = [texto_do_elemento(etiqueta) for etiqueta in css_select(pagina, ".processo-titulo .badge")]
     meio = next((e for e in etiquetas if e.startswith("Processo ")), None)
-    publicidade = next((e for e in etiquetas if chave_de_comparacao(e) in _PUBLICIDADES), None)
+    publicidade = next((e for e in etiquetas if e in _PUBLICIDADES), None)
     return {
         "meio": meio.removeprefix("Processo ") if meio else None,
         "publicidade": publicidade,
@@ -126,16 +119,16 @@ def parse_informacoes(html: str) -> dict[str, Any]:
         raise _inesperada("a aba de informações veio sem os dados")
     dados: dict[str, Any] = dict.fromkeys(_INFORMACOES)
     dados["assunto"] = [
-        " | ".join(parte.strip() for parte in _texto(item).split("|") if parte.strip())
+        " | ".join(parte.strip() for parte in texto_do_elemento(item).split("|") if parte.strip())
         for item in css_select(aba, ".informacoes__assunto li")
     ]
     for rotulo in css_select(aba, ".processo-detalhes-bold"):
-        coluna = _DADOS_DA_PROCEDENCIA.get(_texto(rotulo).rstrip(":"))
+        coluna = _DADOS_DA_PROCEDENCIA.get(texto_do_elemento(rotulo).rstrip(":"))
         if coluna is not None:
-            dados[coluna] = _texto(rotulo.getnext()) or None
+            dados[coluna] = texto_do_elemento(rotulo.getnext()) or None
     for quadro in css_select(aba, ".processo-quadro"):
-        coluna = _DADOS_DOS_QUADROS.get(_texto(css_first(quadro, ".rotulo")))
-        numero = _texto(css_first(quadro, ".numero"))
+        coluna = _DADOS_DOS_QUADROS.get(texto_do_elemento(css_first(quadro, ".rotulo")))
+        numero = texto_do_elemento(css_first(quadro, ".numero"))
         if coluna is not None and numero.isdecimal():
             dados[coluna] = int(numero)
     dados["data_protocolo"] = ler_data_br(dados["data_protocolo"])
@@ -150,10 +143,10 @@ def parse_partes(html: str) -> list[dict[str, Any]]:
     tipos, nomes = css_select(aba, ".detalhe-parte"), css_select(aba, ".nome-parte")
     linhas = []
     for tipo, nome in zip(tipos, nomes, strict=True):
-        texto = _texto(nome)
+        texto = texto_do_elemento(nome)
         com_oab = _NOME_COM_OAB.fullmatch(texto)
         linhas.append({
-            "tipo": _texto(tipo) or None,
+            "tipo": texto_do_elemento(tipo) or None,
             "nome": (com_oab[1] if com_oab else texto) or None,
             "oab": com_oab[2] if com_oab else None,
         })
@@ -172,14 +165,14 @@ def _andamento(item: HtmlElement) -> dict[str, Any]:
     nome = css_first(item, ".andamento-nome")
     observacao = css_first(item, ".col-md-9")
     return {
-        "data": ler_data_br(_texto(css_first(item, ".andamento-data"))),
-        "movimento": _texto(nome) or None,
-        "julgador": _texto(css_first(item, ".andamento-julgador")) or None,
+        "data": ler_data_br(texto_do_elemento(css_first(item, ".andamento-data"))),
+        "movimento": texto_do_elemento(nome) or None,
+        "julgador": texto_do_elemento(css_first(item, ".andamento-julgador")) or None,
         "observacao": None if observacao is None else html_para_texto(inner_html(observacao)) or None,
         # O portal risca o andamento lançado por engano e o mantém na lista.
         "invalido": nome is not None and "andamento-invalido" in element_classes(nome),
         "documentos": [
-            {"titulo": _texto(link) or None, "url": urljoin(PASTA_DO_PORTAL, link.get("href"))}
+            {"titulo": texto_do_elemento(link) or None, "url": urljoin(PASTA_DO_PORTAL, link.get("href"))}
             for link in css_select(item, ".andamento-docs a[href]")
         ],
     }
@@ -195,13 +188,17 @@ def parse_deslocamentos(html: str) -> list[dict[str, Any]]:
     return [_deslocamento(item) for item in itens]
 
 
+def _primeiro(padrao: re.Pattern[str], textos: list[str]) -> re.Match[str] | None:
+    return next((achado for texto in textos if (achado := padrao.fullmatch(texto))), None)
+
+
 def _deslocamento(item: HtmlElement) -> dict[str, Any]:
-    textos = [_texto(campo) for campo in css_select(item, ".processo-detalhes")]
-    enviado = next((achado for texto in textos if (achado := _ENVIADO.fullmatch(texto))), None)
-    recebido = next((achado for texto in textos if (achado := _RECEBIDO.fullmatch(texto))), None)
+    textos = [texto_do_elemento(campo) for campo in css_select(item, ".processo-detalhes")]
+    enviado = _primeiro(_ENVIADO, textos)
+    recebido = _primeiro(_RECEBIDO, textos)
     guia = next((texto for texto in textos if texto.startswith("Guia")), "")
     return {
-        "destino": _texto(css_first(item, "span.processo-detalhes-bold")) or None,
+        "destino": texto_do_elemento(css_first(item, "span.processo-detalhes-bold")) or None,
         "remetente": enviado[1] or None if enviado else None,
         "data_envio": ler_data_br(enviado[2]) if enviado else None,
         "data_recebimento": ler_data_br(recebido[1]) if recebido else None,

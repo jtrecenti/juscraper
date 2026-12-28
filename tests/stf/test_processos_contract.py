@@ -19,7 +19,14 @@ from juscraper.courts.stf.processos import (
     parse_informacoes,
     parse_partes,
 )
-from tests._helpers import linhas_com_none, load_sample_bytes, relogio_do_intervalo, rotas_enviadas, trocar
+from tests._helpers import (
+    linhas_com_none,
+    load_sample_bytes,
+    relogio_do_intervalo,
+    rotas_enviadas,
+    trocar,
+    valores_das_linhas,
+)
 from tests.stf._pecas import registrar_busca
 from tests.stf._processos import (
     INCIDENTE,
@@ -127,13 +134,13 @@ def test_falha_sai_so_em_processos_e_o_lote_segue():
     with pytest.warns(UserWarning, match=r"5 consulta\(s\) de processo.*só na tabela processos"):
         tabelas = jus.scraper("stf").consultar_processos(entradas)
 
-    processos = tabelas["processos"]
-    assert processos["motivo_falha"].where(processos["motivo_falha"].notna(), None).tolist() == [
-        "nao_encontrado", "nao_encontrado", "http_404", "entrada_invalida", "entrada_invalida", None,
-    ]
-    assert processos["processo"].where(processos["processo"].notna(), None).tolist() == [*entradas[:-1], "ADI 4"]
-    assert processos["incidente"].where(processos["incidente"].notna(), None).tolist() == [
-        None, INEXISTENTE, "77", None, None, INCIDENTE,
+    assert valores_das_linhas(tabelas["processos"], ["processo", "incidente", "motivo_falha"]) == [
+        ["ADI 999999", None, "nao_encontrado"],
+        [INEXISTENTE, INEXISTENTE, "nao_encontrado"],
+        ["77", "77", "http_404"],
+        [None, None, "entrada_invalida"],
+        ["0004038-46.1988.0.01.0000", None, "entrada_invalida"],
+        ["ADI 4", INCIDENTE, None],
     ]
     assert set(tabelas["partes"]["incidente"]) == set(tabelas["andamentos"]["incidente"]) == {INCIDENTE}
 
