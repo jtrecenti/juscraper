@@ -14,7 +14,7 @@ from urllib.parse import urljoin
 
 from juscraper.common.datas import ler_data_br
 from juscraper.common.sob_demanda import pd
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import chave_de_comparacao, html_para_texto
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import linha_com_colunas
 from juscraper.core.html import (
@@ -45,7 +45,7 @@ _ANDAMENTO = ("data", "movimento", "julgador", "observacao", "invalido", "docume
 
 _CNJ = re.compile(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}")
 _RELATOR_DO_INCIDENTE = re.compile(r"(.*?)\s*\(([^()]*)\)")
-_PUBLICIDADES = frozenset({"público", "sigiloso", "segredo de justiça"})
+_PUBLICIDADES = frozenset({"publico", "sigiloso", "segredo de justica"})
 # "FULANO (40645/BA, 2251-A/RJ)", e também "01503/A/DF", "A1656/AM" e "DF024774/"; o parêntese com outra coisa
 # é do nome.
 _INSCRICAO = r"[A-Z]{0,2}\d[\d.]*[- ]?[A-Z]?/(?:[A-Z]/)?(?:[A-Z]{2})?/?"
@@ -96,12 +96,12 @@ def parse_cabecalho(html: str, incidente: str) -> dict[str, Any]:
 
 def _relatores(pagina: HtmlElement) -> dict[str, str | None]:
     linhas = [_texto(linha).partition(":") for linha in css_select(pagina, ".processo-dados")]
-    pessoas = {rotulo.replace("(a)", "").strip().casefold(): nome.strip() or None for rotulo, _, nome in linhas}
-    do_incidente = pessoas.get("relator do último incidente")
+    pessoas = {chave_de_comparacao(rotulo.replace("(a)", "")): nome.strip() or None for rotulo, _, nome in linhas}
+    do_incidente = pessoas.get("relator do ultimo incidente")
     com_sigla = _RELATOR_DO_INCIDENTE.fullmatch(do_incidente or "")
     return {
         "relator": pessoas.get("relator"),
-        "relator_acordao": pessoas.get("redator do acórdão"),
+        "relator_acordao": pessoas.get("redator do acordao"),
         "relator_ultimo_incidente": com_sigla[1] if com_sigla else do_incidente,
         "ultimo_incidente": com_sigla[2] if com_sigla else None,
     }
@@ -111,7 +111,7 @@ def _etiquetas(pagina: HtmlElement) -> dict[str, Any]:
     """O meio, o sigilo e as outras etiquetas do alto da página ("Medida Liminar", "Réu Preso")."""
     etiquetas = [_texto(etiqueta) for etiqueta in css_select(pagina, ".processo-titulo .badge")]
     meio = next((e for e in etiquetas if e.startswith("Processo ")), None)
-    publicidade = next((e for e in etiquetas if e.casefold() in _PUBLICIDADES), None)
+    publicidade = next((e for e in etiquetas if chave_de_comparacao(e) in _PUBLICIDADES), None)
     return {
         "meio": meio.removeprefix("Processo ") if meio else None,
         "publicidade": publicidade,

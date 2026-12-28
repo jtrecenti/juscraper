@@ -148,7 +148,7 @@ def test_lista_sem_paginas_traz_as_colunas_da_pagina_vazia(tribunal, endpoint):
 def _sem_linhas(resultado: object) -> bool:
     """Tabela vazia, lista de registros vazia ou, no dict de tabelas (``cpopg`` do eSAJ), a tabela pivô vazia."""
     if isinstance(resultado, dict):
-        resultado = resultado.get("basicos", pd.DataFrame())
+        resultado = resultado.get("basicos", resultado.get("processos", pd.DataFrame()))
     if isinstance(resultado, pd.DataFrame):
         return resultado.empty
     return isinstance(resultado, list) and not resultado
