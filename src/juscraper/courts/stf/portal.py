@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from juscraper.common.sob_demanda import modulo_sob_demanda, requests
 from juscraper.core.exceptions import BotChallengeBlockedError
@@ -29,7 +30,8 @@ def _levantar_bloqueio(resposta: requests.Response) -> None:
             mensagem="O portal de processos do STF respondeu com o desafio JavaScript do AWS WAF, que esta consulta "
             "não resolve. Aguarde alguns minutos e, se ele continuar, abra uma issue no juscraper.",
         )
-    if resposta.status_code == 403:
+    # Alguns documentos de audiência ficam no S3, que responde 403 ao arquivo que não existe.
+    if resposta.status_code == 403 and (urlsplit(resposta.url).hostname or "").endswith(".stf.jus.br"):
         raise BotChallengeBlockedError("STF", resposta.url, bot_manager="WAF")
 
 

@@ -8,12 +8,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import parse_qs, urljoin, urlsplit
 
 from juscraper.common.datas import ler_data_br
 from juscraper.common.sob_demanda import pd, requests
-from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
+from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import EntradaInvalidaError
 from juscraper.core.html import HtmlElement, css_first, css_select, parse_html
@@ -27,18 +28,22 @@ COLUNAS_AUDIENCIAS = [
     "numero", "titulo", "data_inicio", "data_fim", "ministro", "processos", "incidentes", "descricao",
     "documento", "url_documento",
 ]
-EXTENSOES = (".pdf", ".docx")
+_ASSINATURAS = {".pdf": b"%PDF", ".docx": b"PK\x03\x04"}
 
 _NUMERO = re.compile(r"n[º°o.]+\s*(\d+)")
 _ULTIMA_PAGINA = re.compile(r"[?&]pagina=(\d+)")
 _NOME = r"[A-ZÀ-Ý][\wÀ-ÿ]+(?:\s+(?:(?:de|da|do|dos|das)\s+)?[A-ZÀ-Ý][\wÀ-ÿ]+)*"
 _MINISTROS = rf"[Mm]inistr[oa]s?\s+({_NOME}(?:\s+e\s+{_NOME})?)"
 # A frase da convocação vem antes: o texto pode citar outro ministro no começo (audiência nº 8).
-_CONVOCACAO = (re.compile(rf"convocad[ao]s?\s+pel[oa]s?\s+{_MINISTROS}"), re.compile(_MINISTROS))
+_CONVOCACAO = tuple(re.compile(padrao) for padrao in (
+    rf"convocad[ao]s?\s+pel[oa]s?\s+{_MINISTROS}",
+    rf"{_MINISTROS}(?:,\s+do\s+Supremo Tribunal Federal\s+\(STF\),)?\s+convocou",
+    _MINISTROS,
+))
 _DIGITOS = r"\d[\d.]*\d|\d"
 _SIGLAS = "|".join(opcao.valor for opcao in CLASSES.opcoes)
-# "ADI 7788", "(ARE) 1532603" e "ADIs 7995, 7688 e 7697".
-_PROCESSOS = re.compile(rf"\b({_SIGLAS})s?\)?\s+((?:{_DIGITOS})(?:(?:\s*,\s*|\s+e\s+)(?:{_DIGITOS}))*)")
+# "ADI 7788", "ADI nº 3.510", "(ARE) 1532603" e "ADIs 7995, 7688 e 7697".
+_PROCESSOS = re.compile(rf"\b({_SIGLAS})s?\)?\s+(?:n[º°o.]+\s*)?((?:{_DIGITOS})(?:(?:\s*,\s*|\s+e\s+)(?:{_DIGITOS}))*)")
 _BALDE_DE_NOTICIAS = "noticias-stf-wp-prd.s3.sa-east-1.amazonaws.com"
 
 
@@ -102,7 +107,10 @@ def _ministro(descricao: str) -> str | None:
 
 
 def _processos(conteudo: HtmlElement, descricao: str) -> dict[str, list[str]]:
-    """Os processos com link na página, com a classe que o texto dá ao número; sem link, os que o texto cita."""
+    """Os processos com link na página, com a classe que o texto dá ao número, e depois os que só o texto cita.
+
+    Os dois entram: na nº 48, o link traz a ADI errada, e só o texto diz qual é o processo.
+    """
     classe_do_numero = {
         numero.replace(".", ""): classe
         for classe, numeros in _PROCESSOS.findall(descricao)
@@ -117,7 +125,7 @@ def _processos(conteudo: HtmlElement, descricao: str) -> dict[str, list[str]]:
             incidentes[incidente] = None
             numeros = [numero.replace(".", "") for numero in re.findall(_DIGITOS, texto_do_elemento(link))]
             ligados |= {f"{classe_do_numero[n]} {n}": None for n in numeros if n in classe_do_numero}
-    return {"processos": list(ligados) or citados, "incidentes": list(incidentes)}
+    return {"processos": list(ligados | dict.fromkeys(citados)), "incidentes": list(incidentes)}
 
 
 def _documentos(conteudo: HtmlElement) -> dict[str | None, str | None]:
@@ -132,44 +140,47 @@ def _documentos(conteudo: HtmlElement) -> dict[str | None, str | None]:
 
 
 def _nome_do_documento(url: str) -> str | None:
-    """O nome do arquivo, sem a extensão; ``None`` no endereço que não é de documento de audiência."""
+    """O nome do arquivo; ``None`` no endereço que não é de documento de audiência."""
     partes = urlsplit(url)
     if partes.scheme not in {"http", "https"}:
         return None
     if partes.netloc == "portal.stf.jus.br" and partes.path == "/processos/downloadPeca.asp":
         id_peca = parse_qs(partes.query).get("id", [""])[0]
-        return id_peca if id_peca.isdecimal() else None
+        return f"{id_peca}.pdf" if id_peca.isdecimal() else None
     do_site = partes.netloc == "www.stf.jus.br" and partes.path.startswith("/arquivo/")
     if do_site or partes.netloc == _BALDE_DE_NOTICIAS:
-        # A pasta entra no nome: o mesmo arquivo ("downloadPeca.asp2.pdf") se repete em pastas diferentes.
-        pastas = [parte for parte in partes.path.split("/") if parte and parte != "anexo"]
-        return re.sub(r"\.(?:pdf|docx)$", "", "_".join(pastas[-2:]), flags=re.IGNORECASE)
+        # O caminho entra no nome: o mesmo arquivo ("downloadPeca.asp2.pdf") se repete em pastas diferentes.
+        return re.sub(r"^/(?:arquivo/(?:cms/)?)?", "", partes.path).replace("/", "_")
     return None
 
 
 def endereco_e_nome(url_documento: object) -> tuple[str, str]:
-    """O endereço a pedir e o nome do arquivo, sem a extensão.
+    """O endereço a pedir e o nome do arquivo.
 
     Raises:
-        EntradaInvalidaError: Não é um endereço da coluna ``url_documento``, como a célula vazia.
+        EntradaInvalidaError: Não é um endereço da coluna ``url_documento``, como a célula vazia,
+            ou o arquivo não é PDF nem DOCX.
     """
     url = url_documento.strip() if isinstance(url_documento, str) else ""
-    if nome := _nome_do_documento(url):
+    nome = _nome_do_documento(url)
+    if nome and _extensao(nome) in _ASSINATURAS:
         return url, nome
     raise EntradaInvalidaError(
-        "STF: url_documento deve ser um endereço da coluna 'url_documento' do listar_audiencias, "
+        "STF: url_documento deve ser um endereço de PDF ou DOCX da coluna 'url_documento' do listar_audiencias, "
         f"recebido {url_documento!r}."
     )
 
 
-def arquivo_da_resposta(resposta: requests.Response, url: str) -> tuple[bytes, str]:
-    """O PDF ou o DOCX da resposta, e a extensão dele.
+def conteudo_do_documento(resposta: requests.Response, url: str, nome: str) -> bytes:
+    """O arquivo da resposta, conferido com a extensão do nome.
 
     Raises:
-        DocumentoIndisponivelError: A resposta não é nenhum dos dois.
+        DocumentoIndisponivelError: A resposta não é o PDF ou o DOCX que o endereço promete.
     """
-    if tem_cabecalho_pdf(resposta.content):
-        return resposta.content, ".pdf"
-    if resposta.content.startswith(b"PK\x03\x04"):
-        return resposta.content, ".docx"
+    if resposta.content.startswith(_ASSINATURAS[_extensao(nome)]):
+        return resposta.content
     raise DocumentoIndisponivelError(f"Documento {url}: {mensagem_sem_pdf('o STF', resposta)}")
+
+
+def _extensao(nome: str) -> str:
+    return PurePosixPath(nome).suffix.lower()

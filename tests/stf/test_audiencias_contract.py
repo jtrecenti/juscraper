@@ -73,7 +73,9 @@ def test_numero_datas_ministro_e_processos_de_toda_audiencia():
 @pytest.mark.parametrize(("sample", "numero", "ministro", "processos"), [
     # A classe vem uma vez só, antes dos números.
     ("pagina_01", 50, "Alexandre de Moraes", ["ADI 7952", "ADI 7956", "ADI 7957", "ADI 7958"]),
-    ("pagina_01", 47, "Gilmar Mendes", ["ARE 1532603"]),
+    ("pagina_01", 47, "Gilmar Mendes", ["ARE 1532603", "ADPF 324"]),
+    # O portal pôs no link a ADI da nº 46; só o texto diz o processo certo.
+    ("pagina_01", 48, "Dias Toffoli", ["ADI 7788", "ARE 1542420"]),
     ("pagina_01", 38, "DIAS TOFFOLI e LUIZ FUX", ["RE 1037396", "RE 1057258"]),
     # O texto cita antes o presidente do tribunal, que não a convocou.
     ("pagina_03", 8, "Luiz Fux", ["ADI 4679", "ADI 4747", "ADI 4756"]),
@@ -100,6 +102,13 @@ def test_texto_sem_ministro_nem_link_do_processo():
     assert linha["processos"] == ["ADI 5527", "ADPF 403"]
     assert linha["incidentes"] == []
     assert linha["documento"] is linha["url_documento"] is None
+
+
+def test_quem_convocou_vem_antes_do_relator_citado():
+    [linha] = parse_audiencias(_pagina_com(
+        "Na ADI nº 3.510, do ministro Edson Fachin, o ministro Luiz Fux, do Supremo Tribunal Federal (STF), convocou"
+    ))
+    assert (linha["ministro"], linha["processos"]) == ("Luiz Fux", ["ADI 3510"])
 
 
 def test_documento_repetido_sai_uma_vez_e_em_https():
@@ -130,7 +139,8 @@ def test_recusa_do_portal_para_na_primeira():
 @pytest.mark.parametrize(("url", "corpo", "arquivo"), [
     pytest.param(EDITAL, PDF, "15378885006.pdf", id="pdf"),
     pytest.param(
-        CRONOGRAMA, b"PK\x03\x04docx", "audienciasPublicas_AUDIENCIA_PUBLICA__ANENCEFALOS__CRONOGRAMA.docx", id="docx",
+        CRONOGRAMA, b"PK\x03\x04docx", "audienciasPublicas_anexo_AUDIENCIA_PUBLICA__ANENCEFALOS__CRONOGRAMA.docx",
+        id="docx",
     ),
 ])
 @responses.activate
@@ -162,6 +172,7 @@ def test_resposta_sem_o_arquivo_nao_grava(tmp_path):
     "ftp://www.stf.jus.br/arquivo/cms/a.pdf",
     "https://portal.stf.jus.br/processos/downloadPeca.asp?id=../1",
     "https://portal.stf.jus.br/processos/detalhe.asp?incidente=1",
+    "https://www.stf.jus.br/arquivo/cms/audienciasPublicas/anexo/slides.pptx",
 ])
 def test_endereco_que_nao_e_de_documento_e_recusado(url):
     with pytest.raises(EntradaInvalidaError, match="url_documento"):
@@ -180,6 +191,26 @@ def test_lote_baixa_as_linhas_escolhidas_e_a_falha_nao_para(tmp_path):
     assert valores_das_linhas(df, ["caminho_documento", "motivo_falha"]) == [
         [str(tmp_path / "audiencias" / "15378885006.pdf"), None], [None, "http_404"], [None, "entrada_invalida"],
     ]
+
+
+def test_enderecos_diferentes_tem_nomes_diferentes():
+    pasta = "https://www.stf.jus.br/arquivo/cms/x"
+    urls = [f"{pasta}/2024/a.pdf", f"{pasta}/2025/a.pdf", f"{pasta}/2025/a.docx"]
+    assert len({endereco_e_nome(url)[1] for url in urls}) == 3
+
+
+@responses.activate
+def test_403_do_s3_e_falha_so_da_linha(tmp_path):
+    """O S3 responde 403 ao arquivo que não existe; só o 403 do STF é recusa e encerra o lote."""
+    no_s3 = "https://noticias-stf-wp-prd.s3.sa-east-1.amazonaws.com/wp-content/uploads/a.pdf"
+    responses.add(responses.GET, no_s3, status=403)
+    responses.add(responses.GET, EDITAL, body=PDF)
+    tabela = pd.DataFrame({"url_documento": [no_s3, EDITAL]})
+
+    with pytest.warns(UserWarning, match=r"1 download\(s\)"):
+        df = jus.scraper("stf").baixar_documentos_audiencias(tabela, tmp_path)
+
+    assert valores_das_linhas(df, ["motivo_falha"]) == [["retry_esgotado_403"], [None]]
 
 
 @responses.activate

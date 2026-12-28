@@ -103,12 +103,10 @@ class AudienciasSTFMixin(PortalSTFMixin, PastaDeDownloadMixin):
             >>> caminho = stf.baixar_documento_audiencia(audiencias["url_documento"].dropna().iloc[0])
         """
         url, nome = _audiencias.endereco_e_nome(url_documento)
-        return _core_download.baixar_com_extensao(
-            Path(diretorio or self.download_path) / "audiencias",
-            nome,
-            _audiencias.EXTENSOES,
-            lambda: _audiencias.arquivo_da_resposta(self._pedir_ao_portal(url, perfil="documento"), url),
-        )
+        return str(_core_download.baixar_arquivo(
+            Path(diretorio or self.download_path) / "audiencias" / nome,
+            lambda: _audiencias.conteudo_do_documento(self._pedir_ao_portal(url, perfil="documento"), url, nome),
+        ))
 
     def baixar_documentos_audiencias(
         self, audiencias: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

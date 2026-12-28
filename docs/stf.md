@@ -274,10 +274,11 @@ transcricoes = stf.baixar_documentos_audiencias(audiencias[nomes], diretorio="st
   na convocação, e não no dia da audiência; o dia está em `descricao`.
 - **O ministro e os processos saem do texto da página**, que é livre. Em 5 das
   52 audiências (as de nº 21 a 25), o texto não diz quem convocou, e `ministro`
-  fica vazio. `processos` pode trazer também um processo só citado.
-- **Confira o processo pelo incidente.** Na audiência nº 46, o texto do portal diz
-  "ADI 7788", a mesma da nº 48, mas o link é de outro processo. `incidentes`
-  traz o número dos links, que `consultar_processos` aceita.
+  fica vazio. `processos` traz primeiro os que têm link e depois os que o texto
+  só cita, como a ADPF 324 na nº 47.
+- **Confira o processo pelo incidente.** Na audiência nº 48, sobre o ARE 1542420,
+  o portal escreveu "ADI 7788", que é o processo da nº 46, e os dois saem em
+  `processos`. `incidentes` traz o número dos links, que `consultar_processos` aceita.
 - **O que não entra.** Vídeos, notícias e as peças que o portal liga ao
   visualizador de autos, que são do `listar_pecas`.
 - **Onde ficam os arquivos.** Em `<diretorio>/audiencias/`, em PDF ou, em alguns
