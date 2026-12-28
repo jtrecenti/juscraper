@@ -39,10 +39,10 @@ def movimentos_de(processos: pd.DataFrame) -> Iterator[tuple[dict[str, Any], lis
             )
         # A célula sem movimentos vem vazia (``None`` ou ``NaN``); a do parquet, em ``ndarray``.
         movimentos = list(celula) if isinstance(celula, (list, np.ndarray)) else []
-        # A API não os manda em ordem; o texto ISO, num formato só, ordena pelo instante.
+        # A API não os manda em ordem; o texto ISO, num formato só, ordena pelo instante. Os sem data vão para o fim.
         yield (
             {str(chave): valor for chave, valor in registro.items()},
-            sorted(movimentos, key=lambda movimento: str(movimento.get("dataHora") or "")),
+            sorted(movimentos, key=lambda movimento: str(movimento.get("dataHora") or "9999")),
         )
 
 
@@ -67,8 +67,8 @@ def _complementos(movimento: dict[str, Any]) -> str | None:
 
 def linha_do_movimento(movimento: dict[str, Any]) -> dict[str, Any]:
     """As colunas do movimento; o nome vem da API e, na falta dele, da tabela do CNJ."""
-    codigo = movimento.get("codigo")
-    lugar = LUGARES.get(codigo, _FORA_DA_TABELA) if codigo is not None else _FORA_DA_TABELA
+    codigo: Any = movimento.get("codigo")
+    lugar = LUGARES.get(codigo, _FORA_DA_TABELA)
     return {
         **_data_e_hora(movimento),
         "codigo": codigo,
@@ -82,10 +82,12 @@ def linha_do_movimento(movimento: dict[str, Any]) -> dict[str, Any]:
 
 def tabela_movimentos(processos: pd.DataFrame) -> pd.DataFrame:
     """A tabela de :meth:`~.client.DatajudScraper.tabela_movimentos`."""
-    linhas = [
-        {**registro, **linha_do_movimento(movimento)}
-        for registro, movimentos in movimentos_de(processos)
-        for movimento in movimentos
-    ]
+    # Uma lista por coluna, e não um ``dict`` por linha: são milhões de movimentos, e a memória cai à metade.
+    colunas: dict[str, list[Any]] = {coluna: [] for coluna in COLUNAS_MOVIMENTOS}
+    for registro, movimentos in movimentos_de(processos):
+        for movimento in movimentos:
+            linha = {**registro, **linha_do_movimento(movimento)}
+            for coluna, valores in colunas.items():
+                valores.append(linha.get(coluna))
     # ``Int64``: o movimento sem código faria os dos outros virarem ``float``.
-    return pd.DataFrame(linhas, columns=list(COLUNAS_MOVIMENTOS)).astype({"codigo": "Int64"})
+    return pd.DataFrame(colunas).astype({"codigo": "Int64"})

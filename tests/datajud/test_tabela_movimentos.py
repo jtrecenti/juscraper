@@ -48,12 +48,13 @@ def test_hora_fica_como_a_api_grava_sem_converter_do_utc():
 
 def test_movimentos_saem_em_ordem_de_data_dentro_do_processo():
     fora_de_ordem = [
+        {"codigo": 51},
         {"codigo": 219, "dataHora": "2025-03-11T10:00:00.000Z"},
         {"codigo": 26, "dataHora": "2024-01-02T10:00:00.000Z"},
     ]
     tabela = _tabela(fora_de_ordem, fora_de_ordem)
-    assert tabela["processo"].tolist() == ["p0", "p0", "p1", "p1"]
-    assert tabela["codigo"].tolist() == [26, 219, 26, 219]
+    assert tabela["processo"].tolist() == ["p0"] * 3 + ["p1"] * 3
+    assert tabela["codigo"].tolist() == [26, 219, 51] * 2
 
 
 def test_movimento_sem_nome_usa_o_da_tabela_e_sem_codigo_fica_sem_agente():
