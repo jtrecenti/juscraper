@@ -776,6 +776,34 @@ Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 2
 
 *Fonte:* [#1470](https://github.com/jtrecenti/juscraper/issues/1470) (sondagens de 26/12/2026). `jus.cpopg` e `jus.vinculos` procuram esses números no TRF6 e, se ele não os tem, no TRF1; o DataJud, consultado pelo número, usa os dois índices; e as consultas do TRF1 avisam.
 
+### Processos antigos que não estão no DataJud
+
+**O que o sistema faz.** O DataJud não tem todos os processos dos tribunais. A busca por número devolve os que ele tem e não diz nada dos outros. Em 27/12/2026, foram pedidos, pelo número, processos de juizados especiais federais que existem, de uma vara por tribunal:
+
+| Tribunal | Pedidos | Encontrados |
+| --- | ---: | ---: |
+| TRF1 (Amapá) | 38 | 4 |
+| TRF2 (Rio de Janeiro) | 84 | 43 |
+| TRF3 (São Paulo) | 78 | 78 |
+| TRF4 (Paraná) | 112 | 112 |
+
+No TRF1 e no TRF2, a falta se concentra nos mais antigos:
+
+| Ano do número | TRF1, encontrados | TRF2, encontrados |
+| --- | ---: | ---: |
+| 2014 a 2016 | 0 de 14 | 0 de 11 |
+| 2017 | 0 de 8 | 4 de 25 |
+| 2018 | 1 de 12 | 24 de 33 |
+| 2019 | 3 de 4 | 15 de 15 |
+
+A cobertura também varia dentro do mesmo tribunal. Num sorteio de processos de 1º grau coletados nos portais em 2020, o DataJud tinha 15 dos 60 do TRF3, todos de 2017 e de varas em geral, e 4 dos 12 do TJRJ.
+
+**Por que passa despercebido.** A resposta vem com sucesso e com processos de verdade. Só quem compara o que pediu com o que recebeu nota a diferença, e na busca por período não há com o que comparar.
+
+**O efeito na pesquisa.** Contar os processos de 2015 a 2019 nesses tribunais dá uma série que parece crescer, quando parte do crescimento pode ser só cobertura. Antes de montar uma série histórica, compare a contagem com outra fonte, como o Justiça em Números ou o portal do tribunal.
+
+*Fonte:* [#1573](https://github.com/jtrecenti/juscraper/issues/1573). As amostras são pequenas, e não sabemos por que os processos faltam; o TRF5 não foi consultado. Na busca por número, o juscraper avisa quantos não vieram, e quais.
+
 ### Processo encerrado que ficou só no sistema antigo
 
 **O que o sistema faz.** A Justiça Federal da 5ª Região trocou de versão do PJe em 2025. O [Ato 423/2025](https://espacomemoria.jfpe.jus.br/biblioteca/atos/Ato_423_2025.pdf) mandou migrar os processos em tramitação para o PJe 2.x. Os outros ficaram no PJe 1.x, que continua no ar com uma consulta para cada seção judiciária (Alagoas, Ceará, Paraíba, Pernambuco, Rio Grande do Norte e Sergipe). A consulta do PJe 2.x, a única das varas e dos juizados que a página de busca processual do tribunal lista, responde que não achou nada, sem dizer que o processo pode estar na outra.
