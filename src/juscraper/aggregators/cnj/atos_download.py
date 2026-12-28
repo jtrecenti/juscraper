@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 from ...common.opcoes import CatalogosLidos, Opcao, Opcoes
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...utils.catalogo import ler_lista
+from ...utils.catalogo import conferir_nomes, ler_lista
 from ...utils.pagination import (
     Contagem,
     Retomada,
@@ -75,11 +75,11 @@ def _codigos(inp: InputListarAtosCNJ, request_fn: RequestFn, catalogos: Catalogo
             catalogos, "formulário", filtro, lambda: ler_opcoes(request_fn("GET", ATOS_URL, perfil="listagem").text)
         )
 
-    codigos = {} if inp.tipo is None else {"tipo": opcoes_de("tipo").valores(inp.tipo)}
-    for filtro in _FILTROS_DE_UM_NOME:
-        if nome := getattr(inp, filtro):
-            codigos[filtro] = [opcoes_de(filtro).valor(nome)]
-    return codigos
+    de_um_nome = {filtro: getattr(inp, filtro) for filtro in _FILTROS_DE_UM_NOME}
+    return {
+        **conferir_nomes({"tipo": inp.tipo}, opcoes_de, varios=True).nomes,
+        **conferir_nomes(de_um_nome, opcoes_de, varios=False).nomes,
+    }
 
 
 def _ids_da_pagina(pagina: str) -> tuple[int, list[Hashable]] | None:
@@ -118,7 +118,6 @@ def baixar_atos(
     inp: InputListarAtosCNJ,
     *,
     request_fn: RequestFn,
-    sleep_time: float,
     catalogos: CatalogosLidos,
     retomada: Retomada | None,
 ) -> list[str]:
@@ -148,7 +147,7 @@ def baixar_atos(
         OpcoesDoLaco(
             tribunal="CNJ",
             ler_parcial=tabela_de_atos,
-            sleep_time=sleep_time,
+            sleep_time=0,  # a pausa é a de ``request_fn``
             itens_da_pagina=_ids_da_pagina,
             itens="atos",
             retomada=retomada,

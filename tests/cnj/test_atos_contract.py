@@ -182,5 +182,32 @@ def test_pagina_sem_o_texto_levanta():
         ler_ato(pagina, "7250")
 
 
+def test_texto_que_escapa_do_campo_levanta_em_vez_de_sair_cortado():
+    amostra = load_sample("cnj", "detalhar_atos/7250.html")
+    pagina = trocar_a_primeira(amostra, "Art. 2&ordm;", "</div></div>Art. 2&ordm;")
+    with pytest.raises(PaginaInesperadaError, match="sairia cortado"):
+        ler_ato(pagina, "7250")
+
+
+def test_riscado_pelo_estilo_tambem_sai_do_texto():
+    riscado = '<span style="TEXT-DECORATION: LINE-THROUGH">Redação antiga.</span> Art. 2&ordm;'
+    ato = ler_ato(trocar_a_primeira(load_sample("cnj", "detalhar_atos/7250.html"), "Art. 2&ordm;", riscado), "7250")
+    assert "Redação antiga." in ato["texto_com_riscado"]
+    assert "Redação antiga." not in ato["texto"]
+
+
+def test_link_do_texto_para_outra_norma_nao_vira_o_pdf_compilado():
+    norma = '<a href="https://www.planalto.gov.br/lei.htm">Texto Compilado</a> Art. 2&ordm;'
+    ato = ler_ato(trocar_a_primeira(load_sample("cnj", "detalhar_atos/7250.html"), "Art. 2&ordm;", norma), "7250")
+    assert ato["url_compilado"] is None
+    assert "Texto Compilado Art. 2º" in ato["texto"]
+
+
+@pytest.mark.parametrize("pesquisa", [0, False, []])
+def test_pesquisa_que_nao_e_texto_nao_lista_a_base_inteira(cnj, pesquisa):
+    with pytest.raises(ValidationError):
+        cnj.listar_atos(pesquisa)
+
+
 def test_url_dos_atos():
     assert url_do_ato("110") == f"{ATOS_URL}/detalhar/110"

@@ -252,7 +252,7 @@ class CNJScraper(HTTPScraper):
         inp = _params.validar_entrada(
             self.INPUT_LISTAR_ATOS,
             "CNJScraper.listar_atos()",
-            {"pesquisa": pesquisa or "", "paginas": _params.normalize_paginas(paginas), **kwargs},
+            {"pesquisa": "" if pesquisa is None else pesquisa, "paginas": _params.normalize_paginas(paginas), **kwargs},
         )
         baixar_com_retomada = _pagination.baixar_com_retomada
         brutos = baixar_com_retomada(
@@ -262,7 +262,6 @@ class CNJScraper(HTTPScraper):
             baixar=lambda retomada: _atos_download.baixar_atos(
                 inp,
                 request_fn=self._pedir,
-                sleep_time=self.sleep_time,
                 catalogos=self._catalogos,
                 retomada=retomada,
             ),

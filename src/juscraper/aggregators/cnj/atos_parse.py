@@ -40,7 +40,7 @@ _COLUNAS_DO_ATO = [
 #: Os dois links que abrem o texto. O endereço do PDF que não existe para na pasta.
 _PDFS = {"Texto Original": "url_original", "Texto Compilado": "url_compilado"}
 _PASTA_DOS_PDFS = "/files/"
-_RISCADO = 's, strike, del, [style*="line-through"]'
+_RISCADO = "s, strike, del"
 
 
 def url_do_ato(id_ato: str) -> str:
@@ -90,10 +90,13 @@ def _texto_do_ato(valor: HtmlElement, url: str) -> dict[str, str | None]:
     for link in css_select(valor, "a[href]"):
         if (coluna := _PDFS.get(" ".join(element_text(link).split()))) and campos[coluna] is None:
             endereco = urljoin(url, link.get("href"))
+            if _PASTA_DOS_PDFS not in endereco:  # o link do próprio texto, para outra norma
+                continue
             campos[coluna] = None if endereco.endswith(_PASTA_DOS_PDFS) else endereco
             remover_elemento(link)
     campos["texto_com_riscado"] = _texto(valor)
-    for riscado in css_select(valor, _RISCADO):
+    pelo_estilo = [item for item in css_select(valor, "[style]") if "line-through" in item.get("style", "").lower()]
+    for riscado in [*css_select(valor, _RISCADO), *pelo_estilo]:
         remover_elemento(riscado)
     campos["texto"] = _texto(valor)
     return campos
@@ -108,7 +111,7 @@ def ler_ato(pagina: str | bytes, id_ato: str) -> dict[str, Any]:
     """Os campos da página do ato.
 
     Raises:
-        PaginaInesperadaError: A página não traz a identificação ou o texto.
+        PaginaInesperadaError: A página não traz a identificação ou o texto, ou o texto passa do campo dele.
     """
     url = url_do_ato(id_ato)
     ato: dict[str, Any] = {"id_ato": id_ato}
@@ -117,6 +120,11 @@ def ler_ato(pagina: str | bytes, id_ato: str) -> dict[str, Any]:
         if valor is None:
             continue
         if nome == "Texto":
+            if any(solto.strip() for solto in valor.xpath("following::text()")):
+                raise PaginaInesperadaError(
+                    f"CNJ atos: a página do ato {id_ato} traz texto fora do campo do texto, que sairia cortado.",
+                    tribunal="CNJ", etapa="detalhar_atos", url=url,
+                )
             ato |= _texto_do_ato(valor, url)
         elif coluna := next((coluna for comeco, coluna in _ROTULOS.items() if nome.startswith(comeco)), None):
             ato[coluna] = _texto(valor)

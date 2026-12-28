@@ -28,6 +28,7 @@ from juscraper.courts.tjrn.download import CATALOGOS_URL as URLS_DO_TJRN
 from juscraper.courts.tjro.download import AGREGACOES_URL as URL_DO_TJRO
 from juscraper.courts.tjrs.download import BASE_URL as URL_DO_TJRS
 from tests._helpers import corpo_enviado, load_sample
+from tests.cnj._atos import servir_formulario
 from tests.tjpb._helpers import add_get_classes, add_get_lista
 from tests.tjpe._helpers import registrar_catalogo
 from tests.tjrs._cjsg_contract import _add_listas as _tjrs
@@ -86,13 +87,6 @@ def _comunica_cnj() -> None:
     )
 
 
-def _cnj() -> None:
-    responses.add(
-        responses.GET, URL_DOS_ATOS_DO_CNJ, body=load_sample("cnj", "listar_atos/formulario.html"), content_type=_HTML,
-        match=[query_param_matcher({})],
-    )
-
-
 def _tjba() -> None:
     for filtro, (consulta, *_) in LISTAS_DO_TJBA.items():
         nome = "classes" if filtro == "classe" else filtro
@@ -118,7 +112,7 @@ def _tjpe() -> None:
 
 
 _REGISTRAR = {
-    "falcao": _falcao, "cnj": _cnj, "comunica_cnj": _comunica_cnj,
+    "falcao": _falcao, "cnj": servir_formulario, "comunica_cnj": _comunica_cnj,
     "tjrn": _tjrn, "tjes": _tjes, "tjro": _tjro, "tjpi": _tjpi, "stm": _stm,
     "tjba": _tjba, "tjpa": _tjpa, "tjpb": _tjpb, "tjpe": _tjpe, "tjrs": _tjrs,
 }
