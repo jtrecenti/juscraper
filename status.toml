@@ -2,6 +2,12 @@
 validade_dias = 30
 
 [[fontes]]
+sigla = "cnj"
+nome = "CNJ"
+tipo = "agregador"
+endpoints = ["listar_justica_em_numeros", "listar_indicadores"]
+
+[[fontes]]
 sigla = "comunica_cnj"
 nome = "Comunica CNJ"
 tipo = "agregador"

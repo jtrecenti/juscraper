@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     import numpy as np
     import pandas as pd
 
+    from juscraper.aggregators.cnj.client import CNJScraper
     from juscraper.aggregators.comunica_cnj.client import ComunicaCNJScraper
     from juscraper.aggregators.datajud.client import DatajudScraper
     from juscraper.aggregators.falcao.client import FalcaoScraper
@@ -92,6 +93,7 @@ _SCRAPERS: dict[str, str] = {
     "datajud": "juscraper.aggregators.datajud.client:DatajudScraper",
     "jusbr": "juscraper.aggregators.jusbr.client:JusbrScraper",
     "pdpj": "juscraper.aggregators.pdpj.client:PdpjScraper",
+    "cnj": "juscraper.aggregators.cnj.client:CNJScraper",
     "comunica_cnj": "juscraper.aggregators.comunica_cnj.client:ComunicaCNJScraper",
     "falcao": "juscraper.aggregators.falcao.client:FalcaoScraper",
 }
@@ -286,6 +288,10 @@ def scraper(sigla: Literal["jusbr"], *args: Any, **kwargs: Any) -> JusbrScraper:
 
 @overload
 def scraper(sigla: Literal["pdpj"], *args: Any, **kwargs: Any) -> PdpjScraper: ...
+
+
+@overload
+def scraper(sigla: Literal["cnj"], *args: Any, **kwargs: Any) -> CNJScraper: ...
 
 
 @overload

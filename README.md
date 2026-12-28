@@ -111,6 +111,7 @@ As bases nacionais reúnem dados de vários tribunais. Para contar processos no 
 | Base | Identificador | O que consultar |
 | --- | --- | --- |
 | [DataJud](https://jtrecenti.github.io/juscraper/tribunais/datajud.html) | `"datajud"` | Dados processuais e contagens por tribunal, classe ou assunto |
+| [CNJ](https://jtrecenti.github.io/juscraper/cnj.html) | `"cnj"` | A base do Justiça em Números: casos novos, pendentes, magistrados, servidores e despesa por tribunal e ano, desde 2009 |
 | [Comunica CNJ](https://jtrecenti.github.io/juscraper/tribunais/comunica_cnj.html) | `"comunica_cnj"` | Intimações e outras comunicações processuais |
 | [Falcão](https://jtrecenti.github.io/juscraper/tribunais/falcao.html) | `"falcao"` | Jurisprudência da Justiça do Trabalho, no TST e nos TRTs |
 | [Jus.br](https://jtrecenti.github.io/juscraper/tribunais/jusbr.html) | `"jusbr"` | Processos pelo número do CNJ e documentos dos autos |
