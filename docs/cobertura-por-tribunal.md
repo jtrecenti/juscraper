@@ -115,4 +115,4 @@ No TJDFT, o DataJud não serve para o passado: não tinha registro de 35 de 40 p
 
 ## De onde vêm os números
 
-As medições são da equipe do juscraper, feitas pelo próprio pacote, com até 40 pedidos por tribunal, em série e com pausa. A discussão está no [#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM). O começo da base do TJBA, do TJGO e do TJMG vem do [#1568](https://github.com/jtrecenti/juscraper/issues/1568). Quem repetir uma contagem e achar outro número pode avisar numa [issue](https://github.com/jtrecenti/juscraper/issues).
+As medições são da equipe do juscraper, feitas pelo próprio pacote, com até 40 pedidos por tribunal, em série e com pausa. A discussão está no [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O começo da base do TJBA, do TJGO e do TJMG vem do [#1568](https://github.com/jtrecenti/juscraper/issues/1568). Quem repetir uma contagem e achar outro número pode avisar numa [issue](https://github.com/jtrecenti/juscraper/issues).

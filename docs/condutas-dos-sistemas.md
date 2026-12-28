@@ -68,8 +68,8 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 - **Dia final de fora.** Na busca das turmas recursais do TJMG no PJe, o filtro deixa de fora o dia final: o período de um dia só volta vazio (25/12/2026). O juscraper envia o dia seguinte.
 - **Precisão.** O TJMT compara o fim do dia até o milésimo de segundo. Um filtro que termina em "23:59:59" deixa de fora o que foi publicado entre 23:59:59,001 e 23:59:59,999.
 - **Data do movimento gravada como texto.** No DataJud do TJRN, a data de cada movimento está gravada como texto, e não como data. O filtro por período dos movimentos responde zero, sem erro, embora 473.537 registros de 2º grau e de turma recursal tenham movimento de julgamento (27/12/2026). O juscraper não oferece esse filtro: o problema é de quem escreve a própria consulta.
-- **Data da decisão, posterior ao dia em que foi tomada.** Em 5 de 72 decisões do TSE sorteadas no DataJud (7%; IC 95%: 3% a 15%), o movimento de julgamento está datado de 3, 18, 22, 27 e 104 dias depois da data que a busca do tribunal traz. Um acórdão de 19/12/2024 aparece em 02/04/2025, em outro ano (28/12/2026, [#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM)).
-- **Data de publicação que falta.** Na busca do TJRS, 1.572.316 das 11.621.966 decisões julgadas de 1950 a 2026 (13,5%) não têm a data de publicação, e o filtro por ela as deixa de fora, sem aviso (27/12/2026, [#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM)).
+- **Data da decisão, posterior ao dia em que foi tomada.** Em 5 de 72 decisões do TSE sorteadas no DataJud (7%; IC 95%: 3% a 15%), o movimento de julgamento está datado de 3, 18, 22, 27 e 104 dias depois da data que a busca do tribunal traz. Um acórdão de 19/12/2024 aparece em 02/04/2025, em outro ano (28/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588)).
+- **Data de publicação que falta.** Na busca do TJRS, 1.572.316 das 11.621.966 decisões julgadas de 1950 a 2026 (13,5%) não têm a data de publicação, e o filtro por ela as deixa de fora, sem aviso (27/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588)).
 - **Datas impossíveis.**
   - O TJMT registra 2.620 decisões monocráticas antigas com data de publicação 01/01/0001, e elas ficam fora de qualquer recorte de período. O juscraper entrega essa data vazia ([#1175](https://github.com/jtrecenti/juscraper/pull/1175)).
   - O TJPA tem decisões julgadas "no ano 8201" ou "em 2106", que aparecem em primeiro lugar quando se ordena da mais recente para a mais antiga.
@@ -219,7 +219,7 @@ O atraso também pode ser só de uma parte. No TJPR, o DataJud mostrava 127 proc
 
 **O efeito na pesquisa.** Um gráfico de processos novos por mês mostra uma queda no fim da série que não aconteceu. Compare os últimos meses com os mesmos meses do ano anterior e corte a série antes da queda.
 
-*Fonte:* contagens de 27 e 28/12/2026 ([#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM)). O último mês completo de cada tribunal está em [Cobertura por tribunal](cobertura-por-tribunal.md#datajud-e-comunicacnj). O juscraper devolve a contagem como o DataJud a dá.
+*Fonte:* contagens de 27 e 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O último mês completo de cada tribunal está em [Cobertura por tribunal](cobertura-por-tribunal.md#datajud-e-comunicacnj). O juscraper devolve a contagem como o DataJud a dá.
 
 ### O que falta no DataJud não é ao acaso
 
@@ -241,7 +241,7 @@ O atraso também pode ser só de uma parte. No TJPR, o DataJud mostrava 127 proc
 
 **O efeito na pesquisa.** Não dá para contar ações de família ou inquéritos pelo DataJud nesses tribunais. No TJDFT, uma série feita com ele cresce de 2023 a 2026 (3.603 processos ajuizados em novembro de 2023 e 40.912 em novembro de 2026) sem que o tribunal tenha recebido tantos processos a mais.
 
-*Fonte:* amostras de até 300 comunicações por tribunal, seguidas e concentradas em poucos órgãos, por isso menos precisas que um sorteio (27 e 28/12/2026, [#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM)). O juscraper devolve os registros que o DataJud tem.
+*Fonte:* amostras de até 300 comunicações por tribunal, seguidas e concentradas em poucos órgãos, por isso menos precisas que um sorteio (27 e 28/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O juscraper devolve os registros que o DataJud tem.
 
 ### Registros vazios, e sistemas com o nome trocado
 
@@ -253,7 +253,7 @@ O campo que diz em que sistema o processo corre também erra. No TRF6, 3.829.380
 
 **O efeito na pesquisa.** No TJSP, o total do tribunal e a soma dos processos por ano diferem em cinco milhões. Quem mede processos parados pela falta de movimento erra: no TJAC, um processo sem nenhum movimento no DataJud tinha 221 no portal do tribunal e estava arquivado desde 2017.
 
-*Fonte:* contagens de 27/12/2026 ([#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM)). O juscraper deixa o DataJud como ele vem.
+*Fonte:* contagens de 27/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O juscraper deixa o DataJud como ele vem.
 
 ### No ComunicaCNJ, a primeira comunicação não é o começo da cobertura
 
@@ -273,7 +273,7 @@ Há mais três limites:
 
 **O efeito na pesquisa.** Uma série longa mede a entrada dos tribunais no sistema, e não o número de comunicações. Na maioria dos tribunais estaduais e federais, o volume só fica estável em 2025, e nos do trabalho, a partir de setembro de 2024.
 
-*Fonte:* contagens de uma quarta-feira por mês, em 27/12/2026 ([#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM)). A data de cada tribunal está em [Cobertura por tribunal](cobertura-por-tribunal.md#datajud-e-comunicacnj).
+*Fonte:* contagens de uma quarta-feira por mês, em 27/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). A data de cada tribunal está em [Cobertura por tribunal](cobertura-por-tribunal.md#datajud-e-comunicacnj).
 
 ### Sistemas que só entregam os 10.000 primeiros
 
@@ -325,7 +325,7 @@ De 160 números de processo sorteados em 28/12/2026 (reclamações, *habeas corp
 
 As listas explicam uma parte da diferença, que não medimos. O resto não está explicado.
 
-*Fonte:* medições de 28/12/2026 ([#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM)). No juscraper, o `listar_decisoes` traz a lista nas colunas `documental_acordao_mesmo_sentido_lista_texto` e `documental_decisao_mesmo_sentido_lista_texto`, e o `contar_decisoes` conta linhas.
+*Fonte:* medições de 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). No juscraper, o `listar_decisoes` traz a lista nas colunas `documental_acordao_mesmo_sentido_lista_texto` e `documental_decisao_mesmo_sentido_lista_texto`, e o `contar_decisoes` conta linhas.
 
 ### Um "saldo" de consultas que não avisa do bloqueio
 
@@ -721,7 +721,7 @@ As decisões que faltam existem. Em 28/12/2026, procuramos pelo número processo
 
 **O efeito na pesquisa.** Uma série mensal cai a quase zero e volta, sem que se possa dizer que o tribunal julgou menos. A soma do ano também sai menor, e a comparação entre 2023 e 2024 mistura a atividade do tribunal com o que está na base. Antes de ler uma queda, compare com o total de um termo muito comum, como "recurso", no mesmo mês.
 
-*Fonte:* medições de 26/12/2026, no [#1514](https://github.com/jtrecenti/juscraper/pull/1514), e de 27 e 28/12/2026, no [#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM). O `cjsg` do juscraper devolve o que o portal traz, sem aviso: a tabela vazia desses meses não se distingue da busca sem resultado.
+*Fonte:* medições de 26/12/2026, no [#1514](https://github.com/jtrecenti/juscraper/pull/1514), e de 27 e 28/12/2026, no [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O `cjsg` do juscraper devolve o que o portal traz, sem aviso: a tabela vazia desses meses não se distingue da busca sem resultado.
 
 ### Decisão na lista, sem o texto e sem o arquivo
 
@@ -866,7 +866,7 @@ Em 27 e 28/12/2026, achamos o mesmo em outros quatro tribunais. Em todos, procur
 | TJCE | eSAJ para PJe | 9 de 9 processos do PJe julgados em agosto de 2026 (IC 95%: 70% a 100%) | 5.073 acórdãos julgados em novembro de 2024, 1.762 em 2025 e 227 em 2026 |
 | TJPR | Sistema antigo para um novo, com números iniciados em 6 | 12 de 12 processos julgados de 03 a 20/11/2026 (IC 95%: 76% a 100%) | Ainda não cai: 83.413 decisões em outubro e novembro de 2025 e 93.750 nos mesmos meses de 2026 |
 
-O que sobra na busca antiga não é uma amostra do tribunal. No TJCE, 19 dos 20 acórdãos mais recentes de novembro de 2026 eram criminais: comparar o cível com o criminal nesses meses mede a troca de sistema. Não achamos busca pública de jurisprudência do eproc do TJAC, e não procuramos a do Projudi do TJAM nem a do PJe do TJCE. Nesses três tribunais, o `cjsg` do juscraper lê só o eSAJ e ainda não avisa da troca (medições no [#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM)).
+O que sobra na busca antiga não é uma amostra do tribunal. No TJCE, 19 dos 20 acórdãos mais recentes de novembro de 2026 eram criminais: comparar o cível com o criminal nesses meses mede a troca de sistema. Não achamos busca pública de jurisprudência do eproc do TJAC, e não procuramos a do Projudi do TJAM nem a do PJe do TJCE. Nesses três tribunais, o `cjsg` do juscraper lê só o eSAJ e ainda não avisa da troca (medições no [#1588](https://github.com/jtrecenti/juscraper/pull/1588)).
 
 ### Processo que mudou de tribunal, com uma cópia parada no antigo
 
@@ -936,7 +936,7 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 
 **O efeito na pesquisa.** A duração do processo sai menor, e a transferência conta como encerramento. Um processo do TJAM terminava em 30/01/2025 no eSAJ e foi julgado em 19/11/2026. Um do TJCE terminava em 13/11/2023 e seguia em andamento em novembro de 2026. Antes de medir duração ou arquivamento, procure "migração", "transferido" e "remetido" na última movimentação.
 
-*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra: `nao_encontrado`, nesses tribunais, quer dizer "não está no eSAJ".
+*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra: `nao_encontrado`, nesses tribunais, quer dizer "não está no eSAJ".
 
 ### Decisões monocráticas que param numa data
 
@@ -970,7 +970,7 @@ Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 conti
 
 **O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado.
 
-*Fonte:* [#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM). Ficaram fora da conta os atos de presidência e de vice-presidência, que essas buscas podem não trazer. O juscraper devolve o que o portal traz, sem aviso.
+*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588). Ficaram fora da conta os atos de presidência e de vice-presidência, que essas buscas podem não trazer. O juscraper devolve o que o portal traz, sem aviso.
 
 ### O primeiro grau que entra na busca de um mês para o outro
 
@@ -989,7 +989,7 @@ Separamos o primeiro grau pelo nome do órgão, e alguns órgãos podem ter fica
 
 **O efeito na pesquisa.** O número de decisões mais que dobra de um mês para o outro, e o salto não é do tribunal. Para comparar períodos, filtre o tipo: os acórdãos do Tribunal e das turmas foram 14.393 em novembro de 2025 e 19.013 em novembro de 2026.
 
-*Fonte:* contagens de 28/12/2026 ([#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM)). No juscraper, o filtro é `tipo_documento`.
+*Fonte:* contagens de 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). No juscraper, o filtro é `tipo_documento`.
 
 ### Busca no inteiro teor que não lê as decisões do sistema novo
 
