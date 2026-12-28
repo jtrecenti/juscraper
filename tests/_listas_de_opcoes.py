@@ -8,6 +8,7 @@ import requests
 import responses
 from responses.matchers import json_params_matcher, query_param_matcher
 
+from juscraper.aggregators.cnj.atos_parse import ATOS_URL as URL_DOS_ATOS_DO_CNJ
 from juscraper.aggregators.comunica_cnj.download import TRIBUNAIS_URL as URL_DO_COMUNICA
 from juscraper.aggregators.falcao.download import FILTROS_URL as URL_DO_FALCAO
 from juscraper.courts.stm.download import BASE_URL as URL_DO_STM
@@ -85,6 +86,13 @@ def _comunica_cnj() -> None:
     )
 
 
+def _cnj() -> None:
+    responses.add(
+        responses.GET, URL_DOS_ATOS_DO_CNJ, body=load_sample("cnj", "listar_atos/formulario.html"), content_type=_HTML,
+        match=[query_param_matcher({})],
+    )
+
+
 def _tjba() -> None:
     for filtro, (consulta, *_) in LISTAS_DO_TJBA.items():
         nome = "classes" if filtro == "classe" else filtro
@@ -110,13 +118,13 @@ def _tjpe() -> None:
 
 
 _REGISTRAR = {
-    "falcao": _falcao, "comunica_cnj": _comunica_cnj,
+    "falcao": _falcao, "cnj": _cnj, "comunica_cnj": _comunica_cnj,
     "tjrn": _tjrn, "tjes": _tjes, "tjro": _tjro, "tjpi": _tjpi, "stm": _stm,
     "tjba": _tjba, "tjpa": _tjpa, "tjpb": _tjpb, "tjpe": _tjpe, "tjrs": _tjrs,
 }
 
 _URLS = {
-    *URLS_DO_TJRN.values(), URL_DO_TJRO, URL_DO_TJPA, URL_DO_COMUNICA,
+    *URLS_DO_TJRN.values(), URL_DO_TJRO, URL_DO_TJPA, URL_DO_COMUNICA, URL_DOS_ATOS_DO_CNJ,
     *(url for url, *_ in LISTAS_DO_TJPE.values()), *(url for url, _ in LISTAS_DO_TJPB.values()),
 }
 

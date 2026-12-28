@@ -1,0 +1,276 @@
+<script src="https://atos.cnj.jus.br/js/jquery-3.3.1.js"></script>
+<link href="https://atos.cnj.jus.br/css/app.css" rel="stylesheet">
+<link rel="stylesheet" href="https://atos.cnj.jus.br/font-awesome/css/font-awesome.min.css">
+<script type="text/javascript" src="https://atos.cnj.jus.br/DataTables/datatables.min.js"></script>
+<script type="text/javascript" src="https://atos.cnj.jus.br/DataTables/dataTables.bootstrap4.min.js"></script>
+<style>
+    .form-group {
+        margin-bottom: 0rem !important;
+    }
+</style>
+<form action="atos" type="POST">
+    <input type="hidden" name="atos" value="sim">
+    <div id="formPesquisaAtos">
+        <div id="formPesquisaAtosTitulo">Pesquisa</div>
+        <div class="container">
+            <div class="row">
+                <div class="col">
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto21" name="tipoAto[]" value="21"
+                               >
+                        <label class="form-check-label" for="tipoAto21">Ata e Certidões de Julgamento</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto8" name="tipoAto[]" value="8"
+                               >
+                        <label class="form-check-label" for="tipoAto8">Instrução Normativa</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto9" name="tipoAto[]" value="9"
+                               >
+                        <label class="form-check-label" for="tipoAto9">Portaria</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto20" name="tipoAto[]" value="20"
+                               >
+                        <label class="form-check-label" for="tipoAto20">Provimento</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto7" name="tipoAto[]" value="7"
+                                checked="checked" >
+                        <label class="form-check-label" for="tipoAto7">Resolução</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto26" name="tipoAto[]" value="26"
+                               >
+                        <label class="form-check-label" for="tipoAto7">Recomendação Conjunta</label>
+                    </div>
+                </div>
+
+                <div class="col">
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto23" name="tipoAto[]" value="23"
+                               >
+                        <label class="form-check-label" for="tipoAto23">Emendas</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto14" name="tipoAto[]" value="14"
+                               >
+                        <label class="form-check-label" for="tipoAto14">Nota Técnica</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto11" name="tipoAto[]" value="11"
+                               >
+                        <label class="form-check-label" for="tipoAto11">Portaria Conjunta</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto13" name="tipoAto[]" value="13"
+                               >
+                        <label class="form-check-label" for="tipoAto13">Recomendação</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto19" name="tipoAto[]" value="19"
+                               >
+                        <label class="form-check-label" for="tipoAto19">Resolução Conjunta</label>
+                    </div>
+                </div>
+
+                <div class="col">
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto10" name="tipoAto[]" value="10"
+                               >
+                        <label class="form-check-label" for="tipoAto10">Enunciado Administrativo</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto17" name="tipoAto[]" value="17"
+                               >
+                        <label class="form-check-label" for="tipoAto17">Orientação</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto24" name="tipoAto[]" value="24"
+                               >
+                        <label class="form-check-label" for="tipoAto24">Portaria Interinstitucional</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto12" name="tipoAto[]" value="12"
+                               >
+                        <label class="form-check-label" for="tipoAto12">Regimento Interno</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto25" name="tipoAto[]" value="25"
+                               >
+                        <label class="form-check-label" for="tipoAto25">Instrução Normativa Conjunta</label>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="form-row" style="margin-top:10px;margin-bottom:10px;">
+                <div class="form-group col-md-1">
+                    <input type="text" class="form-control" id="inputCity" placeholder="Número" name="numero"
+                           >
+                </div>
+                <div class="form-group col-md-1">
+                    <input type="text" maxlength="4" class="form-control" id="inputZip" placeholder="Ano" name="ano"
+                            value="2009 " >
+                </div>
+                <div class="form-group col-md-5">
+                    <input type="text" class="form-control" id="inputZip" placeholder="Argumento" name="argumento"
+                           >
+                </div>
+                <div class="form-group col-md-2">
+                    <select id="inputState" class="form-control" name="origem">
+                        <option value=""
+                                 selected >Origem
+                        </option>
+                        <option value="7"
+                                >
+                            Presidência
+                        </option>
+                        <option value="8"
+                                >
+                            Corregedoria
+                        </option>
+                        <option value="9"
+                                >
+                            Secretaria-Geral
+                        </option>
+                        <option value="6"
+                                >
+                            Diretoria-Geral
+                        </option>
+                        <option value="10"
+                >Secretaria de Estratégia e Projetos</option>
+                        <option value="11"
+                >Secretaria-Geral e Secretaria de Estratégia e Projetos</option>
+                        <option value="12"
+                                >
+                            Presidência e Corregedoria
+                        </option>
+                    </select>
+                </div>
+                <div class="form-group col-md-2">
+                    <select id="inputState" class="form-control" name="situacao">
+                        <option value=""
+                                 selected >Situação
+                        </option>
+                        <option value="3"
+                                >
+                            Alterado
+                        </option>
+                        <option value="9"
+                                >
+                            Exaurido
+                        </option>
+                        <option value="5"
+                                >
+                            Revogado
+                        </option>
+                        <option value="8"
+                                >
+                            Revogado parcialmente
+                        </option>
+                        <option value="7"
+                                >
+                            Sem efeito
+                        </option>
+                        <option value="6"
+                                >
+                            Suspenso
+                        </option>
+                        <option value="4"
+                                >
+                            Vigente
+                        </option>
+                    </select>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group col-md-8">
+                    <select id="inputState" class="form-control" name="tema">
+                        <option value=''>Temas</option>
+                                                    <option
+                                 value='1300'>Acessibilidade e Sustentabilidade</option>
+                                                    <option
+                                 value='1109'>Acesso à Justiça e Cidadania</option>
+                                                    <option
+                                 value='1112'>Cartórios</option>
+                                                    <option
+                                 value='1114'>Concurso, Promoção e Disciplina</option>
+                                                    <option
+                                 value='1115'>Controle Administrativo e Financeiro</option>
+                                                    <option
+                                 value='1117'>Direitos e Deveres dos Magistrados</option>
+                                                    <option
+                                 value='1294'>Direitos Humanos</option>
+                                                    <option
+                                 value='1120'>Execução Penal e Sistema Carcerário</option>
+                                                    <option
+                                 value='1301'>Funcionamento do CNJ</option>
+                                                    <option
+                                 value='1121'>Funcionamento dos Órgãos Judiciais</option>
+                                                    <option
+                                 value='757'>Gestão Administrativa</option>
+                                                    <option
+                                 value='1123'>Gestão da Informação e de Demandas Judiciais</option>
+                                                    <option
+                                 value='1127'>Gestão de Pessoas</option>
+                                                    <option
+                                 value='1303'>Gestão Documental</option>
+                                                    <option
+                                 value='1124'>Gestão e Organização Judiciária</option>
+                                                    <option
+                                 value='1296'>Gestão Estratégica</option>
+                                                    <option
+                                 value='1302'>Igualdade de Gênero</option>
+                                                    <option
+                                 value='1130'>Infância/Juventude</option>
+                                                    <option
+                                 value='1131'>Nepotismo/ Cargos e Funções</option>
+                                                    <option
+                                 value='1132'>Normas de Auditoria</option>
+                                                    <option
+                                 value='898'>Precatórios</option>
+                                                    <option
+                                 value='1134'>Priorização do Primeiro Grau</option>
+                                                    <option
+                                 value='1137'>Responsabilidade Social</option>
+                                                    <option
+                                 value='1138'>Segurança do Judiciário</option>
+                                                    <option
+                                 value='1035'>Tecnologia Da Informação E Comunicação</option>
+                                                    <option
+                                 value='1298'>Teto Remuneratório</option>
+                                                    <option
+                                 value='1299'>Transparência</option>
+                                            </select>
+                </div>
+
+            
+                <div class="form-group col-md-3">
+                    <input type="submit" value="Pesquisar" class="btnPesquisarAtos" style="width:100%;"/>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <br/>
+    <table class="table">
+        <thead>
+        <tr>
+            <th scope="col">Tipo</th>
+            <th scope="col">Número</th>
+            <th scope="col">Data</th>
+            <th scope="col">Origem</th>
+            <th scope="col">Situação</th>
+            <th scope="col">Ementa</th>
+        </tr>
+        </thead>
+        <tbody>
+                </tbody>
+    </table>
+
+    <div class="row justify-content-sm-center">
+        <div class="col-sm-3">&nbsp</div>
+            </div>
+</form>
