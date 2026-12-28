@@ -119,5 +119,8 @@ def test_audiencias_ao_vivo(stf, tmp_path):
 
     assert set(range(1, 52)) <= set(audiencias["numero"].dropna())
     assert audiencias[["data_inicio", "data_fim"]].notna().all(axis=None)
-    baixado = stf.baixar_documentos_audiencias(audiencias[audiencias["numero"] == 1], tmp_path)
+    da_primeira = audiencias[audiencias["numero"] == 1]
+    caminho = stf.baixar_documento_audiencia(da_primeira["url_documento"].iloc[0], tmp_path)
+    baixado = stf.baixar_documentos_audiencias(da_primeira, tmp_path)
     assert baixado["motivo_falha"].isna().all()
+    assert baixado["caminho_documento"].iloc[0] == caminho

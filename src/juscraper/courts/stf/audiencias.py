@@ -14,13 +14,14 @@ from urllib.parse import parse_qs, urljoin, urlsplit
 
 from juscraper.common.datas import ler_data_br
 from juscraper.common.sob_demanda import pd, requests
-from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf
+from juscraper.core.download import INICIO_DO_PDF, RespostaSemPdfError, mensagem_sem_pdf
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import EntradaInvalidaError
 from juscraper.core.html import HtmlElement, css_first, css_select, parse_html
 from juscraper.core.tabelas import tabela
 
 from .pecas import texto_do_elemento
+from .portal import levantar_bloqueio
 from .schemas import CLASSES
 
 AUDIENCIAS_URL = "https://portal.stf.jus.br/audienciapublica/audienciaPublica.asp"
@@ -28,7 +29,7 @@ COLUNAS_AUDIENCIAS = [
     "numero", "titulo", "data_inicio", "data_fim", "ministro", "processos", "incidentes", "descricao",
     "documento", "url_documento",
 ]
-_ASSINATURAS = {".pdf": b"%PDF", ".docx": b"PK\x03\x04"}
+_ASSINATURAS = {".pdf": INICIO_DO_PDF, ".docx": b"PK\x03\x04"}
 
 _NUMERO = re.compile(r"n[º°o.]+\s*(\d+)")
 _ULTIMA_PAGINA = re.compile(r"[?&]pagina=(\d+)")
@@ -111,21 +112,20 @@ def _processos(conteudo: HtmlElement, descricao: str) -> dict[str, list[str]]:
 
     Os dois entram: na nº 48, o link traz a ADI errada, e só o texto diz qual é o processo.
     """
-    classe_do_numero = {
-        numero.replace(".", ""): classe
+    rotulos = {
+        (numero := com_ponto.replace(".", "")): f"{classe} {numero}"
         for classe, numeros in _PROCESSOS.findall(descricao)
-        for numero in re.findall(_DIGITOS, numeros)
+        for com_ponto in re.findall(_DIGITOS, numeros)
     }
-    citados = [f"{classe} {numero}" for numero, classe in classe_do_numero.items()]
-    ligados: dict[str, None] = {}
+    ligados: list[str] = []
     incidentes: dict[str, None] = {}
     for link in css_select(conteudo, "a[href*='detalhe.asp']"):
         incidente = parse_qs(urlsplit(link.get("href", "")).query).get("incidente", [""])[0]
         if incidente.isdecimal():
             incidentes[incidente] = None
-            numeros = [numero.replace(".", "") for numero in re.findall(_DIGITOS, texto_do_elemento(link))]
-            ligados |= {f"{classe_do_numero[n]} {n}": None for n in numeros if n in classe_do_numero}
-    return {"processos": list(ligados | dict.fromkeys(citados)), "incidentes": list(incidentes)}
+            ligados += [numero.replace(".", "") for numero in re.findall(_DIGITOS, texto_do_elemento(link))]
+    processos = [rotulos[numero] for numero in dict.fromkeys([*ligados, *rotulos]) if numero in rotulos]
+    return {"processos": processos, "incidentes": list(incidentes)}
 
 
 def _documentos(conteudo: HtmlElement) -> dict[str | None, str | None]:
@@ -169,6 +169,13 @@ def endereco_e_nome(url_documento: object) -> tuple[str, str]:
         "STF: url_documento deve ser um endereço de PDF ou DOCX da coluna 'url_documento' do listar_audiencias, "
         f"recebido {url_documento!r}."
     )
+
+
+def conferir_acesso(resposta: requests.Response) -> None:
+    """O 403 do STF encerra o lote; o do S3, que responde assim ao arquivo que não existe, é falha só do documento."""
+    if resposta.status_code == 403 and urlsplit(resposta.url).netloc == _BALDE_DE_NOTICIAS:
+        raise DocumentoIndisponivelError(f"Documento {resposta.url}: {mensagem_sem_pdf('o STF', resposta)}")
+    levantar_bloqueio(resposta)
 
 
 def conteudo_do_documento(resposta: requests.Response, url: str, nome: str) -> bytes:

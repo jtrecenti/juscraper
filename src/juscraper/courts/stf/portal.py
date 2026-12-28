@@ -1,8 +1,8 @@
 """Os pedidos ao portal do STF (``portal.stf.jus.br``), com a pausa e a parada no bloqueio."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
-from urllib.parse import urlsplit
 
 from juscraper.common.sob_demanda import modulo_sob_demanda, requests
 from juscraper.core.exceptions import BotChallengeBlockedError
@@ -17,7 +17,7 @@ else:
 HEADERS_DE_PAGINA = {"Accept": "text/html,application/pdf,*/*;q=0.8", "Origin": None, "Referer": None}
 
 
-def _levantar_bloqueio(resposta: requests.Response) -> None:
+def levantar_bloqueio(resposta: requests.Response) -> None:
     """Para na primeira recusa: insistir com o portal só prolonga o bloqueio.
 
     O portal não desafiou nem recusou nenhum pedido até 27/12/2026; o 403 foi
@@ -27,20 +27,26 @@ def _levantar_bloqueio(resposta: requests.Response) -> None:
     if _waf.eh_desafio_waf(resposta):
         raise BotChallengeBlockedError(
             "STF", resposta.url, bot_manager="AWS WAF",
-            mensagem="O portal de processos do STF respondeu com o desafio JavaScript do AWS WAF, que esta consulta "
+            mensagem="O portal do STF respondeu com o desafio JavaScript do AWS WAF, que esta consulta "
             "não resolve. Aguarde alguns minutos e, se ele continuar, abra uma issue no juscraper.",
         )
-    # Alguns documentos de audiência ficam no S3, que responde 403 ao arquivo que não existe.
-    if resposta.status_code == 403 and (urlsplit(resposta.url).hostname or "").endswith(".stf.jus.br"):
+    if resposta.status_code == 403:
         raise BotChallengeBlockedError("STF", resposta.url, bot_manager="WAF")
 
 
 class PortalSTFMixin(HTTPScraper):
     """O pedido ao portal, comum aos processos, às peças e às audiências."""
 
-    def _pedir_ao_portal(self, url: str, *, perfil: str = "pecas", **kwargs: Any) -> requests.Response:
+    def _pedir_ao_portal(
+        self, url: str, *, perfil: str = "pecas", on_response: Callable[[requests.Response], None] = levantar_bloqueio,
+        **kwargs: Any,
+    ) -> requests.Response:
         """GET no portal, com a pausa entre pedidos e a parada no bloqueio."""
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return self._request_with_retry(
-                "GET", url, on_response=_levantar_bloqueio, perfil=perfil, headers=HEADERS_DE_PAGINA, **kwargs
+                "GET", url, on_response=on_response, perfil=perfil, headers=HEADERS_DE_PAGINA, **kwargs
             )
+
+    def _pagina_do_portal(self, url: str, params: dict[str, str]) -> str:
+        # O portal não declara o charset no cabeçalho HTTP, e o ``requests`` leria em ISO-8859-1.
+        return self._pedir_ao_portal(url, params=params).content.decode("utf-8", errors="replace")

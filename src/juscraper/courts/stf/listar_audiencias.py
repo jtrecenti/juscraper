@@ -38,10 +38,7 @@ class AudienciasSTFMixin(PortalSTFMixin, PastaDeDownloadMixin):
     """As audiências públicas do :class:`~juscraper.courts.stf.client.STFScraper`."""
 
     def _pagina_de_audiencias(self, pagina: int) -> str:
-        resposta = self._pedir_ao_portal(
-            _audiencias.AUDIENCIAS_URL, params={"tipo": "realizada", "pagina": str(pagina)}
-        )
-        return resposta.content.decode("utf-8", errors="replace")
+        return self._pagina_do_portal(_audiencias.AUDIENCIAS_URL, {"tipo": "realizada", "pagina": str(pagina)})
 
     def listar_audiencias(self) -> pd.DataFrame:
         """Lista as audiências públicas do STF, desde a primeira, de 2007, com os arquivos de cada uma.
@@ -103,10 +100,12 @@ class AudienciasSTFMixin(PortalSTFMixin, PastaDeDownloadMixin):
             >>> caminho = stf.baixar_documento_audiencia(audiencias["url_documento"].dropna().iloc[0])
         """
         url, nome = _audiencias.endereco_e_nome(url_documento)
-        return str(_core_download.baixar_arquivo(
+        return _core_download.baixar_arquivo(
             Path(diretorio or self.download_path) / "audiencias" / nome,
-            lambda: _audiencias.conteudo_do_documento(self._pedir_ao_portal(url, perfil="documento"), url, nome),
-        ))
+            lambda: _audiencias.conteudo_do_documento(
+                self._pedir_ao_portal(url, perfil="documento", on_response=_audiencias.conferir_acesso), url, nome
+            ),
+        )
 
     def baixar_documentos_audiencias(
         self, audiencias: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None

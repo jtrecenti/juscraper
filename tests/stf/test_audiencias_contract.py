@@ -20,8 +20,8 @@ from juscraper.courts.stf.audiencias import (
     parse_audiencias,
     parse_ultima_pagina,
 )
-from tests._helpers import linhas_com_none, load_sample, relogio_do_intervalo, valores_das_linhas
-from tests.stf._audiencias import CRONOGRAMA, EDITAL, PDF, ULTIMA_PAGINA, registrar_pagina
+from tests._helpers import PDF_FALSO, linhas_com_none, load_sample, relogio_do_intervalo, valores_das_linhas
+from tests.stf._audiencias import CRONOGRAMA, EDITAL, ULTIMA_PAGINA, registrar_pagina
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -137,7 +137,7 @@ def test_recusa_do_portal_para_na_primeira():
 
 
 @pytest.mark.parametrize(("url", "corpo", "arquivo"), [
-    pytest.param(EDITAL, PDF, "15378885006.pdf", id="pdf"),
+    pytest.param(EDITAL, PDF_FALSO, "15378885006.pdf", id="pdf"),
     pytest.param(
         CRONOGRAMA, b"PK\x03\x04docx", "audienciasPublicas_anexo_AUDIENCIA_PUBLICA__ANENCEFALOS__CRONOGRAMA.docx",
         id="docx",
@@ -181,7 +181,7 @@ def test_endereco_que_nao_e_de_documento_e_recusado(url):
 
 @responses.activate
 def test_lote_baixa_as_linhas_escolhidas_e_a_falha_nao_para(tmp_path):
-    responses.add(responses.GET, EDITAL, body=PDF)
+    responses.add(responses.GET, EDITAL, body=PDF_FALSO)
     responses.add(responses.GET, CRONOGRAMA, status=404)
     tabela = pd.DataFrame({"url_documento": [EDITAL, CRONOGRAMA, None]})
 
@@ -204,18 +204,19 @@ def test_403_do_s3_e_falha_so_da_linha(tmp_path):
     """O S3 responde 403 ao arquivo que não existe; só o 403 do STF é recusa e encerra o lote."""
     no_s3 = "https://noticias-stf-wp-prd.s3.sa-east-1.amazonaws.com/wp-content/uploads/a.pdf"
     responses.add(responses.GET, no_s3, status=403)
-    responses.add(responses.GET, EDITAL, body=PDF)
+    responses.add(responses.GET, EDITAL, body=PDF_FALSO)
     tabela = pd.DataFrame({"url_documento": [no_s3, EDITAL]})
 
     with pytest.warns(UserWarning, match=r"1 download\(s\)"):
         df = jus.scraper("stf").baixar_documentos_audiencias(tabela, tmp_path)
 
-    assert valores_das_linhas(df, ["motivo_falha"]) == [["retry_esgotado_403"], [None]]
+    assert valores_das_linhas(df, ["motivo_falha"]) == [["nao_pdf"], [None]]
+    assert len(responses.calls) == 2
 
 
 @responses.activate
 def test_retomada_nao_pede_o_que_ja_veio(tmp_path):
-    responses.add(responses.GET, EDITAL, body=PDF)
+    responses.add(responses.GET, EDITAL, body=PDF_FALSO)
     tabela = pd.DataFrame({"url_documento": [EDITAL]})
     for _ in range(2):
         df = jus.scraper("stf").baixar_documentos_audiencias(tabela, tmp_path, retomada=tmp_path / "pasta")

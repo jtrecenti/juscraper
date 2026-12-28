@@ -48,8 +48,7 @@ class AcompanhamentoSTFMixin(PortalSTFMixin):
         return _pecas_mod.incidente_da_resposta(resposta, f"{pedido.classe} {pedido.numero}")
 
     def _pagina_do_processo(self, url: str, incidente: str) -> str:
-        # O portal não declara o charset no cabeçalho HTTP, e o ``requests`` leria em ISO-8859-1.
-        return self._pedir_ao_portal(url, params={"incidente": incidente}).content.decode("utf-8", errors="replace")
+        return self._pagina_do_portal(url, {"incidente": incidente})
 
     def _consultar_processo(self, entrada: object, abas: list[Aba]) -> ConsultaDoProcesso:
         """O cabeçalho e as ``abas`` de um processo, ou a linha com o motivo da falha."""
