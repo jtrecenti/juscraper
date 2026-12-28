@@ -230,6 +230,10 @@ class DatajudScraper(HTTPScraper):
         por ano pode crescer só por isso (ver
         [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md)).
 
+        O tempo de uma contagem grande varia com a carga do servidor, e não só com o
+        período pedido. Se ``error`` for ``"timeout"``, repita a chamada ou aumente o
+        limite de 60 segundos, com ``jus.scraper("datajud", politica={"busca": {"timeout": 240}})``.
+
         Args:
             **kwargs: [Filtros](../filtros.md#InputContarProcessosDataJud) de
                 :class:`InputContarProcessosDataJud`: os de :meth:`listar_processos`,
