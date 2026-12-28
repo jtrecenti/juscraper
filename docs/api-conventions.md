@@ -387,7 +387,7 @@ filtro e copie o nome da coluna correspondente.
 | `data_julgamento_fim` | Data final do filtro de julgamento |
 | `data_publicacao_inicio` | Data inicial do filtro de publicação |
 | `data_publicacao_fim` | Data final do filtro de publicação |
-| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS) |
+| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS, ComunicaCNJ e `listar_diario` do TJSC) |
 | `data_disponibilizacao_fim` | Data final do filtro de disponibilização |
 | `data_juntada_inicio` | Data inicial do filtro de juntada (TJES, menos nos cores legados, e Falcão) |
 | `data_juntada_fim` | Data final do filtro de juntada |

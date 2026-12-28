@@ -1,0 +1,28 @@
+{
+ "parametros": {
+  "termo": "+juscraperxyzqwe",
+  "pagina": 1,
+  "tamanhoPagina": 20
+ },
+ "cabecalhoResposta": {
+  "status": 0,
+  "tempoResposta": 5,
+  "totalEncontrados": 0
+ },
+ "resultados": [],
+ "facetas": {
+  "ano_facet": {
+   "campo": "ano_facet",
+   "valores": []
+  },
+  "caderno_facet": {
+   "campo": "caderno_facet",
+   "valores": []
+  }
+ },
+ "mapeadorFacetas": {
+  "ano_facet": "Ano",
+  "edicao_facet": "Edição",
+  "caderno_facet": "Caderno"
+ }
+}

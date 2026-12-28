@@ -12,20 +12,23 @@ from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
 from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
-from juscraper.utils.pagination import Chamada
+from juscraper.utils.pagination import Chamada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import OpcoesDaPasta
+from juscraper.utils.params import apply_input_pipeline_search
 
 from .acordao import LOTE_ACORDAOS, PERFIL_ACORDAO, conteudo_do_documento, id_da_linha, url_do_documento
+from .diario import PERFIL_DIARIO, POR_PAGINA, baixar_diario, tabela_do_diario
 from .download import PERFIL_CJSG, RESULTS_PER_PAGE, cjsg_download_manager
 from .parse import cjsg_parse_manager
-from .schemas import InputBaixarAcordaosTJSC, InputCJSGTJSC
+from .schemas import InputBaixarAcordaosTJSC, InputCJSGTJSC, InputListarDiarioTJSC
 
 
 class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     """Raspador do Tribunal de Justiça de Santa Catarina (TJSC).
 
-    Usa a busca de jurisprudência do eproc em ``eprocwebcon.tjsc.jus.br``.
-    Os perfis de ``politica`` são ``"cjsg"`` e ``"acordao"``.
+    Usa a busca de jurisprudência do eproc em ``eprocwebcon.tjsc.jus.br`` e a
+    do Diário da Justiça eletrônico em ``busca.tjsc.jus.br``. Os perfis de
+    ``politica`` são ``"cjsg"``, ``"acordao"`` e ``"diario"``.
     """
 
     cpopg = sem_cpopg
@@ -54,6 +57,9 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         PERFIL_CJSG: RequestPolicy(timeout=60, retry_on_timeout=True, retry_on_connection_error=True),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
+        PERFIL_DIARIO: RequestPolicy(
+            timeout=60, expect_json=True, retry_on_timeout=True, retry_on_connection_error=True
+        ),
     }
 
     def cjsg(
@@ -230,3 +236,79 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
         """
         inp = InputBaixarAcordaosTJSC(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJSC", "TJSCScraper.baixar_acordaos"))
+
+    def listar_diario(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame:
+        """Busca no Diário da Justiça eletrônico do TJSC, desde 03/07/2006, com o texto de cada página.
+
+        O resultado é a página do diário, e não o ato: a mesma página traz atos de
+        vários processos, e um ato pode continuar na seguinte. O diário mudou de
+        alcance: "intimação" achava 323.456 páginas de 2019, 29.520 de 2021 e
+        6.353 de 2026 (28/12/2026), e a queda não quer dizer menos decisões. As
+        comunicações recentes estão no ``listar_comunicacoes`` do ComunicaCNJ.
+
+        O portal manda 20 páginas do diário por pedido, e não mais. Restrinja a
+        busca pelo período, pela edição ou pelo caderno: sem termo nem filtro, ela
+        traz o diário inteiro, em mais de 100 mil pedidos.
+
+        Com ``retomada``, termine o período num dia que já passou: a edição que sai
+        durante a coleta muda o total, e as páginas gravadas são pedidas de novo.
+
+        O diário traz nomes de partes. Ele é público, mas a base com os nomes pede
+        cuidado: guarde só o que a pesquisa precisa e retire os nomes do que for
+        divulgar.
+
+        Args:
+            pesquisa: Palavras a procurar no texto da página, sem diferença de
+                acento: as soltas têm de estar todas nela, e aspas buscam a frase
+                exata. Serve também ao número do processo. ``None`` traz todas as
+                páginas dos filtros.
+            paginas: Páginas 1-based da busca, de 20 resultados; ``None`` baixa todas.
+            **kwargs: [Filtros](../filtros.md#InputListarDiarioTJSC) de :class:`InputListarDiarioTJSC`.
+
+        Raises:
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro inválido, como o caderno que não existe.
+            ValueError: Data ilegível ou início depois do fim.
+            InvalidJSONResponseError: Resposta que não é o JSON da busca.
+            PaginaInesperadaError: Resposta sem a contagem, ou página dentro do
+                total vazia ou repetida.
+            ColetaParcialError: Falha depois de outra página lida; ``.resultado``
+                traz o que veio.
+
+        Returns:
+            Uma linha por página do diário, da edição mais nova para a mais
+                antiga: ``id_pagina``, ``edicao``, ``data_disponibilizacao`` (a
+                impressa na edição; a publicação é o dia útil seguinte),
+                ``data_hora_disponibilizacao`` (meia-noite nas edições antigas, em
+                que o portal não guarda a hora), ``caderno``, ``pagina``, ``texto``
+                e ``url``, o PDF da página. O texto vem de um PDF, e alguns títulos
+                saem com as letras separadas ("Se gun da-fe i ra").
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsc = jus.scraper("tjsc")
+            >>> df = tjsc.listar_diario('"voo cancelado"', data_disponibilizacao_inicio="01/01/2015",
+            ...                         data_disponibilizacao_fim="31/12/2016")
+            >>> edicao = tjsc.listar_diario(edicao=3074, caderno="Caderno Jurisdicional do Tribunal de Justiça")
+        """
+        filtros_que_fixam = ("data_disponibilizacao_inicio", "data_disponibilizacao_fim", "edicao")
+        if kwargs.get("retomada") is not None and all(kwargs.get(filtro) is None for filtro in filtros_que_fixam):
+            # Com o início, o pipeline fixa na pasta o fim aberto: a edição de amanhã não muda o total de hoje.
+            kwargs["data_disponibilizacao_inicio"] = InputListarDiarioTJSC.PISO_DA_DATA
+        inp = apply_input_pipeline_search(
+            InputListarDiarioTJSC, "TJSCScraper.listar_diario()", pesquisa=pesquisa, paginas=paginas, kwargs=kwargs,
+        )
+        brutos = baixar_com_retomada(
+            inp, tribunal="TJSC", metodo="listar_diario",
+            baixar=lambda retomada: baixar_diario(
+                inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time,
+                intervalo=self.intervalo_entre_pedidos, retomada=retomada,
+            ),
+            opcoes=OpcoesDaPasta(identidade={"tamanho_pagina": POR_PAGINA}),
+        )
+        return tabela_da_retomada(brutos, tabela_do_diario, tribunal="TJSC", metodo="listar_diario")

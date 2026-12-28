@@ -894,7 +894,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjrs').cjsg(pesquisa='
 sigla = "tjsc"
 nome = "TJSC"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos", "listar_diario"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
