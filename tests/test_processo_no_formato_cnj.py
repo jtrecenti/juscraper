@@ -44,6 +44,7 @@ COM_PROCESSO = frozenset({
 FORA_DO_GATE: dict[tuple[str, str], str] = {
     ("falcao", "listar_decisoes"): "na coleção precedentes, ``processo`` é a chave do precedente (TST-SUM-392)",
     ("stf", "baixar_pecas"): "o STF numera pela classe (ADI 3220), sem CNJ",
+    ("stf", "listar_dados_abertos"): "o STF numera pela classe (ADI 3220), sem CNJ",
     ("stf", "listar_decisoes"): "o STF numera pela classe (Rcl 53688 AgR), sem CNJ",
     ("stf", "listar_pecas"): "o STF numera pela classe (ADI 3220), sem CNJ",
     **dict.fromkeys(

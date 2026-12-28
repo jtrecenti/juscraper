@@ -69,6 +69,10 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
         "os samples são arquivos do portal, e a busca é local: a vazia está em "
         "tests/stj/test_listar_decisoes_contract.py"
     )),
+    ("stf", "listar_dados_abertos"): (
+        "tabela inteira que o STF publica, não busca; a que vem com menos linhas do que o painel informa levanta "
+        "(tests/stf/test_dados_abertos_contract.py)"
+    ),
     ("stf", "listar_facetas"): "contagem por faceta: a busca vazia traz a linha do total, com zero",
     ("pdpj", "pesquisa"): (
         "a captura do PDPJ pede login do Jus.br, sem sample de busca vazia; a pesquisa sem "

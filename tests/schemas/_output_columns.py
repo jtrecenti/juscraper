@@ -34,6 +34,8 @@ from juscraper.aggregators.pdpj.parse import (
 )
 from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
+from juscraper.courts.stf._qlik import Descricao
+from juscraper.courts.stf.corte_aberta import ler_tabela
 from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
 from juscraper.courts.stj.parse import tabela_de_espelhos
@@ -530,6 +532,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "BuscaRecusadaError no download e não chega ao parser"
         },
     ),
+    ("stf", "listar_dados_abertos"): Leitura(
+        lambda arquivo: (arquivo, Descricao(**_json(arquivo.with_suffix(".json")))),
+        ler_tabela,
+        ignorar={
+            "qliksense.js": "o catálogo das tabelas, lido antes do download",
+            "*.json": "a descrição da tabela de mesmo nome, lida junto com ela",
+        },
+    ),
     ("stf", "listar_facetas"): Leitura(_json_solto, parse_facetas),
     ("stf", "listar_pecas"): Leitura(
         lambda arquivo: (_texto(arquivo), "2224694"),
@@ -626,6 +636,7 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("tjdft", "cjsg"): "repassa cada registro do JSON da API com 5 chaves renomeadas; extra='allow' é o contrato",
     ("tse", "cjsg"): "repassa cada registro do JSON da API com 7 chaves renomeadas; extra='allow' é o contrato",
     ("stf", "listar_decisoes"): "repassa o _source da API com 6 chaves renomeadas; extra='allow' é o contrato",
+    ("stf", "listar_dados_abertos"): "as colunas são as da tabela pedida; extra='allow' é o contrato",
     ("datajud", "listar_processos"): "repassa o _source do Elasticsearch; extra='allow' é o contrato",
     ("comunica_cnj", "listar_comunicacoes"): "repassa os itens do JSON da API; extra='allow' é o contrato",
     ("jusbr", "cpopg"): "repassa os detalhes do PDPJ-CNJ; extra='allow' é o contrato",

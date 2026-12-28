@@ -80,6 +80,10 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de 
 
 Os espelhos dos acórdãos do STJ vêm em arquivos inteiros, dos dados abertos, e ficam no seu computador. A primeira busca num órgão custa um pedido pela lista de arquivos e um por arquivo, perto de 60. As seguintes custam um, o da lista, e mais um por arquivo que o tribunal publicou ou alterou. Em 26/12/2026, a segunda sessão com a Segunda Seção fez um pedido só; com `atualizar=False`, nenhum. O download interrompido continua do byte em que parou. Só são baixados os órgãos pedidos ([STJ: acórdãos pelos dados abertos](stj.md)).
 
+## Dados abertos do STF guardados no computador
+
+Cada tabela do Corte Aberta vem inteira e fica no seu computador. A primeira chamada custa quatro pedidos: a lista de tabelas, a exportação, o tamanho do arquivo e o arquivo. A lista vale por dez minutos, para as outras tabelas. Na mesma sessão, repetir a chamada não faz pedido; em outra, faz dois, e baixa de novo só se o tribunal recarregou os dados, o que ele faz todo dia. Para repetir uma análise com os mesmos dados, use `atualizar=False`, que não faz nenhum ([Dados abertos](stf.md#dados-abertos-do-stf)).
+
 ## O que só vem se você pedir
 
 Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.

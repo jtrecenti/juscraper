@@ -21,7 +21,7 @@ from juscraper.core.failures import (
     capturar_falha_do_item,
     falhas_de_processos,
 )
-from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.http import RequestPolicy
 from juscraper.core.tabelas import tabela
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE, WafDoPortal, obter_waf_token, requisitar_com_renovacao
 from juscraper.utils.consulta_em_lote import LoteDeItens
@@ -41,6 +41,7 @@ from juscraper.utils.params import (
 
 from ._coleta import Coleta
 from ._tls import _STFTLSAdapter
+from .corte_aberta import DadosAbertosMixin
 from .download import BASE_URL, build_contagem_payload, build_payload
 from .parse import parse_contagem, parse_facetas, validate_search_response
 from .pecas import (
@@ -110,8 +111,8 @@ def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
     return LinhasDoItem([{"processo": texto_da_celula(entrada) or None, COLUNA_MOTIVO_FALHA: motivo}], motivo)
 
 
-class STFScraper(PastaDeDownloadMixin, HTTPScraper):
-    """Raspador do STF: a busca de jurisprudência (acórdãos e monocráticas) e as peças dos autos eletrônicos."""
+class STFScraper(PastaDeDownloadMixin, DadosAbertosMixin):
+    """Raspador do STF: a busca de jurisprudência, as peças dos autos eletrônicos e as tabelas de dados abertos."""
 
     BASE_URL = BASE_URL
 
@@ -128,6 +129,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         *,
         sleep_time: float = 1.0,
         download_path: str | None = None,
+        cache_path: str | Path | None = None,
         **kwargs: Any,
     ) -> None:
         """Cria o raspador.
@@ -140,12 +142,15 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             sleep_time: Intervalo mínimo, em segundos, entre o fim de um pedido
                 e o começo do seguinte.
             download_path: Pasta das peças baixadas; ``None`` usa uma temporária.
+            cache_path: Pasta da cópia das tabelas de dados abertos, que fica de uma sessão
+                para a outra; ``None`` usa ``~/.cache/juscraper/stf`` (ou ``$XDG_CACHE_HOME/juscraper/stf``).
             **kwargs: Repassados a :class:`~juscraper.core.http.HTTPScraper`
                 (``politica``); nome desconhecido levanta ``TypeError``.
         """
         self._waf_token = waf_token
         super().__init__("STF", sleep_time=sleep_time, **kwargs)
         self.set_download_path(download_path)
+        self._definir_cache(cache_path)
 
     def _configure_session(self, session: requests.Session) -> None:
         session.mount("https://jurisprudencia.stf.jus.br", _STFTLSAdapter())

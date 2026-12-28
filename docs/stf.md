@@ -254,3 +254,59 @@ iniciais[["processo", "titulo", "caminho_peca", "motivo_falha"]]
   com "Documento de acesso restrito", `nao_pdf`.
 - **Coletas longas.** Os dois métodos aceitam `retomada`, com uma pasta para
   cada um. `sleep_time` (1 segundo) é o intervalo mínimo entre dois pedidos.
+
+(dados-abertos-do-stf)=
+## Dados abertos do STF
+
+O STF publica tabelas inteiras no painel [Dados abertos do Corte Aberta](https://transparencia.stf.jus.br/extensions/dados_abertos/dados_abertos.html).
+`listar_dados_abertos` baixa a tabela pedida, guarda uma cópia no seu computador e a
+devolve num DataFrame:
+
+```python
+legitimados = stf.listar_dados_abertos("controle_concentrado_legitimados")
+decisoes = stf.listar_dados_abertos("decisoes_2026")
+```
+
+Os nomes são o da base e o da tabela no painel, com `_` no lugar do espaço:
+
+| Base | Tabelas |
+| --- | --- |
+| Processos em tramitação | `acervo_processos`, `acervo_partes` |
+| Decisões, monocráticas e colegiadas | `decisoes_2000_a_2004`, `decisoes_2005_a_2009`, `decisoes_2010_a_2014`, `decisoes_2015_a_2019`, `decisoes_2020_a_2024`, `decisoes_2025`, `decisoes_2026` |
+| Repercussão geral | `repercussao_geral_temas`, `repercussao_geral_suspensao_nacional`, `repercussao_geral_representativo_controversia` |
+| Controle concentrado | `controle_concentrado_processos`, `controle_concentrado_decisoes`, `controle_concentrado_legitimados`, `controle_concentrado_amicus_curiae`, `controle_concentrado_atos_processuais`, `controle_concentrado_acervo` |
+| Reclamações | `reclamacoes_processos`, `reclamacoes_decisoes`, `reclamacoes_partes` |
+| Recebidos e baixados | `recebidos_` e `baixados_`, com `2006_a_2010`, `2011_a_2015`, `2016_a_2020`, `2021_a_2025` e `2026` |
+| Registrados e distribuídos | `distribuidos_`, com `2010_a_2014`, `2015_a_2019`, `2020_a_2024`, `2025` e `2026` |
+| Pautas | `pauta_plenario_processos`, `pauta_turmas_processos` |
+| Seleções temáticas | `decisoes_covid_processos`, `decisoes_covid_decisoes`, `omissao_inconstitucional_julgados`, `informacao_sociedade_julgados` |
+
+A lista é a de 27/12/2026. O raspador a lê do painel a cada sessão, e a tabela que o
+tribunal criar passa a valer sem atualizar o juscraper. O painel também declara
+`plenario_virtual_decisoes` e `plenario_virtual_tempo_decisao`, que a página não
+mostra: confira se estão em dia antes de usar.
+
+- **O que cada tabela traz.** O painel tem um dicionário de dados por tabela, com a
+  descrição das colunas. Leia-o antes de contar: as tabelas de controle concentrado e
+  de reclamações, por exemplo, só têm processos **finalizados** a partir de 2000 (a
+  `controle_concentrado_acervo` é a contagem anual dos que estão em tramitação).
+- **As colunas** são as do painel, em minúsculas e sem acento: "Relator atual" é
+  `relator_atual`. O `-` e o `*NI*` ("não informado") saem vazios. Datas e números
+  vêm convertidos quando a coluna inteira se lê assim; senão, ficam em texto.
+- **"Atual" é na data da carga.** `relator_atual` é quem relata o processo hoje, e não
+  quem decidiu.
+- **Tamanho.** Em 27/12/2026, `decisoes_2026` tinha 120.907 linhas e 70 MB em disco, e
+  levou 18 segundos. As tabelas de cinco anos são maiores.
+- **Atualização.** O STF recarrega os dados todo dia. Na primeira chamada de cada
+  sessão, o raspador pergunta a data da última carga e só baixa a tabela de novo se ela
+  mudou.
+- **Para repetir uma análise com os mesmos dados**, use `atualizar=False`: a tabela sai
+  da cópia, sem nenhum pedido. A cópia guarda só a última carga; para citar uma data,
+  salve a sua (`df.to_parquet(...)`).
+- **Onde fica a cópia.** Em `~/.cache/juscraper/stf`; para outra pasta,
+  `jus.scraper("stf", cache_path="D:/stf")`. Para liberar espaço, apague a pasta da tabela.
+- **Se o portal recusar.** Muitas cargas seguidas fizeram o portal responder 403 por
+  algumas horas. O raspador para no primeiro 403 (`BotChallengeBlockedError`), sem insistir: espere e
+  repita a chamada mais tarde.
+- **Download interrompido.** Repita a chamada: ela continua de onde parou. A cópia anterior só
+  sai quando a nova está inteira e conferida.

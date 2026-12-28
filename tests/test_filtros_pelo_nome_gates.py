@@ -61,6 +61,7 @@ PERMITIDOS: dict[tuple[str, str], str] = {
     ("courts/tjrs/schemas.py", "InputCJSGTJRS._normalizar_secao"): (
         "a seção é Literal; a chave a leva ao valor do Literal, que recusa o resto"
     ),
+    ("courts/stf/corte_aberta.py", "_nomes_das_colunas"): "dá nome às colunas do CSV do STF, não a um nome digitado",
     ("courts/tjpr/parse.py", "<módulo>"): "lê a ementa pendente na resposta, não um nome digitado",
     ("courts/tjpr/parse.py", "_ementa_pendente"): "lê a ementa pendente na resposta, não um nome digitado",
 }
