@@ -16,7 +16,7 @@ from juscraper.common.datas import ler_data_br
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
+from juscraper.core.failures import linha_com_colunas
 from juscraper.core.html import (
     HtmlElement,
     css_first,
@@ -35,11 +35,11 @@ CABECALHO_URL = f"{PASTA_DO_PORTAL}verImpressao.asp"
 
 _CHAVE = ("processo", "incidente")
 _CABECALHO = (
-    *_CHAVE, "classe", "numero_unico", "relator", "relator_acordao", "relator_ultimo_incidente", "ultimo_incidente",
+    *_CHAVE, "classe", "id_cnj", "relator", "relator_acordao", "relator_ultimo_incidente", "ultimo_incidente",
     "meio", "publicidade", "marcadores",
 )
 _INFORMACOES = (
-    "assuntos", "data_protocolo", "orgao_origem", "origem", "numero_origem", "volumes", "folhas", "apensos",
+    "assunto", "data_protocolo", "orgao_origem", "origem", "numero_origem", "volumes", "folhas", "apensos",
 )
 _ANDAMENTO = ("data", "movimento", "julgador", "observacao", "invalido", "documentos")
 
@@ -88,7 +88,7 @@ def parse_cabecalho(html: str, incidente: str) -> dict[str, Any]:
         "processo": " ".join(str(processo.get("value", "")).split()) or None,
         "incidente": incidente,
         "classe": _texto(css_first(pagina, ".processo-classe")) or None,
-        "numero_unico": numero[0] if numero else None,  # "Sem número único" nos antigos
+        "id_cnj": numero[0] if numero else None,  # "Sem número único" nos antigos
         **_relatores(pagina),
         **_etiquetas(pagina),
     }
@@ -125,7 +125,7 @@ def parse_informacoes(html: str) -> dict[str, Any]:
     if aba is None:
         raise _inesperada("a aba de informações veio sem os dados")
     dados: dict[str, Any] = dict.fromkeys(_INFORMACOES)
-    dados["assuntos"] = [
+    dados["assunto"] = [
         " | ".join(parte.strip() for parte in _texto(item).split("|") if parte.strip())
         for item in css_select(aba, ".informacoes__assunto li")
     ]
@@ -257,7 +257,7 @@ def colunas_das_tabelas(abas: Sequence[str]) -> dict[str, list[str]]:
     """As tabelas da chamada com as ``abas``, e as colunas de cada uma; a aba que não foi pedida não entra."""
     informacoes = _INFORMACOES if "informacoes" in abas else ()
     return {
-        "processos": [*_CABECALHO, *informacoes, COLUNA_MOTIVO_FALHA],
+        "processos": [*_CABECALHO, *informacoes, "motivo_falha"],
         **{aba: [*_CHAVE, *_TABELAS[aba].colunas] for aba in abas if aba in _TABELAS},
     }
 

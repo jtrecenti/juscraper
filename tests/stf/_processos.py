@@ -5,8 +5,8 @@ from __future__ import annotations
 import responses
 from responses.matchers import query_param_matcher
 
+from juscraper.courts.stf._tipos import ABAS
 from juscraper.courts.stf.processos import CABECALHO_URL, ENDERECO_DA_ABA
-from juscraper.courts.stf.processos_schemas import ABAS
 from tests._helpers import load_sample, load_sample_bytes
 
 INCIDENTE = "1480210"  # ADI 4

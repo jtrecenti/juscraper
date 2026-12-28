@@ -650,6 +650,7 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ),
     ("trf5", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("tjpe", "cpopg"): _MOTIVO_PJE_PIVOT,
+    ("stf", "consultar_processos"): "devolve uma tabela por aba; o Output cobre só a de processos",
     ("trf6", "cpopg"): "o Output cobre só o pivot (id_cnj); o detalhe do eproc vem descrito no Returns: do cpopg",
 }
 

@@ -10,6 +10,8 @@ from juscraper.common.sob_demanda import modulo_sob_demanda, pd, requests
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import HTTPScraper
 
+from ._tipos import Aba
+
 if TYPE_CHECKING:
     from juscraper.common import celula as _celula
     from juscraper.core import failures as _failures
@@ -22,7 +24,6 @@ if TYPE_CHECKING:
     from . import processos_schemas as _schemas
     from .pecas import Pedido
     from .processos import ConsultaDoProcesso
-    from .processos_schemas import Aba
 else:
     _celula = modulo_sob_demanda("juscraper.common.celula")
     _failures = modulo_sob_demanda("juscraper.core.failures")
@@ -97,7 +98,7 @@ class AcompanhamentoSTFMixin(HTTPScraper):
     def consultar_processos(
         self,
         processos: str | Iterable[str | int | None],
-        abas: Aba | Iterable[Aba] = ("partes", "andamentos"),
+        abas: Aba | list[Aba] | None = None,
         *,
         retomada: str | Path | None = None,
     ) -> dict[str, pd.DataFrame]:
@@ -112,8 +113,8 @@ class AcompanhamentoSTFMixin(HTTPScraper):
                 interno do STF que aparece no endereço do processo no portal
                 (``"1480210"``), ou uma coleção deles.
             abas: As abas a trazer: ``informacoes``, ``partes``, ``andamentos``,
-                ``decisoes`` e ``deslocamentos``, uma ou várias. ``[]`` traz só o
-                cabeçalho.
+                ``decisoes`` e ``deslocamentos``, uma ou várias. ``None`` traz
+                ``partes`` e ``andamentos``; ``[]``, só o cabeçalho.
             retomada: Pasta da coleta retomável: repetir a chamada pede só os
                 processos que faltam ou que falharam por motivo passageiro.
 
@@ -125,10 +126,10 @@ class AcompanhamentoSTFMixin(HTTPScraper):
 
         Returns:
             Um dicionário de tabelas, ligadas por ``processo`` e ``incidente``. ``processos``
-                tem uma linha por processo pedido, com ``classe``, ``numero_unico`` (o do CNJ),
+                tem uma linha por processo pedido, com ``classe``, ``id_cnj`` (o número único),
                 ``relator``, ``relator_acordao``, ``relator_ultimo_incidente``, ``ultimo_incidente``,
                 ``meio``, ``publicidade``, ``marcadores`` e ``motivo_falha``. A aba
-                ``informacoes`` acrescenta a ela ``assuntos``, ``data_protocolo``, ``orgao_origem``,
+                ``informacoes`` acrescenta a ela ``assunto``, ``data_protocolo``, ``orgao_origem``,
                 ``origem``, ``numero_origem``, ``volumes``, ``folhas`` e ``apensos``. Cada outra aba
                 é uma tabela: ``partes`` (``tipo``, ``nome`` e ``oab``; o advogado é uma linha, depois
                 da parte), ``andamentos`` e ``decisoes`` (``data``, ``movimento``, ``julgador``,

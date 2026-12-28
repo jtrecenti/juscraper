@@ -2,16 +2,13 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Literal, TypeAlias, get_args
 
 from pydantic import Field, field_validator
 
 from ...schemas import SaidaAberta
+from ._tipos import ABAS, Aba
 from .schemas import InputListarPecasSTF
 
-Aba: TypeAlias = Literal["informacoes", "partes", "andamentos", "decisoes", "deslocamentos"]
-
-ABAS: tuple[Aba, ...] = get_args(Aba)
 ABAS_PADRAO: tuple[Aba, ...] = ("partes", "andamentos")
 
 
@@ -21,12 +18,14 @@ class InputConsultarProcessosSTF(InputListarPecasSTF):
     abas: list[Aba] = Field(
         default=list(ABAS_PADRAO),
         description="As abas da página do processo a trazer, uma ou uma lista. Cada uma é um pedido a mais por "
-        "processo; ``[]`` traz só o cabeçalho.",
+        "processo. ``None`` traz ``partes`` e ``andamentos``; ``[]``, só o cabeçalho.",
     )
 
-    @field_validator("abas", mode="before")
+    @field_validator("abas", mode="before", json_schema_input_type=Aba | list[Aba] | None)
     @classmethod
-    def _uma_so(cls, valor: object) -> object:
+    def _uma_so_ou_o_padrao(cls, valor: object) -> object:
+        if valor is None:
+            return list(ABAS_PADRAO)
         return [valor] if isinstance(valor, str) else valor
 
     @field_validator("abas")
@@ -37,12 +36,12 @@ class InputConsultarProcessosSTF(InputListarPecasSTF):
 
 
 class OutputConsultarProcessosSTF(SaidaAberta):
-    """Colunas da tabela ``processos`` de :meth:`STFScraper.consultar_processos`; as outras estão no ``Returns``."""
+    """Colunas de :meth:`STFScraper.consultar_processos`, na tabela ``processos``; as outras estão no ``Returns``."""
 
     processo: str | None = None
     incidente: str | None = None
     classe: str | None = None
-    numero_unico: str | None = None
+    id_cnj: str | None = None
     relator: str | None = None
     relator_acordao: str | None = None
     relator_ultimo_incidente: str | None = None
@@ -50,7 +49,7 @@ class OutputConsultarProcessosSTF(SaidaAberta):
     meio: str | None = None
     publicidade: str | None = None
     marcadores: list[str] | None = None
-    assuntos: list[str] | None = None
+    assunto: list[str] | None = None
     data_protocolo: date | None = None
     orgao_origem: str | None = None
     origem: str | None = None

@@ -92,6 +92,8 @@ MODULOS_DA_FAMILIA: dict[str, tuple[str, ...]] = {
 
 #: Modulos do pacote do raspador, alem dos candidatos de sempre, com o parser de outra pagina do mesmo endpoint.
 MODULOS_DO_RASPADOR: dict[str, tuple[str, ...]] = {
+    # O acompanhamento processual do STF, do ``consultar_processos``.
+    "stf": ("processos",),
     # As listas do TJMG que nao sao a de acordaos: ``cjsg(base=...)`` e ``cjpg``.
     "tjmg": ("decisoes_parse",),
 }

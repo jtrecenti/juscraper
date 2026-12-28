@@ -36,11 +36,11 @@ import time
 
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.stf._coleta import bounds_payload
+from juscraper.courts.stf._tipos import ABAS
 from juscraper.courts.stf.client import STFScraper, _levantar_limite_da_api
 from juscraper.courts.stf.download import _CAMPO_CLASSE, BASE_URL, build_contagem_payload
 from juscraper.courts.stf.pecas import BUSCA_POR_NUMERO_URL, HOST_DOS_AUTOS, VISUALIZADOR_URL
 from juscraper.courts.stf.processos import CABECALHO_URL, ENDERECO_DA_ABA
-from juscraper.courts.stf.processos_schemas import ABAS
 from tests.stf._collection_helpers import filtros, payload_esperado
 
 from ._util import dump, samples_dir_for

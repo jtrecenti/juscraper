@@ -45,6 +45,7 @@ FILTROS_DE_BUSCA: dict[str, str] = {
         ),
         _FILTRO,
     ),
+    "abas": "as abas da página do processo (STF), de uma lista fechada de cinco",
 }
 
 #: Campos de lista de ids com a impressão feita à mão no raspador, por ``Schema.campo``, com o motivo.

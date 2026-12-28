@@ -231,7 +231,7 @@ stf.consultar_processos(["ADI 4277"], abas=["informacoes", "decisoes"])
 - **Quantos pedidos.** No padrão, quatro por processo passado por classe e número, e três por
   incidente. Com `sleep_time` de 1 segundo, conte uns 5 segundos por processo.
 - **O processo.** Classe e número (`"ADI 4277"`) ou incidente, como no
-  `listar_pecas`. O número único do CNJ não é aceito; ele sai em `numero_unico`.
+  `listar_pecas`. O número único do CNJ não é aceito; ele sai em `id_cnj`.
 - **Relatores.** `relator` é o do processo. `relator_acordao` é o que o portal
   chama de "Redator do acórdão", e `relator_ultimo_incidente`, o do recurso ou
   incidente mais novo, cuja sigla está em `ultimo_incidente` (`ADO-ED`).

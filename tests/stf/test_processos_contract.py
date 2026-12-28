@@ -11,6 +11,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.courts.stf._tipos import ABAS
 from juscraper.courts.stf.processos import (
     parse_andamentos,
     parse_cabecalho,
@@ -18,7 +19,6 @@ from juscraper.courts.stf.processos import (
     parse_informacoes,
     parse_partes,
 )
-from juscraper.courts.stf.processos_schemas import ABAS
 from tests._helpers import linhas_com_none, load_sample_bytes, relogio_do_intervalo, rotas_enviadas, trocar
 from tests.stf._pecas import registrar_busca
 from tests.stf._processos import (
@@ -33,7 +33,7 @@ from tests.stf._processos import (
 pytestmark = pytest.mark.usefixtures("pausas")
 
 COLUNAS_DO_CABECALHO = [
-    "processo", "incidente", "classe", "numero_unico", "relator", "relator_acordao", "relator_ultimo_incidente",
+    "processo", "incidente", "classe", "id_cnj", "relator", "relator_acordao", "relator_ultimo_incidente",
     "ultimo_incidente", "meio", "publicidade", "marcadores",
 ]
 
@@ -49,7 +49,7 @@ def test_padrao_traz_o_cabecalho_as_partes_e_os_andamentos():
     assert list(tabelas["processos"].columns) == [*COLUNAS_DO_CABECALHO, "motivo_falha"]
     assert linhas_com_none(tabelas["processos"]) == [{
         "processo": "ADI 4", "incidente": INCIDENTE, "classe": "AÇÃO DIRETA DE INCONSTITUCIONALIDADE",
-        "numero_unico": "0004038-46.1988.0.01.0000", "relator": "MIN. SYDNEY SANCHES", "relator_acordao": None,
+        "id_cnj": "0004038-46.1988.0.01.0000", "relator": "MIN. SYDNEY SANCHES", "relator_acordao": None,
         "relator_ultimo_incidente": None, "ultimo_incidente": None, "meio": "Físico", "publicidade": "Público",
         "marcadores": ["Medida Liminar"], "motivo_falha": None,
     }]
@@ -64,13 +64,13 @@ def test_padrao_traz_o_cabecalho_as_partes_e_os_andamentos():
 def test_todas_as_abas():
     registrar_adi_4()
 
-    tabelas = jus.scraper("stf").consultar_processos([INCIDENTE], abas=ABAS)
+    tabelas = jus.scraper("stf").consultar_processos([INCIDENTE], abas=list(ABAS))
 
     assert {nome: len(tabela) for nome, tabela in tabelas.items()} == {
         "processos": 1, "partes": 3, "andamentos": 34, "decisoes": 2, "deslocamentos": 13,
     }
     processo = tabelas["processos"].iloc[0]
-    assert processo["assuntos"] == ["ASSUNTO PARA PROCESSO ANTIGO | PROCESSO ANTIGO"]
+    assert processo["assunto"] == ["ASSUNTO PARA PROCESSO ANTIGO | PROCESSO ANTIGO"]
     assert processo["data_protocolo"] == date(1988, 10, 12)
     assert processo["orgao_origem"] == "FÓRUM DA COMARCA DE RANCHARIA"
     assert processo["origem"] == "DISTRITO FEDERAL"
@@ -178,8 +178,8 @@ def test_retomada_pede_so_o_que_falta(tmp_path):
 
 def test_lista_vazia_traz_as_tabelas_com_as_colunas(tmp_path):
     stf = jus.scraper("stf")
-    com_pasta = stf.consultar_processos([], abas=ABAS, retomada=tmp_path)
-    for nome, tabela in stf.consultar_processos([], abas=ABAS).items():
+    com_pasta = stf.consultar_processos([], abas=list(ABAS), retomada=tmp_path)
+    for nome, tabela in stf.consultar_processos([], abas=list(ABAS)).items():
         assert tabela.empty
         assert list(tabela.columns) == list(com_pasta[nome].columns) != []
 
@@ -207,13 +207,13 @@ def test_processo_sigiloso_sai_sem_partes_e_com_as_colunas_vazias():
     assert parse_partes(pagina("inq_4781", "partes")) == []
     informacoes = parse_informacoes(pagina("inq_4781", "informacoes"))
     assert informacoes.pop("data_protocolo") == date(2019, 3, 14)
-    assert informacoes.pop("assuntos") == []
+    assert informacoes.pop("assunto") == []
     assert set(informacoes.values()) == {None}
 
 
 def test_processo_antigo_sem_numero_unico():
     html = trocar(pagina("adi_4", "cabecalho"), "0004038-46.1988.0.01.0000", "Sem número único")
-    assert parse_cabecalho(html, INCIDENTE)["numero_unico"] is None
+    assert parse_cabecalho(html, INCIDENTE)["id_cnj"] is None
 
 
 def test_partes_na_ordem_do_portal():
