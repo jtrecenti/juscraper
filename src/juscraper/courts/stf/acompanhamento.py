@@ -4,18 +4,16 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
-from juscraper.common.sob_demanda import modulo_sob_demanda, pd, requests
-from juscraper.core.exceptions import BotChallengeBlockedError
-from juscraper.core.http import HTTPScraper
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd
 
 from ._tipos import Aba
+from .portal import PortalSTFMixin
 
 if TYPE_CHECKING:
     from juscraper.common import celula as _celula
     from juscraper.core import failures as _failures
-    from juscraper.core import waf as _waf
     from juscraper.utils import consulta_em_lote as _consulta_em_lote
     from juscraper.utils import pagination as _pagination
 
@@ -27,7 +25,6 @@ if TYPE_CHECKING:
 else:
     _celula = modulo_sob_demanda("juscraper.common.celula")
     _failures = modulo_sob_demanda("juscraper.core.failures")
-    _waf = modulo_sob_demanda("juscraper.core.waf")
     _consulta_em_lote = modulo_sob_demanda("juscraper.utils.consulta_em_lote")
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
     _pecas_mod = modulo_sob_demanda("juscraper.courts.stf.pecas")
@@ -36,36 +33,9 @@ else:
 
 logger = logging.getLogger("juscraper.stf")
 
-# Tira os cabeçalhos da API de jurisprudência, que a sessão manda por padrão.
-HEADERS_DE_PAGINA = {"Accept": "text/html,application/pdf,*/*;q=0.8", "Origin": None, "Referer": None}
 
-
-def _levantar_bloqueio(resposta: requests.Response) -> None:
-    """Para na primeira recusa: insistir com o portal só prolonga o bloqueio.
-
-    O portal não desafiou nem recusou nenhum pedido até 27/12/2026; o 403 foi
-    medido em outro endereço do STF (``transparencia.stf.jus.br``), depois de
-    umas 15 páginas.
-    """
-    if _waf.eh_desafio_waf(resposta):
-        raise BotChallengeBlockedError(
-            "STF", resposta.url, bot_manager="AWS WAF",
-            mensagem="O portal de processos do STF respondeu com o desafio JavaScript do AWS WAF, que esta consulta "
-            "não resolve. Aguarde alguns minutos e, se ele continuar, abra uma issue no juscraper.",
-        )
-    if resposta.status_code == 403:
-        raise BotChallengeBlockedError("STF", resposta.url, bot_manager="WAF")
-
-
-class AcompanhamentoSTFMixin(HTTPScraper):
+class AcompanhamentoSTFMixin(PortalSTFMixin):
     """O acompanhamento processual do :class:`~juscraper.courts.stf.client.STFScraper`."""
-
-    def _pedir_ao_portal(self, url: str, **kwargs: Any) -> requests.Response:
-        """GET no portal de processos, com a pausa entre pedidos e a parada no bloqueio."""
-        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry(
-                "GET", url, on_response=_levantar_bloqueio, perfil="pecas", headers=HEADERS_DE_PAGINA, **kwargs
-            )
 
     def _incidente(self, pedido: Pedido) -> str:
         if pedido.incidente is not None:

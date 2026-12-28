@@ -1,0 +1,175 @@
+"""Leitura das audiências públicas do STF: a lista do portal e os arquivos de cada uma.
+
+O portal publica cada audiência como um texto livre, com os arquivos em links
+no meio dele. O número, o período e os links têm lugar fixo; o ministro e a
+classe do processo saem do texto.
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from typing import Any
+from urllib.parse import parse_qs, urljoin, urlsplit
+
+from juscraper.common.datas import ler_data_br
+from juscraper.common.sob_demanda import pd, requests
+from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
+from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.failures import EntradaInvalidaError
+from juscraper.core.html import HtmlElement, css_first, css_select, parse_html
+from juscraper.core.tabelas import tabela
+
+from .pecas import texto_do_elemento
+from .schemas import CLASSES
+
+AUDIENCIAS_URL = "https://portal.stf.jus.br/audienciapublica/audienciaPublica.asp"
+COLUNAS_AUDIENCIAS = [
+    "numero", "titulo", "data_inicio", "data_fim", "ministro", "processos", "incidentes", "descricao",
+    "documento", "url_documento",
+]
+EXTENSOES = (".pdf", ".docx")
+
+_NUMERO = re.compile(r"n[º°o.]+\s*(\d+)")
+_ULTIMA_PAGINA = re.compile(r"[?&]pagina=(\d+)")
+_NOME = r"[A-ZÀ-Ý][\wÀ-ÿ]+(?:\s+(?:(?:de|da|do|dos|das)\s+)?[A-ZÀ-Ý][\wÀ-ÿ]+)*"
+_MINISTROS = rf"[Mm]inistr[oa]s?\s+({_NOME}(?:\s+e\s+{_NOME})?)"
+# A frase da convocação vem antes: o texto pode citar outro ministro no começo (audiência nº 8).
+_CONVOCACAO = (re.compile(rf"convocad[ao]s?\s+pel[oa]s?\s+{_MINISTROS}"), re.compile(_MINISTROS))
+_DIGITOS = r"\d[\d.]*\d|\d"
+_SIGLAS = "|".join(opcao.valor for opcao in CLASSES.opcoes)
+# "ADI 7788", "(ARE) 1532603" e "ADIs 7995, 7688 e 7697".
+_PROCESSOS = re.compile(rf"\b({_SIGLAS})s?\)?\s+((?:{_DIGITOS})(?:(?:\s*,\s*|\s+e\s+)(?:{_DIGITOS}))*)")
+_BALDE_DE_NOTICIAS = "noticias-stf-wp-prd.s3.sa-east-1.amazonaws.com"
+
+
+class DocumentoIndisponivelError(RespostaSemPdfError):
+    """O STF respondeu sem o PDF nem o DOCX do documento da audiência; nada é gravado."""
+
+
+def parse_ultima_pagina(html: str) -> int:
+    """O número da última página da lista, do link "Última"."""
+    paginas = [
+        int(achado[1]) for link in css_select(parse_html(html), ".pagination a[aria-label='Última']")
+        if (achado := _ULTIMA_PAGINA.search(link.get("href", "")))
+    ]
+    if len(paginas) != 1:
+        raise _inesperada("a lista veio sem o link da última página")
+    return paginas[0]
+
+
+def parse_audiencias(html: str) -> list[dict[str, Any]]:
+    """Uma linha por documento de cada audiência; a audiência sem documento sai numa linha."""
+    audiencias = css_select(parse_html(html), ".audiencia")
+    if not audiencias:
+        raise _inesperada("a página veio sem nenhuma audiência")
+    return [linha for audiencia in audiencias for linha in _linhas(audiencia)]
+
+
+def tabela_de_audiencias(linhas: list[dict[str, Any]]) -> pd.DataFrame:
+    """As linhas numa tabela, com ``numero`` inteiro: há audiência sem número."""
+    return tabela(linhas, COLUNAS_AUDIENCIAS).astype({"numero": "Int64"})
+
+
+def _inesperada(o_que: str) -> PaginaInesperadaError:
+    return PaginaInesperadaError(f"STF: {o_que}.", tribunal="STF", etapa="audiências públicas")
+
+
+def _linhas(audiencia: HtmlElement) -> Iterator[dict[str, Any]]:
+    conteudo = css_first(audiencia, ".conteudo")
+    if conteudo is None:
+        raise _inesperada("uma audiência veio sem o texto")
+    titulo = texto_do_elemento(css_first(audiencia, ".titulo"))
+    numero = _NUMERO.search(titulo)
+    datas = [ler_data_br(texto_do_elemento(data)) for data in css_select(audiencia, ".periodo span")]
+    descricao = texto_do_elemento(conteudo)
+    dados = {
+        "numero": int(numero[1]) if numero else None,
+        "titulo": titulo or None,
+        "data_inicio": datas[0] if datas else None,
+        "data_fim": datas[-1] if datas else None,
+        "ministro": _ministro(descricao),
+        **_processos(conteudo, descricao),
+        "descricao": descricao or None,
+    }
+    documentos = _documentos(conteudo) or {None: None}
+    for url, documento in documentos.items():
+        yield {**dados, "documento": documento, "url_documento": url}
+
+
+def _ministro(descricao: str) -> str | None:
+    achado = next((achado for padrao in _CONVOCACAO if (achado := padrao.search(descricao))), None)
+    return achado[1] if achado else None
+
+
+def _processos(conteudo: HtmlElement, descricao: str) -> dict[str, list[str]]:
+    """Os processos com link na página, com a classe que o texto dá ao número; sem link, os que o texto cita."""
+    classe_do_numero = {
+        numero.replace(".", ""): classe
+        for classe, numeros in _PROCESSOS.findall(descricao)
+        for numero in re.findall(_DIGITOS, numeros)
+    }
+    citados = [f"{classe} {numero}" for numero, classe in classe_do_numero.items()]
+    ligados: dict[str, None] = {}
+    incidentes: dict[str, None] = {}
+    for link in css_select(conteudo, "a[href*='detalhe.asp']"):
+        incidente = parse_qs(urlsplit(link.get("href", "")).query).get("incidente", [""])[0]
+        if incidente.isdecimal():
+            incidentes[incidente] = None
+            numeros = [numero.replace(".", "") for numero in re.findall(_DIGITOS, texto_do_elemento(link))]
+            ligados |= {f"{classe_do_numero[n]} {n}": None for n in numeros if n in classe_do_numero}
+    return {"processos": list(ligados) or citados, "incidentes": list(incidentes)}
+
+
+def _documentos(conteudo: HtmlElement) -> dict[str | None, str | None]:
+    """O título de cada arquivo, pelo endereço; o que se repete fica com o último, o da lista de arquivos."""
+    documentos: dict[str | None, str | None] = {}
+    for link in css_select(conteudo, "a[href]"):
+        url = urljoin(AUDIENCIAS_URL, link.get("href", "").strip())
+        if _nome_do_documento(url) is not None:
+            # O portal redireciona o ``http`` para o ``https``: um pedido a menos.
+            documentos[re.sub(r"^http:", "https:", url)] = texto_do_elemento(link).strip(" |/") or None
+    return documentos
+
+
+def _nome_do_documento(url: str) -> str | None:
+    """O nome do arquivo, sem a extensão; ``None`` no endereço que não é de documento de audiência."""
+    partes = urlsplit(url)
+    if partes.scheme not in {"http", "https"}:
+        return None
+    if partes.netloc == "portal.stf.jus.br" and partes.path == "/processos/downloadPeca.asp":
+        id_peca = parse_qs(partes.query).get("id", [""])[0]
+        return id_peca if id_peca.isdecimal() else None
+    do_site = partes.netloc == "www.stf.jus.br" and partes.path.startswith("/arquivo/")
+    if do_site or partes.netloc == _BALDE_DE_NOTICIAS:
+        # A pasta entra no nome: o mesmo arquivo ("downloadPeca.asp2.pdf") se repete em pastas diferentes.
+        pastas = [parte for parte in partes.path.split("/") if parte and parte != "anexo"]
+        return re.sub(r"\.(?:pdf|docx)$", "", "_".join(pastas[-2:]), flags=re.IGNORECASE)
+    return None
+
+
+def endereco_e_nome(url_documento: object) -> tuple[str, str]:
+    """O endereço a pedir e o nome do arquivo, sem a extensão.
+
+    Raises:
+        EntradaInvalidaError: Não é um endereço da coluna ``url_documento``, como a célula vazia.
+    """
+    url = url_documento.strip() if isinstance(url_documento, str) else ""
+    if nome := _nome_do_documento(url):
+        return url, nome
+    raise EntradaInvalidaError(
+        "STF: url_documento deve ser um endereço da coluna 'url_documento' do listar_audiencias, "
+        f"recebido {url_documento!r}."
+    )
+
+
+def arquivo_da_resposta(resposta: requests.Response, url: str) -> tuple[bytes, str]:
+    """O PDF ou o DOCX da resposta, e a extensão dele.
+
+    Raises:
+        DocumentoIndisponivelError: A resposta não é nenhum dos dois.
+    """
+    if tem_cabecalho_pdf(resposta.content):
+        return resposta.content, ".pdf"
+    if resposta.content.startswith(b"PK\x03\x04"):
+        return resposta.content, ".docx"
+    raise DocumentoIndisponivelError(f"Documento {url}: {mensagem_sem_pdf('o STF', resposta)}")

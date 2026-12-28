@@ -246,6 +246,43 @@ stf.consultar_processos(["ADI 4277"], abas=["informacoes", "decisoes"])
   27/12/2026, sem bloqueio; o ritmo que o portal aceita em milhares deles não foi
   medido. Se ele recusar um pedido, a coleta para.
 
+## Audiências públicas
+
+`listar_audiencias` traz todas as audiências públicas do STF, desde a de 2007
+sobre células-tronco, com os arquivos de cada uma: despacho de convocação,
+edital, cronograma, lista de expositores, transcrição.
+`baixar_documentos_audiencias` baixa as linhas que você escolher. Nenhum dos
+dois pede login, navegador nem extra.
+
+```python
+import juscraper as jus
+
+stf = jus.scraper("stf")
+audiencias = stf.listar_audiencias()
+
+# Uma linha por audiência
+audiencias.drop_duplicates("titulo")[["numero", "data_inicio", "ministro", "processos"]]
+
+# As transcrições, que nas mais antigas se chamam "Notas Taquigráficas"
+nomes = audiencias["documento"].str.contains("transcri|taquigr|degrava", case=False, na=False)
+transcricoes = stf.baixar_documentos_audiencias(audiencias[nomes], diretorio="stf")
+```
+
+- **Uma linha por documento.** Os dados da audiência se repetem em cada uma.
+  Conte audiências por `titulo`, porque a mais nova pode não ter `numero`.
+- **As datas** são o período que o portal informa. Nas mais novas, ele começa
+  na convocação, e não no dia da audiência; o dia está em `descricao`.
+- **O ministro e os processos saem do texto da página**, que é livre. Em 5 das
+  52 audiências (as de nº 21 a 25), o texto não diz quem convocou, e `ministro`
+  fica vazio. `processos` pode trazer também um processo só citado.
+- **Confira o processo pelo incidente.** Na audiência nº 46, o texto do portal diz
+  "ADI 7788", a mesma da nº 48, mas o link é de outro processo. `incidentes`
+  traz o número dos links, que `consultar_processos` aceita.
+- **O que não entra.** Vídeos, notícias e as peças que o portal liga ao
+  visualizador de autos, que são do `listar_pecas`.
+- **Onde ficam os arquivos.** Em `<diretorio>/audiencias/`, em PDF ou, em alguns
+  dos antigos, em DOCX. O arquivo que já está lá não é pedido de novo.
+
 ## Peças dos autos eletrônicos
 
 `listar_pecas` lista o que há nos autos eletrônicos de um processo: petição

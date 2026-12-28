@@ -18,6 +18,9 @@ Tabelas geradas em 2026-12-27.
 | STF | `listar_pecas` | Não verificado | - | - |
 | STF | `baixar_peca` | Não verificado | - | - |
 | STF | `baixar_pecas` | Não verificado | - | - |
+| STF | `listar_audiencias` | Não verificado | - | - |
+| STF | `baixar_documento_audiencia` | Não verificado | - | - |
+| STF | `baixar_documentos_audiencias` | Não verificado | - | - |
 | STM | `cjsg` | Não verificado | - | - |
 | STM | `listar_processos` | Não verificado | - | - |
 | STM | `movimentacoes` | Não verificado | - | - |

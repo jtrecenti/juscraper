@@ -273,6 +273,23 @@ ENTRADAS: list[Entrada] = [
         )
         for metodo, o_que in (("baixar_peca", "uma peça"), ("baixar_pecas", "as peças escolhidas"))
     ),
+    Entrada(
+        "stf", "listar_audiencias",
+        "https://portal.stf.jus.br/audienciapublica/audienciaPublica.asp?tipo=realizada", "resultado",
+        "Lista de audiências públicas do STF, que o método listar_audiencias organiza numa tabela.",
+    ),
+    *(
+        Entrada(
+            "stf", metodo,
+            "https://portal.stf.jus.br/audienciapublica/audienciaPublica.asp?tipo=realizada", "resultado",
+            f"Lista de audiências públicas do STF: o método {metodo} baixa {o_que} dela.",
+            mesmo_que="stf-listar_audiencias",
+        )
+        for metodo, o_que in (
+            ("baixar_documento_audiencia", "um documento"),
+            ("baixar_documentos_audiencias", "os documentos escolhidos"),
+        )
+    ),
     # TSE
     Entrada(
         "tse", "baixar_inteiro_teor", "https://jurisprudencia.tse.jus.br/", "página do serviço",

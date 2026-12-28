@@ -24,8 +24,8 @@ from tests.schemas._registro import (
 PAGINA = Path(__file__).resolve().parents[1] / "docs" / "tribunais.md"
 TITULO = "## Onde está o texto inteiro das decisões\n"
 BUSCAS = {"cjsg", "cjpg", "listar_decisoes"}
-#: Downloads em lote de peças do processo, e não do texto das decisões.
-FORA_DO_TEXTO = {"stf": {"baixar_pecas"}}
+#: Downloads em lote de peças do processo ou de audiências públicas, e não do texto das decisões.
+FORA_DO_TEXTO = {"stf": {"baixar_pecas", "baixar_documentos_audiencias"}}
 #: Colunas que a API entrega com o nome dela e que o ``Output`` não declara.
 REPASSADAS = {"tjdft": {"decisao"}}
 _SIGLA = re.compile(r"\b(?:STF|STM|TSE|TJ[A-Z]+|TRF\d|Falcão)")

@@ -5,6 +5,7 @@ Da raiz do repositório::
     python -m tests.fixtures.capture.stf          # tudo
     python -m tests.fixtures.capture.stf pecas    # só as peças (pede o extra ``navegador``)
     python -m tests.fixtures.capture.stf processos # só o acompanhamento processual
+    python -m tests.fixtures.capture.stf audiencias # só as audiências públicas
     python -m tests.fixtures.capture.stf textos   # só as decisões com o texto sem corte
     python -m tests.fixtures.capture.stf classes  # só as siglas das classes
     python -m tests.fixtures.capture.stf contagem # só a contagem por tipo
@@ -132,6 +133,15 @@ def _capture_processos(stf: STFScraper) -> None:
             logger.info("[stf] wrote consultar_processos/%s", arquivo)
 
 
+def _capture_audiencias(stf: STFScraper) -> None:
+    """A primeira e a última página das audiências públicas, a mais nova e a mais antiga."""
+    destino = samples_dir_for("stf", "listar_audiencias")
+    for pagina in (1, 3):
+        html = stf._pagina_de_audiencias(pagina)  # noqa: SLF001 - a página crua, sem o parser  # pylint: disable=protected-access
+        dump(destino / f"pagina_{pagina:02}.html", html.encode("utf-8"))
+        logger.info("[stf] wrote listar_audiencias/pagina_%02d.html", pagina)
+
+
 def _capture_textos(stf: STFScraper) -> None:
     """As decisões com o texto sem corte, pelo id do documento."""
     _capture(stf, "listar_decisoes", "inteiro_teor_completo_acordaos.json", cortar=False,
@@ -156,14 +166,15 @@ def main() -> None:
     """Captura os samples do STF."""
     stf = STFScraper()
     partes = {
-        "pecas": _capture_pecas, "processos": _capture_processos, "textos": _capture_textos,
-        "classes": _capture_classes, "contagem": _capture_contagem,
+        "pecas": _capture_pecas, "processos": _capture_processos, "audiencias": _capture_audiencias,
+        "textos": _capture_textos, "classes": _capture_classes, "contagem": _capture_contagem,
     }
     if sys.argv[1:]:
         partes[sys.argv[1]](stf)
         return
     _capture_pecas(stf)
     _capture_processos(stf)
+    _capture_audiencias(stf)
     _capture(stf, "listar_decisoes", "results_normal_page_01.json",
              pesquisa="pejotização", base="decisoes", classe="Rcl", pagina=1, tamanho_pagina=5)
     _capture(stf, "listar_decisoes", "results_normal_page_02.json",

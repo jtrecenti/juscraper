@@ -111,3 +111,13 @@ def test_consultar_processos_ao_vivo(stf):
     }
     assert tabelas["processos"]["id_cnj"].iloc[0] == "0004038-46.1988.0.01.0000"
     assert tabelas["andamentos"]["data"].notna().all()
+
+
+def test_audiencias_ao_vivo(stf, tmp_path):
+    """As 51 audiências numeradas até 27/12/2026 seguem na lista, sem buraco, e um documento se baixa."""
+    audiencias = stf.listar_audiencias()
+
+    assert set(range(1, 52)) <= set(audiencias["numero"].dropna())
+    assert audiencias[["data_inicio", "data_fim"]].notna().all(axis=None)
+    baixado = stf.baixar_documentos_audiencias(audiencias[audiencias["numero"] == 1], tmp_path)
+    assert baixado["motivo_falha"].isna().all()

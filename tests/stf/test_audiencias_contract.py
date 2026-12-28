@@ -1,0 +1,192 @@
+"""Contratos offline das audiências públicas do STF."""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+import pytest
+import responses
+
+import juscraper as jus
+from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from juscraper.core.failures import EntradaInvalidaError
+from juscraper.courts.stf.audiencias import (
+    AUDIENCIAS_URL,
+    COLUNAS_AUDIENCIAS,
+    DocumentoIndisponivelError,
+    endereco_e_nome,
+    parse_audiencias,
+    parse_ultima_pagina,
+)
+from tests._helpers import linhas_com_none, load_sample, relogio_do_intervalo, valores_das_linhas
+from tests.stf._audiencias import CRONOGRAMA, EDITAL, PDF, ULTIMA_PAGINA, registrar_pagina
+
+pytestmark = pytest.mark.usefixtures("pausas")
+
+
+def _por_audiencia(sample: str) -> pd.DataFrame:
+    return pd.DataFrame(parse_audiencias(load_sample("stf", sample))).drop_duplicates("titulo")
+
+
+@responses.activate
+def test_lista_todas_as_paginas_uma_linha_por_documento(mocker):
+    pausas = relogio_do_intervalo(mocker)
+    registrar_pagina(1, "listar_audiencias/pagina_01.html")
+    registrar_pagina(2)
+    registrar_pagina(3)
+
+    df = jus.scraper("stf", sleep_time=2).listar_audiencias()
+
+    assert len(responses.calls) == 3
+    assert pausas == [2, 2]
+    assert list(df.columns) == COLUNAS_AUDIENCIAS
+    assert df["titulo"].nunique() == 20 + 12
+    financiamento = linhas_com_none(df[df["numero"] == 12].drop_duplicates("documento"))
+    assert [linha["documento"] for linha in financiamento] == [
+        "Despacho convocatório", "Cronograma", "Bibliografia e Legislação Correlata", "Notas Taquigráficas",
+    ]
+    linha = financiamento[0]
+    assert linha.pop("descricao").startswith("Financiamento de campanhas eleitorais Data designada: Dias 17 e 24")
+    assert linha == {
+        "numero": 12, "titulo": "Audiência pública nº 12", "data_inicio": date(2013, 6, 17),
+        "data_fim": date(2013, 6, 24), "ministro": "Luiz Fux", "processos": ["ADI 4650"], "incidentes": ["4136819"],
+        "documento": "Despacho convocatório",
+        "url_documento": "https://www.stf.jus.br/arquivo/cms/audienciasPublicas/anexo/"
+        "ConvocacaoAudienciaPublicaFinanciamentoDeCampanhas.pdf",
+    }
+
+
+def test_numero_datas_ministro_e_processos_de_toda_audiencia():
+    recentes, antigas = _por_audiencia("listar_audiencias/pagina_01.html"), _por_audiencia(ULTIMA_PAGINA)
+
+    # A mais nova da página 1 ainda não tinha número (27/12/2026).
+    assert valores_das_linhas(recentes, ["numero"]) == [[None], *([n] for n in range(51, 32, -1))]
+    assert antigas["numero"].tolist() == list(range(12, 0, -1))
+    todas = pd.concat([recentes, antigas])
+    assert todas[["data_inicio", "data_fim", "ministro"]].notna().all(axis=None)
+    assert todas["processos"].str.len().gt(0).all()
+    assert todas["incidentes"].str.len().gt(0).all()
+
+
+@pytest.mark.parametrize(("sample", "numero", "ministro", "processos"), [
+    # A classe vem uma vez só, antes dos números.
+    ("pagina_01", 50, "Alexandre de Moraes", ["ADI 7952", "ADI 7956", "ADI 7957", "ADI 7958"]),
+    ("pagina_01", 47, "Gilmar Mendes", ["ARE 1532603"]),
+    ("pagina_01", 38, "DIAS TOFFOLI e LUIZ FUX", ["RE 1037396", "RE 1057258"]),
+    # O texto cita antes o presidente do tribunal, que não a convocou.
+    ("pagina_03", 8, "Luiz Fux", ["ADI 4679", "ADI 4747", "ADI 4756"]),
+    ("pagina_03", 5, "Ricardo Lewandowski", ["ADPF 186", "RE 597285"]),
+])
+def test_ministro_e_processos_saem_do_texto(sample, numero, ministro, processos):
+    df = _por_audiencia(f"listar_audiencias/{sample}.html").set_index("numero")
+    assert df.loc[numero, "ministro"] == ministro
+    assert df.loc[numero, "processos"] == processos
+
+
+def _pagina_com(conteudo: str) -> str:
+    return (
+        '<div class="audiencia"><div class="titulo"><strong>Audiência pública nº 21</strong></div>'
+        '<div class="periodo"><span>02/06/2017</span> - <span>05/06/2017</span></div>'
+        f'<div class="conteudo">{conteudo}</div></div>'
+    )
+
+
+def test_texto_sem_ministro_nem_link_do_processo():
+    """Como na audiência nº 21, que só cita os processos, e sem documento nenhum."""
+    [linha] = parse_audiencias(_pagina_com("Referência: ADI 5527, Rel. Min. Rosa Weber e ADPF 403, Rel. Min. Fachin"))
+    assert linha["ministro"] is None
+    assert linha["processos"] == ["ADI 5527", "ADPF 403"]
+    assert linha["incidentes"] == []
+    assert linha["documento"] is linha["url_documento"] is None
+
+
+def test_documento_repetido_sai_uma_vez_e_em_https():
+    link = "www.stf.jus.br/arquivo/cms/audienciasPublicas/anexo/a.pdf"
+    linhas = parse_audiencias(_pagina_com(
+        f'O <a href="http://{link}">ministro</a> convocou. <a href="https://www.youtube.com/x">Vídeos</a> | '
+        f'<a href="https://{link}"> Despacho convocatório </a>'
+    ))
+    assert [(linha["documento"], linha["url_documento"]) for linha in linhas] == [
+        ("Despacho convocatório", f"https://{link}")
+    ]
+
+
+@pytest.mark.parametrize("ler", [parse_audiencias, parse_ultima_pagina])
+def test_outra_pagina_levanta(ler):
+    with pytest.raises(PaginaInesperadaError):
+        ler("<html><body>manutenção</body></html>")
+
+
+@responses.activate
+def test_recusa_do_portal_para_na_primeira():
+    responses.add(responses.GET, AUDIENCIAS_URL, status=403)
+    with pytest.raises(BotChallengeBlockedError, match="STF"):
+        jus.scraper("stf").listar_audiencias()
+    assert len(responses.calls) == 1
+
+
+@pytest.mark.parametrize(("url", "corpo", "arquivo"), [
+    pytest.param(EDITAL, PDF, "15378885006.pdf", id="pdf"),
+    pytest.param(
+        CRONOGRAMA, b"PK\x03\x04docx", "audienciasPublicas_AUDIENCIA_PUBLICA__ANENCEFALOS__CRONOGRAMA.docx", id="docx",
+    ),
+])
+@responses.activate
+def test_baixa_pdf_e_docx_uma_vez(url, corpo, arquivo, tmp_path):
+    responses.add(responses.GET, url, body=corpo)
+    stf = jus.scraper("stf", download_path=str(tmp_path))
+
+    caminho = stf.baixar_documento_audiencia(url)
+
+    assert Path(caminho) == tmp_path / "audiencias" / arquivo
+    assert Path(caminho).read_bytes() == corpo
+    assert stf.baixar_documento_audiencia(url) == caminho
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_resposta_sem_o_arquivo_nao_grava(tmp_path):
+    """O portal responde 200 sem corpo ao id que não existe (27/12/2026)."""
+    responses.add(responses.GET, EDITAL, body=b"", content_type="text/html")
+    with pytest.raises(DocumentoIndisponivelError, match="nada foi gravado"):
+        jus.scraper("stf").baixar_documento_audiencia(EDITAL, tmp_path)
+    assert list(tmp_path.rglob("*")) == []
+
+
+@pytest.mark.parametrize("url", [
+    None,
+    "",
+    "https://exemplo.com/arquivo/cms/a.pdf",
+    "ftp://www.stf.jus.br/arquivo/cms/a.pdf",
+    "https://portal.stf.jus.br/processos/downloadPeca.asp?id=../1",
+    "https://portal.stf.jus.br/processos/detalhe.asp?incidente=1",
+])
+def test_endereco_que_nao_e_de_documento_e_recusado(url):
+    with pytest.raises(EntradaInvalidaError, match="url_documento"):
+        endereco_e_nome(url)
+
+
+@responses.activate
+def test_lote_baixa_as_linhas_escolhidas_e_a_falha_nao_para(tmp_path):
+    responses.add(responses.GET, EDITAL, body=PDF)
+    responses.add(responses.GET, CRONOGRAMA, status=404)
+    tabela = pd.DataFrame({"url_documento": [EDITAL, CRONOGRAMA, None]})
+
+    with pytest.warns(UserWarning, match=r"2 download\(s\) de documento de audiência"):
+        df = jus.scraper("stf").baixar_documentos_audiencias(tabela, tmp_path)
+
+    assert valores_das_linhas(df, ["caminho_documento", "motivo_falha"]) == [
+        [str(tmp_path / "audiencias" / "15378885006.pdf"), None], [None, "http_404"], [None, "entrada_invalida"],
+    ]
+
+
+@responses.activate
+def test_retomada_nao_pede_o_que_ja_veio(tmp_path):
+    responses.add(responses.GET, EDITAL, body=PDF)
+    tabela = pd.DataFrame({"url_documento": [EDITAL]})
+    for _ in range(2):
+        df = jus.scraper("stf").baixar_documentos_audiencias(tabela, tmp_path, retomada=tmp_path / "pasta")
+        assert df["motivo_falha"].isna().all()
+    assert len(responses.calls) == 1

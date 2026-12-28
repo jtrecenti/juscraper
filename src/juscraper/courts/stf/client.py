@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd, requests
-from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import RequestPolicy
 from juscraper.utils.lote import (
@@ -22,7 +21,9 @@ from juscraper.utils.lote import (
 )
 from juscraper.utils.pagination._chamada import Chamada
 
-from .acompanhamento import HEADERS_DE_PAGINA, AcompanhamentoSTFMixin
+from .acompanhamento import AcompanhamentoSTFMixin
+from .listar_audiencias import AudienciasSTFMixin
+from .portal import HEADERS_DE_PAGINA
 
 if TYPE_CHECKING:
     from juscraper.common import celula as _celula
@@ -136,7 +137,7 @@ def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
     )
 
 
-class STFScraper(PastaDeDownloadMixin, AcompanhamentoSTFMixin):
+class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin):
     """Raspador do STF: a busca de jurisprudência, o acompanhamento processual e as peças dos autos eletrônicos."""
 
     BASE_URL = BASE_URL
