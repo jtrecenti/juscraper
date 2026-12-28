@@ -930,6 +930,18 @@ Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a l
 
 *Fonte:* [#486](https://github.com/jtrecenti/juscraper/issues/486) (dezembro de 2026).
 
+### Andamento anulado que continua na lista
+
+**O que o sistema faz.** No acompanhamento processual do STF, o andamento lançado por engano não sai da lista: o portal só o mostra riscado. Em 27/12/2026, 9 de 20 processos de classes e épocas variadas tinham ao menos um. No AI 791292, eram 6 dos 30 andamentos, cinco deles "Determinada a devolução, art. 543-B do CPC".
+
+**Por que passa despercebido.** O risco é só um estilo da página. O texto copiado dela, ou lido por um raspador, é igual ao de um andamento válido.
+
+**O efeito na pesquisa.** Contagens e prazos passam a incluir atos que o tribunal anulou. O `consultar_processos` do juscraper mantém a linha e a marca com `invalido=True`.
+
+**Outros vazios do mesmo portal.** O processo sigiloso mostra os andamentos, mas traz a lista de partes em branco, sem dizer que a omitiu (Inq 4781). O endereço de um processo que não existe responde como sucesso, com a página sem os dados.
+
+*Fonte:* conferência de 20 processos em 27/12/2026.
+
 ### A página que diz não haver recursos quando há
 
 **O que o sistema faz.** No e-SAJ do TJSP, a página do processo de 1º grau tem uma seção de "Incidentes, ações incidentais, recursos e execuções de sentenças". Quando ela está vazia, a página afirma: "Não há incidentes, ações incidentais, recursos ou execuções de sentenças vinculados a este processo". A frase vale só para o que tramita no 1º grau. O agravo de instrumento, que corre no 2º grau com número próprio, não aparece ali.

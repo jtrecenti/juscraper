@@ -36,6 +36,7 @@ from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
 from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
+from juscraper.courts.stf.processos import ler_processo, parse_cabecalho, tabelas_dos_processos
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
 from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
@@ -179,6 +180,19 @@ def _linhas_pesquisa_pdpj(resposta: dict[str, Any]) -> list[dict[str, Any]]:
 def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
     """As linhas como o ``listar_decisoes`` as junta."""
     return tabela_de_decisoes(parse_decisoes([resposta]))
+
+
+def _pagina_stf(arquivo: Path) -> tuple:
+    """A página do processo e o nome dela, do fim do nome do sample (``adi_4_partes.html``)."""
+    return (_texto(arquivo), arquivo.stem.rpartition("_")[2])
+
+
+def _processo_stf(html: str, nome: str) -> dict[str, pd.DataFrame]:
+    """As tabelas do ``consultar_processos`` com só essa página; a aba vai com um cabeçalho qualquer."""
+    if nome == "cabecalho":
+        return tabelas_dos_processos([ler_processo(parse_cabecalho(html, "1480210"), {})], [])
+    cabecalho = {"processo": "ADI 4", "incidente": "1480210"}
+    return tabelas_dos_processos([ler_processo(cabecalho, {nome: html})], [nome])
 
 
 def _modal_stm(arquivo: Path) -> tuple:
@@ -529,6 +543,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "nao_localizado.html": f"incidente que não existe, {PARSER_LEVANTA}",
             "busca_nao_encontrado.html": "busca do portal por classe e número, lida antes do visualizador",
         },
+    ),
+    ("stf", "consultar_processos"): Leitura(
+        _pagina_stf,
+        _processo_stf,
+        ignorar={"inexistente_cabecalho.html": f"incidente que não existe, {PARSER_LEVANTA}"},
     ),
     ("datajud", "listar_processos"): Leitura(
         _json_solto,

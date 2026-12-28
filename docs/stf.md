@@ -200,6 +200,52 @@ lidas antes e depois da interrupção. A pasta registra essas observações; ela
 não certifica que o índice ficou igual. O raspador não conta com o PIT nem com
 o `search_after` (recursos de busca que mantêm a paginação estável).
 
+## Acompanhamento processual
+
+`consultar_processos` traz o que a página do processo mostra no
+[portal do STF](https://portal.stf.jus.br/processos/): relator, partes,
+andamentos, decisões e deslocamentos. Não pede login, navegador nem extra.
+
+```python
+import juscraper as jus
+
+stf = jus.scraper("stf")
+tabelas = stf.consultar_processos(["ADI 4277", "Rcl 11000", "11872"])
+
+tabelas["processos"][["processo", "relator", "relator_acordao", "motivo_falha"]]
+partes = tabelas["partes"]
+partes[partes["tipo"].str.startswith("AM. CURIAE")]
+
+# Só as decisões, com os assuntos e a origem do processo
+stf.consultar_processos(["ADI 4277"], abas=["informacoes", "decisoes"])
+```
+
+- **O resultado é um dicionário de tabelas**, ligadas por `processo` e
+  `incidente`. `processos` tem uma linha por processo pedido, e cada aba, uma
+  tabela. A aba que não foi pedida não entra no dicionário.
+- **As abas.** O portal carrega cada aba com um pedido próprio. O padrão traz
+  `partes` e `andamentos`; as outras são `informacoes` (assuntos, protocolo,
+  origem, volumes), que acrescenta colunas a `processos`, `decisoes`, que são os
+  andamentos com decisão, e `deslocamentos`. As abas de petições, recursos,
+  pautas e sessão virtual não são lidas.
+- **Quantos pedidos.** No padrão, quatro por processo passado por classe e número, e três por
+  incidente. Com `sleep_time` de 1 segundo, conte uns 5 segundos por processo.
+- **O processo.** Classe e número (`"ADI 4277"`) ou incidente, como no
+  `listar_pecas`. O número único do CNJ não é aceito; ele sai em `numero_unico`.
+- **Relatores.** `relator` é o do processo. `relator_acordao` é o que o portal
+  chama de "Redator do acórdão", e `relator_ultimo_incidente`, o do recurso ou
+  incidente mais novo, cuja sigla está em `ultimo_incidente` (`ADO-ED`).
+- **Andamentos anulados.** O portal risca o andamento lançado por engano e o
+  mantém na lista. Aqui ele sai com `invalido=True`: tire-o antes de contar.
+- **O que falta no portal sai vazio.** O processo sigiloso traz andamentos, mas não as
+  partes. Os antigos podem vir sem assunto ou com "PROCESSO ANTIGO" no lugar dele.
+- **Falhas.** O processo que falha, mesmo que numa aba só, sai apenas em
+  `processos`, com `motivo_falha`: assim, a falta de linhas em `partes` não se
+  confunde com um processo sem partes.
+- **Coletas longas.** Use `retomada`, com uma pasta. Conferimos 20 processos em
+  27/12/2026, sem bloqueio; o ritmo que o portal aceita em milhares deles não foi
+  medido. Se ele recusar um pedido, a coleta para.
+
 ## Peças dos autos eletrônicos
 
 `listar_pecas` lista o que há nos autos eletrônicos de um processo: petição

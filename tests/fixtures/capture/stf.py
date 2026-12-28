@@ -1,9 +1,10 @@
-"""Captura os samples do STF: a busca de jurisprudência e as peças dos autos.
+"""Captura os samples do STF: a busca de jurisprudência, as peças dos autos e o acompanhamento processual.
 
 Da raiz do repositório::
 
     python -m tests.fixtures.capture.stf          # tudo
     python -m tests.fixtures.capture.stf pecas    # só as peças (pede o extra ``navegador``)
+    python -m tests.fixtures.capture.stf processos # só o acompanhamento processual
     python -m tests.fixtures.capture.stf textos   # só as decisões com o texto sem corte
     python -m tests.fixtures.capture.stf classes  # só as siglas das classes
     python -m tests.fixtures.capture.stf contagem # só a contagem por tipo
@@ -38,6 +39,8 @@ from juscraper.courts.stf._coleta import bounds_payload
 from juscraper.courts.stf.client import STFScraper, _levantar_limite_da_api
 from juscraper.courts.stf.download import _CAMPO_CLASSE, BASE_URL, build_contagem_payload
 from juscraper.courts.stf.pecas import BUSCA_POR_NUMERO_URL, HOST_DOS_AUTOS, VISUALIZADOR_URL
+from juscraper.courts.stf.processos import CABECALHO_URL, ENDERECO_DA_ABA
+from juscraper.courts.stf.processos_schemas import ABAS
 from tests.stf._collection_helpers import filtros, payload_esperado
 
 from ._util import dump, samples_dir_for
@@ -105,6 +108,30 @@ def _capture_pecas(stf: STFScraper) -> None:
     dump(samples_dir_for("stf", "baixar_peca") / "acesso_restrito.html", resposta.content)
 
 
+def _capture_processos(stf: STFScraper) -> None:
+    """O cabeçalho e as abas do acompanhamento processual, 14 pedidos.
+
+    A ADI 4 tem as cinco abas e é pequena. As outras páginas trazem o que falta
+    nela: o redator do acórdão (HC 82424), o relator do último incidente, os
+    advogados e o documento de uma decisão (ADO 26), o processo sigiloso, sem
+    partes (Inq 4781), e o incidente que não existe.
+    """
+    paginas = {
+        "adi_4": ("1480210", ("cabecalho", *ABAS)),
+        "hc_82424": ("2052452", ("cabecalho",)),
+        "ado_26": ("4515053", ("cabecalho", "partes", "decisoes")),
+        "inq_4781": ("5651823", ("cabecalho", "informacoes", "partes")),
+        "inexistente": ("999999999", ("cabecalho",)),
+    }
+    enderecos = {"cabecalho": CABECALHO_URL, **ENDERECO_DA_ABA}
+    for processo, (incidente, nomes) in paginas.items():
+        for nome in nomes:
+            html = stf._pagina_do_processo(enderecos[nome], incidente)  # noqa: SLF001 - a página crua, sem o parser  # pylint: disable=protected-access
+            arquivo = f"{processo}_{nome}.html"
+            dump(samples_dir_for("stf", "consultar_processos") / arquivo, html.encode("utf-8"))
+            logger.info("[stf] wrote consultar_processos/%s", arquivo)
+
+
 def _capture_textos(stf: STFScraper) -> None:
     """As decisões com o texto sem corte, pelo id do documento."""
     _capture(stf, "listar_decisoes", "inteiro_teor_completo_acordaos.json", cortar=False,
@@ -129,12 +156,14 @@ def main() -> None:
     """Captura os samples do STF."""
     stf = STFScraper()
     partes = {
-        "pecas": _capture_pecas, "textos": _capture_textos, "classes": _capture_classes, "contagem": _capture_contagem,
+        "pecas": _capture_pecas, "processos": _capture_processos, "textos": _capture_textos,
+        "classes": _capture_classes, "contagem": _capture_contagem,
     }
     if sys.argv[1:]:
         partes[sys.argv[1]](stf)
         return
     _capture_pecas(stf)
+    _capture_processos(stf)
     _capture(stf, "listar_decisoes", "results_normal_page_01.json",
              pesquisa="pejotização", base="decisoes", classe="Rcl", pagina=1, tamanho_pagina=5)
     _capture(stf, "listar_decisoes", "results_normal_page_02.json",

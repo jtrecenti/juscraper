@@ -46,8 +46,10 @@ _ANDAMENTO = ("data", "movimento", "julgador", "observacao", "invalido", "docume
 _CNJ = re.compile(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}")
 _RELATOR_DO_INCIDENTE = re.compile(r"(.*?)\s*\(([^()]*)\)")
 _PUBLICIDADES = frozenset({"público", "sigiloso", "segredo de justiça"})
-# "FULANO (40645/BA, 31546/DF)"; o parêntese com outra coisa é do nome.
-_NOME_COM_OAB = re.compile(r"(.+?)\s*\((\d+[-\w]*/[A-Z]{2}(?:\s*,\s*\d+[-\w]*/[A-Z]{2})*)\)")
+# "FULANO (40645/BA, 2251-A/RJ)", e também "01503/A/DF", "A1656/AM" e "DF024774/"; o parêntese com outra coisa
+# é do nome.
+_INSCRICAO = r"[A-Z]{0,2}\d[\d.]*[- ]?[A-Z]?/(?:[A-Z]/)?(?:[A-Z]{2})?/?"
+_NOME_COM_OAB = re.compile(rf"(.+?)\s*\(({_INSCRICAO}(?:\s*,\s*{_INSCRICAO})*)\)")
 _ENVIADO = re.compile(r"Enviado por\s*(.*?)\s*em (\d{2}/\d{2}/\d{4})")
 _RECEBIDO = re.compile(r"Recebido em (\d{2}/\d{2}/\d{4})")
 
@@ -81,23 +83,36 @@ def parse_cabecalho(html: str, incidente: str) -> dict[str, Any]:
     processo = css_first(pagina, "#classe-numero-processo")
     if processo is None:
         raise ProcessoNaoEncontradoError(f"de incidente {incidente}")
-    etiquetas = [_texto(etiqueta) for etiqueta in css_select(pagina, ".processo-titulo .badge")]
-    meio = next((e for e in etiquetas if e.startswith("Processo ")), None)
-    publicidade = next((e for e in etiquetas if e.casefold() in _PUBLICIDADES), None)
     numero = _CNJ.search(_texto(css_first(pagina, ".processo-rotulo")))
-    linhas = [_texto(linha).partition(":") for linha in css_select(pagina, ".processo-dados")]
-    pessoas = {rotulo.replace("(a)", "").strip().casefold(): nome.strip() or None for rotulo, _, nome in linhas}
-    do_incidente = pessoas.get("relator do último incidente")
-    com_sigla = _RELATOR_DO_INCIDENTE.fullmatch(do_incidente or "")
     return {
         "processo": " ".join(str(processo.get("value", "")).split()) or None,
         "incidente": incidente,
         "classe": _texto(css_first(pagina, ".processo-classe")) or None,
         "numero_unico": numero[0] if numero else None,  # "Sem número único" nos antigos
+        **_relatores(pagina),
+        **_etiquetas(pagina),
+    }
+
+
+def _relatores(pagina: HtmlElement) -> dict[str, str | None]:
+    linhas = [_texto(linha).partition(":") for linha in css_select(pagina, ".processo-dados")]
+    pessoas = {rotulo.replace("(a)", "").strip().casefold(): nome.strip() or None for rotulo, _, nome in linhas}
+    do_incidente = pessoas.get("relator do último incidente")
+    com_sigla = _RELATOR_DO_INCIDENTE.fullmatch(do_incidente or "")
+    return {
         "relator": pessoas.get("relator"),
         "relator_acordao": pessoas.get("redator do acórdão"),
         "relator_ultimo_incidente": com_sigla[1] if com_sigla else do_incidente,
         "ultimo_incidente": com_sigla[2] if com_sigla else None,
+    }
+
+
+def _etiquetas(pagina: HtmlElement) -> dict[str, Any]:
+    """O meio, o sigilo e as outras etiquetas do alto da página ("Medida Liminar", "Réu Preso")."""
+    etiquetas = [_texto(etiqueta) for etiqueta in css_select(pagina, ".processo-titulo .badge")]
+    meio = next((e for e in etiquetas if e.startswith("Processo ")), None)
+    publicidade = next((e for e in etiquetas if e.casefold() in _PUBLICIDADES), None)
+    return {
         "meio": meio.removeprefix("Processo ") if meio else None,
         "publicidade": publicidade,
         "marcadores": [e for e in etiquetas if e not in {meio, publicidade}],
@@ -249,10 +264,13 @@ def colunas_das_tabelas(abas: Sequence[str]) -> dict[str, list[str]]:
 
 def tabelas_dos_processos(consultas: list[ConsultaDoProcesso], abas: Sequence[str]) -> dict[str, pd.DataFrame]:
     """As tabelas das consultas juntas, sempre com as mesmas colunas."""
-    return {
+    tabelas = {
         nome: tabela(
             [linha_com_colunas(linha, colunas) for consulta in consultas for linha in consulta.linhas.get(nome, [])],
             colunas,
         )
         for nome, colunas in colunas_das_tabelas(abas).items()
     }
+    if "informacoes" in abas:  # Int64: com o vazio, o inteiro viraria float
+        tabelas["processos"] = tabelas["processos"].astype(dict.fromkeys(_DADOS_DOS_QUADROS.values(), "Int64"))
+    return tabelas
