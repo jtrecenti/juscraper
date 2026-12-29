@@ -74,6 +74,8 @@ Se você está começando, prefira a [página de cada tribunal](../tribunais.htm
 
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['pdpj'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [PdpjScraper](pdpj.html.md#juscraper.aggregators.pdpj.client.PdpjScraper)
 
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['cnj'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [CNJScraper](cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper)
+
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['comunica_cnj'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [ComunicaCNJScraper](comunica_cnj.html.md#juscraper.aggregators.comunica_cnj.client.ComunicaCNJScraper)
 
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['falcao'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [FalcaoScraper](falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper)
@@ -465,6 +467,7 @@ não aparece, porque o número do processo não muda.
 
 ## Raspadores de agregadores
 
+- [CNJ](cnj.html.md): `CNJScraper`
 - [ComunicaCNJ](comunica_cnj.html.md): `ComunicaCNJScraper`
 - [Datajud](datajud.html.md): `DatajudScraper`
 - [Falcao](falcao.html.md): `FalcaoScraper`

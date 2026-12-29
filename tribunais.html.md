@@ -42,6 +42,7 @@ Escolha um tribunal ou agregador para ver o que dá para coletar, com imagens do
 
 # Agregadores
 
+* [CNJ](tribunais/cnj.html.md)
 * [ComunicaCNJ](tribunais/comunica_cnj.html.md)
 * [Datajud](tribunais/datajud.html.md)
 * [Falcao](tribunais/falcao.html.md)
@@ -103,6 +104,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Nome        | Funcionalidades Disponíveis                                                         |
 |-------------|-------------------------------------------------------------------------------------|
+| CNJ         | listar_indicadores, listar_justica_em_numeros                                       |
 | ComunicaCNJ | listar_comunicacoes                                                                 |
 | Datajud     | contar_processos, listar_processos                                                  |
 | Falcao      | listar_decisoes                                                                     |

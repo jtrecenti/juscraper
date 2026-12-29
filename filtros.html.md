@@ -655,6 +655,15 @@ Filtros de `InputCpopgTRF6`, passados por `**kwargs`.
 
 ## Agregadores
 
+<a id="inputlistarjusticaemnumeroscnj"></a>
+
+### CNJ: `listar_justica_em_numeros`
+
+Filtros de `InputListarJusticaEmNumerosCNJ`, passados por `**kwargs`.
+
+* `atualizar` (`bool`, padrão `True`). `False` lê a cópia que já está em `cache_path`, sem nenhum pedido.
+* `totais` (`bool`, padrão `False`). Traz também as linhas em que o CNJ soma o ramo inteiro, com a sigla `TJ`, `TRF`, `TRT`, `TRE`, `TJM` ou `JMU`. Sem `totais`, a pedida em `tribunal` vem assim mesmo.
+
 <a id="inputlistarcomunicacoescomunicacnj"></a>
 
 ### ComunicaCNJ: `listar_comunicacoes`

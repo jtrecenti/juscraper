@@ -1141,6 +1141,7 @@ Escolha um tribunal ou agregador para ver o que dá para coletar, com imagens do
 
 # Agregadores
 
+* [CNJ](tribunais/cnj.html.md)
 * [ComunicaCNJ](tribunais/comunica_cnj.html.md)
 * [Datajud](tribunais/datajud.html.md)
 * [Falcao](tribunais/falcao.html.md)
@@ -1202,6 +1203,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Nome        | Funcionalidades Disponíveis                                                         |
 |-------------|-------------------------------------------------------------------------------------|
+| CNJ         | listar_indicadores, listar_justica_em_numeros                                       |
 | ComunicaCNJ | listar_comunicacoes                                                                 |
 | Datajud     | contar_processos, listar_processos                                                  |
 | Falcao      | listar_decisoes                                                                     |
@@ -7088,6 +7090,84 @@ TRF6 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.54s/it]
 ```
 
 
+# tribunais/cnj.html.md
+
+# CNJ: Conselho Nacional de Justiça, os dados que ele publica sobre o Judiciário
+
+O que o juscraper coleta do CNJ: indicadores da base e base do Justiça em Números. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+
+```python
+import juscraper as jus
+
+cnj = jus.scraper("cnj")
+```
+
+## O que dá para coletar
+
+Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique num método para ver todos os parâmetros dele na referência.
+
+``
+
+| Método                                                                                                                                           | O que faz                                                                                 |
+|--------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| [`listar_indicadores`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_indicadores)               | Lista os indicadores do Justiça em Números: a sigla e a descrição de cada coluna da base. |
+| [`listar_justica_em_numeros`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_justica_em_numeros) | Lista a base do Justiça em Números, com uma linha por tribunal e ano, desde 2009.         |
+
+## Para continuar
+
+- [Exemplo completo](cnj.html.md): código e resultados de verdade, passo a passo.
+- [Referência do CNJ](reference/cnj.html.md): todos os métodos e parâmetros.
+- [Filtros](filtros.html.md): os filtros que cada busca aceita.
+- [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.html.md): cuidados antes de analisar os dados.
+
+
+# cnj.html.md
+
+# CNJ: Justiça em Números
+
+O Conselho Nacional de Justiça publica todo ano o relatório Justiça em Números e, com ele, a base de dados: uma linha por tribunal e ano, desde 2009, com mais de 1.300 indicadores (casos novos, pendentes, magistrados, servidores, despesa). É de onde sai o denominador de quase toda pesquisa com decisões: quantos processos o tribunal recebeu, quantos juízes ele tem.
+
+```python
+import juscraper as jus
+
+cnj = jus.scraper("cnj")
+df = cnj.listar_justica_em_numeros(ano=2025, ramo="Estadual", indicadores=["ch", "mag"])
+```
+
+|   ano | ramo     | tribunal   | nome_tribunal   | ch       |   mag | data_versao   | arquivo_versao          |
+|-------|----------|------------|-----------------|----------|-------|---------------|-------------------------|
+|  2025 | Estadual | TJAC       | TJ - Acre       | 8480,37  |    86 | 2026-06-23    | 2026-09-17-set-2026.zip |
+|  2025 | Estadual | TJAL       | TJ - Alagoas    | 12960,59 |   170 | 2026-06-23    | 2026-09-17-set-2026.zip |
+|  2025 | Estadual | TJAM       | TJ - Amazonas   | 14251,01 |   179 | 2026-06-23    | 2026-09-17-set-2026.zip |
+
+Nesse exemplo, `ch` são os casos novos por 100 mil habitantes, e `mag`, os magistrados.
+
+## Achar o indicador
+
+Cada indicador tem uma sigla. `listar_indicadores` traz todas, com a descrição do CNJ:
+
+```python
+indicadores = cnj.listar_indicadores()
+indicadores[indicadores["descricao"].str.contains("casos novos", case=False)]
+```
+
+Os filtros aceitam um valor ou uma lista, e o `ano`, também um `range`. O que não está na base levanta erro, com os nomes parecidos, em vez de voltar vazio. Sem `indicadores`, a tabela vem com todas as colunas.
+
+## A cópia no computador
+
+A primeira chamada baixa um arquivo de 4 MB para `~/.cache/juscraper/cnj` (outra pasta, com `jus.scraper("cnj", cache_path="dados/cnj")`). Em outra sessão, o juscraper só abre a página do CNJ para ver se o arquivo mudou e, se não mudou, usa a cópia. Com `atualizar=False`, ele lê a última cópia sem acessar o site. O arquivo é reconhecido pelo endereço: se o CNJ trocar o conteúdo sem mudar o endereço, apague a pasta para baixá-lo de novo.
+
+## Antes de usar os números
+
+- **A base é revista.** O CNJ corrige também os anos passados, e o mesmo indicador pode mudar de uma versão para outra. Cite a versão: `data_versao` é a data que o CNJ dá à base, e `arquivo_versao`, o arquivo de onde ela saiu. O CNJ também troca o arquivo sem mudar essa data: o de setembro de 2026 traz a base de 23/06/2026.
+- **As somas ficam de fora.** O CNJ põe na mesma tabela uma linha com a soma de cada ramo (`TJ`, `TRF`, `TRT`, `TRE`, `TJM`, `JMU`), e somar a coluna contaria tudo duas vezes. Para trazê-las, use `totais=True` ou peça a sigla, como `tribunal="TJ"`.
+- **Vazio não é zero.** O `nd` (não disponível) e o `n/a` do CNJ saem vazios. O infinito (`inf`) é uma divisão por zero feita pelo CNJ, como a carga de trabalho por magistrado onde não há magistrado.
+- **O STM aparece em dois ramos.** Os números dele estão na linha do ramo `Superior`. A do ramo `Militar da União`, que existe desde 2020, só traz os dados de população e PIB.
+- **Nem todo tribunal começa em 2009.** Em 2009 e 2010 só há os tribunais de justiça, os federais, os do trabalho, o STJ e o TST; os demais entram em 2011.
+
+O arquivo do CNJ traz também uma tabela da Justiça Federal por seção judiciária, que o juscraper não lê. Todos os parâmetros estão na [referência](reference/cnj.html.md).
+
+
 # tribunais/comunica_cnj.html.md
 
 # ComunicaCNJ: Comunica, as comunicações processuais publicadas pelos tribunais (CNJ)
@@ -9401,6 +9481,15 @@ Filtros de `InputCpopgTRF6`, passados por `**kwargs`.
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 ## Agregadores
+
+<a id="inputlistarjusticaemnumeroscnj"></a>
+
+### CNJ: `listar_justica_em_numeros`
+
+Filtros de `InputListarJusticaEmNumerosCNJ`, passados por `**kwargs`.
+
+* `atualizar` (`bool`, padrão `True`). `False` lê a cópia que já está em `cache_path`, sem nenhum pedido.
+* `totais` (`bool`, padrão `False`). Traz também as linhas em que o CNJ soma o ramo inteiro, com a sigla `TJ`, `TRF`, `TRT`, `TRE`, `TJM` ou `JMU`. Sem `totais`, a pedida em `tribunal` vem assim mesmo.
 
 <a id="inputlistarcomunicacoescomunicacnj"></a>
 
@@ -13281,6 +13370,16 @@ Além da última página, o portal responde com erro do servidor (HTTP 500), e n
 
 *Fonte:* inteiros teores e buscas de 26/12/2026 ([#1470](https://github.com/jtrecenti/juscraper/issues/1470)). O juscraper põe essa data na coluna `data_publicacao`, e a tabela do TJGO não tem `data_julgamento`: o dia do julgamento, quando existe, está no inteiro teor.
 
+### No Justiça em Números, a soma do ramo é mais uma linha da tabela
+
+**O que o sistema faz.** A base do Justiça em Números, do CNJ, tem uma linha por tribunal e ano. Entre elas, sem nenhuma coluna que as separe, há linhas com a soma do ramo inteiro: `TJ` é a soma dos 27 tribunais de justiça; `TRT`, a dos 24 tribunais do trabalho. O arquivo também muda de conteúdo sem mudar de data: o publicado em 17/09/2026 traz a base com o nome de 23/06/2026.
+
+**Por que passa despercebido.** `TJ` parece a sigla de mais um tribunal, e só o código da linha (999991, ou 999992 na Justiça Militar da União) mostra que não é.
+
+**O efeito na pesquisa.** Quem soma a coluna dos magistrados da Justiça Estadual em 2025 encontra 24.538, o dobro dos 12.269 que existem (medido em 28/12/2026). Média e mediana por tribunal também saem erradas.
+
+O juscraper tira essas linhas no padrão, traz com `totais=True` e registra em cada linha a data da base e o arquivo de onde ela saiu ([#1564](https://github.com/jtrecenti/juscraper/issues/1564)).
+
 ## 3. “Sucesso” que esconde uma falha
 
 ### O DataJud entrega resposta parcial como completa
@@ -14076,6 +14175,10 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de 
                retomada="coleta_protesto")
 ```
 
+## A base do Justiça em Números guardada no computador
+
+A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arquivo da vez, e o arquivo, de 4 MB, com todos os anos e indicadores. Outra sessão custa um, o da página, até o CNJ publicar outro arquivo; com `atualizar=False`, nenhum ([CNJ: Justiça em Números](cnj.html.md)).
+
 ## O que só vem se você pedir
 
 Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.
@@ -14200,6 +14303,8 @@ Se você está começando, prefira a [página de cada tribunal](tribunais.html.m
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['jusbr'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [JusbrScraper](reference/jusbr.html.md#juscraper.aggregators.jusbr.client.JusbrScraper)
 
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['pdpj'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [PdpjScraper](reference/pdpj.html.md#juscraper.aggregators.pdpj.client.PdpjScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['cnj'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [CNJScraper](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper)
 
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['comunica_cnj'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [ComunicaCNJScraper](reference/comunica_cnj.html.md#juscraper.aggregators.comunica_cnj.client.ComunicaCNJScraper)
 
@@ -14592,6 +14697,7 @@ não aparece, porque o número do processo não muda.
 
 ## Raspadores de agregadores
 
+- [CNJ](reference/cnj.html.md): `CNJScraper`
 - [ComunicaCNJ](reference/comunica_cnj.html.md): `ComunicaCNJScraper`
 - [Datajud](reference/datajud.html.md): `DatajudScraper`
 - [Falcao](reference/falcao.html.md): `FalcaoScraper`
@@ -30895,6 +31001,167 @@ Filtros de `TRF6Scraper.cpopg()`.
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 #### *field* id_cnj *: IdCnjDoLote* *[Required]*
+
+
+# reference/cnj.html.md
+
+# CNJ: `CNJScraper`
+
+Referência completa do raspador do CNJ. Para uma visão geral, com exemplos e imagens do site, veja a [página do CNJ](tribunais/cnj.html.md).
+
+### *class* juscraper.aggregators.cnj.client.CNJScraper
+
+Base: `HTTPScraper`
+
+Raspador do que o próprio CNJ publica sobre o Judiciário.
+
+#### INPUT_LISTAR_JUSTICA_EM_NUMEROS
+
+apelido de [`InputListarJusticaEmNumerosCNJ`](reference/cnj.html.md#juscraper.aggregators.cnj.schemas.InputListarJusticaEmNumerosCNJ)
+
+#### INPUT_LISTAR_INDICADORES
+
+apelido de [`InputListarIndicadoresCNJ`](reference/cnj.html.md#juscraper.aggregators.cnj.schemas.InputListarIndicadoresCNJ)
+
+#### \_\_init_\_(`*`, cache_path=None, sleep_time=1.0, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **cache_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da cópia da base do Justiça em Números. Default
+    `~/.cache/juscraper/cnj` (ou em `$XDG_CACHE_HOME`).
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, entre dois pedidos. Default 1.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador (ver
+    `RequestPolicy`), por exemplo
+    `{"documento": {"timeout": 300}}`.
+* **Tipo de retorno:**
+  None
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### listar_justica_em_numeros(`*`, ano=None, ramo=None, tribunal=None, indicadores=None, \*\*kwargs)
+
+Lista a base do Justiça em Números, com uma linha por tribunal e ano, desde 2009.
+
+É o arquivo “Base de dados para download” de
+[https://www.cnj.jus.br/pesquisas-judiciarias/justica-em-numeros/](https://www.cnj.jus.br/pesquisas-judiciarias/justica-em-numeros/), com casos
+novos, pendentes, magistrados, servidores, despesas e mais de mil outros
+indicadores. A primeira chamada baixa o arquivo (4 MB) para `cache_path`;
+as de outra sessão só leem a página, num pedido, e o baixam de novo quando
+ela liga para outro. O CNJ revê a base, também nos anos passados: cite a
+`data_versao` e o `arquivo_versao` do resultado.
+
+* **Parâmetros:**
+  * **ano** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*int*](https://docs.python.org/3/builtins/functions.html#int) *]*  *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Um ano, uma lista ou um `range`. `None` traz todos.
+  * **ramo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*  *|* *None*) – Ramo da Justiça, como `"Estadual"` ou `["Federal", "Trabalho"]`.
+  * **tribunal** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*  *|* *None*) – Sigla do tribunal, como `"TJSP"`, ou uma lista.
+  * **indicadores** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*  *|* *None*) – Siglas dos indicadores, como `["ch", "mag"]`; a lista delas, com a
+    descrição, está em [`listar_indicadores()`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_indicadores). `None` traz todos.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – `totais` e `atualizar`, dos
+    [Filtros](filtros.html.md#inputlistarjusticaemnumeroscnj) de
+    `InputListarJusticaEmNumerosCNJ`.
+* **Retorna:**
+  As colunas `ano`, `ramo`, `tribunal` e `nome_tribunal`, uma por
+  : indicador, com o nome da sigla, e as da versão. O `nd` (não
+    disponível) e o `n/a` do CNJ saem vazios, e não zero. As linhas
+    em que o CNJ soma o ramo inteiro ficam de fora, para a soma da
+    coluna não contar tudo duas vezes; `totais=True` as traz.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Parâmetro desconhecido.
+  * **ValidationError** – Parâmetro de tipo errado.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Ano, ramo, tribunal ou indicador que não está na base.
+  * **BaseForaDoCacheError** – Com `atualizar=False`, a base não está no computador.
+  * [**PaginaInesperadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – A página do CNJ não tem o link da base, ou o arquivo não é o esperado.
+  * **ErroDeGravacaoError** – Falha ao gravar a cópia.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> cnj = jus.scraper("cnj")
+>>> df = cnj.listar_justica_em_numeros(ano=range(2020, 2026), ramo="Estadual", indicadores=["ch", "mag"])
+```
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
+
+#### listar_indicadores(`*`, atualizar=True)
+
+Lista os indicadores do Justiça em Números: a sigla e a descrição de cada coluna da base.
+
+Vem no mesmo arquivo da base, e não custa outro download.
+
+* **Parâmetros:**
+  **atualizar** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – `False` lê a cópia que já está em `cache_path`, sem nenhum pedido.
+* **Retorna:**
+  Uma linha por indicador, com `indicador`, `descricao` e as colunas da versão.
+* **Levanta:**
+  * **ValidationError** – Parâmetro de tipo errado.
+  * **BaseForaDoCacheError** – Com `atualizar=False`, a base não está no computador.
+  * [**PaginaInesperadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Como em [`listar_justica_em_numeros()`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_justica_em_numeros).
+  * **ErroDeGravacaoError** – Falha ao gravar a cópia.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> indicadores = jus.scraper("cnj").listar_indicadores()
+>>> indicadores[indicadores["descricao"].str.contains("Magistrados")]
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+### *pydantic model* juscraper.aggregators.cnj.schemas.InputListarJusticaEmNumerosCNJ
+
+Base: [`InputListarIndicadoresCNJ`](reference/cnj.html.md#juscraper.aggregators.cnj.schemas.InputListarIndicadoresCNJ)
+
+Filtros de `CNJScraper.listar_justica_em_numeros()`.
+
+#### *field* ano *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroPositivo] | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_ano_vira_lista, json_schema_input_type=[int](https://docs.python.org/3/builtins/functions.html#int) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[int](https://docs.python.org/3/builtins/functions.html#int)] | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None)), SemItemVazio]* *= None*
+
+Um ano, uma lista ou um `range`. O que não está na base é erro.
+
+#### *field* ramo *: NomeOuLista* *= None*
+
+Ramo da Justiça, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): `Eleitoral`, `Estadual`, `Federal`, `Militar Estadual`, `Militar da União`, `Superior` ou `Trabalho`.
+
+#### *field* tribunal *: NomeOuLista* *= None*
+
+Sigla do tribunal, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): `"TJSP"`, `"TRT2"`, `"TRE-SP"`.
+
+#### *field* indicadores *: NomeOuLista* *= None*
+
+Siglas dos indicadores, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como as traz `listar_indicadores`.
+
+#### *field* totais *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Traz também as linhas em que o CNJ soma o ramo inteiro, com a sigla `TJ`, `TRF`, `TRT`, `TRE`, `TJM` ou `JMU`. Sem `totais`, a pedida em `tribunal` vem assim mesmo.
+
+#### *field* atualizar *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` lê a cópia que já está em `cache_path`, sem nenhum pedido.
+
+### *pydantic model* juscraper.aggregators.cnj.schemas.InputListarIndicadoresCNJ
+
+Base: `EntradaEstrita`
+
+Filtros de `CNJScraper.listar_indicadores()`.
+
+#### *field* atualizar *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
+
+`False` lê a cópia que já está em `cache_path`, sem nenhum pedido.
 
 
 # reference/comunica_cnj.html.md
