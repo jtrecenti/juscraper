@@ -91,6 +91,7 @@ Vários tribunais bloqueiam ou limitam acessos de servidores de nuvem, do Google
 
 - **Uso responsável.** Os dados são públicos, mas os tribunais nem sempre tiram deles as informações sensíveis, e o login no gov.br pode dar acesso a processos sigilosos. Veja [Dados públicos e uso responsável](uso-responsavel.md).
 - **Os dados têm armadilhas.** Os sistemas dos tribunais às vezes entregam dados incompletos ou fora do filtro sem avisar. Antes de tirar conclusões, leia [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.md).
+- **As buscas têm buracos.** Em vários tribunais, faltam decisões de meses inteiros. Veja, antes de escolher o período, a [Cobertura por tribunal](cobertura-por-tribunal.md).
 
 ## Instalação
 
@@ -152,6 +153,7 @@ vinculos
 filtros
 api-conventions
 condutas-dos-sistemas
+cobertura-por-tribunal
 pedidos-aos-portais
 uso-responsavel
 :::

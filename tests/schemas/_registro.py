@@ -143,6 +143,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjrs", "cjsg"): ("juscraper.courts.tjrs.schemas", "InputCJSGTJRS"),
     ("tjsc", "cjsg"): ("juscraper.courts.tjsc.schemas", "InputCJSGTJSC"),
     ("tjsc", "baixar_acordaos"): ("juscraper.courts.tjsc.schemas", "InputBaixarAcordaosTJSC"),
+    ("tjsc", "listar_diario"): ("juscraper.courts.tjsc.schemas", "InputListarDiarioTJSC"),
     ("tjto", "cjsg"): ("juscraper.courts.tjto.schemas", "InputCJSGTJTO"),
     ("tjto", "cjpg"): ("juscraper.courts.tjto.schemas", "InputCJPGTJTO"),
     ("tjto", "baixar_acordaos"): ("juscraper.courts.tjto.schemas", "InputBaixarAcordaosTJTO"),
@@ -205,6 +206,13 @@ EXPECTED_AGGREGATOR_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         "juscraper.aggregators.jusbr.schemas",
         "InputDownloadDocumentsJusBR",
     ),
+    ("cnj", "listar_justica_em_numeros"): (
+        "juscraper.aggregators.cnj.schemas",
+        "InputListarJusticaEmNumerosCNJ",
+    ),
+    ("cnj", "listar_indicadores"): ("juscraper.aggregators.cnj.schemas", "InputListarIndicadoresCNJ"),
+    ("cnj", "listar_atos"): ("juscraper.aggregators.cnj.schemas", "InputListarAtosCNJ"),
+    ("cnj", "detalhar_atos"): ("juscraper.aggregators.cnj.schemas", "InputDetalharAtosCNJ"),
     ("comunica_cnj", "listar_comunicacoes"): (
         "juscraper.aggregators.comunica_cnj.schemas",
         "InputListarComunicacoesComunicaCNJ",
@@ -284,6 +292,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjrs", "cjsg"): ("juscraper.courts.tjrs.schemas", "OutputCJSGTJRS"),
     ("tjsc", "cjsg"): ("juscraper.courts.tjsc.schemas", "OutputCJSGTJSC"),
     ("tjsc", "baixar_acordaos"): ("juscraper.courts.tjsc.schemas", "OutputBaixarAcordaosTJSC"),
+    ("tjsc", "listar_diario"): ("juscraper.courts.tjsc.schemas", "OutputListarDiarioTJSC"),
     ("tjto", "cjsg"): ("juscraper.courts.tjto.schemas", "OutputCJSGTJTO"),
     ("tjto", "cjpg"): ("juscraper.courts.tjto.schemas", "OutputCJPGTJTO"),
     ("tjto", "baixar_acordaos"): ("juscraper.courts.tjto.schemas", "OutputBaixarAcordaosTJTO"),
@@ -331,6 +340,13 @@ EXPECTED_AGGREGATOR_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         "juscraper.aggregators.jusbr.schemas",
         "OutputDownloadDocumentsJusBR",
     ),
+    ("cnj", "listar_justica_em_numeros"): (
+        "juscraper.aggregators.cnj.schemas",
+        "OutputListarJusticaEmNumerosCNJ",
+    ),
+    ("cnj", "listar_indicadores"): ("juscraper.aggregators.cnj.schemas", "OutputListarIndicadoresCNJ"),
+    ("cnj", "listar_atos"): ("juscraper.aggregators.cnj.schemas", "OutputListarAtosCNJ"),
+    ("cnj", "detalhar_atos"): ("juscraper.aggregators.cnj.schemas", "OutputDetalharAtosCNJ"),
     ("comunica_cnj", "listar_comunicacoes"): (
         "juscraper.aggregators.comunica_cnj.schemas",
         "OutputListarComunicacoesComunicaCNJ",

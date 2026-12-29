@@ -90,6 +90,7 @@ REGISTRO: dict[str, str] = juscraper._SCRAPERS  # noqa: SLF001  # pylint: disabl
 
 # Nome exibido dos agregadores; os tribunais usam a sigla em maiúsculas.
 NOMES_AGREGADORES = {
+    "cnj": "CNJ",
     "comunica_cnj": "ComunicaCNJ",
     "datajud": "Datajud",
     "falcao": "Falcao",
