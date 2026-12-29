@@ -1,6 +1,7 @@
-"""Schemas do ``cjsg`` e do ``baixar_acordaos`` do TJSC."""
+"""Schemas do ``cjsg``, do ``baixar_acordaos`` e do ``listar_diario`` do TJSC."""
 from __future__ import annotations
 
+from datetime import date, datetime
 from typing import ClassVar, Self
 
 from pydantic import Field, field_validator, model_validator
@@ -10,6 +11,7 @@ from ...common.exceptions import TermoSoNaEmentaWarning
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     BuscarEm,
+    DataConvertida,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     NomeOuLista,
@@ -18,10 +20,12 @@ from ...schemas import (
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
+    SaidaAberta,
     SearchBase,
 )
 from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao, instancia_do_orgao, tipo_pelo_comeco
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
+from ...schemas.types import InteiroPositivo
 
 #: Os tipos de documento do formulário e o valor de cada um em ``selTipoDocumento[]``, nas cinco origens
 #: (``selOrigem``) do portal, que o servidor não exige junto (24/12/2026).
@@ -159,3 +163,57 @@ class InputBaixarAcordaosTJSC(InputBaixarDoCjsgBase):
 
 class OutputBaixarAcordaosTJSC(OutputBaixarAcordaosBase, OutputCJSGTJSC):
     """Colunas de :meth:`TJSCScraper.baixar_acordaos`: as do :class:`OutputCJSGTJSC`, o HTML e o motivo."""
+
+
+#: Os cadernos do diário, com o período de cada um (``rest/diario/tiposCadernos``, 28/12/2026). As contagens deles
+#: somam as 2.616.793 páginas com "intimação".
+CADERNOS_DO_DIARIO = {
+    "Caderno Único": "de 03/07/2006 a 14/08/2016",
+    "Caderno Jurisdicional do Tribunal de Justiça": "de 15/08/2016 a 28/01/2022",
+    "Caderno Jurisdicional das Turmas de Recursos e de Uniformização": "de 15/08/2016 a 28/01/2022",
+    "Caderno Jurisdicional das Comarcas": "de 15/08/2016 a 28/01/2022",
+    "Caderno Jurisdicional do Poder Judiciário": "desde 29/01/2022",
+    "Caderno Administrativo do Poder Judiciário": "desde 15/08/2016",
+}
+
+_OPCOES_DE_CADERNO = Opcoes(
+    [Opcao(caderno, caderno) for caderno in CADERNOS_DO_DIARIO],
+    rotulo="TJSC listar_diario",
+    filtro="caderno",
+    onde="no formulário",
+)
+
+
+class InputListarDiarioTJSC(SearchBase, RetomadaMixin):
+    """Filtros de :meth:`TJSCScraper.listar_diario`."""
+
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
+    PISO_DA_DATA: ClassVar[date] = date(2006, 7, 3)  # a edição 1
+
+    pesquisa: NoneUsaOPadrao[str] = ""
+    edicao: InteiroPositivo | None = Field(default=None, description="Número da edição.")
+    caderno: NomeOuLista = Field(
+        default=None,
+        description=f"Cadernos do diário, {PELO_NOME_DA_OPCAO}: "
+        f"{', '.join(f'{nome} ({periodo})' for nome, periodo in CADERNOS_DO_DIARIO.items())}. Sem valor, todos.",
+    )
+    data_disponibilizacao_inicio: DataConvertida = None
+    data_disponibilizacao_fim: DataConvertida = None
+
+    @field_validator("caderno")
+    @classmethod
+    def _cadernos_do_formulario(cls, valor: list[str] | None) -> list[str] | None:
+        return None if valor is None else _OPCOES_DE_CADERNO.valores(valor)
+
+
+class OutputListarDiarioTJSC(SaidaAberta):
+    """Colunas de :meth:`TJSCScraper.listar_diario`."""
+
+    id_pagina: str
+    edicao: int
+    data_disponibilizacao: date | None = None
+    data_hora_disponibilizacao: datetime | None = None
+    caderno: str
+    pagina: int
+    texto: str | None = None
+    url: str

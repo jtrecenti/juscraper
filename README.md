@@ -100,6 +100,7 @@ Passe a sigla do tribunal a `jus.scraper()`. Por exemplo, `jus.scraper("tjms").c
 
 - No [STF](https://jtrecenti.github.io/juscraper/stf.html), use `contar_decisoes` e `listar_decisoes` para pesquisar jurisprudência (os acórdãos ou, com `base="decisoes"`, as monocráticas), e `listar_pecas` e `baixar_pecas` para as peças dos autos (petição inicial, decisões, manifestações). `listar_informativos` traz os julgados de todos os Informativos, `listar_estatisticas`, os números oficiais por ano, e `listar_noticias`, as notícias do portal.
 - Na [Justiça Eleitoral](https://jtrecenti.github.io/juscraper/tribunais/tse.html), use `jus.scraper("tse")` para baixar o inteiro teor de decisões do TSE e dos TREs pelo código.
+- No [TJSC](https://jtrecenti.github.io/juscraper/tribunais/tjsc.html), use `listar_diario` para buscar no texto do Diário da Justiça eletrônico, desde 2006.
 - No [STM](https://jtrecenti.github.io/juscraper/tribunais/stm.html), você também pode consultar sessões de julgamento e pautas com `listar_sessoes` e `pautas`.
 
 A [lista completa por tribunal](https://jtrecenti.github.io/juscraper/tribunais.html#o-que-cada-um-oferece) inclui os métodos de download. Cada tribunal tem uma página com exemplos de código e imagens do portal.

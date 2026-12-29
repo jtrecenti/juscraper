@@ -59,6 +59,9 @@ ACEITA_SEM_CRITERIO: dict[tuple[str, str], str] = dict.fromkeys(
 ACEITA_SEM_CRITERIO[("stf", "listar_noticias")] = (
     "sondagem de 27/12/2026: a API sem termo nem período traz as 65.550 notícias"
 )
+ACEITA_SEM_CRITERIO[("tjsc", "listar_diario")] = (
+    "sondagem de 28/12/2026: sem termo, o diário traz todas as páginas da edição, do caderno ou do período"
+)
 ACEITA_SEM_CRITERIO[("stm", "listar_processos")] = (
     "sondagem de 05/12/2026: a aba de processos sem termo nem filtro trouxe os 159.701 processos"
 )

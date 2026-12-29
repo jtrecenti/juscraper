@@ -109,6 +109,7 @@ METODOS: dict[str, tuple[str, str]] = {
     "listar_informativos": ("Julgados dos Informativos", "dados"),
     "listar_processos": ("Processos", "busca"),
     "listar_comunicacoes": ("Comunicações processuais", "busca"),
+    "listar_diario": ("Diário da Justiça eletrônico", "busca"),
     "listar_sessoes": ("Sessões de julgamento", "busca"),
     "pautas": ("Pautas de julgamento", "busca"),
     "pesquisa": ("Processos por filtros", "busca"),
