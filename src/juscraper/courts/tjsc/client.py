@@ -255,8 +255,9 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
         busca pelo período, pela edição ou pelo caderno: sem termo nem filtro, ela
         traz o diário inteiro, em mais de 100 mil pedidos.
 
-        Com ``retomada``, termine o período num dia que já passou: a edição que sai
-        durante a coleta muda o total, e as páginas gravadas são pedidas de novo.
+        Numa coleta grande, termine o período num dia que já passou. A edição que
+        sai durante a coleta desloca os resultados: alguns se repetem, e os mais
+        antigos podem faltar. Com ``retomada``, as páginas gravadas são pedidas de novo.
 
         O diário traz nomes de partes. Ele é público, mas a base com os nomes pede
         cuidado: guarde só o que a pesquisa precisa e retire os nomes do que for

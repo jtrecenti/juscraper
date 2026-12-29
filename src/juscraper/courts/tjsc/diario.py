@@ -36,6 +36,7 @@ def build_diario_params(inp: InputListarDiarioTJSC, pagina: int) -> dict[str, An
 
     O campo ``ou`` do formulário fica de fora: com outra palavra na busca, ele não filtra.
     """
+    # Os cadernos se somam: na edição 3074, um com 469 páginas e outro com 30 deram 499 juntos (28/12/2026).
     filtros = [f"caderno:{caderno}" for caderno in inp.caderno or []]
     if inp.edicao is not None:
         filtros.append(f"edicao:{inp.edicao}")
