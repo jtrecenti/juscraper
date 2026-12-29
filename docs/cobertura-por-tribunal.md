@@ -31,7 +31,7 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 | TJPB | Não sabemos | 5 de 5 processos julgados em novembro de 2026 não apareceram (57% a 100%). Sem contagem por mês, não sabemos a causa | Março de 2021: 0 de 3 faltam no 2º grau e 2 de 2 nas turmas recursais |
 | TJPI | Até junho de 2026 | Quase tudo desde julho de 2026: 8 de 8 em novembro (68% a 100%). A queda começa em 2025 | Não medido |
 | TJPR | O sistema antigo | Os processos do sistema novo, com número iniciado em 6: 12 de 12 (76% a 100%). Ainda são poucos | Março de 2021: 7 de 12 achados pelo número no texto, que não é prova de falta |
-| TJRO | Tudo o que conferimos, menos 12 dias | De 24/10 a 04/11/2026: 3 decisões, contra 2.393 nos mesmos dias de 2025 | Março de 2021: 0 de 12 faltam |
+| TJRO | Tudo o que conferimos, menos 12 dias | De 24/10 a 04/11/2026: 3 decisões, contra 2.393 nos mesmos dias de 2025. Dos 12 processos sorteados, faltam 4 (14% a 61%), todos julgados nesses dias | Março de 2021: 0 de 12 faltam |
 | TJRS | Até setembro de 2026 | A maior parte desde 02/10/2026: 15 de 18 (61% a 94%). Em agosto, 0 de 9 | Acórdãos de 2023 e 2024: 1 de 18 falta (1% a 26%) |
 | TJTO | Até 15/10/2026 | Tudo depois disso: 11 de 11 em novembro (74% a 100%). E quase tudo em outubro de 2025: 10 de 11 (62% a 98%) | Março de 2021: 0 de 7 faltam no 2º grau. Nas turmas recursais, 5 casos não bastam para dizer |
 | Falcão, TRT14 | Até outubro de 2026 | Acórdãos, sentenças e monocráticas de novembro de 2026: 5 de 5 (57% a 100%) | Não medido |

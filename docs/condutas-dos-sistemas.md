@@ -314,7 +314,7 @@ De 160 números de processo sorteados em 28/12/2026 (reclamações, *habeas corp
 
 **Por que passa despercebido.** O total do portal conta linhas e é chamado de número de decisões. A lista fica dentro da página de cada resultado.
 
-**O efeito na pesquisa.** Quem conta linhas conta a menos, sobretudo em matéria repetitiva, e quem procura um processo pelo número da linha conclui que ele não foi julgado. A distância até a [estatística do próprio STF](https://www.migalhas.com.br/arquivos/2025/7/6714C14D6674BF_PRESTACAO-JURISDICIONAL-2025-4.pdf) é grande:
+**O efeito na pesquisa.** Quem conta linhas conta a menos, sobretudo em matéria repetitiva, e quem procura um processo pelo número da linha conclui que ele não foi julgado. A distância até a estatística do próprio STF ([PDF, em cópia do Migalhas](https://www.migalhas.com.br/arquivos/2025/7/6714C14D6674BF_PRESTACAO-JURISDICIONAL-2025-4.pdf)) é grande:
 
 | Semestre | Tipo | Linhas na busca | Decisões na estatística | Linhas sobre decisões |
 | --- | --- | ---: | ---: | ---: |
@@ -960,19 +960,19 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 
 ### Busca que para numa data, ou com um intervalo vazio no meio
 
-**O que os sistemas fazem.** Em vários tribunais, a busca de jurisprudência deixou de receber decisões a partir de uma data, ou tem um intervalo quase vazio, e continua a responder normalmente. O tribunal não parou: processos que o DataJud ou o ComunicaCNJ registram como julgados no período não têm a decisão na busca. Medições de 27 e 28/12/2026:
+**O que os sistemas fazem.** Em vários tribunais, a busca de jurisprudência deixou de receber decisões a partir de uma data, ou tem um intervalo quase vazio, e continua a responder normalmente. O tribunal não parou: processos que o DataJud ou o ComunicaCNJ registram como julgados no período não têm a decisão na busca. As amostras, com os intervalos de confiança, estão em [Cobertura por tribunal](cobertura-por-tribunal.md#buscas-de-jurisprudencia-com-falta-conhecida). Medições de 27 e 28/12/2026:
 
-| Busca | O que falta | Contagem no portal | Processos sorteados sem a decisão |
-| --- | --- | --- | --- |
-| TJAL | Tudo desde outubro de 2026; a última publicação é de 29/09 | Julgados em novembro: 9.031 em 2025, 0 em 2026 | 11 de 11 (IC 95%: 74% a 100%) |
-| TJBA | Quase tudo desde 08/10/2026 | Publicadas em outubro: 23.992 em 2025, 2.987 em 2026; em novembro: 21.618 e 0 | 12 de 12 (76% a 100%) |
-| TJPI | Quase tudo desde julho de 2026 | "Recurso", publicadas em novembro: 3.684 em 2024, 1.715 em 2025, 91 em 2026 | 8 de 8 (68% a 100%) |
-| TJRO | De 24/10 a 04/11/2026 | Julgadas nesses 12 dias: 2.393 em 2025, 3 em 2026 | 4 de 12 (14% a 61%), os 4 julgados nesse intervalo |
-| TJRS | A maior parte desde 02/10/2026 | Publicadas em outubro: 70.471 em 2025, 27.456 em 2026; em novembro: 62.369 e 8.986 | 15 de 18 (61% a 94%); em agosto, 0 de 9 |
-| TJTO | Tudo depois de 15/10/2026 | Acórdãos julgados em novembro: 2.433 em 2025, 0 em 2026 | 11 de 11 (74% a 100%) |
-| TJTO | Quase tudo em outubro de 2025 | Acórdãos julgados: 166 em outubro de 2025, 2.433 no mês seguinte | 10 de 11 (62% a 98%) |
-| Falcão, TRT14 | Acórdãos, sentenças e monocráticas em novembro de 2026 | Acórdãos juntados em novembro: 1.058 em 2025, 0 em 2026 | 5 de 5 (57% a 100%) |
-| Falcão, TRT16 | Acórdãos em outubro e novembro de 2026 | Acórdãos juntados em novembro: 904 em 2025, 0 em 2026 | 5 de 5 (57% a 100%) |
+| Busca | O que falta | Contagem no portal |
+| --- | --- | --- |
+| TJAL | Tudo desde outubro de 2026; a última publicação é de 29/09 | Julgados em novembro: 9.031 em 2025, 0 em 2026 |
+| TJBA | Quase tudo desde 08/10/2026 | Publicadas em outubro: 23.992 em 2025, 2.987 em 2026; em novembro: 21.618 e 0 |
+| TJPI | Quase tudo desde julho de 2026 | "Recurso", publicadas em novembro: 3.684 em 2024, 1.715 em 2025, 91 em 2026 |
+| TJRO | De 24/10 a 04/11/2026 | Julgadas nesses 12 dias: 2.393 em 2025, 3 em 2026 |
+| TJRS | A maior parte desde 02/10/2026 | Publicadas em outubro: 70.471 em 2025, 27.456 em 2026; em novembro: 62.369 e 8.986 |
+| TJTO | Tudo depois de 15/10/2026 | Acórdãos julgados em novembro: 2.433 em 2025, 0 em 2026 |
+| TJTO | Quase tudo em outubro de 2025 | Acórdãos julgados: 166 em outubro de 2025, 2.433 no mês seguinte |
+| Falcão, TRT14 | Acórdãos, sentenças e monocráticas em novembro de 2026 | Acórdãos juntados em novembro: 1.058 em 2025, 0 em 2026 |
+| Falcão, TRT16 | Acórdãos em outubro e novembro de 2026 | Acórdãos juntados em novembro: 904 em 2025, 0 em 2026 |
 
 Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 continuava vazio mais de um ano depois. No TJRS, nove dos 15 processos ausentes eram da mesma câmara, mas a contagem cai no tribunal inteiro.
 
@@ -980,7 +980,7 @@ Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 conti
 
 **O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado.
 
-*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588). Ficaram fora da conta os atos de presidência e de vice-presidência, que essas buscas podem não trazer. O juscraper devolve o que o portal traz, sem aviso.
+*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O juscraper devolve o que o portal traz, sem aviso.
 
 ### O primeiro grau que entra na busca de um mês para o outro
 
