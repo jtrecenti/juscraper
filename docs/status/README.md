@@ -7,7 +7,7 @@ O JusBR e o PDPJ exigem login com a conta gov.br. As rodadas não usam credencia
 <!-- status:inicio -->
 Cada resultado vale para a consulta e a data indicadas. Após 30 dias, a próxima atualização marca a consulta como não verificada e preserva o resultado anterior entre parênteses. Um traço na coluna de verificação indica que ainda não há teste registrado.
 
-Tabelas geradas em 2026-12-27.
+Tabelas geradas em 2026-12-29.
 
 ## Tribunais
 
@@ -139,6 +139,8 @@ Tabelas geradas em 2026-12-27.
 
 | Fonte | Método | Resultado | Verificação | Válido até |
 |---|---|---|---|---|
+| CNJ | `listar_justica_em_numeros` | Não verificado | - | - |
+| CNJ | `listar_indicadores` | Não verificado | - | - |
 | Comunica CNJ | `listar_comunicacoes` | Funcionando | 2026-12-27 | 2027-01-26 |
 | Datajud | `listar_processos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | Datajud | `contar_processos` | Funcionando | 2026-12-27 | 2027-01-26 |

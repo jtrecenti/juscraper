@@ -266,6 +266,16 @@ Além da última página, o portal responde com erro do servidor (HTTP 500), e n
 
 *Fonte:* inteiros teores e buscas de 26/12/2026 ([#1470](https://github.com/jtrecenti/juscraper/issues/1470)). O juscraper põe essa data na coluna `data_publicacao`, e a tabela do TJGO não tem `data_julgamento`: o dia do julgamento, quando existe, está no inteiro teor.
 
+### No Justiça em Números, a soma do ramo é mais uma linha da tabela
+
+**O que o sistema faz.** A base do Justiça em Números, do CNJ, tem uma linha por tribunal e ano. Entre elas, sem nenhuma coluna que as separe, há linhas com a soma do ramo inteiro: `TJ` é a soma dos 27 tribunais de justiça; `TRT`, a dos 24 tribunais do trabalho. O arquivo também muda de conteúdo sem mudar de data: o publicado em 17/09/2026 traz a base com o nome de 23/06/2026.
+
+**Por que passa despercebido.** `TJ` parece a sigla de mais um tribunal, e só o código da linha (999991, ou 999992 na Justiça Militar da União) mostra que não é.
+
+**O efeito na pesquisa.** Quem soma a coluna dos magistrados da Justiça Estadual em 2025 encontra 24.538, o dobro dos 12.269 que existem (medido em 28/12/2026). Média e mediana por tribunal também saem erradas.
+
+O juscraper tira essas linhas no padrão, traz com `totais=True` e registra em cada linha a data da base e o arquivo de onde ela saiu ([#1564](https://github.com/jtrecenti/juscraper/issues/1564)).
+
 ## 3. "Sucesso" que esconde uma falha
 
 ### O DataJud entrega resposta parcial como completa

@@ -67,6 +67,7 @@ PERMITIDOS: dict[tuple[str, str], str] = {
 
 #: Campos de lista sem texto solto: ``"Classe.campo" -> motivo``.
 SO_LISTA: dict[str, str] = {
+    "InputListarJusticaEmNumerosCNJ.ano": "anos (int), e o ano solto também vale",
     "InputCJSGTJRO.instancia": "1 ou 2, que o schema confere (int ou str)",
     "InputListarProcessosDataJud.assunto": "códigos TPU (int ou str)",
     "InputContarProcessosDataJud.assunto": "códigos TPU (int ou str)",
