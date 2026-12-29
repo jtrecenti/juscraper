@@ -102,17 +102,10 @@ def tabela_movimentos(processos: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(colunas).astype({"codigo": "Int64"})
 
 
-def _principal(julgamentos: list[dict[str, Any]]) -> dict[str, Any]:
-    """O julgamento que dá o resultado: o primeiro com categoria ou, sem nenhum, o primeiro que sobra."""
-    candidatos = [julgamento for julgamento in julgamentos if julgamento["codigo"] not in SEM_RESULTADO_PROPRIO]
-    com_categoria = (julgamento for julgamento in candidatos if resultado_do_movimento(julgamento["codigo"]))
-    return next(com_categoria, candidatos[0] if candidatos else {})
-
-
 def _resultado_do_registro(movimentos: list[dict[str, Any]]) -> dict[str, Any]:
     """O resultado de um registro e, em texto, os outros julgamentos dele; vazio sem movimento de julgamento."""
     julgamentos = [linha_do_movimento(m) for m in movimentos if m.get("codigo") in MOVIMENTOS_DE_JULGAMENTO]
-    principal = _principal(julgamentos)
+    principal: dict[str, Any] = next((j for j in julgamentos if j["codigo"] not in SEM_RESULTADO_PROPRIO), {})
     demais = [
         f"{julgamento['data'] or 'sem data'} {julgamento['movimento']} ({julgamento['codigo']})"
         for julgamento in julgamentos

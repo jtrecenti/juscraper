@@ -464,13 +464,17 @@ class DatajudScraper(HTTPScraper):
         - num processo com mais de um julgamento, ``resultado`` é o do primeiro. Os
           outros ficam em ``demais_resultados``, com a data. A sentença pode ter sido
           anulada depois, e a de uma ação pode vir antes da de outra no mesmo processo;
-        - os embargos de declaração e a homologação da decisão de juiz leigo não dizem o
-          resultado do processo e só aparecem em ``demais_resultados``;
+        - os julgamentos do mesmo instante, como os dos recursos das duas partes, saem na
+          ordem do código: confira ``demais_resultados`` antes de contar;
+        - os embargos de declaração, a pronúncia, a homologação da decisão de juiz leigo e o
+          habeas corpus de ofício não dizem o resultado do processo e só aparecem em
+          ``demais_resultados``;
         - o processo sem movimento de julgamento sai com ``resultado`` vazio, o que não
           quer dizer improcedente nem pendente: o DataJud pode não ter o movimento;
-        - o julgamento sem categoria, como a pronúncia, sai com ``resultado`` vazio e com
+        - o julgamento sem categoria, como a decretação de falência, sai com ``resultado`` vazio e com
           ``codigo`` e ``movimento`` preenchidos.
 
+        ``data`` e ``data_hora`` são como em :meth:`tabela_movimentos`, sem converter o fuso.
         As taxas de acerto medidas estão em
         `Resultado do julgamento no DataJud
         <https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html#resultado-do-julgamento-no-datajud>`__.

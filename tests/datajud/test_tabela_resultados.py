@@ -38,7 +38,10 @@ def _resultados(*registros: list[tuple[str, int]]) -> pd.DataFrame:
     (239, "nao_provido"),
     (12440, "nao_provido"),
     (235, "nao_conhecido"),
-    (10953, None),  # Pronúncia
+    (218, "sem_resolucao_do_merito"),
+    (11373, None),  # Anulação de sentença/acórdão, abaixo de Sem Resolução de Mérito
+    (12617, "renuncia"),  # Renúncia, inativo, abaixo de Extinção
+    (202, None),  # Decretação de falência
     (26, None),  # Distribuição, fora do ramo
 ])
 def test_categoria_sai_do_codigo_ou_do_ramo_acima_dele(codigo, resultado):
@@ -62,21 +65,18 @@ def test_sem_julgamento_sai_vazio_e_nao_improcedente():
     assert tabela.drop(columns=["processo", "tribunal", "grau", "id"]).isna().all(axis=None)
 
 
-def test_embargos_e_homologacao_de_juiz_leigo_nao_dao_o_resultado():
-    tabela = _resultados([("2024-01-01", 12187), ("2024-01-02", 220)], [("2024-01-01", 198)])
+@pytest.mark.parametrize("codigo", sorted(SEM_RESULTADO_PROPRIO))
+def test_o_que_nao_diz_o_resultado_so_aparece_nos_demais(codigo):
+    tabela = _resultados([("2024-01-01", codigo), ("2024-01-02", 220)], [("2024-01-01", codigo)])
     assert tabela["codigo"].tolist() == [220, pd.NA]
     assert tabela.loc[0, "resultado"] == "improcedente"
-    assert tabela["demais_resultados"].tolist() == [
-        "2024-01-01 Homologação de Decisão de Juiz Leigo (12187)",
-        "2024-01-01 Acolhimento de Embargos de Declaração (198)",
-    ]
+    assert tabela["demais_resultados"].str.endswith(f"({codigo})").all()
 
 
-def test_julgamento_sem_categoria_so_vale_na_falta_de_um_com_categoria():
-    tabela = _resultados([("2024-01-01", 10953), ("2025-01-01", 219)], [("2024-01-01", 10953)])
-    assert tabela["codigo"].tolist() == [219, 10953]
-    assert tabela["resultado"].isna().tolist() == [False, True]
-    assert tabela.loc[1, "movimento"] == "Pronúncia"
+def test_primeiro_julgamento_sem_categoria_nao_cede_o_lugar():
+    linha = _resultados([("2018-01-01", 202), ("2024-01-01", 196)]).iloc[0]
+    assert (linha["resultado"], linha["codigo"], linha["data"]) == (None, 202, date(2018, 1, 1))
+    assert linha["demais_resultados"].startswith("2024-01-01 Extinção da execução")
 
 
 def test_tabela_vazia_sai_vazia_com_as_colunas():
