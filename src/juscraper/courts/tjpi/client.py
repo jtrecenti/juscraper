@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
+from datetime import date
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.lacunas import LacunaDaBusca
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
@@ -85,6 +87,15 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         monocraticas=True,
     )
     _cjsg_parse = staticmethod(_cjsg_parse_tjpi)
+    LACUNAS_CJSG = (
+        LacunaDaBusca(
+            inicio=date(2026, 7, 1),
+            fim=None,
+            medida_em=date(2026, 12, 27),
+            texto="quase não havia decisões publicadas de julho de 2026 em diante: com a palavra 'recurso', "
+            "91 em novembro, contra 1.715 no mesmo mês de 2025",
+        ),
+    )
 
     BASE_URL = "https://jurisprudencia.tjpi.jus.br"
 

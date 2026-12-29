@@ -1,4 +1,7 @@
 """Scraper for the Tribunal de Justiça de Alagoas (TJAL)."""
+from datetime import date
+
+from ...common.lacunas import LacunaDaBusca
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.cposg import EsajCposgScraper
 
@@ -18,3 +21,12 @@ class TJALScraper(EsajCposgScraper, EsajAcordaoScraper):
     BASE_URL = "https://www2.tjal.jus.br/"
     TRIBUNAL_NAME = "TJAL"
     CPOSG_PATH = "cposg5/"
+    LACUNAS_CJSG = (
+        LacunaDaBusca(
+            inicio=date(2026, 10, 1),
+            fim=None,
+            medida_em=date(2026, 12, 29),
+            texto="não havia acórdão com a palavra 'recurso' julgado de outubro de 2026 em diante; em novembro de "
+            "2025, eram 9.031 acórdãos ao todo",
+        ),
+    )

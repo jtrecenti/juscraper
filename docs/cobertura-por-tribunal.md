@@ -8,6 +8,8 @@ O que cada busca alcança, o que falta nela e com que perfil, segundo medições
 As bases mudam toda semana: o que faltava pode ter entrado, e outra parte pode ter parado. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior.
 :::
 
+O `cjsg` do TJAL, do TJBA, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o `cjpg` do TJTO, emitem um `BuscaIncompletaWarning` quando a busca alcança o período com falta, inclusive a busca sem data final. Para silenciar só ele: `warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)`, com a classe importada de `juscraper.common.exceptions`.
+
 ## Como medimos
 
 Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num período e os procuramos, pelo número, na busca do tribunal. Também comparamos o total de decisões de alguns meses com o dos mesmos meses de anos anteriores.
@@ -28,7 +30,7 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 | TJBA | Até o começo de outubro de 2026 | Quase tudo desde 08/10/2026: 12 de 12 (76% a 100%). Setembro de 2026 já pode estar incompleto | Março de 2021: 4 de 12 faltam (14% a 61%), sem explicação. No 2º grau, nada com "apelação" publicado de 2008 a 2010 |
 | TJCE | Só o eSAJ, hoje quase só o criminal | As decisões do PJe, sobretudo cíveis e de direito público: 9 de 9 em agosto de 2026 (70% a 100%) | Março de 2022: 0 de 12 faltam |
 | TJGO | Uma fração das decisões | A maioria, em todos os anos medidos: 7 de 7 em junho de 2024 (65% a 100%) e 6 de 6 em novembro de 2026 (61% a 100%) | Não achamos nada antes de junho de 2019 |
-| TJPB | Não sabemos | 5 de 5 processos julgados em novembro de 2026 não apareceram (57% a 100%). Sem contagem por mês, não sabemos a causa | Março de 2021: 0 de 3 faltam no 2º grau e 2 de 2 nas turmas recursais |
+| TJPB | Até agosto de 2026, e de novo em dezembro | Quase tudo de setembro a novembro de 2026: 436 acórdãos, contra 13.416 nos mesmos meses de 2025 (29/12/2026). Dos 5 processos sorteados em novembro, faltam os 5 (57% a 100%) | Março de 2021: 0 de 3 faltam no 2º grau e 2 de 2 nas turmas recursais |
 | TJPI | Até junho de 2026 | Quase tudo desde julho de 2026: 8 de 8 em novembro (68% a 100%). A queda começa em 2025 | Não medido |
 | TJPR | O sistema antigo | Os processos do sistema novo, com número iniciado em 6: 12 de 12 (76% a 100%). Ainda são poucos | Março de 2021: 7 de 12 achados pelo número no texto, que não é prova de falta |
 | TJRO | Tudo o que conferimos, menos 12 dias | De 24/10 a 04/11/2026: 3 decisões, contra 2.393 nos mesmos dias de 2025. Dos 12 processos sorteados, faltam 4 (14% a 61%), todos julgados nesses dias | Março de 2021: 0 de 12 faltam |

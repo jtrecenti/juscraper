@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.lacunas import LacunaDaBusca
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
@@ -106,6 +107,15 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
         padrao={"decisoes": False},
     )
     _cjsg_download = staticmethod(_cjsg_download_tjpb)
+    LACUNAS_CJSG = (
+        LacunaDaBusca(
+            inicio=date(2026, 9, 1),
+            fim=date(2026, 11, 30),
+            medida_em=date(2026, 12, 29),
+            texto="havia 436 acórdãos de setembro a novembro de 2026, contra 13.416 nos mesmos meses de "
+            "2025",
+        ),
+    )
 
     BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 

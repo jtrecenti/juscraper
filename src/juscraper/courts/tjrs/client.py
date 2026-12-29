@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.lacunas import LacunaDaBusca
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
@@ -54,6 +56,15 @@ class TJRSScraper(ConstrutorMixin, _CatalogosTJRS, _BaseTJRS):
         procura="ementa",
     )
     _cjsg_download = staticmethod(_cjsg_download_tjrs)
+    LACUNAS_CJSG = (
+        LacunaDaBusca(
+            inicio=date(2026, 10, 2),
+            fim=None,
+            medida_em=date(2026, 12, 27),
+            texto="faltava a maior parte das decisões de 02/10/2026 em diante: 8.986 publicadas em novembro, "
+            "contra 62.369 no mesmo mês de 2025, e nenhuma em dezembro",
+        ),
+    )
     _cjsg_parse = staticmethod(_cjsg_parse_tjrs)
 
     BASE_URL = "https://www.tjrs.jus.br/buscas/jurisprudencia/ajax.php"

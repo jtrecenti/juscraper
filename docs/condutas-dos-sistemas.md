@@ -1036,12 +1036,13 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 
 ### Busca que para numa data, ou com um intervalo vazio no meio
 
-**O que os sistemas fazem.** Em vários tribunais, a busca de jurisprudência deixou de receber decisões a partir de uma data, ou tem um intervalo quase vazio, e continua a responder normalmente. O tribunal não parou: processos que o DataJud ou o ComunicaCNJ registram como julgados no período não têm a decisão na busca. As amostras, com os intervalos de confiança, estão em [Cobertura por tribunal](cobertura-por-tribunal.md#buscas-de-jurisprudencia-com-falta-conhecida). Medições de 27 e 28/12/2026:
+**O que os sistemas fazem.** Em vários tribunais, a busca de jurisprudência deixou de receber decisões a partir de uma data, ou tem um intervalo quase vazio, e continua a responder normalmente. O tribunal não parou: processos que o DataJud ou o ComunicaCNJ registram como julgados no período não têm a decisão na busca. As amostras, com os intervalos de confiança, estão em [Cobertura por tribunal](cobertura-por-tribunal.md#buscas-de-jurisprudencia-com-falta-conhecida). Medições de 27 a 29/12/2026:
 
 | Busca | O que falta | Contagem no portal |
 | --- | --- | --- |
 | TJAL | Tudo desde outubro de 2026; a última publicação é de 29/09 | Julgados em novembro: 9.031 em 2025, 0 em 2026 |
 | TJBA | Quase tudo desde 08/10/2026 | Publicadas em outubro: 23.992 em 2025, 2.987 em 2026; em novembro: 21.618 e 0 |
+| TJPB | Quase tudo de setembro a novembro de 2026; dezembro voltou a ter decisões | Acórdãos de setembro a novembro: 13.416 em 2025, 436 em 2026. Em dezembro, até o dia 29, 2.623 |
 | TJPI | Quase tudo desde julho de 2026 | "Recurso", publicadas em novembro: 3.684 em 2024, 1.715 em 2025, 91 em 2026 |
 | TJRO | De 24/10 a 04/11/2026 | Julgadas nesses 12 dias: 2.393 em 2025, 3 em 2026 |
 | TJRS | A maior parte desde 02/10/2026 | Publicadas em outubro: 70.471 em 2025, 27.456 em 2026; em novembro: 62.369 e 8.986 |
@@ -1056,7 +1057,7 @@ Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 conti
 
 **O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado.
 
-*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O juscraper devolve o que o portal traz, sem aviso.
+*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588) e, no TJPB e na repetição das contagens em 29/12, [#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS e no TJTO, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, ainda não.
 
 ### O primeiro grau que entra na busca de um mês para o outro
 

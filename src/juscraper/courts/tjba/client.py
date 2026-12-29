@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, NoReturn, overload
 
 from juscraper.common.avisos import avisar
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.lacunas import LacunaDaBusca
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, valor_sob_demanda
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin, sem_cposg
@@ -86,6 +88,15 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         padrao={"tipo_acordaos": True},
     )
     _cjsg_download = staticmethod(_baixar_cjsg_tjba)
+    LACUNAS_CJSG = (
+        LacunaDaBusca(
+            inicio=date(2026, 10, 9),
+            fim=None,
+            medida_em=date(2026, 12, 29),
+            texto="quase não havia decisões publicadas depois de 08/10/2026, e nenhuma em novembro e dezembro; "
+            "só em novembro de 2025, eram 21.618",
+        ),
+    )
     _cjsg_parse = staticmethod(_ler_cjsg_tjba)
 
     BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
