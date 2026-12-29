@@ -39,7 +39,7 @@ import logging
 import re
 from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import partial
 from pathlib import Path
@@ -66,6 +66,7 @@ from .escolha_da_decisao import (
     TipoDecisao,
     por_que_nao_e_o_acordao,
 )
+from .outro_sistema import sinal_nao_encontrado
 
 if TYPE_CHECKING:
     from ...common import caminhos as _caminhos
@@ -618,7 +619,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 ),
                 na_consulta=self.TURMAS_RECURSAIS_NO_CPOSG,
             ),
-            _LOTE_ACORDAO,
+            replace(_LOTE_ACORDAO, sinal_nao_encontrado=sinal_nao_encontrado(self.OUTRO_SISTEMA)),
             "baixar_acordaos_por_processo",
             inp,
         )

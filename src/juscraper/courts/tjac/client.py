@@ -1,6 +1,7 @@
 """Scraper for the Tribunal de Justiça do Acre (TJAC)."""
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.cposg import EsajCposgScraper
+from .._esaj.outro_sistema import OutroSistema
 
 
 class TJACScraper(EsajCposgScraper, EsajAcordaoScraper):
@@ -12,9 +13,14 @@ class TJACScraper(EsajCposgScraper, EsajAcordaoScraper):
     (``baixar_acordao_por_processo``). A rota direta do ``cd_acordao`` do cjsg
     pede reCAPTCHA no TJAC (sonda de 2026-11-28); ver
     :mod:`juscraper.courts._esaj.acordao`.
+
+    O tribunal está passando ao eproc, e só o eSAJ é consultado aqui: o
+    processo do eproc sai ``nao_encontrado``.
     """
 
     BASE_URL = "https://esaj.tjac.jus.br/"
     TRIBUNAL_NAME = "TJAC"
     CPOSG_PATH = "cposg5/"
+    # Sem a frase da mudança: nenhuma cópia parada foi vista na sondagem de 27/12/2026.
+    OUTRO_SISTEMA = OutroSistema("eproc")
     TIPOS_DOCUMENTO_ACORDAO = frozenset({"Acórdão", "Embargos de Declaração"})

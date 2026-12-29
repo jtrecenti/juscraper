@@ -4,6 +4,7 @@ from dataclasses import replace
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.base import EsajSearchScraper
 from .._esaj.cposg import EsajCposgScraper
+from .._esaj.outro_sistema import OutroSistema
 
 
 class TJAMScraper(EsajCposgScraper, EsajAcordaoScraper):
@@ -17,11 +18,17 @@ class TJAMScraper(EsajCposgScraper, EsajAcordaoScraper):
     login do portal. A rota direta do ``cd_acordao`` do cjsg pede reCAPTCHA,
     com ou sem ``casChecked`` (sonda de 2026-12-15); ver
     :mod:`juscraper.courts._esaj.acordao`.
+
+    O tribunal passou ao Projudi, e só o eSAJ é consultado aqui: o processo que
+    nasceu no Projudi sai ``nao_encontrado``, e o que foi levado para lá vem
+    numa cópia parada no dia da mudança, com
+    :class:`~juscraper.courts._esaj.exceptions.ProcessoEmOutroSistemaWarning`.
     """
 
     BASE_URL = "https://consultasaj.tjam.jus.br/"
     TRIBUNAL_NAME = "TJAM"
     CPOSG_PATH = "cposgcr/"
+    OUTRO_SISTEMA = OutroSistema("Projudi", "Processo transferido para o PROJUDI")
     # O cjsg do TJAM serve 10 decisões por página, nas abas de acórdãos e de monocráticas (medido em 28/11/2026).
     CJSG_RESULTADOS_POR_PAGINA = 10
     ESCOPO_CJSG = replace(EsajSearchScraper.ESCOPO_CJSG, por_pagina=str(CJSG_RESULTADOS_POR_PAGINA))

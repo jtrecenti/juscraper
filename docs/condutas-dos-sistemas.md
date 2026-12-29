@@ -1020,9 +1020,9 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 
 **Por que passa despercebido.** A página abre sem erro, com partes, classe e movimentações. O aviso da mudança é só mais uma linha entre as movimentações.
 
-**O efeito na pesquisa.** A duração do processo sai menor, e a transferência conta como encerramento. Um processo do TJAM terminava em 30/01/2025 no eSAJ e foi julgado em 19/11/2026. Um do TJCE terminava em 13/11/2023 e seguia em andamento em novembro de 2026. Antes de medir duração ou arquivamento, procure "migração", "transferido" e "remetido" na última movimentação.
+**O efeito na pesquisa.** A duração do processo sai menor, e a transferência conta como encerramento. Um processo do TJAM terminava em 30/01/2025 no eSAJ e foi julgado em 19/11/2026. Um do TJCE terminava em 13/11/2023 e seguia em andamento em novembro de 2026. Antes de medir duração ou arquivamento, procure "migração", "transferido" e "remetido" nas movimentações, e não só na última: no TJSP, a publicação da remessa no diário vem depois dela.
 
-*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra: `nao_encontrado`, nesses tribunais, quer dizer "não está no eSAJ".
+*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra e avisam nos dois casos. O aviso de `nao_encontrado`, nesses tribunais, diz que o processo pode correr no outro sistema. A cópia parada do TJAM, do TJCE e do TJSP emite um `ProcessoEmOutroSistemaWarning`, com o número e a data da mudança; no TJAC, não vimos nenhuma cópia, e por isso não sabemos reconhecê-la.
 
 ### Decisões monocráticas que param numa data
 

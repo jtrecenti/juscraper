@@ -310,6 +310,6 @@ def test_aviso_de_pasta_antiga_le_o_numero_de_id_processo():
     ])
 
     with pytest.warns(UserWarning, match='0000001-11.2024.8.26.0100: http_500') as avisos:
-        avisar_falhas_de_basicos(basicos, 'TJSPScraper.cpopg_download', 'Eles saem na tabela basicos')
+        avisar_falhas_de_basicos(basicos, 'TJSPScraper.cpopg_download', 'Eles saem na tabela basicos', sinal='')
 
     assert '0000002-22.2024.8.26.0100: http_404' in str(avisos[0].message)

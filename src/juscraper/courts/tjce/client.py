@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cposg import EsajCposgScraper
+from .._esaj.outro_sistema import OutroSistema
 
 if TYPE_CHECKING:
     import requests
@@ -32,11 +33,17 @@ class TJCEScraper(EsajCposgScraper, EsajAcordaoCjsgScraper):
     O inteiro teor do acórdão sai direto do ``cd_acordao`` do cjsg
     (``cjsg/getArquivo.do``), sem login e sem captcha (sonda de 2026-11); ver
     :mod:`juscraper.courts._esaj.acordao_cjsg`.
+
+    O tribunal está passando ao PJe, e só o eSAJ é consultado aqui: o processo
+    que nasceu no PJe sai ``nao_encontrado``, e o que foi levado para lá vem
+    numa cópia parada no dia da mudança, com
+    :class:`~juscraper.courts._esaj.exceptions.ProcessoEmOutroSistemaWarning`.
     """
 
     BASE_URL = "https://esaj.tjce.jus.br/"
     TRIBUNAL_NAME = "TJCE"
     CPOSG_PATH = "cposg5/"
+    OUTRO_SISTEMA = OutroSistema("PJe", "Migração SAJ PJe")
 
     def _configure_session(self, session: requests.Session) -> None:
         adaptador: _TJCETLSAdapter = import_module("juscraper.courts.tjce._tls").adaptador_tls_tjce()

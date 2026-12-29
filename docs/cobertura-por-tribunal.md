@@ -65,7 +65,7 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 
 | Consulta | O que alcança | O que falta |
 | --- | --- | --- |
-| TJAC, TJAL, TJAM, TJCE, TJMS e TJSP | Só o eSAJ | Os processos do sistema novo no TJAC, no TJAM, no TJCE e no TJSP saem `nao_encontrado`, ou aparecem com a história cortada e "arquivados". Ver [a cópia parada](condutas-dos-sistemas.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado) |
+| TJAC, TJAL, TJAM, TJCE, TJMS e TJSP | Só o eSAJ | Os processos do sistema novo no TJAC, no TJAM, no TJCE e no TJSP saem `nao_encontrado`, ou aparecem com a história cortada e "arquivados". Um aviso diz isso, menos na cópia do TJAC. Ver [a cópia parada](condutas-dos-sistemas.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado) |
 | TRF1 | 1º grau: 0 de 18 processos faltam (até 18%) | Os de Minas Gerais passaram ao TRF6. No 2º grau, só conferimos 2 |
 | TRF5 | PJe 2.x e, com o extra `captcha`, PJe 1.x: 0 de 5 faltam | Pode faltar o que nunca chegou ao PJe. No DataJud, 263 de 1.000 registros sorteados do TRF5 têm o sistema "Inválido", quase todos de juizado. Procuramos dois: um não está em nenhum dos dois sistemas, e o outro não está no 2.x (o 1.x não foi consultado) |
 | TRF6 | 1º grau: 0 de 12 faltam (até 24%) | O 2º grau não é coberto |
