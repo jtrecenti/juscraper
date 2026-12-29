@@ -9,7 +9,7 @@
   },
   "metodo": "Rodada geral dos métodos vencidos ou nunca verificados; os que ainda estavam na validade (cpopg do TJAC, TJAL, TJAM e TJCE, cjsg e acórdãos do TJAL e do TJAM, cjsg e cjpg do TJES) não foram repetidos. Consultas pela API pública do pacote, importado do código testado, com os extras captcha, navegador e tls. Uma página por busca ou um processo por consulta. As decisões que a busca listou serviram aos downloads: uma no método em lote e, em geral, outra na chamada avulsa. Até seis portais ao mesmo tempo, com as chamadas de cada um em sequência e 3 segundos ou mais entre elas; pausas e novas tentativas internas de cada raspador preservadas. Limite de 180 segundos por chamada (400 no eproc do TJSP) e de 60 pedidos HTTP. As falhas de TJAM, TJMT, TJPA e TRF3 foram repetidas uma vez, 15 minutos ou mais depois, menos o cpopg do TRF3, de bloqueio já conhecido. O TJTO foi consultado duas vezes, com 15 minutos entre elas; na primeira, a chamada do cjsg_ementa não entrou no registro, por erro do script da rodada, e foi refeita. As datas UTC caem em 28/12; a data do relatório é a local (UTC-3). JusBR e PDPJ não foram chamados, porque exigem login gov.br, e seguem não verificados. Nenhum token pessoal usado.",
   "validacao": "Tabela não vazia, com as colunas exigidas em cada tentativa, pelo menos um valor preenchido nos campos indicados e motivo_falha vazio. Downloads: arquivo gravado com mais de 500 bytes; o tamanho e os primeiros caracteres estão em documentos. Contagem do STF: total positivo. Essa checagem não prova completude, paginação adicional nem funcionamento de filtros não exercitados. Estados classificados depois da leitura das respostas de falha.",
-  "evidencia": "Inclui parâmetros, horários UTC, formato dos retornos, contagens de preenchimento, status HTTP e hashes SHA-256 das respostas. Corpos de respostas, textos judiciais, nomes de partes, credenciais, IPs, caminhos locais e nomes de redes locais não são republicados. As páginas abertas pelo navegador (STF, TJGO, TJMS e TSE) não integram o rastreamento HTTP.",
+  "evidencia": "Inclui parâmetros, horários UTC, formato dos retornos, contagens de preenchimento, status HTTP e hashes SHA-256 das respostas. Corpos de respostas (menos a mensagem de erro do TJPA), textos judiciais, nomes de partes, credenciais, IPs, caminhos locais e nomes de redes locais não são republicados. As páginas abertas pelo navegador (STF, TJGO, TJMS e TSE) não integram o rastreamento HTTP.",
   "resumo": {
     "funcionando": 104,
     "nao_verificado": 4,
@@ -2664,7 +2664,7 @@
       "endpoint": "baixar_acordao",
       "estado": "indisponivel",
       "excecao": "juscraper.courts._esaj.pasta.DocumentoNaoPdfError",
-      "motivo": "O portal respondeu HTTP 200 com a página \"Arquivo não localizado\" no lugar do PDF, a mesma resposta de 23/12/2026 (docs/condutas-dos-sistemas.md). A falha é do portal: o código do acórdão veio da busca feita segundos antes.",
+      "motivo": "O portal respondeu HTTP 200 com a página \"Arquivo não econtrado, por favor tente novamente mais tarde\" (título \"Arquivo não localizado\") no lugar do PDF, a mesma resposta de 23/12/2026 (docs/condutas-dos-sistemas.md). A falha é do portal: o código do acórdão veio da busca feita segundos antes.",
       "cenario": "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjce').baixar_acordao(cd_acordao='3847676', cd_foro='0', diretorio=<pasta temporária>). Somente os parâmetros informados",
       "tentativas": [
         {
@@ -2702,7 +2702,7 @@
       "fonte": "tjce",
       "endpoint": "baixar_acordaos",
       "estado": "indisponivel",
-      "motivo": "O portal respondeu HTTP 200 com a página \"Arquivo não localizado\" no lugar do PDF, a mesma resposta de 23/12/2026 (docs/condutas-dos-sistemas.md). A falha é do portal: o código do acórdão veio da busca feita segundos antes. A linha saiu com motivo_falha=\"nao_pdf\".",
+      "motivo": "O portal respondeu HTTP 200 com a página \"Arquivo não econtrado, por favor tente novamente mais tarde\" (título \"Arquivo não localizado\") no lugar do PDF, a mesma resposta de 23/12/2026 (docs/condutas-dos-sistemas.md). A falha é do portal: o código do acórdão veio da busca feita segundos antes. A linha saiu com motivo_falha=\"nao_pdf\".",
       "cenario": "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjce').baixar_acordaos(cjsg={'cd_acordao': '3847684', 'cd_foro': '0'}, diretorio=<pasta temporária>). Somente os parâmetros informados",
       "tentativas": [
         {
@@ -4695,7 +4695,8 @@
               "caminho": "/bff/api/decisoes/buscar",
               "status": 400,
               "bytes": 113,
-              "sha256": "8a081bc8a563a7e16dbb8f79813af04704b82fde52763d7f4754953581eeb343"
+              "sha256": "8a081bc8a563a7e16dbb8f79813af04704b82fde52763d7f4754953581eeb343",
+              "corpo": "{\"message\":\"Falha ao buscar decisões. Erro: Falha ao buscar decisões: Request execution cancelled\",\"data\":null}"
             }
           ],
           "checagem": "nao_aprovada"
@@ -4728,7 +4729,8 @@
               "caminho": "/bff/api/decisoes/buscar",
               "status": 400,
               "bytes": 113,
-              "sha256": "8a081bc8a563a7e16dbb8f79813af04704b82fde52763d7f4754953581eeb343"
+              "sha256": "8a081bc8a563a7e16dbb8f79813af04704b82fde52763d7f4754953581eeb343",
+              "corpo": "{\"message\":\"Falha ao buscar decisões. Erro: Falha ao buscar decisões: Request execution cancelled\",\"data\":null}"
             }
           ],
           "checagem": "nao_aprovada"
@@ -8600,7 +8602,7 @@
       "fonte": "trf3",
       "endpoint": "cposg",
       "estado": "nao_verificado",
-      "motivo": "A consulta do 2º grau começou a responder (a busca, e na primeira vez também os dados e o polo ativo), e depois a Akamai recusou com HTTP 403 (\"Access Denied\") nas duas vezes, com cerca de 25 minutos entre elas, e o processo saiu com motivo_falha=\"bloqueio_anti_bot\". No mesmo dia e na mesma rede, o cjsg e os acórdãos do TRF3 responderam, e outro script de consulta ao TRF3 estava em execução na mesma máquina. Não se sabe se a recusa vem do volume de pedidos do IP.",
+      "motivo": "A consulta do 2º grau começou a responder (a busca, e na primeira vez também os dados e o polo ativo), e depois a Akamai recusou com HTTP 403 (\"Access Denied\") nas duas vezes, com cerca de 20 minutos entre elas, e o processo saiu com motivo_falha=\"bloqueio_anti_bot\". No mesmo dia e na mesma rede, o cjsg e os acórdãos do TRF3 responderam, e outro script de consulta ao TRF3 estava em execução na mesma máquina. Não se sabe se a recusa vem do volume de pedidos do IP.",
       "cenario": "macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf3').cposg(id_cnj='50211226520184036100'), 2 vezes. Somente esse processo",
       "tentativas": [
         {
@@ -9013,7 +9015,7 @@
       "fonte": "trf3",
       "endpoint": "vinculos",
       "estado": "nao_verificado",
-      "motivo": "A consulta do 2º grau não respondeu à busca, e a do 1º grau traz o bloqueio permanente descrito no cpopg. A Akamai recusou com HTTP 403 (\"Access Denied\") nas duas vezes, com cerca de 25 minutos entre elas, e o processo saiu com motivo_falha=\"bloqueio_anti_bot\". No mesmo dia e na mesma rede, o cjsg e os acórdãos do TRF3 responderam, e outro script de consulta ao TRF3 estava em execução na mesma máquina. Não se sabe se a recusa vem do volume de pedidos do IP.",
+      "motivo": "A Akamai recusou a busca com HTTP 403 nos dois graus e nas duas vezes, com cerca de 20 minutos entre elas. No 2º grau, veio sempre a página curta \"Access Denied\". No 1º grau, veio na primeira vez a página do sensor de bot descrita no cpopg e, na segunda, uma página do mesmo tamanho da do 2º grau. O processo saiu com motivo_falha=\"bloqueio_anti_bot\". No mesmo dia e na mesma rede, o cjsg e os acórdãos do TRF3 responderam, e outro script de consulta ao TRF3 estava em execução na mesma máquina. Não se sabe se a recusa vem do volume de pedidos do IP.",
       "cenario": "macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf3').vinculos(processos='50211226520184036100'), 2 vezes. Somente esse processo",
       "tentativas": [
         {
