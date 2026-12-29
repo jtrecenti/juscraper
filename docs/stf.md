@@ -196,8 +196,8 @@ sem_texto = antigos[antigos["inteiro_teor"].isna()]
 pdfs = stf.baixar_acordaos(sem_texto, diretorio="stf", retomada="stf-pdfs")
 ```
 
-A tabela volta com `caminho_acordao` e `motivo_falha`. Para um acórdão só, use
-`stf.baixar_acordao(url)`. O servidor dos PDFs fica atrás do AWS WAF, como o das
+A tabela volta com `caminho_acordao` e `motivo_falha`. Para um acórdão só,
+passe uma linha: `stf.baixar_acordaos(df.head(1))`. O servidor dos PDFs fica atrás do AWS WAF, como o das
 peças: instale `juscraper[navegador]` e o Chromium.
 
 - **O PDF antigo é imagem.** Em 27/12/2026, baixamos 11 acórdãos julgados entre 1947

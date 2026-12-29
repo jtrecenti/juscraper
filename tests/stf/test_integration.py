@@ -93,7 +93,7 @@ def test_baixar_acordaos_ao_vivo(stf, tmp_path):
     assert len(baixados) == 1
     assert baixados["motivo_falha"].isna().all()
     # O PDF já gravado volta sem pedido.
-    assert stf.baixar_acordao(df["inteiro_teor_url"].iloc[0], tmp_path) == baixados["caminho_acordao"].iloc[0]
+    assert stf.baixar_acordaos(df, tmp_path)["caminho_acordao"].tolist() == baixados["caminho_acordao"].tolist()
 
 
 def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):

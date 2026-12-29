@@ -204,6 +204,13 @@ EXPECTED_AGGREGATOR_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         "juscraper.aggregators.jusbr.schemas",
         "InputDownloadDocumentsJusBR",
     ),
+    ("cnj", "listar_justica_em_numeros"): (
+        "juscraper.aggregators.cnj.schemas",
+        "InputListarJusticaEmNumerosCNJ",
+    ),
+    ("cnj", "listar_indicadores"): ("juscraper.aggregators.cnj.schemas", "InputListarIndicadoresCNJ"),
+    ("cnj", "listar_atos"): ("juscraper.aggregators.cnj.schemas", "InputListarAtosCNJ"),
+    ("cnj", "detalhar_atos"): ("juscraper.aggregators.cnj.schemas", "InputDetalharAtosCNJ"),
     ("comunica_cnj", "listar_comunicacoes"): (
         "juscraper.aggregators.comunica_cnj.schemas",
         "InputListarComunicacoesComunicaCNJ",
@@ -331,6 +338,13 @@ EXPECTED_AGGREGATOR_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         "juscraper.aggregators.jusbr.schemas",
         "OutputDownloadDocumentsJusBR",
     ),
+    ("cnj", "listar_justica_em_numeros"): (
+        "juscraper.aggregators.cnj.schemas",
+        "OutputListarJusticaEmNumerosCNJ",
+    ),
+    ("cnj", "listar_indicadores"): ("juscraper.aggregators.cnj.schemas", "OutputListarIndicadoresCNJ"),
+    ("cnj", "listar_atos"): ("juscraper.aggregators.cnj.schemas", "OutputListarAtosCNJ"),
+    ("cnj", "detalhar_atos"): ("juscraper.aggregators.cnj.schemas", "OutputDetalharAtosCNJ"),
     ("comunica_cnj", "listar_comunicacoes"): (
         "juscraper.aggregators.comunica_cnj.schemas",
         "OutputListarComunicacoesComunicaCNJ",

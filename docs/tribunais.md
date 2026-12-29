@@ -9,7 +9,7 @@ flowchart LR
   J(["juscraper"]) --> S["Tribunais superiores<br/>STF, STM, TSE"]
   J --> E["Tribunais de Justiça<br/>dos estados (TJs)"]
   J --> F["Tribunais Regionais<br/>Federais (TRFs)"]
-  J --> A["Agregadores nacionais<br/>DataJud, PDPJ, Jus.br,<br/>Comunica, Falcão"]
+  J --> A["Agregadores nacionais<br/>DataJud, PDPJ, Jus.br,<br/>Comunica, Falcão, CNJ"]
 ```
 
 ```{include} _gerado/toctree-tribunais.md
@@ -36,7 +36,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Tribunal | Funcionalidades Disponíveis |
 |----------|-----------------------------|
-| STF      | baixar_acordao, baixar_acordaos, baixar_peca, baixar_pecas, contar_decisoes, listar_decisoes, listar_facetas, listar_pecas |
+| STF      | baixar_acordaos, baixar_peca, baixar_pecas, contar_decisoes, listar_decisoes, listar_facetas, listar_pecas |
 | TSE      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores |
 | STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
 | TJAC     | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
@@ -72,6 +72,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Nome        | Funcionalidades Disponíveis |
 |-------------|-----------------------------|
+| CNJ         | detalhar_atos, listar_atos, listar_indicadores, listar_justica_em_numeros |
 | ComunicaCNJ | listar_comunicacoes |
 | Datajud     | contar_processos, listar_processos |
 | Falcao      | listar_decisoes |

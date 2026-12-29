@@ -21,6 +21,9 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.aggregators.cnj.atos_parse import ler_ato, tabela_de_atos, tabela_dos_detalhes
+from juscraper.aggregators.cnj.justica_em_numeros import ler_base, ler_indicadores
+from juscraper.aggregators.cnj.schemas import InputListarJusticaEmNumerosCNJ
 from juscraper.aggregators.comunica_cnj.parse import tabela_de_comunicacoes
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
 from juscraper.aggregators.falcao.parse import parse_documentos, tabela_de_documentos
@@ -289,6 +292,8 @@ def _leitura_pje_api(ignorar: Mapping[str, str] | None = None) -> Leitura:
     return Leitura(_processo_pje_api, ignorar={**_PJE_API_BRUTO, **(ignorar or {})})
 
 
+_PAGINA_DA_BASE = {"pagina.html": "a página que liga o ZIP, lida antes dele"}
+
 LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjac", "cjsg"): _ESAJ_CJSG,
     ("tjal", "cjsg"): _ESAJ_CJSG,
@@ -538,6 +543,19 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "HTTPError no download e não chega ao parser"
         },
     ),
+    ("cnj", "listar_justica_em_numeros"): Leitura(
+        lambda arquivo: (arquivo,),
+        lambda arquivo: ler_base(arquivo, InputListarJusticaEmNumerosCNJ(totais=True)),
+        ignorar=_PAGINA_DA_BASE,
+    ),
+    ("cnj", "listar_indicadores"): Leitura(
+        lambda arquivo: (arquivo,), ler_indicadores, pasta="listar_justica_em_numeros", ignorar=_PAGINA_DA_BASE,
+    ),
+    ("cnj", "listar_atos"): Leitura(parser=tabela_de_atos),
+    ("cnj", "detalhar_atos"): Leitura(
+        lambda arquivo: (_texto(arquivo), arquivo.stem),
+        lambda pagina, id_ato: tabela_dos_detalhes([ler_ato(pagina, id_ato)]),
+    ),
     ("comunica_cnj", "listar_comunicacoes"): Leitura(_resposta_comunica_cnj, _comunicacoes_da_resposta),
     ("jusbr", "cpopg"): Leitura(
         _detalhes_jusbr,
@@ -587,7 +605,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     def baixar(*entrada: Any) -> pd.DataFrame:
         raspador = jus.scraper(tribunal)
         tabela = pd.DataFrame(_parser(tribunal, origem, leitura)(*entrada))
-        for nome in DOCUMENTOS:
+        for nome in (*DOCUMENTOS, "_baixar_acordao"):  # o STF não tem o singular público
             setattr(raspador, nome, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote
@@ -620,6 +638,7 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("stf", "baixar_acordaos"): "repassa a tabela do listar_decisoes, com o _source da API; extra='allow' é o contrato",
     ("datajud", "listar_processos"): "repassa o _source do Elasticsearch; extra='allow' é o contrato",
     ("comunica_cnj", "listar_comunicacoes"): "repassa os itens do JSON da API; extra='allow' é o contrato",
+    ("cnj", "listar_justica_em_numeros"): "uma coluna por indicador da base, mais de 1.300; extra='allow' é o contrato",
     ("jusbr", "cpopg"): "repassa os detalhes do PDPJ-CNJ; extra='allow' é o contrato",
     ("falcao", "listar_decisoes"): "garante as colunas canônicas e repassa os campos brutos de cada coleção",
     **dict.fromkeys(

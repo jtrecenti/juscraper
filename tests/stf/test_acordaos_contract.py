@@ -1,4 +1,4 @@
-"""Contratos offline do PDF dos acórdãos do STF: ``baixar_acordao`` e ``baixar_acordaos``."""
+"""Contratos offline do PDF dos acórdãos do STF, o ``baixar_acordaos``."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import EntradaInvalidaError
 from juscraper.core.waf import WAF_COOKIE
-from juscraper.courts.stf.acordaos import AcordaoIndisponivelError, endereco_e_nome
+from juscraper.courts.stf.acordaos import endereco_e_nome
 from juscraper.courts.stf.pecas import VISUALIZADOR_URL
 from tests.stf._pecas import PDF, registrar_desafio
 
@@ -66,10 +66,9 @@ def test_enderecos_diferentes_nao_dividem_o_arquivo(um, outro):
     MONOCRATICA, BASE, f"{BASE}?numero=1", f"{BASE}?numero=1&numero=2&classe=HC",
     f"{BASE}?numero=1&classe=HC&outro=2", "https://exemplo.com/jurisprudencia/obterInteiroTeor.asp?idDocumento=1",
 ])
-def test_endereco_que_nao_e_de_acordao_e_recusado_sem_pedido(url, tmp_path):
-    with responses.RequestsMock() as rsps, pytest.raises(EntradaInvalidaError, match="decisao_texto"):
-        jus.scraper("stf").baixar_acordao(url, tmp_path)
-    assert not rsps.calls
+def test_endereco_que_nao_e_de_acordao_e_recusado(url):
+    with pytest.raises(EntradaInvalidaError, match="decisao_texto"):
+        endereco_e_nome(url)
 
 
 @responses.activate
@@ -97,7 +96,10 @@ def test_pdf_ja_baixado_nao_e_pedido_de_novo(tmp_path):
     _registrar_pdf(HC, "582589")
     stf = jus.scraper("stf", download_path=str(tmp_path))
 
-    assert stf.baixar_acordao(HC) == stf.baixar_acordao(HC) == str(tmp_path / "acordaos" / "HC_29729.pdf")
+    tabela = pd.DataFrame({"inteiro_teor_url": [HC]})
+
+    for _ in range(2):
+        assert stf.baixar_acordaos(tabela)["caminho_acordao"].tolist() == [str(tmp_path / "acordaos" / "HC_29729.pdf")]
     assert len(responses.calls) == 2  # o portal e o servidor dos PDFs, uma vez cada
 
 
@@ -106,9 +108,10 @@ def test_resposta_sem_pdf_nao_grava(tmp_path):
     """O processo que não existe responde HTTP 200 com a página de erro do portal (27/12/2026)."""
     responses.add(responses.GET, HC, body="<title>Supremo Tribunal Federal</title>", content_type="text/html")
 
-    with pytest.raises(AcordaoIndisponivelError, match=r"numero=29729&classe=HC.*Supremo Tribunal Federal"):
-        jus.scraper("stf").baixar_acordao(HC, tmp_path)
+    with pytest.warns(UserWarning, match=r"1 download\(s\) de inteiro teor"):
+        df = jus.scraper("stf").baixar_acordaos(pd.DataFrame({"inteiro_teor_url": [HC]}), tmp_path)
 
+    assert df["motivo_falha"].tolist() == ["nao_pdf"]
     assert list(tmp_path.rglob("*")) == []
 
 

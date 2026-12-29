@@ -67,7 +67,7 @@ uv add 'juscraper[navegador,captcha]'
 
 | Extra | O que instala | Quem precisa |
 |-------|---------------|--------------|
-| `navegador` | Playwright | STF (`baixar_acordao`, `baixar_acordaos`, `listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](#tse), [TJGO](#tjgo) e [TJMS](#tjms)). |
+| `navegador` | Playwright | STF (`baixar_acordaos`, `listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](#tse), [TJGO](#tjgo) e [TJMS](#tjms)). |
 | `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
 | `captcha` | txtcaptcha | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico), `cpopg` e `vinculos` do TRF6, e `cpopg` e `vinculos` do TRF5 para os processos que só o PJe 1.x tem. |
 
@@ -75,7 +75,8 @@ Quando um método precisa de um extra que não está instalado, ele levanta
 `ExtraAusenteError` (uma subclasse de `ImportError`) com o nome do extra que
 falta instalar. Com o Playwright instalado, mas sem o Chromium dele, o STF e o
 TJPE levantam `NavegadorIndisponivelError`, que manda rodar `playwright install
-chromium`; o portal não bloqueou nada. A versão 0.7.0 trocou o nome de alguns extras; veja o
+chromium` (ou, no Linux sem as bibliotecas do sistema, `playwright install
+--with-deps chromium`); o portal não bloqueou nada. A versão 0.7.0 trocou o nome de alguns extras; veja o
 [guia de migração](api-conventions.md#extras-opcionais-renomeados-na-0-7-0).
 
 ### Extra `captcha` sem os pacotes de placa de vídeo
@@ -547,5 +548,8 @@ de IP residencial; em 23 de dezembro de 2026, ao extra `tls` e a um Chrome
 comum que executou o sensor, de IP residencial. No mesmo dia, a consulta do
 2º grau respondeu normalmente ao mesmo IP e ao mesmo navegador. O bloqueio não
 vem do IP, e aguardar ou trocar de IP não resolve. O `cpopg` do TRF3 sai com
-`motivo_falha="bloqueio_anti_bot"`, e o `cposg` funciona. Se o endereço abrir
-no seu navegador, o bloqueio acabou, e o `cpopg` volta a funcionar.
+`motivo_falha="bloqueio_anti_bot"`. O `cposg` funcionava em 23 de dezembro, mas
+em 27 de dezembro de 2026 a Akamai também o recusou, com HTTP 403, em duas
+tentativas com cerca de 20 minutos entre elas, por motivo não determinado. Se o
+endereço do 1º grau abrir no seu navegador, o bloqueio acabou, e o `cpopg` volta
+a funcionar.

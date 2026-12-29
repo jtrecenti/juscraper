@@ -274,7 +274,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
-            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             Uma linha por documento. A ``ementa`` só vem nos acórdãos; o texto
@@ -321,7 +321,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
-            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             Quantos documentos há de cada tipo: ``acordaos``, ``decisoes`` (as
@@ -365,7 +365,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
-            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             Colunas ``faceta``, ``valor`` e ``n``. A primeira linha é
@@ -388,52 +388,20 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         resposta = self._buscar(_download_mod.build_payload(inp, tamanho_pagina=0))
         return pd.DataFrame(_parse_mod.parse_facetas(resposta), columns=["faceta", "valor", "n"])
 
-    def baixar_acordao(self, inteiro_teor_url: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o PDF do inteiro teor de um acórdão, o de uma linha do :meth:`listar_decisoes`.
+    def baixar_acordaos(
+        self, decisoes: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o PDF do inteiro teor de cada linha do :meth:`listar_decisoes`.
 
         Serve sobretudo aos julgados até 2011, em geral sem a coluna
         ``inteiro_teor``. O PDF deles costuma ser a imagem das páginas, sem
         texto que se copie: lê-lo por programa pede OCR, que o juscraper não
-        faz. O PDF que já está no destino volta sem pedido.
+        faz.
 
-        Args:
-            inteiro_teor_url: A coluna ``inteiro_teor_url`` do :meth:`listar_decisoes`.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                PDF vai para ``<diretorio>/acordaos/<classe>_<numero>.pdf`` ou,
-                nos endereços com o id do documento, ``<id>.pdf``.
-
-        Raises:
-            EntradaInvalidaError: Endereço fora desse formato, como a célula
-                vazia ou o de uma monocrática; antes do pedido. Subclasse de ``ValueError``.
-            AcordaoIndisponivelError: O STF respondeu sem PDF; nada é gravado.
-            WafChallengeError: O WAF desafia de novo logo depois da renovação do
-                cookie, ou o cookie não pôde ser obtido.
-            ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
-            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
-
-        Returns:
-            Caminho do PDF gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> stf = jus.scraper("stf")
-            >>> df = stf.listar_decisoes("aborto", data_julgamento_fim="31/12/2011", paginas=1)
-            >>> caminho = stf.baixar_acordao(df["inteiro_teor_url"].iloc[0])
-        """
-        url, nome = _acordaos_mod.endereco_e_nome(inteiro_teor_url)
-        destino = Path(diretorio or self.download_path) / "acordaos" / nome
-        return _core_download.baixar_arquivo(
-            destino, lambda: _acordaos_mod.pdf_da_resposta(self._pedir_dos_autos(url, "documento"), url)
-        )
-
-    def baixar_acordaos(
-        self, decisoes: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
-    ) -> pd.DataFrame:
-        """Baixa o PDF do inteiro teor de cada linha do :meth:`listar_decisoes`; ver :meth:`baixar_acordao`.
-
-        Baixa todas as linhas que recebe, um pedido por acórdão: filtre antes a
-        tabela. A linha cujo PDF já está em ``diretorio`` não faz pedido, e a
-        falha de uma linha não interrompe o lote.
+        Baixa todas as linhas que recebe, um download por acórdão: filtre antes a
+        tabela (para um acórdão só, passe uma linha: ``df.head(1)``). A linha
+        cujo PDF já está em ``diretorio`` não faz pedido, e a falha de uma linha
+        não interrompe o lote.
 
         Nos acórdãos antigos, o endereço só diz a classe e o número: dois
         acórdãos de mesma classe no mesmo processo (dois ``ACO 312 AgR``)
@@ -443,7 +411,9 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         Args:
             decisoes: Saída de :meth:`listar_decisoes`, inteira ou filtrada, ou
                 tabela com a coluna ``inteiro_teor_url``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/acordaos/<classe>_<numero>.pdf`` ou,
+                nos endereços com o id do documento, ``<id>.pdf``.
             retomada: Pasta da coleta retomável: repetir a chamada pede só as
                 linhas que faltam, que falharam por motivo passageiro ou cujo
                 PDF não está mais no caminho gravado.
@@ -474,10 +444,18 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         _acordaos_mod.avisar_enderecos_repetidos(inp.decisoes)
         return baixar_em_lote(
             inp.decisoes,
-            lambda linha: self.baixar_acordao(linha.inteiro_teor_url, inp.diretorio),
+            lambda linha: self._baixar_acordao(linha.inteiro_teor_url, inp.diretorio),
             _LOTE_ACORDAOS,
             Chamada("STF", "STFScraper.baixar_acordaos"),
             inp=inp,
+        )
+
+    def _baixar_acordao(self, inteiro_teor_url: object, diretorio: str | Path | None) -> str:
+        """Baixa o PDF de um acórdão e devolve o caminho; o que já está no destino volta sem pedido."""
+        url, nome = _acordaos_mod.endereco_e_nome(inteiro_teor_url)
+        destino = Path(diretorio or self.download_path) / "acordaos" / nome
+        return _core_download.baixar_arquivo(
+            destino, lambda: _acordaos_mod.pdf_da_resposta(self._pedir_dos_autos(url, "documento"), url)
         )
 
     def _pedir_dos_autos(self, url: str, perfil: str, **kwargs: Any) -> requests.Response:
@@ -540,7 +518,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             ColetaParcialError: Com ``retomada``, o bloqueio do WAF com processos por pedir.
             ExtraAusenteError: O Playwright, que obtém o cookie do WAF, não está
                 instalado (extra ``juscraper[navegador]``).
-            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             Uma linha por peça, na ordem dos autos: ``processo``, ``incidente``,
@@ -604,7 +582,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
-            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             Caminho do PDF gravado.
@@ -642,7 +620,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
                 ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
             PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
             ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
-            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             As linhas da entrada com ``caminho_peca`` (``None`` na falha) e
