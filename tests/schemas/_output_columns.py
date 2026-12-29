@@ -21,6 +21,7 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.aggregators.cnj.atos_parse import ler_ato, tabela_de_atos, tabela_dos_detalhes
 from juscraper.aggregators.cnj.justica_em_numeros import ler_base, ler_indicadores
 from juscraper.aggregators.cnj.schemas import InputListarJusticaEmNumerosCNJ
 from juscraper.aggregators.comunica_cnj.parse import tabela_de_comunicacoes
@@ -549,6 +550,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("cnj", "listar_indicadores"): Leitura(
         lambda arquivo: (arquivo,), ler_indicadores, pasta="listar_justica_em_numeros", ignorar=_PAGINA_DA_BASE,
+    ),
+    ("cnj", "listar_atos"): Leitura(parser=tabela_de_atos),
+    ("cnj", "detalhar_atos"): Leitura(
+        lambda arquivo: (_texto(arquivo), arquivo.stem),
+        lambda pagina, id_ato: tabela_dos_detalhes([ler_ato(pagina, id_ato)]),
     ),
     ("comunica_cnj", "listar_comunicacoes"): Leitura(_resposta_comunica_cnj, _comunicacoes_da_resposta),
     ("jusbr", "cpopg"): Leitura(

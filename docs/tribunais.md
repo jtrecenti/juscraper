@@ -72,7 +72,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Nome        | Funcionalidades Disponíveis |
 |-------------|-----------------------------|
-| CNJ         | listar_indicadores, listar_justica_em_numeros |
+| CNJ         | detalhar_atos, listar_atos, listar_indicadores, listar_justica_em_numeros |
 | ComunicaCNJ | listar_comunicacoes |
 | Datajud     | contar_processos, listar_processos |
 | Falcao      | listar_decisoes |
