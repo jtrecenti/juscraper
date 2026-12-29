@@ -53,6 +53,8 @@ _BASES_COM_COMARCA = frozenset(base for base, acervo in ACERVOS.items() if acerv
 _SO_DOS_ACORDAOS = ("data_julgamento_inicio", "data_julgamento_fim", "classe", "assunto")
 
 
+# O padrão, em texto, dos campos que sempre têm valor: só fora dele o filtro conta como informado.
+_PADRAO = {"modo_busca": "todas", "pesquisar_por": "ementa", "order_by": "2", "auto_chunk": "True"}
 _FILTROS_DA_BUSCA = (
     "pesquisa", "comarca", "orgao_julgador", "relator", *_SO_DOS_ACORDAOS,
     "data_publicacao_inicio", "data_publicacao_fim",
@@ -145,7 +147,7 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
             )
 
     def _no_padrao(self, nome: str) -> bool:
-        return str(getattr(self, nome)) == str(type(self).model_fields[nome].default)
+        return str(getattr(self, nome)) == _PADRAO[nome]
 
     def _conferir_acordaos(self) -> None:
         # As turmas têm só a data de publicação, exigem termo, não filtram classe nem assunto e repetem documentos:

@@ -59,7 +59,9 @@ def test_numero_antigo_vai_como_veio(numero):
     assert entrada.numero_processo == numero
 
 
-@pytest.mark.parametrize("numero", ["", " ", "0002216-78.2021.8.16", "2216782021816000", "abc", "0002216-78.2021.8.16.0000x"])
+@pytest.mark.parametrize(
+    "numero", ["", " ", "0002216-78.2021.8.16", "2216782021816000", "abc", "0002216-78.2021.8.16.0000x"]
+)
 def test_numero_incompleto_levanta_antes_do_pedido(numero):
     """O campo vazio traria a base inteira, e o número incompleto, zero, os dois sem erro."""
     with pytest.raises(ValueError, match="numero_processo inválido"):
