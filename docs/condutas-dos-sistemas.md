@@ -46,7 +46,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 Há ainda um terceiro formato, mais raro: um número que conta os milissegundos desde 1970, como `1474982644000` (27/09/2016). Em 27/12/2026, vinha assim em 5 de 1.000 registros sorteados do TRE-AM e em 1 de 250 do TRF3. Quem lê o ano nos quatro primeiros algarismos encontra 1474.
 
-*Fonte:* [issue #51](https://github.com/jtrecenti/juscraper/issues/51) (fevereiro de 2026); para o terceiro formato, @PR@. O juscraper pergunta pelos dois primeiros formatos ao mesmo tempo.
+*Fonte:* [issue #51](https://github.com/jtrecenti/juscraper/issues/51) (fevereiro de 2026); para o terceiro formato, [#1598](https://github.com/jtrecenti/juscraper/pull/1598). O juscraper pergunta pelos dois primeiros formatos ao mesmo tempo.
 
 ### No DataJud, o código do tribunal segue o nome do estado
 
@@ -82,7 +82,7 @@ Há ainda um terceiro formato, mais raro: um número que conta os milissegundos 
     - Nos tribunais do eSAJ, essa data é 30/12/1899. O TJMS tinha 61 decisões "julgadas" nesse dia, de processos de 2009 em diante e publicadas de 2010 a 2026, num tribunal criado em 1979. O TJSP tinha 65 sentenças de primeiro grau "disponibilizadas" nesse dia, de processos de 2007 a 2015. Na consulta de processo do TJSP, a condenação e o trânsito em julgado de dois processos de 2011 e 2015 aparecem em 30/12/1899, por último na lista das movimentações, depois da distribuição (21/12/2026).
     - O TJRN grava o mesmo dia nas três datas de 388 decisões vindas do sistema antigo, todas de processos de 2012 em diante.
     - O TJSC grava 01/01/1900 na data de julgamento de 29 decisões de turmas recursais, de processos de 2009 a 2013.
-    - No DataJud, 25 processos do TJSP e 3 do TJSC aparecem ajuizados em 30/12/1899 (sondagens de 19 e 20/12/2026, sem termo de busca). Há outros no TJAC (30/12/1899 e 01/01/1970), no TJCE e no TJMG (01/01/1900) e no TJPE (01/01/1970). No TJMG não são poucos: 2.367.482 registros, 6,3% dos que têm data, estão com o ajuizamento em janeiro de 1900 (27/12/2026). No STJ, são 6.393 em dezembro de 1899 (27/12/2026, @PR@). Nos processos do TJAC, do TJCE e do TJPE consultados no portal do próprio tribunal, a distribuição tem data real, de 2017 a 2021 (21/12/2026): o dia que falta está nos dados enviados ao CNJ, e não no processo.
+    - No DataJud, 25 processos do TJSP e 3 do TJSC aparecem ajuizados em 30/12/1899 (sondagens de 19 e 20/12/2026, sem termo de busca). Há outros no TJAC (30/12/1899 e 01/01/1970), no TJCE e no TJMG (01/01/1900) e no TJPE (01/01/1970). No TJMG não são poucos: 2.367.482 registros, 6,3% dos que têm data, estão com o ajuizamento em janeiro de 1900 (27/12/2026). No STJ, são 6.393 em dezembro de 1899 (27/12/2026, [#1598](https://github.com/jtrecenti/juscraper/pull/1598)). Nos processos do TJAC, do TJCE e do TJPE consultados no portal do próprio tribunal, a distribuição tem data real, de 2017 a 2021 (21/12/2026): o dia que falta está nos dados enviados ao CNJ, e não no processo.
     - O juscraper entrega essas datas vazias nas buscas de jurisprudência e na consulta de processo do eSAJ e deixa o DataJud como ele vem ([#1175](https://github.com/jtrecenti/juscraper/pull/1175), [#1195](https://github.com/jtrecenti/juscraper/pull/1195)).
   - Nas sondagens de 19 a 21/12/2026, sem termo de busca e com o filtro de data nos dias 01/01/1970, 30/12/1899, 01/01/1900 e 01/01/0001, não apareceu essa data "zero" no STF, no STM, no TJAL, no TJBA, no TJDFT, no TJES, no TJPB, no TJPE, no TJPI, no TJPR, no TJRS, no TJTO, no TJMG nem no Falcão. No TJMG, filtrar o julgamento em 01/01/1900 devolve o erro do banco "ORA-01830". O TJRJ grava 01/01/0001 num campo (`DtHrMovOrd`) que o juscraper não lê. Não foram medidos o TRF3 (fora do ar nesses dias), o TJRR (que só aceita datas a partir de 2006) nem o JusBR e o PDPJ (pedem login gov.br).
   - O TJSC tem um acórdão do Conselho da Magistratura julgado, segundo o portal, em 09/07/2027.
@@ -202,7 +202,7 @@ Há ainda um terceiro formato, mais raro: um número que conta os milissegundos 
 
 Contar um registro por grau também não basta, porque o mesmo processo pode ter vários no mesmo grau. No TJAL, isso acontecia com 51 de 262 processos (19%; IC 95%: 15% a 25%), alguns com cinco registros. Em 27/12/2026, a repetição aparecia ainda no TJRJ (12 de 351), no TRF5 (10 de 383), no TRT11 (4 de 254) e no TJMG (6 de 343). A base usa dois tipos de identificador: um junta o tribunal, o grau e o número; o outro inclui a classe e o órgão, e por isso admite mais de um registro do processo no mesmo grau.
 
-*Fonte:* medições de 26/12/2026 ([#1470](https://github.com/jtrecenti/juscraper/issues/1470)) e, para a repetição no mesmo grau, de 27/12/2026, em processos com comunicação publicada (@PR@). O juscraper não abre a árvore: liste os códigos específicos, uma busca por classe ou vários em `assunto`. Para contar processos, conte os números distintos de `listar_processos`; para contar por grau, os pares distintos de número e grau.
+*Fonte:* medições de 26/12/2026 ([#1470](https://github.com/jtrecenti/juscraper/issues/1470)) e, para a repetição no mesmo grau, de 27/12/2026, em processos com comunicação publicada ([#1598](https://github.com/jtrecenti/juscraper/pull/1598)). O juscraper não abre a árvore: liste os códigos específicos, uma busca por classe ou vários em `assunto`. Para contar processos, conte os números distintos de `listar_processos`; para contar por grau, os pares distintos de número e grau.
 
 ### O atraso do DataJud parece queda de ajuizamentos
 
@@ -250,7 +250,7 @@ Um sinal ajuda a reconhecer esses processos em alguns tribunais que usam o eproc
 
 **O efeito na pesquisa.** Não dá para contar ações de família ou inquéritos pelo DataJud nesses tribunais. No TJDFT, uma série feita com ele cresce de 2023 a 2026 (3.603 processos ajuizados em novembro de 2023 e 40.912 em novembro de 2026) sem que o tribunal tenha recebido tantos processos a mais.
 
-*Fonte:* amostras de até 300 comunicações por tribunal, seguidas e concentradas em poucos órgãos, por isso menos precisas que um sorteio, também nos intervalos de confiança (27 e 28/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588) e @PR@). O juscraper devolve os registros que o DataJud tem.
+*Fonte:* amostras de até 300 comunicações por tribunal, seguidas e concentradas em poucos órgãos, por isso menos precisas que um sorteio, também nos intervalos de confiança (27 e 28/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588) e [#1598](https://github.com/jtrecenti/juscraper/pull/1598)). O juscraper devolve os registros que o DataJud tem.
 
 ### Registros vazios, e sistemas com o nome trocado
 
@@ -266,7 +266,7 @@ O campo que diz em que sistema o processo corre também erra. No TRF6, 3.829.380
 
 **O efeito na pesquisa.** No TJSP, o total do tribunal e a soma dos processos por ano diferem em cinco milhões. Quem mede processos parados pela falta de movimento erra: no TJAC, um processo sem nenhum movimento no DataJud tinha 221 no portal do tribunal e estava arquivado desde 2017.
 
-*Fonte:* contagens de 27/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588); identificador interno e última atualização em @PR@). O juscraper deixa o DataJud como ele vem.
+*Fonte:* contagens de 27/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588); identificador interno e última atualização em [#1598](https://github.com/jtrecenti/juscraper/pull/1598)). O juscraper deixa o DataJud como ele vem.
 
 ### "Publicação" no DataJud que não é publicação no diário
 
@@ -282,7 +282,7 @@ Todos esses processos tinham comunicações em outras datas.
 
 **O efeito na pesquisa.** Quem mede o tempo entre a decisão e a publicação, ou conta publicações por mês, mistura atos de naturezas diferentes. Com seis processos por tribunal, a medição mostra que o problema existe, e não o tamanho dele.
 
-*Fonte:* consultas de 27/12/2026 (@PR@). O juscraper entrega os andamentos com o código e o nome que o DataJud traz.
+*Fonte:* consultas de 27/12/2026 ([#1598](https://github.com/jtrecenti/juscraper/pull/1598)). O juscraper entrega os andamentos com o código e o nome que o DataJud traz.
 
 ### No ComunicaCNJ, a primeira comunicação não é o começo da cobertura
 
@@ -304,7 +304,7 @@ Há mais cinco limites:
 
 **O efeito na pesquisa.** Uma série longa mede a entrada dos tribunais no sistema, e não o número de comunicações. Na maioria dos tribunais estaduais e federais, o volume só fica estável em 2025, e nos do trabalho, a partir de setembro de 2024.
 
-*Fonte:* contagens de uma quarta-feira por mês, em 27/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)); dias vizinhos, picos e totais em @PR@. A busca do juscraper pede sempre um termo ou um número de processo. A data de cada tribunal está em [Cobertura por tribunal](cobertura-por-tribunal.md#datajud-e-comunicacnj).
+*Fonte:* contagens de uma quarta-feira por mês, em 27/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)); dias vizinhos, picos e totais em [#1598](https://github.com/jtrecenti/juscraper/pull/1598). A busca do juscraper pede sempre um termo ou um número de processo. A data de cada tribunal está em [Cobertura por tribunal](cobertura-por-tribunal.md#datajud-e-comunicacnj).
 
 ### Sistemas que só entregam os 10.000 primeiros
 
