@@ -76,6 +76,10 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de 
                retomada="coleta_protesto")
 ```
 
+## A base do Justiça em Números guardada no computador
+
+A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arquivo da vez, e o arquivo, de 4 MB, com todos os anos e indicadores. Outra sessão custa um, o da página, até o CNJ publicar outro arquivo; com `atualizar=False`, nenhum ([CNJ: Justiça em Números](cnj.md)).
+
 ## O que só vem se você pedir
 
 Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`. No `consultar_processos` do STF, cada aba da página do processo é um pedido: o padrão traz só as partes e os andamentos, e `abas=` escolhe outras. O cabeçalho vem da página de impressão, de uns 16 KB, em vez da página comum, de uns 70 KB (27/12/2026).
