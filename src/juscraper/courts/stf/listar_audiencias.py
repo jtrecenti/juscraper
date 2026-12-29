@@ -130,7 +130,7 @@ class AudienciasSTFMixin(PortalSTFMixin, PastaDeDownloadMixin):
 
         Returns:
             As linhas da entrada com ``caminho_documento`` (``None`` na falha) e
-                ``motivo_falha``: ``entrada_invalida`` (linha sem ``url_documento``),
+                ``motivo_falha``: ``entrada_invalida`` (linha sem ``url_documento`` ou de outro formato),
                 ``nao_pdf`` (o STF respondeu sem o arquivo) ou um motivo de rede de
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num ``UserWarning`` ao
                 fim. O primeiro ``bloqueio_anti_bot`` ou ``erro_de_gravacao`` encerra o

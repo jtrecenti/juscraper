@@ -111,6 +111,32 @@ def test_quem_convocou_vem_antes_do_relator_citado():
     assert (linha["ministro"], linha["processos"]) == ("Luiz Fux", ["ADI 3510"])
 
 
+def test_link_ilegivel_nao_derruba_a_lista_e_o_vazio_nao_apaga_o_titulo():
+    link = "https://www.stf.jus.br/arquivo/cms/a.pdf"
+    [linha] = parse_audiencias(_pagina_com(
+        f'<a href="http://[Edital]">x</a><a href="{link}">Edital</a><a href="{link}"> </a>'
+        '<a href="http://[detalhe.asp">ADI 1</a>'
+    ))
+    assert (linha["documento"], linha["url_documento"], linha["incidentes"]) == ("Edital", link, [])
+
+
+@pytest.mark.parametrize(("texto", "processos"), [
+    ("ADI 5956, 19 de agosto, e HC 143.641 e 2 outros", ["ADI 5956", "HC 143641"]),
+    ("RE 5527 e ADI 5527", ["RE 5527", "ADI 5527"]),
+    ("ADIs 7995, 7688 e 7.697", ["ADI 7995", "ADI 7688", "ADI 7697"]),
+])
+def test_numeros_que_o_texto_cita(texto, processos):
+    assert parse_audiencias(_pagina_com(texto))[0]["processos"] == processos
+
+
+@pytest.mark.parametrize(("titulo", "numero"), [
+    ("Audiência Pública Nº 53", 53), ("Audiência pública - nº 46", 46), ("Audiência sobre a Lei nº 14.790/2023", None),
+])
+def test_numero_e_o_da_audiencia(titulo, numero):
+    html = _pagina_com("").replace("Audiência pública nº 21", titulo)
+    assert parse_audiencias(html)[0]["numero"] == numero
+
+
 def test_documento_repetido_sai_uma_vez_e_em_https():
     link = "www.stf.jus.br/arquivo/cms/audienciasPublicas/anexo/a.pdf"
     linhas = parse_audiencias(_pagina_com(
@@ -171,6 +197,7 @@ def test_resposta_sem_o_arquivo_nao_grava(tmp_path):
     "https://exemplo.com/arquivo/cms/a.pdf",
     "ftp://www.stf.jus.br/arquivo/cms/a.pdf",
     "https://portal.stf.jus.br/processos/downloadPeca.asp?id=../1",
+    "https://[www.stf.jus.br/arquivo/cms/a.pdf",
     "https://portal.stf.jus.br/processos/detalhe.asp?incidente=1",
     "https://www.stf.jus.br/arquivo/cms/audienciasPublicas/anexo/slides.pptx",
 ])

@@ -285,8 +285,10 @@ transcricoes = stf.baixar_documentos_audiencias(audiencias[nomes], diretorio="st
 - **Confira o processo pelo incidente.** Na audiência nº 48, sobre o ARE 1542420,
   o portal escreveu "ADI 7788", que é o processo da nº 46, e os dois saem em
   `processos`. `incidentes` traz o número dos links, que `consultar_processos` aceita.
-- **O que não entra.** Vídeos, notícias e as peças que o portal liga ao
-  visualizador de autos, que são do `listar_pecas`.
+- **O que não entra.** Vídeos, notícias, os textos publicados como página do
+  portal, e não como arquivo (as notas taquigráficas da audiência nº 4, por
+  exemplo), e as peças que o portal liga ao visualizador de autos, que são do
+  `listar_pecas`.
 - **Onde ficam os arquivos.** Em `<diretorio>/audiencias/`, em PDF ou, em alguns
   dos antigos, em DOCX. O arquivo que já está lá não é pedido de novo.
 

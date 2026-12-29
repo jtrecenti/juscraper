@@ -31,7 +31,7 @@ COLUNAS_AUDIENCIAS = [
 ]
 _ASSINATURAS = {".pdf": INICIO_DO_PDF, ".docx": b"PK\x03\x04"}
 
-_NUMERO = re.compile(r"n[º°o.]+\s*(\d+)")
+_NUMERO = re.compile(r"audiências?\s+públicas?\W*n[º°o.]+\s*(\d+)", re.IGNORECASE)
 _ULTIMA_PAGINA = re.compile(r"[?&]pagina=(\d+)")
 _NOME = r"[A-ZÀ-Ý][\wÀ-ÿ]+(?:\s+(?:(?:de|da|do|dos|das)\s+)?[A-ZÀ-Ý][\wÀ-ÿ]+)*"
 _MINISTROS = rf"[Mm]inistr[oa]s?\s+({_NOME}(?:\s+e\s+{_NOME})?)"
@@ -42,9 +42,11 @@ _CONVOCACAO = tuple(re.compile(padrao) for padrao in (
     _MINISTROS,
 ))
 _DIGITOS = r"\d[\d.]*\d|\d"
+# Na sequência da lista, só três algarismos ou mais: "ADI 5956, 19 de agosto" não cita a ADI 19.
+_DA_LISTA = r"\d[\d.]+\d"
 _SIGLAS = "|".join(opcao.valor for opcao in CLASSES.opcoes)
 # "ADI 7788", "ADI nº 3.510", "(ARE) 1532603" e "ADIs 7995, 7688 e 7697".
-_PROCESSOS = re.compile(rf"\b({_SIGLAS})s?\)?\s+(?:n[º°o.]+\s*)?((?:{_DIGITOS})(?:(?:\s*,\s*|\s+e\s+)(?:{_DIGITOS}))*)")
+_PROCESSOS = re.compile(rf"\b({_SIGLAS})s?\)?\s+(?:n[º°o.]+\s*)?((?:{_DIGITOS})(?:(?:\s*,\s*|\s+e\s+){_DA_LISTA})*)")
 _BALDE_DE_NOTICIAS = "noticias-stf-wp-prd.s3.sa-east-1.amazonaws.com"
 
 
@@ -112,36 +114,50 @@ def _processos(conteudo: HtmlElement, descricao: str) -> dict[str, list[str]]:
 
     Os dois entram: na nº 48, o link traz a ADI errada, e só o texto diz qual é o processo.
     """
-    rotulos = {
-        (numero := com_ponto.replace(".", "")): f"{classe} {numero}"
+    citados = [
+        (numero := com_ponto.replace(".", ""), f"{classe} {numero}")
         for classe, numeros in _PROCESSOS.findall(descricao)
         for com_ponto in re.findall(_DIGITOS, numeros)
-    }
+    ]
     ligados: list[str] = []
     incidentes: dict[str, None] = {}
     for link in css_select(conteudo, "a[href*='detalhe.asp']"):
-        incidente = parse_qs(urlsplit(link.get("href", "")).query).get("incidente", [""])[0]
+        incidente = parse_qs(urlsplit(_endereco(link)).query).get("incidente", [""])[0]
         if incidente.isdecimal():
             incidentes[incidente] = None
             ligados += [numero.replace(".", "") for numero in re.findall(_DIGITOS, texto_do_elemento(link))]
-    processos = [rotulos[numero] for numero in dict.fromkeys([*ligados, *rotulos]) if numero in rotulos]
-    return {"processos": processos, "incidentes": list(incidentes)}
+    com_link = [processo for ligado in ligados for numero, processo in citados if numero == ligado]
+    processos = dict.fromkeys([*com_link, *(processo for _, processo in citados)])
+    return {"processos": list(processos), "incidentes": list(incidentes)}
+
+
+def _endereco(link: HtmlElement) -> str:
+    """O endereço completo do link; vazio no que não se lê: o texto do portal é escrito à mão."""
+    try:
+        url = urljoin(AUDIENCIAS_URL, link.get("href", "").strip())
+        urlsplit(url)
+    except ValueError:
+        return ""
+    return url
 
 
 def _documentos(conteudo: HtmlElement) -> dict[str | None, str | None]:
     """O título de cada arquivo, pelo endereço; o que se repete fica com o último, o da lista de arquivos."""
     documentos: dict[str | None, str | None] = {}
     for link in css_select(conteudo, "a[href]"):
-        url = urljoin(AUDIENCIAS_URL, link.get("href", "").strip())
+        # O portal redireciona o ``http`` para o ``https``: um pedido a menos.
+        url = re.sub(r"^http:", "https:", _endereco(link))
         if _nome_do_documento(url) is not None:
-            # O portal redireciona o ``http`` para o ``https``: um pedido a menos.
-            documentos[re.sub(r"^http:", "https:", url)] = texto_do_elemento(link).strip(" |/") or None
+            documentos[url] = texto_do_elemento(link).strip(" |/") or documentos.get(url)
     return documentos
 
 
 def _nome_do_documento(url: str) -> str | None:
     """O nome do arquivo; ``None`` no endereço que não é de documento de audiência."""
-    partes = urlsplit(url)
+    try:
+        partes = urlsplit(url)
+    except ValueError:
+        return None
     if partes.scheme not in {"http", "https"}:
         return None
     if partes.netloc == "portal.stf.jus.br" and partes.path == "/processos/downloadPeca.asp":
