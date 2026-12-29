@@ -160,6 +160,14 @@ class TestFalcaoIntegration:
         assert 0 < _total(pasta) < _total(pasta_dano_moral)
         assert set(self.scraper.listar_decisoes_parse(pasta)["turma"].str.upper().str.lstrip("0")) == {"3ª TURMA"}
 
+    def test_turma_sem_o_zero_traz_a_do_trt3(self, tmp_path):
+        """O TRT3 escreve "01ª Turma", e o TRT18, "1ª TURMA": o nome sem o zero traz as duas grafias (#1539)."""
+        pasta = self.scraper.listar_decisoes_download(
+            "dano moral", paginas=1, tamanho_pagina=10, tribunais=["TRT3", "TRT18"],
+            orgao_julgador="1ª TURMA", diretorio=str(tmp_path), **SEMANA,
+        )
+        assert set(self.scraper.listar_decisoes_parse(pasta)["turma"]) == {"01ª Turma", "1ª TURMA"}
+
     def test_filtro_prioridade(self, pasta_dano_moral, tmp_path):
         """O valor é o rótulo do site, "Acidente de Trabalho"; cada documento traz a lista de prioridades."""
         pasta = self.scraper.listar_decisoes_download(
