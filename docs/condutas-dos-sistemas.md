@@ -948,6 +948,8 @@ Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a l
 
 **O efeito na pesquisa.** Contagens e prazos passam a incluir atos que o tribunal anulou. O `consultar_processos` do juscraper mantém a linha e a marca com `invalido=True`.
 
+**Outras armadilhas do mesmo portal.** O texto de alguns julgamentos aparece cortado em cerca de 1.000 caracteres, no meio da frase e sem aviso: 15 dos 4.033 andamentos dos mesmos 20 processos, de 2008 a 2022. O texto inteiro está no arquivo "Decisão de Julgamento" do andamento. E, quando uma parte tem vários advogados, a lista pode repetir o último: na ADO 26, isso acontece com cinco deles; no AI 791292, um aparece quatro vezes. O juscraper tira essa repetição.
+
 **Outros vazios do mesmo portal.** O processo sigiloso mostra os andamentos, mas traz a lista de partes em branco, sem dizer que a omitiu (Inq 4781). O endereço de um processo que não existe responde como sucesso, com a página sem os dados.
 
 *Fonte:* conferência de 20 processos em 27/12/2026.

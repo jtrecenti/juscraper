@@ -237,6 +237,12 @@ stf.consultar_processos(["ADI 4277"], abas=["informacoes", "decisoes"])
   incidente mais novo, cuja sigla está em `ultimo_incidente` (`ADO-ED`).
 - **Andamentos anulados.** O portal risca o andamento lançado por engano e o
   mantém na lista. Aqui ele sai com `invalido=True`: tire-o antes de contar.
+- **Julgamentos com o texto cortado.** Em alguns, até 2022, o portal corta a
+  `observacao` em cerca de 1.000 caracteres, no meio da frase (15 dos 4.033
+  andamentos de 20 processos, em 27/12/2026). O texto inteiro está no arquivo
+  "Decisão de Julgamento", cujo endereço sai em `documentos`.
+- **Advogados.** O portal repete o último advogado de um grupo; a repetição
+  não entra em `partes`.
 - **O que falta no portal sai vazio.** O processo sigiloso traz andamentos, mas não as
   partes. Os antigos podem vir sem assunto ou com "PROCESSO ANTIGO" no lugar dele.
 - **Falhas.** O processo que falha, mesmo que numa aba só, sai apenas em

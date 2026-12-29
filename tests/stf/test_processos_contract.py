@@ -186,6 +186,14 @@ def test_retomada_pede_so_o_que_falta(tmp_path):
         )
 
 
+@responses.activate
+def test_incidente_repetido_em_numero_e_pedido_uma_vez():
+    registrar_adi_4()
+    tabelas = jus.scraper("stf").consultar_processos([int(INCIDENTE)] * 3, abas=[])
+    assert tabelas["processos"]["incidente"].tolist() == [INCIDENTE] * 3
+    assert len(responses.calls) == 1
+
+
 def test_lista_vazia_traz_as_tabelas_com_as_colunas(tmp_path):
     stf = jus.scraper("stf")
     com_pasta = stf.consultar_processos([], abas=list(ABAS), retomada=tmp_path)
@@ -228,8 +236,9 @@ def test_processo_antigo_sem_numero_unico():
 
 def test_partes_na_ordem_do_portal():
     partes = parse_partes(pagina("ado_26", "partes"))
-    assert len(partes) == 41
-    assert sum(parte["oab"] is not None for parte in partes) == 23
+    # O portal mostra 41: repete o último advogado em cinco dos grupos.
+    assert len(partes) == 36
+    assert [parte["nome"] for parte in partes].count("VALTER VANDILSON CUSTÓDIO DE BRITO") == 1
     assert {"tipo": "INTDO.(A/S)", "nome": "CONGRESSO NACIONAL", "oab": None} in partes
 
 
@@ -244,7 +253,10 @@ def test_partes_na_ordem_do_portal():
 ])
 def test_oab_so_sai_do_nome_quando_e_inscricao(texto, nome, oab):
     """Os formatos de inscrição vistos em 20 processos, em 27/12/2026, com números trocados."""
-    html = f'<div id="todas-partes"><div class="detalhe-parte">ADV.</div><div class="nome-parte">{texto}</div></div>'
+    html = (
+        '<div id="todas-partes"><div class="processo-partes"><div class="detalhe-parte">ADV.</div>'
+        f'<div class="nome-parte">{texto}</div></div></div>'
+    )
     assert parse_partes(html) == [{"tipo": "ADV.", "nome": nome, "oab": oab}]
 
 

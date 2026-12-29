@@ -104,11 +104,12 @@ class AcompanhamentoSTFMixin(PortalSTFMixin):
                 é uma tabela: ``partes`` (``tipo``, ``nome`` e ``oab``; o advogado é uma linha, depois
                 da parte), ``andamentos`` e ``decisoes`` (``data``, ``movimento``, ``julgador``,
                 ``observacao``, ``invalido``, para o andamento que o portal risca, e ``documentos``, com
-                ``titulo`` e ``url``) e ``deslocamentos`` (``destino``, ``remetente``,
-                ``data_envio``, ``data_recebimento`` e ``guia``). A aba que não foi pedida não entra
-                no dicionário. O dado que o portal não traz sai vazio. O processo que falha,
-                mesmo que numa aba só, sai apenas em ``processos``, com ``motivo_falha``,
-                num ``UserWarning`` ao fim.
+                ``titulo`` e ``url``; o portal corta em cerca de 1.000 caracteres a ``observacao`` de
+                alguns julgamentos, e o texto inteiro está no documento) e ``deslocamentos``
+                (``destino``, ``remetente``, ``data_envio``, ``data_recebimento`` e ``guia``).
+                A aba que não foi pedida não entra no dicionário. O dado que o portal não traz sai
+                vazio. O processo que falha, mesmo que numa aba só, sai apenas em ``processos``, com
+                ``motivo_falha``, num ``UserWarning`` ao fim.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -120,6 +121,8 @@ class AcompanhamentoSTFMixin(PortalSTFMixin):
         inp = _schemas.InputConsultarProcessosSTF.model_validate(
             {"processos": processos, "abas": abas, "retomada": retomada}
         )
+        # O lote só reconhece a repetição de textos: o incidente em número seria pedido de novo.
+        entradas = [str(entrada) if isinstance(entrada, int) else entrada for entrada in inp.processos]
         lote = _consulta_em_lote.LoteDeItens[object, "ConsultaDoProcesso"](
             lambda entrada: self._consultar_processo(entrada, inp.abas),
             _sem_processo,
@@ -132,7 +135,7 @@ class AcompanhamentoSTFMixin(PortalSTFMixin):
             tribunal="STF",
             metodo="consultar_processos",
             opcoes=_pagination.OpcoesDaPasta(unidade="item"),
-            baixar=lambda pasta: _consulta_em_lote.consultar_em_lote(inp.processos, lote, retomada=pasta),
+            baixar=lambda pasta: _consulta_em_lote.consultar_em_lote(entradas, lote, retomada=pasta),
         )
         tabelas = (
             _da_pasta(lidas, inp.abas) if isinstance(lidas, str)
