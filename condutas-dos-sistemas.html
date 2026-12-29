@@ -989,9 +989,9 @@
 </section>
 <section id="duas-palavras-as-duas-ou-qualquer-uma">
 <h3>Duas palavras: as duas, ou qualquer uma<a class="headerlink" href="#duas-palavras-as-duas-ou-qualquer-uma" title="Link para este cabeçalho">¶</a></h3>
-<p><strong>O que o sistema faz.</strong> Na busca <code class="docutils literal notranslate"><span class="pre">dano</span> <span class="pre">moral</span></code>, a maioria dos portais traz as decisões com as duas palavras. Outros trazem as que têm qualquer uma delas. Para exigir as duas nestes, é preciso ligá-las com o operador do portal, e o operador não é o mesmo: <code class="docutils literal notranslate"><span class="pre">AND</span></code> no TJBA, no TJES e no TJRO; <code class="docutils literal notranslate"><span class="pre">E</span></code> ou <code class="docutils literal notranslate"><span class="pre">AND</span></code> no TJTO. No TJBA, no TJES e no TJRO, <code class="docutils literal notranslate"><span class="pre">E</span></code> não é operador.</p>
+<p><strong>O que o sistema faz.</strong> Na busca <code class="docutils literal notranslate"><span class="pre">dano</span> <span class="pre">moral</span></code>, a maioria dos portais traz as decisões com as duas palavras. Outros trazem as que têm qualquer uma delas. Para exigir as duas nestes, é preciso ligá-las com o operador do portal, quando ele tem um (no Falcão não se achou nenhum), e o operador não é o mesmo: <code class="docutils literal notranslate"><span class="pre">AND</span></code> no TJBA, no TJES e no TJRO; <code class="docutils literal notranslate"><span class="pre">E</span></code> ou <code class="docutils literal notranslate"><span class="pre">AND</span></code> no TJTO. No TJBA, no TJES e no TJRO, <code class="docutils literal notranslate"><span class="pre">E</span></code> não é operador.</p>
 <p><strong>Por que passa despercebido.</strong> A página não diz como junta as palavras, e as primeiras decisões da lista costumam ter as duas. Quem escreve <code class="docutils literal notranslate"><span class="pre">usucapião</span> <span class="pre">E</span> <span class="pre">extraordinária</span></code> no portal errado também recebe resultados.</p>
-<p><strong>O efeito na pesquisa.</strong> A mesma busca mede coisas diferentes em cada tribunal. Busca por <code class="docutils literal notranslate"><span class="pre">usucapião</span> <span class="pre">xqzwptk</span></code>, em que a segunda palavra não existe, em 25 e 26/12/2026:</p>
+<p><strong>O efeito na pesquisa.</strong> A mesma busca mede coisas diferentes em cada tribunal. Busca por <code class="docutils literal notranslate"><span class="pre">usucapião</span> <span class="pre">xqzwptk</span></code>, em que a segunda palavra não existe, em 25 e 26/12/2026 (o Falcão, em 29/12):</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1027,11 +1027,18 @@
 <td class="text-right"><p>0</p></td>
 <td class="text-right"><p>0</p></td>
 </tr>
+<tr class="row-even"><td><p>Falcão (acórdãos)</p></td>
+<td class="text-right"><p>5.430</p></td>
+<td class="text-right"><p>5.430</p></td>
+<td class="text-right"><p>10.000 (a contagem para aí)</p></td>
+<td class="text-right"><p>não medido</p></td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>No TJBA, o <code class="docutils literal notranslate"><span class="pre">E</span></code> conta como mais uma palavra, que quase toda decisão tem. O Falcão, da Justiça do Trabalho, também traz qualquer uma (5.430 na mesma busca sem operador); os operadores dele não foram medidos.</p>
-<p>A mesma busca deu zero no TJSP, TJDFT, TJGO, TJMG, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRR, TJRS, TJSC, TRF3 e ComunicaCNJ, que exigem todas as palavras. As aspas buscam a frase exata em quase todos. Busca por <code class="docutils literal notranslate"><span class="pre">extraordinária</span> <span class="pre">usucapião</span></code>, nessa ordem, em 26/12/2026:</p>
+<p>No TJBA, o <code class="docutils literal notranslate"><span class="pre">E</span></code> conta como mais uma palavra, que quase toda decisão tem.</p>
+<p>No Falcão, da Justiça do Trabalho, nenhum operador medido nos acórdãos exige todas as palavras. O <code class="docutils literal notranslate"><span class="pre">AND</span></code> conta como mais uma palavra e aumenta a busca. O <code class="docutils literal notranslate"><span class="pre">E</span></code>, o <code class="docutils literal notranslate"><span class="pre">+</span></code> antes de cada palavra e as aspas em cada uma (<code class="docutils literal notranslate"><span class="pre">&quot;usucapião&quot;</span> <span class="pre">&quot;xqzwptk&quot;</span></code>) deram os mesmos 5.430 da busca sem operador. A página de busca do site só tem um campo de texto, sem opção para “todas as palavras”. Só a frase entre aspas restringe: <code class="docutils literal notranslate"><span class="pre">&quot;discriminação</span> <span class="pre">etária&quot;</span></code>, no TRT2 e no TRT15, com juntada de 01/03/2020 a 01/07/2022, deu 3 acórdãos, todos com a frase; <code class="docutils literal notranslate"><span class="pre">discriminação</span> <span class="pre">AND</span> <span class="pre">idoso</span></code>, com os mesmos filtros, bateu no teto de 10.000. Para ter as duas palavras fora de uma frase, busque só a mais rara, baixe todos os resultados e filtre a outra na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; as 20 primeiras páginas só trazem 200 decisões.</p>
+<p>A busca por <code class="docutils literal notranslate"><span class="pre">usucapião</span> <span class="pre">xqzwptk</span></code>, sem operador, deu zero no TJSP, TJDFT, TJGO, TJMG, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRR, TJRS, TJSC, TRF3 e ComunicaCNJ, que exigem todas as palavras. As aspas buscam a frase exata em quase todos. Busca por <code class="docutils literal notranslate"><span class="pre">extraordinária</span> <span class="pre">usucapião</span></code>, nessa ordem, em 26/12/2026:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1077,7 +1084,7 @@
 </table>
 </div>
 <p>No TJPB, as aspas não mudam nada, e não há como pedir a frase. O TJMT não foi medido: o portal respondia com HTTP 503 em 26/12/2026.</p>
-<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1465">#1465</a>. O juscraper envia o termo como foi escrito; a docstring de cada <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> diz, em <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, como o portal junta as palavras, e <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> avisa quando os tribunais pedidos diferem.</p>
+<p><em>Fontes:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1465">#1465</a> e <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1577">#1577</a> (Falcão). O juscraper envia o termo como foi escrito; a docstring de cada <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> diz, em <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, como o portal junta as palavras, e <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> avisa quando os tribunais pedidos diferem.</p>
 </section>
 <section id="outros-filtros-descartados">
 <h3>Outros filtros descartados<a class="headerlink" href="#outros-filtros-descartados" title="Link para este cabeçalho">¶</a></h3>

@@ -572,7 +572,13 @@ mais parecidos se a busca não trouxer nada.</p>
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre (parâmetro <code class="docutils literal notranslate"><span class="pre">texto</span></code>). Obrigatório.
-Palavras soltas trazem os documentos com qualquer uma delas.</p></li>
+Palavras soltas trazem os documentos com qualquer uma delas, e
+<code class="docutils literal notranslate"><span class="pre">AND</span></code>, <code class="docutils literal notranslate"><span class="pre">E</span></code>, <code class="docutils literal notranslate"><span class="pre">+</span></code> e aspas em cada palavra não exigem todas. A
+frase entre aspas (<code class="docutils literal notranslate"><span class="pre">'&quot;discriminação</span> <span class="pre">etária&quot;'</span></code>) traz só os
+documentos com ela (medido em <code class="docutils literal notranslate"><span class="pre">acordaos</span></code>, em 29/12/2026). Para
+exigir duas palavras soltas, busque a mais rara, com
+<code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>, e filtre a outra em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, que
+<code class="docutils literal notranslate"><span class="pre">precedentes</span></code> não tem.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. Página além do
 200º documento levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> antes de qualquer
 requisição.</p></li>
