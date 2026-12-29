@@ -13,7 +13,7 @@ import pickle
 import re
 import warnings
 from collections.abc import Callable, Iterator
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
 import pytest
@@ -26,6 +26,7 @@ from juscraper.common.exceptions import ContagemInexataWarning, EscoposDiferente
 from juscraper.common.identidade import identidade_da_busca
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
+from juscraper.courts.tjpb.download import SEARCH_URL as TJPB_URL
 from juscraper.courts.tjpe.download import SEARCH_URL as TJPE_URL
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjto.download import BASE_URL as TJTO_URL
@@ -38,6 +39,7 @@ from tests.tjgo import _helpers as tjgo
 from tests.tjmg import _decisoes_contract as decisoes_tjmg
 from tests.tjmg._helpers import add_busca, add_sessao
 from tests.tjmt._cjsg_contract import _add_page as pagina_tjmt
+from tests.tjpb._helpers import add_get_classes
 from tests.tjpe import _helpers as tjpe
 from tests.tjrr import _helpers as tjrr
 from tests.tjrr._cjsg_contract import add_post_initial
@@ -341,6 +343,53 @@ def test_valor_que_nao_e_bool_e_recusado_antes_da_rede():
         jus.scraper("tjpi").cjsg(TERMO, count_only="talvez")
 
     assert not responses.calls
+
+
+@pytest.mark.parametrize("sigla", ["tjpi", "tjac"])
+def test_count_only_em_texto_e_recusado(sigla, tmp_path):
+    """O ``"false"`` de um arquivo de configuração perderia ``paginas`` e ``retomada`` e baixaria a busca inteira."""
+    with pytest.warns(UserWarning, match="ignorados"), pytest.raises(ValueError, match="count_only"):
+        jus.scraper(sigla).cjsg(TERMO, paginas=1, retomada=tmp_path, count_only="false")
+    with pytest.raises(TypeError, match="count_only"):
+        jus.cjsg([sigla], TERMO, count_only=cast(bool, "false"))
+
+    assert not responses.calls
+
+
+def test_tjmg_recusada_abaixo_do_teto_e_maximo_sem_divisao(mocker):
+    """O teto do TJMG é um valor medido: a página "muitos resultados" sem divisão não dá linha, com o ``N`` que for."""
+    mocker.patch("juscraper.courts.tjmg.download.total_de_muitos_resultados", return_value=4950)
+    _acordaos_do_tjmg("muitos_resultados.html")()
+
+    sem_divisao, dividida = _contar("tjmg", auto_chunk=False), _contar("tjmg")
+
+    assert (sem_divisao, sem_divisao.limite) == (4950, "maximo")
+    assert (dividida, dividida.limite) == (4950, "exato")
+
+
+def test_total_menor_que_as_linhas_da_pagina_levanta_como_na_coleta():
+    pagina = json.loads(load_sample("tjpb", "cjsg/results_normal_page_01.json"))
+    pagina["total"] = 0
+    add_get_classes()
+    responses.post(TJPB_URL, json=pagina)
+
+    with pytest.raises(PaginaInesperadaError, match="a contagem não é a desta página"):
+        jus.scraper("tjpb").cjsg(TERMO, count_only=True)
+
+
+@pytest.mark.parametrize(("ano_inicio", "corta"), [(2023, False), (2024, True)])
+def test_tjrj_so_fala_do_teto_na_busca_de_um_ano(mocker, ano_inicio, corta):
+    """A coleta completa divide por ano a competência acima do teto, e só o ano sozinho é cortado."""
+    mocker.patch("juscraper.courts.tjrj.download.TETO_PAGINAS", 5)
+    portal = PORTAIS["tjrj"]
+    portal.inicio(TERMO)
+    portal.pagina(TERMO, 1, "cjsg/results_normal_page_01.json")
+    for registrada in responses.registered():  # o registro confere o ano do cenário comum
+        registrada.match = ()
+
+    total = _contar("tjrj", **portal.argumentos | {"ano_inicio": ano_inicio, "ano_fim": 2024})
+
+    assert ("só entrega" in total.ressalva) is corta
 
 
 def test_filtro_desconhecido_cita_o_metodo_chamado():

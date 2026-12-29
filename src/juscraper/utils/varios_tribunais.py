@@ -102,7 +102,9 @@ def buscar_em_varios(
     cada tribunal, e o ``count_only``, com que cada um só conta; ``retomada`` vai a cada um como a subpasta
     com a sigla dele. A chamada é conferida pelas classes, e o raspador de cada tribunal só é criado na vez dele.
     """
-    count_only = bool(filtros.pop("count_only", False))
+    count_only = filtros.pop("count_only", False)
+    if not isinstance(count_only, bool):
+        raise TypeError(f"jus.{metodo}(): 'count_only' recebe True ou False, não {count_only!r}.")
     if count_only:
         avisar_dos_ignorados(paginas=filtros.pop("paginas", None), retomada=retomada)
         retomada = None

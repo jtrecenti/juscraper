@@ -24,6 +24,7 @@ from juscraper.utils.pagination import (
     Paginas,
     baixar_paginas_pedidas,
     coleta_completa,
+    contagem_pelos_resultados,
     levantar_coleta_parcial,
     menor_pagina,
     pagina_pedida,
@@ -128,13 +129,20 @@ def _anotar_total(
     O da contagem que parou no teto é um mínimo. O que passa do teto é um máximo se a coleta não divide a busca.
     """
     primeira = busca.buscar(inicio, fim, 1) if opcoes.primeira is None else opcoes.primeira
-    total = busca.exigir_total(busca.contar_resultados(primeira), "da busca")
+    # A conferência da coleta (linhas a mais que o total levantam), sem os links de última página: a página pedida
+    # na contagem pode ser menor que ``por_pagina``, e a conta deles seria outra (TJBA).
+    total = contagem_pelos_resultados(
+        busca.contar_resultados(primeira),
+        resultados_por_pagina=busca.por_pagina,
+        tribunal=busca.tribunal,
+        n_linhas=busca.n_itens(primeira),
+    ).n_resultados
     if busca.contagem_parou(total):
         ressalva = f"O {busca.tribunal} para de contar em {busca.teto_da_contagem}: a busca pode ter mais resultados."
         anotar_total(total, "minimo", ressalva)
     elif not opcoes.auto_chunk and busca.corta(total):
-        entrega = "nada" if busca.acima_do_teto == "nada" else f"só os {busca.alcance} primeiros"
-        ressalva = f"Sem auto_chunk, o {busca.tribunal} entrega {entrega} de uma busca deste tamanho."
+        entrega = "não entrega nada" if busca.acima_do_teto == "nada" else f"só entrega os {busca.alcance} primeiros"
+        ressalva = f"Sem auto_chunk, o {busca.tribunal} {entrega} de uma busca deste tamanho."
         anotar_total(total, "maximo", ressalva)
     else:
         anotar_total(total)

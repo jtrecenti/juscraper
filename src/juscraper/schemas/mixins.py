@@ -282,9 +282,10 @@ class CountOnlyMixin(BaseModel):
     # contagem para na primeira falha, porque a parcial não tem uso.
     #
     # O ``*_download`` recusa a opção (``apply_input_pipeline_search``), e ela fica fora da identidade da pasta de
-    # ``retomada`` (``identidade_da_busca``): não muda a coleta.
+    # ``retomada`` (``identidade_da_busca``): não muda a coleta. ``strict``: o método decide antes do schema, e o texto
+    # ``"false"``, que o pydantic leria como ``False``, contaria ou perderia ``paginas`` e ``retomada``.
     count_only: bool = Field(
-        default=False, description="Devolve só o total de resultados (``int``), sem baixar as páginas; o "
+        default=False, strict=True, description="Devolve só o total de resultados (``int``), sem baixar as páginas; o "
         "total que não é exato sai com ``ContagemInexataWarning``."
     )
 

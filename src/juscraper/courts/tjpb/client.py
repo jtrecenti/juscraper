@@ -235,7 +235,7 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
         raw_fim = kwargs.get("data_julgamento_fim")
 
         def na_janela(tabela: pd.DataFrame) -> pd.DataFrame:
-            if _download_mod.filtra_pela_data_do_documento(pesquisa):
+            if not (raw_inicio or raw_fim) or _download_mod.filtra_pela_data_do_documento(pesquisa):
                 return tabela
             return _na_janela_de_julgamento(tabela, raw_inicio, raw_fim)
 
