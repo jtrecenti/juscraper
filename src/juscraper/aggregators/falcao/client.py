@@ -227,7 +227,11 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Args:
             pesquisa: Termo de busca livre (parâmetro ``texto``). Obrigatório.
-                Palavras soltas trazem os documentos com qualquer uma delas.
+                Palavras soltas trazem os documentos com qualquer uma delas, e
+                ``AND``, ``E``, ``+`` e aspas em cada palavra não exigem todas. A
+                frase entre aspas (``'"discriminação etária"'``) traz só os
+                documentos com ela. Para exigir duas palavras soltas, busque a
+                mais rara e filtre a outra em ``inteiro_teor``.
             paginas: Páginas 1-based; ``None`` baixa todas. Página além do
                 200º documento levanta ``ValueError`` antes de qualquer
                 requisição.

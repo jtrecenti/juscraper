@@ -323,11 +323,11 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 ### Duas palavras: as duas, ou qualquer uma
 
-**O que o sistema faz.** Na busca `dano moral`, a maioria dos portais traz as decisões com as duas palavras. Outros trazem as que têm qualquer uma delas. Para exigir as duas nestes, é preciso ligá-las com o operador do portal, e o operador não é o mesmo: `AND` no TJBA, no TJES e no TJRO; `E` ou `AND` no TJTO. No TJBA, no TJES e no TJRO, `E` não é operador.
+**O que o sistema faz.** Na busca `dano moral`, a maioria dos portais traz as decisões com as duas palavras. Outros trazem as que têm qualquer uma delas. Para exigir as duas nestes, é preciso ligá-las com o operador do portal, quando ele tem um (no Falcão não se achou nenhum), e o operador não é o mesmo: `AND` no TJBA, no TJES e no TJRO; `E` ou `AND` no TJTO. No TJBA, no TJES e no TJRO, `E` não é operador.
 
 **Por que passa despercebido.** A página não diz como junta as palavras, e as primeiras decisões da lista costumam ter as duas. Quem escreve `usucapião E extraordinária` no portal errado também recebe resultados.
 
-**O efeito na pesquisa.** A mesma busca mede coisas diferentes em cada tribunal. Busca por `usucapião xqzwptk`, em que a segunda palavra não existe, em 25 e 26/12/2026:
+**O efeito na pesquisa.** A mesma busca mede coisas diferentes em cada tribunal. Busca por `usucapião xqzwptk`, em que a segunda palavra não existe, em 25 e 26/12/2026 (o Falcão, em 29/12):
 
 | Portal | Sem operador | Com `E` | Com `AND` | Entre aspas |
 | --- | ---: | ---: | ---: | ---: |
@@ -335,8 +335,11 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 | TJES | não medido | 1.870 | 0 | 0 |
 | TJRO | 2.966 | 2.966 | 0 | 0 |
 | TJTO | 2.055 | 0 | 0 | 0 |
+| Falcão (acórdãos) | 5.430 | 5.430 | 10.000 (a contagem para aí) | não medido |
 
-No TJBA, o `E` conta como mais uma palavra, que quase toda decisão tem. O Falcão, da Justiça do Trabalho, também traz qualquer uma (5.430 na mesma busca sem operador); os operadores dele não foram medidos.
+No TJBA, o `E` conta como mais uma palavra, que quase toda decisão tem.
+
+No Falcão, da Justiça do Trabalho, nenhum operador medido exige todas as palavras. O `AND` conta como mais uma palavra e aumenta a busca. O `E`, o `+` antes de cada palavra e as aspas em cada uma (`"usucapião" "xqzwptk"`) deram os mesmos 5.430 da busca sem operador. A página de busca do site só tem um campo de texto, sem opção para "todas as palavras". Só a frase entre aspas restringe: `"discriminação etária"`, no TRT2 e no TRT15, com juntada de 01/03/2020 a 01/07/2022, deu 3 acórdãos, todos com a frase; `discriminação AND idoso`, com os mesmos filtros, bateu no teto de 10.000. Para ter as duas palavras fora de uma frase, busque só a mais rara e filtre a outra na coluna `inteiro_teor`.
 
 A mesma busca deu zero no TJSP, TJDFT, TJGO, TJMG, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRR, TJRS, TJSC, TRF3 e ComunicaCNJ, que exigem todas as palavras. As aspas buscam a frase exata em quase todos. Busca por `extraordinária usucapião`, nessa ordem, em 26/12/2026:
 
@@ -353,7 +356,7 @@ A mesma busca deu zero no TJSP, TJDFT, TJGO, TJMG, TJPB, TJPE, TJPI, TJPR, TJRJ,
 
 No TJPB, as aspas não mudam nada, e não há como pedir a frase. O TJMT não foi medido: o portal respondia com HTTP 503 em 26/12/2026.
 
-*Fonte:* [#1465](https://github.com/jtrecenti/juscraper/issues/1465). O juscraper envia o termo como foi escrito; a docstring de cada `cjsg` diz, em `pesquisa`, como o portal junta as palavras, e `jus.cjsg` avisa quando os tribunais pedidos diferem.
+*Fontes:* [#1465](https://github.com/jtrecenti/juscraper/issues/1465) e [#1577](https://github.com/jtrecenti/juscraper/issues/1577) (Falcão). O juscraper envia o termo como foi escrito; a docstring de cada `cjsg` diz, em `pesquisa`, como o portal junta as palavras, e `jus.cjsg` avisa quando os tribunais pedidos diferem.
 
 ### Outros filtros descartados
 
