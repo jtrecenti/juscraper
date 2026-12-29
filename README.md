@@ -100,6 +100,7 @@ Passe a sigla do tribunal a `jus.scraper()`. Por exemplo, `jus.scraper("tjms").c
 
 - No [STF](https://jtrecenti.github.io/juscraper/stf.html), use `contar_decisoes` e `listar_decisoes` para pesquisar jurisprudência (os acórdãos ou, com `base="decisoes"`, as monocráticas), `consultar_processos` para o acompanhamento processual (partes, andamentos, decisões), `listar_audiencias` para as audiências públicas, e `listar_pecas` e `baixar_pecas` para as peças dos autos (petição inicial, decisões, manifestações).
 - Na [Justiça Eleitoral](https://jtrecenti.github.io/juscraper/tribunais/tse.html), use `jus.scraper("tse")` para baixar o inteiro teor de decisões do TSE e dos TREs pelo código.
+- No [TJSC](https://jtrecenti.github.io/juscraper/tribunais/tjsc.html), use `listar_diario` para buscar no texto do Diário da Justiça eletrônico, desde 2006.
 - No [STM](https://jtrecenti.github.io/juscraper/tribunais/stm.html), você também pode consultar sessões de julgamento e pautas com `listar_sessoes` e `pautas`.
 
 A [lista completa por tribunal](https://jtrecenti.github.io/juscraper/tribunais.html#o-que-cada-um-oferece) inclui os métodos de download. Cada tribunal tem uma página com exemplos de código e imagens do portal.
@@ -111,7 +112,7 @@ As bases nacionais reúnem dados de vários tribunais. Para contar processos no 
 | Base | Identificador | O que consultar |
 | --- | --- | --- |
 | [DataJud](https://jtrecenti.github.io/juscraper/tribunais/datajud.html) | `"datajud"` | Dados processuais e contagens por tribunal, classe ou assunto |
-| [CNJ](https://jtrecenti.github.io/juscraper/cnj.html) | `"cnj"` | A base do Justiça em Números: casos novos, pendentes, magistrados, servidores e despesa por tribunal e ano, desde 2009 |
+| [CNJ](https://jtrecenti.github.io/juscraper/cnj.html) | `"cnj"` | A base do Justiça em Números (casos novos, pendentes, magistrados, servidores e despesa por tribunal e ano, desde 2009) e os atos normativos do CNJ, como as resoluções |
 | [Comunica CNJ](https://jtrecenti.github.io/juscraper/tribunais/comunica_cnj.html) | `"comunica_cnj"` | Intimações e outras comunicações processuais |
 | [Falcão](https://jtrecenti.github.io/juscraper/tribunais/falcao.html) | `"falcao"` | Jurisprudência da Justiça do Trabalho, no TST e nos TRTs |
 | [Jus.br](https://jtrecenti.github.io/juscraper/tribunais/jusbr.html) | `"jusbr"` | Processos pelo número do CNJ e documentos dos autos |

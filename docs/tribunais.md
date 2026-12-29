@@ -60,7 +60,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJRO     | cjsg |
 | TJRR     | cjsg |
 | TJRS     | cjsg |
-| TJSC     | cjsg, baixar_acordao, baixar_acordaos |
+| TJSC     | cjsg, baixar_acordao, baixar_acordaos, listar_diario |
 | TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_eproc, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas, vinculos |
 | TJTO     | cjsg, cjpg, baixar_acordao, baixar_acordaos, cjsg_ementa |
 | TRF1     | cpopg, cposg, vinculos |
@@ -72,7 +72,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Nome        | Funcionalidades Disponíveis |
 |-------------|-----------------------------|
-| CNJ         | listar_indicadores, listar_justica_em_numeros |
+| CNJ         | detalhar_atos, listar_atos, listar_indicadores, listar_justica_em_numeros |
 | ComunicaCNJ | listar_comunicacoes |
 | Datajud     | contar_processos, listar_processos |
 | Falcao      | listar_decisoes |

@@ -1,4 +1,4 @@
-"""Harnesses da matriz de falhas: os agregadores (DataJud, JusBR e PDPJ).
+"""Harnesses da matriz de falhas: os agregadores (CNJ, DataJud, JusBR e PDPJ).
 
 Padrão em ``tests/_pontos_de_falha_core.py``: cada entrada de :data:`PONTOS`
 é ``"<módulo>:<função qualificada>"`` de um ``except`` que classifica e um
@@ -39,6 +39,23 @@ from tests.pdpj._raspador import _mk_scraper
 
 def _resposta(url: str, corpo: str | bytes, content_type: str = "application/json") -> requests.Response:
     return resposta_falsa(corpo, headers={"Content-Type": content_type}, url=url, encoding="utf-8")
+
+
+def _detalhar_ato(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Dois atos; o pedido do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
+    cnj = jus.scraper("cnj", sleep_time=0)
+    pedidos: list[str] = []
+
+    def pedir(_metodo: str, url: str, **_kwargs: Any) -> requests.Response:
+        pedidos.append(url)
+        if len(pedidos) == 1:
+            raise exc
+        return _resposta(url, load_sample("cnj", "detalhar_atos/7250.html"), "text/html")
+
+    monkeypatch.setattr(cnj, "_request_with_retry", pedir)
+    with sem_espera_nem_aviso(monkeypatch):
+        subiu = sobe_ou(exc, lambda: cnj.detalhar_atos(["110", "7250"]))
+    return subiu or (LINHA if len(pedidos) == 2 else ENCERRA)
 
 
 # ---------------------------------------------------------------------------
@@ -182,6 +199,7 @@ PONTOS: dict[str, Ponto] = {
     "aggregators/datajud/client.py:DatajudScraper._contar_alias": Ponto(esperado_no_lote, _contar_processos),
     "aggregators/datajud/client.py:DatajudScraper._buscar_pedaco": Ponto(esperado_na_pagina, _buscar_pedaco),
     "aggregators/datajud/client.py:_parse_pagina": Ponto(esperado_na_pagina, _parse_pagina),
+    "aggregators/cnj/client.py:CNJScraper._detalhar_ato": Ponto(esperado_no_lote, _detalhar_ato),
     "aggregators/jusbr/client.py:_tentar": Ponto(esperado_no_lote, _jusbr_tentar),
     "aggregators/pdpj/client.py:PdpjScraper._consultar_processo": Ponto(esperado_no_lote, _pdpj_consultar_processo),
     "aggregators/pdpj/download.py:buscar_conteudo": Ponto(esperado_no_lote, _pdpj_buscar_conteudo),
