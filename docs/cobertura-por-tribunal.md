@@ -105,11 +105,12 @@ Para o DataJud, a tabela traz o último mês com pelo menos 60% do volume normal
 | TRT2 | set/2026 | mar/2025 |
 | TRT3, TRT4, TRT5, TRT6, TRT7, TRT8, TRT10, TRT11, TRT12, TRT13, TRT14, TRT15, TRT16, TRT17, TRT18, TRT19, TRT20, TRT21, TRT22, TRT23, TRT24 | nov/2026 | set/2024 |
 
-Nos tribunais em que o DataJud vai até novembro de 2026, esse era o último mês inteiro na data da medição. Três limites valem para todos:
+Nos tribunais em que o DataJud vai até novembro de 2026, esse era o último mês inteiro na data da medição. Quatro limites valem para todos:
 
 - processos de família, infância, interdição e investigação criminal quase não aparecem no DataJud ([medições](condutas-dos-sistemas.md#o-que-falta-no-datajud-nao-e-ao-acaso));
 - a Justiça Eleitoral quase não usa o ComunicaCNJ;
-- o STF não está em nenhuma das duas bases.
+- o STF não está em nenhuma das duas bases;
+- o CNJ, o CJF, o PJeCor (corregedorias) e o SEEU (execução penal) estão no ComunicaCNJ, mas não entre os índices do DataJud que o juscraper consulta.
 
 No TJDFT, o DataJud não serve para o passado: não tinha registro de 35 de 40 processos com decisão de novembro de 2023 (74% a 95%).
 
