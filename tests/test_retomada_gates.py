@@ -44,6 +44,7 @@ LACOS: dict[str, str] = {
 
 _UMA_REQUISICAO = "uma requisição só: não há coleta a retomar"
 _LOGIN = "login, não coleta"
+_BASE_EM_CACHE = "a página e um arquivo, que fica no cache_path e não é baixado de novo"
 _CONTAGEM = "contagem: um número por alias, sem tabela a guardar; repetir custa uma requisição por alias"
 
 EXCECOES: dict[str, tuple[int, str]] = {
@@ -58,6 +59,8 @@ SEM_RETOMADA: dict[tuple[str, str], str] = {
     ("tjto", "cjsg_ementa"): _UMA_REQUISICAO,
     ("pdpj", "contar"): _UMA_REQUISICAO,
     ("datajud", "contar_processos"): _CONTAGEM,
+    ("cnj", "listar_justica_em_numeros"): _BASE_EM_CACHE,
+    ("cnj", "listar_indicadores"): _BASE_EM_CACHE,
     ("jusbr", "auth"): _LOGIN,
     ("jusbr", "auth_govbr"): _LOGIN,
     ("pdpj", "auth"): _LOGIN,

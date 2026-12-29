@@ -44,6 +44,8 @@ from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
         ('courts.tjsc', 'TJSCScraper', 'cjsg', 60),
         ('courts.tjto', 'TJTOScraper', 'ementa', 30),
         ('courts.tjto', 'TJTOScraper', 'cjsg', 60),
+        ('aggregators.cnj', 'CNJScraper', 'listagem', 60.0),
+        ('aggregators.cnj', 'CNJScraper', 'documento', 120.0),
         ('aggregators.comunica_cnj', 'ComunicaCNJScraper', 'listagem', 60.0),
         ('aggregators.falcao', 'FalcaoScraper', 'listagem', 30.0),
         ('courts.trf1', 'TRF1Scraper', 'api', (10.0, 60.0)),

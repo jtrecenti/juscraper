@@ -139,6 +139,7 @@ def test_import_schemas() -> None:
 
 
 _RASPADORES_SEM_PESADAS: tuple[str, ...] = (
+    "cnj",
     "comunica_cnj",
     "datajud",
     "falcao",
