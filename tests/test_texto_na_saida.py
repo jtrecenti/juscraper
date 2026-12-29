@@ -38,6 +38,9 @@ _ENTRE_PALAVRAS = re.compile(r"(?<=[a-zà-ú]{3}) (?=[a-zà-ú]{3})")
 #: não reconheceria a página.
 _TEXTO_DO_HTML = re.compile(r">(?![^<>{}]*(?i:resultado|encontrados))[^<>{}]*<")
 
+#: O sample é um ZIP, que a troca no arquivo estragaria; o travessão dele já vem em C1, e a guarda acima o cobre.
+_SEM_TROCA = {("cnj", "listar_justica_em_numeros"), ("cnj", "listar_indicadores")}
+
 
 def _saida(resultado: Any) -> dict[str, pd.DataFrame]:
     """As tabelas do parser como o usuário as recebe, pela fachada."""
@@ -100,7 +103,7 @@ def _com_troca(entrada: Any, troca: str, pasta: Path) -> Any:
     return entrada
 
 
-@pytest.mark.parametrize(("tribunal", "endpoint"), CASOS)
+@pytest.mark.parametrize(("tribunal", "endpoint"), [caso for caso in CASOS if caso.values not in _SEM_TROCA])
 def test_controle_c1_sai_como_o_caractere_do_windows_1252(tribunal, endpoint, tmp_path):
     com_c1, com_caractere = (
         resultados_lidos(tribunal, endpoint, trocar=functools.partial(_com_troca, troca=troca, pasta=tmp_path / nome))
