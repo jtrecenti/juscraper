@@ -27,7 +27,7 @@ Cada seção abaixo mostra o que acontece quando um desses pontos falta.
 
 ### No DataJud, cada tribunal grava a data de um jeito
 
-**O que o sistema faz.** O DataJud é a base nacional do CNJ com os dados de todos os processos. Ele recebe a data de ajuizamento como cada tribunal a envia. Alguns tribunais mandam `2020-01-21T10:33:23`, outros `20200121103323`. A base não converte os dois para um formato só, e a busca por período compara as datas como se fossem palavras. Por isso, um filtro "ajuizados em 2020", escrito no primeiro formato, nunca encontra uma data escrita no segundo.
+**O que o sistema faz.** O DataJud é a base nacional do CNJ com os dados dos processos de todos os tribunais, embora [faltem processos antigos](#processos-antigos-que-nao-estao-no-datajud). Ele recebe a data de ajuizamento como cada tribunal a envia. Alguns tribunais mandam `2020-01-21T10:33:23`, outros `20200121103323`. A base não converte os dois para um formato só, e a busca por período compara as datas como se fossem palavras. Por isso, um filtro "ajuizados em 2020", escrito no primeiro formato, nunca encontra uma data escrita no segundo.
 
 **Por que passa despercebido.** A consulta responde com sucesso e devolve números plausíveis, ou zero. Não há aviso de que parte da base ficou de fora.
 
@@ -853,6 +853,34 @@ O juscraper entrega o tipo numa coluna própria do `cpopg` (`tipo_distribuicao`)
 **O efeito na pesquisa.** No TJPR, 20% das linhas da primeira página não eram do tribunal. No TJRR, as páginas 42 a 65 dos acórdãos se perdiam. No TJMG, a busca parecia vazia.
 
 *Fontes:* [#494](https://github.com/jtrecenti/juscraper/issues/494) (TJPR), [#319](https://github.com/jtrecenti/juscraper/issues/319) e [#826](https://github.com/jtrecenti/juscraper/pull/826) (TJRR), [#612](https://github.com/jtrecenti/juscraper/pull/612) (TJMG).
+
+### Processos antigos que não estão no DataJud
+
+**O que o sistema faz.** O DataJud não tem todos os processos dos tribunais. A busca por número devolve os que ele tem e não diz nada dos outros. Em 27/12/2026, foram pedidos, pelo número, processos de juizados especiais federais que existem, de uma vara por tribunal:
+
+| Tribunal | Pedidos | Encontrados |
+| --- | ---: | ---: |
+| TRF1 (Amapá) | 38 | 4 |
+| TRF2 (Rio de Janeiro) | 84 | 43 |
+| TRF3 (São Paulo) | 78 | 78 |
+| TRF4 (Paraná) | 112 | 112 |
+
+No TRF1 e no TRF2, a falta se concentra nos mais antigos:
+
+| Ano do número | TRF1, encontrados | TRF2, encontrados |
+| --- | ---: | ---: |
+| 2014 a 2016 | 0 de 14 | 0 de 11 |
+| 2017 | 0 de 8 | 4 de 25 |
+| 2018 | 1 de 12 | 24 de 33 |
+| 2019 | 3 de 4 | 15 de 15 |
+
+A cobertura também varia dentro do mesmo tribunal. Num sorteio de processos de 1º grau coletados nos portais em 2020, o DataJud tinha 15 dos 60 do TRF3, todos de 2017 e de varas em geral, e 4 dos 12 do TJRJ.
+
+**Por que passa despercebido.** A resposta vem com sucesso e com processos de verdade. Só quem compara o que pediu com o que recebeu nota a diferença, e na busca por período não há com o que comparar.
+
+**O efeito na pesquisa.** Contar os processos de 2015 a 2019 nesses tribunais dá uma série que parece crescer, quando parte do crescimento pode ser só cobertura. Antes de montar uma série histórica, compare a contagem com outra fonte, como o Justiça em Números ou o portal do tribunal.
+
+*Fonte:* [#1573](https://github.com/jtrecenti/juscraper/issues/1573). As amostras são pequenas, e não sabemos por que os processos faltam; o TRF5 não foi consultado. Na busca por número, o juscraper avisa quantos não vieram, e quais.
 
 ### Tribunal que troca de sistema: a busca antiga continua no ar, com só uma parte das decisões
 
