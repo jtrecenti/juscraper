@@ -245,8 +245,9 @@ def falha_vira_linha(exc: BaseException) -> bool:
 def repetir_resolve(exc: BaseException) -> bool:
     """Diz se repetir a chamada pode dar outro resultado para a falha ``exc``: o eixo (b) da matriz de falhas.
 
-    Não resolve a falha que propaga, salvo a interrupção manual e a falha de
-    autenticação ``passageira`` (o SSO do PJe fora do ar), nem a de motivo
+    Não resolve a falha que propaga, salvo a interrupção manual, a falha de
+    autenticação ``passageira`` (o SSO do PJe fora do ar) e o navegador por
+    instalar (instalado, a mesma chamada segue de onde parou), nem a de motivo
     em :data:`MOTIVOS_DEFINITIVOS`. Decide a coleta parcial da retomada e o
     ``ColetaParcialError`` do laço de páginas.
     """
@@ -254,7 +255,9 @@ def repetir_resolve(exc: BaseException) -> bool:
         return True
     destino = destino_da_falha(exc)
     if destino is Destino.PROPAGA:
-        return isinstance(exc, FalhaDeAutenticacaoError) and exc.passageira
+        return isinstance(exc, NavegadorIndisponivelError) or (
+            isinstance(exc, FalhaDeAutenticacaoError) and exc.passageira
+        )
     return destino is Destino.ENCERRA or motivo_falha_ou_inesperada(exc) not in MOTIVOS_DEFINITIVOS
 
 

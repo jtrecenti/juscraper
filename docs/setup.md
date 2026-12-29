@@ -75,7 +75,8 @@ Quando um método precisa de um extra que não está instalado, ele levanta
 `ExtraAusenteError` (uma subclasse de `ImportError`) com o nome do extra que
 falta instalar. Com o Playwright instalado, mas sem o Chromium dele, o STF e o
 TJPE levantam `NavegadorIndisponivelError`, que manda rodar `playwright install
-chromium`; o portal não bloqueou nada. A versão 0.7.0 trocou o nome de alguns extras; veja o
+chromium` (ou, no Linux sem as bibliotecas do sistema, `playwright install
+--with-deps chromium`); o portal não bloqueou nada. A versão 0.7.0 trocou o nome de alguns extras; veja o
 [guia de migração](api-conventions.md#extras-opcionais-renomeados-na-0-7-0).
 
 ### Extra `captcha` sem os pacotes de placa de vídeo
