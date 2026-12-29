@@ -1,6 +1,6 @@
-# CNJ: Conselho Nacional de Justiça, os dados que ele publica sobre o Judiciário
+# CNJ: Conselho Nacional de Justiça, os dados e os atos normativos que ele publica
 
-O que o juscraper coleta do CNJ: indicadores da base e base do Justiça em Números. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do CNJ: texto e ficha dos atos, atos normativos, indicadores da base e base do Justiça em Números. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,10 +14,12 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                                           | O que faz                                                                                 |
-|--------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`listar_indicadores`](../reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_indicadores)               | Lista os indicadores do Justiça em Números: a sigla e a descrição de cada coluna da base. |
-| [`listar_justica_em_numeros`](../reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_justica_em_numeros) | Lista a base do Justiça em Números, com uma linha por tribunal e ano, desde 2009.         |
+| Método                                                                                                                                           | O que faz                                                                                    |
+|--------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| [`detalhar_atos`](../reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos)                         | Traz o texto e a ficha de cada ato normativo, num pedido por ato.                            |
+| [`listar_atos`](../reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_atos)                             | Lista os atos normativos do CNJ: resoluções, recomendações, portarias, provimentos e outros. |
+| [`listar_indicadores`](../reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_indicadores)               | Lista os indicadores do Justiça em Números: a sigla e a descrição de cada coluna da base.    |
+| [`listar_justica_em_numeros`](../reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_justica_em_numeros) | Lista a base do Justiça em Números, com uma linha por tribunal e ano, desde 2009.            |
 
 ## Para continuar
 

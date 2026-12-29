@@ -3,19 +3,19 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta property="og:title" content="CNJ: Justiça em Números" />
+<meta property="og:title" content="CNJ: Justiça em Números e atos normativos" />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/cnj.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O Conselho Nacional de Justiça publica todo ano o relatório Justiça em Números e, com ele, a base de dados: uma linha por tribunal e ano, desde 2009, com mais de 1.300 indicadores (casos novos, pen..." />
-<meta name="description" content="O Conselho Nacional de Justiça publica todo ano o relatório Justiça em Números e, com ele, a base de dados: uma linha por tribunal e ano, desde 2009, com mais de 1.300 indicadores (casos novos, pen..." />
+<meta property="og:description" content="O juscraper traz duas coisas que o próprio CNJ publica: a base do Justiça em Números, nesta primeira parte, e as resoluções, portarias e outros atos. Justiça em Números: O Conselho Nacional de Just..." />
+<meta name="description" content="O juscraper traz duas coisas que o próprio CNJ publica: a base do Justiça em Números, nesta primeira parte, e as resoluções, portarias e outros atos. Justiça em Números: O Conselho Nacional de Just..." />
 
 <link rel="alternate" type="text/markdown" href="cnj.html.md">
-<link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="genindex.html"><link rel="search" title="Buscar" href="search.html"><link rel="next" title="ComunicaCNJ: Comunica, as comunicações processuais publicadas pelos tribunais (CNJ)" href="tribunais/comunica_cnj.html"><link rel="prev" title="CNJ: Conselho Nacional de Justiça, os dados que ele publica sobre o Judiciário" href="tribunais/cnj.html">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="genindex.html"><link rel="search" title="Buscar" href="search.html"><link rel="next" title="ComunicaCNJ: Comunica, as comunicações processuais publicadas pelos tribunais (CNJ)" href="tribunais/comunica_cnj.html"><link rel="prev" title="CNJ: Conselho Nacional de Justiça, os dados e os atos normativos que ele publica" href="tribunais/cnj.html">
         <link rel="canonical" href="https://jtrecenti.github.io/juscraper/cnj.html">
 
     <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
-        <title>CNJ: Justiça em Números - juscraper</title>
+        <title>CNJ: Justiça em Números e atos normativos - juscraper</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/autodoc_pydantic.css" />
@@ -467,8 +467,11 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section id="cnj-justica-em-numeros">
-<h1>CNJ: Justiça em Números<a class="headerlink" href="#cnj-justica-em-numeros" title="Link para este cabeçalho">¶</a></h1>
+          <section id="cnj-justica-em-numeros-e-atos-normativos">
+<h1>CNJ: Justiça em Números e atos normativos<a class="headerlink" href="#cnj-justica-em-numeros-e-atos-normativos" title="Link para este cabeçalho">¶</a></h1>
+<p>O juscraper traz duas coisas que o próprio CNJ publica: a base do Justiça em Números, nesta primeira parte, e as <a class="reference internal" href="#atos-normativos">resoluções, portarias e outros atos</a>.</p>
+<section id="justica-em-numeros">
+<h2>Justiça em Números<a class="headerlink" href="#justica-em-numeros" title="Link para este cabeçalho">¶</a></h2>
 <p>O Conselho Nacional de Justiça publica todo ano o relatório Justiça em Números e, com ele, a base de dados: uma linha por tribunal e ano, desde 2009, com mais de 1.300 indicadores (casos novos, pendentes, magistrados, servidores, despesa). É de onde sai o denominador de quase toda pesquisa com decisões: quantos processos o tribunal recebeu, quantos juízes ele tem.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
@@ -522,7 +525,7 @@
 </div>
 <p>Nesse exemplo, <code class="docutils literal notranslate"><span class="pre">ch</span></code> são os casos novos por 100 mil habitantes, e <code class="docutils literal notranslate"><span class="pre">mag</span></code>, os magistrados.</p>
 <section id="achar-o-indicador">
-<h2>Achar o indicador<a class="headerlink" href="#achar-o-indicador" title="Link para este cabeçalho">¶</a></h2>
+<h3>Achar o indicador<a class="headerlink" href="#achar-o-indicador" title="Link para este cabeçalho">¶</a></h3>
 <p>Cada indicador tem uma sigla. <code class="docutils literal notranslate"><span class="pre">listar_indicadores</span></code> traz todas, com a descrição do CNJ:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">indicadores</span> <span class="o">=</span> <span class="n">cnj</span><span class="o">.</span><span class="n">listar_indicadores</span><span class="p">()</span>
 <span class="n">indicadores</span><span class="p">[</span><span class="n">indicadores</span><span class="p">[</span><span class="s2">"descricao"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"casos novos"</span><span class="p">,</span> <span class="n">case</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
@@ -531,11 +534,11 @@
 <p>Os filtros aceitam um valor ou uma lista, e o <code class="docutils literal notranslate"><span class="pre">ano</span></code>, também um <code class="docutils literal notranslate"><span class="pre">range</span></code>. O que não está na base levanta erro, com os nomes parecidos, em vez de voltar vazio. Sem <code class="docutils literal notranslate"><span class="pre">indicadores</span></code>, a tabela vem com todas as colunas.</p>
 </section>
 <section id="a-copia-no-computador">
-<h2>A cópia no computador<a class="headerlink" href="#a-copia-no-computador" title="Link para este cabeçalho">¶</a></h2>
+<h3>A cópia no computador<a class="headerlink" href="#a-copia-no-computador" title="Link para este cabeçalho">¶</a></h3>
 <p>A primeira chamada baixa um arquivo de 4 MB para <code class="docutils literal notranslate"><span class="pre">~/.cache/juscraper/cnj</span></code> (outra pasta, com <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;cnj&quot;,</span> <span class="pre">cache_path=&quot;dados/cnj&quot;)</span></code>). Em outra sessão, o juscraper só abre a página do CNJ para ver se o arquivo mudou e, se não mudou, usa a cópia. Com <code class="docutils literal notranslate"><span class="pre">atualizar=False</span></code>, ele lê a última cópia sem acessar o site. O arquivo é reconhecido pelo endereço: se o CNJ trocar o conteúdo sem mudar o endereço, apague a pasta para baixá-lo de novo.</p>
 </section>
 <section id="antes-de-usar-os-numeros">
-<h2>Antes de usar os números<a class="headerlink" href="#antes-de-usar-os-numeros" title="Link para este cabeçalho">¶</a></h2>
+<h3>Antes de usar os números<a class="headerlink" href="#antes-de-usar-os-numeros" title="Link para este cabeçalho">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A base é revista.</strong> O CNJ corrige também os anos passados, e o mesmo indicador pode mudar de uma versão para outra. Cite a versão: <code class="docutils literal notranslate"><span class="pre">data_versao</span></code> é a data que o CNJ dá à base, e <code class="docutils literal notranslate"><span class="pre">arquivo_versao</span></code>, o arquivo de onde ela saiu. O CNJ também troca o arquivo sem mudar essa data: o de setembro de 2026 traz a base de 23/06/2026.</p></li>
 <li><p><strong>As somas ficam de fora.</strong> O CNJ põe na mesma tabela uma linha com a soma de cada ramo (<code class="docutils literal notranslate"><span class="pre">TJ</span></code>, <code class="docutils literal notranslate"><span class="pre">TRF</span></code>, <code class="docutils literal notranslate"><span class="pre">TRT</span></code>, <code class="docutils literal notranslate"><span class="pre">TRE</span></code>, <code class="docutils literal notranslate"><span class="pre">TJM</span></code>, <code class="docutils literal notranslate"><span class="pre">JMU</span></code>), e somar a coluna contaria tudo duas vezes. Para trazê-las, use <code class="docutils literal notranslate"><span class="pre">totais=True</span></code> ou peça a sigla, como <code class="docutils literal notranslate"><span class="pre">tribunal=&quot;TJ&quot;</span></code>.</p></li>
@@ -543,7 +546,38 @@
 <li><p><strong>O STM aparece em dois ramos.</strong> Os números dele estão na linha do ramo <code class="docutils literal notranslate"><span class="pre">Superior</span></code>. A do ramo <code class="docutils literal notranslate"><span class="pre">Militar</span> <span class="pre">da</span> <span class="pre">União</span></code>, que existe desde 2020, só traz os dados de população e PIB.</p></li>
 <li><p><strong>Nem todo tribunal começa em 2009.</strong> Em 2009 e 2010 só há os tribunais de justiça, os federais, os do trabalho, o STJ e o TST; os demais entram em 2011.</p></li>
 </ul>
-<p>O arquivo do CNJ traz também uma tabela da Justiça Federal por seção judiciária, que o juscraper não lê. Todos os parâmetros estão na <a class="reference internal" href="reference/cnj.html"><span class="std std-doc">referência</span></a>.</p>
+<p>O arquivo do CNJ traz também uma tabela da Justiça Federal por seção judiciária, que o juscraper não lê.</p>
+</section>
+</section>
+<section id="atos-normativos">
+<h2>Atos normativos<a class="headerlink" href="#atos-normativos" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">listar_atos</span></code> busca em <a class="reference external" href="https://atos.cnj.jus.br/atos">atos.cnj.jus.br</a> as resoluções, recomendações, portarias, provimentos e os demais atos do CNJ, e <code class="docutils literal notranslate"><span class="pre">detalhar_atos</span></code> traz o texto de cada um:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">atos</span> <span class="o">=</span> <span class="n">cnj</span><span class="o">.</span><span class="n">listar_atos</span><span class="p">(</span><span class="s2">"audiência de custódia"</span><span class="p">,</span> <span class="n">tipo</span><span class="o">=</span><span class="p">[</span><span class="s2">"Resolução"</span><span class="p">,</span> <span class="s2">"Recomendação"</span><span class="p">])</span>
+<span class="n">textos</span> <span class="o">=</span> <span class="n">cnj</span><span class="o">.</span><span class="n">detalhar_atos</span><span class="p">(</span><span class="n">atos</span><span class="p">[</span><span class="s2">"id_ato"</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>Os filtros são <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, <code class="docutils literal notranslate"><span class="pre">numero</span></code>, <code class="docutils literal notranslate"><span class="pre">ano</span></code>, <code class="docutils literal notranslate"><span class="pre">situacao</span></code>, <code class="docutils literal notranslate"><span class="pre">origem</span></code> e <code class="docutils literal notranslate"><span class="pre">tema</span></code>, com os nomes do formulário do portal, em qualquer caixa e sem precisar de acento. O nome que não existe levanta erro, com os parecidos. O portal só mostra 10 atos por página, e a base inteira, com cerca de 6.800 atos em dezembro de 2026, custa uns 680 pedidos: filtre antes, ou use <code class="docutils literal notranslate"><span class="pre">retomada=</span></code> para poder interromper.</p>
+<p>O texto não vem na lista e custa um pedido por ato. Por isso está em outro método: escolha os atos na tabela e peça só os que interessam.</p>
+<section id="a-redacao-de-hoje-e-as-anteriores">
+<h3>A redação de hoje e as anteriores<a class="headerlink" href="#a-redacao-de-hoje-e-as-anteriores" title="Link para este cabeçalho">¶</a></h3>
+<p>Quando outro ato altera ou revoga um trecho, o CNJ mantém a redação antiga na página, riscada. <code class="docutils literal notranslate"><span class="pre">detalhar_atos</span></code> separa as duas:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">texto</span></code> é o que não está riscado, ou seja, a redação de hoje. No ato revogado, o CNJ costuma riscar tudo, e <code class="docutils literal notranslate"><span class="pre">texto</span></code> sai vazio ou quase.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">texto_com_riscado</span></code> é a página inteira, com o riscado no lugar em que está, sem marca.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">url_original</span></code> é o PDF publicado na data do ato, e <code class="docutils literal notranslate"><span class="pre">url_compilado</span></code>, o PDF com as alterações, que só alguns atos têm.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">alteracao</span></code> diz que atos mudaram este.</p></li>
+</ul>
+</section>
+<section id="antes-de-confiar-na-busca">
+<h3>Antes de confiar na busca<a class="headerlink" href="#antes-de-confiar-na-busca" title="Link para este cabeçalho">¶</a></h3>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> é uma frase exata.</strong> A ordem das palavras conta: “custódia audiência” não acha nada. Ela procura na ementa e no texto.</p></li>
+<li><p><strong>Evite o “nº” na <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>.</strong> O portal guarda o “º” de dois jeitos, e “nº 343” só acha parte dos atos que citam a Resolução 343. Busque só “343”, ou use <code class="docutils literal notranslate"><span class="pre">numero</span></code> para achar o próprio ato.</p></li>
+<li><p><strong>A situação é a de hoje.</strong> <code class="docutils literal notranslate"><span class="pre">situacao=&quot;Vigente&quot;</span></code> não traz o ato que valia na época da sua pesquisa e foi revogado depois.</p></li>
+<li><p><strong>Nem todo ato tem tema.</strong> O filtro <code class="docutils literal notranslate"><span class="pre">tema</span></code> deixa de fora os que o CNJ não classificou, entre eles muitos dos recentes.</p></li>
+</ul>
+<p>Todos os parâmetros estão na <a class="reference internal" href="reference/cnj.html"><span class="std std-doc">referência</span></a>.</p>
+</section>
 </section>
 </section>
 
@@ -568,7 +602,7 @@
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">CNJ: Conselho Nacional de Justiça, os dados que ele publica sobre o Judiciário</div>
+                <div class="title">CNJ: Conselho Nacional de Justiça, os dados e os atos normativos que ele publica</div>
                 
               </div>
             </a>
@@ -605,10 +639,18 @@
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">CNJ: Justiça em Números</a><ul>
+<li><a class="reference internal" href="#">CNJ: Justiça em Números e atos normativos</a><ul>
+<li><a class="reference internal" href="#justica-em-numeros">Justiça em Números</a><ul>
 <li><a class="reference internal" href="#achar-o-indicador">Achar o indicador</a></li>
 <li><a class="reference internal" href="#a-copia-no-computador">A cópia no computador</a></li>
 <li><a class="reference internal" href="#antes-de-usar-os-numeros">Antes de usar os números</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#atos-normativos">Atos normativos</a><ul>
+<li><a class="reference internal" href="#a-redacao-de-hoje-e-as-anteriores">A redação de hoje e as anteriores</a></li>
+<li><a class="reference internal" href="#antes-de-confiar-na-busca">Antes de confiar na busca</a></li>
+</ul>
+</li>
 </ul>
 </li>
 </ul>

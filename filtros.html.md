@@ -655,6 +655,20 @@ Filtros de `InputCpopgTRF6`, passados por `**kwargs`.
 
 ## Agregadores
 
+<a id="inputlistaratoscnj"></a>
+
+### CNJ: `listar_atos`
+
+Filtros de `InputListarAtosCNJ`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `tipo` (`str | list[str] | None`, padrão `None`). Tipo do ato, [pelo nome da opção](api-conventions.html.md#id1): `Resolução`, `Recomendação`, `Portaria`, `Provimento`…
+* `numero` (`int | None`, padrão `None`). Só o número do ato, sem o ano.
+* `ano` (`int | None`, padrão `None`).
+* `situacao` (`str | None`, padrão `None`). Situação de hoje, [pelo nome da opção](api-conventions.html.md#id1): `Vigente`, `Alterado`, `Revogado`…
+* `origem` (`str | None`, padrão `None`). Quem editou o ato, [pelo nome da opção](api-conventions.html.md#id1): `Presidência`, `Corregedoria`…
+* `tema` (`str | None`, padrão `None`). Tema, [pelo nome da opção](api-conventions.html.md#id1), como `Gestão de Pessoas`. Muitos atos não têm tema.
+
 <a id="inputlistarjusticaemnumeroscnj"></a>
 
 ### CNJ: `listar_justica_em_numeros`

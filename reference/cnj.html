@@ -474,7 +474,7 @@
 <dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.cnj.client.</span></span><span class="sig-name descname"><span class="pre">CNJScraper</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPScraper</span></code></p>
-<p>Raspador do que o próprio CNJ publica sobre o Judiciário.</p>
+<p>Raspador do que o próprio CNJ publica: a base do Justiça em Números e os atos normativos.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.INPUT_LISTAR_JUSTICA_EM_NUMEROS">
 <span class="sig-name descname"><span class="pre">INPUT_LISTAR_JUSTICA_EM_NUMEROS</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.INPUT_LISTAR_JUSTICA_EM_NUMEROS" title="Link para esta definição">¶</a></dt>
@@ -485,6 +485,32 @@
 <dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.INPUT_LISTAR_INDICADORES">
 <span class="sig-name descname"><span class="pre">INPUT_LISTAR_INDICADORES</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.INPUT_LISTAR_INDICADORES" title="Link para esta definição">¶</a></dt>
 <dd><p>apelido de <a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarIndicadoresCNJ" title="juscraper.aggregators.cnj.schemas.InputListarIndicadoresCNJ"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputListarIndicadoresCNJ</span></code></a></p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.INPUT_LISTAR_ATOS">
+<span class="sig-name descname"><span class="pre">INPUT_LISTAR_ATOS</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.INPUT_LISTAR_ATOS" title="Link para esta definição">¶</a></dt>
+<dd><p>apelido de <a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ" title="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputListarAtosCNJ</span></code></a></p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.intervalo_entre_pedidos">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervalo_entre_pedidos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IntervaloEntrePedidos</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.intervalo_entre_pedidos" title="Link para esta definição">¶</a></dt>
+<dd><p>O intervalo que separa a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou mais os pedidos da instância ao portal.</p>
+<p>Um por instância, compartilhado entre threads; usado em
+<code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">....pedido(self.sleep_time):</span></code>; a subclasse não cria o seu.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.session">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">session</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Session" title="(em Requests v2.34.2)"><span class="pre">Session</span></a></span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.session" title="Link para esta definição">¶</a></dt>
+<dd><p>Sessão HTTP do raspador, criada por <code class="docutils literal notranslate"><span class="pre">nova_sessao</span></code> e configurada na primeira leitura.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.INPUT_DETALHAR_ATOS">
+<span class="sig-name descname"><span class="pre">INPUT_DETALHAR_ATOS</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.INPUT_DETALHAR_ATOS" title="Link para esta definição">¶</a></dt>
+<dd><p>apelido de <a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ" title="juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputDetalharAtosCNJ</span></code></a></p>
 </dd></dl>
 
 <dl class="py method">
@@ -506,14 +532,6 @@
 <dd class="field-even"><p>None</p>
 </dd>
 </dl>
-</dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.intervalo_entre_pedidos">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervalo_entre_pedidos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IntervaloEntrePedidos</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.intervalo_entre_pedidos" title="Link para esta definição">¶</a></dt>
-<dd><p>O intervalo que separa a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou mais os pedidos da instância ao portal.</p>
-<p>Um por instância, compartilhado entre threads; usado em
-<code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">....pedido(self.sleep_time):</span></code>; a subclasse não cria o seu.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -572,12 +590,6 @@ coluna não contar tudo duas vezes; <code class="docutils literal notranslate"><
 </div>
 </dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.session">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">session</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Session" title="(em Requests v2.34.2)"><span class="pre">Session</span></a></span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.session" title="Link para esta definição">¶</a></dt>
-<dd><p>Sessão HTTP do raspador, criada por <code class="docutils literal notranslate"><span class="pre">nova_sessao</span></code> e configurada na primeira leitura.</p>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.listar_indicadores">
 <span class="sig-name descname"><span class="pre">listar_indicadores</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">atualizar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.listar_indicadores" title="Link para esta definição">¶</a></dt>
@@ -606,6 +618,103 @@ coluna não contar tudo duas vezes; <code class="docutils literal notranslate"><
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">indicadores</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"cnj"</span><span class="p">)</span><span class="o">.</span><span class="n">listar_indicadores</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">indicadores</span><span class="p">[</span><span class="n">indicadores</span><span class="p">[</span><span class="s2">"descricao"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"Magistrados"</span><span class="p">)]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.listar_atos">
+<span class="sig-name descname"><span class="pre">listar_atos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.listar_atos" title="Link para esta definição">¶</a></dt>
+<dd><p>Lista os atos normativos do CNJ: resoluções, recomendações, portarias, provimentos e outros.</p>
+<p>É a busca de <a class="reference external" href="https://atos.cnj.jus.br/atos">https://atos.cnj.jus.br/atos</a>, com 10 atos por pedido, tamanho
+que o portal não deixa mudar. A primeira busca com <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, <code class="docutils literal notranslate"><span class="pre">situacao</span></code>,
+<code class="docutils literal notranslate"><span class="pre">origem</span></code> ou <code class="docutils literal notranslate"><span class="pre">tema</span></code> custa um pedido a mais, o da lista de opções.
+Sem filtro nenhum, vem a base inteira, em cerca de 680 pedidos.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Frase exata, na ementa e no texto do ato, sem diferença de
+caixa e acento. A ordem das palavras conta: <code class="docutils literal notranslate"><span class="pre">&quot;audiência</span> <span class="pre">de</span> <span class="pre">custódia&quot;</span></code>.</p></li>
+<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> traz todas.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputlistaratoscnj"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputListarAtosCNJ</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por ato, do ano mais recente para o mais antigo, com <code class="docutils literal notranslate"><span class="pre">id_ato</span></code>, que</dt><dd><p>vai para <a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos" title="juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">detalhar_atos()</span></code></a>, <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, <code class="docutils literal notranslate"><span class="pre">numero</span></code>, <code class="docutils literal notranslate"><span class="pre">data</span></code>,
+<code class="docutils literal notranslate"><span class="pre">origem</span></code>, <code class="docutils literal notranslate"><span class="pre">situacao</span></code>, <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">url</span></code>. O texto do ato
+custa um pedido por ato, em <a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos" title="juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">detalhar_atos()</span></code></a>.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido.</p></li>
+<li><p><strong>ValidationError</strong> – Filtro inválido.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – <code class="docutils literal notranslate"><span class="pre">tipo</span></code>, <code class="docutils literal notranslate"><span class="pre">situacao</span></code>, <code class="docutils literal notranslate"><span class="pre">origem</span></code> ou <code class="docutils literal notranslate"><span class="pre">tema</span></code> fora da lista
+    do portal, com os mais parecidos, antes da busca.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – Resposta que não é a lista de atos, ou página
+    vazia ou repetida dentro do total.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página lida;
+    <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> traz o que veio.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cnj</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"cnj"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">cnj</span><span class="o">.</span><span class="n">listar_atos</span><span class="p">(</span><span class="s2">"audiência de custódia"</span><span class="p">,</span> <span class="n">tipo</span><span class="o">=</span><span class="p">[</span><span class="s2">"Resolução"</span><span class="p">,</span> <span class="s2">"Recomendação"</span><span class="p">])</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos">
+<span class="sig-name descname"><span class="pre">detalhar_atos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_ato</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos" title="Link para esta definição">¶</a></dt>
+<dd><p>Traz o texto e a ficha de cada ato normativo, num pedido por ato.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>id_ato</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(em Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>None</em><em>]</em>) – Um id ou uma coleção deles, como a coluna <code class="docutils literal notranslate"><span class="pre">id_ato</span></code> de
+<a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.listar_atos" title="juscraper.aggregators.cnj.client.CNJScraper.listar_atos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_atos()</span></code></a>.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: repetir a chamada pede só os
+atos que faltam ou que falharam por motivo passageiro.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por ato, na ordem pedida. <code class="docutils literal notranslate"><span class="pre">texto</span></code> é a redação de hoje, sem</dt><dd><p>os trechos que a página risca, os que outro ato alterou ou revogou;
+<code class="docutils literal notranslate"><span class="pre">texto_com_riscado</span></code> traz tudo, sem marcar o que está riscado. No ato
+revogado, a página costuma riscar o texto inteiro, e <code class="docutils literal notranslate"><span class="pre">texto</span></code> fica
+quase vazio. A redação original e a compilada estão nos PDFs de
+<code class="docutils literal notranslate"><span class="pre">url_original</span></code> e <code class="docutils literal notranslate"><span class="pre">url_compilado</span></code>, que nem todo ato tem.
+<code class="docutils literal notranslate"><span class="pre">alteracao</span></code> diz que atos mudaram este, e <code class="docutils literal notranslate"><span class="pre">legislacao_correlata</span></code>,
+as normas ligadas a ele. O ato que falha sai numa linha só com o
+<code class="docutils literal notranslate"><span class="pre">id_ato</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">id_ato</span></code> que não é id nem coleção.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de outra coleta.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, o lote que parou antes do fim.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">cnj</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"cnj"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">atos</span> <span class="o">=</span> <span class="n">cnj</span><span class="o">.</span><span class="n">listar_atos</span><span class="p">(</span><span class="s2">"audiência de custódia"</span><span class="p">,</span> <span class="n">tipo</span><span class="o">=</span><span class="s2">"Resolução"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">textos</span> <span class="o">=</span> <span class="n">cnj</span><span class="o">.</span><span class="n">detalhar_atos</span><span class="p">(</span><span class="n">atos</span><span class="p">[</span><span class="s2">"id_ato"</span><span class="p">])</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -667,6 +776,83 @@ coluna não contar tudo duas vezes; <code class="docutils literal notranslate"><
 <dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarIndicadoresCNJ.atualizar">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">atualizar</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">True</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarIndicadoresCNJ.atualizar" title="Link para esta definição">¶</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">False</span></code> lê a cópia que já está em <code class="docutils literal notranslate"><span class="pre">cache_path</span></code>, sem nenhum pedido.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.cnj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputListarAtosCNJ</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PaginasMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">CNJScraper.listar_atos()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd><p>Frase exata, na ementa e no texto do ato, sem diferença de caixa e acento; a ordem das palavras conta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.tipo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tipo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NomeOuLista</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.tipo" title="Link para esta definição">¶</a></dt>
+<dd><p>Tipo do ato, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): <code class="docutils literal notranslate"><span class="pre">Resolução</span></code>, <code class="docutils literal notranslate"><span class="pre">Recomendação</span></code>, <code class="docutils literal notranslate"><span class="pre">Portaria</span></code>, <code class="docutils literal notranslate"><span class="pre">Provimento</span></code>…</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.numero">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroPositivo</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.numero" title="Link para esta definição">¶</a></dt>
+<dd><p>Só o número do ato, sem o ano.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.ano">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">ano</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroPositivo</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.ano" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.situacao">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">situacao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SemItemVazio</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.situacao" title="Link para esta definição">¶</a></dt>
+<dd><p>Situação de hoje, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): <code class="docutils literal notranslate"><span class="pre">Vigente</span></code>, <code class="docutils literal notranslate"><span class="pre">Alterado</span></code>, <code class="docutils literal notranslate"><span class="pre">Revogado</span></code>…</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.origem">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">origem</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SemItemVazio</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.origem" title="Link para esta definição">¶</a></dt>
+<dd><p>Quem editou o ato, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): <code class="docutils literal notranslate"><span class="pre">Presidência</span></code>, <code class="docutils literal notranslate"><span class="pre">Corregedoria</span></code>…</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.tema">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tema</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SemItemVazio</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.tema" title="Link para esta definição">¶</a></dt>
+<dd><p>Tema, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como <code class="docutils literal notranslate"><span class="pre">Gestão</span> <span class="pre">de</span> <span class="pre">Pessoas</span></code>. Muitos atos não têm tema.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.cnj.schemas.</span></span><span class="sig-name descname"><span class="pre">InputDetalharAtosCNJ</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">CNJScraper.detalhar_atos()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ.id_ato">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_ato</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">IdsDoLote</span><span class="p"><span class="pre">(</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">recusa</span></span><span class="o"><span class="pre">=</span></span><span class="pre">Recusa</span><span class="p"><span class="pre">(</span></span><span class="s"><span class="pre">'id_ato</span> <span class="pre">deve</span> <span class="pre">ser</span> <span class="pre">um</span> <span class="pre">id</span> <span class="pre">ou</span> <span class="pre">uma</span> <span class="pre">coleção</span> <span class="pre">deles</span> <span class="pre">(a</span> <span class="pre">coluna</span> <span class="pre">id_ato</span> <span class="pre">de</span> <span class="pre">listar_atos)'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'id_ato'</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">item</span></span><span class="o"><span class="pre">=</span></span><span class="pre">texto_da_celula</span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">ImpressaoNaIdentidade</span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ.id_ato" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
 </dd></dl>
 
 </dd></dl>
@@ -736,11 +922,15 @@ coluna não contar tudo duas vezes; <code class="docutils literal notranslate"><
 <li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper"><code class="docutils literal notranslate"><span class="pre">CNJScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.INPUT_LISTAR_JUSTICA_EM_NUMEROS"><code class="docutils literal notranslate"><span class="pre">CNJScraper.INPUT_LISTAR_JUSTICA_EM_NUMEROS</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.INPUT_LISTAR_INDICADORES"><code class="docutils literal notranslate"><span class="pre">CNJScraper.INPUT_LISTAR_INDICADORES</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.__init__"><code class="docutils literal notranslate"><span class="pre">CNJScraper.__init__()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.INPUT_LISTAR_ATOS"><code class="docutils literal notranslate"><span class="pre">CNJScraper.INPUT_LISTAR_ATOS</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">CNJScraper.intervalo_entre_pedidos</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.listar_justica_em_numeros"><code class="docutils literal notranslate"><span class="pre">CNJScraper.listar_justica_em_numeros()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.session"><code class="docutils literal notranslate"><span class="pre">CNJScraper.session</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.INPUT_DETALHAR_ATOS"><code class="docutils literal notranslate"><span class="pre">CNJScraper.INPUT_DETALHAR_ATOS</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.__init__"><code class="docutils literal notranslate"><span class="pre">CNJScraper.__init__()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.listar_justica_em_numeros"><code class="docutils literal notranslate"><span class="pre">CNJScraper.listar_justica_em_numeros()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.listar_indicadores"><code class="docutils literal notranslate"><span class="pre">CNJScraper.listar_indicadores()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.listar_atos"><code class="docutils literal notranslate"><span class="pre">CNJScraper.listar_atos()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos"><code class="docutils literal notranslate"><span class="pre">CNJScraper.detalhar_atos()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
@@ -755,6 +945,23 @@ coluna não contar tudo duas vezes; <code class="docutils literal notranslate"><
 </li>
 <li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarIndicadoresCNJ"><code class="docutils literal notranslate"><span class="pre">InputListarIndicadoresCNJ</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarIndicadoresCNJ.atualizar"><code class="docutils literal notranslate"><span class="pre">InputListarIndicadoresCNJ.atualizar</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ"><code class="docutils literal notranslate"><span class="pre">InputListarAtosCNJ</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputListarAtosCNJ.pesquisa</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.tipo"><code class="docutils literal notranslate"><span class="pre">InputListarAtosCNJ.tipo</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.numero"><code class="docutils literal notranslate"><span class="pre">InputListarAtosCNJ.numero</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.ano"><code class="docutils literal notranslate"><span class="pre">InputListarAtosCNJ.ano</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.situacao"><code class="docutils literal notranslate"><span class="pre">InputListarAtosCNJ.situacao</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.origem"><code class="docutils literal notranslate"><span class="pre">InputListarAtosCNJ.origem</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.tema"><code class="docutils literal notranslate"><span class="pre">InputListarAtosCNJ.tema</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.retomada"><code class="docutils literal notranslate"><span class="pre">InputListarAtosCNJ.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ.paginas"><code class="docutils literal notranslate"><span class="pre">InputListarAtosCNJ.paginas</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ"><code class="docutils literal notranslate"><span class="pre">InputDetalharAtosCNJ</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ.id_ato"><code class="docutils literal notranslate"><span class="pre">InputDetalharAtosCNJ.id_ato</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ.retomada"><code class="docutils literal notranslate"><span class="pre">InputDetalharAtosCNJ.retomada</span></code></a></li>
 </ul>
 </li>
 </ul>

@@ -1203,7 +1203,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Nome        | Funcionalidades Disponíveis                                                         |
 |-------------|-------------------------------------------------------------------------------------|
-| CNJ         | listar_indicadores, listar_justica_em_numeros                                       |
+| CNJ         | detalhar_atos, listar_atos, listar_indicadores, listar_justica_em_numeros           |
 | ComunicaCNJ | listar_comunicacoes                                                                 |
 | Datajud     | contar_processos, listar_processos                                                  |
 | Falcao      | listar_decisoes                                                                     |
@@ -7092,9 +7092,9 @@ TRF6 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.54s/it]
 
 # tribunais/cnj.html.md
 
-# CNJ: Conselho Nacional de Justiça, os dados que ele publica sobre o Judiciário
+# CNJ: Conselho Nacional de Justiça, os dados e os atos normativos que ele publica
 
-O que o juscraper coleta do CNJ: indicadores da base e base do Justiça em Números. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do CNJ: texto e ficha dos atos, atos normativos, indicadores da base e base do Justiça em Números. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -7108,10 +7108,12 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                                           | O que faz                                                                                 |
-|--------------------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------|
-| [`listar_indicadores`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_indicadores)               | Lista os indicadores do Justiça em Números: a sigla e a descrição de cada coluna da base. |
-| [`listar_justica_em_numeros`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_justica_em_numeros) | Lista a base do Justiça em Números, com uma linha por tribunal e ano, desde 2009.         |
+| Método                                                                                                                                           | O que faz                                                                                    |
+|--------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|
+| [`detalhar_atos`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos)                         | Traz o texto e a ficha de cada ato normativo, num pedido por ato.                            |
+| [`listar_atos`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_atos)                             | Lista os atos normativos do CNJ: resoluções, recomendações, portarias, provimentos e outros. |
+| [`listar_indicadores`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_indicadores)               | Lista os indicadores do Justiça em Números: a sigla e a descrição de cada coluna da base.    |
+| [`listar_justica_em_numeros`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_justica_em_numeros) | Lista a base do Justiça em Números, com uma linha por tribunal e ano, desde 2009.            |
 
 ## Para continuar
 
@@ -7123,7 +7125,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 # cnj.html.md
 
-# CNJ: Justiça em Números
+# CNJ: Justiça em Números e atos normativos
+
+O juscraper traz duas coisas que o próprio CNJ publica: a base do Justiça em Números, nesta primeira parte, e as [resoluções, portarias e outros atos]().
+
+## Justiça em Números
 
 O Conselho Nacional de Justiça publica todo ano o relatório Justiça em Números e, com ele, a base de dados: uma linha por tribunal e ano, desde 2009, com mais de 1.300 indicadores (casos novos, pendentes, magistrados, servidores, despesa). É de onde sai o denominador de quase toda pesquisa com decisões: quantos processos o tribunal recebeu, quantos juízes ele tem.
 
@@ -7142,7 +7148,7 @@ df = cnj.listar_justica_em_numeros(ano=2025, ramo="Estadual", indicadores=["ch",
 
 Nesse exemplo, `ch` são os casos novos por 100 mil habitantes, e `mag`, os magistrados.
 
-## Achar o indicador
+### Achar o indicador
 
 Cada indicador tem uma sigla. `listar_indicadores` traz todas, com a descrição do CNJ:
 
@@ -7153,11 +7159,11 @@ indicadores[indicadores["descricao"].str.contains("casos novos", case=False)]
 
 Os filtros aceitam um valor ou uma lista, e o `ano`, também um `range`. O que não está na base levanta erro, com os nomes parecidos, em vez de voltar vazio. Sem `indicadores`, a tabela vem com todas as colunas.
 
-## A cópia no computador
+### A cópia no computador
 
 A primeira chamada baixa um arquivo de 4 MB para `~/.cache/juscraper/cnj` (outra pasta, com `jus.scraper("cnj", cache_path="dados/cnj")`). Em outra sessão, o juscraper só abre a página do CNJ para ver se o arquivo mudou e, se não mudou, usa a cópia. Com `atualizar=False`, ele lê a última cópia sem acessar o site. O arquivo é reconhecido pelo endereço: se o CNJ trocar o conteúdo sem mudar o endereço, apague a pasta para baixá-lo de novo.
 
-## Antes de usar os números
+### Antes de usar os números
 
 - **A base é revista.** O CNJ corrige também os anos passados, e o mesmo indicador pode mudar de uma versão para outra. Cite a versão: `data_versao` é a data que o CNJ dá à base, e `arquivo_versao`, o arquivo de onde ela saiu. O CNJ também troca o arquivo sem mudar essa data: o de setembro de 2026 traz a base de 23/06/2026.
 - **As somas ficam de fora.** O CNJ põe na mesma tabela uma linha com a soma de cada ramo (`TJ`, `TRF`, `TRT`, `TRE`, `TJM`, `JMU`), e somar a coluna contaria tudo duas vezes. Para trazê-las, use `totais=True` ou peça a sigla, como `tribunal="TJ"`.
@@ -7165,7 +7171,38 @@ A primeira chamada baixa um arquivo de 4 MB para `~/.cache/juscraper/cnj` (outra
 - **O STM aparece em dois ramos.** Os números dele estão na linha do ramo `Superior`. A do ramo `Militar da União`, que existe desde 2020, só traz os dados de população e PIB.
 - **Nem todo tribunal começa em 2009.** Em 2009 e 2010 só há os tribunais de justiça, os federais, os do trabalho, o STJ e o TST; os demais entram em 2011.
 
-O arquivo do CNJ traz também uma tabela da Justiça Federal por seção judiciária, que o juscraper não lê. Todos os parâmetros estão na [referência](reference/cnj.html.md).
+O arquivo do CNJ traz também uma tabela da Justiça Federal por seção judiciária, que o juscraper não lê.
+
+## Atos normativos
+
+`listar_atos` busca em [atos.cnj.jus.br](https://atos.cnj.jus.br/atos) as resoluções, recomendações, portarias, provimentos e os demais atos do CNJ, e `detalhar_atos` traz o texto de cada um:
+
+```python
+atos = cnj.listar_atos("audiência de custódia", tipo=["Resolução", "Recomendação"])
+textos = cnj.detalhar_atos(atos["id_ato"])
+```
+
+Os filtros são `tipo`, `numero`, `ano`, `situacao`, `origem` e `tema`, com os nomes do formulário do portal, em qualquer caixa e sem precisar de acento. O nome que não existe levanta erro, com os parecidos. O portal só mostra 10 atos por página, e a base inteira, com cerca de 6.800 atos em dezembro de 2026, custa uns 680 pedidos: filtre antes, ou use `retomada=` para poder interromper.
+
+O texto não vem na lista e custa um pedido por ato. Por isso está em outro método: escolha os atos na tabela e peça só os que interessam.
+
+### A redação de hoje e as anteriores
+
+Quando outro ato altera ou revoga um trecho, o CNJ mantém a redação antiga na página, riscada. `detalhar_atos` separa as duas:
+
+- `texto` é o que não está riscado, ou seja, a redação de hoje. No ato revogado, o CNJ costuma riscar tudo, e `texto` sai vazio ou quase.
+- `texto_com_riscado` é a página inteira, com o riscado no lugar em que está, sem marca.
+- `url_original` é o PDF publicado na data do ato, e `url_compilado`, o PDF com as alterações, que só alguns atos têm.
+- `alteracao` diz que atos mudaram este.
+
+### Antes de confiar na busca
+
+- **`pesquisa` é uma frase exata.** A ordem das palavras conta: “custódia audiência” não acha nada. Ela procura na ementa e no texto.
+- **Evite o “nº” na `pesquisa`.** O portal guarda o “º” de dois jeitos, e “nº 343” só acha parte dos atos que citam a Resolução 343. Busque só “343”, ou use `numero` para achar o próprio ato.
+- **A situação é a de hoje.** `situacao="Vigente"` não traz o ato que valia na época da sua pesquisa e foi revogado depois.
+- **Nem todo ato tem tema.** O filtro `tema` deixa de fora os que o CNJ não classificou, entre eles muitos dos recentes.
+
+Todos os parâmetros estão na [referência](reference/cnj.html.md).
 
 
 # tribunais/comunica_cnj.html.md
@@ -9481,6 +9518,20 @@ Filtros de `InputCpopgTRF6`, passados por `**kwargs`.
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 ## Agregadores
+
+<a id="inputlistaratoscnj"></a>
+
+### CNJ: `listar_atos`
+
+Filtros de `InputListarAtosCNJ`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `tipo` (`str | list[str] | None`, padrão `None`). Tipo do ato, [pelo nome da opção](api-conventions.html.md#id1): `Resolução`, `Recomendação`, `Portaria`, `Provimento`…
+* `numero` (`int | None`, padrão `None`). Só o número do ato, sem o ano.
+* `ano` (`int | None`, padrão `None`).
+* `situacao` (`str | None`, padrão `None`). Situação de hoje, [pelo nome da opção](api-conventions.html.md#id1): `Vigente`, `Alterado`, `Revogado`…
+* `origem` (`str | None`, padrão `None`). Quem editou o ato, [pelo nome da opção](api-conventions.html.md#id1): `Presidência`, `Corregedoria`…
+* `tema` (`str | None`, padrão `None`). Tema, [pelo nome da opção](api-conventions.html.md#id1), como `Gestão de Pessoas`. Muitos atos não têm tema.
 
 <a id="inputlistarjusticaemnumeroscnj"></a>
 
@@ -13480,6 +13531,7 @@ No TJPB, as aspas não mudam nada, e não há como pedir a frase. O TJMT não fo
 - **TRF3:** o servidor ignora o código da opção escolhida na lista do formulário e pesquisa só o texto que o formulário copia para um campo escondido. Quem envia só o código recebe a busca sem aquele filtro.
 - **TJMG:** a jurisprudência lê o termo de busca em ISO-8859-1, uma codificação antiga de texto. O termo com acento enviado em UTF-8, o padrão dos programas de hoje, dá zero resultados, sem erro: em 24/12/2026, na busca de setembro de 2024, “usucapião” dava 0 em UTF-8 e 158 em ISO-8859-1, os mesmos 158 de “usucapiao” sem acento. O juscraper envia na codificação do portal.
 - **TJTO:** o filtro “1º grau” traz também as decisões das turmas recursais, que julgam recursos, e a página só as distingue pela competência “TURMAS RECURSAIS”. Quem busca acórdãos no 1º grau recebe só os delas: em 26/12/2026, os 14 acórdãos de 1º grau com “despejo” eram todos de turma recursal. O portal tem filtro para ver só as turmas, e não para tirá-las. O juscraper as entrega na busca de 2º grau, com a instância em cada linha, e as tira da busca de 1º grau.
+- **CNJ, busca de atos normativos:** o número escrito com o ano, “76/2009”, é ignorado, e vem a base inteira, com cerca de 6.800 atos; só “76” filtra. O endereço da busca com um campo do formulário a menos, mesmo vazio, responde que não há ato nenhum, sem erro; os links de página do próprio portal são assim, e quem os abre vê a lista vazia. O “º” foi gravado de duas formas, e “nº 343” acha só parte dos atos que citam essa resolução: “nº 343”, o código do mesmo sinal, acha outros (28/12/2026). O juscraper só aceita o número inteiro e envia todos os campos ([#1565](https://github.com/jtrecenti/juscraper/issues/1565)).
 - **TJRJ:** trocar a origem e o ano na mesma consulta faz o ano voltar para o corrente.
 - **TJRJ:** com os acórdãos desmarcados, sobram alguns documentos que a lista rotula como “Acórdão”. Em 18/12/2026, na busca criminal de “dano moral” em 2025, os 3.665 resultados caíam para 2, os dois rotulados “Acórdão”; na busca cível de 2024, dos 6.365 que sobravam dos 78.523, a primeira página trazia um acórdão. Aqui o filtro não falha: a linha mostra a primeira decisão do processo, e a monocrática que casou é outra (ver **O total conta processos, e as páginas andam por decisões**). Quem separa acórdãos de monocráticas pelo filtro e quem separa pela coluna do tipo chegam a números um pouco diferentes. O juscraper entrega o tipo como o portal o rotula, e o de cada decisão do processo em `decisoes`.
 - **eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS):** na jurisprudência de 2º grau, o servidor ignora a caixa onde se digita o código da comarca e filtra só pela comarca que o formulário guarda num campo escondido quando ela é escolhida na lista. Quem envia só a caixa recebe o tribunal inteiro: em 17/12/2026, no TJSP, a busca por um assunto com julgamento em 2025 trouxe os mesmos 38.829 acórdãos com e sem a comarca de Campinas, 17 comarcas diferentes já na primeira página; pelo campo escondido, vieram 1.020, todos de Campinas. Os outros cinco tribunais nem mostram a comarca no formulário, mas o servidor filtra pelo mesmo campo escondido. O juscraper envia a comarca nesse campo. O relator e o juiz prolator da jurisprudência de 2º grau, e o magistrado da de 1º grau, seguem a mesma regra: só filtra a pessoa escolhida na lista, e não a caixa de digitação. No 2º grau, a pessoa tem um código para o Tribunal e outro para o Colégio Recursal, e cada busca lê só o da sua origem: em 17/12/2026, no TJSP, o código de uma relatora no campo do Colégio Recursal deu zero acórdãos na busca do Tribunal, onde o outro código deu 12. O juscraper envia a pessoa no campo da lista, com os dois códigos.
@@ -14183,19 +14235,22 @@ A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arqui
 
 Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.
 
+O texto dos atos do CNJ também custa um pedido por ato, em `detalhar_atos`: a lista já traz a ementa, para escolher antes ([CNJ](cnj.html.md#atos-normativos)).
+
 ## Onde a página não pode ser maior
 
 Nestes tribunais, tentamos e não deu, ou não compensa:
 
-| Tribunal    |   Página | O que acontece com uma maior                                        |
-|-------------|----------|---------------------------------------------------------------------|
-| TJPB e TJRN |       10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026)            |
-| TJPI        |       25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026)            |
-| TJRR        |       10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026)   |
-| TJPR        |       50 | o portal manda sempre 50                                            |
-| TJPE        |      100 | com 500, o portal responde com erro (HTTP 500)                      |
-| TJPA        |      100 | com 500, a página leva 48 segundos (22/12/2026)                     |
-| TJRS        |       10 | 10 decisões, com o texto completo, já chegam a 13,9 MB (25/12/2026) |
+| Tribunal          |   Página | O que acontece com uma maior                                        |
+|-------------------|----------|---------------------------------------------------------------------|
+| CNJ `listar_atos` |       10 | o portal ignora o tamanho pedido e manda 10 (28/12/2026)            |
+| TJPB e TJRN       |       10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026)            |
+| TJPI              |       25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026)            |
+| TJRR              |       10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026)   |
+| TJPR              |       50 | o portal manda sempre 50                                            |
+| TJPE              |      100 | com 500, o portal responde com erro (HTTP 500)                      |
+| TJPA              |      100 | com 500, a página leva 48 segundos (22/12/2026)                     |
+| TJRS              |       10 | 10 decisões, com o texto completo, já chegam a 13,9 MB (25/12/2026) |
 
 ## Pedidos que parecem sobrar, mas ficam
 
@@ -31013,7 +31068,7 @@ Referência completa do raspador do CNJ. Para uma visão geral, com exemplos e i
 
 Base: `HTTPScraper`
 
-Raspador do que o próprio CNJ publica sobre o Judiciário.
+Raspador do que o próprio CNJ publica: a base do Justiça em Números e os atos normativos.
 
 #### INPUT_LISTAR_JUSTICA_EM_NUMEROS
 
@@ -31022,6 +31077,25 @@ apelido de [`InputListarJusticaEmNumerosCNJ`](reference/cnj.html.md#juscraper.ag
 #### INPUT_LISTAR_INDICADORES
 
 apelido de [`InputListarIndicadoresCNJ`](reference/cnj.html.md#juscraper.aggregators.cnj.schemas.InputListarIndicadoresCNJ)
+
+#### INPUT_LISTAR_ATOS
+
+apelido de [`InputListarAtosCNJ`](reference/cnj.html.md#juscraper.aggregators.cnj.schemas.InputListarAtosCNJ)
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
+
+Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
+
+#### INPUT_DETALHAR_ATOS
+
+apelido de [`InputDetalharAtosCNJ`](reference/cnj.html.md#juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ)
 
 #### \_\_init_\_(`*`, cache_path=None, sleep_time=1.0, politica=None)
 
@@ -31036,13 +31110,6 @@ Cria o raspador.
     `{"documento": {"timeout": 300}}`.
 * **Tipo de retorno:**
   None
-
-#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
-
-O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
-
-Um por instância, compartilhado entre threads; usado em
-`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
 
 #### listar_justica_em_numeros(`*`, ano=None, ramo=None, tribunal=None, indicadores=None, \*\*kwargs)
 
@@ -31089,10 +31156,6 @@ ela liga para outro. O CNJ revê a base, também nos anos passados: cite a
 >>> df = cnj.listar_justica_em_numeros(ano=range(2020, 2026), ramo="Estadual", indicadores=["ch", "mag"])
 ```
 
-#### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
-
-Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
-
 #### listar_indicadores(`*`, atualizar=True)
 
 Lista os indicadores do Justiça em Números: a sigla e a descrição de cada coluna da base.
@@ -31117,6 +31180,80 @@ Vem no mesmo arquivo da base, e não custa outro download.
 >>> import juscraper as jus
 >>> indicadores = jus.scraper("cnj").listar_indicadores()
 >>> indicadores[indicadores["descricao"].str.contains("Magistrados")]
+```
+
+#### listar_atos(pesquisa=None, paginas=None, \*\*kwargs)
+
+Lista os atos normativos do CNJ: resoluções, recomendações, portarias, provimentos e outros.
+
+É a busca de [https://atos.cnj.jus.br/atos](https://atos.cnj.jus.br/atos), com 10 atos por pedido, tamanho
+que o portal não deixa mudar. A primeira busca com `tipo`, `situacao`,
+`origem` ou `tema` custa um pedido a mais, o da lista de opções.
+Sem filtro nenhum, vem a base inteira, em cerca de 680 pedidos.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Frase exata, na ementa e no texto do ato, sem diferença de
+    caixa e acento. A ordem das palavras conta: `"audiência de custódia"`.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` traz todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputlistaratoscnj) de `InputListarAtosCNJ`.
+* **Retorna:**
+  Uma linha por ato, do ano mais recente para o mais antigo, com `id_ato`, que
+  : vai para [`detalhar_atos()`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos), `tipo`, `numero`, `data`,
+    `origem`, `situacao`, `ementa` e `url`. O texto do ato
+    custa um pedido por ato, em [`detalhar_atos()`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.detalhar_atos).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
+  * **ValidationError** – Filtro inválido.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `tipo`, `situacao`, `origem` ou `tema` fora da lista
+        do portal, com os mais parecidos, antes da busca.
+  * [**PaginaInesperadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta que não é a lista de atos, ou página
+        vazia ou repetida dentro do total.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página lida;
+        `.resultado` traz o que veio.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> cnj = jus.scraper("cnj")
+>>> df = cnj.listar_atos("audiência de custódia", tipo=["Resolução", "Recomendação"])
+```
+
+#### detalhar_atos(id_ato, `*`, retomada=None)
+
+Traz o texto e a ficha de cada ato normativo, num pedido por ato.
+
+* **Parâmetros:**
+  * **id_ato** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *None* *]*) – Um id ou uma coleção deles, como a coluna `id_ato` de
+    [`listar_atos()`](reference/cnj.html.md#juscraper.aggregators.cnj.client.CNJScraper.listar_atos).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetir a chamada pede só os
+    atos que faltam ou que falharam por motivo passageiro.
+* **Retorna:**
+  Uma linha por ato, na ordem pedida. `texto` é a redação de hoje, sem
+  : os trechos que a página risca, os que outro ato alterou ou revogou;
+    `texto_com_riscado` traz tudo, sem marcar o que está riscado. No ato
+    revogado, a página costuma riscar o texto inteiro, e `texto` fica
+    quase vazio. A redação original e a compilada estão nos PDFs de
+    `url_original` e `url_compilado`, que nem todo ato tem.
+    `alteracao` diz que atos mudaram este, e `legislacao_correlata`,
+    as normas ligadas a ele. O ato que falha sai numa linha só com o
+    `id_ato` e `motivo_falha`, num `UserWarning` ao fim.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `id_ato` que não é id nem coleção.
+  * [**PastaRecusadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra coleta.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, o lote que parou antes do fim.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> cnj = jus.scraper("cnj")
+>>> atos = cnj.listar_atos("audiência de custódia", tipo="Resolução")
+>>> textos = cnj.detalhar_atos(atos["id_ato"])
 ```
 
 ## Schemas de entrada
@@ -31162,6 +31299,56 @@ Filtros de `CNJScraper.listar_indicadores()`.
 #### *field* atualizar *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
 `False` lê a cópia que já está em `cache_path`, sem nenhum pedido.
+
+### *pydantic model* juscraper.aggregators.cnj.schemas.InputListarAtosCNJ
+
+Base: `PaginasMixin`, `RetomadaMixin`
+
+Filtros de `CNJScraper.listar_atos()`.
+
+#### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= ''*
+
+Frase exata, na ementa e no texto do ato, sem diferença de caixa e acento; a ordem das palavras conta.
+
+#### *field* tipo *: NomeOuLista* *= None*
+
+Tipo do ato, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): `Resolução`, `Recomendação`, `Portaria`, `Provimento`…
+
+#### *field* numero *: InteiroPositivo | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Só o número do ato, sem o ano.
+
+#### *field* ano *: InteiroPositivo | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* situacao *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
+
+Situação de hoje, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): `Vigente`, `Alterado`, `Revogado`…
+
+#### *field* origem *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
+
+Quem editou o ato, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): `Presidência`, `Corregedoria`…
+
+#### *field* tema *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
+
+Tema, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como `Gestão de Pessoas`. Muitos atos não têm tema.
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+### *pydantic model* juscraper.aggregators.cnj.schemas.InputDetalharAtosCNJ
+
+Base: `RetomadaMixin`
+
+Filtros de `CNJScraper.detalhar_atos()`.
+
+#### *field* id_ato *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], IdsDoLote([str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None), recusa=Recusa('id_ato deve ser um id ou uma coleção deles (a coluna id_ato de listar_atos)', 'id_ato'), item=texto_da_celula), ImpressaoNaIdentidade()]* *[Required]*
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 
 # reference/comunica_cnj.html.md
