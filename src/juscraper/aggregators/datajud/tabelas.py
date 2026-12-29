@@ -43,7 +43,7 @@ def movimentos_de(processos: pd.DataFrame) -> Iterator[tuple[dict[str, Any], lis
         # e o código desempata os do mesmo instante, para a mesma coleta dar sempre a mesma tabela.
         yield (
             {str(chave): valor for chave, valor in registro.items()},
-            sorted(movimentos, key=lambda m: (str(m.get("dataHora") or "9999"), m.get("codigo") or 0)),
+            sorted(movimentos, key=lambda m: (str(m.get("dataHora") or "9999"), m.get("codigo") or -1)),
         )
 
 
