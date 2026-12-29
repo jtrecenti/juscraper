@@ -43,6 +43,45 @@ facetas = stf.listar_facetas("pejotização")
 facetas[facetas["faceta"] == "ministro_facet"]
 ```
 
+## Uma linha pode valer por várias decisões
+
+O STF junta decisões iguais numa linha só. A linha é a de um dos processos, e as
+decisões dos outros ficam numa lista dentro dela, "no mesmo sentido". Duas colunas
+mostram a lista:
+
+- `n_decisoes`: quantas decisões a linha reúne, contando a dela. É `1` na linha sem
+  lista.
+- `processos_mesmo_sentido`: os outros processos, como `["ARE 1439105 AgR"]`.
+
+O texto do portal, com a data, o relator e a publicação de cada decisão, continua em
+`documental_acordao_mesmo_sentido_lista_texto` e, nas monocráticas, em
+`documental_decisao_mesmo_sentido_lista_texto`.
+
+```python
+df = stf.listar_decisoes('"ARE 1439105"')
+
+df["n_decisoes"].sum()     # as decisões; len(df) conta as linhas
+
+# As linhas de um processo, também quando ele só está na lista de outro.
+numero = "ARE 1439105"
+na_linha = df["processo"].str.startswith(numero)
+na_lista = df["processos_mesmo_sentido"].map(lambda lista: any(p.startswith(numero) for p in lista))
+df[na_linha | na_lista]
+```
+
+- **O aviso.** Quando a busca traz linhas assim, sai um
+  `LinhaComVariasDecisoesWarning`, com o número de linhas e de decisões. Para
+  silenciá-lo, use `warnings.filterwarnings("ignore", category=...)`, com a classe
+  importada de `juscraper.courts.stf.exceptions`.
+- **Somar não conta em dobro, no que medimos.** Em 28/12/2026, das 781 decisões
+  que estavam nas listas de 8 buscas por número de processo, nenhuma tinha linha
+  própria nem se repetia em outra lista.
+- **`contar_decisoes` e `listar_facetas` contam linhas.** O portal não dá o total com
+  as listas. Para tê-lo, é preciso coletar e somar `n_decisoes`.
+- **A soma pode não chegar à estatística do STF.** No 1º semestre de 2025, a busca
+  tinha 5.191 linhas de acórdãos, e o tribunal informa 11.353 decisões colegiadas.
+  Não medimos quanto dessa diferença vem das listas.
+
 ## Coletar e retomar
 
 ```python

@@ -37,7 +37,7 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.pagination import baixar_com_retomada, maior_pagina, paginas_no_intervalo, tabela_da_retomada
 from ...utils.pagination.chaves import chave_canonica, chave_da_janela
 from .download import MAX_REGISTROS, build_payload, traduzir_operadores
-from .parse import parse_decisoes, tabela_de_decisoes
+from .parse import avisar_linhas_com_varias_decisoes, com_decisoes_da_linha, parse_decisoes, tabela_de_decisoes
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -183,9 +183,13 @@ class Coleta:
     def run(self) -> pd.DataFrame:
         """As linhas de todas as janelas, conferidas; com ``retomada``, lidas da pasta."""
         brutos = baixar_com_retomada(self.inp, tribunal="STF", metodo="listar_decisoes", baixar=self._baixar)
-        return tabela_da_retomada(
+        tabela = tabela_da_retomada(
             brutos, self._tabela, tribunal="STF", metodo="listar_decisoes",
         )
+        # De novo na tabela inteira: as páginas gravadas por uma versão anterior não têm as duas colunas.
+        tabela = com_decisoes_da_linha(tabela)
+        avisar_linhas_com_varias_decisoes(tabela)
+        return tabela
 
     def _baixar(self, retomada: Retomada | None) -> list[dict]:
         self.retomada = retomada

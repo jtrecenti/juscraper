@@ -231,6 +231,12 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         Cada chamada traz uma das duas bases. Para saber quantos documentos há em
         cada uma, use :meth:`contar_decisoes`.
 
+        Uma linha pode valer por várias decisões: o portal junta as iguais na linha
+        de um dos processos e lista as outras "no mesmo sentido". ``n_decisoes`` diz
+        quantas são, e ``processos_mesmo_sentido``, os outros processos, que não têm
+        linha própria; um ``LinhaComVariasDecisoesWarning`` (subclasse de
+        ``UserWarning``) avisa quando há linhas assim.
+
         Args:
             pesquisa: Termos na sintaxe do portal: ``$`` como curinga
                 (``terceiriz$``), ``ou`` como disjunção, ``AND``/``NOT`` e aspas do
@@ -276,7 +282,9 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
                 (ementa, relatório, votos e extrato de ata) sai em
                 ``inteiro_teor``, salvo com ``incluir_inteiro_teor=False``; é
                 ``None`` em quase todos os julgados até 2011, de que o índice do
-                STF não tem o texto. O restante do ``_source`` da API sai com o
+                STF não tem o texto. ``n_decisoes`` conta a decisão da linha e as
+                da lista "no mesmo sentido", e ``processos_mesmo_sentido`` traz a
+                classe, o número e o incidente de cada uma da lista. O restante do ``_source`` da API sai com o
                 nome dela.
 
         Examples: Exemplo
@@ -322,6 +330,9 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
                 nomes são os valores de ``base`` em :meth:`listar_decisoes`, que
                 não lista súmulas nem informativos. As súmulas não têm classe, nem
                 os informativos, data de publicação: com esses filtros, saem ``0``.
+                Documento não é decisão: o portal junta decisões iguais num só, e
+                a contagem fica abaixo do número de decisões. Para somá-las, use
+                ``n_decisoes`` de :meth:`listar_decisoes`.
 
         Examples: Exemplo
             >>> import juscraper as jus

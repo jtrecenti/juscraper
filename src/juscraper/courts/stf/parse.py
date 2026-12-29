@@ -1,12 +1,16 @@
 """Conversao das respostas da API de jurisprudencia do STF em linhas."""
 from __future__ import annotations
 
+import re
+
 from juscraper.common.avisos import avisar
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, clean_document_text
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.tabelas import coerce_iso_date_columns, tabela
 from juscraper.utils.pagination import contagem_json
+
+from .exceptions import LinhaComVariasDecisoesWarning
 
 # Chaves do ``_source`` renomeadas para os nomes canonicos do projeto. As demais
 # (``decisao_texto``, ``inteiro_teor_url``, ``base``, ``orgao_julgador``,
@@ -22,6 +26,16 @@ _RENOMEAR = {
 
 CAMPO_INTEIRO_TEOR = "inteiro_teor_texto"
 """O texto do acórdão no índice; as monocráticas não o têm."""
+
+COLUNAS_MESMO_SENTIDO = (
+    "documental_acordao_mesmo_sentido_lista_texto",
+    "documental_decisao_mesmo_sentido_lista_texto",
+)
+"""A lista "no mesmo sentido" de cada base: as decisões iguais que o portal não mostra em linha própria."""
+
+# O começo de cada decisão da lista: a classe, o número e os incidentes ("ARE 1439105 AgR-ED"). Para antes de
+# "PROCESSO ELETRÔNICO", e as outras linhas da decisão (o julgamento e o DJe) vêm recuadas.
+_DECISAO_DA_LISTA = re.compile(r"[A-Za-z]+ \d+(?: (?![A-ZÀ-Ú]{5,}\b)[A-Za-z]\S*)*")
 
 AGG_BASE = "base_agg"
 """A agregação que conta os documentos de cada base."""
@@ -78,7 +92,8 @@ def tabela_de_decisoes(linhas: list[dict], *, com_inteiro_teor: bool = False) ->
     """O DataFrame das linhas de :func:`parse_decisoes`, com ``data_julgamento`` e ``data_publicacao`` em ``date``.
 
     Sem linha, vazio com :data:`COLUNAS_BUSCA_VAZIA`. ``com_inteiro_teor``, a coluna ``inteiro_teor``
-    sai sempre, e a resposta com linhas que não a traz emite aviso.
+    sai sempre, e a resposta com linhas que não a traz emite aviso. ``n_decisoes`` e ``processos_mesmo_sentido``
+    vêm de :func:`com_decisoes_da_linha`.
     """
     df = coerce_iso_date_columns(
         tabela(linhas, COLUNAS_BUSCA_VAZIA), ["data_julgamento", "data_publicacao"], com_hora=True
@@ -90,7 +105,45 @@ def tabela_de_decisoes(linhas: list[dict], *, com_inteiro_teor: bool = False) ->
                 "O portal pode ter mudado."
             )
         df["inteiro_teor"] = None
-    return df
+    return com_decisoes_da_linha(df)
+
+
+def _textos_das_listas(df: pd.DataFrame) -> list[str]:
+    """O texto da lista "no mesmo sentido" de cada linha; ``""`` na que não a tem."""
+    listas = [df[coluna] for coluna in COLUNAS_MESMO_SENTIDO if coluna in df.columns]
+    if not listas:
+        return [""] * len(df)
+    return ["\n".join(t for t in textos if isinstance(t, str)).strip() for textos in zip(*listas, strict=True)]
+
+
+def com_decisoes_da_linha(df: pd.DataFrame) -> pd.DataFrame:
+    """Acrescenta ``n_decisoes`` e ``processos_mesmo_sentido``, lidas das listas de :data:`COLUNAS_MESMO_SENTIDO`."""
+    processos = [
+        [achado.group() for linha in texto.splitlines() if (achado := _DECISAO_DA_LISTA.match(linha))]
+        for texto in _textos_das_listas(df)
+    ]
+    return df.assign(
+        n_decisoes=pd.Series([1 + len(p) for p in processos], index=df.index, dtype="int64"),
+        processos_mesmo_sentido=pd.Series(processos, index=df.index, dtype="object"),
+    )
+
+
+def avisar_linhas_com_varias_decisoes(df: pd.DataFrame) -> None:
+    """Avisa quantas linhas de :func:`com_decisoes_da_linha` valem por mais de uma decisão, e quantas são ao todo."""
+    com_lista = df["n_decisoes"] > 1
+    if com_lista.any():
+        avisar(
+            f"STF: {com_lista.sum()} de {len(df)} linha(s) valem por mais de uma decisão, porque o portal junta as "
+            f"iguais: são {df['n_decisoes'].sum()} decisões ao todo. Some n_decisoes para contar e procure o "
+            "processo também em processos_mesmo_sentido.",
+            LinhaComVariasDecisoesWarning,
+        )
+    ilegiveis = sum(bool(texto) and not lida for texto, lida in zip(_textos_das_listas(df), com_lista, strict=True))
+    if ilegiveis:
+        avisar(
+            f"STF: a lista de decisões no mesmo sentido de {ilegiveis} linha(s) não foi lida, e n_decisoes conta a "
+            "menos nelas. O portal pode ter mudado."
+        )
 
 
 def parse_contagem(resposta: dict) -> dict[str, int]:
