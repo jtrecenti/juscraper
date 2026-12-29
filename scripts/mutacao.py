@@ -142,6 +142,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/falcao",
             "tests/jusbr",
             "tests/comunica_cnj",
+            "tests/cnj",
             "tests/test_contrato_colunas_busca_vazia.py",
             "tests/test_contrato_json_listagem_agregadores.py",
             "tests/test_contrato_corpo_nao_json.py",

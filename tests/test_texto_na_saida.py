@@ -41,6 +41,9 @@ _ENTRE_PALAVRAS = re.compile(r"(?<=[a-zà-ú]{3}) (?=[a-zà-ú]{3})")
 #: não reconheceria a página.
 _TEXTO_DO_HTML = re.compile(r">(?![^<>{}]*(?i:resultado|encontrados))[^<>{}]*<")
 
+#: O sample é um ZIP, que a troca no arquivo estragaria; o travessão dele já vem em C1, e a guarda acima o cobre.
+_SEM_TROCA = {("cnj", "listar_justica_em_numeros"), ("cnj", "listar_indicadores")}
+
 
 #: Endpoints sem texto livre: o parser só tira do arquivo números, siglas e rótulos fixos, que acha pelo texto.
 _SEM_TROCA = {("stf", "listar_estatisticas")}

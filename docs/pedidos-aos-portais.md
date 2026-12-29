@@ -76,9 +76,15 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de 
                retomada="coleta_protesto")
 ```
 
+## A base do Justiça em Números guardada no computador
+
+A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arquivo da vez, e o arquivo, de 4 MB, com todos os anos e indicadores. Outra sessão custa um, o da página, até o CNJ publicar outro arquivo; com `atualizar=False`, nenhum ([CNJ: Justiça em Números](cnj.md)).
+
 ## O que só vem se você pedir
 
 Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.
+
+O texto dos atos do CNJ também custa um pedido por ato, em `detalhar_atos`: a lista já traz a ementa, para escolher antes ([CNJ](cnj.md#atos-normativos)).
 
 ## Onde a página não pode ser maior
 
@@ -86,6 +92,7 @@ Nestes tribunais, tentamos e não deu, ou não compensa:
 
 | Tribunal | Página | O que acontece com uma maior |
 | --- | ---: | --- |
+| CNJ `listar_atos` | 10 | o portal ignora o tamanho pedido e manda 10 (28/12/2026) |
 | TJPB e TJRN | 10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026) |
 | TJPI | 25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026) |
 | TJRR | 10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026) |
