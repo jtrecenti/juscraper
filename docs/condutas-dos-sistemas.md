@@ -247,7 +247,7 @@ O atraso também pode ser só de uma parte. No TJPR, o DataJud mostrava 127 proc
 
 **O que o sistema faz.** Parte dos registros do DataJud vem sem número de processo, sem grau e sem data. No TJSP, eram 4.997.671 de 76.102.235 (6,6%) em 27/12/2026; no TJPE, 38.083 de 6.911.921; no TJMG, 13.451 de 37.701.699. Outros têm número, mas nenhum movimento: 161.888 de 448.067 no TRT16 (36%) e 462.623 de 3.202.659 no TJES (14%).
 
-O campo que diz em que sistema o processo corre também erra. No TRF6, 3.829.380 dos 4.746.512 registros dizem "Projudi", e os 12 processos sorteados estavam no eproc. No TJAM, 4.863.156 dos 4.939.847 dizem "Eproc", e os processos correm no Projudi.
+O campo que diz em que sistema o processo corre também erra. No TRF6, 3.829.380 dos 4.746.512 registros dizem "Projudi", e os 12 processos sorteados estavam no eproc. No STM, os 250 registros sorteados em 28/12/2026 também diziam "Projudi". No TJAM, 4.863.156 dos 4.939.847 dizem "Eproc", e os processos correm no Projudi.
 
 **Por que passa despercebido.** O registro vazio entra no total do tribunal e não aparece em nenhuma busca por número, grau ou data. O registro sem movimento parece o de um processo parado, e o nome do sistema vem preenchido, como um dado qualquer.
 
@@ -981,7 +981,7 @@ Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 conti
 
 **O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado.
 
-*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O juscraper devolve o que o portal traz, sem aviso.
+*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O juscraper devolve o que o portal traz, sem aviso. No Falcão, o `contar_por_tribunal` conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero ([exemplo](cobertura-por-tribunal.md#conferir-os-tribunais-do-trabalho-antes-de-coletar)).
 
 ### O primeiro grau que entra na busca de um mês para o outro
 

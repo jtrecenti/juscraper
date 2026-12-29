@@ -21,15 +21,17 @@ from __future__ import annotations
 from datetime import date
 from typing import Annotated, ClassVar
 
-from pydantic import Field, ValidationInfo, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     AutoChunkMixin,
     DataConvertida,
     InteiroSemBool,
+    NoneUsaOPadrao,
     OutputCJSGBase,
     RetomadaMixin,
+    SaidaAberta,
     SearchBase,
     SemItemVazio,
 )
@@ -123,12 +125,33 @@ def valores_do_filtro(valor: str | list[str] | None) -> list[str]:
     return [] if valor is None else [parte.strip() for parte in em_csv(valor).split(",")]
 
 
+def _colecao_do_site(colecao: str) -> str:
+    if colecao not in COLECOES:
+        raise ValueError(f"colecao invalida: {colecao!r}. Aceitas: {', '.join(COLECOES)}.")
+    return colecao
+
+
+Colecao = Annotated[str, AfterValidator(_colecao_do_site)]
+
+
+def _recusar_fim_antes_do_piso(inicio: str | None, fim: str | None) -> None:
+    """Só com o fim, a busca envia o piso como ``dataInicio``, e o intervalo sairia invertido.
+
+    As duas datas chegam em ISO (o client as converte antes do schema), que ordena como texto.
+    """
+    if inicio is None and fim is not None and fim < DATA_INICIO_PISO:
+        raise ValueError(
+            f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
+            "o início que a busca envia quando só o limite superior é informado."
+        )
+
+
 class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
     """Filtros de :meth:`FalcaoScraper.listar_decisoes`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    colecao: str = Field(
+    colecao: Colecao = Field(
         default="acordaos",
         description="Uma de "
         + ", ".join(f"``{colecao}``" for colecao in COLECOES)
@@ -191,15 +214,6 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
         "``dataFim`` sozinho; fim anterior a essa data é recusado.",
     )
 
-    @field_validator("colecao")
-    @classmethod
-    def _validar_colecao(cls, v: str) -> str:
-        if v not in COLECOES:
-            raise ValueError(
-                f"colecao invalida: {v!r}. Aceitas: {', '.join(COLECOES)}."
-            )
-        return v
-
     @field_validator("tribunais", "relator", "orgao_julgador", "classe", "fase_processual", "prioridade")
     @classmethod
     def _sem_valor_vazio_no_csv(cls, valor: str | list[str] | None, info: ValidationInfo) -> str | list[str] | None:
@@ -245,16 +259,7 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
 
     @model_validator(mode="after")
     def _fim_depois_do_piso(self) -> InputListarDecisoesFalcao:
-        """Só com o fim, a busca envia o piso como ``dataInicio``, e o intervalo sairia invertido.
-
-        As duas datas chegam em ISO (o client as converte antes do schema), que ordena como texto.
-        """
-        fim = self.data_juntada_fim
-        if self.data_juntada_inicio is None and fim is not None and fim < DATA_INICIO_PISO:
-            raise ValueError(
-                f"'data_juntada_fim' ({fim}) é anterior a {DATA_INICIO_PISO}, "
-                "o início que a busca envia quando só o limite superior é informado."
-            )
+        _recusar_fim_antes_do_piso(self.data_juntada_inicio, self.data_juntada_fim)
         return self
 
     @model_validator(mode="after")
@@ -278,6 +283,38 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
                 "não combina com tem_ementa=False."
             )
         return self
+
+
+class InputContarPorTribunalFalcao(BaseModel):
+    """Filtros de :meth:`FalcaoScraper.contar_por_tribunal`."""
+
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
+
+    # Sem termo, o site conta a coleção inteira.
+    pesquisa: NoneUsaOPadrao[str] = ""
+    colecao: Colecao = Field(
+        default="acordaos", description="Uma de " + ", ".join(f"``{colecao}``" for colecao in COLECOES) + "."
+    )
+    data_juntada_inicio: DataConvertida = None
+    data_juntada_fim: DataConvertida = Field(
+        default=None, description="As duas datas não valem em ``precedentes``, que não tem data de juntada."
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+    @model_validator(mode="after")
+    def _periodo_que_filtra(self) -> InputContarPorTribunalFalcao:
+        if self.colecao == "precedentes" and (self.data_juntada_inicio or self.data_juntada_fim):
+            raise ValueError("data_juntada_* não vale em colecao='precedentes': os enunciados não têm data de juntada.")
+        _recusar_fim_antes_do_piso(self.data_juntada_inicio, self.data_juntada_fim)
+        return self
+
+
+class OutputContarPorTribunalFalcao(SaidaAberta):
+    """Colunas de :meth:`FalcaoScraper.contar_por_tribunal`."""
+
+    tribunal: str
+    n: int
 
 
 class OutputListarDecisoesFalcao(OutputCJSGBase):

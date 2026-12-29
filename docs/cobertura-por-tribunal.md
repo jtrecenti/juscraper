@@ -59,12 +59,38 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 
 **Sem medição.** O TJMT respondia com erro em 27/12/2026. O TJPA não foi testado. No TRF3, a busca respondeu com erro em 6 de 10 pedidos, e não deu para testar se falta decisão.
 
+### Conferir os tribunais do trabalho antes de coletar
+
+No Falcão, um pedido conta os documentos de todos os tribunais num período:
+
+```python
+import juscraper as jus
+
+falcao = jus.scraper("falcao")
+antes = falcao.contar_por_tribunal(data_juntada_inicio="2025-11-01", data_juntada_fim="2025-11-30")
+agora = falcao.contar_por_tribunal(data_juntada_inicio="2026-11-01", data_juntada_fim="2026-11-30")
+antes.merge(agora, on="tribunal", suffixes=("_2025", "_2026"))
+```
+
+O zero é sinal de que o tribunal parou de entrar na base, e a queda grande pede cuidado. Entre novembro de 2025 e novembro de 2026, estes volumes mudaram muito, e não sabemos por quê. A data é a da juntada:
+
+| Tribunal | Tipo | 2025 | 2026 |
+| --- | --- | ---: | ---: |
+| TRT3 | Monocráticas | 3.915 | 14.542 |
+| TRT6 | Monocráticas | 4.173 | 1.227 |
+| TRT8 | Monocráticas | 3.734 | 1.068 |
+| TRT10 | Monocráticas | 4.998 | 1.614 |
+| TRT10 | Sentenças | 9.756 | 4.255 |
+| TRT17 | Monocráticas | 3.497 | 1.698 |
+
+Em novembro de 2025, o TRT16 e o TRT19 não tinham nenhuma monocrática. Contagens de 28/12/2026.
+
 ## Consulta de processos
 
 | Consulta | O que alcança | O que falta |
 | --- | --- | --- |
 | TJAC, TJAL, TJAM, TJCE, TJMS e TJSP | Só o eSAJ | Os processos do sistema novo no TJAC, no TJAM, no TJCE e no TJSP saem `nao_encontrado`, ou aparecem com a história cortada e "arquivados". Ver [a cópia parada](condutas-dos-sistemas.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado) |
-| TRF1 | 1º grau: 0 de 18 processos faltam (até 18%) | Os de Minas Gerais passaram ao TRF6. No 2º grau, só conferimos 2 |
+| TRF1 | 1º grau: 0 de 18 processos faltam (até 18%) | Os de Minas Gerais passaram ao TRF6. No 2º grau, só conferimos 2: o filtro de acesso do portal (Cloudflare) recusou a segunda busca, 3 segundos depois da primeira |
 | TRF5 | PJe 2.x e, com o extra `captcha`, PJe 1.x: 0 de 5 faltam | Pode faltar o que nunca chegou ao PJe. No DataJud, 263 de 1.000 registros sorteados do TRF5 têm o sistema "Inválido", quase todos de juizado. Procuramos dois: um não está em nenhum dos dois sistemas, e o outro não está no 2.x (o 1.x não foi consultado) |
 | TRF6 | 1º grau: 0 de 12 faltam (até 24%) | O 2º grau não é coberto |
 | STM | 0 de 10 processos faltam (até 28%) | |

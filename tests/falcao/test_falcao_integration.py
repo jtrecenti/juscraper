@@ -255,6 +255,15 @@ class TestFalcaoIntegration:
         assert len(acordaos_dano_moral) == 10
 
 
+def test_contagem_por_tribunal_soma_o_total_da_busca(scraper, tmp_path):
+    """A soma dos tribunais é o total da busca; e a contagem só com o fim do período, que leva o piso, traz números."""
+    dia = {"data_juntada_inicio": "2024-03-04", "data_juntada_fim": "2024-03-04"}
+    contagem = scraper.contar_por_tribunal("dano moral", **dia)
+    busca = scraper.listar_decisoes_download("dano moral", paginas=1, diretorio=tmp_path, **dia)
+    assert contagem["n"].sum() == _total(busca)
+    assert scraper.contar_por_tribunal(data_juntada_fim="2020-12-31")["n"].sum() > 0
+
+
 def test_nome_em_outra_caixa_e_sem_acento_traz_o_mesmo_total(scraper, tmp_path):
     """O backend dá zero ao relator sem acento e à classe em minúsculas: a lista do site os leva à grafia dela."""
     dia = {"data_juntada_inicio": "2024-03-04", "data_juntada_fim": "2024-03-04"}

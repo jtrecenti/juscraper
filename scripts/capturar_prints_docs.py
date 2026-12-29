@@ -469,6 +469,12 @@ ENTRADAS: list[Entrada] = [
         mesmo_que="datajud-listar_processos",
     ),
     Entrada(
+        "falcao", "contar_por_tribunal", "https://jurisprudencia.jt.jus.br/", "formulário",
+        "Pesquisa de jurisprudência da Justiça do Trabalho: o método contar_por_tribunal devolve quantos "
+        "documentos cada tribunal tem na coleção e no período.",
+        mesmo_que="falcao-listar_decisoes",
+    ),
+    Entrada(
         "falcao", "listar_decisoes", "https://jurisprudencia.jt.jus.br/", "formulário",
         "Pesquisa nacional de jurisprudência da Justiça do Trabalho (Falcão), que o método "
         "listar_decisoes faz por você.",

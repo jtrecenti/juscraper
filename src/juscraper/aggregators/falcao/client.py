@@ -325,6 +325,55 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         shutil.rmtree(temporario)
         return resultado
 
+    def contar_por_tribunal(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:
+        """Conta os documentos de cada tribunal numa coleção e num período, num pedido só.
+
+        Use antes de coletar: compare o mês com o mesmo mês do ano anterior. O tribunal
+        que parou de mandar decisões ao site aparece com ``0``, e a busca não avisa
+        disso. São os números que o site mostra ao lado dos filtros, sem o teto de
+        10.000 da contagem de :meth:`listar_decisoes`.
+
+        Args:
+            pesquisa: Termo de busca livre. ``None`` conta tudo o que há na coleção e no
+                período. Palavras soltas contam os documentos com qualquer uma delas.
+            **kwargs: [Filtros](../filtros.md#InputContarPorTribunalFalcao) de
+                :class:`InputContarPorTribunalFalcao`. O período é o da data de juntada,
+                e não o do julgamento.
+
+        Returns:
+            Uma linha por tribunal, na ordem do site, com ``tribunal`` (``TST``, ``TRT1``) e
+                ``n``. O tribunal sem documento sai com ``0``.
+
+        Raises:
+            TypeError: Filtro desconhecido.
+            ValidationError: Coleção fora do domínio, ou período em ``precedentes``.
+            ValueError: Data inválida ou intervalo invertido.
+            PaginaInesperadaError: Resposta sem a lista de tribunais, ou em que eles não
+                somam o total da coleção.
+            BuscaRecusadaError: O backend recusou a busca e disse por quê.
+            InvalidJSONResponseError: Resposta 200 sem corpo JSON depois das tentativas
+                do perfil ``listagem``.
+            BotChallengeBlockedError: O WAF (CloudFront) bloqueou a requisição.
+            requests.HTTPError: IP bloqueado por excesso de requisições (429 com espera de
+                horas) ou recusa HTTP 400. O pedido conta para o limite diário do site.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> falcao = jus.scraper("falcao")
+            >>> novembro = falcao.contar_por_tribunal(
+            ...     data_juntada_inicio="2026-11-01", data_juntada_fim="2026-11-30")
+            >>> novembro[novembro["n"] == 0]
+        """
+        schema = _schemas_mod.InputContarPorTribunalFalcao
+        _datas_mod.converter_intervalo_usuario(kwargs, "data_juntada", schema.BACKEND_DATE_FORMAT)
+        inp = _params.validar_entrada(
+            schema, "FalcaoScraper.contar_por_tribunal()", {"pesquisa": pesquisa, **kwargs}
+        )
+        params = _download_mod.params_da_contagem(inp, session_id=self.session_id)
+        resp = self._pedir_repetindo_a_falha_passageira(_download_mod.FILTROS_URL, params)
+        linhas = _download_mod.ler_contagem(exigir_json(resp, dict), inp.colecao)
+        return pd.DataFrame(linhas, columns=["tribunal", "n"])
+
     def listar_decisoes_download(
         self,
         pesquisa: str | None = None,
