@@ -140,7 +140,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 **O efeito na pesquisa.** Na lista do site em 26/12/2026, a “05ª Turma” do TRT3 tinha 99.340 acórdãos, e as nove turmas com zero, 909.060. Quem compara a 5ª Turma entre tribunais perde o TRT3 inteiro; quem filtra o TRT3 pela “5ª Turma” recebe zero.
 
-*Fonte:* lista de órgãos do próprio site ([#1470](https://github.com/jtrecenti/juscraper/issues/1470)). No juscraper, `orgao_julgador="5ª Turma"` leva as duas grafias, e `"05ª Turma"`, só a do TRT3. Os nomes por extenso precisam ser pedidos à parte, como em `["5ª Turma", "Quinta Turma"]`.
+*Fonte:* lista de órgãos do próprio site ([#1470](https://github.com/jtrecenti/juscraper/issues/1470)). No juscraper, `orgao_julgador="5ª Turma"` leva as duas grafias, e `"05ª Turma"`, só a do TRT3. Conferido no portal em 29/12/2026 ([#1539](https://github.com/jtrecenti/juscraper/issues/1539)): a “5ª Turma”, com “dano moral” e juntada de 04 a 08/03/2024, deu 417 acórdãos, e a mesma busca só no TRT3, que antes daria zero, 86. A página 1 da “1ª TURMA”, no TRT3 e no TRT18, trouxe as duas grafias. Os nomes por extenso precisam ser pedidos à parte, como em `["5ª Turma", "Quinta Turma"]`.
 
 ### O mesmo assunto com vários nomes
 
