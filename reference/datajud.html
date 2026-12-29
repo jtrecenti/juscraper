@@ -546,7 +546,12 @@ de busca enche.</p></li>
 <p>Útil para medir uma coleta antes de fazê-la. Pede a contagem exata
 (<code class="docutils literal notranslate"><span class="pre">size=0</span></code> e <code class="docutils literal notranslate"><span class="pre">track_total_hits</span></code>). O que se conta são registros, um
 por grau em que o processo tramitou: o que teve recurso conta mais de
-uma vez.</p>
+uma vez. A contagem é do que está no índice, e não do que o tribunal
+recebeu: em alguns tribunais faltam muitos processos antigos, e uma série
+por ano pode crescer só por isso (ver
+<a class="reference external" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a>).</p>
+<p>O tempo de uma contagem grande varia com a carga do servidor, e não só com o
+período pedido. Se <code class="docutils literal notranslate"><span class="pre">error</span></code> for <code class="docutils literal notranslate"><span class="pre">&quot;timeout&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;http_504&quot;</span></code>, repita a chamada.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcontarprocessosdatajud"><span class="std std-ref">Filtros</span></a> de
@@ -606,7 +611,10 @@ dá o total antes.</p>
 pode cruzar tribunais. As datas vão a <code class="docutils literal notranslate"><span class="pre">dataAjuizamento</span></code> nas duas formas
 que os tribunais gravam (ISO e <code class="docutils literal notranslate"><span class="pre">AAAAMMDDhhmmss</span></code>). O número da Justiça
 Federal de Minas anterior ao TRF6 (<code class="docutils literal notranslate"><span class="pre">4.01.38xx</span></code>) é procurado no TRF1 e no
-TRF6, e o processo que está nos dois sai com os registros de cada um.</p>
+TRF6, e o processo que está nos dois sai com os registros de cada um. O DataJud
+não tem todos os processos: sem <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, um
+<code class="xref py py-class docutils literal notranslate"><span class="pre">NumerosNaoEncontradosWarning</span></code>
+diz quantos números não vieram, e quais.</p>
 <p>Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, cada busca vai para a pasta com o cursor da seguinte;
 repetir a chamada com os mesmos parâmetros e a mesma pasta continua de
 onde parou, e o retorno traz a pasta inteira.</p>

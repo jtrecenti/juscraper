@@ -66,7 +66,13 @@ Conta processos no DataJud, por tribunal, sem baixar nenhum.
 Útil para medir uma coleta antes de fazê-la. Pede a contagem exata
 (`size=0` e `track_total_hits`). O que se conta são registros, um
 por grau em que o processo tramitou: o que teve recurso conta mais de
-uma vez.
+uma vez. A contagem é do que está no índice, e não do que o tribunal
+recebeu: em alguns tribunais faltam muitos processos antigos, e uma série
+por ano pode crescer só por isso (ver
+[O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.html)).
+
+O tempo de uma contagem grande varia com a carga do servidor, e não só com o
+período pedido. Se `error` for `"timeout"` ou `"http_504"`, repita a chamada.
 
 * **Parâmetros:**
   **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcontarprocessosdatajud) de
@@ -118,7 +124,10 @@ O índice sai de `tribunal` ou dos dígitos de `numero_processo`, que
 pode cruzar tribunais. As datas vão a `dataAjuizamento` nas duas formas
 que os tribunais gravam (ISO e `AAAAMMDDhhmmss`). O número da Justiça
 Federal de Minas anterior ao TRF6 (`4.01.38xx`) é procurado no TRF1 e no
-TRF6, e o processo que está nos dois sai com os registros de cada um.
+TRF6, e o processo que está nos dois sai com os registros de cada um. O DataJud
+não tem todos os processos: sem `paginas`, um
+`NumerosNaoEncontradosWarning`
+diz quantos números não vieram, e quais.
 
 Com `retomada`, cada busca vai para a pasta com o cursor da seguinte;
 repetir a chamada com os mesmos parâmetros e a mesma pasta continua de

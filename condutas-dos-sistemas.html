@@ -497,7 +497,7 @@
 <span id="1-cada-sistema-fala-uma-lingua"></span><h2>1. Cada sistema fala uma língua<a class="headerlink" href="#cada-sistema-fala-uma-lingua" title="Link para este cabeçalho">¶</a></h2>
 <section id="no-datajud-cada-tribunal-grava-a-data-de-um-jeito">
 <h3>No DataJud, cada tribunal grava a data de um jeito<a class="headerlink" href="#no-datajud-cada-tribunal-grava-a-data-de-um-jeito" title="Link para este cabeçalho">¶</a></h3>
-<p><strong>O que o sistema faz.</strong> O DataJud é a base nacional do CNJ com os dados de todos os processos. Ele recebe a data de ajuizamento como cada tribunal a envia. Alguns tribunais mandam <code class="docutils literal notranslate"><span class="pre">2020-01-21T10:33:23</span></code>, outros <code class="docutils literal notranslate"><span class="pre">20200121103323</span></code>. A base não converte os dois para um formato só, e a busca por período compara as datas como se fossem palavras. Por isso, um filtro “ajuizados em 2020”, escrito no primeiro formato, nunca encontra uma data escrita no segundo.</p>
+<p><strong>O que o sistema faz.</strong> O DataJud é a base nacional do CNJ com os dados dos processos de todos os tribunais, embora <a class="reference internal" href="#processos-antigos-que-nao-estao-no-datajud">faltem processos antigos</a>. Ele recebe a data de ajuizamento como cada tribunal a envia. Alguns tribunais mandam <code class="docutils literal notranslate"><span class="pre">2020-01-21T10:33:23</span></code>, outros <code class="docutils literal notranslate"><span class="pre">20200121103323</span></code>. A base não converte os dois para um formato só, e a busca por período compara as datas como se fossem palavras. Por isso, um filtro “ajuizados em 2020”, escrito no primeiro formato, nunca encontra uma data escrita no segundo.</p>
 <p><strong>Por que passa despercebido.</strong> A consulta responde com sucesso e devolve números plausíveis, ou zero. Não há aviso de que parte da base ficou de fora.</p>
 <p><strong>O efeito na pesquisa.</strong> Processos de BPC (assuntos 6114, 11946 e 11947) ajuizados em 2020:</p>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1620,6 +1620,71 @@
 <p><strong>O efeito na pesquisa.</strong> No TJPR, 20% das linhas da primeira página não eram do tribunal. No TJRR, as páginas 42 a 65 dos acórdãos se perdiam. No TJMG, a busca parecia vazia.</p>
 <p><em>Fontes:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/494">#494</a> (TJPR), <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/319">#319</a> e <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/826">#826</a> (TJRR), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/612">#612</a> (TJMG).</p>
 </section>
+<section id="processos-antigos-que-nao-estao-no-datajud">
+<h3>Processos antigos que não estão no DataJud<a class="headerlink" href="#processos-antigos-que-nao-estao-no-datajud" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> O DataJud não tem todos os processos dos tribunais. A busca por número devolve os que ele tem e não diz nada dos outros. Em 27/12/2026, foram pedidos, pelo número, processos de juizados especiais federais que existem, de uma vara por tribunal:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tribunal</p></th>
+<th class="head text-right"><p>Pedidos</p></th>
+<th class="head text-right"><p>Encontrados</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TRF1 (Amapá)</p></td>
+<td class="text-right"><p>38</p></td>
+<td class="text-right"><p>4</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF2 (Rio de Janeiro)</p></td>
+<td class="text-right"><p>84</p></td>
+<td class="text-right"><p>43</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF3 (São Paulo)</p></td>
+<td class="text-right"><p>78</p></td>
+<td class="text-right"><p>78</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF4 (Paraná)</p></td>
+<td class="text-right"><p>112</p></td>
+<td class="text-right"><p>112</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>No TRF1 e no TRF2, a falta se concentra nos mais antigos:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Ano do número</p></th>
+<th class="head text-right"><p>TRF1, encontrados</p></th>
+<th class="head text-right"><p>TRF2, encontrados</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>2014 a 2016</p></td>
+<td class="text-right"><p>0 de 14</p></td>
+<td class="text-right"><p>0 de 11</p></td>
+</tr>
+<tr class="row-odd"><td><p>2017</p></td>
+<td class="text-right"><p>0 de 8</p></td>
+<td class="text-right"><p>4 de 25</p></td>
+</tr>
+<tr class="row-even"><td><p>2018</p></td>
+<td class="text-right"><p>1 de 12</p></td>
+<td class="text-right"><p>24 de 33</p></td>
+</tr>
+<tr class="row-odd"><td><p>2019</p></td>
+<td class="text-right"><p>3 de 4</p></td>
+<td class="text-right"><p>15 de 15</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A cobertura também varia dentro do mesmo tribunal. Num sorteio de processos de 1º grau coletados nos portais em 2020, o DataJud tinha 15 dos 60 do TRF3, todos de 2017 e de varas em geral, e 4 dos 12 do TJRJ.</p>
+<p><strong>Por que passa despercebido.</strong> A resposta vem com sucesso e com processos de verdade. Só quem compara o que pediu com o que recebeu nota a diferença, e na busca por período não há com o que comparar.</p>
+<p><strong>O efeito na pesquisa.</strong> Contar os processos de 2015 a 2019 nesses tribunais dá uma série que parece crescer, quando parte do crescimento pode ser só cobertura. Antes de montar uma série histórica, compare a contagem com outra fonte, como o Justiça em Números ou o portal do tribunal.</p>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1573">#1573</a>. As amostras são pequenas, e não sabemos por que os processos faltam; o TRF5 não foi consultado. Na busca por número, o juscraper avisa quantos não vieram, e quais.</p>
+</section>
 <section id="tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-so-uma-parte-das-decisoes">
 <h3>Tribunal que troca de sistema: a busca antiga continua no ar, com só uma parte das decisões<a class="headerlink" href="#tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-so-uma-parte-das-decisoes" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que o sistema faz.</strong> O TJSP está trocando o eSAJ pelo eproc, uma área de cada vez. Entraram no eproc o Juizado Especial Cível e as turmas cíveis do Colégio Recursal (a partir de 31/03/2025), a área cível de primeiro e de segundo grau (a partir de 21/07/2025) e a Fazenda Pública (de 24/08 a 16/11/2026). Família, execução fiscal, criminal e infância estão previstas para 2027. O processo novo dessas áreas já nasce no eproc, e o antigo está sendo levado para lá aos poucos: os do Juizado desde outubro de 2025, os cíveis desde fevereiro de 2026, com término previsto para novembro de 2027. A busca de jurisprudência do eSAJ continua no ar e responde normalmente, mas só com o que foi decidido no eSAJ. O que é decidido no eproc fica num buscador à parte, o do eproc, que mostra só os 1.000 primeiros resultados de cada busca.</p>
@@ -2345,6 +2410,7 @@
 <li><a class="reference internal" href="#reu-preso-que-nao-quer-dizer-preso-hoje">“Réu Preso” que não quer dizer preso hoje</a></li>
 <li><a class="reference internal" href="#reu-que-some-da-pagina-do-processo">Réu que some da página do processo</a></li>
 <li><a class="reference internal" href="#registros-que-nao-sao-do-tribunal">Registros que não são do tribunal</a></li>
+<li><a class="reference internal" href="#processos-antigos-que-nao-estao-no-datajud">Processos antigos que não estão no DataJud</a></li>
 <li><a class="reference internal" href="#tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-so-uma-parte-das-decisoes">Tribunal que troca de sistema: a busca antiga continua no ar, com só uma parte das decisões</a></li>
 <li><a class="reference internal" href="#processo-que-mudou-de-tribunal-com-uma-copia-parada-no-antigo">Processo que mudou de tribunal, com uma cópia parada no antigo</a></li>
 <li><a class="reference internal" href="#processo-encerrado-que-ficou-so-no-sistema-antigo">Processo encerrado que ficou só no sistema antigo</a></li>
