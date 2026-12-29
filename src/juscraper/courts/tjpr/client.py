@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from juscraper.common.avisos import avisar
 from juscraper.common.escopo import EscopoDoCjsg
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 from juscraper.core.failures import descrever_erro
@@ -259,6 +260,12 @@ class TJPRScraper(ConstrutorComPastaMixin, _BaseTJPR):
         só trazem o termo no voto. ``buscar_em="inteiro_teor"`` procura no
         texto e na ementa. A busca sem termo traz todas.
 
+        O número do processo vai em ``numero_processo``, com ``pesquisa=""``. No termo,
+        ele é procurado no texto, e parte das decisões não cita o próprio número: a
+        busca volta vazia com o processo na base. Os processos do sistema novo do
+        tribunal, com número iniciado em 6, não estão na busca (12 de 12 conferidos em
+        27/12/2026).
+
         O portal mistura à tabela até 10 precedentes da Corte IDH por página.
         Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
         contagem do portal soma as duas fontes. Com ``retomada``, a pasta só
@@ -294,6 +301,9 @@ class TJPRScraper(ConstrutorComPastaMixin, _BaseTJPR):
                 chamada continua de onde parou.
 
         Avisos:
+            ``UserWarning`` quando ``numero_processo`` começa em 6 e nada vem: a
+            falta não prova que o processo não foi julgado.
+
             ``EmentaPendenteWarning``: Decisões cuja ementa o portal ainda não
             liberou ("Conteúdo pendente de análise e liberação para consulta
             pública."), com a contagem; é comum (79 das 100 primeiras linhas de
@@ -324,14 +334,22 @@ class TJPRScraper(ConstrutorComPastaMixin, _BaseTJPR):
             >>> corte_idh = df[df["fonte"] == "Corte IDH"]
             >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_inteiro_teor=True)
             >>> df = tjpr.cjsg("dano moral", paginas=1, buscar_em="inteiro_teor")
+            >>> df = tjpr.cjsg("", numero_processo="0002216-78.2021.8.16.0000")
         """
         pesquisa = _params.normalize_pesquisa(pesquisa)
         brutos = super().cjsg_download(pesquisa, paginas, **kwargs)
-        return self._ler_paginas(
+        tabela = self._ler_paginas(
             brutos,
             incluir_corte_idh=kwargs.get("incluir_corte_idh", False),
             incluir_inteiro_teor=kwargs.get("incluir_inteiro_teor", False),
         )
+        if not tabela["processo"].notna().any() and str(kwargs.get("numero_processo") or "").strip().startswith("6"):
+            avisar(
+                "TJPR cjsg: nenhuma decisão, e o número começa em 6, como os do sistema novo do tribunal, que não "
+                "estão na busca do portal (12 de 12 conferidos em 27/12/2026). O processo pode ter sido julgado: "
+                "procure-o no DataJud ou no ComunicaCNJ."
+            )
+        return tabela
 
     def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
         """Baixa o arquivo de uma decisão da busca, acórdão ou monocrática, como o portal o serve.

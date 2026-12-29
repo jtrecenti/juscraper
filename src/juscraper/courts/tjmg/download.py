@@ -333,14 +333,15 @@ def fetch_page_revalidating(
     )
 
 
+def total_de_linhas(html: str) -> int | None:
+    """O ``totalLinhas`` dos links da lista; ``None`` na página sem ele."""
+    m = _TOTAL_RE.search(html)
+    return int(m.group(1)) if m else None
+
+
 def _extract_total(html: str) -> int | None:
     muitos = total_de_muitos_resultados(html)
-    if muitos is not None:
-        return muitos
-    m = _TOTAL_RE.search(html)
-    if m:
-        return int(m.group(1))
-    return None
+    return muitos if muitos is not None else total_de_linhas(html)
 
 
 def cjsg_download(
