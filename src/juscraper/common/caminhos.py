@@ -1,6 +1,7 @@
 """Caminhos: componentes vindos de respostas de portais e a entrada dos ``*_parse``."""
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -9,6 +10,12 @@ from typing import TypeVar
 _T = TypeVar("_T")
 
 _SAFE_PATH_COMPONENT_RE = re.compile(r"[A-Za-z0-9._-]+")
+
+
+def pasta_de_cache(nome: str) -> Path:
+    """A pasta padrão do cache ``nome``: ``$XDG_CACHE_HOME/juscraper/<nome>``, ou ``~/.cache/juscraper/<nome>``."""
+    base = os.environ.get("XDG_CACHE_HOME")
+    return (Path(base) if base else Path("~/.cache").expanduser()) / "juscraper" / nome
 
 
 def safe_path_component(value: object, *, field: str = "identificador") -> str:
