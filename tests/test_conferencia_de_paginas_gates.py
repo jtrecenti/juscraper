@@ -80,6 +80,10 @@ EXCECOES_DEFAULT: dict[str, tuple[int, str]] = {}
 EXCECOES_ITENS_DA_PAGINA: dict[str, tuple[int, str]] = {}
 
 EXCECOES_N_RESULTADOS = {
+    "aggregators/cnj/atos_download.py": (
+        1,
+        "a busca de atos não diz quantos achou, só o paginador; na página única, o total são os atos dela",
+    ),
     "courts/tjrr/download.py": (
         1,
         ("o paginador de cada tabela (acórdãos e monocráticas) publica só o total de páginas, \"(1 of N)\", e não o "

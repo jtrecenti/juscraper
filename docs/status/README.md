@@ -143,6 +143,8 @@ Tabelas geradas em 2026-12-29.
 |---|---|---|---|---|
 | CNJ | `listar_justica_em_numeros` | Não verificado | - | - |
 | CNJ | `listar_indicadores` | Não verificado | - | - |
+| CNJ | `listar_atos` | Não verificado | - | - |
+| CNJ | `detalhar_atos` | Não verificado | - | - |
 | Comunica CNJ | `listar_comunicacoes` | Funcionando | 2026-12-27 | 2027-01-26 |
 | Datajud | `listar_processos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | Datajud | `contar_processos` | Funcionando | 2026-12-27 | 2027-01-26 |
