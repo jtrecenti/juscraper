@@ -1,0 +1,89 @@
+{
+ "parametros": {
+  "termo": "+\"tribunal +pleno\" +expediente",
+  "pagina": 1,
+  "tamanhoPagina": 20
+ },
+ "cabecalhoResposta": {
+  "status": 0,
+  "tempoResposta": 161,
+  "totalEncontrados": 2
+ },
+ "resultados": [
+  {
+   "tabela": null,
+   "documento": {
+    "pagina": 1,
+    "ano": 2006,
+    "integra": "u nal Ple no  Expe di en te  EXPEDIENTE DO TRIBUNAL PLENO Nº 147/ 27 de julho de 2006  Mandado de Segurança n. 2006.026267-7/0000-00, de(a) Capital  Impetrante: Euclides de Oliveira  Impetrado : Desembargador Relator do Agravo de Instrumento Nº  2006.024282-6  Relator: Desembargador Jorge Mussi  Advogados: Flávio de Moura Pilar e outro  Despacho:   1 - Cuida-se de mandado de segurança impetrado por Euclides de Oliveira,  com fundamento no art. 5º, LXIX, da Constituição Federal, e na Lei n.  1.533/51, contra ato do Exmo. Sr. Desembargador Relator do Agravo de  Instrumento n. 2006.024282-6,...",
+    "cdCaderno": 5,
+    "dtPublicacao": "2006-07-31T03:00:00.000+0000",
+    "id": "21_5_1",
+    "caderno": "Caderno Único",
+    "edicao": 21
+   },
+   "extensao": null,
+   "htmlTemporario": null,
+   "campos": [
+    "pagina",
+    "ano",
+    "integra",
+    "cdCaderno",
+    "dtPublicacao",
+    "id",
+    "caderno",
+    "edicao"
+   ]
+  },
+  {
+   "tabela": null,
+   "documento": {
+    "pagina": 10,
+    "ano": 2006,
+    "integra": " O Superior Tribunal de Justiça, no RMS 8784/MA, da lavra do  Ministro Adhemar Maciel (j. 06.10.97) decidiu que “compete aos  Presidentes ou aos Vice-Presidentes dos Tribunais Estaduais ou  Regionais proferir o primeiro juízo de admissibilidade do recurso  ordinário. Não satisfeitos quaisquer dos requisitos de  admissibilidade, o recurso deverá ser inadmitido, deixando de ser  enviado ao STJ”.  Reza o art. 105 da CF/88:  “Compete ao Superior Tribunal de Justiça:  (...)  II - julgar, em recurso ordinário:  (......",
+    "cdCaderno": 5,
+    "dtPublicacao": "2006-07-31T03:00:00.000+0000",
+    "id": "21_5_10",
+    "caderno": "Caderno Único",
+    "edicao": 21
+   },
+   "extensao": null,
+   "htmlTemporario": null,
+   "campos": [
+    "pagina",
+    "ano",
+    "integra",
+    "cdCaderno",
+    "dtPublicacao",
+    "id",
+    "caderno",
+    "edicao"
+   ]
+  }
+ ],
+ "facetas": {
+  "ano_facet": {
+   "campo": "ano_facet",
+   "valores": [
+    {
+     "valor": "2006",
+     "quantidade": 2
+    }
+   ]
+  },
+  "caderno_facet": {
+   "campo": "caderno_facet",
+   "valores": [
+    {
+     "valor": "Caderno Único",
+     "quantidade": 2
+    }
+   ]
+  }
+ },
+ "mapeadorFacetas": {
+  "ano_facet": "Ano",
+  "edicao_facet": "Edição",
+  "caderno_facet": "Caderno"
+ }
+}

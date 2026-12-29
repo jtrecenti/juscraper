@@ -46,6 +46,7 @@ from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
+from juscraper.courts.tjsc.diario import tabela_do_diario
 from tests import _pje_api
 from tests._saidas_guardadas import saida_guardada
 from tests.schemas._registro import DOCUMENTOS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
@@ -486,6 +487,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         ignorar={"erro_solr.json": f"erro do Solr, {PARSER_LEVANTA}", "lista_*.json": _LISTA_DE_OPCOES},
     ),
     ("tjsc", "cjsg"): _PAGINAS,
+    ("tjsc", "listar_diario"): Leitura(_pagina_json, tabela_do_diario),
     ("tjto", "cjsg"): Leitura(ignorar={"ementa_*.json": "resposta do cjsg_ementa, outro endpoint"}),
     ("tjto", "cjpg"): _PAGINAS,
     ("trf5", "cpopg"): Leitura(_detalhe_com_cnj, ignorar={**_PJE_CPOPG.ignorar, **_PJE_ACESSO_NEGADO}),
