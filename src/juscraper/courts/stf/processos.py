@@ -136,21 +136,29 @@ def parse_informacoes(html: str) -> dict[str, Any]:
 
 
 def parse_partes(html: str) -> list[dict[str, Any]]:
-    """Uma linha por parte ou advogado, na ordem do portal; vazia no processo que não as mostra."""
+    """Uma linha por parte ou advogado, na ordem do portal; vazia no processo que não as mostra.
+
+    O portal junta num bloco os advogados de uma parte e repete o último, às
+    vezes mais de uma vez: a repetição dentro do bloco sai.
+    """
     aba = css_first(parse_html(html), "#todas-partes")
     if aba is None:
         raise _inesperada("a aba de partes veio sem a lista")
-    tipos, nomes = css_select(aba, ".detalhe-parte"), css_select(aba, ".nome-parte")
-    linhas = []
-    for tipo, nome in zip(tipos, nomes, strict=True):
-        texto = texto_do_elemento(nome)
-        com_oab = _NOME_COM_OAB.fullmatch(texto)
-        linhas.append({
-            "tipo": texto_do_elemento(tipo) or None,
-            "nome": (com_oab[1] if com_oab else texto) or None,
-            "oab": com_oab[2] if com_oab else None,
-        })
-    return linhas
+    return [_parte(tipo, nome) for bloco in css_select(aba, ".processo-partes") for tipo, nome in _do_bloco(bloco)]
+
+
+def _do_bloco(bloco: HtmlElement) -> dict[tuple[str, str], None]:
+    tipos, nomes = (map(texto_do_elemento, css_select(bloco, classe)) for classe in (".detalhe-parte", ".nome-parte"))
+    return dict.fromkeys(zip(tipos, nomes, strict=True))
+
+
+def _parte(tipo: str, nome: str) -> dict[str, Any]:
+    com_oab = _NOME_COM_OAB.fullmatch(nome)
+    return {
+        "tipo": tipo or None,
+        "nome": (com_oab[1] if com_oab else nome) or None,
+        "oab": com_oab[2] if com_oab else None,
+    }
 
 
 def parse_andamentos(html: str) -> list[dict[str, Any]]:
