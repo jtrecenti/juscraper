@@ -76,9 +76,15 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de 
                retomada="coleta_protesto")
 ```
 
+## A base do Justiça em Números guardada no computador
+
+A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arquivo da vez, e o arquivo, de 4 MB, com todos os anos e indicadores. Outra sessão custa um, o da página, até o CNJ publicar outro arquivo; com `atualizar=False`, nenhum ([CNJ: Justiça em Números](cnj.md)).
+
 ## O que só vem se você pedir
 
 Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.
+
+O texto dos atos do CNJ também custa um pedido por ato, em `detalhar_atos`: a lista já traz a ementa, para escolher antes ([CNJ](cnj.md#atos-normativos)).
 
 ## Onde a página não pode ser maior
 
@@ -86,12 +92,14 @@ Nestes tribunais, tentamos e não deu, ou não compensa:
 
 | Tribunal | Página | O que acontece com uma maior |
 | --- | ---: | --- |
+| CNJ `listar_atos` | 10 | o portal ignora o tamanho pedido e manda 10 (28/12/2026) |
 | TJPB e TJRN | 10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026) |
 | TJPI | 25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026) |
 | TJRR | 10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026) |
 | TJPR | 50 | o portal manda sempre 50 |
 | TJPE | 100 | com 500, o portal responde com erro (HTTP 500) |
 | TJPA | 100 | com 500, a página leva 48 segundos (22/12/2026) |
+| TJSC `listar_diario` | 20 | o portal ignora o tamanho pedido e manda 20 (com 50 e com 100, em 28/12/2026) |
 | TJRS | 10 | 10 decisões, com o texto completo, já chegam a 13,9 MB (25/12/2026) |
 
 ## Pedidos que parecem sobrar, mas ficam
@@ -106,3 +114,4 @@ Estes foram estudados em 25 e 26/12/2026 e continuam, porque tirá-los poria o r
 - **Um pedido por chamada em alguns portais:** o código da sessão do CAPTCHA no TJMS, o código de segurança do formulário no TJPB, a página inicial no TJPR e a lista de acórdãos do processo que o `baixar_acordaos` do TRF3 às vezes repete.
 - **A segunda rodada do STM nos processos que não vieram na primeira.** Só repete o que faltou.
 - **Um pedido por recurso nas partes do `cposg` do TJMG.** A página de partes e advogados não aceita vários recursos: pedida para três, trouxe só o primeiro (26/12/2026).
+- **A contagem grande do DataJud num pedido só.** Dividir o `contar_processos` por período não evita o tempo esgotado e multiplica os pedidos. Em 28/12/2026, a contagem do TJSP de 2017 a outubro de 2020 esgotou os 60 segundos na primeira vez e respondeu em 41 e em 24 segundos nas duas seguintes. Ano a ano, 2019 e 2020 esgotaram o tempo. No TJRJ, o período inteiro levou 20 segundos, e cada ano, de 24 a 56, com a mesma soma. O tempo depende mais da carga do servidor que do período: repetir a chamada resolve ([#1571](https://github.com/jtrecenti/juscraper/issues/1571)).

@@ -28,7 +28,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
-from .mappings import TRIBUNAL_TO_ALIAS, alias_do_cnj
+from .mappings import TRIBUNAL_TO_ALIAS, alias_do_cnj, lista_de_numeros
 from .movimentos import TIPOS_MOVIMENTACAO
 
 #: As categorias de ``tipos_movimentacao``, pelo nome (``"transito_julgado"`` também como ``"transito julgado"``).
@@ -237,8 +237,7 @@ class _InputFiltrosDataJud(EntradaEstrita):
         """Sem ``tribunal``, o alias sai do número: o número cujo segmento e tribunal não têm alias levanta."""
         if self.tribunal:
             return self
-        numeros = [self.numero_processo] if isinstance(self.numero_processo, str) else self.numero_processo or []
-        sem_alias = [numero for numero in numeros if alias_do_cnj(numero) is None]
+        sem_alias = [numero for numero in lista_de_numeros(self.numero_processo) if alias_do_cnj(numero) is None]
         if sem_alias:
             raise ValueError(
                 f"numero_processo sem tribunal mapeado no DataJud (segmento e tribunal do CNJ): {sem_alias!r}. "

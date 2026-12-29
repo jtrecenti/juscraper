@@ -227,7 +227,13 @@ class DatajudScraper(HTTPScraper):
         Útil para medir uma coleta antes de fazê-la. Pede a contagem exata
         (``size=0`` e ``track_total_hits``). O que se conta são registros, um
         por grau em que o processo tramitou: o que teve recurso conta mais de
-        uma vez.
+        uma vez. A contagem é do que está no índice, e não do que o tribunal
+        recebeu: em alguns tribunais faltam muitos processos antigos, e uma série
+        por ano pode crescer só por isso (ver
+        [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md)).
+
+        O tempo de uma contagem grande varia com a carga do servidor, e não só com o
+        período pedido. Se ``error`` for ``"timeout"`` ou ``"http_504"``, repita a chamada.
 
         Args:
             **kwargs: [Filtros](../filtros.md#InputContarProcessosDataJud) de
@@ -338,7 +344,10 @@ class DatajudScraper(HTTPScraper):
         pode cruzar tribunais. As datas vão a ``dataAjuizamento`` nas duas formas
         que os tribunais gravam (ISO e ``AAAAMMDDhhmmss``). O número da Justiça
         Federal de Minas anterior ao TRF6 (``4.01.38xx``) é procurado no TRF1 e no
-        TRF6, e o processo que está nos dois sai com os registros de cada um.
+        TRF6, e o processo que está nos dois sai com os registros de cada um. O DataJud
+        não tem todos os processos: sem ``paginas``, um
+        :class:`~juscraper.aggregators.datajud.exceptions.NumerosNaoEncontradosWarning`
+        diz quantos números não vieram, e quais.
 
         Com ``retomada``, cada busca vai para a pasta com o cursor da seguinte;
         repetir a chamada com os mesmos parâmetros e a mesma pasta continua de
@@ -407,9 +416,10 @@ class DatajudScraper(HTTPScraper):
             baixar=lambda retomada: self._listar_aliases(aliases, inp, inp.paginas_normalizadas, retomada),
         )
         if isinstance(coletado, str):
-            return _pagination.tabela_da_retomada(
+            coletado = _pagination.tabela_da_retomada(
                 coletado, lambda _: _parse.tabela_vazia(), tribunal="DataJud", metodo="listar_processos",
             )
+        _paginacao.avisar_numeros_nao_encontrados(inp, coletado)
         return coletado
 
     @staticmethod
