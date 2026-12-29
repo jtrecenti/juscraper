@@ -103,6 +103,7 @@ Tabelas geradas em 2026-12-29.
 | TJSC | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSC | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSC | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
+| TJSC | `listar_diario` | Não verificado | - | - |
 | TJSP | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSP | `cposg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSP | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
