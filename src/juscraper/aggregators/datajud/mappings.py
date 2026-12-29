@@ -30,6 +30,11 @@ AliasSelection = tuple[str, str | list[str] | None]
 """Um índice da busca e os CNJs dele (``None`` quando a busca é por tribunal, sem CNJ)."""
 
 
+def lista_de_numeros(numero_processo: str | list[str] | None) -> list[str]:
+    """O ``numero_processo`` da entrada, um número ou vários, sempre em lista."""
+    return [numero_processo] if isinstance(numero_processo, str) else numero_processo or []
+
+
 def aliases_da_busca(tribunal: str | None, numero_processo: str | list[str] | None) -> list[AliasSelection]:
     """Os ``(alias, cnjs do alias)`` de :meth:`~.client.DatajudScraper.listar_processos` e ``contar_processos``.
 
@@ -43,8 +48,7 @@ def aliases_da_busca(tribunal: str | None, numero_processo: str | list[str] | No
     if tribunal:
         return [(TRIBUNAL_TO_ALIAS[tribunal.upper()], numero_processo)]
     processos_por_alias: dict[str, list[str]] = defaultdict(list)
-    numeros = [numero_processo] if isinstance(numero_processo, str) else numero_processo or []
-    for numero in numeros:
+    for numero in lista_de_numeros(numero_processo):
         for sigla in tribunais_do_cnj(numero):
             processos_por_alias[TRIBUNAL_TO_ALIAS[sigla]].append(clean_cnj(numero))
     return list(processos_por_alias.items())
