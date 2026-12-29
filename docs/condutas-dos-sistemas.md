@@ -1057,7 +1057,7 @@ Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 conti
 
 **O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado.
 
-*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588) e, no TJPB e na repetição das contagens em 29/12, [#PRNUM](https://github.com/jtrecenti/juscraper/pull/PRNUM). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS e no TJTO, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, ainda não.
+*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588) e, no TJPB e na repetição das contagens em 29/12, [#1603](https://github.com/jtrecenti/juscraper/pull/1603). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS e no TJTO, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, ainda não.
 
 ### O primeiro grau que entra na busca de um mês para o outro
 
