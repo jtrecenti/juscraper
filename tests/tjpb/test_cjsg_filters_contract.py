@@ -202,7 +202,7 @@ def test_listas_de_ids_sao_lidas_uma_vez_por_instancia(mocker):
     tjpb.cjsg("dano material", paginas=1, id_relator="Maria de Fátima Moraes Bezerra Cavalcanti Maranhão")
 
     assert _pedidos(LISTAS_DE_IDS["id_relator"][0]) == 1
-    assert len(responses.calls) == 7  # três buscas, o token de cada uma e a lista
+    assert len(responses.calls) == 5  # três buscas, o token e a lista dos relatores
 
 
 @responses.activate

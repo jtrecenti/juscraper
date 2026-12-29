@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 from collections.abc import Mapping
 from datetime import date
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
     from . import download as _download_mod
     from . import parse as _parse_mod
     from . import schemas as _schemas_mod
+    from .download import LidoDoPortal
     from .schemas import InputCJSGTJPB
 
     _CatalogosTJPB = CjsgComCatalogos[InputCJSGTJPB]
@@ -114,6 +116,10 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
         _PERFIL_ACORDAO: RequestPolicy(timeout=60, expect_json=True),
     }
+
+    @functools.cached_property
+    def _catalogos(self) -> LidoDoPortal:
+        return _download_mod.LidoDoPortal()
 
     def _baixar_cjsg(self, inp: InputCJSGTJPB, retomada: Retomada | None) -> list:
         baixar = super()._baixar_cjsg

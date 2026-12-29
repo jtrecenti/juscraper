@@ -1,7 +1,9 @@
 """Baixa as respostas da pesquisa de jurisprudência do TJPB (API Laravel)."""
 import functools
 import re
+import time
 from collections.abc import Callable
+from http import HTTPStatus
 from urllib.parse import unquote
 
 import requests
@@ -32,6 +34,9 @@ from .schemas import BASE_URL, LISTAS_DE_IDS, InputCJSGTJPB
 CLASSES_URL = LISTAS_DE_IDS["id_classe"][0]
 SEARCH_URL = f"{BASE_URL}/api/jurisprudencia/pesquisar"
 RESULTS_PER_PAGE = 10
+_COOKIE_DO_PORTAL = "XSRF-TOKEN"
+#: Segundos antes do fim da validade em que o token já é trocado, para não vencer durante o pedido.
+_FOLGA_DA_VALIDADE = 60
 # O backend entrega só os 10.000 primeiros resultados de uma busca. Medido em
 # 16/11/2026, em "dano moral" (``total`` 49.220): a página 1000 responde e a
 # 1001 dá HTTP 500 ("Whoops, looks like something went wrong."), assim como a
@@ -67,10 +72,71 @@ def token_da_resposta(response: requests.Response) -> str:
     e os POSTs seguintes herdam os cookies ``XSRF-TOKEN`` e ``laravel_session`` e
     enviam o token decodificado no header ``X-XSRF-TOKEN``.
     """
-    token = response.cookies.get("XSRF-TOKEN")
+    token = response.cookies.get(_COOKIE_DO_PORTAL)
     if not token:
         raise RuntimeError("Could not find XSRF-TOKEN cookie in TJPB API response.")
     return unquote(token)
+
+
+class LidoDoPortal(CatalogosLidos):
+    """O que a instância do raspador já leu do portal: as listas de opções e o token da busca.
+
+    O token vem na resposta da lista de classes (:data:`CLASSES_URL`) e vale para todas as buscas da sessão. O portal
+    diz a validade no cookie dele, duas horas a contar da última resposta (medido em 28/12/2026), e a lista só é pedida
+    de novo depois dela ou quando o portal pode ter recusado o token (:meth:`buscar`).
+    """
+
+    def __init__(self) -> None:
+        """Começa sem lista nem token."""
+        super().__init__()
+        self.classes: requests.Response | None = None
+        self.vence: float | None = None
+        #: Se o token é de uma busca anterior, e o portal ainda não o aceitou nesta.
+        self.token_de_antes = False
+
+    def nova_busca(self) -> None:
+        """Marca o token guardado como de uma busca anterior."""
+        self.token_de_antes = self.classes is not None
+
+    def _anotar_validade(self, resposta: requests.Response) -> None:
+        for cookie in resposta.cookies:
+            if cookie.name == _COOKIE_DO_PORTAL:
+                self.vence = cookie.expires
+
+    def pedir(self, request_fn: RequestFn, url: str) -> requests.Response:
+        """A lista de ``url``; a de classes é a guardada, enquanto o token dela valer."""
+        if url != CLASSES_URL:
+            return pedir_lista(request_fn, url)
+        if self.classes is None or (self.vence is not None and time.time() > self.vence - _FOLGA_DA_VALIDADE):
+            classes = pedir_lista(request_fn, url)
+            token_da_resposta(classes)  # a resposta sem token não fica guardada
+            self.classes = classes
+            self.token_de_antes = False
+            self._anotar_validade(classes)
+        return self.classes
+
+    def buscar(self, request_fn: RequestFn, payload: dict) -> requests.Response:
+        """O ``POST`` da busca, com o token guardado.
+
+        Ao token de outra sessão o portal responde HTTP 500, com a mesma página de qualquer falha dele (medido em
+        29/12/2026). O 500 não prova a recusa: com o token de uma busca anterior, o pedido se repete uma vez com outro;
+        com o que acabou de sair do portal, ou que ele já aceitou nesta busca, o erro sobe.
+        """
+        try:
+            resposta = self._enviar(request_fn, payload)
+        except RetryExhaustedError as erro:
+            if erro.status_code != HTTPStatus.INTERNAL_SERVER_ERROR or not self.token_de_antes:
+                raise
+            self.classes = None
+            resposta = self._enviar(request_fn, payload)
+        self.token_de_antes = False
+        self._anotar_validade(resposta)
+        return resposta
+
+    def _enviar(self, request_fn: RequestFn, payload: dict) -> requests.Response:
+        token = token_da_resposta(self.pedir(request_fn, CLASSES_URL))
+        headers = {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": token}
+        return request_fn("POST", SEARCH_URL, json=payload, headers=headers, perfil="cjsg")
 
 
 #: O campo com o nome em cada lista de :data:`LISTAS_DE_IDS`.
@@ -282,7 +348,7 @@ def cjsg_download_manager(
     request_fn: RequestFn,
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
-    catalogos: CatalogosLidos | None = None,
+    catalogos: LidoDoPortal | None = None,
 ) -> list:
     """Baixa as respostas JSON da busca, uma por página.
 
@@ -293,23 +359,24 @@ def cjsg_download_manager(
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
-        catalogos: As listas de opções já lidas pela instância do raspador; com
-            ``None``, são lidas nesta busca.
+        catalogos: As listas e o token já lidos pela instância do raspador; com
+            ``None``, são lidos nesta busca.
 
     Raises:
         ValueError: Um nome fora da lista do portal, ou de mais de um id, antes da busca (:func:`conferir_opcoes`).
         PaginaInesperadaError: Página sem ``total`` ou sem a lista ``hits``, ou página dentro do total vazia ou
             com as decisões de outra.
     """
-    pedir = functools.cache(functools.partial(pedir_lista, request_fn))
+    lido = catalogos or LidoDoPortal()
+    lido.nova_busca()
+    pedir = functools.partial(lido.pedir, request_fn)
 
     # O token e as listas saem antes do primeiro pedido de página, e não do começo do download: a pasta completa não
     # pede nada.
     @functools.cache
-    def preparar() -> tuple[InputCJSGTJPB, dict[str, str]]:
-        token = token_da_resposta(pedir(CLASSES_URL))
-        conferido = conferir_opcoes(inp, pedir, catalogos or CatalogosLidos())
-        return conferido, {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": token}
+    def preparar() -> InputCJSGTJPB:
+        pedir(CLASSES_URL)
+        return conferir_opcoes(inp, pedir, lido)
 
     pela_do_documento = filtra_pela_data_do_documento(inp.pesquisa)
     # A busca inteira e com data; as páginas escolhidas a dedo não pagam os pedidos a mais.
@@ -324,17 +391,9 @@ def cjsg_download_manager(
     )
 
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
-        conferido, headers = preparar()
-        janela = conferido.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
+        janela = preparar().model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
         payload = build_cjsg_payload(janela, page=pagina_1based)
-        resp = request_fn(
-            "POST",
-            SEARCH_URL,
-            json=payload,
-            headers=headers,
-            perfil="cjsg",
-        )
-        pagina: dict = exigir_json(resp, dict)
+        pagina: dict = exigir_json(lido.buscar(request_fn, payload), dict)
         for item in _RESPOSTA.lista(pagina) or []:
             item[TIPO_DO_DOCUMENTO] = "monocratica" if inp.decisoes else "acordao"
         if pela_do_documento:
