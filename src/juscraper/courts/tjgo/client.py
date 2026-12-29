@@ -163,8 +163,12 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
 
         Há meses quase sem decisões no portal: em 26/12/2026, "recurso"
         publicado em 2024 contava 3.645 em abril, 70 em março e nenhuma em
-        junho. A tabela sai pequena ou vazia, sem aviso: numa série por mês,
-        compare com um termo muito comum antes de ler uma queda.
+        junho. As decisões existem: em 28/12/2026, nenhuma das 13 de junho de
+        2024 e de novembro de 2026 procuradas pelo número do processo estava na
+        busca. Por isso toda busca emite um
+        :class:`~juscraper.courts.tjgo.exceptions.AcervoIncompletoWarning`: a
+        tabela vazia não prova que não há decisão. Numa série por mês, compare
+        com um termo muito comum antes de ler uma queda.
 
         Args:
             pesquisa: Termo de busca livre. Palavras soltas trazem as decisões
