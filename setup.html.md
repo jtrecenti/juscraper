@@ -544,5 +544,8 @@ de IP residencial; em 23 de dezembro de 2026, ao extra `tls` e a um Chrome
 comum que executou o sensor, de IP residencial. No mesmo dia, a consulta do
 2º grau respondeu normalmente ao mesmo IP e ao mesmo navegador. O bloqueio não
 vem do IP, e aguardar ou trocar de IP não resolve. O `cpopg` do TRF3 sai com
-`motivo_falha="bloqueio_anti_bot"`, e o `cposg` funciona. Se o endereço abrir
-no seu navegador, o bloqueio acabou, e o `cpopg` volta a funcionar.
+`motivo_falha="bloqueio_anti_bot"`. O `cposg` funcionava em 23 de dezembro, mas
+em 27 de dezembro de 2026 a Akamai também o recusou, com HTTP 403, em duas
+tentativas com cerca de 20 minutos entre elas, por motivo não determinado. Se o
+endereço do 1º grau abrir no seu navegador, o bloqueio acabou, e o `cpopg` volta
+a funcionar.
