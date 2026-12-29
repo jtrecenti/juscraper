@@ -27,7 +27,7 @@ Cada seção abaixo mostra o que acontece quando um desses pontos falta.
 
 ### No DataJud, cada tribunal grava a data de um jeito
 
-**O que o sistema faz.** O DataJud é a base nacional do CNJ com os dados de todos os processos. Ele recebe a data de ajuizamento como cada tribunal a envia. Alguns tribunais mandam `2020-01-21T10:33:23`, outros `20200121103323`. A base não converte os dois para um formato só, e a busca por período compara as datas como se fossem palavras. Por isso, um filtro "ajuizados em 2020", escrito no primeiro formato, nunca encontra uma data escrita no segundo.
+**O que o sistema faz.** O DataJud é a base nacional do CNJ com os dados dos processos de todos os tribunais, embora [faltem processos antigos](#processos-antigos-que-nao-estao-no-datajud). Ele recebe a data de ajuizamento como cada tribunal a envia. Alguns tribunais mandam `2020-01-21T10:33:23`, outros `20200121103323`. A base não converte os dois para um formato só, e a busca por período compara as datas como se fossem palavras. Por isso, um filtro "ajuizados em 2020", escrito no primeiro formato, nunca encontra uma data escrita no segundo.
 
 **Por que passa despercebido.** A consulta responde com sucesso e devolve números plausíveis, ou zero. Não há aviso de que parte da base ficou de fora.
 

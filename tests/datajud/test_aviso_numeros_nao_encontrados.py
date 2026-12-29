@@ -10,11 +10,10 @@ import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.aggregators.datajud.exceptions import NumerosNaoEncontradosWarning
 from juscraper.common.cnj import clean_cnj
+from tests.datajud._listar_processos_retomada_contract import CNJ_TJMG, CNJ_TJSP
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
-CNJ_TJSP = "1000413-22.2017.8.26.0415"
-CNJ_TJMG = "1000413-22.2017.8.13.0415"
 CNJ_MINAS = "0001234-56.2015.4.01.3800"
 
 
@@ -69,6 +68,28 @@ def test_processo_de_minas_em_nenhum_dos_indices_falta_uma_vez(mocker):
     _indices(mocker, {})
     (aviso,) = _avisos(numero_processo=[CNJ_MINAS])
     assert f"1 de 1 número(s) de processo não vieram: {CNJ_MINAS}. " in aviso
+
+
+@pytest.mark.parametrize(("tribunal", "numero", "diz"), [
+    ("TRF1", CNJ_MINAS, True),  # pode estar só no TRF6
+    ("TJMG", CNJ_TJSP, True),
+    ("TJSP", CNJ_TJSP, False),
+])
+def test_com_tribunal_diz_que_so_um_indice_foi_consultado(mocker, tribunal, numero, diz):
+    _indices(mocker, {})
+    (aviso,) = _avisos(numero_processo=[numero], tribunal=tribunal)
+    assert (f"Só o índice do {tribunal} foi consultado" in aviso) is diz
+
+
+@pytest.mark.parametrize("fonte", [{"grau": "G1"}, {"numeroProcesso": 123}])
+def test_registro_sem_numero_utilizavel_nao_custa_a_tabela(mocker, fonte):
+    mocker.patch.object(
+        datajud_client, "call_datajud_api",
+        return_value={"hits": {"total": {"value": 1, "relation": "eq"}, "hits": [{"_source": fonte, "sort": [1]}]}},
+    )
+    with pytest.warns(NumerosNaoEncontradosWarning):
+        tabela = jus.scraper("datajud").listar_processos(numero_processo=CNJ_TJSP)
+    assert len(tabela) == 1
 
 
 def test_com_paginas_nao_avisa(mocker):
