@@ -303,6 +303,10 @@ de_maio = stf.listar_noticias(data_publicacao_inicio="01/05/2008", data_publicac
   no resumo ou no texto, sem diferença de acento, caixa nem pontuação: `"ADI 3510"` acha
   `(ADI) 3510` e `ADI 3.510`. O portal só sabe procurar as palavras soltas; o raspador baixa
   o que ele acha e tira o que sobra. Por isso, vêm mais notícias do que saem na tabela.
+- **Ordinal pede período.** Para o portal, "1ª Turma" e "1a Turma" são buscas diferentes, e
+  as notícias usam as duas grafias. O raspador pede só o número e confere aqui, sem perder
+  nenhuma, mas baixa muito mais: 9.215 notícias para `"1ª Turma"` no portal inteiro (93
+  pedidos, em 29/12/2026). Com o período, são poucos.
 - **Vários processos numa frase.** `"ADPF 931"` não acha `(ADPFs) 930 e 931`. Para não
   perder esses casos, procure só o número (`"931"`) e confira o que veio.
 - **Sem termo, informe o período.** Vêm 100 notícias por pedido. Um trimestre de 2021 levou

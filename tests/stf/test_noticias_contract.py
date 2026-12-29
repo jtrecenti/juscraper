@@ -113,6 +113,9 @@ def test_acha_o_processo_pelo_numero(stf, termo):
     ("pesquisa com células-tronco", "CELULAS TRONCO", True),
     ("Arguições (ADPFs) 930 e 931", "ADPF 931", False),
     ("em 1.5 e 10.2023", "1.5 e 10.2023", True),
+    ("a 2a Turma negou", "2ª Turma", True),
+    ("o art. 5° da Constituição", "art. 5º", True),
+    ("a 12ª Turma", "2ª Turma", False),
 ])
 def test_procura_palavras_inteiras_e_seguidas(texto, termo, acha):
     df = pd.DataFrame({"titulo": ["x"], "resumo": [None], "texto": [texto]})
@@ -147,6 +150,10 @@ def test_retomada_da_a_mesma_tabela_sem_pedido_novo(stf, tmp_path):
     ("ADI 3510", "adi 3 510"),
     ("RE 1.417.155", "re 1 417 155"),
     ('"Células-Tronco"', "celulas tronco"),
+    ("1ª Turma", "1 turma"),
+    ("2a turma", "2 turma"),
+    ("Lei nº 9.099, § 2º", "lei n 9 099 2"),
+    ("art. 5° da CF", "art 5 da cf"),
     ("um dois três quatro cinco seis sete oito nove dez", "um dois tres quatro cinco seis sete oito nove"),
 ])
 @responses.activate

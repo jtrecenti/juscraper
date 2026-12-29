@@ -228,13 +228,13 @@ def chave_de_comparacao(texto: str) -> str:
 
 
 def palavras(texto: str) -> str:
-    """As palavras e os números do texto, sem acento, caixa nem pontuação.
+    """As palavras e os números do texto, sem acento, caixa nem pontuação; o grau (``5°``) vale como ordinal (``5º``).
 
     Examples: Exemplo
         >>> palavras("Habeas Corpus (HC) 97.935")
         'habeas corpus hc 97935'
     """
-    chave = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", chave_de_comparacao(texto))
+    chave = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", chave_de_comparacao(texto.replace("°", "º")))
     return " ".join(re.findall("[a-z0-9]+", chave))
 
 

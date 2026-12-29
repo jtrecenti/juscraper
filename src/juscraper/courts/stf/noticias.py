@@ -39,15 +39,22 @@ _MAX_TERMOS = 9
 def busca_do_portal(pesquisa: str) -> str:
     """Os termos que vão ao portal, que acha toda notícia com todos eles; :func:`filtrar_pelo_termo` tira as demais.
 
-    O número vai em grupos de três dígitos, que casam com ``"349703"`` e ``"349.703"``.
-    Medido em 27/12/2026, em recortes de 2002, 2008 e 2021: das notícias que o filtro
-    local acha no período inteiro, a busca do portal não perdeu nenhuma.
+    O número vai em grupos de três dígitos, que casam com ``"349703"`` e ``"349.703"``,
+    e o ordinal, sem a letra: para o portal, ``"1a"`` e ``"1ª"`` são diferentes, e as
+    notícias usam as duas. Medido em 27 e 29/12/2026, em recortes de 2002, 2008 e 2021:
+    das notícias que o filtro local acha no período inteiro, a busca do portal não
+    perdeu nenhuma.
 
     Examples: Exemplo
         >>> busca_do_portal("(RE) 349.703")
         're 349 703'
+        >>> busca_do_portal("§ 1º do art. 5º")
+        '1 do art 5'
     """
-    termos = re.sub(r"(?<=\d)(?=(?:\d{3})+(?!\d))", " ", palavras(pesquisa)).split()
+    # O "§" e o "nº" viram letras ("ss", "no") que a notícia não tem.
+    sem_sinais = re.sub("[§°ºª]", " ", pesquisa)
+    sem_ordinais = re.sub(r"(?<=\d)[oa]\b", "", palavras(sem_sinais))
+    termos = re.sub(r"(?<=\d)(?=(?:\d{3})+(?!\d))", " ", sem_ordinais).split()
     return " ".join(list(dict.fromkeys(termos))[:_MAX_TERMOS])
 
 
