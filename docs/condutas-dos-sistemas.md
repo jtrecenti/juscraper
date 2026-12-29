@@ -339,9 +339,9 @@ Para quem programa, os portais que bloqueiam o juscraper, com a resposta de cada
 
 No TJBA, o `E` conta como mais uma palavra, que quase toda decisão tem.
 
-No Falcão, da Justiça do Trabalho, nenhum operador medido exige todas as palavras. O `AND` conta como mais uma palavra e aumenta a busca. O `E`, o `+` antes de cada palavra e as aspas em cada uma (`"usucapião" "xqzwptk"`) deram os mesmos 5.430 da busca sem operador. A página de busca do site só tem um campo de texto, sem opção para "todas as palavras". Só a frase entre aspas restringe: `"discriminação etária"`, no TRT2 e no TRT15, com juntada de 01/03/2020 a 01/07/2022, deu 3 acórdãos, todos com a frase; `discriminação AND idoso`, com os mesmos filtros, bateu no teto de 10.000. Para ter as duas palavras fora de uma frase, busque só a mais rara e filtre a outra na coluna `inteiro_teor`.
+No Falcão, da Justiça do Trabalho, nenhum operador medido nos acórdãos exige todas as palavras. O `AND` conta como mais uma palavra e aumenta a busca. O `E`, o `+` antes de cada palavra e as aspas em cada uma (`"usucapião" "xqzwptk"`) deram os mesmos 5.430 da busca sem operador. A página de busca do site só tem um campo de texto, sem opção para "todas as palavras". Só a frase entre aspas restringe: `"discriminação etária"`, no TRT2 e no TRT15, com juntada de 01/03/2020 a 01/07/2022, deu 3 acórdãos, todos com a frase; `discriminação AND idoso`, com os mesmos filtros, bateu no teto de 10.000. Para ter as duas palavras fora de uma frase, busque só a mais rara, baixe todos os resultados e filtre a outra na coluna `inteiro_teor`; as 20 primeiras páginas só trazem 200 decisões.
 
-A mesma busca deu zero no TJSP, TJDFT, TJGO, TJMG, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRR, TJRS, TJSC, TRF3 e ComunicaCNJ, que exigem todas as palavras. As aspas buscam a frase exata em quase todos. Busca por `extraordinária usucapião`, nessa ordem, em 26/12/2026:
+A busca por `usucapião xqzwptk`, sem operador, deu zero no TJSP, TJDFT, TJGO, TJMG, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRR, TJRS, TJSC, TRF3 e ComunicaCNJ, que exigem todas as palavras. As aspas buscam a frase exata em quase todos. Busca por `extraordinária usucapião`, nessa ordem, em 26/12/2026:
 
 | Portal | Sem aspas | Com aspas |
 | --- | ---: | ---: |

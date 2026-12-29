@@ -230,8 +230,10 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
                 Palavras soltas trazem os documentos com qualquer uma delas, e
                 ``AND``, ``E``, ``+`` e aspas em cada palavra não exigem todas. A
                 frase entre aspas (``'"discriminação etária"'``) traz só os
-                documentos com ela. Para exigir duas palavras soltas, busque a
-                mais rara e filtre a outra em ``inteiro_teor``.
+                documentos com ela (medido em ``acordaos``, em 29/12/2026). Para
+                exigir duas palavras soltas, busque a mais rara, com
+                ``paginas=None``, e filtre a outra em ``inteiro_teor``, que
+                ``precedentes`` não tem.
             paginas: Páginas 1-based; ``None`` baixa todas. Página além do
                 200º documento levanta ``ValueError`` antes de qualquer
                 requisição.
