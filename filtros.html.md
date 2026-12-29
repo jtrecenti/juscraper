@@ -514,6 +514,17 @@ Filtros de `InputCJSGTJSC`, passados por `**kwargs`.
 * `processo` (`str | None`, padrão `None`).
 * `tipo_documento` (`str | list[str] | None`, padrão `None`). Tipos de documento, [pelo nome da opção](api-conventions.html.md#id1): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos os das instâncias pedidas; não combina com `segundo_grau` nem `turmas_recursais`. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
+<a id="inputlistardiariotjsc"></a>
+
+### TJSC: `listar_diario`
+
+Filtros de `InputListarDiarioTJSC`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `edicao` (`int | None`, padrão `None`). Número da edição.
+* `caderno` (`str | list[str] | None`, padrão `None`). Cadernos do diário, [pelo nome da opção](api-conventions.html.md#id1): Caderno Único (de 03/07/2006 a 14/08/2016), Caderno Jurisdicional do Tribunal de Justiça (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional das Turmas de Recursos e de Uniformização (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional das Comarcas (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional do Poder Judiciário (desde 29/01/2022), Caderno Administrativo do Poder Judiciário (desde 15/08/2016). Sem valor, todos.
+* `data_disponibilizacao_inicio`, `data_disponibilizacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
 <a id="inputcjpgtjsp"></a>
 
 ### TJSP: `cjpg`

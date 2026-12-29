@@ -476,8 +476,9 @@
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjsc.client.</span></span><span class="sig-name descname"><span class="pre">TJSCScraper</span></span><a class="headerlink" href="#juscraper.courts.tjsc.client.TJSCScraper" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">ConstrutorComPastaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CjsgScraper</span></code>[<a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputCJSGTJSC" title="juscraper.courts.tjsc.schemas.InputCJSGTJSC"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJSC</span></code></a>]</p>
 <p>Raspador do Tribunal de Justiça de Santa Catarina (TJSC).</p>
-<p>Usa a busca de jurisprudência do eproc em <code class="docutils literal notranslate"><span class="pre">eprocwebcon.tjsc.jus.br</span></code>.
-Os perfis de <code class="docutils literal notranslate"><span class="pre">politica</span></code> são <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>.</p>
+<p>Usa a busca de jurisprudência do eproc em <code class="docutils literal notranslate"><span class="pre">eprocwebcon.tjsc.jus.br</span></code> e a
+do Diário da Justiça eletrônico em <code class="docutils literal notranslate"><span class="pre">busca.tjsc.jus.br</span></code>. Os perfis de
+<code class="docutils literal notranslate"><span class="pre">politica</span></code> são <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;diario&quot;</span></code>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjsc.client.TJSCScraper.cpopg">
 <span class="sig-name descname"><span class="pre">cpopg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_cnj</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjsc.client.TJSCScraper.cpopg" title="Link para esta definição">¶</a></dt>
@@ -526,7 +527,7 @@ Os perfis de <code class="docutils literal notranslate"><span class="pre">politi
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.tjsc.client.TJSCScraper.perfis_http">
-<span class="sig-name descname"><span class="pre">perfis_http</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">RequestPolicy</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'acordao':</span> <span class="pre">RequestPolicy(timeout=60,</span> <span class="pre">max_retries=3,</span> <span class="pre">base_backoff=2.0,</span> <span class="pre">max_backoff=300.0,</span> <span class="pre">max_retry_after=300.0,</span> <span class="pre">retryable_statuses=frozenset({403,</span> <span class="pre">500,</span> <span class="pre">502,</span> <span class="pre">503,</span> <span class="pre">504,</span> <span class="pre">429}),</span> <span class="pre">retry_on_timeout=False,</span> <span class="pre">retry_on_connection_error=False,</span> <span class="pre">expect_json=False),</span> <span class="pre">'cjsg':</span> <span class="pre">RequestPolicy(timeout=60,</span> <span class="pre">max_retries=3,</span> <span class="pre">base_backoff=2.0,</span> <span class="pre">max_backoff=300.0,</span> <span class="pre">max_retry_after=300.0,</span> <span class="pre">retryable_statuses=frozenset({403,</span> <span class="pre">500,</span> <span class="pre">502,</span> <span class="pre">503,</span> <span class="pre">504,</span> <span class="pre">429}),</span> <span class="pre">retry_on_timeout=True,</span> <span class="pre">retry_on_connection_error=True,</span> <span class="pre">expect_json=False)}</span></span><a class="headerlink" href="#juscraper.courts.tjsc.client.TJSCScraper.perfis_http" title="Link para esta definição">¶</a></dt>
+<span class="sig-name descname"><span class="pre">perfis_http</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">RequestPolicy</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'acordao':</span> <span class="pre">RequestPolicy(timeout=60,</span> <span class="pre">max_retries=3,</span> <span class="pre">base_backoff=2.0,</span> <span class="pre">max_backoff=300.0,</span> <span class="pre">max_retry_after=300.0,</span> <span class="pre">retryable_statuses=frozenset({403,</span> <span class="pre">500,</span> <span class="pre">502,</span> <span class="pre">503,</span> <span class="pre">504,</span> <span class="pre">429}),</span> <span class="pre">retry_on_timeout=False,</span> <span class="pre">retry_on_connection_error=False,</span> <span class="pre">expect_json=False),</span> <span class="pre">'cjsg':</span> <span class="pre">RequestPolicy(timeout=60,</span> <span class="pre">max_retries=3,</span> <span class="pre">base_backoff=2.0,</span> <span class="pre">max_backoff=300.0,</span> <span class="pre">max_retry_after=300.0,</span> <span class="pre">retryable_statuses=frozenset({403,</span> <span class="pre">500,</span> <span class="pre">502,</span> <span class="pre">503,</span> <span class="pre">504,</span> <span class="pre">429}),</span> <span class="pre">retry_on_timeout=True,</span> <span class="pre">retry_on_connection_error=True,</span> <span class="pre">expect_json=False),</span> <span class="pre">'diario':</span> <span class="pre">RequestPolicy(timeout=60,</span> <span class="pre">max_retries=3,</span> <span class="pre">base_backoff=2.0,</span> <span class="pre">max_backoff=300.0,</span> <span class="pre">max_retry_after=300.0,</span> <span class="pre">retryable_statuses=frozenset({403,</span> <span class="pre">500,</span> <span class="pre">502,</span> <span class="pre">503,</span> <span class="pre">504,</span> <span class="pre">429}),</span> <span class="pre">retry_on_timeout=True,</span> <span class="pre">retry_on_connection_error=True,</span> <span class="pre">expect_json=True)}</span></span><a class="headerlink" href="#juscraper.courts.tjsc.client.TJSCScraper.perfis_http" title="Link para esta definição">¶</a></dt>
 <dd><p>O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o <code class="docutils literal notranslate"><span class="pre">HTTPScraper</span></code> não
 repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
 2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s.</p>
@@ -723,6 +724,73 @@ com ele, sem pedido.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">tjsc</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsc"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjsc</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjsc</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"tjsc"</span><span class="p">,</span> <span class="n">retomada</span><span class="o">=</span><span class="s2">"tjsc_acordaos"</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjsc.client.TJSCScraper.listar_diario">
+<span class="sig-name descname"><span class="pre">listar_diario</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjsc.client.TJSCScraper.listar_diario" title="Link para esta definição">¶</a></dt>
+<dd><p>Busca no Diário da Justiça eletrônico do TJSC, desde 03/07/2006, com o texto de cada página.</p>
+<p>O resultado é a página do diário, e não o ato: a mesma página traz atos de
+vários processos, e um ato pode continuar na seguinte. O diário mudou de
+alcance: “intimação” achava 323.456 páginas de 2019, 29.520 de 2021 e
+6.353 de 2026 (28/12/2026), e a queda não quer dizer menos decisões. As
+comunicações recentes estão no <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code> do ComunicaCNJ.</p>
+<p>O portal manda 20 páginas do diário por pedido, e não mais. Restrinja a
+busca pelo período, pela edição ou pelo caderno: sem termo nem filtro, ela
+traz o diário inteiro, em mais de 100 mil pedidos.</p>
+<p>Numa coleta grande, termine o período num dia que já passou. A edição que
+sai durante a coleta desloca os resultados: alguns se repetem, e os mais
+antigos podem faltar. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, as páginas gravadas são pedidas de novo.</p>
+<p>O diário traz nomes de partes. Ele é público, mas a base com os nomes pede
+cuidado: guarde só o que a pesquisa precisa e retire os nomes do que for
+divulgar.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Palavras a procurar no texto da página, sem diferença de
+acento: as soltas têm de estar todas nela, e aspas buscam a frase
+exata. Serve também ao número do processo. <code class="docutils literal notranslate"><span class="pre">None</span></code> traz todas as
+páginas dos filtros.</p></li>
+<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based da busca, de 20 resultados; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputlistardiariotjsc"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputListarDiarioTJSC</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido.</p></li>
+<li><p><strong>ValidationError</strong> – Filtro inválido, como o caderno que não existe.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Data ilegível ou início depois do fim.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.InvalidJSONResponseError" title="juscraper.core.exceptions.InvalidJSONResponseError"><strong>InvalidJSONResponseError</strong></a> – Resposta que não é o JSON da busca.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – Resposta sem a contagem, ou página dentro do
+    total vazia ou repetida.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página lida; <code class="docutils literal notranslate"><span class="pre">.resultado</span></code>
+    traz o que veio.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>Uma linha por página do diário, da edição mais nova para a mais</dt><dd><p>antiga: <code class="docutils literal notranslate"><span class="pre">id_pagina</span></code>, <code class="docutils literal notranslate"><span class="pre">edicao</span></code>, <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code> (a
+impressa na edição; a publicação é o dia útil seguinte),
+<code class="docutils literal notranslate"><span class="pre">data_hora_disponibilizacao</span></code> (meia-noite nas edições antigas, em
+que o portal não guarda a hora), <code class="docutils literal notranslate"><span class="pre">caderno</span></code>, <code class="docutils literal notranslate"><span class="pre">pagina</span></code>, <code class="docutils literal notranslate"><span class="pre">texto</span></code>
+e <code class="docutils literal notranslate"><span class="pre">url</span></code>, o PDF da página. O texto vem de um PDF, e alguns títulos
+saem com as letras separadas (“Se gun da-fe i ra”).</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjsc</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsc"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjsc</span><span class="o">.</span><span class="n">listar_diario</span><span class="p">(</span><span class="s1">'"voo cancelado"'</span><span class="p">,</span> <span class="n">data_disponibilizacao_inicio</span><span class="o">=</span><span class="s2">"01/01/2015"</span><span class="p">,</span>
+<span class="gp">... </span>                        <span class="n">data_disponibilizacao_fim</span><span class="o">=</span><span class="s2">"31/12/2016"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">edicao</span> <span class="o">=</span> <span class="n">tjsc</span><span class="o">.</span><span class="n">listar_diario</span><span class="p">(</span><span class="n">edicao</span><span class="o">=</span><span class="mi">3074</span><span class="p">,</span> <span class="n">caderno</span><span class="o">=</span><span class="s2">"Caderno Jurisdicional do Tribunal de Justiça"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -952,6 +1020,53 @@ uma pasta temporária é criada no primeiro uso.</p>
 
 </dd></dl>
 
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputListarDiarioTJSC">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjsc.schemas.</span></span><span class="sig-name descname"><span class="pre">InputListarDiarioTJSC</span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJSCScraper.listar_diario()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NoneUsaOPadrao</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.edicao">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">edicao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroPositivo</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.edicao" title="Link para esta definição">¶</a></dt>
+<dd><p>Número da edição.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.caderno">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">caderno</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NomeOuLista</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.caderno" title="Link para esta definição">¶</a></dt>
+<dd><p>Cadernos do diário, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Caderno Único (de 03/07/2006 a 14/08/2016), Caderno Jurisdicional do Tribunal de Justiça (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional das Turmas de Recursos e de Uniformização (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional das Comarcas (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional do Poder Judiciário (desde 29/01/2022), Caderno Administrativo do Poder Judiciário (desde 15/08/2016). Sem valor, todos.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.data_disponibilizacao_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_disponibilizacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.data_disponibilizacao_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.data_disponibilizacao_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_disponibilizacao_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.data_disponibilizacao_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
 </section>
 </section>
 
@@ -1022,6 +1137,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJSCScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TJSCScraper.baixar_acordao()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TJSCScraper.baixar_acordaos()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.listar_diario"><code class="docutils literal notranslate"><span class="pre">TJSCScraper.listar_diario()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJSCScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJSCScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.client.TJSCScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJSCScraper.cjsg_parse()</span></code></a></li>
@@ -1051,6 +1167,16 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputBaixarAcordaosTJSC.retomada"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJSC.retomada</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputBaixarAcordaosTJSC.diretorio"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJSC.diretorio</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputBaixarAcordaosTJSC.cjsg"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosTJSC.cjsg</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC"><code class="docutils literal notranslate"><span class="pre">InputListarDiarioTJSC</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputListarDiarioTJSC.pesquisa</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.edicao"><code class="docutils literal notranslate"><span class="pre">InputListarDiarioTJSC.edicao</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.caderno"><code class="docutils literal notranslate"><span class="pre">InputListarDiarioTJSC.caderno</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.data_disponibilizacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputListarDiarioTJSC.data_disponibilizacao_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.data_disponibilizacao_fim"><code class="docutils literal notranslate"><span class="pre">InputListarDiarioTJSC.data_disponibilizacao_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.retomada"><code class="docutils literal notranslate"><span class="pre">InputListarDiarioTJSC.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjsc.schemas.InputListarDiarioTJSC.paginas"><code class="docutils literal notranslate"><span class="pre">InputListarDiarioTJSC.paginas</span></code></a></li>
 </ul>
 </li>
 </ul>

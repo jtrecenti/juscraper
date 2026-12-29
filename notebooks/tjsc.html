@@ -482,6 +482,9 @@
 <tr class="row-even"><td><p>cjsg</p></td>
 <td><p>Sim</p></td>
 </tr>
+<tr class="row-odd"><td><p>listar_diario</p></td>
+<td><p>Sim</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -883,6 +886,78 @@
 </div>
 </section>
 </section>
+<section id="diario-da-justica-eletronico">
+<h2>Diário da Justiça eletrônico<a class="headerlink" href="#diario-da-justica-eletronico" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">listar_diario</span></code> busca no texto do diário, desde 03/07/2006. Cada linha da tabela é uma <strong>página do diário</strong>, e não um ato: a mesma página traz atos de vários processos, e um ato pode continuar na página seguinte. O portal manda 20 páginas por pedido; informe o período, a edição ou o caderno para não baixar mais do que precisa.</p>
+<p>O diário traz nomes de partes e de advogados. Ele é público, mas juntar e republicar esses nomes cria riscos que a página do tribunal não tem: guarde só o que a pesquisa precisa, retire os nomes do que for divulgar e veja <a class="reference internal" href="../condutas-dos-sistemas.html"><span class="std std-doc">Dado público não é dado aberto</span></a>.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">diario</span> <span class="o">=</span> <span class="n">tjsc</span><span class="o">.</span><span class="n">listar_diario</span><span class="p">(</span>
+    <span class="s1">'"voo cancelado"'</span><span class="p">,</span>
+    <span class="n">data_disponibilizacao_inicio</span><span class="o">=</span><span class="s1">'2015-01-01'</span><span class="p">,</span>
+    <span class="n">data_disponibilizacao_fim</span><span class="o">=</span><span class="s1">'2016-12-31'</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">diario</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="n">diario</span><span class="p">[[</span><span class="s1">'edicao'</span><span class="p">,</span> <span class="s1">'data_disponibilizacao'</span><span class="p">,</span> <span class="s1">'caderno'</span><span class="p">,</span> <span class="s1">'pagina'</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(9, 8)
+</pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>edicao</th>
+      <th>data_disponibilizacao</th>
+      <th>caderno</th>
+      <th>pagina</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>2497</td>
+      <td>2016-12-16</td>
+      <td>Caderno Jurisdicional do Tribunal de Justiça</td>
+      <td>227</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>2465</td>
+      <td>2016-10-27</td>
+      <td>Caderno Jurisdicional do Tribunal de Justiça</td>
+      <td>232</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>2432</td>
+      <td>2016-09-09</td>
+      <td>Caderno Jurisdicional do Tribunal de Justiça</td>
+      <td>257</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
 </section>
 
         </article>
@@ -951,6 +1026,7 @@
 <li><a class="reference internal" href="#filtro-por-data-de-julgamento">Filtro por data de julgamento</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#diario-da-justica-eletronico">Diário da Justiça eletrônico</a></li>
 </ul>
 </li>
 </ul>

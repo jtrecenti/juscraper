@@ -5,6 +5,7 @@ Raspador de jurisprudência do TJSC, pelo sistema eproc (escrito em PHP). Este n
 | Funcionalidade   | Disponível   |
 |------------------|--------------|
 | cjsg             | Sim          |
+| listar_diario    | Sim          |
 ```ipython3
 import juscraper as jus
 
@@ -92,4 +93,25 @@ df_datas[['processo', 'orgao_julgador', 'data_julgamento']].head(3)
 ```myst-ansi
 (100, 12)
 2025-03-13 2025-03-13
+```
+
+## Diário da Justiça eletrônico
+
+`listar_diario` busca no texto do diário, desde 03/07/2006. Cada linha da tabela é uma **página do diário**, e não um ato: a mesma página traz atos de vários processos, e um ato pode continuar na página seguinte. O portal manda 20 páginas por pedido; informe o período, a edição ou o caderno para não baixar mais do que precisa.
+
+O diário traz nomes de partes e de advogados. Ele é público, mas juntar e republicar esses nomes cria riscos que a página do tribunal não tem: guarde só o que a pesquisa precisa, retire os nomes do que for divulgar e veja [Dado público não é dado aberto](../condutas-dos-sistemas.html.md).
+
+```ipython3
+diario = tjsc.listar_diario(
+    '"voo cancelado"',
+    data_disponibilizacao_inicio='2015-01-01',
+    data_disponibilizacao_fim='2016-12-31',
+)
+
+print(diario.shape)
+diario[['edicao', 'data_disponibilizacao', 'caderno', 'pagina']].head(3)
+```
+
+```myst-ansi
+(9, 8)
 ```

@@ -1195,7 +1195,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJRO       | cjsg                                                                                                                                                                                    |
 | TJRR       | cjsg                                                                                                                                                                                    |
 | TJRS       | cjsg                                                                                                                                                                                    |
-| TJSC       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                   |
+| TJSC       | cjsg, baixar_acordao, baixar_acordaos, listar_diario                                                                                                                                    |
 | TJSP       | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_eproc, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas, vinculos |
 | TJTO       | cjsg, cjpg, baixar_acordao, baixar_acordaos, cjsg_ementa                                                                                                                                |
 | TRF1       | cpopg, cposg, vinculos                                                                                                                                                                  |
@@ -5346,7 +5346,7 @@ dados_cjsg['url'].iloc[0]
 
 # TJSC: Tribunal de Justiça de Santa Catarina
 
-O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e diário da Justiça eletrônico. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -5365,6 +5365,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | [`cjsg`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.cjsg)                       | Busca acórdãos no TJSC, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`. |
 | [`baixar_acordao`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.                       |
 | [`baixar_acordaos`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.                          |
+| [`listar_diario`](reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.listar_diario)     | Busca no Diário da Justiça eletrônico do TJSC, desde 03/07/2006, com o texto de cada página.         |
 
 ## O site que o juscraper consulta
 
@@ -5394,6 +5395,7 @@ Raspador de jurisprudência do TJSC, pelo sistema eproc (escrito em PHP). Este n
 | Funcionalidade   | Disponível   |
 |------------------|--------------|
 | cjsg             | Sim          |
+| listar_diario    | Sim          |
 ```ipython3
 import juscraper as jus
 
@@ -5481,6 +5483,27 @@ df_datas[['processo', 'orgao_julgador', 'data_julgamento']].head(3)
 ```myst-ansi
 (100, 12)
 2025-03-13 2025-03-13
+```
+
+## Diário da Justiça eletrônico
+
+`listar_diario` busca no texto do diário, desde 03/07/2006. Cada linha da tabela é uma **página do diário**, e não um ato: a mesma página traz atos de vários processos, e um ato pode continuar na página seguinte. O portal manda 20 páginas por pedido; informe o período, a edição ou o caderno para não baixar mais do que precisa.
+
+O diário traz nomes de partes e de advogados. Ele é público, mas juntar e republicar esses nomes cria riscos que a página do tribunal não tem: guarde só o que a pesquisa precisa, retire os nomes do que for divulgar e veja [Dado público não é dado aberto](condutas-dos-sistemas.html.md).
+
+```ipython3
+diario = tjsc.listar_diario(
+    '"voo cancelado"',
+    data_disponibilizacao_inicio='2015-01-01',
+    data_disponibilizacao_fim='2016-12-31',
+)
+
+print(diario.shape)
+diario[['edicao', 'data_disponibilizacao', 'caderno', 'pagina']].head(3)
+```
+
+```myst-ansi
+(9, 8)
 ```
 
 
@@ -9382,6 +9405,17 @@ Filtros de `InputCJSGTJSC`, passados por `**kwargs`.
 * `processo` (`str | None`, padrão `None`).
 * `tipo_documento` (`str | list[str] | None`, padrão `None`). Tipos de documento, [pelo nome da opção](api-conventions.html.md#id1): Acórdãos do Tribunal de Justiça, Decisões Monocráticas do Tribunal de Justiça, Despachos/Decisões da Vice-Presidência, Acórdãos das Turmas Recursais, Decisões Monocráticas das Turmas Recursais, Acórdãos das Turmas de Uniformização, Decisões Monocráticas das Turmas de Uniformização, Acórdãos do Conselho da Magistratura, Sentenças, Despachos/Decisões do Primeiro Grau, Termos de Audiência do Primeiro Grau. Sem valor, todos os das instâncias pedidas; não combina com `segundo_grau` nem `turmas_recursais`. As monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa, e só aparecem com `buscar_em="inteiro_teor"`.
 
+<a id="inputlistardiariotjsc"></a>
+
+### TJSC: `listar_diario`
+
+Filtros de `InputListarDiarioTJSC`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `edicao` (`int | None`, padrão `None`). Número da edição.
+* `caderno` (`str | list[str] | None`, padrão `None`). Cadernos do diário, [pelo nome da opção](api-conventions.html.md#id1): Caderno Único (de 03/07/2006 a 14/08/2016), Caderno Jurisdicional do Tribunal de Justiça (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional das Turmas de Recursos e de Uniformização (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional das Comarcas (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional do Poder Judiciário (desde 29/01/2022), Caderno Administrativo do Poder Judiciário (desde 15/08/2016). Sem valor, todos.
+* `data_disponibilizacao_inicio`, `data_disponibilizacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
 <a id="inputcjpgtjsp"></a>
 
 ### TJSP: `cjpg`
@@ -10111,16 +10145,16 @@ filtro e copie o nome da coluna correspondente.
 
 ### Filtros de data
 
-| Parâmetro                      | Descrição                                                                      |
-|--------------------------------|--------------------------------------------------------------------------------|
-| `data_julgamento_inicio`       | Data inicial do filtro de julgamento                                           |
-| `data_julgamento_fim`          | Data final do filtro de julgamento                                             |
-| `data_publicacao_inicio`       | Data inicial do filtro de publicação                                           |
-| `data_publicacao_fim`          | Data final do filtro de publicação                                             |
-| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS) |
-| `data_disponibilizacao_fim`    | Data final do filtro de disponibilização                                       |
-| `data_juntada_inicio`          | Data inicial do filtro de juntada (TJES, menos nos cores legados, e Falcão)    |
-| `data_juntada_fim`             | Data final do filtro de juntada                                                |
+| Parâmetro                      | Descrição                                                                                                             |
+|--------------------------------|-----------------------------------------------------------------------------------------------------------------------|
+| `data_julgamento_inicio`       | Data inicial do filtro de julgamento                                                                                  |
+| `data_julgamento_fim`          | Data final do filtro de julgamento                                                                                    |
+| `data_publicacao_inicio`       | Data inicial do filtro de publicação                                                                                  |
+| `data_publicacao_fim`          | Data final do filtro de publicação                                                                                    |
+| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS, ComunicaCNJ e `listar_diario` do TJSC) |
+| `data_disponibilizacao_fim`    | Data final do filtro de disponibilização                                                                              |
+| `data_juntada_inicio`          | Data inicial do filtro de juntada (TJES, menos nos cores legados, e Falcão)                                           |
+| `data_juntada_fim`             | Data final do filtro de juntada                                                                                       |
 
 O `listar_processos` do DataJud filtra pela data de ajuizamento: use
 `data_ajuizamento_inicio` / `data_ajuizamento_fim`.
@@ -10249,8 +10283,8 @@ tentativas) e outra página pedida já foi baixada, a busca para e levanta
   página que falta.
 
 Uma falha na primeira página pedida sobe como veio. Isso vale para todo
-`cjsg` e `cjpg` paginado, para o `listar_comunicacoes` do ComunicaCNJ e para
-o `pesquisa` do PDPJ. O eSAJ, o Falcão (sem `retomada`), o STF e o DataJud
+`cjsg` e `cjpg` paginado, para o `listar_comunicacoes` do ComunicaCNJ, para o
+`listar_diario` do TJSC e para o `pesquisa` do PDPJ. O eSAJ, o Falcão (sem `retomada`), o STF e o DataJud
 mantêm laços de páginas próprios (ver [Falhas por linha]()).
 
 ### Tamanho da página
@@ -12804,8 +12838,8 @@ alias) levantam `juscraper.core.exceptions.ColetaParcialError` em vez de
 devolver um resultado parcial como se fosse completo. São eles: a divisão
 automática do eSAJ, o `cjpg` do TJSP e do TJMS, o `cjsg` e o `cjpg`
 paginados dos outros tribunais (ver [Paginação]()), o
-`listar_comunicacoes` do ComunicaCNJ, o `pesquisa` do PDPJ e o
-`listar_processos` do DataJud.
+`listar_comunicacoes` do ComunicaCNJ, o `listar_diario` do TJSC, o `pesquisa`
+do PDPJ e o `listar_processos` do DataJud.
 
 - `erro.resultado` tem o que foi coletado, sempre como um DataFrame das
   páginas, linhas ou janelas lidas (também quando o erro sobe de um método
@@ -13089,17 +13123,17 @@ Todos os raspadores HTTP que herdam de `juscraper.core.http.HTTPScraper`
 compartilham o mesmo laço de novas tentativas, por `_request_with_retry`.
 Os padrões:
 
-| Ajuste                                                    | Padrão                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Onde mudar                                                                                                                                                                                                |
-|-----------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Status que levam a nova tentativa                         | `403`, `429`, `500`, `502`, `503`, `504`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | constante `RETRYABLE_STATUSES`                                                                                                                                                                            |
-| Máximo de tentativas                                      | `3` (contando a primeira)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `max_retries=` por chamada                                                                                                                                                                                |
-| Espera entre tentativas (backoff)                         | `base_backoff ** attempt` → `2s` e depois `4s` (as esperas ficam entre as tentativas 1→2 e 2→3; a 3ª falha levanta `RetryExhaustedError` sem esperar, e por isso a espera padrão de `8s`, de `2 ** 3`, só aparece com `max_retries >= 4`); cada espera tem o teto de `max_backoff` (300 s)                                                                                                                                                                                                                                                                                                                                                                                | `base_backoff` e `max_backoff` em `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC)                                                                                                              |
-| Conexão mantida aberta (keep-alive) fechada pelo servidor | Um `GET` ou `HEAD` que falha porque o servidor fechou a conexão reaproveitada no momento em que o pedido saía (`requests.ConnectionError` envolvendo `RemoteDisconnected`, `ConnectionResetError` ou `BrokenPipeError`) é repetido uma vez, na hora, sem espera e sem gastar uma tentativa; uma segunda falha seguida segue a linha abaixo. `POST` nunca é repetido                                                                                                                                                                                                                                                                                                       | não configurável                                                                                                                                                                                          |
-| Tempo esgotado e conexão caída                            | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca do TJSC (os dois), JusBR e PDPJ (só tempo esgotado) |
-| Prazo do pedido                                           | `timeout` limita cada leitura do socket, como no `requests`. O pedido inteiro (conexão, cabeçalhos, corpo e redirecionamentos) também é limitado ao tempo de conexão mais quatro tempos de leitura (`timeout=30` dá 150 s), estendido enquanto a resposta continua chegando a 32 KB/s ou mais; assim, downloads grandes não são cortados. Um servidor que manda a resposta poucos bytes por vez não prende mais o pedido sem fim: passado o prazo, ele levanta `juscraper.core.exceptions.PrazoTotalEsgotadoError`, um `requests.Timeout`, tratado como qualquer tempo esgotado (`retry_on_timeout`, motivo de falha `timeout`). Perfis sem `timeout` declarado usam 60 s | `timeout` em `politica=` (o prazo o acompanha); `timeout=None` desliga os dois                                                                                                                            |
-| `Retry-After` (segundos)                                  | Respeitado quando presente, com teto de `max_retry_after` (300 s); `inf` e `nan` voltam à espera padrão                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `max_retry_after` em `politica=`, nos raspadores com perfis HTTP                                                                                                                                          |
-| `Retry-After` (data HTTP)                                 | Ignorado: volta à espera padrão (#201)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | não se aplica                                                                                                                                                                                             |
-| Pausa entre pedidos                                       | `sleep_time=1.0` do construtor do raspador: o intervalo mínimo entre o fim de um pedido e o começo do seguinte; assim, o tempo gasto entre eles (lendo a página, gravando na pasta de `retomada`) conta para a pausa                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `jus.scraper("tjsp", sleep_time=5.0)`                                                                                                                                                                     |
+| Ajuste                                                    | Padrão                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Onde mudar                                                                                                                                                                                                            |
+|-----------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Status que levam a nova tentativa                         | `403`, `429`, `500`, `502`, `503`, `504`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | constante `RETRYABLE_STATUSES`                                                                                                                                                                                        |
+| Máximo de tentativas                                      | `3` (contando a primeira)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `max_retries=` por chamada                                                                                                                                                                                            |
+| Espera entre tentativas (backoff)                         | `base_backoff ** attempt` → `2s` e depois `4s` (as esperas ficam entre as tentativas 1→2 e 2→3; a 3ª falha levanta `RetryExhaustedError` sem esperar, e por isso a espera padrão de `8s`, de `2 ** 3`, só aparece com `max_retries >= 4`); cada espera tem o teto de `max_backoff` (300 s)                                                                                                                                                                                                                                                                                                                                                                                | `base_backoff` e `max_backoff` em `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC)                                                                                                                          |
+| Conexão mantida aberta (keep-alive) fechada pelo servidor | Um `GET` ou `HEAD` que falha porque o servidor fechou a conexão reaproveitada no momento em que o pedido saía (`requests.ConnectionError` envolvendo `RemoteDisconnected`, `ConnectionResetError` ou `BrokenPipeError`) é repetido uma vez, na hora, sem espera e sem gastar uma tentativa; uma segunda falha seguida segue a linha abaixo. `POST` nunca é repetido                                                                                                                                                                                                                                                                                                       | não configurável                                                                                                                                                                                                      |
+| Tempo esgotado e conexão caída                            | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca e do diário do TJSC (os dois), JusBR e PDPJ (só tempo esgotado) |
+| Prazo do pedido                                           | `timeout` limita cada leitura do socket, como no `requests`. O pedido inteiro (conexão, cabeçalhos, corpo e redirecionamentos) também é limitado ao tempo de conexão mais quatro tempos de leitura (`timeout=30` dá 150 s), estendido enquanto a resposta continua chegando a 32 KB/s ou mais; assim, downloads grandes não são cortados. Um servidor que manda a resposta poucos bytes por vez não prende mais o pedido sem fim: passado o prazo, ele levanta `juscraper.core.exceptions.PrazoTotalEsgotadoError`, um `requests.Timeout`, tratado como qualquer tempo esgotado (`retry_on_timeout`, motivo de falha `timeout`). Perfis sem `timeout` declarado usam 60 s | `timeout` em `politica=` (o prazo o acompanha); `timeout=None` desliga os dois                                                                                                                                        |
+| `Retry-After` (segundos)                                  | Respeitado quando presente, com teto de `max_retry_after` (300 s); `inf` e `nan` voltam à espera padrão                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `max_retry_after` em `politica=`, nos raspadores com perfis HTTP                                                                                                                                                      |
+| `Retry-After` (data HTTP)                                 | Ignorado: volta à espera padrão (#201)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | não se aplica                                                                                                                                                                                                         |
+| Pausa entre pedidos                                       | `sleep_time=1.0` do construtor do raspador: o intervalo mínimo entre o fim de um pedido e o começo do seguinte; assim, o tempo gasto entre eles (lendo a página, gravando na pasta de `retomada`) conta para a pausa                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `jus.scraper("tjsp", sleep_time=5.0)`                                                                                                                                                                                 |
 
 Na tabela, o cabeçalho `Retry-After` é o aviso do servidor de quanto tempo
 esperar antes de pedir de novo, e `politica=` é o argumento que ajusta o
@@ -13634,6 +13668,7 @@ No TJPB, as aspas não mudam nada, e não há como pedir a frase. O TJMT não fo
 - **TJMG:** a jurisprudência lê o termo de busca em ISO-8859-1, uma codificação antiga de texto. O termo com acento enviado em UTF-8, o padrão dos programas de hoje, dá zero resultados, sem erro: em 24/12/2026, na busca de setembro de 2024, “usucapião” dava 0 em UTF-8 e 158 em ISO-8859-1, os mesmos 158 de “usucapiao” sem acento. O juscraper envia na codificação do portal.
 - **TJTO:** o filtro “1º grau” traz também as decisões das turmas recursais, que julgam recursos, e a página só as distingue pela competência “TURMAS RECURSAIS”. Quem busca acórdãos no 1º grau recebe só os delas: em 26/12/2026, os 14 acórdãos de 1º grau com “despejo” eram todos de turma recursal. O portal tem filtro para ver só as turmas, e não para tirá-las. O juscraper as entrega na busca de 2º grau, com a instância em cada linha, e as tira da busca de 1º grau.
 - **CNJ, busca de atos normativos:** o número escrito com o ano, “76/2009”, é ignorado, e vem a base inteira, com cerca de 6.800 atos; só “76” filtra. O endereço da busca com um campo do formulário a menos, mesmo vazio, responde que não há ato nenhum, sem erro; os links de página do próprio portal são assim, e quem os abre vê a lista vazia. O “º” foi gravado de duas formas, e “nº 343” acha só parte dos atos que citam essa resolução: “nº 343”, o código do mesmo sinal, acha outros (28/12/2026). O juscraper só aceita o número inteiro e envia todos os campos ([#1565](https://github.com/jtrecenti/juscraper/issues/1565)).
+- **TJSC, Diário da Justiça:** o campo “uma dessas palavras” do formulário não filtra quando há outra palavra na busca. Em 28/12/2026, as páginas com “dano”, “moral” e a frase “voo cancelado”, sem “bagagem”, eram 70, com e sem “gol tam” nesse campo. Só a ordem por relevância muda. Quem o usa para restringir a busca recebe páginas sem nenhuma das palavras, sem aviso. O `listar_diario` não oferece esse campo.
 - **TJRJ:** trocar a origem e o ano na mesma consulta faz o ano voltar para o corrente.
 - **TJRJ:** com os acórdãos desmarcados, sobram alguns documentos que a lista rotula como “Acórdão”. Em 18/12/2026, na busca criminal de “dano moral” em 2025, os 3.665 resultados caíam para 2, os dois rotulados “Acórdão”; na busca cível de 2024, dos 6.365 que sobravam dos 78.523, a primeira página trazia um acórdão. Aqui o filtro não falha: a linha mostra a primeira decisão do processo, e a monocrática que casou é outra (ver **O total conta processos, e as páginas andam por decisões**). Quem separa acórdãos de monocráticas pelo filtro e quem separa pela coluna do tipo chegam a números um pouco diferentes. O juscraper entrega o tipo como o portal o rotula, e o de cada decisão do processo em `decisoes`.
 - **eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS):** na jurisprudência de 2º grau, o servidor ignora a caixa onde se digita o código da comarca e filtra só pela comarca que o formulário guarda num campo escondido quando ela é escolhida na lista. Quem envia só a caixa recebe o tribunal inteiro: em 17/12/2026, no TJSP, a busca por um assunto com julgamento em 2025 trouxe os mesmos 38.829 acórdãos com e sem a comarca de Campinas, 17 comarcas diferentes já na primeira página; pelo campo escondido, vieram 1.020, todos de Campinas. Os outros cinco tribunais nem mostram a comarca no formulário, mas o servidor filtra pelo mesmo campo escondido. O juscraper envia a comarca nesse campo. O relator e o juiz prolator da jurisprudência de 2º grau, e o magistrado da de 1º grau, seguem a mesma regra: só filtra a pessoa escolhida na lista, e não a caixa de digitação. No 2º grau, a pessoa tem um código para o Tribunal e outro para o Colégio Recursal, e cada busca lê só o da sua origem: em 17/12/2026, no TJSP, o código de uma relatora no campo do Colégio Recursal deu zero acórdãos na busca do Tribunal, onde o outro código deu 12. O juscraper envia a pessoa no campo da lista, com os dois códigos.
@@ -13891,6 +13926,16 @@ As decisões que faltam existem. Em 28/12/2026, procuramos pelo número processo
 **O efeito na pesquisa.** Uma série mensal cai a quase zero e volta, sem que se possa dizer que o tribunal julgou menos. A soma do ano também sai menor, e a comparação entre 2023 e 2024 mistura a atividade do tribunal com o que está na base. Antes de ler uma queda, compare com o total de um termo muito comum, como “recurso”, no mesmo mês.
 
 *Fonte:* medições de 26/12/2026, no [#1514](https://github.com/jtrecenti/juscraper/pull/1514), e de 27 e 28/12/2026, no [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O `cjsg` do juscraper devolve o que o portal traz, sem aviso: a tabela vazia desses meses não se distingue da busca sem resultado.
+
+### Diário que perdeu quase todo o conteúdo e continua no ar
+
+**O que o sistema faz.** O Diário da Justiça eletrônico do TJSC tem edições de 03/07/2006 até hoje, todas na mesma busca. A partir de 2021, porém, ele traz muito menos comunicações de processos.
+
+**Por que passa despercebido.** A busca continua a trazer resultados de todos os anos, e nada na página avisa da mudança.
+
+**O efeito na pesquisa.** Em 28/12/2026, as páginas do diário com a palavra “intimação” eram 323.456 em 2019, 203.817 em 2020, 29.520 em 2021 e 6.353 em 2026. Uma série temporal feita só com ele mostra uma queda que é do diário, e não da atividade do tribunal.
+
+*Fonte:* [#1570](https://github.com/jtrecenti/juscraper/issues/1570). O `listar_diario` avisa da mudança na documentação; as comunicações recentes do TJSC estão no `listar_comunicacoes` do ComunicaCNJ.
 
 ### Decisão na lista, sem o texto e sem o arquivo
 
@@ -14540,16 +14585,17 @@ O texto dos atos do CNJ também custa um pedido por ato, em `detalhar_atos`: a l
 
 Nestes tribunais, tentamos e não deu, ou não compensa:
 
-| Tribunal          |   Página | O que acontece com uma maior                                        |
-|-------------------|----------|---------------------------------------------------------------------|
-| CNJ `listar_atos` |       10 | o portal ignora o tamanho pedido e manda 10 (28/12/2026)            |
-| TJPB e TJRN       |       10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026)            |
-| TJPI              |       25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026)            |
-| TJRR              |       10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026)   |
-| TJPR              |       50 | o portal manda sempre 50                                            |
-| TJPE              |      100 | com 500, o portal responde com erro (HTTP 500)                      |
-| TJPA              |      100 | com 500, a página leva 48 segundos (22/12/2026)                     |
-| TJRS              |       10 | 10 decisões, com o texto completo, já chegam a 13,9 MB (25/12/2026) |
+| Tribunal             |   Página | O que acontece com uma maior                                                  |
+|----------------------|----------|-------------------------------------------------------------------------------|
+| CNJ `listar_atos`    |       10 | o portal ignora o tamanho pedido e manda 10 (28/12/2026)                      |
+| TJPB e TJRN          |       10 | o portal ignora o tamanho pedido e manda 10 (25/12/2026)                      |
+| TJPI                 |       25 | o portal ignora o tamanho pedido e manda 25 (25/12/2026)                      |
+| TJRR                 |       10 | o portal responde com erro quando se pedem 50 ou 100 (25/12/2026)             |
+| TJPR                 |       50 | o portal manda sempre 50                                                      |
+| TJPE                 |      100 | com 500, o portal responde com erro (HTTP 500)                                |
+| TJPA                 |      100 | com 500, a página leva 48 segundos (22/12/2026)                               |
+| TJSC `listar_diario` |       20 | o portal ignora o tamanho pedido e manda 20 (com 50 e com 100, em 28/12/2026) |
+| TJRS                 |       10 | 10 decisões, com o texto completo, já chegam a 13,9 MB (25/12/2026)           |
 
 ## Pedidos que parecem sobrar, mas ficam
 
@@ -27446,8 +27492,9 @@ Base: `ConstrutorComPastaMixin`, `CjsgScraper`[[`InputCJSGTJSC`](reference/tjsc.
 
 Raspador do Tribunal de Justiça de Santa Catarina (TJSC).
 
-Usa a busca de jurisprudência do eproc em `eprocwebcon.tjsc.jus.br`.
-Os perfis de `politica` são `"cjsg"` e `"acordao"`.
+Usa a busca de jurisprudência do eproc em `eprocwebcon.tjsc.jus.br` e a
+do Diário da Justiça eletrônico em `busca.tjsc.jus.br`. Os perfis de
+`politica` são `"cjsg"`, `"acordao"` e `"diario"`.
 
 #### cpopg(id_cnj)
 
@@ -27477,7 +27524,7 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJSC`](reference/tjsc.html.md#juscraper.courts.tjsc.schemas.InputCJSGTJSC)
 
-#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False)}*
+#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False), 'diario': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=True)}*
 
 O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o `HTTPScraper` não
 repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
@@ -27647,6 +27694,65 @@ o lote.
 >>> df = tjsc.baixar_acordaos(df, diretorio="tjsc", retomada="tjsc_acordaos")
 ```
 
+#### listar_diario(pesquisa=None, paginas=None, \*\*kwargs)
+
+Busca no Diário da Justiça eletrônico do TJSC, desde 03/07/2006, com o texto de cada página.
+
+O resultado é a página do diário, e não o ato: a mesma página traz atos de
+vários processos, e um ato pode continuar na seguinte. O diário mudou de
+alcance: “intimação” achava 323.456 páginas de 2019, 29.520 de 2021 e
+6.353 de 2026 (28/12/2026), e a queda não quer dizer menos decisões. As
+comunicações recentes estão no `listar_comunicacoes` do ComunicaCNJ.
+
+O portal manda 20 páginas do diário por pedido, e não mais. Restrinja a
+busca pelo período, pela edição ou pelo caderno: sem termo nem filtro, ela
+traz o diário inteiro, em mais de 100 mil pedidos.
+
+Numa coleta grande, termine o período num dia que já passou. A edição que
+sai durante a coleta desloca os resultados: alguns se repetem, e os mais
+antigos podem faltar. Com `retomada`, as páginas gravadas são pedidas de novo.
+
+O diário traz nomes de partes. Ele é público, mas a base com os nomes pede
+cuidado: guarde só o que a pesquisa precisa e retire os nomes do que for
+divulgar.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Palavras a procurar no texto da página, sem diferença de
+    acento: as soltas têm de estar todas nela, e aspas buscam a frase
+    exata. Serve também ao número do processo. `None` traz todas as
+    páginas dos filtros.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based da busca, de 20 resultados; `None` baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputlistardiariotjsc) de `InputListarDiarioTJSC`.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
+  * **ValidationError** – Filtro inválido, como o caderno que não existe.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data ilegível ou início depois do fim.
+  * [**InvalidJSONResponseError**](reference/excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta que não é o JSON da busca.
+  * [**PaginaInesperadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a contagem, ou página dentro do
+        total vazia ou repetida.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página lida; `.resultado`
+        traz o que veio.
+* **Retorna:**
+  Uma linha por página do diário, da edição mais nova para a mais
+  : antiga: `id_pagina`, `edicao`, `data_disponibilizacao` (a
+    impressa na edição; a publicação é o dia útil seguinte),
+    `data_hora_disponibilizacao` (meia-noite nas edições antigas, em
+    que o portal não guarda a hora), `caderno`, `pagina`, `texto`
+    e `url`, o PDF da página. O texto vem de um PDF, e alguns títulos
+    saem com as letras separadas (“Se gun da-fe i ra”).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsc = jus.scraper("tjsc")
+>>> df = tjsc.listar_diario('"voo cancelado"', data_disponibilizacao_inicio="01/01/2015",
+...                         data_disponibilizacao_fim="31/12/2016")
+>>> edicao = tjsc.listar_diario(edicao=3074, caderno="Caderno Jurisdicional do Tribunal de Justiça")
+```
+
 #### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Cria o raspador.
@@ -27801,6 +27907,36 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 #### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 #### *field* cjsg *: TabelaDeEntrada* *[Required]*
+
+### *pydantic model* juscraper.courts.tjsc.schemas.InputListarDiarioTJSC
+
+Base: `SearchBase`, `RetomadaMixin`
+
+Filtros de `TJSCScraper.listar_diario()`.
+
+#### *field* pesquisa *: NoneUsaOPadrao[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= ''*
+
+#### *field* edicao *: InteiroPositivo | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Número da edição.
+
+#### *field* caderno *: NomeOuLista* *= None*
+
+Cadernos do diário, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Caderno Único (de 03/07/2006 a 14/08/2016), Caderno Jurisdicional do Tribunal de Justiça (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional das Turmas de Recursos e de Uniformização (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional das Comarcas (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional do Poder Judiciário (desde 29/01/2022), Caderno Administrativo do Poder Judiciário (desde 15/08/2016). Sem valor, todos.
+
+#### *field* data_disponibilizacao_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+#### *field* data_disponibilizacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 
 # reference/tjsp.html.md

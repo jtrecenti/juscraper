@@ -931,7 +931,7 @@ filtro e copie o nome da coluna correspondente.</p>
 <td><p>Data final do filtro de publicação</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">data_disponibilizacao_inicio</span></code></p></td>
-<td><p>Data inicial do filtro de disponibilização (<code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do eSAJ, no TJSP e no TJMS)</p></td>
+<td><p>Data inicial do filtro de disponibilização (<code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do eSAJ, no TJSP e no TJMS, ComunicaCNJ e <code class="docutils literal notranslate"><span class="pre">listar_diario</span></code> do TJSC)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">data_disponibilizacao_fim</span></code></p></td>
 <td><p>Data final do filtro de disponibilização</p></td>
@@ -1083,8 +1083,8 @@ retorno completo: um DataFrame (a tabela do pandas), também nos
 página que falta.</p></li>
 </ul>
 <p>Uma falha na primeira página pedida sobe como veio. Isso vale para todo
-<code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> paginado, para o <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code> do ComunicaCNJ e para
-o <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> do PDPJ. O eSAJ, o Falcão (sem <code class="docutils literal notranslate"><span class="pre">retomada</span></code>), o STF e o DataJud
+<code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> paginado, para o <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code> do ComunicaCNJ, para o
+<code class="docutils literal notranslate"><span class="pre">listar_diario</span></code> do TJSC e para o <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> do PDPJ. O eSAJ, o Falcão (sem <code class="docutils literal notranslate"><span class="pre">retomada</span></code>), o STF e o DataJud
 mantêm laços de páginas próprios (ver <a class="reference internal" href="#falhas-por-linha">Falhas por linha</a>).</p>
 </section>
 <section id="tamanho-da-pagina">
@@ -4099,8 +4099,8 @@ alias) levantam <code class="docutils literal notranslate"><span class="pre">jus
 devolver um resultado parcial como se fosse completo. São eles: a divisão
 automática do eSAJ, o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJSP e do TJMS, o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>
 paginados dos outros tribunais (ver <a class="reference internal" href="#paginacao">Paginação</a>), o
-<code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code> do ComunicaCNJ, o <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> do PDPJ e o
-<code class="docutils literal notranslate"><span class="pre">listar_processos</span></code> do DataJud.</p>
+<code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code> do ComunicaCNJ, o <code class="docutils literal notranslate"><span class="pre">listar_diario</span></code> do TJSC, o <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>
+do PDPJ e o <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code> do DataJud.</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">erro.resultado</span></code> tem o que foi coletado, sempre como um DataFrame das
 páginas, linhas ou janelas lidas (também quando o erro sobe de um método
@@ -4465,7 +4465,7 @@ Os padrões:</p>
 </tr>
 <tr class="row-even"><td><p>Tempo esgotado e conexão caída</p></td>
 <td><p>Sem nova tentativa: o primeiro <code class="docutils literal notranslate"><span class="pre">requests.Timeout</span></code> ou <code class="docutils literal notranslate"><span class="pre">requests.ConnectionError</span></code> sobe (fora a única repetição da linha acima)</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">retry_on_timeout</span></code> e <code class="docutils literal notranslate"><span class="pre">retry_on_connection_error</span></code> em <code class="docutils literal notranslate"><span class="pre">politica=</span></code>, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca do TJSC (os dois), JusBR e PDPJ (só tempo esgotado)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">retry_on_timeout</span></code> e <code class="docutils literal notranslate"><span class="pre">retry_on_connection_error</span></code> em <code class="docutils literal notranslate"><span class="pre">politica=</span></code>, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca e do diário do TJSC (os dois), JusBR e PDPJ (só tempo esgotado)</p></td>
 </tr>
 <tr class="row-odd"><td><p>Prazo do pedido</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">timeout</span></code> limita cada leitura do socket, como no <code class="docutils literal notranslate"><span class="pre">requests</span></code>. O pedido inteiro (conexão, cabeçalhos, corpo e redirecionamentos) também é limitado ao tempo de conexão mais quatro tempos de leitura (<code class="docutils literal notranslate"><span class="pre">timeout=30</span></code> dá 150 s), estendido enquanto a resposta continua chegando a 32 KB/s ou mais; assim, downloads grandes não são cortados. Um servidor que manda a resposta poucos bytes por vez não prende mais o pedido sem fim: passado o prazo, ele levanta <code class="docutils literal notranslate"><span class="pre">juscraper.core.exceptions.PrazoTotalEsgotadoError</span></code>, um <code class="docutils literal notranslate"><span class="pre">requests.Timeout</span></code>, tratado como qualquer tempo esgotado (<code class="docutils literal notranslate"><span class="pre">retry_on_timeout</span></code>, motivo de falha <code class="docutils literal notranslate"><span class="pre">timeout</span></code>). Perfis sem <code class="docutils literal notranslate"><span class="pre">timeout</span></code> declarado usam 60 s</p></td>

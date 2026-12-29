@@ -8,8 +8,9 @@ Base: `ConstrutorComPastaMixin`, `CjsgScraper`[[`InputCJSGTJSC`](#juscraper.cour
 
 Raspador do Tribunal de Justiça de Santa Catarina (TJSC).
 
-Usa a busca de jurisprudência do eproc em `eprocwebcon.tjsc.jus.br`.
-Os perfis de `politica` são `"cjsg"` e `"acordao"`.
+Usa a busca de jurisprudência do eproc em `eprocwebcon.tjsc.jus.br` e a
+do Diário da Justiça eletrônico em `busca.tjsc.jus.br`. Os perfis de
+`politica` são `"cjsg"`, `"acordao"` e `"diario"`.
 
 #### cpopg(id_cnj)
 
@@ -39,7 +40,7 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJSC`](#juscraper.courts.tjsc.schemas.InputCJSGTJSC)
 
-#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False)}*
+#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False), 'diario': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=True)}*
 
 O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o `HTTPScraper` não
 repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
@@ -209,6 +210,65 @@ o lote.
 >>> df = tjsc.baixar_acordaos(df, diretorio="tjsc", retomada="tjsc_acordaos")
 ```
 
+#### listar_diario(pesquisa=None, paginas=None, \*\*kwargs)
+
+Busca no Diário da Justiça eletrônico do TJSC, desde 03/07/2006, com o texto de cada página.
+
+O resultado é a página do diário, e não o ato: a mesma página traz atos de
+vários processos, e um ato pode continuar na seguinte. O diário mudou de
+alcance: “intimação” achava 323.456 páginas de 2019, 29.520 de 2021 e
+6.353 de 2026 (28/12/2026), e a queda não quer dizer menos decisões. As
+comunicações recentes estão no `listar_comunicacoes` do ComunicaCNJ.
+
+O portal manda 20 páginas do diário por pedido, e não mais. Restrinja a
+busca pelo período, pela edição ou pelo caderno: sem termo nem filtro, ela
+traz o diário inteiro, em mais de 100 mil pedidos.
+
+Numa coleta grande, termine o período num dia que já passou. A edição que
+sai durante a coleta desloca os resultados: alguns se repetem, e os mais
+antigos podem faltar. Com `retomada`, as páginas gravadas são pedidas de novo.
+
+O diário traz nomes de partes. Ele é público, mas a base com os nomes pede
+cuidado: guarde só o que a pesquisa precisa e retire os nomes do que for
+divulgar.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Palavras a procurar no texto da página, sem diferença de
+    acento: as soltas têm de estar todas nela, e aspas buscam a frase
+    exata. Serve também ao número do processo. `None` traz todas as
+    páginas dos filtros.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based da busca, de 20 resultados; `None` baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputlistardiariotjsc) de `InputListarDiarioTJSC`.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
+  * **ValidationError** – Filtro inválido, como o caderno que não existe.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data ilegível ou início depois do fim.
+  * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta que não é o JSON da busca.
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a contagem, ou página dentro do
+        total vazia ou repetida.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página lida; `.resultado`
+        traz o que veio.
+* **Retorna:**
+  Uma linha por página do diário, da edição mais nova para a mais
+  : antiga: `id_pagina`, `edicao`, `data_disponibilizacao` (a
+    impressa na edição; a publicação é o dia útil seguinte),
+    `data_hora_disponibilizacao` (meia-noite nas edições antigas, em
+    que o portal não guarda a hora), `caderno`, `pagina`, `texto`
+    e `url`, o PDF da página. O texto vem de um PDF, e alguns títulos
+    saem com as letras separadas (“Se gun da-fe i ra”).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsc = jus.scraper("tjsc")
+>>> df = tjsc.listar_diario('"voo cancelado"', data_disponibilizacao_inicio="01/01/2015",
+...                         data_disponibilizacao_fim="31/12/2016")
+>>> edicao = tjsc.listar_diario(edicao=3074, caderno="Caderno Jurisdicional do Tribunal de Justiça")
+```
+
 #### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Cria o raspador.
@@ -363,3 +423,33 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 #### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 #### *field* cjsg *: TabelaDeEntrada* *[Required]*
+
+### *pydantic model* juscraper.courts.tjsc.schemas.InputListarDiarioTJSC
+
+Base: `SearchBase`, `RetomadaMixin`
+
+Filtros de `TJSCScraper.listar_diario()`.
+
+#### *field* pesquisa *: NoneUsaOPadrao[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= ''*
+
+#### *field* edicao *: InteiroPositivo | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Número da edição.
+
+#### *field* caderno *: NomeOuLista* *= None*
+
+Cadernos do diário, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Caderno Único (de 03/07/2006 a 14/08/2016), Caderno Jurisdicional do Tribunal de Justiça (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional das Turmas de Recursos e de Uniformização (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional das Comarcas (de 15/08/2016 a 28/01/2022), Caderno Jurisdicional do Poder Judiciário (desde 29/01/2022), Caderno Administrativo do Poder Judiciário (desde 15/08/2016). Sem valor, todos.
+
+#### *field* data_disponibilizacao_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+#### *field* data_disponibilizacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

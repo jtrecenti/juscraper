@@ -1,6 +1,6 @@
 # TJSC: Tribunal de Justiça de Santa Catarina
 
-O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e diário da Justiça eletrônico. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -19,6 +19,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | [`cjsg`](../reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.cjsg)                       | Busca acórdãos no TJSC, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`. |
 | [`baixar_acordao`](../reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.                       |
 | [`baixar_acordaos`](../reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.                          |
+| [`listar_diario`](../reference/tjsc.html.md#juscraper.courts.tjsc.client.TJSCScraper.listar_diario)     | Busca no Diário da Justiça eletrônico do TJSC, desde 03/07/2006, com o texto de cada página.         |
 
 ## O site que o juscraper consulta
 
