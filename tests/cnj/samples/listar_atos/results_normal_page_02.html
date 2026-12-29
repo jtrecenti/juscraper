@@ -1,0 +1,439 @@
+<script src="https://atos.cnj.jus.br/js/jquery-3.3.1.js"></script>
+<link href="https://atos.cnj.jus.br/css/app.css" rel="stylesheet">
+<link rel="stylesheet" href="https://atos.cnj.jus.br/font-awesome/css/font-awesome.min.css">
+<script type="text/javascript" src="https://atos.cnj.jus.br/DataTables/datatables.min.js"></script>
+<script type="text/javascript" src="https://atos.cnj.jus.br/DataTables/dataTables.bootstrap4.min.js"></script>
+<style>
+    .form-group {
+        margin-bottom: 0rem !important;
+    }
+</style>
+<form action="atos" type="POST">
+    <input type="hidden" name="atos" value="sim">
+    <div id="formPesquisaAtos">
+        <div id="formPesquisaAtosTitulo">Pesquisa</div>
+        <div class="container">
+            <div class="row">
+                <div class="col">
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto21" name="tipoAto[]" value="21"
+                               >
+                        <label class="form-check-label" for="tipoAto21">Ata e Certidões de Julgamento</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto8" name="tipoAto[]" value="8"
+                               >
+                        <label class="form-check-label" for="tipoAto8">Instrução Normativa</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto9" name="tipoAto[]" value="9"
+                               >
+                        <label class="form-check-label" for="tipoAto9">Portaria</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto20" name="tipoAto[]" value="20"
+                               >
+                        <label class="form-check-label" for="tipoAto20">Provimento</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto7" name="tipoAto[]" value="7"
+                                checked="checked" >
+                        <label class="form-check-label" for="tipoAto7">Resolução</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto26" name="tipoAto[]" value="26"
+                               >
+                        <label class="form-check-label" for="tipoAto7">Recomendação Conjunta</label>
+                    </div>
+                </div>
+
+                <div class="col">
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto23" name="tipoAto[]" value="23"
+                               >
+                        <label class="form-check-label" for="tipoAto23">Emendas</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto14" name="tipoAto[]" value="14"
+                               >
+                        <label class="form-check-label" for="tipoAto14">Nota Técnica</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto11" name="tipoAto[]" value="11"
+                               >
+                        <label class="form-check-label" for="tipoAto11">Portaria Conjunta</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto13" name="tipoAto[]" value="13"
+                               >
+                        <label class="form-check-label" for="tipoAto13">Recomendação</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto19" name="tipoAto[]" value="19"
+                               >
+                        <label class="form-check-label" for="tipoAto19">Resolução Conjunta</label>
+                    </div>
+                </div>
+
+                <div class="col">
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto10" name="tipoAto[]" value="10"
+                               >
+                        <label class="form-check-label" for="tipoAto10">Enunciado Administrativo</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto17" name="tipoAto[]" value="17"
+                               >
+                        <label class="form-check-label" for="tipoAto17">Orientação</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto24" name="tipoAto[]" value="24"
+                               >
+                        <label class="form-check-label" for="tipoAto24">Portaria Interinstitucional</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto12" name="tipoAto[]" value="12"
+                               >
+                        <label class="form-check-label" for="tipoAto12">Regimento Interno</label>
+                    </div>
+                    <div class="form-group form-check">
+                        <input type="checkbox" class="form-check-input" id="tipoAto25" name="tipoAto[]" value="25"
+                               >
+                        <label class="form-check-label" for="tipoAto25">Instrução Normativa Conjunta</label>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="form-row" style="margin-top:10px;margin-bottom:10px;">
+                <div class="form-group col-md-1">
+                    <input type="text" class="form-control" id="inputCity" placeholder="Número" name="numero"
+                           >
+                </div>
+                <div class="form-group col-md-1">
+                    <input type="text" maxlength="4" class="form-control" id="inputZip" placeholder="Ano" name="ano"
+                            value="2009 " >
+                </div>
+                <div class="form-group col-md-5">
+                    <input type="text" class="form-control" id="inputZip" placeholder="Argumento" name="argumento"
+                           >
+                </div>
+                <div class="form-group col-md-2">
+                    <select id="inputState" class="form-control" name="origem">
+                        <option value=""
+                                 selected >Origem
+                        </option>
+                        <option value="7"
+                                >
+                            Presidência
+                        </option>
+                        <option value="8"
+                                >
+                            Corregedoria
+                        </option>
+                        <option value="9"
+                                >
+                            Secretaria-Geral
+                        </option>
+                        <option value="6"
+                                >
+                            Diretoria-Geral
+                        </option>
+                        <option value="10"
+                >Secretaria de Estratégia e Projetos</option>
+                        <option value="11"
+                >Secretaria-Geral e Secretaria de Estratégia e Projetos</option>
+                        <option value="12"
+                                >
+                            Presidência e Corregedoria
+                        </option>
+                    </select>
+                </div>
+                <div class="form-group col-md-2">
+                    <select id="inputState" class="form-control" name="situacao">
+                        <option value=""
+                                 selected >Situação
+                        </option>
+                        <option value="3"
+                                >
+                            Alterado
+                        </option>
+                        <option value="9"
+                                >
+                            Exaurido
+                        </option>
+                        <option value="5"
+                                >
+                            Revogado
+                        </option>
+                        <option value="8"
+                                >
+                            Revogado parcialmente
+                        </option>
+                        <option value="7"
+                                >
+                            Sem efeito
+                        </option>
+                        <option value="6"
+                                >
+                            Suspenso
+                        </option>
+                        <option value="4"
+                                >
+                            Vigente
+                        </option>
+                    </select>
+                </div>
+            </div>
+            <div class="row">
+                <div class="form-group col-md-8">
+                    <select id="inputState" class="form-control" name="tema">
+                        <option value=''>Temas</option>
+                                                    <option
+                                 value='1300'>Acessibilidade e Sustentabilidade</option>
+                                                    <option
+                                 value='1109'>Acesso à Justiça e Cidadania</option>
+                                                    <option
+                                 value='1112'>Cartórios</option>
+                                                    <option
+                                 value='1114'>Concurso, Promoção e Disciplina</option>
+                                                    <option
+                                 value='1115'>Controle Administrativo e Financeiro</option>
+                                                    <option
+                                 value='1117'>Direitos e Deveres dos Magistrados</option>
+                                                    <option
+                                 value='1294'>Direitos Humanos</option>
+                                                    <option
+                                 value='1120'>Execução Penal e Sistema Carcerário</option>
+                                                    <option
+                                 value='1301'>Funcionamento do CNJ</option>
+                                                    <option
+                                 value='1121'>Funcionamento dos Órgãos Judiciais</option>
+                                                    <option
+                                 value='757'>Gestão Administrativa</option>
+                                                    <option
+                                 value='1123'>Gestão da Informação e de Demandas Judiciais</option>
+                                                    <option
+                                 value='1127'>Gestão de Pessoas</option>
+                                                    <option
+                                 value='1303'>Gestão Documental</option>
+                                                    <option
+                                 value='1124'>Gestão e Organização Judiciária</option>
+                                                    <option
+                                 value='1296'>Gestão Estratégica</option>
+                                                    <option
+                                 value='1302'>Igualdade de Gênero</option>
+                                                    <option
+                                 value='1130'>Infância/Juventude</option>
+                                                    <option
+                                 value='1131'>Nepotismo/ Cargos e Funções</option>
+                                                    <option
+                                 value='1132'>Normas de Auditoria</option>
+                                                    <option
+                                 value='898'>Precatórios</option>
+                                                    <option
+                                 value='1134'>Priorização do Primeiro Grau</option>
+                                                    <option
+                                 value='1137'>Responsabilidade Social</option>
+                                                    <option
+                                 value='1138'>Segurança do Judiciário</option>
+                                                    <option
+                                 value='1035'>Tecnologia Da Informação E Comunicação</option>
+                                                    <option
+                                 value='1298'>Teto Remuneratório</option>
+                                                    <option
+                                 value='1299'>Transparência</option>
+                                            </select>
+                </div>
+
+            
+                <div class="form-group col-md-3">
+                    <input type="submit" value="Pesquisar" class="btnPesquisarAtos" style="width:100%;"/>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <br/>
+    <table class="table">
+        <thead>
+        <tr>
+            <th scope="col">Tipo</th>
+            <th scope="col">Número</th>
+            <th scope="col">Data</th>
+            <th scope="col">Origem</th>
+            <th scope="col">Situação</th>
+            <th scope="col">Ementa</th>
+        </tr>
+        </thead>
+        <tbody>
+                    
+                <tr>
+                    <td scope="row"><a href="atos/detalhar/74"
+                                       target="_blank">Resolução</a></td>
+                    <td scope="row"><a href="atos/detalhar/74" target="_blank">92</a></td>
+                    <td scope="row"><a href="atos/detalhar/74"
+                                       target="_blank">13/10/2009</a></td>
+                    <td scope="row"><a href="atos/detalhar/74"
+                                       target="_blank">Presidência</a></td>
+                    <td scope="row"><a href="atos/detalhar/74"
+                                       target="_blank">Revogado</a></td>
+                    <td scope="row"><a href="atos/detalhar/74"
+                                       target="_blank">Dispõe sobre a Gestão de Precatórios no âmbito do Poder Judiciário e dá outras previdências. </a></td>
+                </tr>
+            
+                <tr>
+                    <td scope="row"><a href="atos/detalhar/78"
+                                       target="_blank">Resolução</a></td>
+                    <td scope="row"><a href="atos/detalhar/78" target="_blank">91</a></td>
+                    <td scope="row"><a href="atos/detalhar/78"
+                                       target="_blank">29/09/2009</a></td>
+                    <td scope="row"><a href="atos/detalhar/78"
+                                       target="_blank">Presidência</a></td>
+                    <td scope="row"><a href="atos/detalhar/78"
+                                       target="_blank">Revogado</a></td>
+                    <td scope="row"><a href="atos/detalhar/78"
+                                       target="_blank">Institui o Modelo de Requisitos para Sistemas Informatizados de Gestão de Processos e Documentos do Poder Judiciário e disciplina a obrigatoriedade da sua utilização no desenvolvimento e manutenção de sistemas informatizados para as atividades judiciárias e administrativas no âmbito do Poder Judiciário. </a></td>
+                </tr>
+            
+                <tr>
+                    <td scope="row"><a href="atos/detalhar/81"
+                                       target="_blank">Resolução</a></td>
+                    <td scope="row"><a href="atos/detalhar/81" target="_blank">90</a></td>
+                    <td scope="row"><a href="atos/detalhar/81"
+                                       target="_blank">29/09/2009</a></td>
+                    <td scope="row"><a href="atos/detalhar/81"
+                                       target="_blank">Presidência</a></td>
+                    <td scope="row"><a href="atos/detalhar/81"
+                                       target="_blank">Revogado</a></td>
+                    <td scope="row"><a href="atos/detalhar/81"
+                                       target="_blank">Dispõe sobre os requisitos de nivelamento de tecnologia da informação no âmbito do Poder Judiciário. </a></td>
+                </tr>
+            
+                <tr>
+                    <td scope="row"><a href="atos/detalhar/85"
+                                       target="_blank">Resolução</a></td>
+                    <td scope="row"><a href="atos/detalhar/85" target="_blank">89</a></td>
+                    <td scope="row"><a href="atos/detalhar/85"
+                                       target="_blank">16/09/2009</a></td>
+                    <td scope="row"><a href="atos/detalhar/85"
+                                       target="_blank">Presidência</a></td>
+                    <td scope="row"><a href="atos/detalhar/85"
+                                       target="_blank">Sem efeito</a></td>
+                    <td scope="row"><a href="atos/detalhar/85"
+                                       target="_blank">Institucionaliza os mutirões carcerários como mecanismo de revisão periódica das prisões provisórias e definitivas, das medidas de segurança e das internações de adolescentes.</a></td>
+                </tr>
+            
+                <tr>
+                    <td scope="row"><a href="atos/detalhar/87"
+                                       target="_blank">Resolução</a></td>
+                    <td scope="row"><a href="atos/detalhar/87" target="_blank">88</a></td>
+                    <td scope="row"><a href="atos/detalhar/87"
+                                       target="_blank">08/09/2009</a></td>
+                    <td scope="row"><a href="atos/detalhar/87"
+                                       target="_blank">Presidência</a></td>
+                    <td scope="row"><a href="atos/detalhar/87"
+                                       target="_blank">Alterado</a></td>
+                    <td scope="row"><a href="atos/detalhar/87"
+                                       target="_blank">Dispõe sobre a jornada de trabalho no âmbito do Poder Judiciário, o preenchimento de cargos em comissão e o limite de servidores requisitados.</a></td>
+                </tr>
+            
+                <tr>
+                    <td scope="row"><a href="atos/detalhar/90"
+                                       target="_blank">Resolução</a></td>
+                    <td scope="row"><a href="atos/detalhar/90" target="_blank">87</a></td>
+                    <td scope="row"><a href="atos/detalhar/90"
+                                       target="_blank">15/09/2009</a></td>
+                    <td scope="row"><a href="atos/detalhar/90"
+                                       target="_blank">Presidência</a></td>
+                    <td scope="row"><a href="atos/detalhar/90"
+                                       target="_blank">Vigente</a></td>
+                    <td scope="row"><a href="atos/detalhar/90"
+                                       target="_blank">Dá nova redação e renumera artigos da Resolução nº 66, de 27 de janeiro de 2009, que cria mecanismo de controle estatístico e disciplina o acompanhamento, pelos juízes e Tribunais, dos procedimentos relacionados à decretação e ao controle dos casos de prisão provisória. </a></td>
+                </tr>
+            
+                <tr>
+                    <td scope="row"><a href="atos/detalhar/96"
+                                       target="_blank">Resolução</a></td>
+                    <td scope="row"><a href="atos/detalhar/96" target="_blank">86</a></td>
+                    <td scope="row"><a href="atos/detalhar/96"
+                                       target="_blank">08/09/2009</a></td>
+                    <td scope="row"><a href="atos/detalhar/96"
+                                       target="_blank">Presidência</a></td>
+                    <td scope="row"><a href="atos/detalhar/96"
+                                       target="_blank">Revogado</a></td>
+                    <td scope="row"><a href="atos/detalhar/96"
+                                       target="_blank">Dispõe sobre a organização e funcionamento de unidades ou núcleos de controle interno nos Tribunais, disciplinando as diretrizes, os princípios, conceitos e normas técnicas necessárias à sua integração.</a></td>
+                </tr>
+            
+                <tr>
+                    <td scope="row"><a href="atos/detalhar/98"
+                                       target="_blank">Resolução</a></td>
+                    <td scope="row"><a href="atos/detalhar/98" target="_blank">85</a></td>
+                    <td scope="row"><a href="atos/detalhar/98"
+                                       target="_blank">08/09/2009</a></td>
+                    <td scope="row"><a href="atos/detalhar/98"
+                                       target="_blank">Presidência</a></td>
+                    <td scope="row"><a href="atos/detalhar/98"
+                                       target="_blank">Revogado</a></td>
+                    <td scope="row"><a href="atos/detalhar/98"
+                                       target="_blank">Dispõe sobre a Comunicação Social no âmbito do Poder Judiciário.</a></td>
+                </tr>
+            
+                <tr>
+                    <td scope="row"><a href="atos/detalhar/99"
+                                       target="_blank">Resolução</a></td>
+                    <td scope="row"><a href="atos/detalhar/99" target="_blank">84</a></td>
+                    <td scope="row"><a href="atos/detalhar/99"
+                                       target="_blank">06/07/2009</a></td>
+                    <td scope="row"><a href="atos/detalhar/99"
+                                       target="_blank">Presidência</a></td>
+                    <td scope="row"><a href="atos/detalhar/99"
+                                       target="_blank">Vigente</a></td>
+                    <td scope="row"><a href="atos/detalhar/99"
+                                       target="_blank">Confere nova redação aos artigos 12, &sect; único; 13, &sect; 1&ordm;; 15, II; 17 e 18, caput, e revoga os artigos 18, incisos I, II e parágrafo único; 19, parágrafo único; e 21 da Resolução n&ordm; 59, de 09 de setembro de 2008, que disciplina e uniformiza as rotinas, visando ao aperfeiçoamento do procedimento de interceptação de comunicações telefônicas e de sistemas de informática e telemática nos órgãos jurisdicionais do Poder Judiciário, a que se refere a Lei n&ordm; 9.296, de 24 de julho de 1996.</a></td>
+                </tr>
+            
+                <tr>
+                    <td scope="row"><a href="atos/detalhar/102"
+                                       target="_blank">Resolução</a></td>
+                    <td scope="row"><a href="atos/detalhar/102" target="_blank">83</a></td>
+                    <td scope="row"><a href="atos/detalhar/102"
+                                       target="_blank">10/06/2009</a></td>
+                    <td scope="row"><a href="atos/detalhar/102"
+                                       target="_blank">Presidência</a></td>
+                    <td scope="row"><a href="atos/detalhar/102"
+                                       target="_blank">Alterado</a></td>
+                    <td scope="row"><a href="atos/detalhar/102"
+                                       target="_blank">Dispõe sobre a aquisição, locação e uso de veículos no âmbito do Poder Judiciário brasileiro e dá outras providências.</a></td>
+                </tr>
+                            </tbody>
+    </table>
+
+    <div class="row justify-content-sm-center">
+        <div class="col-sm-3">&nbsp</div>
+                    <div
+                class="col-md-auto"><ul class="pagination" role="navigation">
+        
+                    <li class="page-item">
+                <a class="page-link" href="https://atos.cnj.jus.br/atos?atos=sim&amp;tipoAto%5B0%5D=7&amp;ano=2009&amp;page=1" rel="prev" aria-label="&laquo; Previous">&lsaquo;</a>
+            </li>
+        
+        
+                    
+            
+            
+                                                                        <li class="page-item"><a class="page-link" href="https://atos.cnj.jus.br/atos?atos=sim&amp;tipoAto%5B0%5D=7&amp;ano=2009&amp;page=1">1</a></li>
+                                                                                <li class="page-item active" aria-current="page"><span class="page-link">2</span></li>
+                                                                                <li class="page-item"><a class="page-link" href="https://atos.cnj.jus.br/atos?atos=sim&amp;tipoAto%5B0%5D=7&amp;ano=2009&amp;page=3">3</a></li>
+                                                                                <li class="page-item"><a class="page-link" href="https://atos.cnj.jus.br/atos?atos=sim&amp;tipoAto%5B0%5D=7&amp;ano=2009&amp;page=4">4</a></li>
+                                                        
+        
+                    <li class="page-item">
+                <a class="page-link" href="https://atos.cnj.jus.br/atos?atos=sim&amp;tipoAto%5B0%5D=7&amp;ano=2009&amp;page=3" rel="next" aria-label="Next &raquo;">&rsaquo;</a>
+            </li>
+            </ul>
+</div>
+            <div class="col-sm-3">&nbsp</div>
+            </div>
+</form>

@@ -52,6 +52,7 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
         [("cnj", "listar_justica_em_numeros"), ("cnj", "listar_indicadores")],
         "a base inteira num arquivo: não há resposta sem resultado, e o filtro fora dela levanta",
     ),
+    ("cnj", "detalhar_atos"): "pedido por id de ato, não busca: o que falha sai numa linha com motivo_falha",
     ("jusbr", "cpopg"): _DETALHE,
     ("pdpj", "cpopg"): _DETALHE,
     ("pdpj", "documentos"): _PDPJ_DETALHE,

@@ -18,6 +18,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper import _SCRAPERS
+from juscraper.aggregators.cnj.atos_parse import ATOS_URL as URL_DOS_ATOS_DO_CNJ
 from juscraper.aggregators.comunica_cnj.download import BASE_URL as URL_DO_COMUNICA
 from juscraper.aggregators.falcao.download import SEARCH_URL as URL_DO_FALCAO
 from juscraper.common.identidade import identidade_da_busca
@@ -88,6 +89,7 @@ _FALCAO = Busca(
     "falcao", URL_DO_FALCAO, "pesquisa/acordaos_vazio.json", params_enviados, "listar_decisoes",
     argumentos={"pesquisa": "dano moral"},
 )
+_CNJ = Busca("cnj", URL_DOS_ATOS_DO_CNJ, "listar_atos/no_results.html", params_enviados, "listar_atos")
 _COMUNICA = Busca(
     "comunica_cnj", URL_DO_COMUNICA, "listar_comunicacoes/no_results.json", params_enviados, "listar_comunicacoes",
     argumentos={"pesquisa": "liminar"},
@@ -263,6 +265,7 @@ _UM_POR_TRIBUNAL = [
     (_STM, {"classe": "APELAÇÃO"}),
     (_STM_PROCESSOS, {"classe": "ACORDO DE NÃO PERSECUÇÃO PENAL"}),
     (_FALCAO, {"classe": "ROT"}),
+    (_CNJ, {"tipo": "Resolução"}),
     (_COMUNICA, {"sigla_tribunal": "TJSP"}),
     (_TJBA, {"relatores": "VERA LUCIA FREIRE DE CARVALHO"}),
     (_TJPA, {"relator": "EZILDA PASTANA MUTRAN"}),

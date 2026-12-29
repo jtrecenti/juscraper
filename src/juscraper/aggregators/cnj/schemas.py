@@ -2,12 +2,23 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated
+from typing import Annotated, Any
 
 from pydantic import BeforeValidator, Field
 
+from ...common.celula import texto_da_celula
+from ...common.identidade import ImpressaoNaIdentidade
 from ...common.opcoes import PELO_NOME_DA_OPCAO
-from ...schemas import EntradaEstrita, InteiroPositivo, NomeOuLista, SaidaAberta, SemItemVazio
+from ...schemas import (
+    EntradaEstrita,
+    InteiroPositivo,
+    NomeOuLista,
+    PaginasMixin,
+    RetomadaMixin,
+    SaidaAberta,
+    SemItemVazio,
+)
+from ...schemas.lote import IdsDoLote, Recusa
 
 
 def _ano_vira_lista(valor: object) -> object:
@@ -73,3 +84,79 @@ class OutputListarJusticaEmNumerosCNJ(_OutputDaVersao):
     ramo: str
     tribunal: str | None = None  # vazia na soma sem sigla da Justiça Militar da União
     nome_tribunal: str | None = None
+
+
+class InputListarAtosCNJ(PaginasMixin, RetomadaMixin):
+    """Filtros de :meth:`CNJScraper.listar_atos`."""
+
+    pesquisa: str = Field(
+        default="",
+        description="Frase exata, na ementa e no texto do ato, sem diferença de caixa e acento; a ordem das palavras "
+        "conta.",
+    )
+    tipo: NomeOuLista = Field(
+        default=None,
+        description=f"Tipo do ato, {PELO_NOME_DA_OPCAO}: ``Resolução``, ``Recomendação``, ``Portaria``, "
+        "``Provimento``...",
+    )
+    # O "76/2009" no campo do número é ignorado, e vem a base inteira (28/12/2026): por isso o inteiro.
+    numero: InteiroPositivo | None = Field(default=None, description="Só o número do ato, sem o ano.")
+    ano: InteiroPositivo | None = None
+    situacao: Annotated[str | None, SemItemVazio] = Field(
+        default=None, description=f"Situação de hoje, {PELO_NOME_DA_OPCAO}: ``Vigente``, ``Alterado``, ``Revogado``..."
+    )
+    origem: Annotated[str | None, SemItemVazio] = Field(
+        default=None, description=f"Quem editou o ato, {PELO_NOME_DA_OPCAO}: ``Presidência``, ``Corregedoria``..."
+    )
+    tema: Annotated[str | None, SemItemVazio] = Field(
+        default=None, description=f"Tema, {PELO_NOME_DA_OPCAO}, como ``Gestão de Pessoas``. Muitos atos não têm tema."
+    )
+
+
+class OutputListarAtosCNJ(SaidaAberta):
+    """Colunas de :meth:`CNJScraper.listar_atos`."""
+
+    id_ato: str
+    tipo: str
+    numero: str | None = None
+    data: date | None = None
+    origem: str | None = None
+    situacao: str | None = None
+    ementa: str | None = None
+    url: str
+
+
+class InputDetalharAtosCNJ(RetomadaMixin):
+    """Filtros de :meth:`CNJScraper.detalhar_atos`."""
+
+    id_ato: Annotated[
+        list[Any],
+        IdsDoLote(
+            str | int | None,
+            recusa=Recusa("id_ato deve ser um id ou uma coleção deles (a coluna id_ato de listar_atos)", "id_ato"),
+            item=texto_da_celula,
+        ),
+        ImpressaoNaIdentidade(),
+    ]
+
+
+class OutputDetalharAtosCNJ(SaidaAberta):
+    """Colunas de :meth:`CNJScraper.detalhar_atos`."""
+
+    id_ato: str | None = None
+    identificacao: str | None = None
+    apelido: str | None = None
+    temas: str | None = None
+    ementa: str | None = None
+    situacao_stf: str | None = None
+    situacao: str | None = None
+    origem: str | None = None
+    fonte: str | None = None
+    alteracao: str | None = None
+    legislacao_correlata: str | None = None
+    observacao: str | None = None
+    texto: str | None = None
+    texto_com_riscado: str | None = None
+    url_original: str | None = None
+    url_compilado: str | None = None
+    motivo_falha: str | None = None
