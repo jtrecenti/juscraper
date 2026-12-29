@@ -57,6 +57,22 @@ def test_movimentos_saem_em_ordem_de_data_dentro_do_processo():
     assert tabela["codigo"].tolist() == [26, 219, 51] * 2
 
 
+def test_mesmo_instante_desempata_pelo_codigo():
+    juntos = [{"codigo": codigo, "dataHora": "2025-03-11T10:00:00.000Z"} for codigo in (239, 237)]
+    assert _tabela(juntos, juntos[::-1])["codigo"].tolist() == [237, 239] * 2
+
+
+def test_orgao_do_movimento_sai_pelo_nome():
+    tabela = _tabela([{"codigo": 26, "orgaoJulgador": {"codigo": 1, "nome": "1ª VARA"}}, {"codigo": 51}])
+    assert tabela["orgao_julgador"].tolist() == ["1ª VARA", None]
+
+
+def test_resposta_sem_movimentos_em_nenhum_registro_sai_vazia():
+    resposta = {"hits": {"hits": [{"_source": {"numeroProcesso": "10004132220178260415"}}]}}
+    processos = parse_datajud_api_response(resposta, mostrar_movs=True)
+    assert jus.scraper("datajud").tabela_movimentos(processos).empty
+
+
 def test_movimento_sem_nome_usa_o_da_tabela_e_sem_codigo_fica_sem_agente():
     tabela = _tabela([
         {"codigo": 219, "nome": "", "dataHora": "2025-01-01T10:00:00.000Z"},

@@ -39,10 +39,11 @@ def movimentos_de(processos: pd.DataFrame) -> Iterator[tuple[dict[str, Any], lis
             )
         # A célula sem movimentos vem vazia (``None`` ou ``NaN``); a do parquet, em ``ndarray``.
         movimentos = list(celula) if isinstance(celula, (list, np.ndarray)) else []
-        # A API não os manda em ordem; o texto ISO, num formato só, ordena pelo instante. Os sem data vão para o fim.
+        # A API não os manda em ordem; o texto ISO, num formato só, ordena pelo instante. Os sem data vão para o fim,
+        # e o código desempata os do mesmo instante, para a mesma coleta dar sempre a mesma tabela.
         yield (
             {str(chave): valor for chave, valor in registro.items()},
-            sorted(movimentos, key=lambda movimento: str(movimento.get("dataHora") or "9999")),
+            sorted(movimentos, key=lambda m: (str(m.get("dataHora") or "9999"), m.get("codigo") or 0)),
         )
 
 
