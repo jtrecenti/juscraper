@@ -48,54 +48,27 @@ Resolve os perfis de requisição; a sessão HTTP nasce no primeiro uso.
 * **Tipo de retorno:**
   None
 
-#### baixar_acordao(cd_acordao, cd_foro, diretorio=None)
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.
+Baixa o PDF do inteiro teor da decisão de cada linha do cjsg, acórdão ou monocrática.
 
-Um pedido por acórdão, sem login e sem captcha. Devolve o PDF como o
+Um pedido por linha, sem login e sem captcha. Grava o PDF como o
 tribunal o publica; a extração de texto fica com quem usa a biblioteca.
-O PDF que já está no destino (o arquivo começa com `%PDF-`) volta
-sem pedido; o arquivo que não começa assim (vazio, uma página HTML) é
-baixado outra vez.
+O PDF que já está no destino (o arquivo começa com `%PDF-`) volta sem
+pedido; o arquivo que não começa assim (vazio, uma página HTML) é
+baixado outra vez. Para uma decisão só, passe uma linha
+(`df.head(1)`).
 
 * **Parâmetros:**
-  * **cd_acordao** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*float*](https://docs.python.org/3/builtins/functions.html#float)) – Coluna `cd_acordao` do cjsg; o `float`
-    inteiro da coluna lida de CSV também vale.
-  * **cd_foro** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*float*](https://docs.python.org/3/builtins/functions.html#float)) – Coluna `cd_foro` do cjsg, também como
-    `float` inteiro.
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de `cjsg`, ou qualquer tabela com as
+    colunas `cd_acordao` e `cd_foro`
+    (`pd.DataFrame({"cd_acordao": [...], "cd_foro": [...]})`); o
+    `float` inteiro da coluna lida de CSV também vale.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino. Default
     [`download_path`](#juscraper.courts.tjce.client.TJCEScraper.download_path). O PDF vai para
     `<diretorio>/acordaos/<cd_acordao>.pdf` ou, na decisão de turma
     recursal, `<cd_acordao>_<cd_foro>.pdf`: no TJSP, o mesmo
     `cd_acordao` é de decisões diferentes em foros diferentes.
-* **Levanta:**
-  * **EntradaInvalidaError** – Código vazio ou que não é só dígitos. Herda
-        de `ValueError`.
-  * **DocumentoNaoPdfError** – `getArquivo.do` respondeu sem `%PDF-`
-        (página “Arquivo não localizado”, captcha ou desvio ao login); nada é
-        gravado.
-* **Retorna:**
-  Caminho do PDF gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjms = jus.scraper("tjms")  # ou outro tribunal com esta rota
->>> df = tjms.cjsg("dano moral", paginas=1)
->>> caminho = tjms.baixar_acordao(df.cd_acordao[0], df.cd_foro[0])
-```
-
-#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
-
-Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver [`baixar_acordao()`](#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao).
-
-* **Parâmetros:**
-  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de `cjsg`, ou qualquer tabela com as
-    colunas `cd_acordao` e `cd_foro`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino. Default [`download_path`](#juscraper.courts.tjce.client.TJCEScraper.download_path).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Com ela, cada linha vai para a
     pasta assim que baixada, e repetir a chamada com a mesma tabela e
     a mesma pasta baixa só as que faltam, que falharam por motivo
@@ -110,7 +83,8 @@ Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver [`
 * **Retorna:**
   As linhas de entrada com `caminho_acordao` (`None` quando
   : falhou) e `motivo_falha`. O motivo é `entrada_invalida`,
-    `nao_pdf` ou um motivo de rede de
+    `nao_pdf` (a página “Arquivo não localizado”, o captcha ou o
+    desvio ao login no lugar do PDF) ou um motivo de rede de
     `MOTIVOS_FALHA`; as falhas saem
     também num único `UserWarning` ao fim. O primeiro
     `bloqueio_anti_bot` encerra o lote: as linhas seguintes saem

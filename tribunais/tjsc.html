@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais/tjsc.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e diário da Justiça eletrônico. Tudo direto no Python, sem abrir o site e copiar resultado por resul..." />
-<meta name="description" content="O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e diário da Justiça eletrônico. Tudo direto no Python, sem abrir o site e copiar resultado por resul..." />
+<meta property="og:description" content="O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDFs de acórdãos e diário da Justiça eletrônico. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criand..." />
+<meta name="description" content="O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDFs de acórdãos e diário da Justiça eletrônico. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criand..." />
 
 <link rel="alternate" type="text/markdown" href="tjsc.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJSC: Tribunal de Justiça de Santa Catarina" href="../notebooks/tjsc.html"><link rel="prev" title="TJRS: Tribunal de Justiça do Estado do Rio Grande do Sul" href="../notebooks/tjrs.html">
@@ -480,7 +480,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjsc-tribunal-de-justica-de-santa-catarina">
 <h1>TJSC: Tribunal de Justiça de Santa Catarina<a class="headerlink" href="#tjsc-tribunal-de-justica-de-santa-catarina" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e diário da Justiça eletrônico. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do TJSC: jurisprudência (acórdãos), PDFs de acórdãos e diário da Justiça eletrônico. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjsc</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsc"</span><span class="p">)</span>
@@ -501,14 +501,12 @@
   G_busca --&gt; O_busca[/&quot;Tabela com os resultados&quot;/]
   subgraph G_arquivo[&quot;Baixar arquivos&quot;]
     direction LR
-    M_baixar_acordao[&quot;&lt;b&gt;baixar_acordao&lt;/b&gt;&lt;br/&gt;PDF de um acórdão&quot;]
     M_baixar_acordaos[&quot;&lt;b&gt;baixar_acordaos&lt;/b&gt;&lt;br/&gt;PDFs de acórdãos&quot;]
   end
   S --&gt; G_arquivo
   G_arquivo --&gt; O_arquivo[/&quot;Arquivos (PDF ou HTML) numa pasta&quot;/]
   click M_cjsg &quot;../reference/tjsc.html#juscraper.courts.tjsc.client.TJSCScraper.cjsg&quot; &quot;Abrir cjsg na referência&quot;
   click M_listar_diario &quot;../reference/tjsc.html#juscraper.courts.tjsc.client.TJSCScraper.listar_diario&quot; &quot;Abrir listar_diario na referência&quot;
-  click M_baixar_acordao &quot;../reference/tjsc.html#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao&quot; &quot;Abrir baixar_acordao na referência&quot;
   click M_baixar_acordaos &quot;../reference/tjsc.html#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos&quot; &quot;Abrir baixar_acordaos na referência&quot;
     </pre><div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -521,13 +519,10 @@
 <tr class="row-even"><td><p><a class="reference internal" href="../reference/tjsc.html#juscraper.courts.tjsc.client.TJSCScraper.cjsg" title="juscraper.courts.tjsc.client.TJSCScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg</span></code></a></p></td>
 <td><p>Busca acórdãos no TJSC, pela ementa; as monocráticas e as sentenças com o termo, só com <code class="docutils literal notranslate"><span class="pre">buscar_em</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjsc.html#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao" title="juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao</span></code></a></p></td>
-<td><p>Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjsc.html#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos" title="juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></a></p></td>
+<td><p>Baixa o inteiro teor de cada linha da busca, em HTML, como o portal o serve.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjsc.html#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos" title="juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></a></p></td>
-<td><p>Baixa o inteiro teor de cada linha da busca, em HTML; ver <code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code>.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjsc.html#juscraper.courts.tjsc.client.TJSCScraper.listar_diario" title="juscraper.courts.tjsc.client.TJSCScraper.listar_diario"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_diario</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjsc.html#juscraper.courts.tjsc.client.TJSCScraper.listar_diario" title="juscraper.courts.tjsc.client.TJSCScraper.listar_diario"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_diario</span></code></a></p></td>
 <td><p>Busca no Diário da Justiça eletrônico do TJSC, desde 03/07/2006, com o texto de cada página.</p></td>
 </tr>
 </tbody>

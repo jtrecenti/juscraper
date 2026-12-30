@@ -122,7 +122,7 @@ explícitas, as páginas vêm como a API as serviu.
     junta os nomes da lista `assuntos` da API. As demais
     chaves da API saem com o nome dela (`siglaClasse`,
     `siglaTribunalJE`, `partes`, `publicacoes`…).
-    `codigo_decisao` baixa o PDF em [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor), e
+    `codigo_decisao` baixa o PDF em [`baixar_inteiros_teores()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores), e
     `temInteiroTeorPDF` (`"true"` ou `"false"`) diz se há um;
     [`baixar_inteiros_teores()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores) recebe a tabela inteira.
 
@@ -337,62 +337,32 @@ Lista as normas (legislação) do formulário de jurisprudência do TSE ou dos T
 >>> normas = tse.listar_normas()
 ```
 
-#### baixar_inteiro_teor(codigo_decisao, diretorio=None)
-
-Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.
-
-Um pedido por decisão, sem login nem captcha; o código basta para achar
-a decisão, do TSE ou de um TRE. Pedidos seguidos guardam `sleep_time`
-entre si, também entre instâncias do raspador no mesmo processo. O PDF
-que já está no destino (começa com `%PDF-`) volta sem pedido; o
-arquivo que não começa assim é baixado outra vez.
-
-* **Parâmetros:**
-  * **codigo_decisao** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*float*](https://docs.python.org/3/builtins/functions.html#float) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – O `codigoDecisao` da busca, que também fecha o
-    link de inteiro teor (`.../rest/download/pdf/<codigo>`).
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tse.client.TSEScraper.download_path). O
-    PDF vai para `<diretorio>/inteiro_teor/<codigo_decisao>.pdf`.
-* **Levanta:**
-  * **CodigoInvalidoError** – Código que não é inteiro nem texto só de
-        dígitos, antes do pedido; subclasse de `ValueError`. As três
-        exceções ficam em `juscraper.courts.tse.download`.
-  * **LimiteDeRequisicoesError** – O serviço recusou o pedido por excesso
-        de requisições; espere e peça de novo.
-  * **InteiroTeorIndisponivelError** – Resposta sem PDF, como a de código
-        que não existe; nada é gravado.
-* **Retorna:**
-  Caminho do PDF gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tse = jus.scraper("tse")
->>> caminho = tse.baixar_inteiro_teor(3522031)
-```
-
 #### baixar_inteiros_teores(codigos_decisao, diretorio=None, `*`, retomada=None)
 
-Baixa o PDF do inteiro teor de várias decisões, uma linha por decisão.
+Baixa o PDF do inteiro teor de decisões do TSE ou dos TREs, uma linha por decisão.
 
-Chama [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor) para cada código, na ordem da
-entrada (10 s por decisão no default). A falha de uma decisão não
+Um pedido por decisão, sem login nem captcha, na ordem da entrada; o
+código basta para achar a decisão, do TSE ou de um TRE. Para uma só,
+passe uma lista de um código. Pedidos seguidos guardam `sleep_time`
+(10 s no default) entre si, também entre instâncias do raspador no
+mesmo processo. O arquivo no destino que não começa com `%PDF-` é
+baixado outra vez. A falha de uma decisão não
 interrompe o lote; duas recusas seguidas por excesso de requisições, ou
 o erro ao gravar um PDF, encerram o lote, e as linhas seguintes saem com
 o mesmo motivo, sem pedido.
 
 * **Parâmetros:**
   * **codigos_decisao** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*float*](https://docs.python.org/3/builtins/functions.html#float) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – O DataFrame do [`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg) (ou outro com a coluna
-    `codigo_decisao`), ou os códigos, como em
-    [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor), numa lista ou coluna. O repetido,
+    `codigo_decisao`), ou os códigos, numa lista ou coluna: o
+    `codigoDecisao` da busca, que também fecha o link de inteiro
+    teor (`.../rest/download/pdf/<codigo>`). O repetido,
     como o que já está em `diretorio`, sai com o caminho, sem
     pedido. No DataFrame, a linha com `temInteiroTeorPDF` falso
     (o das monocráticas e das sentenças, cujo texto já vem na busca)
     sai `nao_encontrado`, sem pedido; sem a coluna, ou com a
     célula vazia, a decisão é pedida.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino, como em [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tse.client.TSEScraper.download_path). O
+    PDF vai para `<diretorio>/inteiro_teor/<codigo_decisao>.pdf`.
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Repetir a chamada com a mesma
     lista e a mesma pasta baixa só as linhas que faltam, que
     falharam por motivo passageiro ou cujo PDF não está mais no

@@ -240,9 +240,9 @@ raspador.
 ...                data_publicacao_inicio="2024-01-01")
 ```
 
-#### baixar_acordao(hash_decisao, diretorio=None)
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o inteiro teor de uma decisão da busca, no formato em que o portal o serve.
+Baixa o inteiro teor de cada linha da busca, no formato em que o portal o serve.
 
 É o arquivo do botão “Inteiro Teor”: HTML nos acórdãos do PJe, com o
 relatório, o voto, a ementa e o acórdão; HTML, PDF ou DOC nas decisões
@@ -250,48 +250,20 @@ do Projudi; PDF nas do SAJ. É gravado como veio. O HTML do Projudi pode
 estar em Windows-1252, sem o declarar; o texto sai, por exemplo, com
 `juscraper.common.texto.html_para_texto`.
 
-Um pedido por documento, a `sleep_time` segundos ou mais do anterior.
-O arquivo que já está no destino volta sem pedido.
-
-* **Parâmetros:**
-  * **hash_decisao** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `hash` do [`cjsg()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg).
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjba.client.TJBAScraper.download_path). O
-    arquivo vai para `<diretorio>/acordaos/<hash>`, com a extensão
-    `.html`, `.pdf` ou `.doc`.
-* **Levanta:**
-  * **EntradaInvalidaError** – `hash_decisao` vazio, como nas monocráticas do PJe,
-        ou fora da forma do portal; antes do pedido. Subclasse de
-        `ValueError`.
-  * **DocumentoNaoEncontradoError** – O portal não tem o documento (HTTP 404).
-  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – A resposta não é HTML, PDF nem DOC, ou é
-        outra página; nada é gravado.
-* **Retorna:**
-  Caminho do arquivo gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjba = jus.scraper("tjba")
->>> df = tjba.cjsg("dano moral", paginas=1, turmas_recursais=False)
->>> caminho = tjba.baixar_acordao(df["hash"].iloc[0])
-```
-
-#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
-
-Baixa o inteiro teor de cada linha da busca; ver [`baixar_acordao()`](#juscraper.courts.tjba.client.TJBAScraper.baixar_acordao).
-
-Um pedido por linha, na ordem da tabela, salvo a linha cujo arquivo já
-está em `diretorio`, como a que repete um `hash` já baixado. A falha
-de uma linha não interrompe o lote. As decisões que já trazem o texto em `inteiro_teor` dispensam
+Um pedido por linha, na ordem da tabela, a `sleep_time` segundos ou
+mais do anterior, salvo a linha cujo arquivo já está em `diretorio`,
+como a que repete um `hash` já baixado. A falha de uma linha não
+interrompe o lote. Para uma decisão só, passe uma linha
+(`df.head(1)`). As decisões que já trazem o texto em `inteiro_teor` dispensam
 o download; para só as outras, passe
 `df[df["inteiro_teor"].isna()]`.
 
 * **Parâmetros:**
-  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg), ou tabela com a coluna `hash`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjba.client.TJBAScraper.download_path).
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjba.client.TJBAScraper.cjsg), ou tabela com a coluna `hash`
+    (`pd.DataFrame({"hash": [...]})`).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjba.client.TJBAScraper.download_path). O
+    arquivo vai para `<diretorio>/acordaos/<hash>`, com a extensão
+    `.html`, `.pdf` ou `.doc`.
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
     que baixada, e repetir a chamada pede só as que faltam, que
     falharam por motivo passageiro ou cujo arquivo não está mais no

@@ -205,57 +205,26 @@ Lê as respostas de [`cjsg_download()`](#juscraper.courts.tjpb.client.TJPBScrape
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### baixar_acordao(id_documento, diretorio=None)
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML.
+Baixa o inteiro teor de cada linha da busca, acórdão ou monocrática, em HTML.
 
 É o texto que o portal mostra em “Inteiro Teor” ao abrir o resultado:
 ele o serve em HTML, e não em PDF. O arquivo sai em UTF-8, com o HTML
 como o portal o manda; o texto puro sai, por exemplo, com
 `juscraper.common.texto.html_para_texto`.
 
-Um pedido por decisão, a `sleep_time` segundos ou mais do anterior.
-O arquivo que já está no destino volta sem pedido.
+Um pedido por linha, na ordem da tabela, a `sleep_time` segundos ou
+mais do anterior. A linha cujo arquivo já está em `diretorio` não faz
+pedido, e a falha de uma linha não interrompe o lote. Para uma decisão
+só, passe uma linha (`df.head(1)`).
 
 * **Parâmetros:**
-  * **id_documento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_documento` do [`cjsg()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg).
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg), ou tabela com a coluna `id_documento`
+    (`pd.DataFrame({"id_documento": [...]})`).
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjpb.client.TJPBScraper.download_path). O
     HTML vai para `<diretorio>/acordaos/<id_documento>-<crc>.html`;
     o CRC-32 do id separa os que só diferem na caixa das letras.
-* **Levanta:**
-  * **EntradaInvalidaError** – `id_documento` vazio ou fora da forma do
-        portal; antes do pedido. Subclasse de `ValueError`.
-  * **DocumentoIndisponivelError** – O portal não conhece o id, ou o
-        registro dele vem sem o texto; nada é gravado.
-  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem o registro da decisão.
-  * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta sem JSON depois das tentativas do
-        perfil `"acordao"`, ou JSON que não é objeto.
-  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O Cloudflare do portal desafiou o pedido.
-* **Retorna:**
-  Caminho do HTML gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjpb = jus.scraper("tjpb")
->>> df = tjpb.cjsg("dano moral", paginas=1)
->>> caminho = tjpb.baixar_acordao(df["id_documento"].iloc[0])
-```
-
-#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
-
-Baixa o inteiro teor de cada linha da busca, em HTML; ver [`baixar_acordao()`](#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao).
-
-Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
-em `diretorio` não faz pedido, e a falha de uma linha não interrompe
-o lote.
-
-* **Parâmetros:**
-  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjpb.client.TJPBScraper.cjsg), ou tabela com a coluna `id_documento`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjpb.client.TJPBScraper.download_path).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
     que baixada, e repetir a chamada pede só as que faltam, que
     falharam por motivo passageiro ou cujo arquivo não está mais no

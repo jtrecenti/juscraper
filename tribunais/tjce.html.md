@@ -1,6 +1,6 @@
 # TJCE: Tribunal de Justiça do Ceará
 
-O que o juscraper coleta do TJCE: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), PDF de um acórdão, PDFs de acórdãos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJCE: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), PDFs de acórdãos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -19,8 +19,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | [`cpopg`](../reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cpopg)                     | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.                          |
 | [`cposg`](../reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cposg)                     | Consulta processos de segundo grau pelo número CNJ.                                                |
 | [`cjsg`](../reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cjsg)                       | Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com `tipo_decisao`.      |
-| [`baixar_acordao`](../reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordao)   | Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.               |
-| [`baixar_acordaos`](../reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos) | Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver `baixar_acordao`.        |
+| [`baixar_acordaos`](../reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.baixar_acordaos) | Baixa o PDF do inteiro teor da decisão de cada linha do cjsg, acórdão ou monocrática.              |
 | [`vinculos`](../reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.vinculos)               | Lista os processos ligados a cada número: recursos, cumprimentos de sentença, principal e apensos. |
 
 ## O site que o juscraper consulta
@@ -41,13 +40,6 @@ Consulta de processos de 1º grau do TJCE (e-SAJ), que o método cpopg preenche 
 Resultado da busca de jurisprudência do TJCE (e-SAJ) por "dano moral": a lista de acórdãos que o método cjsg percorre e organiza numa tabela. Captura de 2026-12-22. [Abrir o site](https://esaj.tjce.jus.br/cjsg/consultaCompleta.do)
 
 Resultado da busca de jurisprudência do TJCE (e-SAJ) por “dano moral”: a lista de acórdãos que o método cjsg percorre e organiza numa tabela. Captura de 2026-12-22.
-```
-
-### `baixar_acordao`: PDF de um acórdão
-
-![Busca de jurisprudência do TJCE (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordao baixa por você](_static/prints/tjce-cjsg.jpg)
-```rst
-Busca de jurisprudência do TJCE (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordao baixa por você. Captura de 2026-12-22. [Abrir o site](https://esaj.tjce.jus.br/cjsg/consultaCompleta.do)
 ```
 
 ### `baixar_acordaos`: PDFs de acórdãos

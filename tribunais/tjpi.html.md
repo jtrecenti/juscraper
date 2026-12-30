@@ -1,6 +1,6 @@
 # TJPI: Tribunal de Justiça do Piauí
 
-O que o juscraper coleta do TJPI: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJPI: jurisprudência (acórdãos) e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -17,8 +17,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                                    | O que faz                                                                                               |
 |---------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|
 | [`cjsg`](../reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.cjsg)                       | Busca acórdãos, decisões terminativas (monocráticas), súmulas e teses no TJPI, com as turmas recursais. |
-| [`baixar_acordao`](../reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao)   | Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal.                |
-| [`baixar_acordaos`](../reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.                             |
+| [`baixar_acordaos`](../reference/tjpi.html.md#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML, da página pública da decisão no portal.           |
 
 ## O site que o juscraper consulta
 

@@ -489,8 +489,7 @@
 <p>Usa a Consulta Judicial Unificada da Justiça Militar da União
 (<code class="docutils literal notranslate"><span class="pre">jurisprudencia.stm.jus.br</span></code>): a aba de jurisprudência, que reúne os
 acórdãos do STM (<a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg" title="juscraper.courts.stm.client.STMScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>), com os modais (<a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_modais" title="juscraper.courts.stm.client.STMScraper.baixar_modais"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_modais()</span></code></a>) e o
-PDF do inteiro teor de cada acórdão (<a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor" title="juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiro_teor()</span></code></a> e
-<a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores" title="juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiros_teores()</span></code></a>), e a aba de processos, que cobre também as
+PDF do inteiro teor de cada acórdão (<a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores" title="juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiros_teores()</span></code></a>), e a aba de processos, que cobre também as
 Auditorias das Circunscrições Judiciárias Militares
 (<a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.listar_processos" title="juscraper.courts.stm.client.STMScraper.listar_processos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_processos()</span></code></a>), com as movimentações dos processos em papel
 (<a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.movimentacoes" title="juscraper.courts.stm.client.STMScraper.movimentacoes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">movimentacoes()</span></code></a>). As sessões de julgamento e as pautas
@@ -664,7 +663,7 @@ aspas emite <code class="docutils literal notranslate"><span class="pre">UserWar
 <dd class="field-even"><p><dl class="simple">
 <dt>Uma linha por documento, do julgamento mais recente ao mais antigo.</dt><dd><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code> e <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> vêm em
 todo documento; as demais colunas ficam vazias quando o portal não
-as publica. <code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code> vai para <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor" title="juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiro_teor()</span></code></a>, e
+as publica. <code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code> vai para <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores" title="juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiros_teores()</span></code></a>, e
 <code class="docutils literal notranslate"><span class="pre">modais</span></code> lista os modais do acórdão, que <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_modais" title="juscraper.courts.stm.client.STMScraper.baixar_modais"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_modais()</span></code></a>
 baixa. Busca sem resultados devolve o DataFrame vazio com as
 mesmas colunas.</p>
@@ -703,62 +702,25 @@ mesmas colunas.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor">
-<span class="sig-name descname"><span class="pre">baixar_inteiro_teor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url_inteiro_teor</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF do inteiro teor de um acórdão do STM, como o tribunal o publica.</p>
-<p>Um pedido por acórdão, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou mais do anterior. O
-PDF que já está no destino volta sem pedido. Os PDFs antigos, de
-<code class="docutils literal notranslate"><span class="pre">www2</span></code>, são digitalizações.</p>
+<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores">
+<span class="sig-name descname"><span class="pre">baixar_inteiros_teores</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o PDF do inteiro teor de cada linha do cjsg, como o tribunal o publica.</p>
+<p>Um pedido por linha, na ordem da tabela, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou
+mais do anterior; a linha cujo PDF já está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz
+pedido, e a falha de uma linha não interrompe o lote. Os PDFs antigos,
+de <code class="docutils literal notranslate"><span class="pre">www2</span></code>, são digitalizações. Para um acórdão só, passe uma linha
+(<code class="docutils literal notranslate"><span class="pre">df.head(1)</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>url_inteiro_teor</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – A coluna <code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code> do <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg" title="juscraper.courts.stm.client.STMScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>: o
-visualizador do eproc, nos acórdãos recentes, ou o PDF em
+<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg" title="juscraper.courts.stm.client.STMScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna
+<code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code> (<code class="docutils literal notranslate"><span class="pre">pd.DataFrame({&quot;url_inteiro_teor&quot;:</span> <span class="pre">[...]})</span></code>):
+o visualizador do eproc, nos acórdãos recentes, ou o PDF em
 <code class="docutils literal notranslate"><span class="pre">www2.stm.jus.br</span></code>, nos antigos.</p></li>
 <li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.download_path" title="juscraper.courts.stm.client.STMScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
 PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/inteiro_teor/&lt;nome&gt;.pdf</span></code>, com o
 <code class="docutils literal notranslate"><span class="pre">uuid</span></code> do eproc ou, em <code class="docutils literal notranslate"><span class="pre">www2</span></code>, ano, classe e arquivo
 (<code class="docutils literal notranslate"><span class="pre">2015_50_10022722</span></code>).</p></li>
-</ul>
-</dd>
-<dt class="field-even">Levanta<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>EnderecoInvalidoError</strong> – Endereço fora desses formatos, como a célula
-    vazia; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
-<li><p><strong>InteiroTeorIndisponivelError</strong> – O portal respondeu sem PDF; nada é gravado.</p></li>
-<li><p><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.HTTPError" title="(em Requests v2.34.2)"><strong>requests.HTTPError</strong></a> – Erro que não se resolve pedindo de novo, como o 404.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.RetryExhaustedError" title="juscraper.core.exceptions.RetryExhaustedError"><strong>RetryExhaustedError</strong></a> – Status passageiro (429, 503) depois de todas as
-    tentativas; vale pedir mais tarde.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – O WAF do portal recusou a requisição.</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Caminho do PDF gravado.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">stm</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stm"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">stm</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"deserção"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">stm</span><span class="o">.</span><span class="n">baixar_inteiro_teor</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"url_inteiro_teor"</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores">
-<span class="sig-name descname"><span class="pre">baixar_inteiros_teores</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF do inteiro teor de cada linha do cjsg; ver <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor" title="juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiro_teor()</span></code></a>.</p>
-<p>Um pedido por linha, na ordem da tabela; a linha cujo PDF já está em
-<code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz pedido, e a falha de uma linha não interrompe o lote.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg" title="juscraper.courts.stm.client.STMScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.download_path" title="juscraper.courts.stm.client.STMScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: cada linha vai para ela assim
 que baixada, e repetir a chamada pede só as que faltam, que
 falharam por motivo passageiro ou cujo PDF não está mais no
@@ -1575,7 +1537,6 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">STMScraper.set_download_path()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">STMScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">STMScraper.cjsg_parse()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor"><code class="docutils literal notranslate"><span class="pre">STMScraper.baixar_inteiro_teor()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores"><code class="docutils literal notranslate"><span class="pre">STMScraper.baixar_inteiros_teores()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.baixar_modais"><code class="docutils literal notranslate"><span class="pre">STMScraper.baixar_modais()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.listar_processos"><code class="docutils literal notranslate"><span class="pre">STMScraper.listar_processos()</span></code></a></li>

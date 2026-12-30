@@ -215,55 +215,29 @@ pasta de `retomada` antes de a coluna existir:
 >>> todas = pd.json_normalize(df.to_dict("records"), "decisoes", "processo")
 ```
 
-#### baixar_acordao(arq_ged, diretorio=None)
-
-Baixa o PDF do inteiro teor de uma decisão da busca, acórdão ou monocrática.
-
-É o documento do link “Íntegra” da página de resultados, num pedido
-só, sem login e sem captcha. Na Turma Recursal (`origem="4"`), é o
-voto; a súmula do julgamento, de uma página, é outro documento, que
-só aparece na lista `Decisoes` do [`cjsg_download()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg_download). Os PDFs
-antigos podem ser imagem digitalizada, sem texto: os três de 2003
-conferidos em 24/12/2026 eram. O PDF que já está no destino volta sem
-pedido.
-
-* **Parâmetros:**
-  * **arq_ged** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `arq_ged` do [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg), ou o de uma das `decisoes`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjrj.client.TJRJScraper.download_path). O
-    PDF vai para `<diretorio>/acordaos/<arq_ged>.pdf`.
-* **Levanta:**
-  * **ArqGedInvalidoError** – `arq_ged` fora da forma do portal (48
-        dígitos hexadecimais), como a célula vazia do segredo de
-        justiça; antes do pedido. Subclasse de `ValueError`.
-  * **InteiroTeorIndisponivelError** – O portal respondeu sem PDF; nada é
-        gravado. `DocumentoInexistenteError`, a subclasse, quando
-        ele diz que não conhece a chave.
-* **Retorna:**
-  Caminho do PDF gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrj = jus.scraper("tjrj")
->>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
->>> caminho = tjrj.baixar_acordao(df["arq_ged"].iloc[0])
-```
-
 #### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o PDF do inteiro teor de cada linha da busca; ver [`baixar_acordao()`](#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordao).
+Baixa o PDF do inteiro teor de cada linha da busca, acórdão ou monocrática.
 
-Um pedido por linha, a `sleep_time` ou mais do anterior. A falha de
-uma linha não interrompe o lote. A pasta de `retomada` do
+É o documento do link “Íntegra” da página de resultados, sem login e
+sem captcha. Na Turma Recursal (`origem="4"`), é o voto; a súmula do
+julgamento, de uma página, é outro documento, que só aparece na lista
+`Decisoes` do [`cjsg_download()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg_download). Os PDFs antigos podem ser imagem
+digitalizada, sem texto: os três de 2003 conferidos em 24/12/2026 eram.
+
+Um pedido por linha, a `sleep_time` ou mais do anterior; a linha cujo
+PDF já está em `diretorio` não faz pedido. A falha de uma linha não
+interrompe o lote. Para uma decisão só, passe uma linha
+(`df.head(1)`). A pasta de `retomada` do
 [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg) começada antes de a coluna `arq_ged` existir não a traz
 nas páginas já gravadas: refaça a busca numa pasta nova.
 
 * **Parâmetros:**
-  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg), ou tabela com a coluna `arq_ged`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjrj.client.TJRJScraper.download_path).
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg), ou tabela com a coluna `arq_ged`
+    (`pd.DataFrame({"arq_ged": [...]})`), que aceita também o de
+    uma das `decisoes`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjrj.client.TJRJScraper.download_path). O
+    PDF vai para `<diretorio>/acordaos/<arq_ged>.pdf`.
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
     que baixada, e repetir a chamada pede só as que faltam, que
     falharam por motivo passageiro ou cujo arquivo não está mais no

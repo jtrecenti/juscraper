@@ -745,64 +745,25 @@ diz qual é qual.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao">
-<span class="sig-name descname"><span class="pre">baixar_acordao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_documento</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML.</p>
+<dt class="sig sig-object py" id="juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos">
+<span class="sig-name descname"><span class="pre">baixar_acordaos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o inteiro teor de cada linha da busca, acórdão ou monocrática, em HTML.</p>
 <p>É o texto que o portal mostra em “Inteiro Teor” ao abrir o resultado:
 ele o serve em HTML, e não em PDF. O arquivo sai em UTF-8, com o HTML
 como o portal o manda; o texto puro sai, por exemplo, com
 <code class="docutils literal notranslate"><span class="pre">juscraper.common.texto.html_para_texto</span></code>.</p>
-<p>Um pedido por decisão, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou mais do anterior.
-O arquivo que já está no destino volta sem pedido.</p>
+<p>Um pedido por linha, na ordem da tabela, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou
+mais do anterior. A linha cujo arquivo já está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz
+pedido, e a falha de uma linha não interrompe o lote. Para uma decisão
+só, passe uma linha (<code class="docutils literal notranslate"><span class="pre">df.head(1)</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>id_documento</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Coluna <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> do <a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.cjsg" title="juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
+<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.cjsg" title="juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_documento</span></code>
+(<code class="docutils literal notranslate"><span class="pre">pd.DataFrame({&quot;id_documento&quot;:</span> <span class="pre">[...]})</span></code>).</p></li>
 <li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.download_path" title="juscraper.courts.tjpb.client.TJPBScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
 HTML vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_documento&gt;-&lt;crc&gt;.html</span></code>;
 o CRC-32 do id separa os que só diferem na caixa das letras.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Levanta<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>EntradaInvalidaError</strong> – <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> vazio ou fora da forma do
-    portal; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
-<li><p><strong>DocumentoIndisponivelError</strong> – O portal não conhece o id, ou o
-    registro dele vem sem o texto; nada é gravado.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – Resposta sem o registro da decisão.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.InvalidJSONResponseError" title="juscraper.core.exceptions.InvalidJSONResponseError"><strong>InvalidJSONResponseError</strong></a> – Resposta sem JSON depois das tentativas do
-    perfil <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code>, ou JSON que não é objeto.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – O Cloudflare do portal desafiou o pedido.</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Caminho do HTML gravado.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjpb</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjpb"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpb</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">tjpb</span><span class="o">.</span><span class="n">baixar_acordao</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"id_documento"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos">
-<span class="sig-name descname"><span class="pre">baixar_acordaos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o inteiro teor de cada linha da busca, em HTML; ver <a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao" title="juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>.</p>
-<p>Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
-em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz pedido, e a falha de uma linha não interrompe
-o lote.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.cjsg" title="juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_documento</span></code>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.download_path" title="juscraper.courts.tjpb.client.TJPBScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: cada linha vai para ela assim
 que baixada, e repetir a chamada pede só as que faltam, que
 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -1026,7 +987,6 @@ com ele, sem pedido.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.set_download_path()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.cjsg_parse()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.baixar_acordao()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpb.client.TJPBScraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TJPBScraper.baixar_acordaos()</span></code></a></li>
 </ul>
 </li>

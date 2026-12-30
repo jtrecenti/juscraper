@@ -418,66 +418,36 @@ Converte as páginas de [`cjsg_download()`](#juscraper.courts.trf3.client.TRF3Sc
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### baixar_acordao(processo, data_publicacao, diretorio=None)
-
-Baixa o inteiro teor de um acórdão, pelo processo e pela data de publicação.
-
-Serve sobretudo aos acórdãos que não saíram do PJe, que na busca vêm
-com `inteiro_teor` vazio e só o resultado do julgamento, em `decisao`. O arquivo é gravado como o portal o
-serve, e o formato depende da data de publicação: PDF digitalizado, sem
-texto, até 2002; PDF com texto, de 2003 ao começo de 2010; e HTML
-(UTF-8), com a ementa, o relatório e o voto, daí em diante.
-
-São dois pedidos por acórdão, cada um a `sleep_time` segundos ou mais
-do anterior. O arquivo que já está no destino volta sem pedido.
-
-* **Parâmetros:**
-  * **processo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `processo` do [`cjsg()`](#juscraper.courts.trf3.client.TRF3Scraper.cjsg), com ou sem máscara.
-  * **data_publicacao** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*date*](https://docs.python.org/3/library/datetime.html#datetime.date)) – Coluna `data_publicacao` do [`cjsg()`](#juscraper.courts.trf3.client.TRF3Scraper.cjsg), que
-    separa os acórdãos do mesmo processo.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.trf3.client.TRF3Scraper.download_path). O
-    arquivo vai para
-    `<diretorio>/acordaos/<processo>_<AAAA-MM-DD>.html` (ou `.pdf`).
-* **Levanta:**
-  * **EntradaInvalidaError** – `processo` ou `data_publicacao` vazios ou
-        fora do formato; antes do pedido. Subclasse de `ValueError`.
-  * **ProcessoSemAcordaoError** – O portal não lista acórdão do processo.
-  * **AcordaoDeOutraDataError** – O portal só tem acórdãos do processo
-        publicados em outras datas, que a mensagem lista.
-  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – O portal respondeu com outra página, ou
-        lista mais de um acórdão na data.
-  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – 403 do Akamai.
-  * [**requests.Timeout**](https://requests.readthedocs.io/en/latest/api/#requests.Timeout) – O portal não respondeu. Sem o extra
-        `juscraper[tls]`, o erro diz como instalá-lo.
-* **Retorna:**
-  Caminho do arquivo gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> trf3 = jus.scraper("trf3")
->>> caminho = trf3.baixar_acordao("0000164-41.2007.4.03.6000", "2012-12-19")
-```
-
 #### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o inteiro teor de cada acórdão da busca, em HTML ou PDF; ver [`baixar_acordao()`](#juscraper.courts.trf3.client.TRF3Scraper.baixar_acordao).
+Baixa o inteiro teor de cada acórdão da busca, em HTML ou PDF.
 
-Dois pedidos por linha, na ordem da tabela. A linha cujo arquivo já
+Serve sobretudo aos acórdãos que não saíram do PJe, que na busca vêm
+com `inteiro_teor` vazio e só o resultado do julgamento, em
+`decisao`. O arquivo é gravado como o portal o serve, e o formato
+depende da data de publicação: PDF digitalizado, sem texto, até 2002;
+PDF com texto, de 2003 ao começo de 2010; e HTML (UTF-8), com a ementa,
+o relatório e o voto, daí em diante.
+
+Dois pedidos por linha, na ordem da tabela, cada um a `sleep_time`
+segundos ou mais do anterior. A linha cujo arquivo já
 está em `diretorio` não faz pedido, e a falha de uma linha não
-interrompe o lote. As monocráticas não estão nesse acervo, nem parte
+interrompe o lote. Para um acórdão só, passe uma linha
+(`df.head(1)`). As monocráticas não estão nesse acervo, nem parte
 dos acórdãos das Turmas Recursais; o texto dos dois já vem inteiro no
 `inteiro_teor` da busca. Sem o extra `juscraper[tls]`, o portal pode
 não responder, e cada linha espera o tempo limite.
 
 * **Parâmetros:**
-  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.trf3.client.TRF3Scraper.cjsg), ou tabela com as colunas `processo`
-    e `data_publicacao`. Com a coluna `base`, a linha de
-    monocrática sai `sem_acordao`, sem pedido.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.trf3.client.TRF3Scraper.download_path).
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.trf3.client.TRF3Scraper.cjsg), ou tabela com as colunas `processo`,
+    com ou sem máscara, e `data_publicacao`, que separa os
+    acórdãos do mesmo processo
+    (`pd.DataFrame({"processo": [...], "data_publicacao": [...]})`).
+    Com a coluna `base`, a linha de monocrática sai
+    `sem_acordao`, sem pedido.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.trf3.client.TRF3Scraper.download_path). O
+    arquivo vai para
+    `<diretorio>/acordaos/<processo>_<AAAA-MM-DD>.html` (ou `.pdf`).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
     que baixada, e repetir a chamada pede só as que faltam, que
     falharam por motivo passageiro ou cujo arquivo não está mais no

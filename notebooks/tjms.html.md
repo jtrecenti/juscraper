@@ -2,14 +2,14 @@
 
 Raspador das buscas de jurisprudência do Tribunal de Justiça de Mato Grosso do Sul, de segundo grau e das turmas recursais (`cjsg`) e de primeiro grau (`cjpg`), dos PDFs das decisões que elas devolvem e da consulta de processos de primeiro grau pelo número (`cpopg`). O tribunal usa o sistema eSAJ. Este notebook mostra as duas buscas, os filtros, o download separado da leitura, o download dos PDFs das sentenças e a consulta de processos.
 
-| Funcionalidade                     | Disponível                    |
-|------------------------------------|-------------------------------|
-| cjsg                               | Sim                           |
-| cjpg                               | Sim                           |
-| baixar_acordao / baixar_acordaos   | Sim                           |
-| baixar_sentenca / baixar_sentencas | Sim                           |
-| cpopg                              | Sim (com o Chrome da máquina) |
-| cposg                              | Sim                           |
+| Funcionalidade   | Disponível                    |
+|------------------|-------------------------------|
+| cjsg             | Sim                           |
+| cjpg             | Sim                           |
+| baixar_acordaos  | Sim                           |
+| baixar_sentencas | Sim                           |
+| cpopg            | Sim (com o Chrome da máquina) |
+| cposg            | Sim                           |
 
 ## Busca básica
 
@@ -125,7 +125,7 @@ Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 1
 
 ## PDFs das sentenças (`baixar_sentencas`)
 
-`baixar_sentencas()` baixa o PDF da sentença de cada linha do `cjpg`, sem login nem captcha (o teste que alguns sites usam para barrar robôs), e acrescenta as colunas `caminho_sentenca` (`None` quando o download falhou) e `motivo_falha`. `baixar_sentenca()` baixa uma sentença só.
+`baixar_sentencas()` baixa o PDF da sentença de cada linha do `cjpg`, sem login nem captcha (o teste que alguns sites usam para barrar robôs), e acrescenta as colunas `caminho_sentenca` (`None` quando o download falhou) e `motivo_falha`. Para uma sentença só, passe uma linha: `df.head(1)`.
 
 ```ipython3
 pdfs = tjms.baixar_sentencas(sentencas.head(3), diretorio=tmp)

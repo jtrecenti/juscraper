@@ -1,6 +1,6 @@
 # TJGO: Tribunal de Justiça de Goiás
 
-O que o juscraper coleta do TJGO: jurisprudência (acórdãos), PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJGO: jurisprudência (acórdãos) e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -17,8 +17,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                                    | O que faz                                                                                          |
 |---------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
 | [`cjsg`](../reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.cjsg)                       | Busca decisões no TJGO (Projudi), do 2º grau e das turmas recursais, sem dizer o tipo de cada uma. |
-| [`baixar_acordao`](../reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao)   | Baixa o PDF do inteiro teor de uma decisão da busca.                                               |
-| [`baixar_acordaos`](../reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca; ver `baixar_acordao`.                          |
+| [`baixar_acordaos`](../reference/tjgo.html.md#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos) | Baixa o PDF do inteiro teor de cada linha da busca, o do botão “Baixar Inteiro teor”.              |
 
 ## Para continuar
 

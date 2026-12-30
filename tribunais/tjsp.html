@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais/tjsp.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, HTML de um acórdão do eproc, acórdão p..." />
-<meta name="description" content="O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, HTML de um acórdão do eproc, acórdão p..." />
+<meta property="og:description" content="O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDFs ..." />
+<meta name="description" content="O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDFs ..." />
 
 <link rel="alternate" type="text/markdown" href="tjsp.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJSP: Tribunal de Justiça de São Paulo" href="../notebooks/tjsp.html"><link rel="prev" title="TJSC: Tribunal de Justiça de Santa Catarina" href="../notebooks/tjsc.html">
@@ -480,7 +480,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjsp-tribunal-de-justica-de-sao-paulo">
 <h1>TJSP: Tribunal de Justiça de São Paulo<a class="headerlink" href="#tjsp-tribunal-de-justica-de-sao-paulo" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, HTML de um acórdão do eproc, acórdão pelo nº do processo, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDF de uma sentença, PDFs de sentenças e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDFs de sentenças e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjsp</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsp"</span><span class="p">)</span>
@@ -509,12 +509,8 @@
   G_processo --&gt; O_processo[/&quot;Tabela com os dados dos processos&quot;/]
   subgraph G_arquivo[&quot;Baixar arquivos&quot;]
     direction LR
-    M_baixar_acordao[&quot;&lt;b&gt;baixar_acordao&lt;/b&gt;&lt;br/&gt;PDF de um acórdão&quot;]
-    M_baixar_acordao_eproc[&quot;&lt;b&gt;baixar_acordao_eproc&lt;/b&gt;&lt;br/&gt;HTML de um acórdão do eproc&quot;]
-    M_baixar_acordao_por_processo[&quot;&lt;b&gt;baixar_acordao_por_processo&lt;/b&gt;&lt;br/&gt;Acórdão pelo nº do processo&quot;]
     M_baixar_acordaos[&quot;&lt;b&gt;baixar_acordaos&lt;/b&gt;&lt;br/&gt;PDFs de acórdãos&quot;]
     M_baixar_acordaos_por_processo[&quot;&lt;b&gt;baixar_acordaos_por_processo&lt;/b&gt;&lt;br/&gt;Acórdãos pelos nºs dos processos&quot;]
-    M_baixar_sentenca[&quot;&lt;b&gt;baixar_sentenca&lt;/b&gt;&lt;br/&gt;PDF de uma sentença&quot;]
     M_baixar_sentencas[&quot;&lt;b&gt;baixar_sentencas&lt;/b&gt;&lt;br/&gt;PDFs de sentenças&quot;]
   end
   S --&gt; G_arquivo
@@ -524,12 +520,8 @@
   click M_cpopg &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg&quot; &quot;Abrir cpopg na referência&quot;
   click M_cposg &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cposg&quot; &quot;Abrir cposg na referência&quot;
   click M_vinculos &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.vinculos&quot; &quot;Abrir vinculos na referência&quot;
-  click M_baixar_acordao &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao&quot; &quot;Abrir baixar_acordao na referência&quot;
-  click M_baixar_acordao_eproc &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_eproc&quot; &quot;Abrir baixar_acordao_eproc na referência&quot;
-  click M_baixar_acordao_por_processo &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo&quot; &quot;Abrir baixar_acordao_por_processo na referência&quot;
   click M_baixar_acordaos &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos&quot; &quot;Abrir baixar_acordaos na referência&quot;
   click M_baixar_acordaos_por_processo &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo&quot; &quot;Abrir baixar_acordaos_por_processo na referência&quot;
-  click M_baixar_sentenca &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca&quot; &quot;Abrir baixar_sentenca na referência&quot;
   click M_baixar_sentencas &quot;../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas&quot; &quot;Abrir baixar_sentencas na referência&quot;
     </pre><div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -551,26 +543,14 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg" title="juscraper.courts.tjsp.client.TJSPScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg</span></code></a></p></td>
 <td><p>Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao</span></code></a></p></td>
-<td><p>Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_eproc" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_eproc"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao_eproc</span></code></a></p></td>
-<td><p>Baixa o inteiro teor de uma decisão do eproc, em HTML, como o portal o serve.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code></a></p></td>
-<td><p>Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></a></p></td>
 <td><p>Baixa o inteiro teor de cada linha do cjsg, acórdão ou monocrática, do eSAJ ou do eproc.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></a></p></td>
-<td><p>Baixa o PDF da decisão de cada linha do cjsg; ver <code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code>.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_sentenca</span></code></a></p></td>
-<td><p>Baixa o PDF da sentença de uma linha do cjpg.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></a></p></td>
+<td><p>Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática, pela movimentação do processo.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas" title="juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_sentencas</span></code></a></p></td>
-<td><p>Baixa o PDF da sentença de cada linha do cjpg; ver <code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code>.</p></td>
+<td><p>Baixa o PDF da sentença de cada linha do cjpg, sem login e sem captcha.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.vinculos" title="juscraper.courts.tjsp.client.TJSPScraper.vinculos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">vinculos</span></code></a></p></td>
 <td><p>Lista os processos ligados a cada número: recursos, cumprimentos de sentença, principal e apensos.</p></td>
@@ -622,63 +602,33 @@
 </figcaption>
 </figure>
 </section>
-<section id="baixar-acordao-pdf-de-um-acordao">
-<h3><code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code>: PDF de um acórdão<a class="headerlink" href="#baixar-acordao-pdf-de-um-acordao" title="Link para este cabeçalho">¶</a></h3>
-<figure class="align-default" id="id5">
-<a class="reference internal image-reference" href="../_images/tjsp-cjsg.jpg"><img alt="Busca de jurisprudência do TJSP (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordao baixa por você" src="../_images/tjsp-cjsg.jpg" style="width: 100%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">Busca de jurisprudência do TJSP (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordao baixa por você. Captura de 2026-12-22. <a class="reference external" href="https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do">Abrir o site</a></span><a class="headerlink" href="#id5" title="Link para esta imagem">¶</a></p>
-</figcaption>
-</figure>
-</section>
-<section id="baixar-acordao-por-processo-acordao-pelo-no-do-processo">
-<h3><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code>: Acórdão pelo nº do processo<a class="headerlink" href="#baixar-acordao-por-processo-acordao-pelo-no-do-processo" title="Link para este cabeçalho">¶</a></h3>
-<figure class="align-default" id="id6">
-<a class="reference internal image-reference" href="../_images/tjsp-cposg.jpg"><img alt="Consulta de processos de 2º grau do TJSP (e-SAJ): a partir dela, o método baixar_acordao_por_processo encontra e baixa o PDF do acórdão" src="../_images/tjsp-cposg.jpg" style="width: 100%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">Consulta de processos de 2º grau do TJSP (e-SAJ): a partir dela, o método baixar_acordao_por_processo encontra e baixa o PDF do acórdão. Captura de 2026-12-22. <a class="reference external" href="https://esaj.tjsp.jus.br/cposg/open.do">Abrir o site</a></span><a class="headerlink" href="#id6" title="Link para esta imagem">¶</a></p>
-</figcaption>
-</figure>
-</section>
 <section id="baixar-acordaos-pdfs-de-acordaos">
 <h3><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>: PDFs de acórdãos<a class="headerlink" href="#baixar-acordaos-pdfs-de-acordaos" title="Link para este cabeçalho">¶</a></h3>
-<figure class="align-default" id="id7">
+<figure class="align-default" id="id5">
 <a class="reference internal image-reference" href="../_images/tjsp-cjsg.jpg"><img alt="Busca de jurisprudência do TJSP (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordaos baixa por você" src="../_images/tjsp-cjsg.jpg" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Busca de jurisprudência do TJSP (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordaos baixa por você. Captura de 2026-12-22. <a class="reference external" href="https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do">Abrir o site</a></span><a class="headerlink" href="#id7" title="Link para esta imagem">¶</a></p>
+<p><span class="caption-text">Busca de jurisprudência do TJSP (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordaos baixa por você. Captura de 2026-12-22. <a class="reference external" href="https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do">Abrir o site</a></span><a class="headerlink" href="#id5" title="Link para esta imagem">¶</a></p>
 </figcaption>
 </figure>
 </section>
 <section id="baixar-acordaos-por-processo-acordaos-pelos-nos-dos-processos">
 <h3><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>: Acórdãos pelos nºs dos processos<a class="headerlink" href="#baixar-acordaos-por-processo-acordaos-pelos-nos-dos-processos" title="Link para este cabeçalho">¶</a></h3>
-<figure class="align-default" id="id8">
+<figure class="align-default" id="id6">
 <a class="reference internal image-reference" href="../_images/tjsp-cposg.jpg"><img alt="Consulta de processos de 2º grau do TJSP (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos" src="../_images/tjsp-cposg.jpg" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Consulta de processos de 2º grau do TJSP (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos. Captura de 2026-12-22. <a class="reference external" href="https://esaj.tjsp.jus.br/cposg/open.do">Abrir o site</a></span><a class="headerlink" href="#id8" title="Link para esta imagem">¶</a></p>
-</figcaption>
-</figure>
-</section>
-<section id="baixar-sentenca-pdf-de-uma-sentenca">
-<h3><code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code>: PDF de uma sentença<a class="headerlink" href="#baixar-sentenca-pdf-de-uma-sentenca" title="Link para este cabeçalho">¶</a></h3>
-<figure class="align-default" id="id9">
-<a class="reference internal image-reference" href="../_images/tjsp-cjpg.jpg"><img alt="Consulta de julgados de 1º grau do TJSP (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentenca baixa por você" src="../_images/tjsp-cjpg.jpg" style="width: 100%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">Consulta de julgados de 1º grau do TJSP (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentenca baixa por você. Captura de 2026-12-22. <a class="reference external" href="https://esaj.tjsp.jus.br/cjpg/">Abrir o site</a></span><a class="headerlink" href="#id9" title="Link para esta imagem">¶</a></p>
+<p><span class="caption-text">Consulta de processos de 2º grau do TJSP (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos. Captura de 2026-12-22. <a class="reference external" href="https://esaj.tjsp.jus.br/cposg/open.do">Abrir o site</a></span><a class="headerlink" href="#id6" title="Link para esta imagem">¶</a></p>
 </figcaption>
 </figure>
 </section>
 <section id="baixar-sentencas-pdfs-de-sentencas">
 <h3><code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>: PDFs de sentenças<a class="headerlink" href="#baixar-sentencas-pdfs-de-sentencas" title="Link para este cabeçalho">¶</a></h3>
-<figure class="align-default" id="id10">
+<figure class="align-default" id="id7">
 <a class="reference internal image-reference" href="../_images/tjsp-cjpg.jpg"><img alt="Consulta de julgados de 1º grau do TJSP (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentencas baixa por você" src="../_images/tjsp-cjpg.jpg" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Consulta de julgados de 1º grau do TJSP (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentencas baixa por você. Captura de 2026-12-22. <a class="reference external" href="https://esaj.tjsp.jus.br/cjpg/">Abrir o site</a></span><a class="headerlink" href="#id10" title="Link para esta imagem">¶</a></p>
+<p><span class="caption-text">Consulta de julgados de 1º grau do TJSP (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentencas baixa por você. Captura de 2026-12-22. <a class="reference external" href="https://esaj.tjsp.jus.br/cjpg/">Abrir o site</a></span><a class="headerlink" href="#id7" title="Link para esta imagem">¶</a></p>
 </figcaption>
 </figure>
 </section>
@@ -761,11 +711,8 @@
 <li><a class="reference internal" href="#cposg-processo-de-2a-instancia"><code class="docutils literal notranslate"><span class="pre">cposg</span></code>: Processo de 2ª instância</a></li>
 <li><a class="reference internal" href="#cjsg-jurisprudencia-acordaos"><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: Jurisprudência (acórdãos)</a></li>
 <li><a class="reference internal" href="#cjpg-sentencas-de-1a-instancia"><code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: Sentenças de 1ª instância</a></li>
-<li><a class="reference internal" href="#baixar-acordao-pdf-de-um-acordao"><code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code>: PDF de um acórdão</a></li>
-<li><a class="reference internal" href="#baixar-acordao-por-processo-acordao-pelo-no-do-processo"><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code>: Acórdão pelo nº do processo</a></li>
 <li><a class="reference internal" href="#baixar-acordaos-pdfs-de-acordaos"><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>: PDFs de acórdãos</a></li>
 <li><a class="reference internal" href="#baixar-acordaos-por-processo-acordaos-pelos-nos-dos-processos"><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>: Acórdãos pelos nºs dos processos</a></li>
-<li><a class="reference internal" href="#baixar-sentenca-pdf-de-uma-sentenca"><code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code>: PDF de uma sentença</a></li>
 <li><a class="reference internal" href="#baixar-sentencas-pdfs-de-sentencas"><code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>: PDFs de sentenças</a></li>
 </ul>
 </li>

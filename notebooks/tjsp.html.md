@@ -10,10 +10,9 @@ O `juscraper` para o TJSP oferece acesso a:
 - **CJSG**: Consulta de Julgados de Segundo Grau
 - **CPOPG**: Consulta Processual de Primeiro Grau
 - **CPOSG**: Consulta Processual de Segundo Grau
-- **baixar_acordao / baixar_acordaos**: PDF do inteiro teor dos acórdãos do CJSG, pelo `cd_acordao`
-- **baixar_acordao_eproc / baixar_acordaos**: o inteiro teor dos acórdãos do eproc, em HTML, pelo `id_jurisprudencia`
-- **baixar_acordao_por_processo / baixar_acordaos_por_processo**: o mesmo PDF pela movimentação do processo, com o número e a data de julgamento
-- **baixar_sentenca / baixar_sentencas**: PDF das sentenças do CJPG
+- **baixar_acordaos**: o inteiro teor dos acórdãos do CJSG, em PDF no eSAJ (pelo `cd_acordao`) e em HTML no eproc (pelo `id_jurisprudencia`)
+- **baixar_acordaos_por_processo**: o PDF do eSAJ pela movimentação do processo, com o número e a data de julgamento
+- **baixar_sentencas**: PDF das sentenças do CJPG
 
 ## Importação
 

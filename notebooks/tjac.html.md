@@ -4,14 +4,14 @@ Raspador da consulta de jurisprudência de segundo grau e das turmas recursais (
 
 Na tabela abaixo, *Yes* quer dizer que o método está disponível, e *No*, que não está.
 
-| Feature                                                    | Available   |
-|------------------------------------------------------------|-------------|
-| cjsg                                                       | Yes         |
-| baixar_acordao_por_processo / baixar_acordaos_por_processo | Yes         |
-| cpopg                                                      | Yes         |
-| vinculos                                                   | Yes         |
-| cposg                                                      | Yes         |
-| cjpg                                                       | No          |
+| Feature                      | Available   |
+|------------------------------|-------------|
+| cjsg                         | Yes         |
+| baixar_acordaos_por_processo | Yes         |
+| cpopg                        | Yes         |
+| vinculos                     | Yes         |
+| cposg                        | Yes         |
+| cjpg                         | No          |
 
 ## Busca básica
 

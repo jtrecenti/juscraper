@@ -180,9 +180,9 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScr
 >>> paginas = tjpi.cjsg_download("dano moral", paginas=1)
 ```
 
-#### baixar_acordao(id_documento, diretorio=None)
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal.
+Baixa o inteiro teor de cada linha da busca, em HTML, da página pública da decisão no portal.
 
 No acórdão, a página traz a ementa e o acórdão, com o relatório e o
 voto. Serve também às decisões terminativas e às teses de
@@ -194,46 +194,16 @@ O arquivo é a página inteira, como veio, com o cabeçalho do portal e o
 quadro “Detalhes” (órgão, relator, classe e partes); o texto puro sai,
 por exemplo, com `juscraper.common.texto.html_para_texto`.
 
-Um pedido por decisão, a `sleep_time` segundos ou mais do anterior.
-O arquivo que já está no destino volta sem pedido.
+Um pedido por linha, na ordem da tabela, a `sleep_time` segundos ou
+mais do anterior. A linha cujo arquivo já está em `diretorio` não faz
+pedido, e a falha de uma linha não interrompe o lote. Para uma decisão
+só, passe uma linha (`df.head(1)`).
 
 * **Parâmetros:**
-  * **id_documento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_documento` do [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg).
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg), ou tabela com a coluna `id_documento`
+    (`pd.DataFrame({"id_documento": [...]})`).
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjpi.client.TJPIScraper.download_path). O
     HTML vai para `<diretorio>/acordaos/<id_documento>.html`.
-* **Levanta:**
-  * **EntradaInvalidaError** – `id_documento` vazio ou fora da forma do
-        portal; antes do pedido. Subclasse de `ValueError`.
-  * **DocumentoIndisponivelError** – O portal não conhece o id, ou a página
-        dele vem sem o texto; nada é gravado.
-  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta que não é a página da decisão.
-  * [**RetryExhaustedError**](excecoes.html.md#juscraper.core.exceptions.RetryExhaustedError) – Erro do portal depois das tentativas do perfil
-        `"acordao"`, como nas súmulas.
-* **Retorna:**
-  Caminho do HTML gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjpi = jus.scraper("tjpi")
->>> df = tjpi.cjsg("dano moral", paginas=1)
->>> caminho = tjpi.baixar_acordao(df["id_documento"].iloc[0])
-```
-
-#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
-
-Baixa o inteiro teor de cada linha da busca, em HTML; ver [`baixar_acordao()`](#juscraper.courts.tjpi.client.TJPIScraper.baixar_acordao).
-
-Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
-em `diretorio` não faz pedido, e a falha de uma linha não interrompe
-o lote.
-
-* **Parâmetros:**
-  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjpi.client.TJPIScraper.cjsg), ou tabela com a coluna `id_documento`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjpi.client.TJPIScraper.download_path).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
     que baixada, e repetir a chamada pede só as que faltam, que
     falharam por motivo passageiro ou cujo arquivo não está mais no

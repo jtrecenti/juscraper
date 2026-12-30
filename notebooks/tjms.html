@@ -495,10 +495,10 @@
 <tr class="row-odd"><td><p>cjpg</p></td>
 <td><p>Sim</p></td>
 </tr>
-<tr class="row-even"><td><p>baixar_acordao / baixar_acordaos</p></td>
+<tr class="row-even"><td><p>baixar_acordaos</p></td>
 <td><p>Sim</p></td>
 </tr>
-<tr class="row-odd"><td><p>baixar_sentenca / baixar_sentencas</p></td>
+<tr class="row-odd"><td><p>baixar_sentencas</p></td>
 <td><p>Sim</p></td>
 </tr>
 <tr class="row-even"><td><p>cpopg</p></td>
@@ -993,7 +993,7 @@ Files: ['cjsg_00001.html']
 </section>
 <section id="pdfs-das-sentencas-baixar-sentencas">
 <h2>PDFs das sentenças (<code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>)<a class="headerlink" href="#pdfs-das-sentencas-baixar-sentencas" title="Link para este cabeçalho">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">baixar_sentencas()</span></code> baixa o PDF da sentença de cada linha do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, sem login nem captcha (o teste que alguns sites usam para barrar robôs), e acrescenta as colunas <code class="docutils literal notranslate"><span class="pre">caminho_sentenca</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> quando o download falhou) e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. <code class="docutils literal notranslate"><span class="pre">baixar_sentenca()</span></code> baixa uma sentença só.</p>
+<p><code class="docutils literal notranslate"><span class="pre">baixar_sentencas()</span></code> baixa o PDF da sentença de cada linha do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, sem login nem captcha (o teste que alguns sites usam para barrar robôs), e acrescenta as colunas <code class="docutils literal notranslate"><span class="pre">caminho_sentenca</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> quando o download falhou) e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. Para uma sentença só, passe uma linha: <code class="docutils literal notranslate"><span class="pre">df.head(1)</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">pdfs</span> <span class="o">=</span> <span class="n">tjms</span><span class="o">.</span><span class="n">baixar_sentencas</span><span class="p">(</span><span class="n">sentencas</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">diretorio</span><span class="o">=</span><span class="n">tmp</span><span class="p">)</span>

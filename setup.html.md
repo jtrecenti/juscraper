@@ -43,8 +43,7 @@ pedido vindo de um endereço IP de datacenter fora do Brasil. A recusa veio numa
 página “Request Rejected” entregue como resposta de sucesso, HTTP 200
 (verificação de 16 de novembro de 2026). Nesse caso:
 
-- `cjsg`, `listar_processos` e `baixar_inteiro_teor` levantam
-  `BotChallengeBlockedError`;
+- `cjsg` e `listar_processos` levantam `BotChallengeBlockedError`;
 - `baixar_modais`, `movimentacoes` e `baixar_inteiros_teores` interrompem o
   lote com `motivo_falha="bloqueio_anti_bot"` (com `retomada=`, levantam
   `ColetaParcialError`).
@@ -65,11 +64,11 @@ uv add 'juscraper[tls]'     # ou: pip install 'juscraper[tls]'
 uv add 'juscraper[navegador,captcha]'
 ```
 
-| Extra       | O que instala   | Quem precisa                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-|-------------|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `navegador` | Playwright      | STF (`baixar_acordaos`, `listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](), [TJGO]() e [TJMS]()). |
-| `tls`       | curl_cffi       | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite.                                                                                                                                                                                                                                                                                                                                                                    |
-| `captcha`   | txtcaptcha      | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico), `cpopg` e `vinculos` do TRF6, e `cpopg` e `vinculos` do TRF5 para os processos que só o PJe 1.x tem.                                                                                                                                                                                                                                                                                                                                                                                     |
+| Extra       | O que instala   | Quem precisa                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+|-------------|-----------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `navegador` | Playwright      | STF (`baixar_acordaos`, `listar_pecas` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](), [TJGO]() e [TJMS]()). |
+| `tls`       | curl_cffi       | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite.                                                                                                                                                                                                                                                                                                                                                                         |
+| `captcha`   | txtcaptcha      | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico), `cpopg` e `vinculos` do TRF6, e `cpopg` e `vinculos` do TRF5 para os processos que só o PJe 1.x tem.                                                                                                                                                                                                                                                                                                                                                                      |
 
 Quando um método precisa de um extra que não está instalado, ele levanta
 `ExtraAusenteError` (uma subclasse de `ImportError`) com o nome do extra que
@@ -456,10 +455,9 @@ O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA:
 
 Sem CAPTCHA, o raspador cobre também:
 
-- `baixar_inteiro_teor(codigo_decisao)`, que baixa o PDF de uma decisão a partir
-  do seu código (a coluna `codigo_decisao` do `cjsg`), do TSE ou de um TRE;
-- `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para o DataFrame
-  do `cjsg` ou para uma lista de códigos. No DataFrame, as decisões que a busca
+- `baixar_inteiros_teores(codigos_decisao)`, que baixa o PDF das decisões do TSE
+  ou de um TRE, a partir do DataFrame do `cjsg` ou de uma lista de códigos (a
+  coluna `codigo_decisao`). No DataFrame, as decisões que a busca
   marca como sem PDF (`temInteiroTeorPDF` falso) saem com `motivo_falha`
   `nao_encontrado`, sem pedido;
 - as listas de opções do formulário de busca (`listar_classes`,

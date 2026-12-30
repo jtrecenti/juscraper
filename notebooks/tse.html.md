@@ -11,15 +11,14 @@ Isso tem duas consequências para quem roda o `cjsg`:
 
 O portal dos tribunais regionais eleitorais ([jurisprudencia-tres.tse.jus.br](https://jurisprudencia-tres.tse.jus.br/)) usa os mesmos serviços, com o mesmo CAPTCHA na busca. Por isso, o `cjsg` e os catálogos aceitam `tribunal=`, e o download do inteiro teor também funciona com o código de uma decisão de um TRE. O download e os catálogos não pedem CAPTCHA nem navegador:
 
-| Método                   | O que faz                                                                                                 |
-|--------------------------|-----------------------------------------------------------------------------------------------------------|
-| `cjsg`                   | Busca jurisprudência do TSE ou dos TREs; abre o Chrome para gerar o token do CAPTCHA                      |
-| `baixar_inteiro_teor`    | Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE, a partir do seu `codigoDecisao`           |
-| `baixar_inteiros_teores` | O mesmo, para uma coleção de códigos: uma linha por código, com o caminho do arquivo ou o motivo da falha |
-| `listar_classes`         | Classes processuais do formulário de busca                                                                |
-| `listar_relatores`       | Relatores do formulário de busca                                                                          |
-| `listar_eleicoes`        | Anos de eleição do formulário de busca                                                                    |
-| `listar_normas`          | Legislação do formulário de busca                                                                         |
+| Método                   | O que faz                                                                                                                                                                                          |
+|--------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `cjsg`                   | Busca jurisprudência do TSE ou dos TREs; abre o Chrome para gerar o token do CAPTCHA                                                                                                               |
+| `baixar_inteiros_teores` | Baixa o PDF do inteiro teor de decisões do TSE ou de um TRE, a partir da tabela do `cjsg` ou de uma lista de `codigoDecisao`: uma linha por decisão, com o caminho do arquivo ou o motivo da falha |
+| `listar_classes`         | Classes processuais do formulário de busca                                                                                                                                                         |
+| `listar_relatores`       | Relatores do formulário de busca                                                                                                                                                                   |
+| `listar_eleicoes`        | Anos de eleição do formulário de busca                                                                                                                                                             |
+| `listar_normas`          | Legislação do formulário de busca                                                                                                                                                                  |
 ```ipython3
 import juscraper as jus
 
@@ -42,7 +41,7 @@ df[["processo", "classe", "relator", "data_julgamento", "codigo_decisao"]].head(
 (100, 58)
 ```
 
-A coluna `codigo_decisao` é o código que `baixar_inteiro_teor` recebe, mais abaixo. As chaves da API sem nome próprio no juscraper saem com o nome que a API usa (`siglaTribunalJE`, `partes`, `publicacoes`…).
+A coluna `codigo_decisao` é o código que `baixar_inteiros_teores` recebe, mais abaixo. As chaves da API sem nome próprio no juscraper saem com o nome que a API usa (`siglaTribunalJE`, `partes`, `publicacoes`…).
 
 ### Busca num TRE
 
@@ -141,7 +140,7 @@ tse.listar_eleicoes(tribunal="tres")["eleicao"].tolist()
 
 ## Inteiro teor de uma decisão
 
-`baixar_inteiro_teor` recebe o código da decisão (`codigoDecisao`), que é o último trecho do link do inteiro teor mostrado pelo portal (`.../rest/download/pdf/<código>`), e devolve o caminho do PDF salvo. O arquivo vai para `<diretorio>/inteiro_teor/<código>.pdf`; sem `diretorio`, vai para o `download_path` do raspador.
+`baixar_inteiros_teores` recebe a tabela do `cjsg` ou uma lista de códigos de decisão (`codigoDecisao`, o último trecho do link do inteiro teor mostrado pelo portal, `.../rest/download/pdf/<código>`) e devolve uma linha por decisão, com o caminho do PDF salvo em `caminho_inteiro_teor`. Para uma decisão só, passe uma lista de um código. O arquivo vai para `<diretorio>/inteiro_teor/<código>.pdf`; sem `diretorio`, vai para o `download_path` do raspador.
 
 O PDF é salvo como o tribunal o publica. A extração do texto fica por conta de quem usa.
 
@@ -150,7 +149,8 @@ import tempfile
 from pathlib import Path
 
 pasta = tempfile.mkdtemp()
-caminho = Path(tse.baixar_inteiro_teor(2972172, diretorio=pasta))
+baixada = tse.baixar_inteiros_teores([2972172], diretorio=pasta)
+caminho = Path(baixada["caminho_inteiro_teor"].iloc[0])
 
 print(caminho.relative_to(pasta), caminho.stat().st_size, "bytes")
 print(caminho.read_bytes()[:8])
@@ -163,22 +163,9 @@ b'%PDF-1.7'
 
 ### Intervalo entre pedidos
 
-O serviço de inteiro teor recusa pedidos muito próximos (aceitou um a cada 10 s e recusou a cada 5 s, em medição de 16 de novembro de 2026). Por isso, o raspador espera `sleep_time` segundos (padrão 10) entre chamadas seguidas de `baixar_inteiro_teor`, e a célula abaixo leva cerca de 10 s. Para mudar a espera, use `jus.scraper("tse", sleep_time=...)`. A espera vale para todas as instâncias do raspador no mesmo processo Python, porque o serviço não as distingue; processos separados não enxergam uns aos outros.
+O serviço de inteiro teor recusa pedidos muito próximos (aceitou um a cada 10 s e recusou a cada 5 s, em medição de 16 de novembro de 2026). Por isso, o raspador espera `sleep_time` segundos (padrão 10) entre um PDF e outro. Para mudar a espera, use `jus.scraper("tse", sleep_time=...)`. A espera vale para todas as instâncias do raspador no mesmo processo Python, porque o serviço não as distingue; processos separados não enxergam uns aos outros.
 
-Se o serviço ainda assim recusar, a chamada levanta `LimiteDeRequisicoesError` e nada é salvo; espere e chame de novo. Um código que não existe levanta `InteiroTeorIndisponivelError`. As duas exceções ficam em `juscraper.courts.tse.download`.
-
-```ipython3
-from juscraper.courts.tse.download import InteiroTeorIndisponivelError
-
-try:
-    tse.baixar_inteiro_teor(1, diretorio=pasta)
-except InteiroTeorIndisponivelError as erro:
-    print(type(erro).__name__, "-", erro)
-```
-
-```myst-ansi
-InteiroTeorIndisponivelError - Decisão 1: o TSE respondeu 'text/plain;charset=UTF-8' sem PDF ('Erro ao tentar recuperar PDF: Falha ao recuperar arquivo do SitDoc.'); nada foi gravado.
-```
+Se o serviço ainda assim recusar, a linha sai com `motivo_falha` igual a `limite_de_requisicoes` e nada é salvo; espere e chame de novo.
 
 ### Várias decisões de uma vez
 

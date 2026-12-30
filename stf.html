@@ -929,7 +929,8 @@ processo sem nenhuma peça sai numa linha sem <code class="docutils literal notr
 (<code class="docutils literal notranslate"><span class="pre">ADI-MC</span></code>) a peça está; fica vazio nas peças do próprio processo.</p></li>
 <li><p><strong>Onde ficam os arquivos.</strong> Em
 <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/pecas/&lt;incidente&gt;_&lt;id_peca&gt;.pdf</span></code>. O PDF que já está lá não é
-pedido de novo. <code class="docutils literal notranslate"><span class="pre">baixar_peca(url_peca)</span></code> baixa uma peça só.</p></li>
+pedido de novo. Para uma peça só, passe uma linha
+(<code class="docutils literal notranslate"><span class="pre">pecas.head(1)</span></code>).</p></li>
 <li><p><strong>Falhas.</strong> O processo ou a peça que falha sai com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, e o resto
 segue. A linha sem <code class="docutils literal notranslate"><span class="pre">url_peca</span></code> sai <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, e a peça que o STF recusa
 com “Documento de acesso restrito”, <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>.</p></li>

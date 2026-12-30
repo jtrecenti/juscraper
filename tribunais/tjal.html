@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais/tjal.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que o juscraper coleta do TJAL: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), acórdão pelo nº do processo, acórdãos pelos nºs dos processos e processos ligados (r..." />
-<meta name="description" content="O que o juscraper coleta do TJAL: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), acórdão pelo nº do processo, acórdãos pelos nºs dos processos e processos ligados (r..." />
+<meta property="og:description" content="O que o juscraper coleta do TJAL: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), acórdãos pelos nºs dos processos e processos ligados (recursos, cumprimentos de sent..." />
+<meta name="description" content="O que o juscraper coleta do TJAL: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), acórdãos pelos nºs dos processos e processos ligados (recursos, cumprimentos de sent..." />
 
 <link rel="alternate" type="text/markdown" href="tjal.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJAL: Tribunal de Justiça de Alagoas" href="../notebooks/tjal.html"><link rel="prev" title="TJAC: Tribunal de Justiça do Acre" href="../notebooks/tjac.html">
@@ -480,7 +480,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjal-tribunal-de-justica-de-alagoas">
 <h1>TJAL: Tribunal de Justiça de Alagoas<a class="headerlink" href="#tjal-tribunal-de-justica-de-alagoas" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do TJAL: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), acórdão pelo nº do processo, acórdãos pelos nºs dos processos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do TJAL: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), acórdãos pelos nºs dos processos e processos ligados (recursos, cumprimentos de sentença). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjal</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjal"</span><span class="p">)</span>
@@ -508,7 +508,6 @@
   G_processo --&gt; O_processo[/&quot;Tabela com os dados dos processos&quot;/]
   subgraph G_arquivo[&quot;Baixar arquivos&quot;]
     direction LR
-    M_baixar_acordao_por_processo[&quot;&lt;b&gt;baixar_acordao_por_processo&lt;/b&gt;&lt;br/&gt;Acórdão pelo nº do processo&quot;]
     M_baixar_acordaos_por_processo[&quot;&lt;b&gt;baixar_acordaos_por_processo&lt;/b&gt;&lt;br/&gt;Acórdãos pelos nºs dos processos&quot;]
   end
   S --&gt; G_arquivo
@@ -517,7 +516,6 @@
   click M_cpopg &quot;../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.cpopg&quot; &quot;Abrir cpopg na referência&quot;
   click M_cposg &quot;../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.cposg&quot; &quot;Abrir cposg na referência&quot;
   click M_vinculos &quot;../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.vinculos&quot; &quot;Abrir vinculos na referência&quot;
-  click M_baixar_acordao_por_processo &quot;../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo&quot; &quot;Abrir baixar_acordao_por_processo na referência&quot;
   click M_baixar_acordaos_por_processo &quot;../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo&quot; &quot;Abrir baixar_acordaos_por_processo na referência&quot;
     </pre><div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -536,13 +534,10 @@
 <tr class="row-even"><td><p><a class="reference internal" href="../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.cjsg" title="juscraper.courts.tjal.client.TJALScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg</span></code></a></p></td>
 <td><p>Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo" title="juscraper.courts.tjal.client.TJALScraper.baixar_acordao_por_processo"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code></a></p></td>
-<td><p>Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo" title="juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></a></p></td>
+<td><p>Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática, pela movimentação do processo.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo" title="juscraper.courts.tjal.client.TJALScraper.baixar_acordaos_por_processo"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></a></p></td>
-<td><p>Baixa o PDF da decisão de cada linha do cjsg; ver <code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code>.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.vinculos" title="juscraper.courts.tjal.client.TJALScraper.vinculos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">vinculos</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/tjal.html#juscraper.courts.tjal.client.TJALScraper.vinculos" title="juscraper.courts.tjal.client.TJALScraper.vinculos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">vinculos</span></code></a></p></td>
 <td><p>Lista os processos ligados a cada número: recursos, cumprimentos de sentença, principal e apensos.</p></td>
 </tr>
 </tbody>
@@ -572,23 +567,13 @@
 </figcaption>
 </figure>
 </section>
-<section id="baixar-acordao-por-processo-acordao-pelo-no-do-processo">
-<h3><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code>: Acórdão pelo nº do processo<a class="headerlink" href="#baixar-acordao-por-processo-acordao-pelo-no-do-processo" title="Link para este cabeçalho">¶</a></h3>
-<figure class="align-default" id="id3">
-<a class="reference internal image-reference" href="../_images/tjal-baixar_acordao_por_processo.jpg"><img alt="Consulta de processos de 2º grau do TJAL (e-SAJ): a partir dela, o método baixar_acordao_por_processo encontra e baixa o PDF do acórdão" src="../_images/tjal-baixar_acordao_por_processo.jpg" style="width: 100%;" />
-</a>
-<figcaption>
-<p><span class="caption-text">Consulta de processos de 2º grau do TJAL (e-SAJ): a partir dela, o método baixar_acordao_por_processo encontra e baixa o PDF do acórdão. Captura de 2026-12-22. <a class="reference external" href="https://www2.tjal.jus.br/cposg5/open.do">Abrir o site</a></span><a class="headerlink" href="#id3" title="Link para esta imagem">¶</a></p>
-</figcaption>
-</figure>
-</section>
 <section id="baixar-acordaos-por-processo-acordaos-pelos-nos-dos-processos">
 <h3><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>: Acórdãos pelos nºs dos processos<a class="headerlink" href="#baixar-acordaos-por-processo-acordaos-pelos-nos-dos-processos" title="Link para este cabeçalho">¶</a></h3>
-<figure class="align-default" id="id4">
-<a class="reference internal image-reference" href="../_images/tjal-baixar_acordao_por_processo.jpg"><img alt="Consulta de processos de 2º grau do TJAL (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos" src="../_images/tjal-baixar_acordao_por_processo.jpg" style="width: 100%;" />
+<figure class="align-default" id="id3">
+<a class="reference internal image-reference" href="../_images/tjal-baixar_acordaos_por_processo.jpg"><img alt="Consulta de processos de 2º grau do TJAL (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos" src="../_images/tjal-baixar_acordaos_por_processo.jpg" style="width: 100%;" />
 </a>
 <figcaption>
-<p><span class="caption-text">Consulta de processos de 2º grau do TJAL (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos. Captura de 2026-12-22. <a class="reference external" href="https://www2.tjal.jus.br/cposg5/open.do">Abrir o site</a></span><a class="headerlink" href="#id4" title="Link para esta imagem">¶</a></p>
+<p><span class="caption-text">Consulta de processos de 2º grau do TJAL (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos. Captura de 2026-12-22. <a class="reference external" href="https://www2.tjal.jus.br/cposg5/open.do">Abrir o site</a></span><a class="headerlink" href="#id3" title="Link para esta imagem">¶</a></p>
 </figcaption>
 </figure>
 </section>
@@ -669,7 +654,6 @@
 <li><a class="reference internal" href="#o-site-que-o-juscraper-consulta">O site que o juscraper consulta</a><ul>
 <li><a class="reference internal" href="#cpopg-processo-de-1a-instancia"><code class="docutils literal notranslate"><span class="pre">cpopg</span></code>: Processo de 1ª instância</a></li>
 <li><a class="reference internal" href="#cjsg-jurisprudencia-acordaos"><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: Jurisprudência (acórdãos)</a></li>
-<li><a class="reference internal" href="#baixar-acordao-por-processo-acordao-pelo-no-do-processo"><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code>: Acórdão pelo nº do processo</a></li>
 <li><a class="reference internal" href="#baixar-acordaos-por-processo-acordaos-pelos-nos-dos-processos"><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>: Acórdãos pelos nºs dos processos</a></li>
 </ul>
 </li>

@@ -779,11 +779,12 @@
 <p>A tabela <a class="reference internal" href="tribunais.html#onde-esta-o-texto-inteiro-das-decisoes"><span class="std std-ref">Onde está o texto inteiro das decisões</span></a> diz qual é o caso de cada tribunal, para acórdãos, monocráticas e sentenças, e onde ainda não há como obtê-lo.</p>
 <p>Os métodos que baixam arquivos:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> baixam acórdãos (um ou vários) e, onde o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> as traz, decisões monocráticas.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> baixam sentenças.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> baixa acórdãos e, onde o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> as traz, decisões monocráticas.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> baixa sentenças.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> acha o acórdão ou a monocrática pelo número do processo e pelas datas da decisão.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> baixam as decisões do TSE e do STM.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> baixa as decisões do TSE e do STM.</p></li>
 </ul>
+<p>Todos recebem a tabela da busca. Para um documento só, passe uma linha (<code class="docutils literal notranslate"><span class="pre">df.head(1)</span></code>) ou uma tabela com o código dele (<a class="reference internal" href="api-conventions.html#baixar-um-documento-so"><span class="std std-ref">exemplos</span></a>).</p>
 <p><strong>O que volta:</strong> os arquivos numa pasta e uma tabela que diz, para cada decisão, onde o arquivo foi salvo (por exemplo, na coluna <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code>) ou, na coluna <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, por que não deu para baixar.</p>
 </section>
 <section id="bases-nacionais-agregadores">

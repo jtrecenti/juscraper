@@ -511,55 +511,21 @@ e o começo do seguinte.</p></li>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.baixar_documento_audiencia">
-<span class="sig-name descname"><span class="pre">baixar_documento_audiencia</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url_documento</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.baixar_documento_audiencia" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa um documento de audiência pública, o de uma linha do <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_audiencias" title="juscraper.courts.stf.client.STFScraper.listar_audiencias"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_audiencias()</span></code></a>.</p>
-<p>O arquivo que já está no destino volta sem pedido.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>url_documento</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – A coluna <code class="docutils literal notranslate"><span class="pre">url_documento</span></code> do <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_audiencias" title="juscraper.courts.stf.client.STFScraper.listar_audiencias"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_audiencias()</span></code></a>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.download_path" title="juscraper.courts.stf.client.STFScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
-arquivo vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/audiencias/</span></code>, em PDF ou, em alguns dos
-antigos, em DOCX.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Levanta<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>EntradaInvalidaError</strong> – Endereço que não é de documento de audiência,
-    como a célula vazia; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
-<li><p><strong>DocumentoIndisponivelError</strong> – O STF respondeu sem o arquivo; nada é gravado.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – O portal recusou o pedido.</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Caminho do arquivo gravado.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">audiencias</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_audiencias</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">baixar_documento_audiencia</span><span class="p">(</span><span class="n">audiencias</span><span class="p">[</span><span class="s2">"url_documento"</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.baixar_documentos_audiencias">
 <span class="sig-name descname"><span class="pre">baixar_documentos_audiencias</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">audiencias</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.baixar_documentos_audiencias" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o documento de cada linha do <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_audiencias" title="juscraper.courts.stf.client.STFScraper.listar_audiencias"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_audiencias()</span></code></a>; ver <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.baixar_documento_audiencia" title="juscraper.courts.stf.client.STFScraper.baixar_documento_audiencia"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_documento_audiencia()</span></code></a>.</p>
+<dd><p>Baixa o documento de cada linha do <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_audiencias" title="juscraper.courts.stf.client.STFScraper.listar_audiencias"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_audiencias()</span></code></a>.</p>
 <p>Baixa todas as linhas que recebe: filtre antes a tabela pelos
-documentos que quer. A falha de uma linha não interrompe o lote.</p>
+documentos que quer (para um só, passe uma linha: <code class="docutils literal notranslate"><span class="pre">df.head(1)</span></code>). A
+linha cujo arquivo já está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz pedido, e a falha
+de uma linha não interrompe o lote.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>audiencias</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_audiencias" title="juscraper.courts.stf.client.STFScraper.listar_audiencias"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_audiencias()</span></code></a>, inteira ou filtrada, ou tabela com a
-coluna <code class="docutils literal notranslate"><span class="pre">url_documento</span></code>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.download_path" title="juscraper.courts.stf.client.STFScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
+coluna <code class="docutils literal notranslate"><span class="pre">url_documento</span></code> (<code class="docutils literal notranslate"><span class="pre">pd.DataFrame({&quot;url_documento&quot;:</span> <span class="pre">[...]})</span></code>).</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.download_path" title="juscraper.courts.stf.client.STFScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
+arquivo vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/audiencias/</span></code>, em PDF ou, em alguns dos
+antigos, em DOCX.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: repetir a chamada pede só as
 linhas que faltam, que falharam por motivo passageiro ou cujo
 arquivo não está mais no caminho gravado.</p></li>
@@ -1220,58 +1186,20 @@ numa linha só com a entrada e <code class="docutils literal notranslate"><span 
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.baixar_peca">
-<span class="sig-name descname"><span class="pre">baixar_peca</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">url_peca</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.baixar_peca" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF de uma peça dos autos, a de uma linha do <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_pecas" title="juscraper.courts.stf.client.STFScraper.listar_pecas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_pecas()</span></code></a>.</p>
-<p>O PDF que já está no destino volta sem pedido.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>url_peca</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – A coluna <code class="docutils literal notranslate"><span class="pre">url_peca</span></code> do <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_pecas" title="juscraper.courts.stf.client.STFScraper.listar_pecas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_pecas()</span></code></a>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.download_path" title="juscraper.courts.stf.client.STFScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
-PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/pecas/&lt;incidente&gt;_&lt;id_peca&gt;.pdf</span></code>.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Levanta<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>EntradaInvalidaError</strong> – Endereço fora desse formato, como a célula
-    vazia; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
-<li><p><strong>PecaIndisponivelError</strong> – O STF respondeu sem PDF, como na peça de
-    acesso restrito; nada é gravado.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.WafChallengeError" title="juscraper.core.exceptions.WafChallengeError"><strong>WafChallengeError</strong></a> – O WAF desafia de novo logo depois da renovação do
-    cookie, ou o cookie não pôde ser obtido.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – O Playwright não está instalado (extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code>).</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.NavegadorIndisponivelError" title="juscraper.core.exceptions.NavegadorIndisponivelError"><strong>NavegadorIndisponivelError</strong></a> – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Caminho do PDF gravado.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">pecas</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_pecas</span><span class="p">(</span><span class="s2">"ADI 3220"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">baixar_peca</span><span class="p">(</span><span class="n">pecas</span><span class="p">[</span><span class="s2">"url_peca"</span><span class="p">]</span><span class="o">.</span><span class="n">dropna</span><span class="p">()</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.baixar_pecas">
 <span class="sig-name descname"><span class="pre">baixar_pecas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pecas</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.baixar_pecas" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF de cada linha do <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_pecas" title="juscraper.courts.stf.client.STFScraper.listar_pecas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_pecas()</span></code></a>; ver <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.baixar_peca" title="juscraper.courts.stf.client.STFScraper.baixar_peca"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_peca()</span></code></a>.</p>
+<dd><p>Baixa o PDF de cada linha do <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_pecas" title="juscraper.courts.stf.client.STFScraper.listar_pecas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_pecas()</span></code></a>.</p>
 <p>Baixa todas as linhas que recebe: filtre antes a tabela pelas peças que
-quer. A linha cujo PDF já está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz pedido, e a
-falha de uma linha não interrompe o lote.</p>
+quer (para uma peça só, passe uma linha: <code class="docutils literal notranslate"><span class="pre">pecas.head(1)</span></code>). A
+linha cujo PDF já está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz pedido, e a falha de uma
+linha não interrompe o lote.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>pecas</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_pecas" title="juscraper.courts.stf.client.STFScraper.listar_pecas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_pecas()</span></code></a>, inteira ou filtrada, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">url_peca</span></code>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.download_path" title="juscraper.courts.stf.client.STFScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
+<li><p><strong>pecas</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_pecas" title="juscraper.courts.stf.client.STFScraper.listar_pecas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_pecas()</span></code></a>, inteira ou filtrada, ou tabela com a coluna
+<code class="docutils literal notranslate"><span class="pre">url_peca</span></code> (<code class="docutils literal notranslate"><span class="pre">pd.DataFrame({&quot;url_peca&quot;:</span> <span class="pre">[...]})</span></code>).</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.download_path" title="juscraper.courts.stf.client.STFScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
+PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/pecas/&lt;incidente&gt;_&lt;id_peca&gt;.pdf</span></code>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: repetir a chamada pede só as
 linhas que faltam, que falharam por motivo passageiro ou cujo
 PDF não está mais no caminho gravado.</p></li>
@@ -1741,7 +1669,6 @@ com ele, sem pedido.</p>
 <li><a class="reference internal" href="#">STF: <code class="docutils literal notranslate"><span class="pre">STFScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper"><code class="docutils literal notranslate"><span class="pre">STFScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.__init__"><code class="docutils literal notranslate"><span class="pre">STFScraper.__init__()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.baixar_documento_audiencia"><code class="docutils literal notranslate"><span class="pre">STFScraper.baixar_documento_audiencia()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.baixar_documentos_audiencias"><code class="docutils literal notranslate"><span class="pre">STFScraper.baixar_documentos_audiencias()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.consultar_processos"><code class="docutils literal notranslate"><span class="pre">STFScraper.consultar_processos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.download_path"><code class="docutils literal notranslate"><span class="pre">STFScraper.download_path</span></code></a></li>
@@ -1757,7 +1684,6 @@ com ele, sem pedido.</p>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_facetas"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_facetas()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">STFScraper.baixar_acordaos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_pecas"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_pecas()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.baixar_peca"><code class="docutils literal notranslate"><span class="pre">STFScraper.baixar_peca()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.baixar_pecas"><code class="docutils literal notranslate"><span class="pre">STFScraper.baixar_pecas()</span></code></a></li>
 </ul>
 </li>

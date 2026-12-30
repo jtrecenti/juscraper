@@ -129,48 +129,6 @@ repetidas, compare `id_jurisprudencia`.
 ...                data_publicacao_inicio="2024-01-01")
 ```
 
-#### baixar_acordao(id_jurisprudencia, diretorio=None)
-
-Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.
-
-O botão “Exibir inteiro teor do documento” leva a uma página HTML
-(ISO-8859-1), e não a um PDF. No acórdão do eproc, ela traz o
-relatório, o voto, a ementa com o acórdão e o extrato da ata. O arquivo
-é gravado como veio; o texto sai, por exemplo, com
-`juscraper.common.texto.html_para_texto`. Serve a todos os tipos de
-documento, também às monocráticas e às sentenças.
-
-Um pedido por documento, a `sleep_time` segundos ou mais do anterior.
-O arquivo que já está no destino volta sem pedido.
-
-* **Parâmetros:**
-  * **id_jurisprudencia** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_jurisprudencia` do [`cjsg()`](#juscraper.courts.tjsc.client.TJSCScraper.cjsg), em
-    texto: são até 30 dígitos, que um número arredonda.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjsc.client.TJSCScraper.download_path). O
-    HTML vai para `<diretorio>/acordaos/<id_jurisprudencia>.html`.
-* **Levanta:**
-  * **EntradaInvalidaError** – `id_jurisprudencia` vazio ou fora da forma
-        do portal; antes do pedido. Subclasse de `ValueError`.
-  * **DocumentoIndisponivelError** – O portal respondeu que o conteúdo não
-        está disponível para visualização; nada é gravado.
-  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – O portal respondeu com outra página, como a
-        de erro, que ele dá também ao id que não conhece.
-  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O portal pediu a verificação de segurança
-        (CAPTCHA).
-* **Retorna:**
-  Caminho do HTML gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjsc = jus.scraper("tjsc")
->>> df = tjsc.cjsg("dano moral", paginas=1)
->>> caminho = tjsc.baixar_acordao(df["id_jurisprudencia"].iloc[0])
-```
-
 #### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Cria o raspador.
@@ -189,18 +147,27 @@ Cria o raspador.
 
 #### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o inteiro teor de cada linha da busca, em HTML; ver [`baixar_acordao()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao).
+Baixa o inteiro teor de cada linha da busca, em HTML, como o portal o serve.
 
-Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
-em `diretorio` não faz pedido, e a falha de uma linha não interrompe
-o lote.
+O botão “Exibir inteiro teor do documento” leva a uma página HTML
+(ISO-8859-1), e não a um PDF. No acórdão do eproc, ela traz o
+relatório, o voto, a ementa com o acórdão e o extrato da ata. O arquivo
+é gravado como veio; o texto sai, por exemplo, com
+`juscraper.common.texto.html_para_texto`. Serve a todos os tipos de
+documento, também às monocráticas e às sentenças.
+
+Um pedido por linha, na ordem da tabela, a `sleep_time` segundos ou
+mais do anterior. A linha cujo arquivo já está em `diretorio` não faz
+pedido, e a falha de uma linha não interrompe o lote. Para um documento
+só, passe uma linha (`df.head(1)`).
 
 * **Parâmetros:**
   * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjsc.client.TJSCScraper.cjsg), ou tabela com a coluna
-    `id_jurisprudencia`. Ao ler a tabela de um CSV, use
-    `dtype={"id_jurisprudencia": str}`: como número, o id perde
-    dígitos.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjsc.client.TJSCScraper.download_path).
+    `id_jurisprudencia` (`pd.DataFrame({"id_jurisprudencia": [...]})`),
+    em texto: são até 30 dígitos, que um número arredonda. Ao ler a
+    tabela de um CSV, use `dtype={"id_jurisprudencia": str}`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjsc.client.TJSCScraper.download_path). O
+    HTML vai para `<diretorio>/acordaos/<id_jurisprudencia>.html`.
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
     que baixada, e repetir a chamada pede só as que faltam, que
     falharam por motivo passageiro ou cujo arquivo não está mais no

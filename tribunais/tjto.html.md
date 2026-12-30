@@ -1,6 +1,6 @@
 # TJTO: Tribunal de Justiça do Tocantins
 
-O que o juscraper coleta do TJTO: jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos e ementas de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJTO: jurisprudência (acórdãos), sentenças de 1ª instância, PDFs de acórdãos e ementas de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -18,8 +18,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 |---------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------|
 | [`cjsg`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg)                       | Busca acórdãos no TJTO, com as turmas recursais; monocráticas e sentenças, só com `tipo_documento`. |
 | [`cjpg`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjpg)                       | Busca sentenças e decisões de 1º grau no TJTO, com as condutas de `cjsg`.                           |
-| [`baixar_acordao`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.                      |
-| [`baixar_acordaos`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.                         |
+| [`baixar_acordaos`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML, como o portal o serve.                        |
 | [`cjsg_ementa`](../reference/tjto.html.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa)         | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.                               |
 
 ## O site que o juscraper consulta

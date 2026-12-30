@@ -2,16 +2,16 @@
 
 Raspador da busca de jurisprudência do TJMG, em `www5.tjmg.jus.br/jurisprudencia`. A página usa um captcha (um teste para barrar robôs) de imagem com 5 dígitos, que o raspador resolve sozinho com o [txtcaptcha](https://github.com/jtrecenti/txtcaptcha). Este notebook mostra a busca de acórdãos (`cjsg`), as colunas, as opções de busca, o inteiro teor (`baixar_acordaos`), as outras bases do portal, as sentenças (`cjpg`) e o download separado da leitura.
 
-| Funcionalidade                                                               | Disponível                                                      |
-|------------------------------------------------------------------------------|-----------------------------------------------------------------|
-| `cposg` (consulta de processo de segundo grau)                               | Sim                                                             |
-| `vinculos` (recursos e processo principal)                                   | Sim                                                             |
-| `cjsg` (acórdãos, monocráticas, Vice-Presidência e turmas recursais)         | Sim                                                             |
-| `cjpg` (sentenças)                                                           | Sim, sem o texto na busca                                       |
-| `baixar_acordao` e `baixar_acordaos` (inteiro teor, em PDF)                  | Sim                                                             |
-| `baixar_sentenca` e `baixar_sentencas` (arquivo da sentença, em PDF ou HTML) | Sim                                                             |
-| Filtros de data                                                              | Sim (julgamento e publicação; fora dos acórdãos, só publicação) |
-| Captcha                                                                      | Resolvido automaticamente (txtcaptcha)                          |
+| Funcionalidade                                                       | Disponível                                                      |
+|----------------------------------------------------------------------|-----------------------------------------------------------------|
+| `cposg` (consulta de processo de segundo grau)                       | Sim                                                             |
+| `vinculos` (recursos e processo principal)                           | Sim                                                             |
+| `cjsg` (acórdãos, monocráticas, Vice-Presidência e turmas recursais) | Sim                                                             |
+| `cjpg` (sentenças)                                                   | Sim, sem o texto na busca                                       |
+| `baixar_acordaos` (inteiro teor, em PDF)                             | Sim                                                             |
+| `baixar_sentencas` (arquivo da sentença, em PDF ou HTML)             | Sim                                                             |
+| Filtros de data                                                      | Sim (julgamento e publicação; fora dos acórdãos, só publicação) |
+| Captcha                                                              | Resolvido automaticamente (txtcaptcha)                          |
 ```ipython3
 import juscraper as jus
 

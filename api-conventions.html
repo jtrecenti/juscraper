@@ -2227,6 +2227,64 @@ com <code class="docutils literal notranslate"><span class="pre">PastaRecusadaEr
 páginas só de ementas a páginas de ementas e acórdãos. Para continuá-la,
 repita a chamada com <code class="docutils literal notranslate"><span class="pre">tipo=[&quot;EMENTA&quot;]</span></code>.</p>
 </section>
+<section id="downloads-de-documento-so-o-metodo-em-lote-depois-da-0-7-0">
+<h3>Downloads de documento: só o método em lote (depois da 0.7.0)<a class="headerlink" href="#downloads-de-documento-so-o-metodo-em-lote-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>Cada download tinha dois métodos, um para um documento e outro para vários.
+Fica só o de vários, que também serve para um. Os métodos abaixo, publicados
+na 0.7.0, saíram, e chamá-los levanta <code class="docutils literal notranslate"><span class="pre">AttributeError</span></code>:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Onde</p></th>
+<th class="head"><p>Antes</p></th>
+<th class="head"><p>Depois</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJCE, TJMS, TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao(cd_acordao,</span> <span class="pre">cd_foro)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAC, TJAL, TJAM, TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo(processo,</span> <span class="pre">data_julgamento)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TJMS, TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_sentenca(cd_processo,</span> <span class="pre">cd_foro,</span> <span class="pre">cd_documento,</span> <span class="pre">nm_alias)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor(url_inteiro_teor)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TSE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor(codigo_decisao)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
+<span class="n">caminho</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">baixar_acordao</span><span class="p">(</span><span class="s2">"2435067"</span><span class="p">,</span> <span class="s2">"9061"</span><span class="p">)</span>
+
+<span class="c1"># Depois</span>
+<span class="n">um</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">([{</span><span class="s2">"cd_acordao"</span><span class="p">:</span> <span class="s2">"2435067"</span><span class="p">,</span> <span class="s2">"cd_foro"</span><span class="p">:</span> <span class="s2">"9061"</span><span class="p">}])</span>
+<span class="n">caminho</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">um</span><span class="p">)[</span><span class="s2">"caminho_acordao"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Falha.</strong> O método antigo levantava uma exceção. O lote devolve a linha com
+o caminho vazio e o <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>: troque o <code class="docutils literal notranslate"><span class="pre">try</span></code>/<code class="docutils literal notranslate"><span class="pre">except</span></code> pela conferência
+dessa coluna. As exceções que ainda sobem estão em
+<a class="reference internal" href="#baixar-um-documento-so">Baixar um documento só</a>.</p></li>
+<li><p><strong>Colunas.</strong> As que cada método pede estão em
+<a class="reference internal" href="#baixar-um-documento-so">Baixar um documento só</a>.</p></li>
+<li><p><strong>Arquivos.</strong> O nome e a pasta não mudam: o que já foi baixado é
+reaproveitado sem pedido.</p></li>
+</ul>
+<p>Saíram sem período de deprecação, por decisão do mantenedor antes da 1.0, para
+simplificar a API.</p>
+</section>
 <section id="modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">
 <h3>Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)<a class="headerlink" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p>Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só
@@ -3723,29 +3781,138 @@ do caminho normal.</p></li>
 ficam expostas em <code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.parse</span></code> e
 <code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.cjpg_parse</span></code>, para quem já tem o HTML bruto.</p>
 </section>
+<section id="baixar-um-documento-so">
+<h2>Baixar um documento só<a class="headerlink" href="#baixar-um-documento-so" title="Link para este cabeçalho">¶</a></h2>
+<p>Os métodos de download de documento são sempre em lote: recebem uma tabela e
+devolvem as mesmas linhas com o caminho do arquivo e o <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. Para
+um documento só, passe uma linha da busca:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tjsp</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsp"</span><span class="p">)</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">baixado</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+<span class="n">baixado</span><span class="p">[</span><span class="s2">"caminho_acordao"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+</pre></div>
+</div>
+<p>Sem a busca, monte a tabela com o que identifica o documento:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="n">baixado</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">([{</span><span class="s2">"cd_acordao"</span><span class="p">:</span> <span class="s2">"2435067"</span><span class="p">,</span> <span class="s2">"cd_foro"</span><span class="p">:</span> <span class="s2">"9061"</span><span class="p">}]))</span>
+<span class="n">baixado</span><span class="p">[[</span><span class="s2">"caminho_acordao"</span><span class="p">,</span> <span class="s2">"motivo_falha"</span><span class="p">]]</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Onde</p></th>
+<th class="head"><p>Método</p></th>
+<th class="head"><p>Colunas mínimas</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJCE, TJMS, TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code>, <code class="docutils literal notranslate"><span class="pre">cd_foro</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP, acórdão do eproc</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, <code class="docutils literal notranslate"><span class="pre">fonte</span></code> (com o valor <code class="docutils literal notranslate"><span class="pre">&quot;eproc&quot;</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p>TJAC, TJAL, TJAM, TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> (melhor também com <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> e <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMS, TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cd_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">cd_foro</span></code>, <code class="docutils literal notranslate"><span class="pre">nm_alias</span></code> (pode ser <code class="docutils literal notranslate"><span class="pre">None</span></code>), <code class="docutils literal notranslate"><span class="pre">cd_documento</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TJBA</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">hash</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJGO</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TJMG</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">id_acordao</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMG</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">id_sentenca</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TJPB, TJPI, TJPR</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">id_documento</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">arq_ged</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TJSC, TRF2, TRF4</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJTO</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">uuid</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TRF3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>STF</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">inteiro_teor_url</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>STF</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">url_peca</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>STF</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_documentos_audiencias</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">url_documento</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TSE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code>, ou uma lista: <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores([&quot;3400524&quot;])</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A falha do download não levanta exceção: o caminho sai vazio, e o
+<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> diz o motivo. Para ver a mensagem do erro, ligue o log antes:
+<code class="docutils literal notranslate"><span class="pre">logging.basicConfig()</span></code> e
+<code class="docutils literal notranslate"><span class="pre">logging.getLogger(&quot;juscraper&quot;).setLevel(logging.INFO)</span></code>. Continuam levantando
+exceção a tabela sem as colunas pedidas e a falta de um programa na máquina
+(o extra do Playwright, o Chrome). Passe os códigos como texto, porque os
+longos perdem dígitos como número.</p>
+</section>
 <section id="inteiro-teor-dos-acordaos-esaj">
 <h2>Inteiro teor dos acórdãos (eSAJ)<a class="headerlink" href="#inteiro-teor-dos-acordaos-esaj" title="Link para este cabeçalho">¶</a></h2>
 <p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> devolve a ementa e o <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code>, e não a decisão completa. Há
-dois caminhos para baixar o PDF do acórdão e devolver o caminho do arquivo:</p>
+dois caminhos para baixar o PDF do acórdão:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao(cd_acordao,</span> <span class="pre">cd_foro)</span></code>, no TJCE, no TJMS e no TJSP, recebe
-os códigos da linha do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: um pedido por acórdão.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo(processo,</span> <span class="pre">data_julgamento)</span></code>, no TJAC, no
-TJAL, no TJAM e no TJSP, segue as movimentações do processo. É o único
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos(df)</span></code>, no TJCE, no TJMS e no TJSP, usa os códigos da linha
+do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> (<code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">cd_foro</span></code>): um pedido por acórdão.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo(df)</span></code>, no TJAC, no TJAL, no TJAM e no TJSP,
+segue as movimentações do processo. É o único
 caminho no TJAC, no TJAL e no TJAM, onde o caminho direto pede um
 reCAPTCHA. No TJSP, serve a quem tem o número do processo e a data de
 julgamento, mas não o <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code>.</p></li>
 </ul>
-<p>Cada um tem uma versão em lote para um DataFrame do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>
-(<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>), que acrescenta
-<code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> às linhas.</p>
+<p>Os dois recebem um DataFrame do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e acrescentam <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code> e
+<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> às linhas.</p>
 <p><strong>PDF que já está na pasta.</strong> Todo download de PDF (esses dois caminhos,
-<code class="docutils literal notranslate"><span class="pre">baixar_sentenca(s)</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_inteiro(s)_teor(es)</span></code> do TSE e do STM) confere
+<code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM) confere
 o destino antes. Um arquivo que começa com <code class="docutils literal notranslate"><span class="pre">%PDF-</span></code> volta com o seu caminho
 e sem pedido (no TSE, também sem a espera de 10 s); assim, rodar a mesma
 chamada de novo baixa só o que falta. Um arquivo vazio, ou que não começa
 com <code class="docutils literal notranslate"><span class="pre">%PDF-</span></code> (uma página HTML), é baixado de novo. Em
-<code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code>, o processo ainda é buscado para achar o
+<code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>, o processo ainda é buscado para achar o
 documento; só a pasta e o PDF são pulados.</p>
 <p>No TJAC, no TJAL e no TJAM, <code class="docutils literal notranslate"><span class="pre">getArquivo.do</span></code> devolve um reCAPTCHA mesmo com
 <code class="docutils literal notranslate"><span class="pre">casChecked=true</span></code>; por isso, esses tribunais só têm o caminho pelas
@@ -3753,9 +3920,9 @@ movimentações do processo.</p>
 <section id="direto-pelo-cd-acordao-tjce-tjms-e-tjsp">
 <h3>Direto pelo <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> (TJCE, TJMS e TJSP)<a class="headerlink" href="#direto-pelo-cd-acordao-tjce-tjms-e-tjsp" title="Link para este cabeçalho">¶</a></h3>
 <p>Nesses tribunais, o caminho direto do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> funciona sem login e sem
-captcha. <code class="docutils literal notranslate"><span class="pre">baixar_acordao(cd_acordao,</span> <span class="pre">cd_foro)</span></code> faz um pedido a
-<code class="docutils literal notranslate"><span class="pre">cjsg/getArquivo.do</span></code> e grava <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;cd_acordao&gt;.pdf</span></code>.
-<code class="docutils literal notranslate"><span class="pre">baixar_acordaos(df)</span></code> lê as colunas <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">cd_foro</span></code>:</p>
+captcha. <code class="docutils literal notranslate"><span class="pre">baixar_acordaos(df)</span></code> lê as colunas <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">cd_foro</span></code>, faz um
+pedido a <code class="docutils literal notranslate"><span class="pre">cjsg/getArquivo.do</span></code> por linha e grava
+<code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;cd_acordao&gt;.pdf</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjsp</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsp"</span><span class="p">)</span>
@@ -3774,10 +3941,8 @@ o TJCE entrega o PDF com ou sem ele.</p>
 há escolha por data. O PDF da monocrática também vai para <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code>.
 Quando o tribunal responde com uma página HTML em vez do PDF (“Arquivo não
 localizado” para um código desconhecido, ou uma página de captcha ou de
-login), <code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code> levanta <code class="docutils literal notranslate"><span class="pre">DocumentoNaoPdfError</span></code>, de
-<code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.pasta</span></code>, e não grava nada; em <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, a
-linha recebe <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>. Um código vazio ou que não tem só dígitos levanta
-<code class="docutils literal notranslate"><span class="pre">EntradaInvalidaError</span></code> (<code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>) antes de qualquer pedido.</p>
+login), nada é gravado e a linha recebe <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>. A linha com código vazio ou
+que não tem só dígitos recebe <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, sem pedido.</p>
 </section>
 <section id="acordaos-do-eproc-tjsp">
 <h3>Acórdãos do eproc (TJSP)<a class="headerlink" href="#acordaos-do-eproc-tjsp" title="Link para este cabeçalho">¶</a></h3>
@@ -3795,26 +3960,25 @@ que o <code class="docutils literal notranslate"><span class="pre">cjsg</span></
 veio em <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_jurisprudencia&gt;.html</span></code>, com o relatório, os
 votos, a ementa, o acórdão e, quando há, o extrato da ata.
 <code class="docutils literal notranslate"><span class="pre">juscraper.common.texto.html_para_texto</span></code> tira o texto dela.</p></li>
-<li><p><strong>Um documento só.</strong> <code class="docutils literal notranslate"><span class="pre">baixar_acordao_eproc(id_jurisprudencia)</span></code>.</p></li>
+<li><p><strong>Um documento só.</strong> Uma tabela com <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code> e <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code>
+(<a class="reference internal" href="#baixar-um-documento-so">exemplo</a>).</p></li>
 <li><p><strong>Pausa.</strong> 3 s ou mais entre dois pedidos ao eproc, mesmo com <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code>
 menor. O pedido que o firewall recusa se repete uma vez, 5 minutos depois. O
 bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
 o outro, passe só as linhas dele.</p></li>
 <li><p><strong>Tabela lida de CSV.</strong> Use <code class="docutils literal notranslate"><span class="pre">dtype={&quot;id_jurisprudencia&quot;:</span> <span class="pre">str}</span></code>: o id tem 30
 dígitos, e como número perde os últimos (<code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>).</p></li>
-<li><p><strong>Erros.</strong> O id que o portal não conhece recebe <code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code>
-(<code class="docutils literal notranslate"><span class="pre">PaginaInesperadaError</span></code> em <code class="docutils literal notranslate"><span class="pre">baixar_acordao_eproc</span></code>).</p></li>
+<li><p><strong>Erros.</strong> O id que o portal não conhece recebe
+<code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code>.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> continuam só do eSAJ: neles,
 a linha do eproc sai com <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, sem pedido.</p>
 </section>
 <section id="pelas-movimentacoes-do-processo-tjac-tjal-tjam-e-tjsp">
 <h3>Pelas movimentações do processo (TJAC, TJAL, TJAM e TJSP)<a class="headerlink" href="#pelas-movimentacoes-do-processo-tjac-tjal-tjam-e-tjsp" title="Link para este cabeçalho">¶</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo(processo,</span> <span class="pre">data_julgamento)</span></code> segue as
-movimentações do processo na consulta de segundo grau, como o pacote de R
+<p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo(df)</span></code> segue as movimentações do processo na consulta de segundo grau, como o pacote de R
 <a class="reference external" href="https://github.com/jjesusfilho/tjsp"><code class="docutils literal notranslate"><span class="pre">tjsp</span></code></a>, de José de Jesus Filho, faz
-em <code class="docutils literal notranslate"><span class="pre">tjsp_baixar_acordaos_cposg</span></code>: sem login e sem captcha.
-<code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo(df)</span></code> lê as colunas <code class="docutils literal notranslate"><span class="pre">processo</span></code>,
+em <code class="docutils literal notranslate"><span class="pre">tjsp_baixar_acordaos_cposg</span></code>: sem login e sem captcha. Lê as colunas <code class="docutils literal notranslate"><span class="pre">processo</span></code>,
 <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> e <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> da saída do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, de
 acórdãos ou de monocráticas:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">tjac</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjac"</span><span class="p">)</span>
@@ -3849,27 +4013,23 @@ caminho vai para <code class="docutils literal notranslate"><span class="pre">ca
 do texto fica com quem chama. PDFs longos (100 páginas ou mais nas
 câmaras criminais do TJSP) são um único acórdão com votos longos, e não um
 pedaço maior dos autos.</p></li>
-<li><p><strong>Erros.</strong> Todas as exceções abaixo são importadas de
-<code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.acordao</span></code>.</p>
+<li><p><strong>Falhas.</strong> Os valores de <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> próprios deste caminho:</p>
 <ul>
-<li><p><code class="docutils literal notranslate"><span class="pre">ProcessoNaoEncontradoError</span></code> quando a consulta pública não mostra o
+<li><p><code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> quando a consulta pública não mostra o
 processo: o eSAJ responde do mesmo jeito para um número que não existe e
 para um processo em segredo de justiça.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">AcordaoNaoEncontradoError</span></code> quando nenhum documento acessível
-corresponde à decisão da linha; a mensagem diz por quê e conta os
+<li><p><code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code> quando nenhum documento acessível corresponde à decisão da
+linha; a mensagem no log diz por quê e conta os
 documentos que pediram a senha do processo.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">RespostaNaoPdfError</span></code> quando o endereço do PDF responde com outra coisa
+<li><p><code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code> quando o endereço do PDF responde com outra coisa
 (nada é gravado).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">RespostaInesperadaError</span></code> quando uma página não está no formato
+<li><p><code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code> quando uma página não está no formato
 conhecido.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">EntradaInvalidaError</span></code>, um <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, quando <code class="docutils literal notranslate"><span class="pre">processo</span></code> não tem 20
+<li><p><code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> quando <code class="docutils literal notranslate"><span class="pre">processo</span></code> não tem 20
 dígitos, <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> está vazio (<code class="docutils literal notranslate"><span class="pre">None</span></code>, <code class="docutils literal notranslate"><span class="pre">NaN</span></code>, <code class="docutils literal notranslate"><span class="pre">NaT</span></code>), uma das
 datas está num formato desconhecido ou é impossível (31/02), ou
 <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> não é <code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> nem <code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>; nenhum pedido é feito.</p></li>
-<li><p>Em <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>, esses erros viram os valores de
-<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, <code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code>, <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>,
-<code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code> e <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>; um PDF que não pôde ser
-gravado no disco vira <code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code> quando o PDF não pôde ser gravado no disco.</p></li>
 <li><p>No TJSP, uma linha que veio do eproc (<code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code>, do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> com
 <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>) vira <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> sem pedido: o
 acórdão dela não está no eSAJ. A conferência lê a coluna <code class="docutils literal notranslate"><span class="pre">fonte</span></code>; por
@@ -3896,7 +4056,7 @@ cada documento candidato.</p></li>
 <h2>Documentos do processo no primeiro grau (eSAJ)<a class="headerlink" href="#documentos-do-processo-no-primeiro-grau-esaj" title="Link para este cabeçalho">¶</a></h2>
 <p>Dois métodos baixam em PDF os documentos públicos do primeiro grau, sem login
 e sem captcha: o <code class="docutils literal notranslate"><span class="pre">download_pecas</span></code> do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, no TJSP, no TJAC, no TJAL, no
-TJAM e no TJCE, e o <code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, no TJSP e no TJMS. Os
+TJAM e no TJCE, e o <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, no TJSP e no TJMS. Os
 documentos que pedem a senha do processo ficam de fora (ver
 jtrecenti/juscraper#481).</p>
 <p><strong>Documentos ligados às movimentações.</strong> <code class="docutils literal notranslate"><span class="pre">cpopg(...,</span> <span class="pre">download_pecas=True,</span> <span class="pre">diretorio=...)</span></code> baixa, na mesma sessão que lista as movimentações, o PDF de
@@ -3943,9 +4103,8 @@ outra rota sem login: o PDF falta, como nas outras falhas.</p></li>
 </ul>
 <p><strong>Sentenças do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>.</strong> Cada linha do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> tem os quatro códigos do link
 “Visualizar Inteiro Teor”: <code class="docutils literal notranslate"><span class="pre">cd_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">cd_foro</span></code>, <code class="docutils literal notranslate"><span class="pre">nm_alias</span></code> (muitas
-vezes vazio) e <code class="docutils literal notranslate"><span class="pre">cd_documento</span></code>. <code class="docutils literal notranslate"><span class="pre">baixar_sentenca(cd_processo,</span> <span class="pre">cd_foro,</span> <span class="pre">cd_documento,</span> <span class="pre">nm_alias)</span></code> usa esses códigos para baixar o PDF da sentença, e
-<code class="docutils literal notranslate"><span class="pre">baixar_sentencas(df)</span></code> faz o mesmo para cada linha de um DataFrame do
-<code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, acrescentando <code class="docutils literal notranslate"><span class="pre">caminho_sentenca</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>:</p>
+vezes vazio) e <code class="docutils literal notranslate"><span class="pre">cd_documento</span></code>. <code class="docutils literal notranslate"><span class="pre">baixar_sentencas(df)</span></code> usa esses códigos para
+baixar o PDF de cada linha e acrescenta <code class="docutils literal notranslate"><span class="pre">caminho_sentenca</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"atraso de voo"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">baixar_sentencas</span><span class="p">(</span><span class="n">df</span><span class="p">)</span>
 <span class="n">df</span><span class="p">[[</span><span class="s2">"cd_processo"</span><span class="p">,</span> <span class="s2">"cd_documento"</span><span class="p">,</span> <span class="s2">"caminho_sentenca"</span><span class="p">,</span> <span class="s2">"motivo_falha"</span><span class="p">]]</span>
@@ -3954,9 +4113,8 @@ vezes vazio) e <code class="docutils literal notranslate"><span class="pre">cd_d
 <p>O PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/sentencas/&lt;cd_processo&gt;_&lt;cd_documento&gt;.pdf</span></code>.
 Cada sentença leva dois pedidos (<code class="docutils literal notranslate"><span class="pre">cjpg/obterArquivo.do</span></code>, que redireciona
 para a pasta, e o PDF), em qualquer sessão, espaçados por <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code>; uma
-sentença cujo PDF já está na pasta não leva nenhum. Um código fora do
-formato do eSAJ levanta <code class="docutils literal notranslate"><span class="pre">EntradaInvalidaError</span></code> antes de qualquer pedido; em
-<code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>, ele vira <code class="docutils literal notranslate"><span class="pre">motivo_falha=&quot;entrada_invalida&quot;</span></code>. Os outros
+sentença cujo PDF já está na pasta não leva nenhum. A linha com um código fora
+do formato do eSAJ sai com <code class="docutils literal notranslate"><span class="pre">motivo_falha=&quot;entrada_invalida&quot;</span></code>, sem pedido. Os outros
 valores são <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>, <code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code>, <code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code> (o PDF não
 pôde ser gravado no disco) e os motivos de rede de
 <code class="docutils literal notranslate"><span class="pre">juscraper.core.failures.MOTIVOS_FALHA</span></code>. A coluna de texto <code class="docutils literal notranslate"><span class="pre">decisao</span></code> do
@@ -3966,15 +4124,15 @@ assinaturas.</p>
 <code class="docutils literal notranslate"><span class="pre">tjsp_baixar_sentenca_cjpg</span></code> do pacote de R
 <a class="reference external" href="https://github.com/jjesusfilho/tjsp"><code class="docutils literal notranslate"><span class="pre">tjsp</span></code></a>, de José de Jesus Filho. Eles
 ficam em <code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.pasta</span></code>.</p>
-<p>O TJMS tem o mesmo <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, com os mesmos filtros e colunas, e os mesmos
-<code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>. O limite de 120 caracteres de
+<p>O TJMS tem o mesmo <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, com os mesmos filtros e colunas, e o mesmo
+<code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>. O limite de 120 caracteres de
 <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> (<code class="docutils literal notranslate"><span class="pre">QueryTooLongError</span></code>) vale só para o TJSP, onde foi medido.
 <code class="docutils literal notranslate"><span class="pre">listar_varas</span></code> e <code class="docutils literal notranslate"><span class="pre">grau=&quot;1&quot;</span></code> em <code class="docutils literal notranslate"><span class="pre">listar_classes</span></code> e <code class="docutils literal notranslate"><span class="pre">listar_assuntos</span></code> existem
 nos dois tribunais, que compartilham o formulário do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>.</p>
 <p><strong>Sentenças do TJMG.</strong> O portal não mostra o texto na busca: o <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>
 do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> sai vazio, e o arquivo vem à parte, em PDF ou em HTML, conforme o
-sistema de origem. <code class="docutils literal notranslate"><span class="pre">baixar_sentenca(id_sentenca)</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas(df)</span></code>
-usam a coluna <code class="docutils literal notranslate"><span class="pre">id_sentenca</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, com as mesmas <code class="docutils literal notranslate"><span class="pre">caminho_sentenca</span></code> e
+sistema de origem. <code class="docutils literal notranslate"><span class="pre">baixar_sentencas(df)</span></code>
+usa a coluna <code class="docutils literal notranslate"><span class="pre">id_sentenca</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, com as mesmas <code class="docutils literal notranslate"><span class="pre">caminho_sentenca</span></code> e
 <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. O arquivo vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/sentencas/&lt;id_sentenca&gt;.pdf</span></code>
 (ou <code class="docutils literal notranslate"><span class="pre">.html</span></code>), num pedido só e sem captcha. Parte das sentenças antigas não abre
 nem no navegador e sai com <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>.</p>
@@ -4780,6 +4938,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#tjsp-e-tjms-cjpg-de-decisao-para-inteiro-teor-depois-da-0-7-0">TJSP e TJMS <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: de <code class="docutils literal notranslate"><span class="pre">decisao</span></code> para <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#trf3-cjsg-o-resultado-dos-acordaos-antigos-em-decisao-depois-da-0-7-0">TRF3 <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o resultado dos acórdãos antigos em <code class="docutils literal notranslate"><span class="pre">decisao</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0">TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o documento inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#downloads-de-documento-so-o-metodo-em-lote-depois-da-0-7-0">Downloads de documento: só o método em lote (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#construtores-verbose-e-download-path-sem-efeito-removidos">Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos</a></li>
 <li><a class="reference internal" href="#botchallengeblockederror-pede-bot-manager-depois-da-0-7-0"><code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code> pede <code class="docutils literal notranslate"><span class="pre">bot_manager</span></code> (depois da 0.7.0)</a></li>
@@ -4814,6 +4973,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 </li>
 <li><a class="reference internal" href="#coleta-retomavel-retomada">Coleta retomável (<code class="docutils literal notranslate"><span class="pre">retomada</span></code>)</a></li>
 <li><a class="reference internal" href="#contagem-antes-da-coleta-count-only">Contagem antes da coleta (<code class="docutils literal notranslate"><span class="pre">count_only</span></code>)</a></li>
+<li><a class="reference internal" href="#baixar-um-documento-so">Baixar um documento só</a></li>
 <li><a class="reference internal" href="#inteiro-teor-dos-acordaos-esaj">Inteiro teor dos acórdãos (eSAJ)</a><ul>
 <li><a class="reference internal" href="#direto-pelo-cd-acordao-tjce-tjms-e-tjsp">Direto pelo <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> (TJCE, TJMS e TJSP)</a></li>
 <li><a class="reference internal" href="#acordaos-do-eproc-tjsp">Acórdãos do eproc (TJSP)</a></li>

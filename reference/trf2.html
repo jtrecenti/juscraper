@@ -525,69 +525,28 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.trf2.client.TRF2Scraper.baixar_acordao">
-<span class="sig-name descname"><span class="pre">baixar_acordao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_jurisprudencia</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf2.client.TRF2Scraper.baixar_acordao" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.</p>
+<dt class="sig sig-object py" id="juscraper.courts.trf2.client.TRF2Scraper.baixar_acordaos">
+<span class="sig-name descname"><span class="pre">baixar_acordaos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf2.client.TRF2Scraper.baixar_acordaos" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o inteiro teor de cada linha da busca, em HTML, como o portal o serve.</p>
 <p>O link “Inteiro Teor” leva a uma página HTML (ISO-8859-1), e não a um
 PDF. No acórdão, ela traz o relatório, o voto, a ementa com o acórdão e
 o extrato da ata. O arquivo é gravado como veio; o texto sai, por
 exemplo, com <code class="docutils literal notranslate"><span class="pre">juscraper.common.texto.html_para_texto</span></code>. Serve a todos
 os tipos de documento, também às monocráticas e às sentenças.</p>
-<p>Um pedido por documento, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou mais do anterior.
-O arquivo que já está no destino volta sem pedido.</p>
+<p>Um pedido por linha, na ordem da tabela, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou
+mais do anterior. A linha cujo arquivo já está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz
+pedido, e a falha de uma linha não interrompe o lote. Para um documento
+só, passe uma linha (<code class="docutils literal notranslate"><span class="pre">df.head(1)</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>id_jurisprudencia</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Coluna <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code> da busca, em texto:
-são 29 ou 30 dígitos, que um número arredonda.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.download_path" title="juscraper.courts.trf2.client.TRF2Scraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
-HTML vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_jurisprudencia&gt;.html</span></code>.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Levanta<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>EntradaInvalidaError</strong> – <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code> vazio ou fora da forma
-    do portal; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
-<li><p><strong>InteiroTeorIndisponivelError</strong> – O portal lista o documento, mas não
-    tem o texto dele, como nos acórdãos do TRF4 dos anos 1990; nada
-    é gravado.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – O portal respondeu com outra página, como a
-    de erro, que ele dá ao id que não conhece e, no TRF4, quando não
-    alcança o sistema da seção judiciária da turma recursal. A
-    mensagem traz o texto da página.</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Caminho do HTML gravado.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">trf4</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"trf4"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">trf4</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/12/2026"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">trf4</span><span class="o">.</span><span class="n">baixar_acordao</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"id_jurisprudencia"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.trf2.client.TRF2Scraper.baixar_acordaos">
-<span class="sig-name descname"><span class="pre">baixar_acordaos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf2.client.TRF2Scraper.baixar_acordaos" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o inteiro teor de cada linha da busca, em HTML; ver <a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.baixar_acordao" title="juscraper.courts.trf2.client.TRF2Scraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>.</p>
-<p>Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
-em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz pedido, e a falha de uma linha não interrompe
-o lote.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída da busca, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>.
-Ao ler a tabela de um CSV, use
+<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída da busca, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>
+(<code class="docutils literal notranslate"><span class="pre">pd.DataFrame({&quot;id_jurisprudencia&quot;:</span> <span class="pre">[...]})</span></code>), de 29 ou 30
+dígitos. Ao ler a tabela de um CSV, use
 <code class="docutils literal notranslate"><span class="pre">dtype={&quot;id_jurisprudencia&quot;:</span> <span class="pre">str}</span></code>: como número, o id perde
 dígitos.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.download_path" title="juscraper.courts.trf2.client.TRF2Scraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.download_path" title="juscraper.courts.trf2.client.TRF2Scraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
+HTML vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_jurisprudencia&gt;.html</span></code>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: cada linha vai para ela assim
 que baixada, e repetir a chamada pede só as que faltam, que
 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -604,8 +563,11 @@ caminho gravado.</p></li>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>As linhas da entrada com <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> na falha) e</dt><dd><p><code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>: <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> (o
-portal não tem o texto do documento), <code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code>
-ou um motivo de rede de
+portal lista o documento, mas não tem o texto dele, como nos
+acórdãos do TRF4 dos anos 1990), <code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code> (outra
+página, como a de erro, que o portal dá ao id que não conhece e,
+no TRF4, quando não alcança o sistema da seção judiciária da
+turma recursal) ou um motivo de rede de
 <code class="xref py py-data docutils literal notranslate"><span class="pre">MOTIVOS_FALHA</span></code>, num
 <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim. O primeiro <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code> ou
 <code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code> encerra o lote, e as linhas seguintes saem
@@ -1052,7 +1014,6 @@ acórdãos das turmas recursais. <code class="docutils literal notranslate"><spa
 <li><a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.MOTIVO_SEM_CONSULTA_PROCESSUAL"><code class="docutils literal notranslate"><span class="pre">TRF2Scraper.MOTIVO_SEM_CONSULTA_PROCESSUAL</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TRF2Scraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.__init__"><code class="docutils literal notranslate"><span class="pre">TRF2Scraper.__init__()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TRF2Scraper.baixar_acordao()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TRF2Scraper.baixar_acordaos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TRF2Scraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf2.client.TRF2Scraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TRF2Scraper.cjsg_parse()</span></code></a></li>

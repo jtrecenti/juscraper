@@ -763,63 +763,28 @@ parte dos processos tem o voto e a ata em arquivos separados
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao">
-<span class="sig-name descname"><span class="pre">baixar_acordao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_acordao</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF do inteiro teor de um acórdão da busca.</p>
-<p>É o arquivo do botão “Inteiro Teor PDF” da página do acórdão, com a
-ementa, o relatório, os votos e a súmula, num pedido só e sem captcha. Nas
-turmas recursais, é o arquivo da decisão, em PDF ou em HTML, conforme o
-sistema de origem. O que já está no destino volta sem pedido.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>id_acordao</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Coluna <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code> do <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg" title="juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>. O número do
-processo não serve: um recurso pode ter mais de um acórdão.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.download_path" title="juscraper.courts.tjmg.client.TJMGScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
-arquivo vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_acordao&gt;.pdf</span></code> (ou
-<code class="docutils literal notranslate"><span class="pre">.html</span></code>).</p></li>
-</ul>
-</dd>
-<dt class="field-even">Levanta<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>EntradaInvalidaError</strong> – <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code> vazio ou fora da forma da
-    coluna; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
-<li><p><strong>InteiroTeorIndisponivelError</strong> – O portal respondeu sem PDF; nada é
-    gravado. <code class="docutils literal notranslate"><span class="pre">AcordaoNaoEncontradoError</span></code>, a subclasse, quando ele
-    responde “Acórdão não encontrado.”.</p></li>
-<li><p><strong>ArquivoIndisponivelError</strong> – O mesmo, para o arquivo das turmas recursais.</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Caminho do arquivo gravado.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjmg</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjmg"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2025-01-01"</span><span class="p">,</span>
-<span class="gp">... </span>               <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"2025-01-31"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">baixar_acordao</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"id_acordao"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos">
 <span class="sig-name descname"><span class="pre">baixar_acordaos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o inteiro teor de cada linha da busca; ver <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao" title="juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>.</p>
-<p>Um pedido por linha, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou mais do anterior. A
-falha de uma linha não interrompe o lote. A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> do
+<dd><p>Baixa o inteiro teor de cada acórdão da busca, em PDF ou, em parte das turmas recursais, em HTML.</p>
+<p>É o arquivo do botão “Inteiro Teor PDF” da página do acórdão, com a
+ementa, o relatório, os votos e a súmula, sem captcha. Nas turmas
+recursais, é o arquivo da decisão, em PDF ou em HTML, conforme o
+sistema de origem.</p>
+<p>Um pedido por linha, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou mais do anterior; a
+linha cujo arquivo já está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz pedido. A falha de
+uma linha não interrompe o lote. Para um acórdão só, passe uma linha
+(<code class="docutils literal notranslate"><span class="pre">df.head(1)</span></code>). A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> do
 <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg" title="juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a> começada antes de a coluna <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code> existir não a
 traz nas páginas já gravadas: refaça a busca numa pasta nova.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg" title="juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.download_path" title="juscraper.courts.tjmg.client.TJMGScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
+<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg" title="juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_acordao</span></code>
+(<code class="docutils literal notranslate"><span class="pre">pd.DataFrame({&quot;id_acordao&quot;:</span> <span class="pre">[...]})</span></code>). O número do processo
+não serve: um recurso pode ter mais de um acórdão.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.download_path" title="juscraper.courts.tjmg.client.TJMGScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
+arquivo vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_acordao&gt;.pdf</span></code> (ou
+<code class="docutils literal notranslate"><span class="pre">.html</span></code>).</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: cada linha vai para ela assim
 que baixada, e repetir a chamada pede só as que faltam, que
 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -961,58 +926,23 @@ vazias, porque a lista não as traz.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.baixar_sentenca">
-<span class="sig-name descname"><span class="pre">baixar_sentenca</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_sentenca</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_sentenca" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o arquivo de uma sentença da busca, em PDF ou em HTML, sem captcha.</p>
-<p>O portal guarda a sentença como o sistema de origem a gravou. O arquivo
-que já está no destino volta sem pedido.</p>
+<dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.baixar_sentencas">
+<span class="sig-name descname"><span class="pre">baixar_sentencas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjpg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_sentencas" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa o arquivo da sentença de cada linha da busca, em PDF ou em HTML, sem captcha.</p>
+<p>O portal guarda a sentença como o sistema de origem a gravou. Um pedido
+por linha, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou mais do anterior; a linha cujo
+arquivo já está em <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não faz pedido. A falha de uma linha
+não interrompe o lote. Para uma sentença só, passe uma linha
+(<code class="docutils literal notranslate"><span class="pre">df.head(1)</span></code>).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>id_sentenca</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Coluna <code class="docutils literal notranslate"><span class="pre">id_sentenca</span></code> do <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjpg" title="juscraper.courts.tjmg.client.TJMGScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>. O número do
-processo não serve.</p></li>
+<li><p><strong>cjpg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjpg" title="juscraper.courts.tjmg.client.TJMGScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_sentenca</span></code>
+(<code class="docutils literal notranslate"><span class="pre">pd.DataFrame({&quot;id_sentenca&quot;:</span> <span class="pre">[...]})</span></code>). O número do processo
+não serve.</p></li>
 <li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.download_path" title="juscraper.courts.tjmg.client.TJMGScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
 arquivo vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/sentencas/&lt;id_sentenca&gt;.pdf</span></code> (ou
 <code class="docutils literal notranslate"><span class="pre">.html</span></code>).</p></li>
-</ul>
-</dd>
-<dt class="field-even">Levanta<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>EntradaInvalidaError</strong> – <code class="docutils literal notranslate"><span class="pre">id_sentenca</span></code> vazio ou fora da forma da
-    coluna; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
-<li><p><strong>ArquivoIndisponivelError</strong> – O portal respondeu sem o arquivo; nada é
-    gravado. Acontece com parte das sentenças antigas, também no
-    navegador.</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Caminho do arquivo gravado.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjmg</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjmg"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"2016-03-01"</span><span class="p">,</span>
-<span class="gp">... </span>               <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"2016-03-31"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">baixar_sentenca</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"id_sentenca"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.baixar_sentencas">
-<span class="sig-name descname"><span class="pre">baixar_sentencas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjpg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_sentencas" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o arquivo da sentença de cada linha da busca; ver <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_sentenca" title="juscraper.courts.tjmg.client.TJMGScraper.baixar_sentenca"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_sentenca()</span></code></a>.</p>
-<p>Um pedido por linha, a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos ou mais do anterior. A
-falha de uma linha não interrompe o lote.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>cjpg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjpg" title="juscraper.courts.tjmg.client.TJMGScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_sentenca</span></code>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.download_path" title="juscraper.courts.tjmg.client.TJMGScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: cada linha vai para ela assim
 que baixada, e repetir a chamada pede só as que faltam, que
 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -1029,7 +959,8 @@ caminho gravado.</p></li>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>As linhas da entrada com <code class="docutils literal notranslate"><span class="pre">caminho_sentenca</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> na falha) e</dt><dd><p><code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>: <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> (sem pedido), <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>
-(o portal respondeu sem o arquivo) ou um motivo de rede de
+(o portal respondeu sem o arquivo, como em parte das sentenças
+antigas, também no navegador) ou um motivo de rede de
 <code class="xref py py-data docutils literal notranslate"><span class="pre">MOTIVOS_FALHA</span></code>, num
 <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim. O primeiro <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code> ou
 <code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code> encerra o lote, e as linhas seguintes saem
@@ -1594,12 +1525,10 @@ diz isso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cjsg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cjsg()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.baixar_acordao()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.baixar_acordaos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjpg_download"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cjpg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjpg_parse"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cjpg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cjpg"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cjpg()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_sentenca"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.baixar_sentenca()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.baixar_sentencas"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.baixar_sentencas()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cposg_download"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cposg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cposg_parse"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cposg_parse()</span></code></a></li>

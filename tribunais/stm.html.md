@@ -1,6 +1,6 @@
 # STM: Superior Tribunal Militar
 
-O que o juscraper coleta do STM: jurisprudência (acórdãos), inteiro teor de uma decisão, inteiros teores, documentos das sessões, processos, sessões de julgamento, movimentações e pautas de julgamento. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do STM: jurisprudência (acórdãos), inteiros teores, documentos das sessões, processos, sessões de julgamento, movimentações e pautas de julgamento. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -17,8 +17,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | Método                                                                                                                                | O que faz                                                                                          |
 |---------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------|
 | [`cjsg`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.cjsg)                                     | Busca jurisprudência do STM, em todos os tipos de documento que o portal publica.                  |
-| [`baixar_inteiro_teor`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor)       | Baixa o PDF do inteiro teor de um acórdão do STM, como o tribunal o publica.                       |
-| [`baixar_inteiros_teores`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de cada linha do cjsg; ver `baixar_inteiro_teor`.                      |
+| [`baixar_inteiros_teores`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de cada linha do cjsg, como o tribunal o publica.                      |
 | [`baixar_modais`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.baixar_modais)                   | Baixa os modais de cada acórdão: referência legislativa, notas e indexação (tesauro).              |
 | [`listar_processos`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.listar_processos)             | Lista processos do STM e das Auditorias da Justiça Militar da União, na aba “Processos” do portal. |
 | [`listar_sessoes`](../reference/stm.html.md#juscraper.courts.stm.client.STMScraper.listar_sessoes)                 | Sessões de julgamento do STM no eproc de 2º grau, da mais antiga para a mais recente.              |
@@ -34,13 +33,6 @@ Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas pági
 ![Aba de jurisprudência do portal do STM, com a busca e a lista de acórdãos que o método cjsg percorre e organiza numa tabela](_static/prints/stm-cjsg.jpg)
 ```rst
 Aba de jurisprudência do portal do STM, com a busca e a lista de acórdãos que o método cjsg percorre e organiza numa tabela. Captura de 2026-12-22. [Abrir o site](https://jurisprudencia.stm.jus.br/consulta.php?search_filter_option=jurisprudencia)
-```
-
-### `baixar_inteiro_teor`: Inteiro teor de uma decisão
-
-![Busca de jurisprudência do STM: cada acórdão encontrado tem um inteiro teor, que o método baixar_inteiro_teor baixa em PDF](_static/prints/stm-cjsg.jpg)
-```rst
-Busca de jurisprudência do STM: cada acórdão encontrado tem um inteiro teor, que o método baixar_inteiro_teor baixa em PDF. Captura de 2026-12-22. [Abrir o site](https://jurisprudencia.stm.jus.br/consulta.php?search_filter_option=jurisprudencia)
 ```
 
 ### `baixar_inteiros_teores`: Inteiros teores

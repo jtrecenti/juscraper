@@ -1,6 +1,6 @@
 # TRF4: Tribunal Regional Federal da 4ª Região
 
-O que o juscraper coleta do TRF4: jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TRF4: jurisprudência (acórdãos), sentenças de 1ª instância e PDFs de acórdãos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -18,8 +18,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 |---------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|
 | [`cjsg`](../reference/trf4.html.md#juscraper.courts.trf4.client.TRF4Scraper.cjsg)                       | Busca acórdãos, monocráticas e decisões da Vice-Presidência no TRF4, com as turmas recursais. |
 | [`cjpg`](../reference/trf4.html.md#juscraper.courts.trf4.client.TRF4Scraper.cjpg)                       | Busca as sentenças das varas federais que o TRF4 pôs na pesquisa de jurisprudência.           |
-| [`baixar_acordao`](../reference/trf4.html.md#juscraper.courts.trf4.client.TRF4Scraper.baixar_acordao)   | Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.                |
-| [`baixar_acordaos`](../reference/trf4.html.md#juscraper.courts.trf4.client.TRF4Scraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML; ver `baixar_acordao`.                   |
+| [`baixar_acordaos`](../reference/trf4.html.md#juscraper.courts.trf4.client.TRF4Scraper.baixar_acordaos) | Baixa o inteiro teor de cada linha da busca, em HTML, como o portal o serve.                  |
 
 ## Para continuar
 

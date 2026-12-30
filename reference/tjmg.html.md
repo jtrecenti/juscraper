@@ -229,55 +229,29 @@ a sessão do captcha e pede a página 1.
 >>> processo = tjmg.cjsg("", numero_processo="0002215-93.2017.8.13.0331")
 ```
 
-#### baixar_acordao(id_acordao, diretorio=None)
-
-Baixa o PDF do inteiro teor de um acórdão da busca.
-
-É o arquivo do botão “Inteiro Teor PDF” da página do acórdão, com a
-ementa, o relatório, os votos e a súmula, num pedido só e sem captcha. Nas
-turmas recursais, é o arquivo da decisão, em PDF ou em HTML, conforme o
-sistema de origem. O que já está no destino volta sem pedido.
-
-* **Parâmetros:**
-  * **id_acordao** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_acordao` do [`cjsg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjsg). O número do
-    processo não serve: um recurso pode ter mais de um acórdão.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjmg.client.TJMGScraper.download_path). O
-    arquivo vai para `<diretorio>/acordaos/<id_acordao>.pdf` (ou
-    `.html`).
-* **Levanta:**
-  * **EntradaInvalidaError** – `id_acordao` vazio ou fora da forma da
-        coluna; antes do pedido. Subclasse de `ValueError`.
-  * **InteiroTeorIndisponivelError** – O portal respondeu sem PDF; nada é
-        gravado. `AcordaoNaoEncontradoError`, a subclasse, quando ele
-        responde “Acórdão não encontrado.”.
-  * **ArquivoIndisponivelError** – O mesmo, para o arquivo das turmas recursais.
-* **Retorna:**
-  Caminho do arquivo gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjmg = jus.scraper("tjmg")
->>> df = tjmg.cjsg("dano moral", paginas=1, data_julgamento_inicio="2025-01-01",
-...                data_julgamento_fim="2025-01-31")
->>> caminho = tjmg.baixar_acordao(df["id_acordao"].iloc[0])
-```
-
 #### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o inteiro teor de cada linha da busca; ver [`baixar_acordao()`](#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordao).
+Baixa o inteiro teor de cada acórdão da busca, em PDF ou, em parte das turmas recursais, em HTML.
 
-Um pedido por linha, a `sleep_time` segundos ou mais do anterior. A
-falha de uma linha não interrompe o lote. A pasta de `retomada` do
+É o arquivo do botão “Inteiro Teor PDF” da página do acórdão, com a
+ementa, o relatório, os votos e a súmula, sem captcha. Nas turmas
+recursais, é o arquivo da decisão, em PDF ou em HTML, conforme o
+sistema de origem.
+
+Um pedido por linha, a `sleep_time` segundos ou mais do anterior; a
+linha cujo arquivo já está em `diretorio` não faz pedido. A falha de
+uma linha não interrompe o lote. Para um acórdão só, passe uma linha
+(`df.head(1)`). A pasta de `retomada` do
 [`cjsg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjsg) começada antes de a coluna `id_acordao` existir não a
 traz nas páginas já gravadas: refaça a busca numa pasta nova.
 
 * **Parâmetros:**
-  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjsg), ou tabela com a coluna `id_acordao`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjmg.client.TJMGScraper.download_path).
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjsg), ou tabela com a coluna `id_acordao`
+    (`pd.DataFrame({"id_acordao": [...]})`). O número do processo
+    não serve: um recurso pode ter mais de um acórdão.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjmg.client.TJMGScraper.download_path). O
+    arquivo vai para `<diretorio>/acordaos/<id_acordao>.pdf` (ou
+    `.html`).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
     que baixada, e repetir a chamada pede só as que faltam, que
     falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -384,50 +358,23 @@ com as opções, como `"FULANO (123)"`.
 ...                data_publicacao_fim="2016-03-31")
 ```
 
-#### baixar_sentenca(id_sentenca, diretorio=None)
+#### baixar_sentencas(cjpg, diretorio=None, `*`, retomada=None)
 
-Baixa o arquivo de uma sentença da busca, em PDF ou em HTML, sem captcha.
+Baixa o arquivo da sentença de cada linha da busca, em PDF ou em HTML, sem captcha.
 
-O portal guarda a sentença como o sistema de origem a gravou. O arquivo
-que já está no destino volta sem pedido.
+O portal guarda a sentença como o sistema de origem a gravou. Um pedido
+por linha, a `sleep_time` segundos ou mais do anterior; a linha cujo
+arquivo já está em `diretorio` não faz pedido. A falha de uma linha
+não interrompe o lote. Para uma sentença só, passe uma linha
+(`df.head(1)`).
 
 * **Parâmetros:**
-  * **id_sentenca** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_sentenca` do [`cjpg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjpg). O número do
-    processo não serve.
+  * **cjpg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjpg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjpg), ou tabela com a coluna `id_sentenca`
+    (`pd.DataFrame({"id_sentenca": [...]})`). O número do processo
+    não serve.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjmg.client.TJMGScraper.download_path). O
     arquivo vai para `<diretorio>/sentencas/<id_sentenca>.pdf` (ou
     `.html`).
-* **Levanta:**
-  * **EntradaInvalidaError** – `id_sentenca` vazio ou fora da forma da
-        coluna; antes do pedido. Subclasse de `ValueError`.
-  * **ArquivoIndisponivelError** – O portal respondeu sem o arquivo; nada é
-        gravado. Acontece com parte das sentenças antigas, também no
-        navegador.
-* **Retorna:**
-  Caminho do arquivo gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjmg = jus.scraper("tjmg")
->>> df = tjmg.cjpg("dano moral", paginas=1, data_publicacao_inicio="2016-03-01",
-...                data_publicacao_fim="2016-03-31")
->>> caminho = tjmg.baixar_sentenca(df["id_sentenca"].iloc[0])
-```
-
-#### baixar_sentencas(cjpg, diretorio=None, `*`, retomada=None)
-
-Baixa o arquivo da sentença de cada linha da busca; ver [`baixar_sentenca()`](#juscraper.courts.tjmg.client.TJMGScraper.baixar_sentenca).
-
-Um pedido por linha, a `sleep_time` segundos ou mais do anterior. A
-falha de uma linha não interrompe o lote.
-
-* **Parâmetros:**
-  * **cjpg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjpg()`](#juscraper.courts.tjmg.client.TJMGScraper.cjpg), ou tabela com a coluna `id_sentenca`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjmg.client.TJMGScraper.download_path).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
     que baixada, e repetir a chamada pede só as que faltam, que
     falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -439,7 +386,8 @@ falha de uma linha não interrompe o lote.
 * **Retorna:**
   As linhas da entrada com `caminho_sentenca` (`None` na falha) e
   : `motivo_falha`: `entrada_invalida` (sem pedido), `nao_pdf`
-    (o portal respondeu sem o arquivo) ou um motivo de rede de
+    (o portal respondeu sem o arquivo, como em parte das sentenças
+    antigas, também no navegador) ou um motivo de rede de
     `MOTIVOS_FALHA`, num
     `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` ou
     `erro_de_gravacao` encerra o lote, e as linhas seguintes saem

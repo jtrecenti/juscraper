@@ -791,67 +791,18 @@ teor, que <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGO
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao">
-<span class="sig-name descname"><span class="pre">baixar_acordao</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_arquivo</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF do inteiro teor de uma decisão da busca.</p>
-<p>É o documento do botão “Baixar Inteiro teor” da página de resultados.
-O raspador que fez a busca baixa sem token os arquivos que ela
-listou, e o Chrome não abre. O arquivo que ele não listou (a tabela
-salva de outro dia, ou de outro raspador) pede um token do Cloudflare
-Turnstile só para ele, como o <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>: precisa do Chrome
-instalado e de um computador com tela. O PDF que já
-está no destino volta sem pedido.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>id_arquivo</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Coluna <code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code> do <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.download_path" title="juscraper.courts.tjgo.client.TJGOScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
-PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_arquivo&gt;.pdf</span></code>.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Levanta<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>EntradaInvalidaError</strong> – <code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code> vazio ou com algo além de
-    dígitos; antes do pedido. Subclasse de <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
-<li><p><strong>InteiroTeorIndisponivelError</strong> – O portal respondeu sem PDF; nada é
-    gravado. <code class="docutils literal notranslate"><span class="pre">ArquivoIndisponivelError</span></code>, a subclasse, quando ele
-    diz que o arquivo não está disponível ou está bloqueado, como
-    ao id que não conhece.</p></li>
-<li><p><strong>TokenDoCaptchaError</strong> – O arquivo pede token, e o Chrome não o deu.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.NavegadorIndisponivelError" title="juscraper.core.exceptions.NavegadorIndisponivelError"><strong>NavegadorIndisponivelError</strong></a> – O arquivo pede token, e não há Chrome, Chromium ou
-    Edge instalado, ou o <code class="docutils literal notranslate"><span class="pre">navegador</span></code> informado não existe.</p></li>
-<li><p><strong>TurnstileRecusadoError</strong> – O Projudi recusou todos os tokens.</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p><dl class="simple">
-<dt>Caminho do PDF gravado. Ele traz o voto e o acórdão, e nem sempre</dt><dd><p>repete a ementa. Nos de 2020 conferidos, o portal imprime os
-dados da assinatura digital como caracteres ilegíveis no
-começo e no fim do texto.</p>
-</dd>
-</dl>
-</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjgo</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjgo"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">caminho</span> <span class="o">=</span> <span class="n">tjgo</span><span class="o">.</span><span class="n">baixar_acordao</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s2">"id_arquivo"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos">
 <span class="sig-name descname"><span class="pre">baixar_acordaos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">cjsg</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos" title="Link para esta definição">¶</a></dt>
-<dd><p>Baixa o PDF do inteiro teor de cada linha da busca; ver <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao" title="juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_acordao()</span></code></a>.</p>
+<dd><p>Baixa o PDF do inteiro teor de cada linha da busca, o do botão “Baixar Inteiro teor”.</p>
+<p>O PDF traz o voto e o acórdão, e nem sempre repete a ementa. Nos de
+2020 conferidos, o portal imprime os dados da assinatura digital como
+caracteres ilegíveis no começo e no fim do texto. O PDF que já está em
+<code class="docutils literal notranslate"><span class="pre">diretorio</span></code> não é pedido de novo. Para uma decisão só, passe uma
+linha (<code class="docutils literal notranslate"><span class="pre">df.head(1)</span></code>).</p>
 <p>Use o mesmo raspador da busca: os arquivos que ela listou vêm sem
 token, um por <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou pouco mais. Os outros gastam um token
-cada: em 24/12/2026, levaram de 11 s a 30 s por arquivo, contra pouco
+do Cloudflare Turnstile cada, que pede, como o <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, o Chrome
+instalado e um computador com tela: em 24/12/2026, levaram de 11 s a 30 s por arquivo, contra pouco
 mais de 1 s dos sem token. Para uma tabela salva, repetir a busca no
 mesmo raspador antes do lote custa um token por termo; as páginas
 lidas da pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> do <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a> não contam, porque não
@@ -860,8 +811,10 @@ linha não interrompe o lote.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.download_path" title="juscraper.courts.tjgo.client.TJGOScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
+<li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg" title="juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">id_arquivo</span></code>
+(<code class="docutils literal notranslate"><span class="pre">pd.DataFrame({&quot;id_arquivo&quot;:</span> <span class="pre">[...]})</span></code>).</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.download_path" title="juscraper.courts.tjgo.client.TJGOScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>. O
+PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/acordaos/&lt;id_arquivo&gt;.pdf</span></code>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: cada linha vai para ela assim
 que baixada, e repetir a chamada pede só as que faltam, que
 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -1100,7 +1053,6 @@ seguintes saem com ele, sem pedido.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.set_download_path()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.cjsg()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordao"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.baixar_acordao()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjgo.client.TJGOScraper.baixar_acordaos"><code class="docutils literal notranslate"><span class="pre">TJGOScraper.baixar_acordaos()</span></code></a></li>
 </ul>
 </li>

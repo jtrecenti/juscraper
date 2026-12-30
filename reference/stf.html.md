@@ -25,47 +25,21 @@ Cria o raspador.
 * **Tipo de retorno:**
   None
 
-#### baixar_documento_audiencia(url_documento, diretorio=None)
-
-Baixa um documento de audiência pública, o de uma linha do [`listar_audiencias()`](#juscraper.courts.stf.client.STFScraper.listar_audiencias).
-
-O arquivo que já está no destino volta sem pedido.
-
-* **Parâmetros:**
-  * **url_documento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – A coluna `url_documento` do [`listar_audiencias()`](#juscraper.courts.stf.client.STFScraper.listar_audiencias).
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path). O
-    arquivo vai para `<diretorio>/audiencias/`, em PDF ou, em alguns dos
-    antigos, em DOCX.
-* **Levanta:**
-  * **EntradaInvalidaError** – Endereço que não é de documento de audiência,
-        como a célula vazia; antes do pedido. Subclasse de `ValueError`.
-  * **DocumentoIndisponivelError** – O STF respondeu sem o arquivo; nada é gravado.
-  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O portal recusou o pedido.
-* **Retorna:**
-  Caminho do arquivo gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> stf = jus.scraper("stf")
->>> audiencias = stf.listar_audiencias()
->>> caminho = stf.baixar_documento_audiencia(audiencias["url_documento"].dropna().iloc[0])
-```
-
 #### baixar_documentos_audiencias(audiencias, diretorio=None, `*`, retomada=None)
 
-Baixa o documento de cada linha do [`listar_audiencias()`](#juscraper.courts.stf.client.STFScraper.listar_audiencias); ver [`baixar_documento_audiencia()`](#juscraper.courts.stf.client.STFScraper.baixar_documento_audiencia).
+Baixa o documento de cada linha do [`listar_audiencias()`](#juscraper.courts.stf.client.STFScraper.listar_audiencias).
 
 Baixa todas as linhas que recebe: filtre antes a tabela pelos
-documentos que quer. A falha de uma linha não interrompe o lote.
+documentos que quer (para um só, passe uma linha: `df.head(1)`). A
+linha cujo arquivo já está em `diretorio` não faz pedido, e a falha
+de uma linha não interrompe o lote.
 
 * **Parâmetros:**
   * **audiencias** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`listar_audiencias()`](#juscraper.courts.stf.client.STFScraper.listar_audiencias), inteira ou filtrada, ou tabela com a
-    coluna `url_documento`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path).
+    coluna `url_documento` (`pd.DataFrame({"url_documento": [...]})`).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path). O
+    arquivo vai para `<diretorio>/audiencias/`, em PDF ou, em alguns dos
+    antigos, em DOCX.
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetir a chamada pede só as
     linhas que faltam, que falharam por motivo passageiro ou cujo
     arquivo não está mais no caminho gravado.
@@ -607,50 +581,20 @@ por classe e número. Para baixar, filtre a tabela pelo título e passe-a a
 >>> iniciais = stf.baixar_pecas(iniciais, diretorio="stf")
 ```
 
-#### baixar_peca(url_peca, diretorio=None)
-
-Baixa o PDF de uma peça dos autos, a de uma linha do [`listar_pecas()`](#juscraper.courts.stf.client.STFScraper.listar_pecas).
-
-O PDF que já está no destino volta sem pedido.
-
-* **Parâmetros:**
-  * **url_peca** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – A coluna `url_peca` do [`listar_pecas()`](#juscraper.courts.stf.client.STFScraper.listar_pecas).
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path). O
-    PDF vai para `<diretorio>/pecas/<incidente>_<id_peca>.pdf`.
-* **Levanta:**
-  * **EntradaInvalidaError** – Endereço fora desse formato, como a célula
-        vazia; antes do pedido. Subclasse de `ValueError`.
-  * **PecaIndisponivelError** – O STF respondeu sem PDF, como na peça de
-        acesso restrito; nada é gravado.
-  * [**WafChallengeError**](excecoes.html.md#juscraper.core.exceptions.WafChallengeError) – O WAF desafia de novo logo depois da renovação do
-        cookie, ou o cookie não pôde ser obtido.
-  * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O Playwright não está instalado (extra `juscraper[navegador]`).
-  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
-* **Retorna:**
-  Caminho do PDF gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> stf = jus.scraper("stf")
->>> pecas = stf.listar_pecas("ADI 3220")
->>> caminho = stf.baixar_peca(pecas["url_peca"].dropna().iloc[0])
-```
-
 #### baixar_pecas(pecas, diretorio=None, `*`, retomada=None)
 
-Baixa o PDF de cada linha do [`listar_pecas()`](#juscraper.courts.stf.client.STFScraper.listar_pecas); ver [`baixar_peca()`](#juscraper.courts.stf.client.STFScraper.baixar_peca).
+Baixa o PDF de cada linha do [`listar_pecas()`](#juscraper.courts.stf.client.STFScraper.listar_pecas).
 
 Baixa todas as linhas que recebe: filtre antes a tabela pelas peças que
-quer. A linha cujo PDF já está em `diretorio` não faz pedido, e a
-falha de uma linha não interrompe o lote.
+quer (para uma peça só, passe uma linha: `pecas.head(1)`). A
+linha cujo PDF já está em `diretorio` não faz pedido, e a falha de uma
+linha não interrompe o lote.
 
 * **Parâmetros:**
-  * **pecas** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`listar_pecas()`](#juscraper.courts.stf.client.STFScraper.listar_pecas), inteira ou filtrada, ou tabela com a coluna `url_peca`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path).
+  * **pecas** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`listar_pecas()`](#juscraper.courts.stf.client.STFScraper.listar_pecas), inteira ou filtrada, ou tabela com a coluna
+    `url_peca` (`pd.DataFrame({"url_peca": [...]})`).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path). O
+    PDF vai para `<diretorio>/pecas/<incidente>_<id_peca>.pdf`.
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetir a chamada pede só as
     linhas que faltam, que falharam por motivo passageiro ou cujo
     PDF não está mais no caminho gravado.

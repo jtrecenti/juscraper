@@ -36,9 +36,9 @@ Cria o raspador.
 * **Tipo de retorno:**
   None
 
-#### baixar_acordao(id_jurisprudencia, diretorio=None)
+#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.
+Baixa o inteiro teor de cada linha da busca, em HTML, como o portal o serve.
 
 O link “Inteiro Teor” leva a uma página HTML (ISO-8859-1), e não a um
 PDF. No acórdão, ela traz o relatório, o voto, a ementa com o acórdão e
@@ -46,52 +46,19 @@ o extrato da ata. O arquivo é gravado como veio; o texto sai, por
 exemplo, com `juscraper.common.texto.html_para_texto`. Serve a todos
 os tipos de documento, também às monocráticas e às sentenças.
 
-Um pedido por documento, a `sleep_time` segundos ou mais do anterior.
-O arquivo que já está no destino volta sem pedido.
+Um pedido por linha, na ordem da tabela, a `sleep_time` segundos ou
+mais do anterior. A linha cujo arquivo já está em `diretorio` não faz
+pedido, e a falha de uma linha não interrompe o lote. Para um documento
+só, passe uma linha (`df.head(1)`).
 
 * **Parâmetros:**
-  * **id_jurisprudencia** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `id_jurisprudencia` da busca, em texto:
-    são 29 ou 30 dígitos, que um número arredonda.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.trf2.client.TRF2Scraper.download_path). O
-    HTML vai para `<diretorio>/acordaos/<id_jurisprudencia>.html`.
-* **Levanta:**
-  * **EntradaInvalidaError** – `id_jurisprudencia` vazio ou fora da forma
-        do portal; antes do pedido. Subclasse de `ValueError`.
-  * **InteiroTeorIndisponivelError** – O portal lista o documento, mas não
-        tem o texto dele, como nos acórdãos do TRF4 dos anos 1990; nada
-        é gravado.
-  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – O portal respondeu com outra página, como a
-        de erro, que ele dá ao id que não conhece e, no TRF4, quando não
-        alcança o sistema da seção judiciária da turma recursal. A
-        mensagem traz o texto da página.
-* **Retorna:**
-  Caminho do HTML gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> trf4 = jus.scraper("trf4")
->>> df = trf4.cjsg("dano moral", paginas=1, data_julgamento_inicio="01/12/2026")
->>> caminho = trf4.baixar_acordao(df["id_jurisprudencia"].iloc[0])
-```
-
-#### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
-
-Baixa o inteiro teor de cada linha da busca, em HTML; ver [`baixar_acordao()`](#juscraper.courts.trf2.client.TRF2Scraper.baixar_acordao).
-
-Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
-em `diretorio` não faz pedido, e a falha de uma linha não interrompe
-o lote.
-
-* **Parâmetros:**
-  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída da busca, ou tabela com a coluna `id_jurisprudencia`.
-    Ao ler a tabela de um CSV, use
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída da busca, ou tabela com a coluna `id_jurisprudencia`
+    (`pd.DataFrame({"id_jurisprudencia": [...]})`), de 29 ou 30
+    dígitos. Ao ler a tabela de um CSV, use
     `dtype={"id_jurisprudencia": str}`: como número, o id perde
     dígitos.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.trf2.client.TRF2Scraper.download_path).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.trf2.client.TRF2Scraper.download_path). O
+    HTML vai para `<diretorio>/acordaos/<id_jurisprudencia>.html`.
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
     que baixada, e repetir a chamada pede só as que faltam, que
     falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -103,8 +70,11 @@ o lote.
 * **Retorna:**
   As linhas da entrada com `caminho_acordao` (`None` na falha) e
   : `motivo_falha`: `entrada_invalida`, `nao_encontrado` (o
-    portal não tem o texto do documento), `resposta_inesperada`
-    ou um motivo de rede de
+    portal lista o documento, mas não tem o texto dele, como nos
+    acórdãos do TRF4 dos anos 1990), `resposta_inesperada` (outra
+    página, como a de erro, que o portal dá ao id que não conhece e,
+    no TRF4, quando não alcança o sistema da seção judiciária da
+    turma recursal) ou um motivo de rede de
     `MOTIVOS_FALHA`, num
     `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` ou
     `erro_de_gravacao` encerra o lote, e as linhas seguintes saem

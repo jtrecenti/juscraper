@@ -499,22 +499,19 @@
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
 <td><p>Busca jurisprudência do TSE ou dos TREs; abre o Chrome para gerar o token do CAPTCHA</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code></p></td>
-<td><p>Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE, a partir do seu <code class="docutils literal notranslate"><span class="pre">codigoDecisao</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code></p></td>
+<td><p>Baixa o PDF do inteiro teor de decisões do TSE ou de um TRE, a partir da tabela do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> ou de uma lista de <code class="docutils literal notranslate"><span class="pre">codigoDecisao</span></code>: uma linha por decisão, com o caminho do arquivo ou o motivo da falha</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code></p></td>
-<td><p>O mesmo, para uma coleção de códigos: uma linha por código, com o caminho do arquivo ou o motivo da falha</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">listar_classes</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">listar_classes</span></code></p></td>
 <td><p>Classes processuais do formulário de busca</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">listar_relatores</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">listar_relatores</span></code></p></td>
 <td><p>Relatores do formulário de busca</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">listar_eleicoes</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">listar_eleicoes</span></code></p></td>
 <td><p>Anos de eleição do formulário de busca</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">listar_normas</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">listar_normas</span></code></p></td>
 <td><p>Legislação do formulário de busca</p></td>
 </tr>
 </tbody>
@@ -615,7 +612,7 @@
 </table>
 </div></div></div>
 </div>
-<p>A coluna <code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code> é o código que <code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code> recebe, mais abaixo. As chaves da API sem nome próprio no juscraper saem com o nome que a API usa (<code class="docutils literal notranslate"><span class="pre">siglaTribunalJE</span></code>, <code class="docutils literal notranslate"><span class="pre">partes</span></code>, <code class="docutils literal notranslate"><span class="pre">publicacoes</span></code>…).</p>
+<p>A coluna <code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code> é o código que <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> recebe, mais abaixo. As chaves da API sem nome próprio no juscraper saem com o nome que a API usa (<code class="docutils literal notranslate"><span class="pre">siglaTribunalJE</span></code>, <code class="docutils literal notranslate"><span class="pre">partes</span></code>, <code class="docutils literal notranslate"><span class="pre">publicacoes</span></code>…).</p>
 <section id="busca-num-tre">
 <h3>Busca num TRE<a class="headerlink" href="#busca-num-tre" title="Link para este cabeçalho">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tre-sp&quot;</span></code> busca só no TRE de São Paulo; <code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tres&quot;</span></code>, nos 27 TREs juntos.</p>
@@ -1070,7 +1067,7 @@
 </section>
 <section id="inteiro-teor-de-uma-decisao">
 <h2>Inteiro teor de uma decisão<a class="headerlink" href="#inteiro-teor-de-uma-decisao" title="Link para este cabeçalho">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code> recebe o código da decisão (<code class="docutils literal notranslate"><span class="pre">codigoDecisao</span></code>), que é o último trecho do link do inteiro teor mostrado pelo portal (<code class="docutils literal notranslate"><span class="pre">.../rest/download/pdf/&lt;código&gt;</span></code>), e devolve o caminho do PDF salvo. O arquivo vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/inteiro_teor/&lt;código&gt;.pdf</span></code>; sem <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>, vai para o <code class="docutils literal notranslate"><span class="pre">download_path</span></code> do raspador.</p>
+<p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> recebe a tabela do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> ou uma lista de códigos de decisão (<code class="docutils literal notranslate"><span class="pre">codigoDecisao</span></code>, o último trecho do link do inteiro teor mostrado pelo portal, <code class="docutils literal notranslate"><span class="pre">.../rest/download/pdf/&lt;código&gt;</span></code>) e devolve uma linha por decisão, com o caminho do PDF salvo em <code class="docutils literal notranslate"><span class="pre">caminho_inteiro_teor</span></code>. Para uma decisão só, passe uma lista de um código. O arquivo vai para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/inteiro_teor/&lt;código&gt;.pdf</span></code>; sem <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>, vai para o <code class="docutils literal notranslate"><span class="pre">download_path</span></code> do raspador.</p>
 <p>O PDF é salvo como o tribunal o publica. A extração do texto fica por conta de quem usa.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -1078,7 +1075,8 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="n">pasta</span> <span class="o">=</span> <span class="n">tempfile</span><span class="o">.</span><span class="n">mkdtemp</span><span class="p">()</span>
-<span class="n">caminho</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">tse</span><span class="o">.</span><span class="n">baixar_inteiro_teor</span><span class="p">(</span><span class="mi">2972172</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="n">pasta</span><span class="p">))</span>
+<span class="n">baixada</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">baixar_inteiros_teores</span><span class="p">([</span><span class="mi">2972172</span><span class="p">],</span> <span class="n">diretorio</span><span class="o">=</span><span class="n">pasta</span><span class="p">)</span>
+<span class="n">caminho</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">baixada</span><span class="p">[</span><span class="s2">"caminho_inteiro_teor"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="n">caminho</span><span class="o">.</span><span class="n">relative_to</span><span class="p">(</span><span class="n">pasta</span><span class="p">),</span> <span class="n">caminho</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span><span class="o">.</span><span class="n">st_size</span><span class="p">,</span> <span class="s2">"bytes"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">caminho</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()[:</span><span class="mi">8</span><span class="p">])</span>
@@ -1094,25 +1092,8 @@ b'%PDF-1.7'
 </div>
 <section id="intervalo-entre-pedidos">
 <h3>Intervalo entre pedidos<a class="headerlink" href="#intervalo-entre-pedidos" title="Link para este cabeçalho">¶</a></h3>
-<p>O serviço de inteiro teor recusa pedidos muito próximos (aceitou um a cada 10 s e recusou a cada 5 s, em medição de 16 de novembro de 2026). Por isso, o raspador espera <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos (padrão 10) entre chamadas seguidas de <code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code>, e a célula abaixo leva cerca de 10 s. Para mudar a espera, use <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tse&quot;,</span> <span class="pre">sleep_time=...)</span></code>. A espera vale para todas as instâncias do raspador no mesmo processo Python, porque o serviço não as distingue; processos separados não enxergam uns aos outros.</p>
-<p>Se o serviço ainda assim recusar, a chamada levanta <code class="docutils literal notranslate"><span class="pre">LimiteDeRequisicoesError</span></code> e nada é salvo; espere e chame de novo. Um código que não existe levanta <code class="docutils literal notranslate"><span class="pre">InteiroTeorIndisponivelError</span></code>. As duas exceções ficam em <code class="docutils literal notranslate"><span class="pre">juscraper.courts.tse.download</span></code>.</p>
-<div class="cell docutils container">
-<div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">juscraper.courts.tse.download</span><span class="w"> </span><span class="kn">import</span> <span class="n">InteiroTeorIndisponivelError</span>
-
-<span class="k">try</span><span class="p">:</span>
-    <span class="n">tse</span><span class="o">.</span><span class="n">baixar_inteiro_teor</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="n">pasta</span><span class="p">)</span>
-<span class="k">except</span> <span class="n">InteiroTeorIndisponivelError</span> <span class="k">as</span> <span class="n">erro</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">erro</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span> <span class="s2">"-"</span><span class="p">,</span> <span class="n">erro</span><span class="p">)</span>
-</pre></div>
-</div>
-</div>
-<div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>InteiroTeorIndisponivelError - Decisão 1: o TSE respondeu 'text/plain;charset=UTF-8' sem PDF ('Erro ao tentar recuperar PDF: Falha ao recuperar arquivo do SitDoc.'); nada foi gravado.
-</pre></div>
-</div>
-</div>
-</div>
+<p>O serviço de inteiro teor recusa pedidos muito próximos (aceitou um a cada 10 s e recusou a cada 5 s, em medição de 16 de novembro de 2026). Por isso, o raspador espera <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> segundos (padrão 10) entre um PDF e outro. Para mudar a espera, use <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tse&quot;,</span> <span class="pre">sleep_time=...)</span></code>. A espera vale para todas as instâncias do raspador no mesmo processo Python, porque o serviço não as distingue; processos separados não enxergam uns aos outros.</p>
+<p>Se o serviço ainda assim recusar, a linha sai com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> igual a <code class="docutils literal notranslate"><span class="pre">limite_de_requisicoes</span></code> e nada é salvo; espere e chame de novo.</p>
 </section>
 <section id="varias-decisoes-de-uma-vez">
 <h3>Várias decisões de uma vez<a class="headerlink" href="#varias-decisoes-de-uma-vez" title="Link para este cabeçalho">¶</a></h3>

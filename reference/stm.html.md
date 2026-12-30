@@ -11,8 +11,7 @@ Raspador do Superior Tribunal Militar.
 Usa a Consulta Judicial Unificada da Justiça Militar da União
 (`jurisprudencia.stm.jus.br`): a aba de jurisprudência, que reúne os
 acórdãos do STM ([`cjsg()`](#juscraper.courts.stm.client.STMScraper.cjsg)), com os modais ([`baixar_modais()`](#juscraper.courts.stm.client.STMScraper.baixar_modais)) e o
-PDF do inteiro teor de cada acórdão ([`baixar_inteiro_teor()`](#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor) e
-[`baixar_inteiros_teores()`](#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores)), e a aba de processos, que cobre também as
+PDF do inteiro teor de cada acórdão ([`baixar_inteiros_teores()`](#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores)), e a aba de processos, que cobre também as
 Auditorias das Circunscrições Judiciárias Militares
 ([`listar_processos()`](#juscraper.courts.stm.client.STMScraper.listar_processos)), com as movimentações dos processos em papel
 ([`movimentacoes()`](#juscraper.courts.stm.client.STMScraper.movimentacoes)). As sessões de julgamento e as pautas
@@ -150,7 +149,7 @@ O acórdão só entra na busca depois de publicado: a que alcança os últimos
   Uma linha por documento, do julgamento mais recente ao mais antigo.
   : `processo`, `classe`, `relator` e `data_julgamento` vêm em
     todo documento; as demais colunas ficam vazias quando o portal não
-    as publica. `url_inteiro_teor` vai para [`baixar_inteiro_teor()`](#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor), e
+    as publica. `url_inteiro_teor` vai para [`baixar_inteiros_teores()`](#juscraper.courts.stm.client.STMScraper.baixar_inteiros_teores), e
     `modais` lista os modais do acórdão, que [`baixar_modais()`](#juscraper.courts.stm.client.STMScraper.baixar_modais)
     baixa. Busca sem resultados devolve o DataFrame vazio com as
     mesmas colunas.
@@ -177,54 +176,25 @@ Lê as páginas de [`cjsg_download()`](#juscraper.courts.stm.client.STMScraper.c
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### baixar_inteiro_teor(url_inteiro_teor, diretorio=None)
+#### baixar_inteiros_teores(cjsg, diretorio=None, `*`, retomada=None)
 
-Baixa o PDF do inteiro teor de um acórdão do STM, como o tribunal o publica.
+Baixa o PDF do inteiro teor de cada linha do cjsg, como o tribunal o publica.
 
-Um pedido por acórdão, a `sleep_time` segundos ou mais do anterior. O
-PDF que já está no destino volta sem pedido. Os PDFs antigos, de
-`www2`, são digitalizações.
+Um pedido por linha, na ordem da tabela, a `sleep_time` segundos ou
+mais do anterior; a linha cujo PDF já está em `diretorio` não faz
+pedido, e a falha de uma linha não interrompe o lote. Os PDFs antigos,
+de `www2`, são digitalizações. Para um acórdão só, passe uma linha
+(`df.head(1)`).
 
 * **Parâmetros:**
-  * **url_inteiro_teor** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – A coluna `url_inteiro_teor` do [`cjsg()`](#juscraper.courts.stm.client.STMScraper.cjsg): o
-    visualizador do eproc, nos acórdãos recentes, ou o PDF em
+  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.stm.client.STMScraper.cjsg), ou tabela com a coluna
+    `url_inteiro_teor` (`pd.DataFrame({"url_inteiro_teor": [...]})`):
+    o visualizador do eproc, nos acórdãos recentes, ou o PDF em
     `www2.stm.jus.br`, nos antigos.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stm.client.STMScraper.download_path). O
     PDF vai para `<diretorio>/inteiro_teor/<nome>.pdf`, com o
     `uuid` do eproc ou, em `www2`, ano, classe e arquivo
     (`2015_50_10022722`).
-* **Levanta:**
-  * **EnderecoInvalidoError** – Endereço fora desses formatos, como a célula
-        vazia; antes do pedido. Subclasse de `ValueError`.
-  * **InteiroTeorIndisponivelError** – O portal respondeu sem PDF; nada é gravado.
-  * [**requests.HTTPError**](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError) – Erro que não se resolve pedindo de novo, como o 404.
-  * [**RetryExhaustedError**](excecoes.html.md#juscraper.core.exceptions.RetryExhaustedError) – Status passageiro (429, 503) depois de todas as
-        tentativas; vale pedir mais tarde.
-  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O WAF do portal recusou a requisição.
-* **Retorna:**
-  Caminho do PDF gravado.
-* **Tipo de retorno:**
-  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> stm = jus.scraper("stm")
->>> df = stm.cjsg("deserção", paginas=1)
->>> caminho = stm.baixar_inteiro_teor(df["url_inteiro_teor"].dropna().iloc[0])
-```
-
-#### baixar_inteiros_teores(cjsg, diretorio=None, `*`, retomada=None)
-
-Baixa o PDF do inteiro teor de cada linha do cjsg; ver [`baixar_inteiro_teor()`](#juscraper.courts.stm.client.STMScraper.baixar_inteiro_teor).
-
-Um pedido por linha, na ordem da tabela; a linha cujo PDF já está em
-`diretorio` não faz pedido, e a falha de uma linha não interrompe o lote.
-
-* **Parâmetros:**
-  * **cjsg** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`cjsg()`](#juscraper.courts.stm.client.STMScraper.cjsg), ou tabela com a coluna `url_inteiro_teor`.
-  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stm.client.STMScraper.download_path).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: cada linha vai para ela assim
     que baixada, e repetir a chamada pede só as que faltam, que
     falharam por motivo passageiro ou cujo PDF não está mais no
