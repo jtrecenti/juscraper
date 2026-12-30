@@ -7,6 +7,7 @@ from typing import ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
 
+from ...common.cnj import clean_cnj, numero_de_processo_valido
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...common.texto import chave_de_comparacao, e_codigo
 from ...schemas import (
@@ -22,6 +23,10 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import Instancia, TipoDaDecisao
+
+#: Os dígitos do número na base: o CNJ (20), o do Themis (11, ``70068814219``) e o das decisões dos anos 1990 (9,
+#: ``196134886``).
+_DIGITOS_DO_NUMERO = (9, 11, 20)
 
 
 class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
@@ -73,6 +78,26 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountO
     secao: Literal["civel", "crime"] | None = Field(
         default=None, description="Caixa e acento não importam (``Cível`` vale); sem valor, as duas."
     )
+
+    numero_processo: str | None = Field(
+        default=None,
+        description="Número como o portal o guarda, com ou sem a máscara: o CNJ nas decisões do eproc e, nas do "
+        "sistema anterior, o Themis, o antigo, da coluna ``numero_themis`` (``70068814219``). O CNJ de um processo do "
+        "Themis dá zero decisões, com aviso. Vale junto com os outros filtros; só por ele, passe ``pesquisa=\"\"``.",
+    )
+
+    @field_validator("numero_processo")
+    @classmethod
+    def _numero_so_com_digitos(cls, valor: str | None) -> str | None:
+        # O campo vazio traria a base inteira, e o número incompleto, zero, os dois sem erro.
+        if valor is None:
+            return None
+        if not numero_de_processo_valido(valor, _DIGITOS_DO_NUMERO):
+            raise ValueError(
+                f"numero_processo inválido: {valor!r}. Passe o número CNJ, com 20 dígitos, ou o antigo, com 11 ou 9, "
+                "como 70068814219."
+            )
+        return clean_cnj(valor)
 
     @field_validator("classe", "assunto", "orgao_julgador", "relator", mode="before")
     @classmethod

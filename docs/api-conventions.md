@@ -146,7 +146,7 @@ específico desse erro), com os parâmetros que satisfazem o portal. Uma
 | `cjpg` do TJSP e do TJMS | um de `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` ou uma data de disponibilização |
 | `cjsg` do TJMG | `pesquisa`, `orgao_julgador` ou `relator` (datas, `classe` e `assunto` não bastam); com `base` diferente de `"acordaos"`, `pesquisa` |
 | `cjpg` do TJMG | `pesquisa` |
-| `cjsg` do TJPE | `pesquisa`, `relator`, `classe`, `assunto` ou uma data de julgamento (`meio_tramitacao` e `tipo_decisao` não bastam: sem um critério, a busca devolve o acervo inteiro) |
+| `cjsg` do TJPE | `pesquisa`, `relator`, `classe`, `assunto`, `numero_processo` ou uma data de julgamento (`meio_tramitacao` e `tipo_decisao` não bastam: sem um critério, a busca devolve o acervo inteiro) |
 | `cjsg` do TJPI | `pesquisa` (os filtros não bastam) |
 | `cjsg` do TJRJ | `pesquisa` |
 | `cjsg` do TRF3 | `pesquisa` ou um filtro |

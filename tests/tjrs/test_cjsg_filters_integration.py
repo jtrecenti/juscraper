@@ -140,6 +140,18 @@ def test_filtro_relator(scraper: TJRSScraper, total_sem_filtro: int) -> None:
     _confere_restricao("relator", com, total_sem_filtro, ("cod_relator", "cod_redator"), _igual_a("510"))
 
 
+def test_filtro_numero_processo(scraper: TJRSScraper) -> None:
+    """O número antigo acha as decisões do Themis, e o CNJ delas dá zero, com aviso (30/12/2026).
+
+    Se o CNJ passar a achar, o portal mudou: reveja o aviso.
+    """
+    df = scraper.cjsg("", paginas=1, numero_processo="70068814219")
+    assert len(df) >= 2
+    assert set(df["numero_themis"]) == {"70068814219"}
+    with pytest.warns(UserWarning, match="Themis"):
+        assert scraper.cjsg("", paginas=1, numero_processo="0091615-08.2016.8.21.7000").empty
+
+
 def test_filtro_tipo_processo(scraper: TJRSScraper, total_sem_filtro: int) -> None:
     """O tipo "Apelação Cível": 415.873 de 633.166 em 18/12/2026, 10/10 na página 1."""
     com = scraper.cjsg_download(PESQUISA, paginas=1, tipo_processo="Apelação Cível")
