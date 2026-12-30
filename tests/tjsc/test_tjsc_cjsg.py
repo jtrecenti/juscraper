@@ -12,7 +12,7 @@ import pytest
 
 from juscraper.courts._eproc.busca import Pagina, total_da_busca
 from juscraper.courts.tjsc.client import TJSCScraper
-from juscraper.courts.tjsc.download import LIMITE_DA_JANELA
+from juscraper.courts.tjsc.download import LIMITE_DA_JANELA, RESULTS_PER_PAGE
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
@@ -50,7 +50,7 @@ class TestCJSGTJSC(CJSGComum):
         tipo = "Decisões Monocráticas do Tribunal de Justiça"
         df = scraper.cjsg(TERMO, paginas=1, buscar_em="inteiro_teor", tipo_documento=tipo)
         assert set(df["tipo_documento"]) == {tipo}
-        assert len(df) == 100
+        assert len(df) == RESULTS_PER_PAGE
 
     def test_periodo_dividido_sai_inteiro_e_sem_repetidas(self, scraper: TJSCScraper) -> None:
         """A busca acima do limite se divide por data, e as janelas somam o total: 719 documentos em 26/12/2026."""

@@ -18,13 +18,13 @@ BUSCA_ANTERIOR: dict[str, object] = {
 
 @responses.activate
 def test_pasta_de_paginas_de_10_e_recusada_so_pelo_tamanho_da_pagina(tmp_path):
-    """Sem o filtro vinham todos os tipos, e isso não mudou; a página 2 de 10 não é a página 2 de 100 (#1458)."""
+    """Sem o filtro vinham todos os tipos, e isso não mudou; a página 2 de 10 não é a página 2 de 500 (#1458)."""
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.html")
     tjsc = jus.scraper("tjsc")
     tjsc.cjsg("dano moral", paginas=1, retomada=tmp_path)
     gravar_meta_da_retomada(tmp_path, "identidade", {"tribunal": "TJSC", "metodo": "cjsg", "busca": BUSCA_ANTERIOR})
 
-    with pytest.raises(PastaRecusadaError, match=r"\(parâmetros que diferem: tamanho_pagina \(10 na pasta, 100 agora"):
+    with pytest.raises(PastaRecusadaError, match=r"\(parâmetros que diferem: tamanho_pagina \(10 na pasta, 500 agora"):
         tjsc.cjsg("dano moral", paginas=1, retomada=tmp_path)
 
     assert len(responses.calls) == 1

@@ -83,7 +83,7 @@ def test_tamanho_e_inicio_da_pagina_3(tribunal, metodo, url, campos, tamanho):
         ("tjdft", "cjsg", TJDFT_URL, "tamanho", 40),
         ("tjes", "cjpg", TJES_URL, "per_page", 250),
         ("tjes", "cjsg", TJES_URL, "per_page", 250),
-        ("tjsc", "cjsg", TJSC_URL, "selTamanhoPagina", 100),
+        ("tjsc", "cjsg", TJSC_URL, "selTamanhoPagina", 500),
         ("trf2", "cjsg", url_da_pagina("trf2", 1), "selTamanhoPagina", 500),
         ("trf4", "cjpg", url_da_pagina("trf4", 1), "selTamanhoPagina", 500),
         ("trf4", "cjsg", url_da_pagina("trf4", 1), "selTamanhoPagina", 500),

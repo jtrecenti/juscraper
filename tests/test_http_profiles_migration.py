@@ -41,7 +41,7 @@ from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
         ('courts.tjro', 'TJROScraper', 'cjsg', 60),
         ('courts.tjrr', 'TJRRScraper', 'formulario', 30),
         ('courts.tjrr', 'TJRRScraper', 'cjsg', 60),
-        ('courts.tjsc', 'TJSCScraper', 'cjsg', 60),
+        ('courts.tjsc', 'TJSCScraper', 'cjsg', 120),
         ('courts.trf2', 'TRF2Scraper', 'cjsg', 120),
         ('courts.trf2', 'TRF2Scraper', 'acordao', 60),
         ('courts.trf4', 'TRF4Scraper', 'cjsg', 120),

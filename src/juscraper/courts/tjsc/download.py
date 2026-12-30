@@ -12,15 +12,18 @@ from .schemas import TIPOS_DOCUMENTO, InputCJSGTJSC
 
 # Host novo; o antigo, eproc1g.tjsc.jus.br/eproc, redireciona para cá (#495).
 CONTROLADOR_URL = "https://eprocwebcon.tjsc.jus.br/consulta1g/externo_controlador.php"
-# O maior ``selTamanhoPagina`` do formulário (10, 25, 50 ou 100). Medido em 26/12/2026: 100 documentos do inteiro teor
-# vieram em 3,4 s, com 5,5 MB. O campo ``numResultadosPorPagina``, que ia no lugar deste, o portal ignora.
-RESULTS_PER_PAGE = 100
-# Acima disto, a busca inteira se divide por data de julgamento, para o repasse pedir de novo só a janela com falta: o
-# portal não corta a busca (a página 2.343 de "dano moral" veio, em 26/12/2026). Simulação de 26/12/2026, com as
-# decisões por ano desse termo e troca de ordem em 30% das viradas de página dentro de um dia (2 das 7 medidas entre 10
-# e 21/03/2025): as 234 mil saem com 11.700 pedidos sem dividir, 4.700 com janelas de até 500, 4.700 com 300 e 5.600
-# com 1.000. Entre 500 e 1.000 decisões espalhadas por décadas, dividir custa uns 4 pedidos a mais, ou de 8 a 13 se
-# todas são dos últimos anos e a busca não tem data inicial; em duas semanas ou um mês, com data, poupa de 4 a 15.
+# O formulário oferece até 100 por página (``selTamanhoPagina``), e o servidor aceita mais. Medido em 30/12/2026, no
+# inteiro teor, a busca mais pesada: 500 documentos vieram em 14 a 26 s, com 17 a 25,5 MB; 250, em 7 a 9 s, com 10 a
+# 14 MB; e 100, em 6 s, com 5 MB. Quase todo o tempo é a espera pela resposta. Com 500, a janela de até 500 vem num
+# pedido só, em que a ordem instável dos empates de data não perde nem repete documento; com 250, viria em dois. O campo
+# ``numResultadosPorPagina`` o portal ignora.
+RESULTS_PER_PAGE = 500
+# Acima disto, a busca inteira se divide por data de julgamento, e cada janela cabe numa página: o portal não corta a
+# busca (a página 468 de "dano moral" veio cheia, em 30/12/2026), mas a decisão que troca de página obrigaria a
+# repassar a busca toda. Simulação de 30/12/2026, com três distribuições das 234 mil decisões desse termo por ano e
+# troca de ordem em 30% das viradas de página dentro de um dia (2 das 7 medidas entre 10 e 21/03/2025): de 920 a 1.090
+# pedidos com janelas de até 500, contra 2.345 sem dividir. Entre 500 e 1.000 decisões, dividir custa 1 ou 2 pedidos a
+# mais, ou uns 7 se todas são dos últimos anos e a busca não tem data inicial.
 LIMITE_DA_JANELA = 500
 # Início das janelas. As decisões de antes (uma dúzia por década, mais as gravadas em 01/01/1900) e as sem data de
 # julgamento, que nenhum filtro de data alcança (95 das 234.289 de "dano moral"; 340.772 das 3.966.815 de "direito" no
@@ -28,8 +31,8 @@ LIMITE_DA_JANELA = 500
 PISO_DATA_JULGAMENTO = date(1990, 1, 1)
 # Passadas extras de cada janela. A única ordem é a da data, "mais recentes" ou "mais antigos", e as decisões do mesmo
 # dia empatam: em 25/12/2026, "dano moral" julgado em 11/03/2025 (171 documentos, 10 por página) trouxe 51 distintos nas
-# 60 primeiras linhas; com 100 por página, em 26/12/2026, os 171. Como no TJBA e no TSE, duas passadas seguidas sem
-# documento novo encerram o repasse antes do máximo.
+# 60 primeiras linhas. Com 500 por página, só o dia com mais de 500 documentos ainda se repassa. Como no TJBA e no TSE,
+# duas passadas seguidas sem documento novo encerram o repasse antes do máximo.
 REPASSADAS = 4
 #: ``buscar_em`` -> valor de ``rdoCampo`` no formulário do portal.
 RDO_CAMPO = {"ementa": "E", "inteiro_teor": "I"}
