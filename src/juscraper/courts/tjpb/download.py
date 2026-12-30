@@ -82,61 +82,79 @@ class LidoDoPortal(CatalogosLidos):
     """O que a instância do raspador já leu do portal: as listas de opções e o token da busca.
 
     O token vem na resposta da lista de classes (:data:`CLASSES_URL`) e vale para todas as buscas da sessão. O portal
-    diz a validade no cookie dele, duas horas a contar da última resposta (medido em 28/12/2026), e a lista só é pedida
-    de novo depois dela ou quando o portal pode ter recusado o token (:meth:`buscar`).
+    diz a validade no cookie dele, duas horas a contar da última resposta (medido em 28/12/2026), e outro só é pedido
+    depois dela ou quando o portal pode ter recusado o guardado (:meth:`buscar`).
     """
 
     def __init__(self) -> None:
         """Começa sem lista nem token."""
         super().__init__()
-        self.classes: requests.Response | None = None
+        self.token: str | None = None
         self.vence: float | None = None
         #: Se o token é de uma busca anterior, e o portal ainda não o aceitou nesta.
         self.token_de_antes = False
+        self._classes: requests.Response | None = None
 
     def nova_busca(self) -> None:
-        """Marca o token guardado como de uma busca anterior."""
-        self.token_de_antes = self.classes is not None
+        """Marca o token como de uma busca anterior e solta a resposta que o trouxe: a lista ilegível não se repete."""
+        self.token_de_antes = self.token is not None
+        self._classes = None
 
     def _anotar_validade(self, resposta: requests.Response) -> None:
         for cookie in resposta.cookies:
             if cookie.name == _COOKIE_DO_PORTAL:
                 self.vence = cookie.expires
 
+    def _pedir_classes(self, request_fn: RequestFn) -> requests.Response:
+        classes = pedir_lista(request_fn, CLASSES_URL)
+        self.token = token_da_resposta(classes)
+        self.token_de_antes = False
+        self._anotar_validade(classes)
+        self._classes = classes
+        return classes
+
     def pedir(self, request_fn: RequestFn, url: str) -> requests.Response:
-        """A lista de ``url``; a de classes é a guardada, enquanto o token dela valer."""
+        """A lista de ``url``; a de classes, se veio com o token desta busca, não é pedida de novo."""
         if url != CLASSES_URL:
             return pedir_lista(request_fn, url)
-        if self.classes is None or (self.vence is not None and time.time() > self.vence - _FOLGA_DA_VALIDADE):
-            classes = pedir_lista(request_fn, url)
-            token_da_resposta(classes)  # a resposta sem token não fica guardada
-            self.classes = classes
-            self.token_de_antes = False
-            self._anotar_validade(classes)
-        return self.classes
+        return self._classes or self._pedir_classes(request_fn)
+
+    def token_valido(self, request_fn: RequestFn) -> str:
+        """O token guardado ou, sem ele ou vencido, um novo."""
+        vencido = self.vence is not None and time.time() > self.vence - _FOLGA_DA_VALIDADE
+        if self.token is None or vencido:
+            return token_da_resposta(self._pedir_classes(request_fn))
+        return self.token
 
     def buscar(self, request_fn: RequestFn, payload: dict) -> requests.Response:
         """O ``POST`` da busca, com o token guardado.
 
         Ao token de outra sessão o portal responde HTTP 500, com a mesma página de qualquer falha dele (medido em
         29/12/2026). O 500 não prova a recusa: com o token de uma busca anterior, o pedido se repete uma vez com outro;
-        com o que acabou de sair do portal, ou que ele já aceitou nesta busca, o erro sobe.
+        com o que acabou de sair do portal, ou que ele já aceitou nesta busca, o erro sobe. O token do 500 não fica
+        guardado: com o portal fora do ar, a busca seguinte pede outro e não se repete.
         """
+        de_antes = self.token_de_antes
         try:
-            resposta = self._enviar(request_fn, payload)
-        except RetryExhaustedError as erro:
-            if erro.status_code != HTTPStatus.INTERNAL_SERVER_ERROR or not self.token_de_antes:
+            return self._enviar(request_fn, payload)
+        except (RetryExhaustedError, requests.HTTPError):
+            if self.token is not None or not de_antes:
                 raise
-            self.classes = None
-            resposta = self._enviar(request_fn, payload)
+        return self._enviar(request_fn, payload)
+
+    def _enviar(self, request_fn: RequestFn, payload: dict) -> requests.Response:
+        headers = {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": self.token_valido(request_fn)}
+        try:
+            resposta = request_fn("POST", SEARCH_URL, json=payload, headers=headers, perfil="cjsg")
+        except (RetryExhaustedError, requests.HTTPError) as erro:
+            # Com ``politica=`` que não repete o 500, o erro é o ``HTTPError``.
+            status = erro.status_code if isinstance(erro, RetryExhaustedError) else erro.response.status_code
+            if status == HTTPStatus.INTERNAL_SERVER_ERROR:
+                self.token = None
+            raise
         self.token_de_antes = False
         self._anotar_validade(resposta)
         return resposta
-
-    def _enviar(self, request_fn: RequestFn, payload: dict) -> requests.Response:
-        token = token_da_resposta(self.pedir(request_fn, CLASSES_URL))
-        headers = {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": token}
-        return request_fn("POST", SEARCH_URL, json=payload, headers=headers, perfil="cjsg")
 
 
 #: O campo com o nome em cada lista de :data:`LISTAS_DE_IDS`.
@@ -375,7 +393,7 @@ def cjsg_download_manager(
     # pede nada.
     @functools.cache
     def preparar() -> InputCJSGTJPB:
-        pedir(CLASSES_URL)
+        lido.token_valido(request_fn)
         return conferir_opcoes(inp, pedir, lido)
 
     pela_do_documento = filtra_pela_data_do_documento(inp.pesquisa)

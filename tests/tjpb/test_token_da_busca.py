@@ -162,3 +162,66 @@ def test_erro_no_meio_da_busca_nao_troca_o_token_que_o_portal_acabou_de_aceitar(
         tjpb.cjsg("dano moral", paginas=range(1, 3))
 
     assert _pedidos() == ["lista", "um", "um", "um"]
+
+
+@responses.activate
+def test_portal_fora_do_ar_so_repete_a_primeira_busca():
+    """O token novo que também levou 500 não fica: as buscas seguintes pedem outro e param no primeiro erro."""
+    for token in ("um", "dois", "tres"):
+        _lista(token)
+    _busca()
+    tjpb = jus.scraper("tjpb", politica={"cjsg": {"max_retries": 1}})
+    tjpb.cjsg("dano moral", paginas=1)
+    responses.remove(responses.POST, SEARCH_URL)
+    _busca(recusa=("um", "dois", "tres"))
+
+    for _ in range(2):
+        with pytest.raises(RetryExhaustedError):
+            tjpb.cjsg("dano moral", paginas=1)
+
+    assert _pedidos() == ["lista", "um", "um", "lista", "dois", "lista", "tres"]
+
+
+@responses.activate
+def test_token_recusado_e_trocado_com_a_politica_que_nao_repete_o_500():
+    _lista("um")
+    _lista("dois")
+    _busca()
+    tjpb = jus.scraper("tjpb", politica={"cjsg": {"retryable_statuses": {429, 503}}})
+    tjpb.cjsg("dano moral", paginas=1)
+    responses.remove(responses.POST, SEARCH_URL)
+    _busca(recusa=("um",))
+
+    tjpb.cjsg("dano moral", paginas=1)
+
+    assert _pedidos() == ["lista", "um", "um", "lista", "dois"]
+
+
+@responses.activate
+def test_lista_de_classes_ilegivel_e_pedida_de_novo_na_busca_seguinte():
+    cookie = {"Set-Cookie": f"XSRF-TOKEN=um; Max-Age={_DUAS_HORAS}; path=/"}
+    responses.add(responses.GET, CLASSES_URL, body="<html></html>", headers=cookie)
+    responses.add(responses.GET, CLASSES_URL, json=[{"id_classe_judicial": 1, "classe": "Apelação"}], headers=cookie)
+    _busca()
+    tjpb = jus.scraper("tjpb")
+    with pytest.warns(UserWarning, match="não pôde ser lida"):
+        tjpb.cjsg("dano moral", paginas=1, id_classe="999")
+
+    with pytest.warns(UserWarning, match="não está na lista"):
+        tjpb.cjsg("dano moral", paginas=1, id_classe="999")
+
+    assert _pedidos() == ["lista", "um", "lista", "um"]
+
+
+@responses.activate
+def test_buscas_seguidas_esperam_o_sleep_time(mocker):
+    _lista("um")
+    _busca()
+    dormir = mocker.patch("juscraper.core.intervalo.time.sleep")
+    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)
+    tjpb = jus.scraper("tjpb", sleep_time=2)
+
+    tjpb.cjsg("dano moral", paginas=1)
+    tjpb.cjsg("dano material", paginas=1)
+
+    assert [chamada.args for chamada in dormir.call_args_list] == [(2,), (2,)]  # lista e busca; busca e busca
