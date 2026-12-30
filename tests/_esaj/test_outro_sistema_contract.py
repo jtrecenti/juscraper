@@ -5,6 +5,7 @@ levados: a movimentação mais nova é "Processo transferido para o PROJUDI". O 
 """
 from __future__ import annotations
 
+import re
 import warnings
 from datetime import date
 from typing import Any
@@ -15,7 +16,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts._esaj.exceptions import ProcessoEmOutroSistemaWarning
-from juscraper.courts._esaj.outro_sistema import avisar_copias_paradas
+from juscraper.courts._esaj.outro_sistema import avisar_copias_paradas, movimentacoes_do_cposg
 from tests._esaj._cpopg_familia_contract import CNJS, registrar_busca
 from tests._esaj._cposg_familia_contract import registrar_cposg, registrar_sem_cposg
 from tests._helpers import classe_da_sigla
@@ -67,6 +68,51 @@ def test_leitura_da_pasta_baixada_tambem_avisa(metodo, tmp_path):
 
     assert _avisos(lambda: getattr(raspador, f"{metodo}_download")(cnj)) == []
     assert len(_avisos(lambda: getattr(raspador, f"{metodo}_parse")(tmp_path))) == 1
+
+
+@pytest.mark.parametrize(
+    ("sigla", "titulo", "descricao"),
+    [
+        ("tjce", "Migração SAJ PJe", "Migrado para o PJe"),
+        ("tjsp", "Remetidos os autos em razão de migração para outro sistema", "Ficam as partes cientificadas"),
+    ],
+)
+@pytest.mark.parametrize("copias", [1, 2])
+@responses.activate
+def test_linha_da_mudanca_na_pagina_do_tribunal_avisa(sigla, titulo, descricao, copias, tmp_path):
+    """A frase vem no título da movimentação, como nas páginas dos dois tribunais em 27/12/2026.
+
+    A linha é a delas, posta numa página sem a mudança. Os arquivos estão fora da pasta do download: o número sai da
+    página, e não do nome da pasta.
+    """
+    cnj = _registrar("tjce", "cpopg")
+    jus.scraper("tjce", download_path=str(tmp_path / "download")).cpopg_download(cnj)
+    [baixado] = (tmp_path / "download").rglob("*.html")
+    linha = (
+        '<tr class="fundoClaro containerMovimentacao"><td class="dataMovimentacao"> 13/11/2023 </td><td></td>'
+        f'<td class="descricaoMovimentacao"> {titulo} <br /><span style="font-style: italic;"> {descricao} </span>'
+        "</td></tr>"
+    )
+    pagina = re.sub(r'(<tbody[^>]*id="tabelaTodasMovimentacoes"[^>]*>)', rf"\1{linha}", baixado.read_text("utf-8"))
+    pasta = tmp_path / "renomeados"
+    pasta.mkdir()
+    for n in range(copias):
+        numero = cnj_ficticio(n + 1, 2020, cnj[18:20], "0001")
+        (pasta / f"copia{n}.html").write_text(pagina.replace(cnj, numero), "utf-8")
+
+    avisos = _avisos(lambda: jus.scraper(sigla).cpopg_parse(pasta))
+
+    assert len(avisos) == 1
+    assert f"{sigla.upper()}: {copias} processo(s)" in avisos[0]
+    assert f"{cnj_ficticio(1, 2020, cnj[18:20], '0001')} (em 13/11/2023)" in avisos[0]
+
+
+def test_numero_que_falta_em_algumas_linhas_sai_do_processo():
+    """A coluna que mistura texto e ``None`` traz ``NaN`` no lugar do ``None``."""
+    movimentacao = {"movimento": "Processo transferido para o PROJUDI", "data": date(2025, 1, 1)}
+    tabela = pd.DataFrame({"id_cnj": ["1", None], "processo": ["1", "2"], "movimentacoes": [[movimentacao]] * 2})
+
+    assert [numero for numero, _, _ in movimentacoes_do_cposg(tabela)] == ["1", "2"]
 
 
 @pytest.mark.parametrize("sigla", ["tjac", "tjal", "tjce"])

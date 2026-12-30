@@ -1,12 +1,14 @@
 """Scraper for the Tribunal de Justiça do Ceará (TJCE)."""
 from __future__ import annotations
 
+from datetime import date
 from importlib import import_module
 from typing import TYPE_CHECKING
 
+from ...common.lacunas import LacunaDaBusca
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cposg import EsajCposgScraper
-from .._esaj.outro_sistema import OutroSistema
+from .._esaj.outro_sistema import CONFERIR_A_TROCA, OutroSistema
 
 if TYPE_CHECKING:
     import requests
@@ -44,6 +46,17 @@ class TJCEScraper(EsajCposgScraper, EsajAcordaoCjsgScraper):
     TRIBUNAL_NAME = "TJCE"
     CPOSG_PATH = "cposg5/"
     OUTRO_SISTEMA = OutroSistema("PJe", "Migração SAJ PJe")
+    LACUNAS_CJSG = (
+        LacunaDaBusca(
+            inicio=date(2024, 1, 1),
+            fim=None,
+            medida_em=date(2026, 12, 27),
+            texto="a busca só tinha as decisões do eSAJ, e o tribunal passou ao PJe, que no DataJud recebia 20% dos "
+            "processos novos do 2º grau em janeiro de 2024 (o primeiro mês medido) e mais da metade em outubro. Os "
+            "acórdãos de novembro eram 5.073 em 2024, 1.762 em 2025 e 227 em 2026, estes quase todos criminais",
+            conferir=CONFERIR_A_TROCA,
+        ),
+    )
 
     def _configure_session(self, session: requests.Session) -> None:
         adaptador: _TJCETLSAdapter = import_module("juscraper.courts.tjce._tls").adaptador_tls_tjce()

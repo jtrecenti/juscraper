@@ -15,7 +15,7 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from ...common.avisos import avisar, listar_com_resto
-from ...common.celula import celula_vazia
+from ...common.celula import celula_vazia, texto_da_celula
 from ...common.texto import chave_de_comparacao
 from .escolha_da_decisao import SINAL_NAO_ENCONTRADO
 from .exceptions import ProcessoEmOutroSistemaWarning
@@ -27,6 +27,8 @@ if TYPE_CHECKING:
 
 _CONDUTAS = "https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html"
 _NUMEROS_NO_AVISO = 5
+CONFERIR_A_TROCA = "conte por órgão julgador e compare com o ComunicaCNJ ou o DataJud, porque o total pode não cair"
+"""O que fazer na lacuna da troca (``LacunaDaBusca.conferir``): o que sobra no eSAJ esconde a falta na conta por mês."""
 
 
 @dataclass(frozen=True)
@@ -89,9 +91,15 @@ def avisar_copias_paradas(
 
 
 def movimentacoes_do_cpopg(tabelas: dict[str, pd.DataFrame]) -> Iterable[tuple[str | None, object, date | None]]:
-    """As movimentações das tabelas do ``cpopg``, para :func:`avisar_copias_paradas`."""
-    colunas = tabelas["movimentacoes"].reindex(columns=["id_cnj", "movimento", "data"])
-    return colunas.itertuples(index=False, name=None)
+    """As movimentações das tabelas do ``cpopg``, para :func:`avisar_copias_paradas`.
+
+    O arquivo fora da pasta do download não tem ``id_cnj``: o número é o da página, em ``basicos``, ou o caminho dele.
+    """
+    basicos = tabelas["basicos"].reindex(columns=["file_path", "processo"])
+    da_pagina = dict(basicos.itertuples(index=False, name=None))
+    colunas = tabelas["movimentacoes"].reindex(columns=["file_path", "id_cnj", "movimento", "data"])
+    for arquivo, id_cnj, movimento, data in colunas.itertuples(index=False, name=None):
+        yield _primeiro_texto(id_cnj, da_pagina.get(arquivo), arquivo), movimento, data
 
 
 def movimentacoes_do_cposg(tabela: pd.DataFrame) -> Iterable[tuple[str | None, object, date | None]]:
@@ -100,4 +108,8 @@ def movimentacoes_do_cposg(tabela: pd.DataFrame) -> Iterable[tuple[str | None, o
     for id_cnj, processo, lista in colunas.itertuples(index=False, name=None):
         # A linha de falha não tem a lista.
         for movimentacao in lista if isinstance(lista, list) else ():
-            yield id_cnj or processo, movimentacao["movimento"], movimentacao["data"]
+            yield _primeiro_texto(id_cnj, processo), movimentacao["movimento"], movimentacao["data"]
+
+
+def _primeiro_texto(*celulas: object) -> str | None:
+    return next((texto for celula in celulas if (texto := texto_da_celula(celula))), None)
