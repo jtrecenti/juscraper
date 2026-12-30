@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/cobertura-por-tribunal.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 29 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está ..." />
-<meta name="description" content="O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 29 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está ..." />
+<meta property="og:description" content="O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 30 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está ..." />
+<meta name="description" content="O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 30 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está ..." />
 
 <link rel="alternate" type="text/markdown" href="cobertura-por-tribunal.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="genindex.html"><link rel="search" title="Buscar" href="search.html"><link rel="next" title="Menos pedidos aos portais" href="pedidos-aos-portais.html"><link rel="prev" title="O que os sistemas dos tribunais fazem sem avisar" href="condutas-dos-sistemas.html">
@@ -480,12 +480,12 @@
         <article role="main" id="furo-main-content">
           <section id="cobertura-por-tribunal">
 <h1>Cobertura por tribunal<a class="headerlink" href="#cobertura-por-tribunal" title="Link para este cabeçalho">¶</a></h1>
-<p>O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 29 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está em <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">O que os sistemas dos tribunais fazem sem avisar</span></a>.</p>
+<p>O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 30 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está em <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">O que os sistemas dos tribunais fazem sem avisar</span></a>.</p>
 <div class="important admonition">
 <p class="admonition-title">Estes números envelhecem</p>
 <p>As bases mudam toda semana: o que faltava pode ter entrado, e outra parte pode ter parado. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior.</p>
 </div>
-<p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJAC, do TJAL, do TJAM, do TJBA, do TJCE, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO, emitem um <code class="docutils literal notranslate"><span class="pre">BuscaIncompletaWarning</span></code> quando a busca alcança o período com falta, inclusive a busca sem data final. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: <code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=BuscaIncompletaWarning)</span></code>, com a classe importada de <code class="docutils literal notranslate"><span class="pre">juscraper.common.exceptions</span></code>.</p>
+<p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJAC, do TJAL, do TJAM, do TJBA, do TJCE, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO, emitem um <code class="docutils literal notranslate"><span class="pre">BuscaIncompletaWarning</span></code> quando a busca alcança o período com falta, inclusive a busca sem data final. O <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> do Falcão faz o mesmo no TRT10, no TRT14 e no TRT16, conforme os tribunais e a coleção da busca. No STM, o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> avisa quando a busca alcança os últimos 60 dias. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: <code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=BuscaIncompletaWarning)</span></code>, com a classe importada de <code class="docutils literal notranslate"><span class="pre">juscraper.common.exceptions</span></code>.</p>
 <section id="como-medimos">
 <h2>Como medimos<a class="headerlink" href="#como-medimos" title="Link para este cabeçalho">¶</a></h2>
 <p>Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num período e os procuramos, pelo número, na busca do tribunal. Também comparamos o total de decisões de alguns meses com o dos mesmos meses de anos anteriores.</p>
@@ -569,22 +569,27 @@
 <td><p>Tudo depois disso: 11 de 11 em novembro (74% a 100%). E quase tudo em outubro de 2025: 10 de 11 (62% a 98%)</p></td>
 <td><p>Março de 2021: 0 de 7 faltam no 2º grau. Nas turmas recursais, 5 casos não bastam para dizer</p></td>
 </tr>
-<tr class="row-even"><td><p>Falcão, TRT14</p></td>
-<td><p>Até outubro de 2026</p></td>
-<td><p>Acórdãos, sentenças e monocráticas de novembro de 2026: 5 de 5 (57% a 100%)</p></td>
+<tr class="row-even"><td><p>Falcão, TRT10</p></td>
+<td><p>Até meados de novembro de 2026</p></td>
+<td><p>Nenhum acórdão, sentença ou monocrática juntado em dezembro de 2026, até o dia 29. Só contagem, sem sorteio de processos</p></td>
 <td><p>Não medido</p></td>
 </tr>
-<tr class="row-odd"><td><p>Falcão, TRT16</p></td>
-<td><p>Acórdãos até antes de outubro de 2026</p></td>
-<td><p>Acórdãos de outubro e novembro de 2026: 5 de 5 (57% a 100%). O mês em que param não foi medido</p></td>
+<tr class="row-odd"><td><p>Falcão, TRT14</p></td>
+<td><p>Até o fim de outubro de 2026</p></td>
+<td><p>Acórdãos, sentenças e monocráticas de novembro de 2026: 5 de 5 (57% a 100%). Em dezembro, também zero</p></td>
 <td><p>Não medido</p></td>
 </tr>
-<tr class="row-even"><td><p>STF</p></td>
+<tr class="row-even"><td><p>Falcão, TRT16</p></td>
+<td><p>Acórdãos até março de 2026</p></td>
+<td><p>Quase todos os acórdãos desde abril de 2026. Dos de outubro e novembro, faltam 5 de 5 (57% a 100%)</p></td>
+<td><p>Não medido</p></td>
+</tr>
+<tr class="row-odd"><td><p>STF</p></td>
 <td><p>Uma linha pode reunir várias decisões iguais</p></td>
 <td><p>No 1º semestre de 2025, a busca tem 46% das decisões colegiadas e 63% das monocráticas da estatística do tribunal. Só uma parte da diferença vem das decisões reunidas</p></td>
 <td><p>De 40 <em>habeas corpus</em> de 2009 a 2012, 11 não aparecem (não sabemos quantos têm decisão)</p></td>
 </tr>
-<tr class="row-odd"><td><p>STM</p></td>
+<tr class="row-even"><td><p>STM</p></td>
 <td><p>Até cerca de dois meses atrás</p></td>
 <td><p>O acórdão entra depois da publicação: 2 de 8 julgados de outubro e novembro de 2026 faltavam (7% a 59%)</p></td>
 <td><p>Março e abril de 2021: 0 de 5 faltam</p></td>
@@ -656,7 +661,7 @@
 <td><p>Os TREs não foram medidos</p></td>
 </tr>
 <tr class="row-even"><td><p>Falcão, TRT10</p></td>
-<td><p>Usado como controle: 0 de 6 faltam</p></td>
+<td><p>Usado como controle: 0 de 6 faltam. A falta desde meados de novembro está na tabela acima</p></td>
 <td><p>Não medido</p></td>
 <td><p>Os demais TRTs não foram conferidos pelo número</p></td>
 </tr>
@@ -676,7 +681,7 @@
 <span class="n">antes</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">agora</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"tribunal"</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">"_2025"</span><span class="p">,</span> <span class="s2">"_2026"</span><span class="p">))</span>
 </pre></div>
 </div>
-<p>O zero é sinal de que o tribunal parou de entrar na base, e a queda grande pede cuidado. Entre novembro de 2025 e novembro de 2026, estes volumes mudaram muito, e não sabemos por quê. A data é a da juntada:</p>
+<p>O zero é sinal de que o tribunal parou de entrar na base, e a queda grande pede cuidado. O TRT10 caiu em novembro de 2026 porque parou no meio do mês. Entre novembro de 2025 e novembro de 2026, estes outros volumes mudaram muito, e não sabemos por quê. A data é a da juntada:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -701,16 +706,6 @@
 <td><p>Monocráticas</p></td>
 <td class="text-right"><p>3.734</p></td>
 <td class="text-right"><p>1.068</p></td>
-</tr>
-<tr class="row-odd"><td><p>TRT10</p></td>
-<td><p>Monocráticas</p></td>
-<td class="text-right"><p>4.998</p></td>
-<td class="text-right"><p>1.614</p></td>
-</tr>
-<tr class="row-even"><td><p>TRT10</p></td>
-<td><p>Sentenças</p></td>
-<td class="text-right"><p>9.756</p></td>
-<td class="text-right"><p>4.255</p></td>
 </tr>
 <tr class="row-odd"><td><p>TRT17</p></td>
 <td><p>Monocráticas</p></td>

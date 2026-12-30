@@ -572,6 +572,9 @@ resultado e as pedidas são baixadas de novo, com <code class="docutils literal 
 busca dividida, a primeira sessão fixa o fim das janelas
 (<code class="docutils literal notranslate"><span class="pre">data_juntada_fim</span></code> ou a data de hoje), e o que for juntado depois
 fica de fora.</p>
+<p>O TRT10, o TRT14 e o TRT16 (este só nos acórdãos) pararam de entrar na base em
+2026: a busca que alcança o período emite um <code class="docutils literal notranslate"><span class="pre">BuscaIncompletaWarning</span></code>. Para
+conferir os outros, use <a class="reference internal" href="#juscraper.aggregators.falcao.client.FalcaoScraper.contar_por_tribunal" title="juscraper.aggregators.falcao.client.FalcaoScraper.contar_por_tribunal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">contar_por_tribunal()</span></code></a>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">prioridade</span></code> são conferidos
 nas listas do site antes da busca, sem diferença de acento e de caixa. As
 listas da coleção vêm num pedido só, na primeira busca que filtra por um

@@ -86,6 +86,10 @@ busca dividida, a primeira sessão fixa o fim das janelas
 (`data_juntada_fim` ou a data de hoje), e o que for juntado depois
 fica de fora.
 
+O TRT10, o TRT14 e o TRT16 (este só nos acórdãos) pararam de entrar na base em
+2026: a busca que alcança o período emite um `BuscaIncompletaWarning`. Para
+conferir os outros, use [`contar_por_tribunal()`](#juscraper.aggregators.falcao.client.FalcaoScraper.contar_por_tribunal).
+
 `relator`, `orgao_julgador`, `classe` e `prioridade` são conferidos
 nas listas do site antes da busca, sem diferença de acento e de caixa. As
 listas da coleção vêm num pedido só, na primeira busca que filtra por um

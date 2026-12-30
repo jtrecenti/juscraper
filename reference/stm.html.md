@@ -133,6 +133,9 @@ campo de `buscar_em`, sem operadores nem curingas, e aceita
 aspas emite `UserWarning`, e o lado que falta do intervalo vira
 01/01/1990 ou hoje, também com aviso.
 
+O acórdão só entra na busca depois de publicado: a que alcança os últimos
+60 dias emite um `BuscaIncompletaWarning`.
+
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido.

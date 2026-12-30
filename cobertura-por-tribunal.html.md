@@ -1,6 +1,6 @@
 # Cobertura por tribunal
 
-O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 29 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está em [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.html.md).
+O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 30 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está em [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.html.md).
 
 ```rst
 As bases mudam toda semana: o que faltava pode ter entrado, e outra parte pode ter parado. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior.
@@ -8,7 +8,7 @@ As bases mudam toda semana: o que faltava pode ter entrado, e outra parte pode t
 Estes números envelhecem
 ```
 
-O `cjsg` do TJAC, do TJAL, do TJAM, do TJBA, do TJCE, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o `cjpg` do TJTO, emitem um `BuscaIncompletaWarning` quando a busca alcança o período com falta, inclusive a busca sem data final. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: `warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)`, com a classe importada de `juscraper.common.exceptions`.
+O `cjsg` do TJAC, do TJAL, do TJAM, do TJBA, do TJCE, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o `cjpg` do TJTO, emitem um `BuscaIncompletaWarning` quando a busca alcança o período com falta, inclusive a busca sem data final. O `listar_decisoes` do Falcão faz o mesmo no TRT10, no TRT14 e no TRT16, conforme os tribunais e a coleção da busca. No STM, o `cjsg` avisa quando a busca alcança os últimos 60 dias. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: `warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)`, com a classe importada de `juscraper.common.exceptions`.
 
 ## Como medimos
 
@@ -36,8 +36,9 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 | TJRO          | Tudo o que conferimos, menos 12 dias         | De 24/10 a 04/11/2026: 3 decisões, contra 2.393 nos mesmos dias de 2025. Dos 12 processos sorteados, faltam 4 (14% a 61%), todos julgados nesses dias                                                                                                                            | Março de 2021: 0 de 12 faltam                                                                                       |
 | TJRS          | Até setembro de 2026                         | A maior parte desde 02/10/2026: 15 de 18 (61% a 94%). Em agosto, 0 de 9                                                                                                                                                                                                          | Acórdãos de 2023 e 2024: 1 de 18 falta (1% a 26%)                                                                   |
 | TJTO          | Até 15/10/2026                               | Tudo depois disso: 11 de 11 em novembro (74% a 100%). E quase tudo em outubro de 2025: 10 de 11 (62% a 98%)                                                                                                                                                                      | Março de 2021: 0 de 7 faltam no 2º grau. Nas turmas recursais, 5 casos não bastam para dizer                        |
-| Falcão, TRT14 | Até outubro de 2026                          | Acórdãos, sentenças e monocráticas de novembro de 2026: 5 de 5 (57% a 100%)                                                                                                                                                                                                      | Não medido                                                                                                          |
-| Falcão, TRT16 | Acórdãos até antes de outubro de 2026        | Acórdãos de outubro e novembro de 2026: 5 de 5 (57% a 100%). O mês em que param não foi medido                                                                                                                                                                                   | Não medido                                                                                                          |
+| Falcão, TRT10 | Até meados de novembro de 2026               | Nenhum acórdão, sentença ou monocrática juntado em dezembro de 2026, até o dia 29. Só contagem, sem sorteio de processos                                                                                                                                                         | Não medido                                                                                                          |
+| Falcão, TRT14 | Até o fim de outubro de 2026                 | Acórdãos, sentenças e monocráticas de novembro de 2026: 5 de 5 (57% a 100%). Em dezembro, também zero                                                                                                                                                                            | Não medido                                                                                                          |
+| Falcão, TRT16 | Acórdãos até março de 2026                   | Quase todos os acórdãos desde abril de 2026. Dos de outubro e novembro, faltam 5 de 5 (57% a 100%)                                                                                                                                                                               | Não medido                                                                                                          |
 | STF           | Uma linha pode reunir várias decisões iguais | No 1º semestre de 2025, a busca tem 46% das decisões colegiadas e 63% das monocráticas da estatística do tribunal. Só uma parte da diferença vem das decisões reunidas                                                                                                           | De 40 *habeas corpus* de 2009 a 2012, 11 não aparecem (não sabemos quantos têm decisão)                             |
 | STM           | Até cerca de dois meses atrás                | O acórdão entra depois da publicação: 2 de 8 julgados de outubro e novembro de 2026 faltavam (7% a 59%)                                                                                                                                                                          | Março e abril de 2021: 0 de 5 faltam                                                                                |
 
@@ -55,7 +56,7 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 | TJRR          | Novembro de 2026: 0 de 8 faltam                                                                         | Março de 2021: 1 de 6 falta (3% a 56%), de turma recursal                                                  |                                                                                                                 |
 | TJSC          | Novembro de 2026: 0 de 8 faltam no 2º grau                                                              | Março de 2021: 0 de 8                                                                                      | As decisões de varas e juizados só entraram em novembro de 2026. Filtre `tipo_documento` para comparar períodos |
 | TSE           | 20/10 a 20/11/2026: 0 de 24 faltam                                                                      | Março e abril de 2021 e de 2025: 0 de 48                                                                   | Os TREs não foram medidos                                                                                       |
-| Falcão, TRT10 | Usado como controle: 0 de 6 faltam                                                                      | Não medido                                                                                                 | Os demais TRTs não foram conferidos pelo número                                                                 |
+| Falcão, TRT10 | Usado como controle: 0 de 6 faltam. A falta desde meados de novembro está na tabela acima               | Não medido                                                                                                 | Os demais TRTs não foram conferidos pelo número                                                                 |
 
 **TJSP.** O eSAJ continua no ar com as áreas que ainda não passaram ao eproc, e `fonte="ambos"` busca nos dois. As datas de cada área e as contagens estão em [Tribunal que troca de sistema](condutas-dos-sistemas.html.md#tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-so-uma-parte-das-decisoes). Não sorteamos decisões do TJSP nesta medição.
 
@@ -74,15 +75,13 @@ agora = falcao.contar_por_tribunal(data_juntada_inicio="2026-11-01", data_juntad
 antes.merge(agora, on="tribunal", suffixes=("_2025", "_2026"))
 ```
 
-O zero é sinal de que o tribunal parou de entrar na base, e a queda grande pede cuidado. Entre novembro de 2025 e novembro de 2026, estes volumes mudaram muito, e não sabemos por quê. A data é a da juntada:
+O zero é sinal de que o tribunal parou de entrar na base, e a queda grande pede cuidado. O TRT10 caiu em novembro de 2026 porque parou no meio do mês. Entre novembro de 2025 e novembro de 2026, estes outros volumes mudaram muito, e não sabemos por quê. A data é a da juntada:
 
 | Tribunal   | Tipo         |   2025 |   2026 |
 |------------|--------------|--------|--------|
 | TRT3       | Monocráticas |  3.915 | 14.542 |
 | TRT6       | Monocráticas |  4.173 |  1.227 |
 | TRT8       | Monocráticas |  3.734 |  1.068 |
-| TRT10      | Monocráticas |  4.998 |  1.614 |
-| TRT10      | Sentenças    |  9.756 |  4.255 |
 | TRT17      | Monocráticas |  3.497 |  1.698 |
 
 Em novembro de 2025, o TRT16 e o TRT19 não tinham nenhuma monocrática. Contagens de 28/12/2026.

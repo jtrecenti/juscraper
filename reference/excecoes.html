@@ -1088,8 +1088,8 @@ este aviso: <code class="docutils literal notranslate"><span class="pre">warning
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.common.exceptions.</span></span><span class="sig-name descname"><span class="pre">BuscaIncompletaWarning</span></span><a class="headerlink" href="#juscraper.common.exceptions.BuscaIncompletaWarning" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
 <p>Aviso de que a busca alcança um período em que a busca do portal tinha poucas decisões ou nenhuma.</p>
-<p>Sai no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dos tribunais com <code class="docutils literal notranslate"><span class="pre">LACUNAS_CJSG</span></code> e no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO, com a data da medição, uma vez por
-chamada. Subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, para silenciar só este aviso:
+<p>Sai no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dos tribunais com <code class="docutils literal notranslate"><span class="pre">LACUNAS_CJSG</span></code> e do STM, no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO e no <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> do
+Falcão, com a data da medição, uma vez por chamada. Subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, para silenciar só este aviso:
 <code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=BuscaIncompletaWarning)</span></code>.</p>
 </dd></dl>
 
