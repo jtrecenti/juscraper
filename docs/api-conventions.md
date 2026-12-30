@@ -1330,6 +1330,41 @@ com `PastaRecusadaError` ("parâmetros que diferem: tipo"), em vez de juntar
 páginas só de ementas a páginas de ementas e acórdãos. Para continuá-la,
 repita a chamada com `tipo=["EMENTA"]`.
 
+### Downloads de documento: só o método em lote (depois da 0.7.0)
+
+Cada download tinha dois métodos, um para um documento e outro para vários.
+Fica só o de vários, que também serve para um. Os métodos abaixo, publicados
+na 0.7.0, saíram, e chamá-los levanta `AttributeError`:
+
+| Onde | Antes | Depois |
+| --- | --- | --- |
+| TJCE, TJMS, TJSP | `baixar_acordao(cd_acordao, cd_foro)` | `baixar_acordaos` |
+| TJAC, TJAL, TJAM, TJSP | `baixar_acordao_por_processo(processo, data_julgamento)` | `baixar_acordaos_por_processo` |
+| TJMS, TJSP | `baixar_sentenca(cd_processo, cd_foro, cd_documento, nm_alias)` | `baixar_sentencas` |
+| STM | `baixar_inteiro_teor(url_inteiro_teor)` | `baixar_inteiros_teores` |
+| TSE | `baixar_inteiro_teor(codigo_decisao)` | `baixar_inteiros_teores` |
+
+```python
+# Antes
+caminho = tjsp.baixar_acordao("2435067", "9061")
+
+# Depois
+um = pd.DataFrame([{"cd_acordao": "2435067", "cd_foro": "9061"}])
+caminho = tjsp.baixar_acordaos(um)["caminho_acordao"].iloc[0]
+```
+
+- **Falha.** O método antigo levantava uma exceção. O lote devolve a linha com
+  o caminho vazio e o `motivo_falha`: troque o `try`/`except` pela conferência
+  dessa coluna. As exceções que ainda sobem estão em
+  [Baixar um documento só](#baixar-um-documento-so).
+- **Colunas.** As que cada método pede estão em
+  [Baixar um documento só](#baixar-um-documento-so).
+- **Arquivos.** O nome e a pasta não mudam: o que já foi baixado é
+  reaproveitado sem pedido.
+
+Saíram sem período de deprecação, por decisão do mantenedor antes da 1.0, para
+simplificar a API.
+
 ### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 
 Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só
@@ -2644,30 +2679,80 @@ As funções auxiliares `cjsg_n_results(html)` e `cjpg_n_results(html)`
 ficam expostas em `juscraper.courts._esaj.parse` e
 `juscraper.courts._esaj.cjpg_parse`, para quem já tem o HTML bruto.
 
+## Baixar um documento só
+
+Os métodos de download de documento são sempre em lote: recebem uma tabela e
+devolvem as mesmas linhas com o caminho do arquivo e o `motivo_falha`. Para
+um documento só, passe uma linha da busca:
+
+```python
+tjsp = jus.scraper("tjsp")
+df = tjsp.cjsg("dano moral", paginas=1)
+baixado = tjsp.baixar_acordaos(df.head(1))
+baixado["caminho_acordao"].iloc[0]
+```
+
+Sem a busca, monte a tabela com o que identifica o documento:
+
+```python
+import pandas as pd
+
+baixado = tjsp.baixar_acordaos(pd.DataFrame([{"cd_acordao": "2435067", "cd_foro": "9061"}]))
+baixado[["caminho_acordao", "motivo_falha"]]
+```
+
+| Onde | Método | Colunas mínimas |
+| --- | --- | --- |
+| TJCE, TJMS, TJSP | `baixar_acordaos` | `cd_acordao`, `cd_foro` |
+| TJSP, acórdão do eproc | `baixar_acordaos` | `id_jurisprudencia`, `fonte` (com o valor `"eproc"`) |
+| TJAC, TJAL, TJAM, TJSP | `baixar_acordaos_por_processo` | `processo`, `data_julgamento` (melhor também com `data_publicacao` e `tipo_decisao`) |
+| TJMS, TJSP | `baixar_sentencas` | `cd_processo`, `cd_foro`, `nm_alias` (pode ser `None`), `cd_documento` |
+| TJBA | `baixar_acordaos` | `hash` |
+| TJGO | `baixar_acordaos` | `id_arquivo` |
+| TJMG | `baixar_acordaos` | `id_acordao` |
+| TJMG | `baixar_sentencas` | `id_sentenca` |
+| TJPB, TJPI, TJPR | `baixar_acordaos` | `id_documento` |
+| TJRJ | `baixar_acordaos` | `arq_ged` |
+| TJSC, TRF2, TRF4 | `baixar_acordaos` | `id_jurisprudencia` |
+| TJTO | `baixar_acordaos` | `uuid` |
+| TRF3 | `baixar_acordaos` | `processo`, `data_publicacao` |
+| STF | `baixar_acordaos` | `inteiro_teor_url` |
+| STF | `baixar_pecas` | `url_peca` |
+| STF | `baixar_documentos_audiencias` | `url_documento` |
+| STM | `baixar_inteiros_teores` | `url_inteiro_teor` |
+| TSE | `baixar_inteiros_teores` | `codigo_decisao`, ou uma lista: `baixar_inteiros_teores(["3400524"])` |
+
+A falha do download não levanta exceção: o caminho sai vazio, e o
+`motivo_falha` diz o motivo. Para ver a mensagem do erro, ligue o log antes:
+`logging.basicConfig()` e
+`logging.getLogger("juscraper").setLevel(logging.INFO)`. Continuam levantando
+exceção a tabela sem as colunas pedidas e a falta de um programa na máquina
+(o extra do Playwright, o Chrome). Passe os códigos como texto, porque os
+longos perdem dígitos como número.
+
 ## Inteiro teor dos acórdãos (eSAJ)
 
 O `cjsg` devolve a ementa e o `cd_acordao`, e não a decisão completa. Há
-dois caminhos para baixar o PDF do acórdão e devolver o caminho do arquivo:
+dois caminhos para baixar o PDF do acórdão:
 
-- `baixar_acordao(cd_acordao, cd_foro)`, no TJCE, no TJMS e no TJSP, recebe
-  os códigos da linha do `cjsg`: um pedido por acórdão.
-- `baixar_acordao_por_processo(processo, data_julgamento)`, no TJAC, no
-  TJAL, no TJAM e no TJSP, segue as movimentações do processo. É o único
+- `baixar_acordaos(df)`, no TJCE, no TJMS e no TJSP, usa os códigos da linha
+  do `cjsg` (`cd_acordao` e `cd_foro`): um pedido por acórdão.
+- `baixar_acordaos_por_processo(df)`, no TJAC, no TJAL, no TJAM e no TJSP,
+  segue as movimentações do processo. É o único
   caminho no TJAC, no TJAL e no TJAM, onde o caminho direto pede um
   reCAPTCHA. No TJSP, serve a quem tem o número do processo e a data de
   julgamento, mas não o `cd_acordao`.
 
-Cada um tem uma versão em lote para um DataFrame do `cjsg`
-(`baixar_acordaos` e `baixar_acordaos_por_processo`), que acrescenta
-`caminho_acordao` e `motivo_falha` às linhas.
+Os dois recebem um DataFrame do `cjsg` e acrescentam `caminho_acordao` e
+`motivo_falha` às linhas.
 
 **PDF que já está na pasta.** Todo download de PDF (esses dois caminhos,
-`baixar_sentenca(s)`, `baixar_inteiro(s)_teor(es)` do TSE e do STM) confere
+`baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM) confere
 o destino antes. Um arquivo que começa com `%PDF-` volta com o seu caminho
 e sem pedido (no TSE, também sem a espera de 10 s); assim, rodar a mesma
 chamada de novo baixa só o que falta. Um arquivo vazio, ou que não começa
 com `%PDF-` (uma página HTML), é baixado de novo. Em
-`baixar_acordao_por_processo`, o processo ainda é buscado para achar o
+`baixar_acordaos_por_processo`, o processo ainda é buscado para achar o
 documento; só a pasta e o PDF são pulados.
 
 No TJAC, no TJAL e no TJAM, `getArquivo.do` devolve um reCAPTCHA mesmo com
@@ -2677,9 +2762,9 @@ movimentações do processo.
 ### Direto pelo `cd_acordao` (TJCE, TJMS e TJSP)
 
 Nesses tribunais, o caminho direto do `cjsg` funciona sem login e sem
-captcha. `baixar_acordao(cd_acordao, cd_foro)` faz um pedido a
-`cjsg/getArquivo.do` e grava `<diretorio>/acordaos/<cd_acordao>.pdf`.
-`baixar_acordaos(df)` lê as colunas `cd_acordao` e `cd_foro`:
+captcha. `baixar_acordaos(df)` lê as colunas `cd_acordao` e `cd_foro`, faz um
+pedido a `cjsg/getArquivo.do` por linha e grava
+`<diretorio>/acordaos/<cd_acordao>.pdf`:
 
 ```python
 import juscraper as jus
@@ -2701,10 +2786,8 @@ O `cd_acordao` já identifica a decisão, acórdão ou monocrática; por isso, n
 há escolha por data. O PDF da monocrática também vai para `caminho_acordao`.
 Quando o tribunal responde com uma página HTML em vez do PDF ("Arquivo não
 localizado" para um código desconhecido, ou uma página de captcha ou de
-login), `baixar_acordao` levanta `DocumentoNaoPdfError`, de
-`juscraper.courts._esaj.pasta`, e não grava nada; em `baixar_acordaos`, a
-linha recebe `nao_pdf`. Um código vazio ou que não tem só dígitos levanta
-`EntradaInvalidaError` (`entrada_invalida`) antes de qualquer pedido.
+login), nada é gravado e a linha recebe `nao_pdf`. A linha com código vazio ou
+que não tem só dígitos recebe `entrada_invalida`, sem pedido.
 
 ### Acórdãos do eproc (TJSP)
 
@@ -2723,26 +2806,25 @@ df = tjsp.baixar_acordaos(df)
   veio em `<diretorio>/acordaos/<id_jurisprudencia>.html`, com o relatório, os
   votos, a ementa, o acórdão e, quando há, o extrato da ata.
   `juscraper.common.texto.html_para_texto` tira o texto dela.
-- **Um documento só.** `baixar_acordao_eproc(id_jurisprudencia)`.
+- **Um documento só.** Uma tabela com `id_jurisprudencia` e `fonte="eproc"`
+  ([exemplo](#baixar-um-documento-so)).
 - **Pausa.** 3 s ou mais entre dois pedidos ao eproc, mesmo com `sleep_time`
   menor. O pedido que o firewall recusa se repete uma vez, 5 minutos depois. O
   bloqueio de um dos sistemas encerra o lote inteiro: para seguir com
   o outro, passe só as linhas dele.
 - **Tabela lida de CSV.** Use `dtype={"id_jurisprudencia": str}`: o id tem 30
   dígitos, e como número perde os últimos (`entrada_invalida`).
-- **Erros.** O id que o portal não conhece recebe `resposta_inesperada`
-  (`PaginaInesperadaError` em `baixar_acordao_eproc`).
+- **Erros.** O id que o portal não conhece recebe
+  `resposta_inesperada`.
 
 `baixar_acordaos_por_processo` e `baixar_sentencas` continuam só do eSAJ: neles,
 a linha do eproc sai com `entrada_invalida`, sem pedido.
 
 ### Pelas movimentações do processo (TJAC, TJAL, TJAM e TJSP)
 
-`baixar_acordao_por_processo(processo, data_julgamento)` segue as
-movimentações do processo na consulta de segundo grau, como o pacote de R
+`baixar_acordaos_por_processo(df)` segue as movimentações do processo na consulta de segundo grau, como o pacote de R
 [`tjsp`](https://github.com/jjesusfilho/tjsp), de José de Jesus Filho, faz
-em `tjsp_baixar_acordaos_cposg`: sem login e sem captcha.
-`baixar_acordaos_por_processo(df)` lê as colunas `processo`,
+em `tjsp_baixar_acordaos_cposg`: sem login e sem captcha. Lê as colunas `processo`,
 `data_julgamento`, `data_publicacao` e `tipo_decisao` da saída do `cjsg`, de
 acórdãos ou de monocráticas:
 
@@ -2778,26 +2860,22 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
   do texto fica com quem chama. PDFs longos (100 páginas ou mais nas
   câmaras criminais do TJSP) são um único acórdão com votos longos, e não um
   pedaço maior dos autos.
-- **Erros.** Todas as exceções abaixo são importadas de
-  `juscraper.courts._esaj.acordao`.
-  - `ProcessoNaoEncontradoError` quando a consulta pública não mostra o
+- **Falhas.** Os valores de `motivo_falha` próprios deste caminho:
+  - `nao_encontrado` quando a consulta pública não mostra o
     processo: o eSAJ responde do mesmo jeito para um número que não existe e
     para um processo em segredo de justiça.
-  - `AcordaoNaoEncontradoError` quando nenhum documento acessível
-    corresponde à decisão da linha; a mensagem diz por quê e conta os
+  - `sem_acordao` quando nenhum documento acessível corresponde à decisão da
+    linha; a mensagem no log diz por quê e conta os
     documentos que pediram a senha do processo.
-  - `RespostaNaoPdfError` quando o endereço do PDF responde com outra coisa
+  - `nao_pdf` quando o endereço do PDF responde com outra coisa
     (nada é gravado).
-  - `RespostaInesperadaError` quando uma página não está no formato
+  - `resposta_inesperada` quando uma página não está no formato
     conhecido.
-  - `EntradaInvalidaError`, um `ValueError`, quando `processo` não tem 20
+  - `entrada_invalida` quando `processo` não tem 20
     dígitos, `data_julgamento` está vazio (`None`, `NaN`, `NaT`), uma das
     datas está num formato desconhecido ou é impossível (31/02), ou
     `tipo_decisao` não é `"acordao"` nem `"monocratica"`; nenhum pedido é feito.
-  - Em `baixar_acordaos_por_processo`, esses erros viram os valores de
-    `motivo_falha` `nao_encontrado`, `sem_acordao`, `nao_pdf`,
-    `resposta_inesperada` e `entrada_invalida`; um PDF que não pôde ser
-    gravado no disco vira `erro_de_gravacao`.
+  - `erro_de_gravacao` quando o PDF não pôde ser gravado no disco.
   - No TJSP, uma linha que veio do eproc (`fonte="eproc"`, do `cjsg` com
     `fonte="eproc"` ou `"ambos"`) vira `entrada_invalida` sem pedido: o
     acórdão dela não está no eSAJ. A conferência lê a coluna `fonte`; por
@@ -2820,7 +2898,7 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
 
 Dois métodos baixam em PDF os documentos públicos do primeiro grau, sem login
 e sem captcha: o `download_pecas` do `cpopg`, no TJSP, no TJAC, no TJAL, no
-TJAM e no TJCE, e o `baixar_sentenca` do `cjpg`, no TJSP e no TJMS. Os
+TJAM e no TJCE, e o `baixar_sentencas` do `cjpg`, no TJSP e no TJMS. Os
 documentos que pedem a senha do processo ficam de fora (ver
 jtrecenti/juscraper#481).
 
@@ -2870,10 +2948,8 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
 
 **Sentenças do `cjpg`.** Cada linha do `cjpg` tem os quatro códigos do link
 "Visualizar Inteiro Teor": `cd_processo`, `cd_foro`, `nm_alias` (muitas
-vezes vazio) e `cd_documento`. `baixar_sentenca(cd_processo, cd_foro,
-cd_documento, nm_alias)` usa esses códigos para baixar o PDF da sentença, e
-`baixar_sentencas(df)` faz o mesmo para cada linha de um DataFrame do
-`cjpg`, acrescentando `caminho_sentenca` e `motivo_falha`:
+vezes vazio) e `cd_documento`. `baixar_sentencas(df)` usa esses códigos para
+baixar o PDF de cada linha e acrescenta `caminho_sentenca` e `motivo_falha`:
 
 ```python
 df = tjsp.cjpg("atraso de voo", paginas=1)
@@ -2884,9 +2960,8 @@ df[["cd_processo", "cd_documento", "caminho_sentenca", "motivo_falha"]]
 O PDF vai para `<diretorio>/sentencas/<cd_processo>_<cd_documento>.pdf`.
 Cada sentença leva dois pedidos (`cjpg/obterArquivo.do`, que redireciona
 para a pasta, e o PDF), em qualquer sessão, espaçados por `sleep_time`; uma
-sentença cujo PDF já está na pasta não leva nenhum. Um código fora do
-formato do eSAJ levanta `EntradaInvalidaError` antes de qualquer pedido; em
-`baixar_sentencas`, ele vira `motivo_falha="entrada_invalida"`. Os outros
+sentença cujo PDF já está na pasta não leva nenhum. A linha com um código fora
+do formato do eSAJ sai com `motivo_falha="entrada_invalida"`, sem pedido. Os outros
 valores são `nao_pdf`, `resposta_inesperada`, `erro_de_gravacao` (o PDF não
 pôde ser gravado no disco) e os motivos de rede de
 `juscraper.core.failures.MOTIVOS_FALHA`. A coluna de texto `decisao` do
@@ -2898,16 +2973,16 @@ Os caminhos são os de `tjsp_baixar_doc_movimentacao` e
 [`tjsp`](https://github.com/jjesusfilho/tjsp), de José de Jesus Filho. Eles
 ficam em `juscraper.courts._esaj.pasta`.
 
-O TJMS tem o mesmo `cjpg`, com os mesmos filtros e colunas, e os mesmos
-`baixar_sentenca` e `baixar_sentencas`. O limite de 120 caracteres de
+O TJMS tem o mesmo `cjpg`, com os mesmos filtros e colunas, e o mesmo
+`baixar_sentencas`. O limite de 120 caracteres de
 `pesquisa` (`QueryTooLongError`) vale só para o TJSP, onde foi medido.
 `listar_varas` e `grau="1"` em `listar_classes` e `listar_assuntos` existem
 nos dois tribunais, que compartilham o formulário do `cjpg`.
 
 **Sentenças do TJMG.** O portal não mostra o texto na busca: o `inteiro_teor`
 do `cjpg` sai vazio, e o arquivo vem à parte, em PDF ou em HTML, conforme o
-sistema de origem. `baixar_sentenca(id_sentenca)` e `baixar_sentencas(df)`
-usam a coluna `id_sentenca` do `cjpg`, com as mesmas `caminho_sentenca` e
+sistema de origem. `baixar_sentencas(df)`
+usa a coluna `id_sentenca` do `cjpg`, com as mesmas `caminho_sentenca` e
 `motivo_falha`. O arquivo vai para `<diretorio>/sentencas/<id_sentenca>.pdf`
 (ou `.html`), num pedido só e sem captcha. Parte das sentenças antigas não abre
 nem no navegador e sai com `nao_pdf`.

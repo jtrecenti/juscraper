@@ -1,4 +1,4 @@
-"""Integração de ``baixar_acordao_por_processo`` e ``baixar_acordaos_por_processo`` do TJAL.
+"""Integração de ``baixar_acordaos_por_processo`` do TJAL.
 
 Os processos são os dos samples de ``test_acordao_contract.py``: a apelação
 0724125-83.2025.8.02.0001 e os embargos de declaração 0741201-23.2025.8.02.0001,
@@ -12,6 +12,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjal.client import TJALScraper
+from tests._baixar_um import baixar_um
 
 pytestmark = pytest.mark.integration
 
@@ -26,7 +27,7 @@ def tjal() -> TJALScraper:
 
 
 def test_baixar_acordao_por_processo(tjal: TJALScraper, tmp_path):
-    caminho = tjal.baixar_acordao_por_processo(APELACAO, JULGAMENTO, diretorio=str(tmp_path))
+    caminho = baixar_um(tjal.baixar_acordaos_por_processo, str(tmp_path), processo=APELACAO, data_julgamento=JULGAMENTO)
 
     assert Path(caminho).read_bytes().startswith(b"%PDF")
 

@@ -1,4 +1,4 @@
-"""Contratos offline do inteiro teor do TJRJ (``arq_ged``, ``baixar_acordao`` e ``baixar_acordaos``).
+"""Contratos offline do inteiro teor do TJRJ (``arq_ged``, ``baixar_acordaos``).
 
 Os PDFs de ``samples/inteiro_teor/`` são fictícios, com o cabeçalho dos reais,
 que citam as partes; que o PDF real é o da decisão da linha se confere ao vivo
@@ -16,6 +16,7 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO, MOTIVO_NAO_PDF
 from juscraper.courts.tjrj.acordao import ArqGedInvalidoError, DocumentoInexistenteError, InteiroTeorIndisponivelError
 from juscraper.courts.tjrj.parse import cjsg_parse
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample_bytes, params_enviados
 from tests.tjrj._acordao_contract import ACORDAO, MONOCRATICA, PDF, registrar, tabela
 from tests.tjrj._cjsg import add_form_get, add_form_post, add_xhr, xhr_payload
@@ -79,7 +80,7 @@ def test_decisao_sem_link_no_portal_sai_sem_arq_ged(campos):
 def test_pdf_e_gravado_como_veio(tmp_path):
     registrar(ACORDAO)
 
-    caminho = _tjrj().baixar_acordao(ACORDAO, diretorio=tmp_path)
+    caminho = baixar_um(_tjrj().baixar_acordaos, tmp_path, arq_ged=ACORDAO)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{ACORDAO}.pdf"
     assert Path(caminho).read_bytes() == PDF
@@ -90,7 +91,7 @@ def test_pdf_e_gravado_como_veio(tmp_path):
 def test_sem_diretorio_grava_no_download_path(tmp_path):
     registrar(ACORDAO)
 
-    caminho = jus.scraper("tjrj", download_path=str(tmp_path)).baixar_acordao(ACORDAO)
+    caminho = baixar_um(jus.scraper("tjrj", download_path=str(tmp_path)).baixar_acordaos, arq_ged=ACORDAO)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{ACORDAO}.pdf"
 
@@ -101,7 +102,7 @@ def test_pdf_ja_baixado_volta_sem_pedido(tmp_path):
     destino.parent.mkdir()
     destino.write_bytes(PDF)
 
-    assert _tjrj().baixar_acordao(ACORDAO, diretorio=tmp_path) == str(destino)
+    assert baixar_um(_tjrj().baixar_acordaos, tmp_path, arq_ged=ACORDAO) == str(destino)
     assert len(responses.calls) == 0
 
 
@@ -109,7 +110,7 @@ def test_pdf_ja_baixado_volta_sem_pedido(tmp_path):
 @responses.activate
 def test_arq_ged_fora_da_forma_levanta_sem_pedido(tmp_path, arq_ged):
     with pytest.raises(ArqGedInvalidoError, match="segredo de justiça"):
-        _tjrj().baixar_acordao(arq_ged, diretorio=tmp_path)
+        baixar_um(_tjrj().baixar_acordaos, tmp_path, arq_ged=arq_ged)
 
     assert len(responses.calls) == 0
 
@@ -127,7 +128,7 @@ def test_pagina_de_erro_levanta_e_nao_grava(tmp_path, corpo, erro, motivo):
     registrar(ACORDAO, corpo=corpo)
 
     with pytest.raises(erro, match=ACORDAO) as excecao:
-        _tjrj().baixar_acordao(ACORDAO, diretorio=tmp_path)
+        baixar_um(_tjrj().baixar_acordaos, tmp_path, arq_ged=ACORDAO)
 
     assert type(excecao.value) is erro
     assert excecao.value.motivo == motivo
@@ -170,7 +171,7 @@ def test_documento_espera_sleep_time_depois_da_busca(pausas, tmp_path):
     tjrj = _tjrj(sleep_time=2.0)
 
     df = tjrj.cjsg("dano moral", competencia=1, turmas_recursais=False, ano_inicio=2024, ano_fim=2024, paginas=1)
-    tjrj.baixar_acordao(df["arq_ged"][0], diretorio=tmp_path)
+    baixar_um(tjrj.baixar_acordaos, tmp_path, arq_ged=df["arq_ged"][0])
 
     assert pausas == [2.0]
 

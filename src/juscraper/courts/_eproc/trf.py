@@ -64,44 +64,8 @@ class EprocTRFMixin(PastaDeDownloadMixin, HTTPScraper):
         """
         raise NotImplementedError(self.MOTIVO_SEM_CONSULTA_PROCESSUAL)
 
-    def baixar_acordao(self, id_jurisprudencia: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.
-
-        O link "Inteiro Teor" leva a uma página HTML (ISO-8859-1), e não a um
-        PDF. No acórdão, ela traz o relatório, o voto, a ementa com o acórdão e
-        o extrato da ata. O arquivo é gravado como veio; o texto sai, por
-        exemplo, com ``juscraper.common.texto.html_para_texto``. Serve a todos
-        os tipos de documento, também às monocráticas e às sentenças.
-
-        Um pedido por documento, a ``sleep_time`` segundos ou mais do anterior.
-        O arquivo que já está no destino volta sem pedido.
-
-        Args:
-            id_jurisprudencia: Coluna ``id_jurisprudencia`` da busca, em texto:
-                são 29 ou 30 dígitos, que um número arredonda.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                HTML vai para ``<diretorio>/acordaos/<id_jurisprudencia>.html``.
-
-        Raises:
-            EntradaInvalidaError: ``id_jurisprudencia`` vazio ou fora da forma
-                do portal; antes do pedido. Subclasse de ``ValueError``.
-            InteiroTeorIndisponivelError: O portal lista o documento, mas não
-                tem o texto dele, como nos acórdãos do TRF4 dos anos 1990; nada
-                é gravado.
-            PaginaInesperadaError: O portal respondeu com outra página, como a
-                de erro, que ele dá ao id que não conhece e, no TRF4, quando não
-                alcança o sistema da seção judiciária da turma recursal. A
-                mensagem traz o texto da página.
-
-        Returns:
-            Caminho do HTML gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> trf4 = jus.scraper("trf4")
-            >>> df = trf4.cjsg("dano moral", paginas=1, data_julgamento_inicio="01/12/2026")
-            >>> caminho = trf4.baixar_acordao(df["id_jurisprudencia"].iloc[0])
-        """
+    def _baixar_acordao(self, id_jurisprudencia: object, diretorio: str | Path | None) -> str:
+        """O caminho do HTML de um documento, o de cada linha de :meth:`baixar_acordaos`."""
         codigo = id_da_linha(self.TRIBUNAL_NAME, id_jurisprudencia)
         destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.html"
 
@@ -116,18 +80,27 @@ class EprocTRFMixin(PastaDeDownloadMixin, HTTPScraper):
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o inteiro teor de cada linha da busca, em HTML; ver :meth:`baixar_acordao`.
+        """Baixa o inteiro teor de cada linha da busca, em HTML, como o portal o serve.
 
-        Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
-        em ``diretorio`` não faz pedido, e a falha de uma linha não interrompe
-        o lote.
+        O link "Inteiro Teor" leva a uma página HTML (ISO-8859-1), e não a um
+        PDF. No acórdão, ela traz o relatório, o voto, a ementa com o acórdão e
+        o extrato da ata. O arquivo é gravado como veio; o texto sai, por
+        exemplo, com ``juscraper.common.texto.html_para_texto``. Serve a todos
+        os tipos de documento, também às monocráticas e às sentenças.
+
+        Um pedido por linha, na ordem da tabela, a ``sleep_time`` segundos ou
+        mais do anterior. A linha cujo arquivo já está em ``diretorio`` não faz
+        pedido, e a falha de uma linha não interrompe o lote. Para um documento
+        só, passe uma linha (``df.head(1)``).
 
         Args:
-            cjsg: Saída da busca, ou tabela com a coluna ``id_jurisprudencia``.
-                Ao ler a tabela de um CSV, use
+            cjsg: Saída da busca, ou tabela com a coluna ``id_jurisprudencia``
+                (``pd.DataFrame({"id_jurisprudencia": [...]})``), de 29 ou 30
+                dígitos. Ao ler a tabela de um CSV, use
                 ``dtype={"id_jurisprudencia": str}``: como número, o id perde
                 dígitos.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                HTML vai para ``<diretorio>/acordaos/<id_jurisprudencia>.html``.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -141,8 +114,11 @@ class EprocTRFMixin(PastaDeDownloadMixin, HTTPScraper):
         Returns:
             As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
                 ``motivo_falha``: ``entrada_invalida``, ``nao_encontrado`` (o
-                portal não tem o texto do documento), ``resposta_inesperada``
-                ou um motivo de rede de
+                portal lista o documento, mas não tem o texto dele, como nos
+                acórdãos do TRF4 dos anos 1990), ``resposta_inesperada`` (outra
+                página, como a de erro, que o portal dá ao id que não conhece e,
+                no TRF4, quando não alcança o sistema da seção judiciária da
+                turma recursal) ou um motivo de rede de
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
                 ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
                 ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
@@ -156,4 +132,4 @@ class EprocTRFMixin(PastaDeDownloadMixin, HTTPScraper):
         """
         inp = InputBaixarAcordaosEprocTRF(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         chamada = Chamada(self.TRIBUNAL_NAME, f"{type(self).__name__}.baixar_acordaos")
-        return baixar_do_cjsg(self.baixar_acordao, inp, _LOTE_ACORDAOS, chamada)
+        return baixar_do_cjsg(self._baixar_acordao, inp, _LOTE_ACORDAOS, chamada)

@@ -62,44 +62,10 @@ _LOTE_ACORDAO_CJSG = DownloadEmLote(
 class EsajAcordaoCjsgScraper(EsajSearchScraper):
     """Base eSAJ que baixa o PDF do acórdão pelo ``cd_acordao`` do cjsg; ver o docstring do módulo."""
 
-    def baixar_acordao(
+    def _baixar_acordao(
         self, cd_acordao: str | float, cd_foro: str | float, diretorio: str | Path | None = None
     ) -> str:
-        """Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.
-
-        Um pedido por acórdão, sem login e sem captcha. Devolve o PDF como o
-        tribunal o publica; a extração de texto fica com quem usa a biblioteca.
-        O PDF que já está no destino (o arquivo começa com ``%PDF-``) volta
-        sem pedido; o arquivo que não começa assim (vazio, uma página HTML) é
-        baixado outra vez.
-
-        Args:
-            cd_acordao: Coluna ``cd_acordao`` do cjsg; o ``float``
-                inteiro da coluna lida de CSV também vale.
-            cd_foro: Coluna ``cd_foro`` do cjsg, também como
-                ``float`` inteiro.
-            diretorio: Pasta de destino. Default
-                :attr:`download_path`. O PDF vai para
-                ``<diretorio>/acordaos/<cd_acordao>.pdf`` ou, na decisão de turma
-                recursal, ``<cd_acordao>_<cd_foro>.pdf``: no TJSP, o mesmo
-                ``cd_acordao`` é de decisões diferentes em foros diferentes.
-
-        Raises:
-            EntradaInvalidaError: Código vazio ou que não é só dígitos. Herda
-                de ``ValueError``.
-            DocumentoNaoPdfError: ``getArquivo.do`` respondeu sem ``%PDF-``
-                (página "Arquivo não localizado", captcha ou desvio ao login); nada é
-                gravado.
-
-        Returns:
-            Caminho do PDF gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjms = jus.scraper("tjms")  # ou outro tribunal com esta rota
-            >>> df = tjms.cjsg("dano moral", paginas=1)
-            >>> caminho = tjms.baixar_acordao(df.cd_acordao[0], df.cd_foro[0])
-        """
+        """Baixa o PDF de uma decisão e devolve o caminho; o que já está no destino volta sem pedido."""
         acordao = _acordao.codigo_da_linha("cd_acordao", cd_acordao, _CODIGO, "cjsg")
         foro = _acordao.codigo_da_linha("cd_foro", cd_foro, _CODIGO, "cjsg")
         params = {"cdAcordao": acordao, "cdForo": foro, "casChecked": "true"}
@@ -114,12 +80,25 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática; ver :meth:`baixar_acordao`.
+        """Baixa o PDF do inteiro teor da decisão de cada linha do cjsg, acórdão ou monocrática.
+
+        Um pedido por linha, sem login e sem captcha. Grava o PDF como o
+        tribunal o publica; a extração de texto fica com quem usa a biblioteca.
+        O PDF que já está no destino (o arquivo começa com ``%PDF-``) volta sem
+        pedido; o arquivo que não começa assim (vazio, uma página HTML) é
+        baixado outra vez. Para uma decisão só, passe uma linha
+        (``df.head(1)``).
 
         Args:
             cjsg: Saída de ``cjsg``, ou qualquer tabela com as
-                colunas ``cd_acordao`` e ``cd_foro``.
-            diretorio: Pasta de destino. Default :attr:`download_path`.
+                colunas ``cd_acordao`` e ``cd_foro``
+                (``pd.DataFrame({"cd_acordao": [...], "cd_foro": [...]})``); o
+                ``float`` inteiro da coluna lida de CSV também vale.
+            diretorio: Pasta de destino. Default
+                :attr:`download_path`. O PDF vai para
+                ``<diretorio>/acordaos/<cd_acordao>.pdf`` ou, na decisão de turma
+                recursal, ``<cd_acordao>_<cd_foro>.pdf``: no TJSP, o mesmo
+                ``cd_acordao`` é de decisões diferentes em foros diferentes.
             retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
                 pasta assim que baixada, e repetir a chamada com a mesma tabela e
                 a mesma pasta baixa só as que faltam, que falharam por motivo
@@ -136,7 +115,8 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         Returns:
             As linhas de entrada com ``caminho_acordao`` (``None`` quando
                 falhou) e ``motivo_falha``. O motivo é ``entrada_invalida``,
-                ``nao_pdf`` ou um motivo de rede de
+                ``nao_pdf`` (a página "Arquivo não localizado", o captcha ou o
+                desvio ao login no lugar do PDF) ou um motivo de rede de
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`; as falhas saem
                 também num único ``UserWarning`` ao fim. O primeiro
                 ``bloqueio_anti_bot`` encerra o lote: as linhas seguintes saem
@@ -152,4 +132,4 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         """
         inp = _schemas.InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         chamada = Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos")
-        return baixar_do_cjsg(self.baixar_acordao, inp, _LOTE_ACORDAO_CJSG, chamada)
+        return baixar_do_cjsg(self._baixar_acordao, inp, _LOTE_ACORDAO_CJSG, chamada)

@@ -364,39 +364,8 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
-    def baixar_acordao(self, id_acordao: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o PDF do inteiro teor de um acórdão da busca.
-
-        É o arquivo do botão "Inteiro Teor PDF" da página do acórdão, com a
-        ementa, o relatório, os votos e a súmula, num pedido só e sem captcha. Nas
-        turmas recursais, é o arquivo da decisão, em PDF ou em HTML, conforme o
-        sistema de origem. O que já está no destino volta sem pedido.
-
-        Args:
-            id_acordao: Coluna ``id_acordao`` do :meth:`cjsg`. O número do
-                processo não serve: um recurso pode ter mais de um acórdão.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                arquivo vai para ``<diretorio>/acordaos/<id_acordao>.pdf`` (ou
-                ``.html``).
-
-        Raises:
-            EntradaInvalidaError: ``id_acordao`` vazio ou fora da forma da
-                coluna; antes do pedido. Subclasse de ``ValueError``.
-            InteiroTeorIndisponivelError: O portal respondeu sem PDF; nada é
-                gravado. ``AcordaoNaoEncontradoError``, a subclasse, quando ele
-                responde "Acórdão não encontrado.".
-            ArquivoIndisponivelError: O mesmo, para o arquivo das turmas recursais.
-
-        Returns:
-            Caminho do arquivo gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjmg = jus.scraper("tjmg")
-            >>> df = tjmg.cjsg("dano moral", paginas=1, data_julgamento_inicio="2025-01-01",
-            ...                data_julgamento_fim="2025-01-31")
-            >>> caminho = tjmg.baixar_acordao(df["id_acordao"].iloc[0])
-        """
+    def _baixar_acordao(self, id_acordao: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o arquivo de um acórdão e devolve o caminho; o que já está no destino volta sem pedido."""
         chave = _acordao.id_da_linha(id_acordao)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
         if pedido := _documento_mod.pedido_do_documento(chave):
@@ -428,16 +397,27 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o inteiro teor de cada linha da busca; ver :meth:`baixar_acordao`.
+        """Baixa o inteiro teor de cada acórdão da busca, em PDF ou, em parte das turmas recursais, em HTML.
 
-        Um pedido por linha, a ``sleep_time`` segundos ou mais do anterior. A
-        falha de uma linha não interrompe o lote. A pasta de ``retomada`` do
+        É o arquivo do botão "Inteiro Teor PDF" da página do acórdão, com a
+        ementa, o relatório, os votos e a súmula, sem captcha. Nas turmas
+        recursais, é o arquivo da decisão, em PDF ou em HTML, conforme o
+        sistema de origem.
+
+        Um pedido por linha, a ``sleep_time`` segundos ou mais do anterior; a
+        linha cujo arquivo já está em ``diretorio`` não faz pedido. A falha de
+        uma linha não interrompe o lote. Para um acórdão só, passe uma linha
+        (``df.head(1)``). A pasta de ``retomada`` do
         :meth:`cjsg` começada antes de a coluna ``id_acordao`` existir não a
         traz nas páginas já gravadas: refaça a busca numa pasta nova.
 
         Args:
-            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_acordao``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_acordao``
+                (``pd.DataFrame({"id_acordao": [...]})``). O número do processo
+                não serve: um recurso pode ter mais de um acórdão.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                arquivo vai para ``<diretorio>/acordaos/<id_acordao>.pdf`` (ou
+                ``.html``).
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -470,7 +450,7 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         return baixar_em_lote(
             inp.cjsg,
             recusar_monocratica(
-                lambda linha: self.baixar_acordao(linha.id_acordao, inp.diretorio),
+                lambda linha: self._baixar_acordao(linha.id_acordao, inp.diretorio),
                 "TJMG",
                 _acordao.BASES_SEM_ACORDAO.__contains__,
             ),
@@ -592,36 +572,8 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         """
         return self.cjpg_parse(self.cjpg_download(pesquisa, paginas, **kwargs))
 
-    def baixar_sentenca(self, id_sentenca: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o arquivo de uma sentença da busca, em PDF ou em HTML, sem captcha.
-
-        O portal guarda a sentença como o sistema de origem a gravou. O arquivo
-        que já está no destino volta sem pedido.
-
-        Args:
-            id_sentenca: Coluna ``id_sentenca`` do :meth:`cjpg`. O número do
-                processo não serve.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                arquivo vai para ``<diretorio>/sentencas/<id_sentenca>.pdf`` (ou
-                ``.html``).
-
-        Raises:
-            EntradaInvalidaError: ``id_sentenca`` vazio ou fora da forma da
-                coluna; antes do pedido. Subclasse de ``ValueError``.
-            ArquivoIndisponivelError: O portal respondeu sem o arquivo; nada é
-                gravado. Acontece com parte das sentenças antigas, também no
-                navegador.
-
-        Returns:
-            Caminho do arquivo gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjmg = jus.scraper("tjmg")
-            >>> df = tjmg.cjpg("dano moral", paginas=1, data_publicacao_inicio="2016-03-01",
-            ...                data_publicacao_fim="2016-03-31")
-            >>> caminho = tjmg.baixar_sentenca(df["id_sentenca"].iloc[0])
-        """
+    def _baixar_sentenca(self, id_sentenca: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o arquivo de uma sentença e devolve o caminho; o que já está no destino volta sem pedido."""
         chave, pedido = _documento_mod.id_da_sentenca(id_sentenca)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "sentencas"
         return self._baixar_documento(chave, pedido, pasta)
@@ -629,14 +581,21 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
     def baixar_sentencas(
         self, cjpg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o arquivo da sentença de cada linha da busca; ver :meth:`baixar_sentenca`.
+        """Baixa o arquivo da sentença de cada linha da busca, em PDF ou em HTML, sem captcha.
 
-        Um pedido por linha, a ``sleep_time`` segundos ou mais do anterior. A
-        falha de uma linha não interrompe o lote.
+        O portal guarda a sentença como o sistema de origem a gravou. Um pedido
+        por linha, a ``sleep_time`` segundos ou mais do anterior; a linha cujo
+        arquivo já está em ``diretorio`` não faz pedido. A falha de uma linha
+        não interrompe o lote. Para uma sentença só, passe uma linha
+        (``df.head(1)``).
 
         Args:
-            cjpg: Saída de :meth:`cjpg`, ou tabela com a coluna ``id_sentenca``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            cjpg: Saída de :meth:`cjpg`, ou tabela com a coluna ``id_sentenca``
+                (``pd.DataFrame({"id_sentenca": [...]})``). O número do processo
+                não serve.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                arquivo vai para ``<diretorio>/sentencas/<id_sentenca>.pdf`` (ou
+                ``.html``).
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -650,7 +609,8 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         Returns:
             As linhas da entrada com ``caminho_sentenca`` (``None`` na falha) e
                 ``motivo_falha``: ``entrada_invalida`` (sem pedido), ``nao_pdf``
-                (o portal respondeu sem o arquivo) ou um motivo de rede de
+                (o portal respondeu sem o arquivo, como em parte das sentenças
+                antigas, também no navegador) ou um motivo de rede de
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
                 ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
                 ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
@@ -666,7 +626,7 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         inp = _schemas_mod.InputBaixarSentencasTJMG(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
             inp.cjpg,
-            lambda linha: self.baixar_sentenca(linha.id_sentenca, inp.diretorio),
+            lambda linha: self._baixar_sentenca(linha.id_sentenca, inp.diretorio),
             _LOTE_SENTENCAS,
             Chamada("TJMG", "TJMGScraper.baixar_sentencas"),
             inp=inp,

@@ -87,14 +87,12 @@ class CJSGDoEprocNoTRF(CJSGComum):
         assert total_do_eproc(turmas) + total_do_eproc(tribunal) == total_do_eproc(do_dia)
 
     def test_baixar_acordaos(self, scraper: Any, do_dia: list, tmp_path: Path) -> None:
-        """O inteiro teor de um documento do tribunal; o lote não o pede de novo.
+        """O inteiro teor de um documento do tribunal.
 
         O das turmas recursais do TRF4 depende do eproc de cada seção judiciária: em 27/12/2026, o de SC não abria.
         """
         df: pd.DataFrame = scraper.cjsg_parse(do_dia)
         df = df[df["instancia"] == "segundo_grau"].head(1)
-        caminho = scraper.baixar_acordao(df["id_jurisprudencia"].iloc[0], diretorio=tmp_path)
         baixados = scraper.baixar_acordaos(df, diretorio=tmp_path)
-        assert baixados["caminho_acordao"].tolist() == [caminho]
         assert baixados["motivo_falha"].isna().all()
-        assert Path(caminho).stat().st_size > 1000
+        assert Path(baixados["caminho_acordao"].iloc[0]).stat().st_size > 1000

@@ -7,6 +7,7 @@ import pytest
 import juscraper as jus
 from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.decisoes_parse import total_da_lista
+from tests._baixar_um import baixar_um
 from tests._filtros_ao_vivo import total_da_pagina_1
 
 pytestmark = [
@@ -104,4 +105,4 @@ def test_cjpg_filtro_relator_e_o_arquivo_da_sentenca(tjmg, tmp_path):
     assert baixados["motivo_falha"].isna().all()
     caminho = Path(baixados["caminho_sentenca"].iloc[0])
     assert caminho.stat().st_size > 1000
-    assert tjmg.baixar_sentenca(df["id_sentenca"].iloc[0], tmp_path) == str(caminho)
+    assert baixar_um(tjmg.baixar_sentencas, tmp_path, id_sentenca=df["id_sentenca"].iloc[0]) == str(caminho)

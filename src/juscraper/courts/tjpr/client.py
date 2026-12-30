@@ -373,42 +373,8 @@ class TJPRScraper(ConstrutorComPastaMixin, _BaseTJPR):
             )
         return tabela
 
-    def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o arquivo de uma decisão da busca, acórdão ou monocrática, como o portal o serve.
-
-        É um PDF ou, nas decisões mais novas, um ZIP com um ou mais PDFs (o
-        acórdão e os votos vencidos), que fica como veio. São dois pedidos por
-        decisão, a ``sleep_time`` um do outro: a página dela e o arquivo, cujo
-        endereço o portal gera na página. O arquivo que já está no destino
-        volta sem pedido.
-
-        As decisões em segredo de justiça e as antigas não têm arquivo (em
-        24/12/2026, tinham as de 2012 em diante, e não as de 2008 para trás);
-        o texto das antigas vem no :meth:`cjsg` com ``incluir_inteiro_teor``.
-
-        Args:
-            id_documento: Coluna ``id_documento`` do :meth:`cjsg`.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                arquivo vai para ``<diretorio>/acordaos/<id_documento>.pdf`` ou
-                ``.zip``.
-
-        Raises:
-            IdDocumentoInvalidoError: ``id_documento`` que não é só dígitos,
-                como a célula vazia; antes do pedido. Subclasse de ``ValueError``.
-            ArquivoIndisponivelError: O portal não oferece o arquivo da decisão.
-            ArquivoInesperadoError: O arquivo não é PDF nem ZIP; nada é gravado.
-            PaginaInesperadaError: O portal respondeu com outra página.
-            BotChallengeBlockedError: O CloudFront do portal bloqueou o pedido.
-
-        Returns:
-            Caminho do arquivo gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjpr = jus.scraper("tjpr")
-            >>> df = tjpr.cjsg("dano moral", paginas=1)
-            >>> caminho = tjpr.baixar_acordao(df["id_documento"].iloc[0])
-        """
+    def _baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o arquivo de uma decisão e devolve o caminho; o que já está no destino volta sem pedido."""
         codigo = _inteiro_teor.id_da_linha(id_documento)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
 
@@ -422,17 +388,28 @@ class TJPRScraper(ConstrutorComPastaMixin, _BaseTJPR):
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o arquivo de cada linha do cjsg, acórdão ou monocrática; ver :meth:`baixar_acordao`.
+        """Baixa o arquivo de cada linha do cjsg, acórdão ou monocrática, como o portal o serve.
 
-        Dois pedidos por linha, na ordem da tabela; a linha cujo arquivo já
-        está em ``diretorio`` não faz pedido, e a falha de uma linha não
-        interrompe o lote. Para só o texto,
-        ``cjsg(..., incluir_inteiro_teor=True)`` faz 2 pedidos por página
-        de até 50 decisões.
+        É um PDF ou, nas decisões mais novas, um ZIP com um ou mais PDFs (o
+        acórdão e os votos vencidos), que fica como veio. São dois pedidos por
+        linha, na ordem da tabela, a ``sleep_time`` um do outro: a página da
+        decisão e o arquivo, cujo endereço o portal gera na página. A linha
+        cujo arquivo já está em ``diretorio`` não faz pedido, e a falha de uma
+        linha não interrompe o lote. Para uma decisão só, passe uma linha
+        (``df.head(1)``).
+
+        As decisões em segredo de justiça e as antigas não têm arquivo (em
+        24/12/2026, tinham as de 2012 em diante, e não as de 2008 para trás);
+        o texto das antigas vem no :meth:`cjsg` com ``incluir_inteiro_teor``,
+        que, para quem quer só o texto, faz 2 pedidos por página de até 50
+        decisões.
 
         Args:
-            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``
+                (``pd.DataFrame({"id_documento": [...]})``).
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                arquivo vai para ``<diretorio>/acordaos/<id_documento>.pdf`` ou
+                ``.zip``.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -461,5 +438,5 @@ class TJPRScraper(ConstrutorComPastaMixin, _BaseTJPR):
         """
         inp = _schemas_mod.InputBaixarAcordaosTJPR(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_do_cjsg(
-            self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJPR", "TJPRScraper.baixar_acordaos")
+            self._baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJPR", "TJPRScraper.baixar_acordaos")
         )

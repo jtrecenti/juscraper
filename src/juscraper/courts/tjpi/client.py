@@ -211,45 +211,8 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         _params.trocar_datas_renomeadas(kwargs, "TJPI", "cjsg", _MOTIVO_DA_TROCA)
         return super().cjsg_download(pesquisa, paginas, **kwargs)
 
-    def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o inteiro teor de uma decisão da busca, em HTML, da página pública dela no portal.
-
-        No acórdão, a página traz a ementa e o acórdão, com o relatório e o
-        voto. Serve também às decisões terminativas e às teses de
-        uniformização, cujo texto a busca já traz em ``inteiro_teor``. O portal
-        não abre a página das súmulas, que a busca traz inteiras (erro HTTP 500
-        em 25/12/2026).
-
-        O arquivo é a página inteira, como veio, com o cabeçalho do portal e o
-        quadro "Detalhes" (órgão, relator, classe e partes); o texto puro sai,
-        por exemplo, com ``juscraper.common.texto.html_para_texto``.
-
-        Um pedido por decisão, a ``sleep_time`` segundos ou mais do anterior.
-        O arquivo que já está no destino volta sem pedido.
-
-        Args:
-            id_documento: Coluna ``id_documento`` do :meth:`cjsg`.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                HTML vai para ``<diretorio>/acordaos/<id_documento>.html``.
-
-        Raises:
-            EntradaInvalidaError: ``id_documento`` vazio ou fora da forma do
-                portal; antes do pedido. Subclasse de ``ValueError``.
-            DocumentoIndisponivelError: O portal não conhece o id, ou a página
-                dele vem sem o texto; nada é gravado.
-            PaginaInesperadaError: Resposta que não é a página da decisão.
-            RetryExhaustedError: Erro do portal depois das tentativas do perfil
-                ``"acordao"``, como nas súmulas.
-
-        Returns:
-            Caminho do HTML gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjpi = jus.scraper("tjpi")
-            >>> df = tjpi.cjsg("dano moral", paginas=1)
-            >>> caminho = tjpi.baixar_acordao(df["id_documento"].iloc[0])
-        """
+    def _baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
+        """Baixa a página de uma decisão e devolve o caminho; a que já está no destino volta sem pedido."""
         codigo = _acordao.id_da_linha(id_documento)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
 
@@ -268,15 +231,28 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o inteiro teor de cada linha da busca, em HTML; ver :meth:`baixar_acordao`.
+        """Baixa o inteiro teor de cada linha da busca, em HTML, da página pública da decisão no portal.
 
-        Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
-        em ``diretorio`` não faz pedido, e a falha de uma linha não interrompe
-        o lote.
+        No acórdão, a página traz a ementa e o acórdão, com o relatório e o
+        voto. Serve também às decisões terminativas e às teses de
+        uniformização, cujo texto a busca já traz em ``inteiro_teor``. O portal
+        não abre a página das súmulas, que a busca traz inteiras (erro HTTP 500
+        em 25/12/2026).
+
+        O arquivo é a página inteira, como veio, com o cabeçalho do portal e o
+        quadro "Detalhes" (órgão, relator, classe e partes); o texto puro sai,
+        por exemplo, com ``juscraper.common.texto.html_para_texto``.
+
+        Um pedido por linha, na ordem da tabela, a ``sleep_time`` segundos ou
+        mais do anterior. A linha cujo arquivo já está em ``diretorio`` não faz
+        pedido, e a falha de uma linha não interrompe o lote. Para uma decisão
+        só, passe uma linha (``df.head(1)``).
 
         Args:
-            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``
+                (``pd.DataFrame({"id_documento": [...]})``).
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                HTML vai para ``<diretorio>/acordaos/<id_documento>.html``.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -304,5 +280,5 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         """
         inp = _schemas_mod.InputBaixarAcordaosTJPI(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_do_cjsg(
-            self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJPI", "TJPIScraper.baixar_acordaos")
+            self._baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJPI", "TJPIScraper.baixar_acordaos")
         )

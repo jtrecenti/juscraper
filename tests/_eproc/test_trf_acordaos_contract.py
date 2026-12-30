@@ -17,6 +17,7 @@ from juscraper.core.failures import (
     EntradaInvalidaError,
 )
 from juscraper.courts._eproc.trf_acordao import InteiroTeorIndisponivelError
+from tests._baixar_um import baixar_um
 from tests._eproc.trf import SIGLAS, adicionar_documento
 from tests._helpers import load_sample_bytes
 
@@ -40,12 +41,12 @@ def test_documento_e_gravado_como_veio(tmp_path, sigla, nome, id_jurisprudencia)
     adicionar_documento(sigla, id_jurisprudencia, _documento(sigla, nome))
     raspador = jus.scraper(sigla)
 
-    caminho = Path(raspador.baixar_acordao(id_jurisprudencia, diretorio=tmp_path))
+    caminho = Path(baixar_um(raspador.baixar_acordaos, tmp_path, id_jurisprudencia=id_jurisprudencia))
 
     assert caminho == tmp_path / "acordaos" / f"{id_jurisprudencia}.html"
     assert caminho.read_bytes() == _documento(sigla, nome)
     assert "EMENTA" in (html_para_texto(caminho.read_text(encoding="latin-1")) or "").upper()
-    assert raspador.baixar_acordao(id_jurisprudencia, diretorio=tmp_path) == str(caminho)
+    assert baixar_um(raspador.baixar_acordaos, tmp_path, id_jurisprudencia=id_jurisprudencia) == str(caminho)
     assert len(responses.calls) == 1
 
 
@@ -53,7 +54,7 @@ def test_documento_e_gravado_como_veio(tmp_path, sigla, nome, id_jurisprudencia)
 def test_documento_antigo_sem_texto_levanta_sem_gravar(tmp_path):
     adicionar_documento("trf4", ID_29, _documento("trf4", "sem_texto"))
     with pytest.raises(InteiroTeorIndisponivelError, match="não tem o inteiro teor"):
-        jus.scraper("trf4").baixar_acordao(ID_29, diretorio=tmp_path)
+        baixar_um(jus.scraper("trf4").baixar_acordaos, tmp_path, id_jurisprudencia=ID_29)
     assert not list(tmp_path.rglob("*.html"))
 
 
@@ -62,14 +63,14 @@ def test_documento_antigo_sem_texto_levanta_sem_gravar(tmp_path):
 def test_pagina_de_erro_levanta_sem_gravar(tmp_path, sigla):
     adicionar_documento(sigla, ID_29, _documento(sigla, "erro"))
     with pytest.raises(PaginaInesperadaError, match=r"não é o inteiro teor\. O portal respondeu"):
-        jus.scraper(sigla).baixar_acordao(ID_29, diretorio=tmp_path)
+        baixar_um(jus.scraper(sigla).baixar_acordaos, tmp_path, id_jurisprudencia=ID_29)
     assert not list(tmp_path.rglob("*.html"))
 
 
 @pytest.mark.parametrize("valor", ["", None, 4.177e28, "4.177e+28", "123", ID_30 + "1"])
 def test_id_fora_da_forma_e_recusado_antes_do_pedido(valor):
     with pytest.raises(EntradaInvalidaError, match="29 ou 30 dígitos"):
-        jus.scraper("trf4").baixar_acordao(valor)
+        baixar_um(jus.scraper("trf4").baixar_acordaos, id_jurisprudencia=valor)
 
 
 @responses.activate

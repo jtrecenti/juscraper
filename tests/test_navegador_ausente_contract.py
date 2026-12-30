@@ -16,6 +16,7 @@ import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.core.exceptions import ColetaParcialError, NavegadorIndisponivelError
 from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
+from tests._baixar_um import baixar_um
 from tests._esaj._cpopg_familia_contract import registrar_uuid
 from tests._esaj._cposg_familia_contract import registrar_sem_cposg
 from tests._helpers import classe_da_sigla, tirar_os_navegadores, trocar_o_chrome_dos_tokens
@@ -66,7 +67,7 @@ def test_tjgo_baixar_acordao_que_pede_token_diz_o_que_instalar(tmp_path, mocker)
     registrar(IDS[0], RECUSADO)
 
     with pytest.raises(NavegadorIndisponivelError, match="Instale um deles"):
-        jus.scraper("tjgo", sleep_time=0).baixar_acordao(IDS[0], diretorio=tmp_path)
+        baixar_um(jus.scraper("tjgo", sleep_time=0).baixar_acordaos, tmp_path, id_arquivo=IDS[0])
 
 
 @responses.activate

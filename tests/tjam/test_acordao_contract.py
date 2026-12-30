@@ -1,4 +1,4 @@
-"""Contratos de ``baixar_acordao_por_processo`` no TJAM, pela movimentação do processo.
+"""Contratos de ``baixar_acordaos_por_processo`` no TJAM, pela movimentação do processo.
 
 A consulta de 2º grau do TJAM está em ``cposgcr/``: ``cposg/open.do`` responde
 503 e ``cposg5/open.do`` leva ao login do portal (sonda de 15/12/2026). A rota
@@ -25,6 +25,7 @@ import responses
 import juscraper as jus
 from juscraper.courts._esaj.acordao import ProcessoNaoEncontradoError
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
+from tests._baixar_um import baixar_um
 from tests._helpers import (
     PDF_FALSO,
     chamadas_para,
@@ -52,7 +53,7 @@ def tjam(tmp_path, mocker):
 def test_baixa_acordao_da_apelacao_pelo_cposgcr(tjam, tmp_path):
     registrar_rota_acordao("tjam", "apelacao", BASE, CPOSG)
 
-    caminho = tjam.baixar_acordao_por_processo(APELACAO, JULGAMENTO)
+    caminho = baixar_um(tjam.baixar_acordaos_por_processo, processo=APELACAO, data_julgamento=JULGAMENTO)
 
     assert caminho == str(tmp_path / "acordaos" / "06963611020218040001_P00009HNK0000_28.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
@@ -72,7 +73,7 @@ def test_baixa_acordao_da_apelacao_pelo_cposgcr(tjam, tmp_path):
 def test_baixa_acordao_pelo_modal_de_incidentes(tjam, tmp_path):
     registrar_rota_acordao("tjam", "modal_incidentes", BASE, CPOSG)
 
-    caminho = tjam.baixar_acordao_por_processo(COM_MODAL, JULGAMENTO)
+    caminho = baixar_um(tjam.baixar_acordaos_por_processo, processo=COM_MODAL, data_julgamento=JULGAMENTO)
 
     assert caminho == str(tmp_path / "acordaos" / "06276052720138040001_P00008GJO0000_74.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
@@ -88,7 +89,7 @@ def test_pula_documento_com_senha_antes_do_acordao_e_avisa(tjam, caplog):
     registrar_rota_acordao("tjam", "apelacao", BASE, CPOSG)
 
     with caplog.at_level(logging.WARNING, logger="juscraper._esaj.acordao"):
-        tjam.baixar_acordao_por_processo(APELACAO, JULGAMENTO)
+        baixar_um(tjam.baixar_acordaos_por_processo, processo=APELACAO, data_julgamento=JULGAMENTO)
 
     verificados = [params_enviados(r)["cdDocumento"] for r in chamadas_para("verificarAcessoMovimentacao.do")]
     assert verificados == ["26", "28"]
@@ -103,7 +104,7 @@ def test_processo_fora_da_consulta_publica(tjam):
     registrar_rota_acordao("tjam", "sem_informacoes", BASE, CPOSG)
 
     with pytest.raises(ProcessoNaoEncontradoError, match="segredo de justiça") as erro:
-        tjam.baixar_acordao_por_processo(SEM_INFORMACOES, "01/01/2026")
+        baixar_um(tjam.baixar_acordaos_por_processo, processo=SEM_INFORMACOES, data_julgamento="01/01/2026")
 
     assert erro.value.motivo == "nao_encontrado"
 
@@ -130,5 +131,4 @@ def test_baixar_acordaos_por_processo_devolve_caminho_e_motivo_por_linha(tjam):
 
 def test_tjam_nao_oferece_a_rota_direta_do_cd_acordao(tjam):
     """``cjsg/getArquivo.do`` pede reCAPTCHA no TJAM: só a rota pela movimentação."""
-    assert not hasattr(tjam, "baixar_acordao")
     assert not hasattr(tjam, "baixar_acordaos")

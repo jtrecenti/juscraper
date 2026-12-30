@@ -1,4 +1,4 @@
-"""Contratos offline de ``TJCEScraper.baixar_acordao`` e ``baixar_acordaos``.
+"""Contratos offline de ``TJCEScraper.baixar_acordaos``.
 
 As linhas vêm do parser do cjsg sobre a captura real
 ``samples/cjsg/results_normal_page_01.html``. ``cjsg/getArquivo.do`` devolve o
@@ -20,6 +20,7 @@ from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
 from juscraper.courts._esaj.acordao import EntradaInvalidaError
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
+from tests._baixar_um import baixar_um
 from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
 
 URL = "https://esaj.tjce.jus.br/cjsg/getArquivo.do"
@@ -58,7 +59,9 @@ def test_baixar_acordao_pede_get_arquivo_com_os_codigos_do_cjsg(tjce, tmp_path):
     linha = _cjsg().iloc[0]
     _registrar(linha.cd_acordao)
 
-    caminho = tjce.baixar_acordao(linha.cd_acordao, linha.cd_foro, diretorio=str(tmp_path / "destino"))
+    caminho = baixar_um(
+        tjce.baixar_acordaos, str(tmp_path / "destino"), cd_acordao=linha.cd_acordao, cd_foro=linha.cd_foro
+    )
 
     assert caminho == str(tmp_path / "destino" / "acordaos" / f"{linha.cd_acordao}.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
@@ -70,7 +73,7 @@ def test_baixar_acordao_pede_get_arquivo_com_os_codigos_do_cjsg(tjce, tmp_path):
 def test_baixar_acordao_usa_download_path_e_aceita_numero(tjce, tmp_path):
     _registrar("3846624")
 
-    caminho = tjce.baixar_acordao(3846624, 0.0)
+    caminho = baixar_um(tjce.baixar_acordaos, cd_acordao=3846624, cd_foro=0.0)
 
     assert caminho == str(tmp_path / "acordaos" / "3846624.pdf")
 
@@ -80,7 +83,7 @@ def test_baixar_acordao_recusa_pagina_de_arquivo_nao_localizado(tjce, tmp_path):
     _nao_localizado("999999999")
 
     with pytest.raises(DocumentoNaoPdfError, match="Arquivo não localizado"):
-        tjce.baixar_acordao("999999999", "0")
+        baixar_um(tjce.baixar_acordaos, cd_acordao="999999999", cd_foro="0")
 
     assert not list(tmp_path.rglob("*.pdf"))
 
@@ -100,7 +103,7 @@ def test_baixar_acordao_recusa_pagina_de_arquivo_nao_localizado(tjce, tmp_path):
 @responses.activate
 def test_baixar_acordao_recusa_codigo_fora_do_formato_sem_pedido(tjce, campo, valores):
     with pytest.raises(EntradaInvalidaError, match=f"{campo} inválido"):
-        tjce.baixar_acordao(*valores)
+        baixar_um(tjce.baixar_acordaos, **dict(zip(("cd_acordao", "cd_foro"), valores, strict=True)))
 
     assert len(responses.calls) == 0
 

@@ -171,44 +171,8 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
-    def baixar_acordao(self, id_jurisprudencia: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.
-
-        O botão "Exibir inteiro teor do documento" leva a uma página HTML
-        (ISO-8859-1), e não a um PDF. No acórdão do eproc, ela traz o
-        relatório, o voto, a ementa com o acórdão e o extrato da ata. O arquivo
-        é gravado como veio; o texto sai, por exemplo, com
-        ``juscraper.common.texto.html_para_texto``. Serve a todos os tipos de
-        documento, também às monocráticas e às sentenças.
-
-        Um pedido por documento, a ``sleep_time`` segundos ou mais do anterior.
-        O arquivo que já está no destino volta sem pedido.
-
-        Args:
-            id_jurisprudencia: Coluna ``id_jurisprudencia`` do :meth:`cjsg`, em
-                texto: são até 30 dígitos, que um número arredonda.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                HTML vai para ``<diretorio>/acordaos/<id_jurisprudencia>.html``.
-
-        Raises:
-            EntradaInvalidaError: ``id_jurisprudencia`` vazio ou fora da forma
-                do portal; antes do pedido. Subclasse de ``ValueError``.
-            DocumentoIndisponivelError: O portal respondeu que o conteúdo não
-                está disponível para visualização; nada é gravado.
-            PaginaInesperadaError: O portal respondeu com outra página, como a
-                de erro, que ele dá também ao id que não conhece.
-            BotChallengeBlockedError: O portal pediu a verificação de segurança
-                (CAPTCHA).
-
-        Returns:
-            Caminho do HTML gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjsc = jus.scraper("tjsc")
-            >>> df = tjsc.cjsg("dano moral", paginas=1)
-            >>> caminho = tjsc.baixar_acordao(df["id_jurisprudencia"].iloc[0])
-        """
+    def _baixar_acordao(self, id_jurisprudencia: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o HTML de um documento e devolve o caminho; o que já está no destino volta sem pedido."""
         codigo = id_da_linha(id_jurisprudencia)
         destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.html"
 
@@ -222,18 +186,27 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o inteiro teor de cada linha da busca, em HTML; ver :meth:`baixar_acordao`.
+        """Baixa o inteiro teor de cada linha da busca, em HTML, como o portal o serve.
 
-        Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
-        em ``diretorio`` não faz pedido, e a falha de uma linha não interrompe
-        o lote.
+        O botão "Exibir inteiro teor do documento" leva a uma página HTML
+        (ISO-8859-1), e não a um PDF. No acórdão do eproc, ela traz o
+        relatório, o voto, a ementa com o acórdão e o extrato da ata. O arquivo
+        é gravado como veio; o texto sai, por exemplo, com
+        ``juscraper.common.texto.html_para_texto``. Serve a todos os tipos de
+        documento, também às monocráticas e às sentenças.
+
+        Um pedido por linha, na ordem da tabela, a ``sleep_time`` segundos ou
+        mais do anterior. A linha cujo arquivo já está em ``diretorio`` não faz
+        pedido, e a falha de uma linha não interrompe o lote. Para um documento
+        só, passe uma linha (``df.head(1)``).
 
         Args:
             cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna
-                ``id_jurisprudencia``. Ao ler a tabela de um CSV, use
-                ``dtype={"id_jurisprudencia": str}``: como número, o id perde
-                dígitos.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+                ``id_jurisprudencia`` (``pd.DataFrame({"id_jurisprudencia": [...]})``),
+                em texto: são até 30 dígitos, que um número arredonda. Ao ler a
+                tabela de um CSV, use ``dtype={"id_jurisprudencia": str}``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                HTML vai para ``<diretorio>/acordaos/<id_jurisprudencia>.html``.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -261,7 +234,7 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
             >>> df = tjsc.baixar_acordaos(df, diretorio="tjsc", retomada="tjsc_acordaos")
         """
         inp = InputBaixarAcordaosTJSC(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJSC", "TJSCScraper.baixar_acordaos"))
+        return baixar_do_cjsg(self._baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJSC", "TJSCScraper.baixar_acordaos"))
 
     def listar_diario(
         self,

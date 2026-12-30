@@ -71,6 +71,7 @@ from tests._amostras_de_falha import (
     levantar,
     sobe_ou,
 )
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample, resposta_falsa
 
 LOG = logging.getLogger("juscraper.testes.matriz")
@@ -143,7 +144,9 @@ def _acordao_por_processo(exc: BaseException, request: pytest.FixtureRequest, mo
     monkeypatch.setattr(scraper, "_parametros_da_pasta", lambda *_args: "deTipoDocDigital=Ac%F3rd%E3o")
     monkeypatch.setattr(scraper, "_gravar_pdf", lambda *_args: str(tmp_path / "acordao.pdf"))
     monkeypatch.setattr(scraper, "_avisar_empate_entre_incidentes", levantar(exc))
-    return sobe_ou(exc, lambda: scraper.baixar_acordao_por_processo("1000149-71.2024.8.26.0346", "01/01/2024")) or LINHA
+    return sobe_ou(exc, lambda: baixar_um(
+        scraper.baixar_acordaos_por_processo, processo="1000149-71.2024.8.26.0346", data_julgamento="01/01/2024"
+    )) or LINHA
 
 
 def _contagem_do_cjpg(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:

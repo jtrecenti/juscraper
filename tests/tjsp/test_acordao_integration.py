@@ -13,6 +13,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjsp.client import TJSPScraper
+from tests._baixar_um import baixar_um
 
 pytestmark = pytest.mark.integration
 
@@ -25,19 +26,10 @@ def test_baixar_acordao_numa_sessao_nova_sem_login(tmp_path):
     """Sessão recém-criada, sem passar pelo cjsg: o ``casChecked`` basta para o PDF vir (#714)."""
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    caminho = Path(scraper.baixar_acordao(CD_ACORDAO, CD_FORO))
+    caminho = Path(baixar_um(scraper.baixar_acordaos, cd_acordao=CD_ACORDAO, cd_foro=CD_FORO))
 
     assert caminho.name == f"{CD_ACORDAO}.pdf"
     assert caminho.read_bytes().startswith(b"%PDF")
-
-
-def test_baixar_acordaos(tjsp: TJSPScraper, tmp_path):
-    cjsg = pd.DataFrame({"cd_acordao": [CD_ACORDAO], "cd_foro": [CD_FORO]})
-
-    resultado = tjsp.baixar_acordaos(cjsg, diretorio=str(tmp_path))
-
-    assert resultado["motivo_falha"].tolist() == [None]
-    assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")
 
 
 def test_baixar_acordaos_de_monocraticas(tjsp: TJSPScraper, tmp_path):
@@ -54,7 +46,9 @@ def test_baixar_acordaos_de_monocraticas(tjsp: TJSPScraper, tmp_path):
 
 
 def test_baixar_acordao_por_processo(tjsp: TJSPScraper, tmp_path):
-    caminho = tjsp.baixar_acordao_por_processo(CNJ_EMBARGOS, "25/11/2026", diretorio=str(tmp_path))
+    caminho = baixar_um(
+        tjsp.baixar_acordaos_por_processo, str(tmp_path), processo=CNJ_EMBARGOS, data_julgamento="25/11/2026"
+    )
 
     assert Path(caminho).read_bytes().startswith(b"%PDF")
 

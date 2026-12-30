@@ -20,6 +20,7 @@ from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_do_cpopg
+from tests._baixar_um import baixar_um
 
 from ._esaj_cpopg import _Busca, capture_cpopg_samples, cnj_ficticio
 from ._esaj_cposg import capture_cposg_samples
@@ -129,7 +130,14 @@ def capture_sentenca_pdf() -> None:
     """
     cd_processo, cd_foro, nm_alias, cd_documento = SENTENCA_PDF
     with tempfile.TemporaryDirectory() as pasta:
-        caminho = jus.scraper("tjms").baixar_sentenca(cd_processo, cd_foro, cd_documento, nm_alias, diretorio=pasta)
+        caminho = baixar_um(
+            jus.scraper("tjms").baixar_sentencas,
+            pasta,
+            cd_processo=cd_processo,
+            cd_foro=cd_foro,
+            cd_documento=cd_documento,
+            nm_alias=nm_alias,
+        )
         dump(samples_dir_for("tjms", "sentenca") / "getpdf.pdf", Path(caminho).read_bytes())
 
 

@@ -510,7 +510,7 @@ GRAVACOES_DE_ARQUIVO = {
     "core/download.py": "baixar_arquivo e baixar_com_extensao, que conferem o destino antes de pedir",
     "core/pecas.py": "baixar_pecas, que confere o destino (arquivo_ja_baixado) antes de pedir a peça",
     "courts/_esaj/acordao.py": (
-        "baixar_acordao_por_processo, que confere o destino (pdf_ja_baixado) e só avisa do empate entre "
+        "baixar_acordaos_por_processo, que confere o destino (pdf_ja_baixado) e só avisa do empate entre "
         "incidentes quando acabou de gravar"
     ),
     "aggregators/falcao/download.py": "as páginas JSON da coleta, conferidas pela retomada do Falcão",

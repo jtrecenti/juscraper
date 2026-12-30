@@ -16,6 +16,7 @@ import pytest
 import juscraper as jus
 from juscraper.courts.trf3.cjsg_download import cjsg_n_results
 from juscraper.courts.trf3.client import TRF3Scraper
+from tests._baixar_um import baixar_um
 from tests._filtros_ao_vivo import total_da_pagina_1
 from tests._helpers import assert_no_mojibake, requer_tls_navegador
 
@@ -159,7 +160,9 @@ def test_baixar_acordaos_de_cada_acervo(trf3: TRF3Scraper, tmp_path: Path, ano: 
     """Um ano de cada acervo (Ita, Sita, Gedpro e PJe): as duas primeiras linhas da busca, com o documento."""
     datas = {"data_julgamento_inicio": f"{ano}-05-02", "data_julgamento_fim": f"{ano}-05-31"}
     df = trf3.cjsg(paginas=1, turmas_recursais=False, **datas).head(2)
-    caminho = trf3.baixar_acordao(df["processo"].iloc[0], df["data_publicacao"].iloc[0], diretorio=tmp_path)
+    caminho = baixar_um(
+        trf3.baixar_acordaos, tmp_path, processo=df["processo"].iloc[0], data_publicacao=df["data_publicacao"].iloc[0]
+    )
     baixados = trf3.baixar_acordaos(df, diretorio=tmp_path)
     assert baixados["caminho_acordao"].iloc[0] == caminho
     assert baixados["motivo_falha"].isna().all()

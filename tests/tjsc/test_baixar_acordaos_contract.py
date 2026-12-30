@@ -1,4 +1,4 @@
-"""Contratos offline do inteiro teor do TJSC (``baixar_acordao`` e ``baixar_acordaos``).
+"""Contratos offline do inteiro teor do TJSC (``baixar_acordaos``).
 
 O id de 30 dígitos (eproc) vai a ``download_inteiro_teor``, e o de 7 (sistemas
 anteriores), a ``tj_sc@jurisprudenciaInteiroTeor/inteiroTeor``. O portal
@@ -24,6 +24,7 @@ from juscraper.core.failures import (
 )
 from juscraper.courts.tjsc.acordao import DocumentoIndisponivelError
 from juscraper.courts.tjsc.parse import cjsg_parse_manager
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample
 from tests.tjsc._acordao_contract import (
     ACAO_ANTERIOR,
@@ -64,7 +65,7 @@ def _texto(nome: str) -> str:
 def test_documento_sai_da_rota_do_id_e_e_gravado_como_veio(tmp_path, id_jurisprudencia, acao, sample):
     registrar(id_jurisprudencia, documento(sample), acao)
 
-    caminho = _tjsc().baixar_acordao(id_jurisprudencia, diretorio=tmp_path)
+    caminho = baixar_um(_tjsc().baixar_acordaos, tmp_path, id_jurisprudencia=id_jurisprudencia)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{id_jurisprudencia}.html"
     assert Path(caminho).read_bytes() == documento(sample)
@@ -77,7 +78,7 @@ def test_documento_antigo_de_paragrafo_sem_atributo_e_documento(tmp_path):
     corpo = documento("antigo").replace(b'<p align="justify">', b"<p>")
     registrar(ID_ANTIGO, corpo, ACAO_ANTERIOR)
 
-    assert Path(_tjsc().baixar_acordao(ID_ANTIGO, diretorio=tmp_path)).read_bytes() == corpo
+    assert Path(baixar_um(_tjsc().baixar_acordaos, tmp_path, id_jurisprudencia=ID_ANTIGO)).read_bytes() == corpo
 
 
 @pytest.mark.parametrize(
@@ -156,7 +157,7 @@ def test_resposta_sem_o_documento_levanta_e_nao_grava(tmp_path, id_jurisprudenci
     registrar(id_jurisprudencia, corpo, acao)
 
     with pytest.raises(erro, match=id_jurisprudencia):
-        _tjsc().baixar_acordao(id_jurisprudencia, diretorio=tmp_path)
+        baixar_um(_tjsc().baixar_acordaos, tmp_path, id_jurisprudencia=id_jurisprudencia)
 
     assert not (tmp_path / "acordaos").exists()
 
@@ -166,7 +167,7 @@ def test_resposta_sem_o_documento_levanta_e_nao_grava(tmp_path, id_jurisprudenci
 def test_id_fora_da_forma_levanta_sem_pedido(tmp_path, valor):
     """O id de 30 dígitos lido de CSV como número perde dígitos: é recusado, com a saída na mensagem."""
     with pytest.raises(EntradaInvalidaError, match="dtype="):
-        _tjsc().baixar_acordao(valor, diretorio=tmp_path)
+        baixar_um(_tjsc().baixar_acordaos, tmp_path, id_jurisprudencia=valor)
 
     assert len(responses.calls) == 0
 
@@ -177,7 +178,7 @@ def test_documento_ja_baixado_volta_sem_pedido(tmp_path):
     destino.parent.mkdir()
     destino.write_bytes(documento("acordao"))
 
-    assert _tjsc().baixar_acordao(f" {ID_ACORDAO} ", diretorio=tmp_path) == str(destino)
+    assert baixar_um(_tjsc().baixar_acordaos, tmp_path, id_jurisprudencia=f" {ID_ACORDAO} ") == str(destino)
     assert len(responses.calls) == 0
 
 

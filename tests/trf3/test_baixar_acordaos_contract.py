@@ -1,4 +1,4 @@
-"""Contratos offline do inteiro teor dos acórdãos do TRF3 (``baixar_acordao`` e ``baixar_acordaos``).
+"""Contratos offline do inteiro teor dos acórdãos do TRF3 (``baixar_acordaos``).
 
 A lista de acórdãos do processo (``Acordao/PesquisarDocumento``) dá, por data
 de publicação, o endereço do documento (samples ``cjsg/acordao_*.html``, de
@@ -27,6 +27,7 @@ from juscraper.core.failures import (
 )
 from juscraper.courts.trf3.acordao import AcordaoDeOutraDataError, ProcessoSemAcordaoError
 from juscraper.courts.trf3.cjsg_download import NOTA_SEM_TLS
+from tests._baixar_um import baixar_um
 from tests._helpers import AKAMAI_SENSOR_403, load_sample, load_sample_bytes, trocar_todas
 from tests.trf3._acordao_contract import (
     PROCESSO,
@@ -72,7 +73,7 @@ def test_baixa_o_acordao_da_data_e_nao_o_outro_do_processo(tmp_path, processo, p
     registrar_lista(processo, sample(f"lista_{nome}"))
     registrar_documento(rota, sample(f"documento_{nome}"))
 
-    caminho = Path(_trf3().baixar_acordao(processo, publicacao, diretorio=tmp_path))
+    caminho = Path(baixar_um(_trf3().baixar_acordaos, tmp_path, processo=processo, data_publicacao=publicacao))
 
     numero = "".join(filter(str.isdigit, processo))
     assert caminho == tmp_path / "acordaos" / f"{numero}_{publicacao.isoformat()}.html"
@@ -88,12 +89,12 @@ def test_pdf_dos_acordaos_antigos_sai_com_a_extensao_dele(tmp_path):
     registrar_lista(PROCESSO, lista.encode())
     registrar_documento("BuscarDocumentoIta/63104208274390", pdf)
 
-    caminho = Path(_trf3().baixar_acordao(PROCESSO, "23/11/2012", diretorio=tmp_path))
+    caminho = Path(baixar_um(_trf3().baixar_acordaos, tmp_path, processo=PROCESSO, data_publicacao="23/11/2012"))
 
     assert caminho.name == f"{NUMERO}_2012-11-23.pdf"
     assert caminho.read_bytes() == pdf
     # A segunda chamada acha o PDF, qualquer que seja a extensão.
-    assert _trf3().baixar_acordao(PROCESSO, PUBLICACAO, diretorio=tmp_path) == str(caminho)
+    assert baixar_um(_trf3().baixar_acordaos, tmp_path, processo=PROCESSO, data_publicacao=PUBLICACAO) == str(caminho)
     assert len(responses.calls) == 2
 
 
@@ -135,7 +136,7 @@ def test_processo_sem_acordao_na_lista_levanta(tmp_path):
     registrar_lista(SEM_ACORDAO, sample("lista_vazia"))
 
     with pytest.raises(ProcessoSemAcordaoError, match="00000019920134036100"):
-        _trf3().baixar_acordao(SEM_ACORDAO, PUBLICACAO, diretorio=tmp_path)
+        baixar_um(_trf3().baixar_acordaos, tmp_path, processo=SEM_ACORDAO, data_publicacao=PUBLICACAO)
 
 
 @responses.activate
@@ -144,7 +145,7 @@ def test_data_fora_da_lista_nao_baixa_outro_acordao(tmp_path):
     registrar_lista(PROCESSO, sample("lista_gedpro"))
 
     with pytest.raises(AcordaoDeOutraDataError, match=r"24/11/2012, só em 23/11/2012, 28/03/2014"):
-        _trf3().baixar_acordao(PROCESSO, "2012-11-24", diretorio=tmp_path)
+        baixar_um(_trf3().baixar_acordaos, tmp_path, processo=PROCESSO, data_publicacao="2012-11-24")
 
     assert len(responses.calls) == 1
     assert not (tmp_path / "acordaos").exists()
@@ -165,7 +166,7 @@ def test_lista_que_nao_diz_qual_e_o_acordao_levanta(tmp_path, de, para, mensagem
     registrar_lista(PROCESSO, trocar_todas(sample("lista_gedpro").decode(), de, para).encode())
 
     with pytest.raises(PaginaInesperadaError, match=mensagem):
-        _trf3().baixar_acordao(PROCESSO, PUBLICACAO, diretorio=tmp_path)
+        baixar_um(_trf3().baixar_acordaos, tmp_path, processo=PROCESSO, data_publicacao=PUBLICACAO)
 
 
 @pytest.mark.parametrize(
@@ -184,7 +185,7 @@ def test_resposta_que_nao_e_o_documento_levanta_e_nao_grava(tmp_path, corpo):
     registrar_documento(ROTA, corpo)
 
     with pytest.raises(PaginaInesperadaError, match="não é o acórdão do processo"):
-        _trf3().baixar_acordao(PROCESSO, PUBLICACAO, diretorio=tmp_path)
+        baixar_um(_trf3().baixar_acordaos, tmp_path, processo=PROCESSO, data_publicacao=PUBLICACAO)
 
     assert not (tmp_path / "acordaos").exists()
 
@@ -195,7 +196,7 @@ def test_documento_do_pje_de_outro_processo_levanta(tmp_path):
     registrar_documento(ROTA_PJE, sample("documento_gedpro"))
 
     with pytest.raises(PaginaInesperadaError, match="não é o acórdão do processo"):
-        _trf3().baixar_acordao(PROCESSO_PJE, PUBLICACAO_PJE, diretorio=tmp_path)
+        baixar_um(_trf3().baixar_acordaos, tmp_path, processo=PROCESSO_PJE, data_publicacao=PUBLICACAO_PJE)
 
 
 @pytest.mark.parametrize(
@@ -208,7 +209,7 @@ def test_documento_do_pje_de_outro_processo_levanta(tmp_path):
 @responses.activate
 def test_entrada_invalida_levanta_sem_pedido(tmp_path, processo, publicacao):
     with pytest.raises(EntradaInvalidaError):
-        _trf3().baixar_acordao(processo, publicacao, diretorio=tmp_path)
+        baixar_um(_trf3().baixar_acordaos, tmp_path, processo=processo, data_publicacao=publicacao)
 
     assert len(responses.calls) == 0
 
@@ -218,7 +219,7 @@ def test_403_do_akamai_levanta_o_bloqueio(tmp_path):
     registrar_lista(PROCESSO, AKAMAI_SENSOR_403, status=403)
 
     with pytest.raises(BotChallengeBlockedError):
-        _trf3().baixar_acordao(PROCESSO, PUBLICACAO, diretorio=tmp_path)
+        baixar_um(_trf3().baixar_acordaos, tmp_path, processo=PROCESSO, data_publicacao=PUBLICACAO)
 
 
 @responses.activate
@@ -294,6 +295,6 @@ def test_timeout_sem_o_tls_de_navegador_diz_como_instalar_o_extra(mocker, tmp_pa
     mocker.patch.object(trf3, "_request_with_retry", side_effect=requests.Timeout("sem resposta"))
 
     with pytest.raises(requests.Timeout) as info:
-        trf3.baixar_acordao(PROCESSO, PUBLICACAO, diretorio=tmp_path)
+        baixar_um(trf3.baixar_acordaos, tmp_path, processo=PROCESSO, data_publicacao=PUBLICACAO)
 
     assert notas_do_erro(info.value) == ([] if com_tls else [NOTA_SEM_TLS])

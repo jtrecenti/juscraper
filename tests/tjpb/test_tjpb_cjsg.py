@@ -8,6 +8,7 @@ import pytest
 from juscraper.courts.tjpb.acordao import campo_do_registro, url_do_documento
 from juscraper.courts.tjpb.client import TJPBScraper
 from juscraper.courts.tjpb.download import _RESPOSTA
+from tests._baixar_um import baixar_um
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
@@ -95,7 +96,7 @@ class TestCJSGTJPB(CJSGComum):
     def test_baixar_acordaos(self, scraper: TJPBScraper, tmp_path: Path) -> None:
         """O inteiro teor de um acórdão da busca e o de uma monocrática, da busca com ``decisoes``."""
         acordao = scraper.cjsg(TERMO, paginas=1).head(1)
-        caminho = scraper.baixar_acordao(acordao["id_documento"].iloc[0], diretorio=tmp_path)
+        caminho = baixar_um(scraper.baixar_acordaos, tmp_path, id_documento=acordao["id_documento"].iloc[0])
         monocratica = scraper.cjsg(TERMO, paginas=1, decisoes=True).head(1)
         baixados = scraper.baixar_acordaos(pd.concat([acordao, monocratica], ignore_index=True), diretorio=tmp_path)
         assert baixados["motivo_falha"].isna().all()

@@ -17,7 +17,7 @@ _PACOTE_STM = "courts/stm/"
 _QUEM_PEDE = {
     ("download.py", "baixar_pagina"),
     ("sessoes_download.py", "pedir_datatables"),
-    ("client.py", "STMScraper.baixar_inteiro_teor.pedir"),
+    ("client.py", "STMScraper._baixar_inteiro_teor.pedir"),
 }
 
 
@@ -77,7 +77,7 @@ def test_todo_pedido_do_stm_passa_pelas_funcoes_de_pedido():
     ]
     assert not fora, (
         "Pedido HTTP fora das funções de pedido do STM (``baixar_pagina``, ``pedir_datatables`` e o ``pedir`` de "
-        f"``baixar_inteiro_teor``): {fora}"
+        f"``_baixar_inteiro_teor``): {fora}"
     )
 
 
