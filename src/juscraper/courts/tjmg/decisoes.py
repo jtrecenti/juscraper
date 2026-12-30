@@ -22,6 +22,7 @@ from datetime import timedelta
 import requests
 
 from juscraper.common.avisos import avisar
+from juscraper.common.contagem_previa import contando, ressalvar
 from juscraper.common.datas import ler_data_usuario, to_br_date
 from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import PaginaInesperadaError
@@ -336,7 +337,7 @@ def decisoes_download(
 ) -> list[str]:
     """Baixa as páginas de uma base; com ``retomada``, grava cada uma na pasta e o retorno é vazio."""
     portal = _Portal(consulta, request_fn, session, sleep_time)
-    if consulta.acervo.repete:
+    if consulta.acervo.repete and not contando():
         return _baixar_ate_a_vazia(portal, retomada=retomada)
 
     def contar(html: str) -> Contagem:
@@ -344,6 +345,8 @@ def decisoes_download(
             total_da_lista(html), resultados_por_pagina=consulta.tamanho_pagina, tribunal="TJMG"
         )
 
+    if consulta.acervo.repete:
+        ressalvar("aproximado", "O TJMG repete documentos das turmas recursais e muda o total entre as páginas.")
     return baixar_paginas_pedidas(
         consulta.paginas,
         portal.pagina,

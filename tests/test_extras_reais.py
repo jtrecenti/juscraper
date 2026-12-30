@@ -37,8 +37,10 @@ import requests
 from h2.errors import ErrorCodes
 
 from juscraper.core.captcha import decifrar_captcha
+from juscraper.core.exceptions import NavegadorIndisponivelError
 from juscraper.core.http import HTTPScraper, conexao_fechada_pelo_servidor
 from juscraper.core.tls import TLSNavegadorAdapter
+from juscraper.core.waf import obter_waf_token
 from tests._extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
 from tests._helpers import ConexaoLocal, cortar_o_corpo, responder_ok, servidor_local
 
@@ -390,6 +392,14 @@ def test_playwright_instalado_tem_o_que_o_waf_usa():
     # O driver sobe sem navegador: confere que o pacote roda nesta plataforma.
     with api.sync_playwright() as pw:
         assert pw.chromium.name == "chromium"
+
+
+def test_playwright_instalado_sem_o_chromium_diz_como_instalar(monkeypatch, tmp_path):
+    """A mensagem do Playwright de verdade é a que ``core/waf.py`` reconhece; nenhuma página é aberta."""
+    _extra("navegador")
+    monkeypatch.setenv("PLAYWRIGHT_BROWSERS_PATH", str(tmp_path))
+    with pytest.raises(NavegadorIndisponivelError, match="`playwright install chromium`"):
+        obter_waf_token("https://exemplo.invalid/", tribunal="STF")
 
 
 def test_txtcaptcha_instalado_aceita_o_que_decifrar_captcha_passa(monkeypatch):

@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 
 from juscraper.common.cnj import clean_cnj
+from juscraper.common.contagem_previa import tamanho_da_pagina
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.common.sob_demanda import requests
@@ -238,7 +239,7 @@ def build_cjsg_payload(
 
     return {
         "from": offset,
-        "size": RESULTS_PER_PAGE,
+        "size": tamanho_da_pagina(RESULTS_PER_PAGE),
         "fields": fields,
         "sort": [{"_score": "desc"}, {"dtjulgamento": "desc"}],
         "token": "",  # nosec B105  # campo vazio que o portal exige, não é senha

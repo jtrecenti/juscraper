@@ -10,6 +10,7 @@ from ...common.cnj import clean_cnj
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     AutoChunkMixin,
+    CountOnlyMixin,
     DataJulgamentoMixin,
     NomeOuLista,
     OutputCJSGBase,
@@ -30,7 +31,7 @@ _OPCOES_DE_TIPO = Opcoes(
 )
 
 
-class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
+class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJROScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

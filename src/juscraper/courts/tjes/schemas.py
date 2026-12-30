@@ -10,6 +10,7 @@ from pydantic import Field, field_validator, model_validator
 from ...common.identidade import CORES_SEM_RENOMEAR
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
+    CountOnlyMixin,
     DataConvertida,
     DataJulgamentoMixin,
     OutputCJPGBase,
@@ -129,7 +130,7 @@ _LISTA_CORTADA = (
 )
 
 
-class _InputFiltrosTJES(SearchBase, RetomadaMixin):
+class _InputFiltrosTJES(SearchBase, CountOnlyMixin, RetomadaMixin):
     """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

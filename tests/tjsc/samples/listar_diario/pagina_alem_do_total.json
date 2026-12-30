@@ -1,0 +1,38 @@
+{
+ "parametros": {
+  "termo": "",
+  "pagina": 3,
+  "tamanhoPagina": 20
+ },
+ "cabecalhoResposta": {
+  "status": 0,
+  "tempoResposta": 5,
+  "totalEncontrados": 30
+ },
+ "resultados": [],
+ "facetas": {
+  "ano_facet": {
+   "campo": "ano_facet",
+   "valores": [
+    {
+     "valor": "2019",
+     "quantidade": 30
+    }
+   ]
+  },
+  "caderno_facet": {
+   "campo": "caderno_facet",
+   "valores": [
+    {
+     "valor": "Caderno Jurisdicional das Turmas de Recursos e de Uniformização",
+     "quantidade": 30
+    }
+   ]
+  }
+ },
+ "mapeadorFacetas": {
+  "ano_facet": "Ano",
+  "edicao_facet": "Edição",
+  "caderno_facet": "Caderno"
+ }
+}

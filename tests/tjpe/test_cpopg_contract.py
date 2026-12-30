@@ -18,7 +18,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
+from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError, NavegadorIndisponivelError
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE
 from juscraper.courts._trf.download import extract_documento_urls, extract_form_field_ids
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
@@ -277,17 +277,18 @@ def test_desafio_no_meio_do_lote_preserva_as_linhas_anteriores(tjpe, obter):
     assert len(responses.calls) == 5
 
 
+@pytest.mark.parametrize(("erro", "trecho"), [
+    (SEM_PLAYWRIGHT, r"juscraper\[navegador\]"),
+    (NavegadorIndisponivelError("rode `playwright install chromium`", tribunal="TJPE"), "playwright install chromium"),
+], ids=["sem_playwright", "sem_chromium"])
 @responses.activate
-def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
-    mocker.patch(
-        "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
-        side_effect=SEM_PLAYWRIGHT,
-    )
+def test_sem_o_navegador_o_erro_chega_ao_usuario(tjpe, mocker, erro, trecho):
+    mocker.patch("juscraper.courts.tjpe.consulta_publica.obter_waf_token", side_effect=erro)
     _desafio()
 
-    # Sem a propagação, o ExtraAusenteError viraria linha só com id_cnj, como processo ausente.
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
-        tjpe.cpopg(CNJ)
+    # Sem a propagação, o erro viraria linha só com id_cnj, como processo ausente ou bloqueio do portal.
+    with pytest.raises(type(erro), match=trecho):
+        tjpe.cpopg([CNJ, OUTRO_CNJ])
 
 
 @responses.activate

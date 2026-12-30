@@ -213,6 +213,17 @@ def test_desafio_repetido_encerra_o_lote(token):
 
 
 @responses.activate
+def test_403_na_busca_por_numero_encerra_o_lote_sem_insistir():
+    registrar_busca("ADI", "3220", status=403)
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        df = jus.scraper("stf").listar_pecas(["ADI 3220", "ADI 1"])
+
+    assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot"] * 2
+    assert len(responses.calls) == 1
+
+
+@responses.activate
 def test_sem_playwright_o_erro_diz_o_extra(extra_ausente):
     extra_ausente("playwright")
     registrar_desafio(VISUALIZADOR_URL)

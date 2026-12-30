@@ -69,15 +69,15 @@ def test_desafio_ou_prazo_esgotado_e_um_bloqueio_que_encerra_o_lote(chrome, mock
     assert erro.value.bot_manager == "reCAPTCHA"
 
 
-def test_navegador_ausente_tambem_encerra_o_lote(chrome, mocker):
+def test_navegador_e_procurado_com_a_dica_do_tjms(chrome, mocker):
     estado = chrome(["a"])
-    estado["localizar"].side_effect = RuntimeError("A consulta precisa do Google Chrome")
 
-    with pytest.raises(TokenDoCaptchaError, match="Google Chrome"):
-        jus.scraper("tjms")._captcha_do_cpopg().campos(mocker.Mock())  # noqa: SLF001 - o CAPTCHA do lote
+    with jus.scraper("tjms") as tjms:
+        tjms._captcha_do_cpopg().campos(mocker.Mock())  # noqa: SLF001 - o CAPTCHA do lote
 
     estado["localizar"].assert_called_once_with(
-        None, uso="a consulta de processos de 1º grau (cpopg) do TJMS", parametro='jus.scraper("tjms", navegador=...)'
+        None, uso="a consulta de processos de 1º grau (cpopg) do TJMS", parametro='jus.scraper("tjms", navegador=...)',
+        tribunal="TJMS",
     )
 
 

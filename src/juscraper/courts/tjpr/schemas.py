@@ -5,6 +5,7 @@ from pydantic import Field, StrictBool, field_validator
 
 from ...schemas import (
     BuscarEm,
+    CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     NoneUsaOPadrao,
@@ -29,7 +30,7 @@ def exigir_bool_incluir_corte_idh(valor: object) -> None:
         raise TypeError(f"incluir_corte_idh deve ser bool, recebeu {type(valor).__name__}.")
 
 
-class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJPRScraper.cjsg`."""
 
     buscar_em: NoneUsaOPadrao[BuscarEm] = Field(

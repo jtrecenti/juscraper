@@ -33,6 +33,17 @@
   },
   {
     "sigla": "stf",
+    "metodo": "baixar_acordaos",
+    "url": "https://jurisprudencia.stf.jus.br/pages/search",
+    "arquivo": "stf-listar_decisoes.jpg",
+    "mostra": "formulário",
+    "legenda": "Pesquisa de jurisprudência do STF, de onde sai o endereço do PDF que o método baixar_acordaos baixa.",
+    "erro": null,
+    "data": "2026-12-22T08:13:18-03:00",
+    "mesmo_que": "stf-listar_decisoes"
+  },
+  {
+    "sigla": "stf",
     "metodo": "listar_pecas",
     "url": "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694",
     "arquivo": "stf-listar_pecas.jpg",

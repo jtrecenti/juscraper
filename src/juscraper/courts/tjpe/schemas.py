@@ -9,6 +9,7 @@ from pydantic import Field, field_validator, model_validator
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     AutoChunkMixin,
+    CountOnlyMixin,
     DataJulgamentoMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -28,7 +29,7 @@ MeioTramitacao = Literal["FISICO", "ELETRONICO"]
 MAX_PESQUISA = 100
 
 
-class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
+class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJPEScraper.cjsg`."""
 
     relator: str | None = Field(default=None, description=f"Nome inteiro, {PELO_NOME_DA_OPCAO}.")

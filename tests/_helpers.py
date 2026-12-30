@@ -46,7 +46,7 @@ from juscraper.common.cnj import cnj_da_entrada
 from juscraper.common.datas import FUSO_DE_BRASILIA
 from juscraper.common.identidade import CAMPOS_RENOMEADOS
 from juscraper.common.texto import traduzir_c1_cp1252
-from juscraper.core import token_no_navegador
+from juscraper.core import navegador, token_no_navegador
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.tabelas import _coluna_da_hora
 from juscraper.core.tls import tls_navegador_disponivel
@@ -423,6 +423,12 @@ def trocar_o_chrome_dos_tokens(mocker: Any, tokens: Callable[[], str] | None = N
 
     mocker.patch.object(token_no_navegador, "_Chrome", ChromeFalso)
     return chromes
+
+
+def tirar_os_navegadores(mocker: Any) -> None:
+    """Deixa a máquina sem Chrome, Chromium nem Edge, no PATH e nas pastas de instalação."""
+    mocker.patch.object(navegador.shutil, "which", return_value=None)
+    mocker.patch.object(navegador, "caminhos_navegador", return_value=[])
 
 
 def params_enviados(request: PreparedRequest) -> dict[str, str | list[str]]:

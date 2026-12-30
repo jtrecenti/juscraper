@@ -42,13 +42,13 @@ métodos principais e quais deles cada tribunal e cada agregador tem.
 - `jus.cjsg(tribunais, pesquisa)` faz a mesma busca no `.cjsg()` de vários
   tribunais, ou de todos com `"todos"`, e junta as tabelas, com a coluna
   `tribunal` e as colunas comuns na frente. Aceita só `pesquisa`, `paginas`,
-  as datas e `retomada`, e recusa, antes de qualquer pedido, o filtro que
+  as datas, `retomada` e `count_only`, e recusa, antes de qualquer pedido, o filtro que
   algum tribunal da lista não tem (ver [Buscar em vários tribunais](varios-tribunais.md)).
   `jus.cjpg(tribunais, pesquisa)` faz o mesmo com o `.cjpg()`.
 
 Com o padrão `paginas=None`, `.cjsg()` e `.cjpg()` baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o
-tamanho da busca com `count_only`, onde o tribunal aceita (ver
+tamanho da busca com `count_only=True` (ver
 [Contagem antes da coleta](#contagem-antes-da-coleta-count-only)), ou
 escolha as páginas com `paginas`. Alguns portais só entregam os primeiros
 resultados de uma busca. Neles, o raspador levanta `ValueError` ou emite um
@@ -387,7 +387,7 @@ filtro e copie o nome da coluna correspondente.
 | `data_julgamento_fim` | Data final do filtro de julgamento |
 | `data_publicacao_inicio` | Data inicial do filtro de publicação |
 | `data_publicacao_fim` | Data final do filtro de publicação |
-| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS) |
+| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS, ComunicaCNJ e `listar_diario` do TJSC) |
 | `data_disponibilizacao_fim` | Data final do filtro de disponibilização |
 | `data_juntada_inicio` | Data inicial do filtro de juntada (TJES, menos nos cores legados, e Falcão) |
 | `data_juntada_fim` | Data final do filtro de juntada |
@@ -520,8 +520,8 @@ tentativas) e outra página pedida já foi baixada, a busca para e levanta
   página que falta.
 
 Uma falha na primeira página pedida sobe como veio. Isso vale para todo
-`cjsg` e `cjpg` paginado, para o `listar_comunicacoes` do ComunicaCNJ e para
-o `pesquisa` do PDPJ. O eSAJ, o Falcão (sem `retomada`), o STF e o DataJud
+`cjsg` e `cjpg` paginado, para o `listar_comunicacoes` do ComunicaCNJ, para o
+`listar_diario` do TJSC e para o `pesquisa` do PDPJ. O eSAJ, o Falcão (sem `retomada`), o STF e o DataJud
 mantêm laços de páginas próprios (ver [Falhas por linha](#falhas-por-linha)).
 
 ### Tamanho da página
@@ -2426,9 +2426,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `baixar_sentencas` (TJSP, TJMS);
   - `baixar_sentencas` do TJMG;
   - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
-    do TJRJ, do TJSC, do TJTO e do TRF3;
+    do TJRJ, do TJSC, do TJTO, do TRF3 e do STF;
   - `baixar_inteiros_teores` do TSE e do STM;
-  - `listar_pecas` e `baixar_pecas` do STF;
+  - `consultar_processos`, `listar_pecas`, `baixar_pecas` e
+    `baixar_documentos_audiencias` do STF;
   - `pautas` do STM;
   - e o `download_documents` do JusBR e do PDPJ.
 
@@ -2460,7 +2461,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
     e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
-    do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
+    do TJPR, do TJRJ, do TJSC, do TJTO, do TRF3 e do STF,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -2555,52 +2556,86 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
 ## Contagem antes da coleta (`count_only`)
 
 Na pesquisa empírica em direito, muitas vezes vale saber quantos resultados
-uma busca vai trazer antes de se comprometer com uma coleta longa. Uma
-referência: cerca de 2 s por resultado no `cjsg`/`cjpg` com
-`sleep_time=0.5`; assim, 5.000 resultados levam cerca de 3 h.
-
-A opção `count_only: bool = False` é aceita pelo `cjsg` do TJAC, TJAL,
-TJAM, TJCE, TJMS e TJSP e pelo `cjpg` do TJMS e do TJSP. Com ela, o método
-público faz um único acesso à rede por janela, lê a contagem total de
-resultados no HTML da primeira página e devolve um `int` (um número
-inteiro) em vez de um `pd.DataFrame`:
+uma busca vai trazer antes de se comprometer com uma coleta longa. Com
+`count_only=True`, todo `cjsg` e todo `cjpg` leem o total que o portal
+informa na primeira página e param ali: devolvem o número, e não a tabela.
 
 ```python
 import juscraper as jus
 
 tjsp = jus.scraper("tjsp")
 
-# Um POST e um GET. Devolve um int.
 n = tjsp.cjpg(
     pesquisa="dano moral",
     data_disponibilizacao_inicio="01/01/2024",
     data_disponibilizacao_fim="31/12/2024",
     count_only=True,
 )
-print(f"Tempo estimado da coleta completa: {n * 2 / 3600:.1f}h")
+print(n, n.limite)
 ```
 
-**Com `auto_chunk`.** Quando o intervalo passa de um ano e
-`auto_chunk=True` (padrão), `count_only` percorre as janelas sem
-sobreposição produzidas por `iter_date_windows` e **soma** as contagens de
-cada janela. A soma é bruta: a etapa que tira as repetições pela chave
-`cd_acordao` / `cd_documento` no caminho normal não se aplica aqui. Por isso,
-o número devolvido pode ser um pouco maior que `len(cjsg(...))` quando um
-documento é publicado de novo em outra janela (o mesmo `cd_acordao` em duas
-janelas). Para a maioria dos usos de estimativa, é isso o que se quer: a
-contagem mostra o que o servidor vai entregar, e não o tamanho final sem
-repetições.
+Em vários tribunais de uma vez, `jus.cjsg` e `jus.cjpg` devolvem uma tabela
+com a contagem de cada um (ver
+[Contar antes de baixar](varios-tribunais.md#contar-antes-de-baixar)).
+
+**Nem todo total é o número de linhas da coleta.** Alguns portais param de
+contar num teto, contam cópias ou contam processos. O número devolvido é
+sempre o do portal, sem correção, e diz o quanto vale. Ele é um `int` comum,
+com dois atributos a mais: `limite` e `ressalva`, o motivo por escrito.
+
+| `limite` | O que quer dizer |
+| --- | --- |
+| `"exato"` | A coleta completa traz esse número de linhas, salvo o que o portal publicar no meio dela |
+| `"minimo"` | Traz ao menos isso |
+| `"maximo"` | Traz isso ou menos |
+| `"aproximado"` | Traz um número próximo, para mais ou para menos |
+
+Quando o total não é exato, sai também um `ContagemInexataWarning` (subclasse
+de `UserWarning`, em `juscraper.common.exceptions`), com o motivo. O zero é
+sempre exato.
+
+| Tribunal | `limite` | Por quê |
+| --- | --- | --- |
+| TJPA e TJPE | `"minimo"`, com 10.000 ou mais | O portal para de contar em 10.000. A coleta completa divide a busca por data e pode passar disso |
+| TJBA | `"maximo"` | O portal conta em dobro muitas decisões de 2015 a 2023 e conta algumas que não lista |
+| TJES, no `cjpg` e no `core` `pje2g_mono` | `"maximo"` | O portal guarda em dobro parte das decisões, e a coleta tira a cópia |
+| TJGO | `"maximo"` | O portal conta decisões que não lista |
+| TJPR | `"maximo"` | O portal conta os precedentes da Corte IDH, que a coleta tira. Com `incluir_corte_idh=True`, é exato |
+| TJRJ | `"maximo"` | O portal conta processos, e o que está em mais de uma competência ou instância conta em cada uma |
+| TJTO, no `cjpg` | `"maximo"` | O portal conta com o 1º grau as decisões das turmas recursais, que a coleta tira |
+| TJMG, nas turmas recursais | `"aproximado"` | O portal repete documentos e muda o total entre as páginas |
+| TSE e TJGO, na busca maior do que o portal entrega | `"maximo"` | O portal só entrega as primeiras páginas, e a coleta não divide a busca por data. Vale também para os outros portais com teto, com `auto_chunk=False` |
+| eSAJ, com período de mais de 1 ano | `"maximo"` | A contagem soma as janelas de um ano, e a decisão publicada de novo em outra janela conta nas duas |
+
+**Quantos pedidos custa.** Um só, na maioria dos tribunais. Onde a página
+cheia é pesada (até 18 MB no TJES), a contagem pede a menor que o portal
+aceita. Custam mais de um pedido:
+
+| Tribunal | Pedidos | Por quê |
+| --- | --- | --- |
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | 2 por janela de um ano | O eSAJ recebe a busca num pedido e mostra o resultado em outro |
+| TJPB e TJPR | 2 | O portal pede antes a página do formulário |
+| TJGO e TSE | 2, com o Chrome aberto | A página do formulário e a busca, com o token do captcha |
+| TJMG | 3 | O formulário, o captcha e a busca |
+| TRF3 | 3 por instância, 6 no padrão | O formulário, a busca e a lista de resultados |
+| TJRR | Até 4 no padrão | O portal só diz o número de páginas. A última página de cada tabela diz quantas decisões ela tem |
+| TJRJ | 17 no padrão | O portal faz uma busca por origem e por competência. Com uma origem ou competência só, custa menos |
+
+O filtro pelo nome pode somar o pedido da lista de opções do portal, como na
+busca comum.
 
 Outros casos:
 
-- `paginas` é ignorado quando `count_only=True` (a consulta sempre olha a
-  página 1). Um `UserWarning` é emitido se os dois forem passados.
-- `auto_chunk=False` com um intervalo maior que um ano continua levantando
-  `ValueError`, como no caminho normal.
-- Falhas de captcha ou de mudança no layout da página 1 sobem como
-  `ValueError`, com a mesma mensagem do caminho normal.
-- Os tribunais que ainda não têm a opção recusam `count_only` por
-  `extra="forbid"` (`TypeError`).
+- `paginas` e `retomada` são ignorados com `count_only=True`, com um
+  `UserWarning`: a contagem só olha a página 1 e não grava nada.
+- O período maior que o portal aceita segue a regra da busca comum: no eSAJ,
+  `auto_chunk=False` com mais de um ano continua a levantar `ValueError`.
+- Falhas de captcha ou de mudança no layout da página 1 sobem com o mesmo erro
+  do caminho normal.
+- `cjsg_download` e `cjpg_download` recusam `count_only=True` com
+  `TypeError`: a contagem é do método público.
+- O Falcão e o Comunica CNJ buscam por `listar_decisoes` e
+  `listar_comunicacoes`, que não têm a opção.
 
 As funções auxiliares `cjsg_n_results(html)` e `cjpg_n_results(html)`
 ficam expostas em `juscraper.courts._esaj.parse` e
@@ -2958,16 +2993,24 @@ erro, qualquer que seja o método:
   - um login que falhou;
   - qualquer `ImportError` (um extra opcional ausente ou uma instalação
     quebrada);
+  - o navegador de que a coleta precisa, por instalar, ou o `navegador=`
+    informado que não existe (`NavegadorIndisponivelError`): no STF e no TJPE,
+    o Chromium do Playwright ou uma biblioteca do sistema de que ele precisa;
+    no TSE, no TJGO e no TJMS, o Chrome, o Chromium ou o Edge da máquina;
   - uma pasta de `retomada=` recusada.
 
   O 401 e o login que falhou carregam as falhas dos itens anteriores numa
-  nota ("Antes do 401, ..."); o `ImportError`, não. Essa falha nunca vem
+  nota ("Antes do 401, ..."); o `ImportError` e o `NavegadorIndisponivelError`, não. Essa falha nunca vem
   embrulhada em `ColetaParcialError`, porque repetir a chamada falharia do
   mesmo jeito. O Ctrl-C também sobe, e uma pasta de `retomada=` mantém o que
   foi gravado. O mesmo vale para o serviço de login do PJe fora do ar
   (`SsoPdpjIndisponivelError`), que repetir a chamada pode resolver: com
   `retomada=` e algo gravado, ele vem como `ColetaParcialError`, dizendo
-  para repetir a chamada.
+  para repetir a chamada. O `NavegadorIndisponivelError` também: instalado o
+  navegador, a mesma chamada baixa o que falta. Num lote sem `retomada=`, as
+  linhas já consultadas se perdem, como no `ImportError`. No
+  `baixar_acordaos` do TJGO, os PDFs já baixados ficam na pasta de destino e
+  não são pedidos de novo.
 - **HTTP 401 nos outros raspadores.** Nos outros raspadores, o HTTP 401 é a
   sessão que o próprio portal abre (o captcha do TJMG), e não uma
   credencial: é uma falha do item como qualquer outro status (`http_401`).
@@ -2992,7 +3035,7 @@ erro, qualquer que seja o método:
 | `conexao` | A conexão falhou ou caiu, também no meio da resposta. |
 | `json_invalido` | A resposta não é o JSON esperado. |
 | `compressao_nao_suportada` | A resposta veio comprimida numa codificação que o `urllib3` instalado não consegue descomprimir (`br` sem o pacote `brotli`, `zstd` sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (`pip install 'urllib3[brotli]'` para `br`) e peça de novo as linhas que falharam. |
-| `resposta_inesperada` | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. |
+| `resposta_inesperada` | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. No `.resultado` de `jus.cpopg`, `jus.cposg` e `jus.vinculos`, também os números do tribunal que parou por falta de um extra ou do navegador; a mensagem do `ColetaParcialError` diz o que instalar. |
 | `nao_pdf` | O endereço do arquivo respondeu com outra coisa; nada foi gravado. |
 | `sem_acordao` | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). No `baixar_acordaos` do TJMG, a linha das monocráticas e da Vice-Presidência, cujo texto já veio na busca. |
 | `bloqueio_anti_bot` | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido. |
@@ -3091,8 +3134,8 @@ alias) levantam `juscraper.core.exceptions.ColetaParcialError` em vez de
 devolver um resultado parcial como se fosse completo. São eles: a divisão
 automática do eSAJ, o `cjpg` do TJSP e do TJMS, o `cjsg` e o `cjpg`
 paginados dos outros tribunais (ver [Paginação](#paginacao)), o
-`listar_comunicacoes` do ComunicaCNJ, o `pesquisa` do PDPJ e o
-`listar_processos` do DataJud.
+`listar_comunicacoes` do ComunicaCNJ, o `listar_diario` do TJSC, o `pesquisa`
+do PDPJ e o `listar_processos` do DataJud.
 
 - `erro.resultado` tem o que foi coletado, sempre como um DataFrame das
   páginas, linhas ou janelas lidas (também quando o erro sobe de um método
@@ -3387,7 +3430,7 @@ Os padrões:
 | Máximo de tentativas | `3` (contando a primeira) | `max_retries=` por chamada |
 | Espera entre tentativas (backoff) | `base_backoff ** attempt` → `2s` e depois `4s` (as esperas ficam entre as tentativas 1→2 e 2→3; a 3ª falha levanta `RetryExhaustedError` sem esperar, e por isso a espera padrão de `8s`, de `2 ** 3`, só aparece com `max_retries >= 4`); cada espera tem o teto de `max_backoff` (300 s) | `base_backoff` e `max_backoff` em `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
 | Conexão mantida aberta (keep-alive) fechada pelo servidor | Um `GET` ou `HEAD` que falha porque o servidor fechou a conexão reaproveitada no momento em que o pedido saía (`requests.ConnectionError` envolvendo `RemoteDisconnected`, `ConnectionResetError` ou `BrokenPipeError`) é repetido uma vez, na hora, sem espera e sem gastar uma tentativa; uma segunda falha seguida segue a linha abaixo. `POST` nunca é repetido | não configurável |
-| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca do TJSC (os dois), JusBR e PDPJ (só tempo esgotado) |
+| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca e do diário do TJSC (os dois), JusBR e PDPJ (só tempo esgotado) |
 | Prazo do pedido | `timeout` limita cada leitura do socket, como no `requests`. O pedido inteiro (conexão, cabeçalhos, corpo e redirecionamentos) também é limitado ao tempo de conexão mais quatro tempos de leitura (`timeout=30` dá 150 s), estendido enquanto a resposta continua chegando a 32 KB/s ou mais; assim, downloads grandes não são cortados. Um servidor que manda a resposta poucos bytes por vez não prende mais o pedido sem fim: passado o prazo, ele levanta `juscraper.core.exceptions.PrazoTotalEsgotadoError`, um `requests.Timeout`, tratado como qualquer tempo esgotado (`retry_on_timeout`, motivo de falha `timeout`). Perfis sem `timeout` declarado usam 60 s | `timeout` em `politica=` (o prazo o acompanha); `timeout=None` desliga os dois |
 | `Retry-After` (segundos) | Respeitado quando presente, com teto de `max_retry_after` (300 s); `inf` e `nan` voltam à espera padrão | `max_retry_after` em `politica=`, nos raspadores com perfis HTTP |
 | `Retry-After` (data HTTP) | Ignorado: volta à espera padrão (#201) | não se aplica |

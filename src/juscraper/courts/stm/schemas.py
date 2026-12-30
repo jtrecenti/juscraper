@@ -16,6 +16,7 @@ from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import EntradaEstrita, OutputCJSGBase, SaidaAberta, SearchBase
 from ...schemas.lote import IdsDoLote, InputBaixarDoCjsgBase, Recusa
 from ...schemas.mixins import (
+    CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     OutputDataPublicacaoMixin,
@@ -25,7 +26,7 @@ from ...schemas.mixins import (
 from ._tipos import TIPOS_MODAL, TipoModal
 
 
-class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`STMScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

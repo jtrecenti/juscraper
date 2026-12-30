@@ -10,6 +10,7 @@ import contextlib
 import sqlite3
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 from unittest import mock
 
 import pandas as pd
@@ -73,8 +74,10 @@ def _buscar(portal: Callable[..., requests.Response], paginas: list | range | No
         sem_formulario(),
         mock.patch("juscraper.courts.tjrj.client.TJRJScraper._request_with_retry", side_effect=portal),
     ):
-        filtros = {"competencia": 1, "turmas_recursais": False, "ano_inicio": 2024, "ano_fim": 2024} | kwargs
-        return jus.scraper("tjrj", sleep_time=0).cjsg("dano moral", paginas=paginas, **filtros)
+        filtros: dict[str, Any] = {"competencia": 1, "turmas_recursais": False, "ano_inicio": 2024, "ano_fim": 2024}
+        filtros |= kwargs
+        df: pd.DataFrame = jus.scraper("tjrj", sleep_time=0).cjsg("dano moral", paginas=paginas, **filtros)
+        return df
 
 
 # 16 processos em 32 decisões: o total dá 2 páginas, e a busca tem 4. A janela da página 3 (21 a 32) já traz as 12

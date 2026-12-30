@@ -53,7 +53,8 @@ def traduzir_operadores(pesquisa: str) -> str:
     palavras soltas viram ``AND``, ``OR`` e ``NOT``, e ``$`` vira o curinga ``*``
     (``terceiriz$`` -> ``terceiriz*``). Trechos entre aspas passam intactos, porque no
     portal os termos entre aspas perdem a funcao de operador. ``?``, ``~`` e parenteses
-    ja sao sintaxe do Elasticsearch e passam como estao.
+    ja sao sintaxe do Elasticsearch e passam como estao. ``adj`` e ``prox``, da pesquisa
+    antiga, tambem passam: a busca atual os procura como palavras.
     """
     # Com o grupo de captura, re.split devolve os trechos entre aspas nas posicoes impares.
     trechos = re.split(r'("[^"]*")', pesquisa)

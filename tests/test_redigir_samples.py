@@ -22,6 +22,9 @@ HTML = Path("tests/tjxx/samples/cjsg/pagina.html")
         ("RUI PRETO MOREIRA (RS - 123456)", "RUI PRETO MOREIRA (RS - 000000)"),
         ("RUI PRETO MOREIRA (RJ – 123456-A)", "RUI PRETO MOREIRA (RJ – 000000-A)"),
         ("Dra. Joana Teixeira (12345/SC)", "Dra. Joana Teixeira (00000/SC)"),
+        ("RUI PRETO (40645/BA, 0031546/DF, 123-A/SP)", "RUI PRETO (00000/BA, 0000000/DF, 000-A/SP)"),
+        ("RUI PRETO (01503/A/DF, A1656/AM, 172.515/SP/)", "RUI PRETO (00000/A/DF, A0000/AM, 000.000/SP/)"),
+        ("RUI PRETO (DF024774/)", "RUI PRETO (DF000000/)"),
         ("escreva a joana.teixeira@exemplo.com.br", "escreva a email@redigido.invalid"),
         # A máscara do formulário e o número de processo ficam.
         ("Formato: 999.999.999-99", "Formato: 999.999.999-99"),

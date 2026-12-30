@@ -26,6 +26,7 @@ from collections.abc import Callable
 from typing import Any
 
 from juscraper.common.celula import texto_da_celula
+from juscraper.common.contagem_previa import tamanho_da_pagina
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.common.sob_demanda import np, pd, requests
 from juscraper.core.corpo_json import exigir_json
@@ -235,7 +236,7 @@ def build_cjsg_payload(inp: InputCJSGTSE, pagina: int, token: str) -> dict[str, 
         "refinaData": [],
         "termoPesquisa": json.dumps(consulta_elasticsearch(inp), ensure_ascii=False),
         "pagina": pagina,
-        "tamanho": inp.tamanho_pagina,
+        "tamanho": tamanho_da_pagina(inp.tamanho_pagina),
         "tribunais": ["tse"] if inp.tribunal == "tse" else ["tre-*"],
         "captchaToken": token,
         "ordenacao": "dj_desc",

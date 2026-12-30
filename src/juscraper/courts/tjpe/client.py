@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.escopo import EscopoDoCjsg
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, valor_sob_demanda
 from juscraper.core.base import PastaDeDownloadMixin
@@ -156,6 +157,7 @@ class TJPEScraper(PastaDeDownloadMixin, _CatalogosTJPE):
             TypeError: Argumento desconhecido, ``download_pecas=True`` ou ``diretorio``.
             ValidationError: CNJ em formato inválido.
             ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
         """
         return self._consulta_publica.cpopg_download(id_cnj, **kwargs)
 
@@ -220,6 +222,7 @@ class TJPEScraper(PastaDeDownloadMixin, _CatalogosTJPE):
         Raises:
             TypeError: Argumento desconhecido.
             ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Avisos:
             ``UserWarning``: ``diretorio`` sem ``download_pecas=True``; a consulta
@@ -263,6 +266,7 @@ class TJPEScraper(PastaDeDownloadMixin, _CatalogosTJPE):
             ColetaParcialError: Com ``retomada``, quando a coleta para com
                 números sem consulta; ``.resultado`` traz a tabela da pasta.
             ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Avisos:
             ``UserWarning``: a busca não mostrou todos os derivados, nem
@@ -292,6 +296,25 @@ class TJPEScraper(PastaDeDownloadMixin, _CatalogosTJPE):
         tabela_da_retomada = _pagination.tabela_da_retomada
         return tabela_da_retomada(raw_pages, _parse_mod.cjsg_parse, tribunal="TJPE", metodo="cjsg")
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,

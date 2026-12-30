@@ -110,8 +110,8 @@ def _parser_sources(par: SchemaMapeado) -> str:
     - ``<pacote>.client``, so no pacote do raspador (parser como metodo)
     - ``<pacote>.linhas``, so no pacote do raspador (as linhas montadas fora do
       client, como no PDPJ e no JusBR)
-    - ``<pacote>.<X>`` do endpoint ``baixar_<X>`` ou ``listar_<X>``, so no
-      pacote do raspador (``stm.modais``, de ``baixar_modais``)
+    - ``<pacote>.<X>`` do endpoint ``baixar_<X>``, ``listar_<X>`` ou
+      ``consultar_<X>``, so no pacote do raspador (``stm.modais``, de ``baixar_modais``)
     - ``<subpacote>.parse`` de cada subpacote do raspador no MRO dele (o
       ``tjsp.eproc``, outra fonte do mesmo tribunal)
     - os modulos de :data:`MODULOS_DO_RASPADOR`
@@ -131,6 +131,8 @@ def _parser_sources(par: SchemaMapeado) -> str:
         candidatos.append(f"{pacote}.{par.endpoint.removeprefix('baixar_')}")
     if par.endpoint.startswith("listar_"):
         candidatos.append(f"{pacote}.{par.endpoint.removeprefix('listar_')}")
+    if par.endpoint.startswith("consultar_"):
+        candidatos.append(f"{pacote}.{par.endpoint.removeprefix('consultar_')}")
     for cls in (*par.raspador.__mro__, par.schema):
         familia = cls.__module__.rpartition(".")[0]
         if familia.startswith(f"{pacote}."):
