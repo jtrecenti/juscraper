@@ -12,7 +12,6 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjam.client import TJAMScraper
-from tests._baixar_um import baixar_um
 
 pytestmark = pytest.mark.integration
 
@@ -23,12 +22,6 @@ JULGAMENTO = "26/05/2025"
 @pytest.fixture(scope="module")
 def tjam() -> TJAMScraper:
     return jus.scraper("tjam")
-
-
-def test_baixar_acordao_por_processo(tjam: TJAMScraper, tmp_path):
-    caminho = baixar_um(tjam.baixar_acordaos_por_processo, str(tmp_path), processo=APELACAO, data_julgamento=JULGAMENTO)
-
-    assert Path(caminho).read_bytes().startswith(b"%PDF")
 
 
 def test_baixar_acordaos_por_processo(tjam: TJAMScraper, tmp_path):

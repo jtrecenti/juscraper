@@ -13,13 +13,13 @@ detectados pelo source e nao entram em lista nenhuma.
 """
 from __future__ import annotations
 
-import inspect
 from functools import cache
 
 from tests.schemas._registro import (
     INPUT_SCHEMAS,
     OUTPUT_SCHEMAS,
     endpoints_publicos,
+    parametros_explicitos,
     raspadores,
     resolve,
     schemas_definidos,
@@ -54,7 +54,7 @@ def test_download_publico_e_so_em_lote():
         f"{sigla}.{nome}"
         for sigla, cls in raspadores().items()
         for nome in endpoints_publicos(cls)
-        if nome.startswith("baixar_") and "retomada" not in inspect.signature(getattr(cls, nome)).parameters
+        if nome.startswith("baixar_") and "retomada" not in parametros_explicitos(getattr(cls, nome))
     )
     assert not singulares, f"Download publico de um documento so (deixar so o lote, com a tabela): {singulares}"
 

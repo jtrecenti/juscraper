@@ -32,15 +32,6 @@ def test_baixar_acordao_numa_sessao_nova_sem_login(tmp_path):
     assert caminho.read_bytes().startswith(b"%PDF")
 
 
-def test_baixar_acordaos(tjsp: TJSPScraper, tmp_path):
-    cjsg = pd.DataFrame({"cd_acordao": [CD_ACORDAO], "cd_foro": [CD_FORO]})
-
-    resultado = tjsp.baixar_acordaos(cjsg, diretorio=str(tmp_path))
-
-    assert resultado["motivo_falha"].tolist() == [None]
-    assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")
-
-
 def test_baixar_acordaos_de_monocraticas(tjsp: TJSPScraper, tmp_path):
     """O ``cd_acordao`` da monocrática baixa o PDF dela pela mesma rota (#1342)."""
     cjsg = tjsp.cjsg(

@@ -32,7 +32,6 @@ from juscraper.courts._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cjpg import EsajCjpgScraper
 from juscraper.courts._esaj.parse import cjsg_n_results
-from tests._baixar_um import baixar_um
 
 TERMO = "direito"
 """Termo das buscas que os testes comuns só leem."""
@@ -427,17 +426,10 @@ class AcordaoPorCodigoEsaj:
 
     raspador: ClassVar[type[EsajAcordaoCjsgScraper]]
 
-    def test_baixar_acordao(self, scraper: EsajAcordaoCjsgScraper, pagina_1: pd.DataFrame, tmp_path: Path) -> None:
-        """O ``cd_acordao`` e o ``cd_foro`` da primeira linha levam ao PDF do acórdão."""
-        linha = pagina_1.iloc[0]
-        caminho = Path(baixar_um(
-            scraper.baixar_acordaos, str(tmp_path), cd_acordao=linha.cd_acordao, cd_foro=linha.cd_foro
-        ))
-        assert caminho.name == f"{linha.cd_acordao}.pdf"
-        assert caminho.read_bytes().startswith(b"%PDF")
-
     def test_baixar_acordaos(self, pagina_1: pd.DataFrame, tmp_path: Path) -> None:
         """Numa instância nova, sem a sessão da busca: o PDF vem sem login nem captcha (#466)."""
         resultado = self.raspador().baixar_acordaos(pagina_1.head(1), diretorio=str(tmp_path))
         assert resultado["motivo_falha"].tolist() == [None]
-        assert Path(resultado["caminho_acordao"].iloc[0]).read_bytes().startswith(b"%PDF")
+        caminho = Path(resultado["caminho_acordao"].iloc[0])
+        assert caminho.name == f"{pagina_1['cd_acordao'].iloc[0]}.pdf"
+        assert caminho.read_bytes().startswith(b"%PDF")

@@ -524,9 +524,11 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 (``"acordao"`` ou ``"monocratica"``), que a saída do ``cjsg``
                 traz, dizem qual documento é o da linha: o portal repete a
                 ``data_julgamento`` da primeira decisão em monocráticas dadas
-                depois. Vale o documento do dia da ``data_publicacao``; a
-                monocrática, sem ele, a de até três dias antes. O acórdão que
-                não estiver ali é o primeiro a partir da ``data_julgamento``,
+                depois. Vale o documento do dia da ``data_publicacao``; se
+                não houver nenhum nesse dia, a monocrática de até três dias
+                antes também vale. A linha de monocrática sem
+                ``data_publicacao`` só vale com documento do dia da
+                ``data_julgamento``. O acórdão que não estiver ali é o primeiro a partir da ``data_julgamento``,
                 desde que o processo não tenha outro julgamento entre os dois.
                 Sem as duas colunas, a linha de monocrática não é baixada, e o
                 acórdão se escolhe só pela data de julgamento. No empate de

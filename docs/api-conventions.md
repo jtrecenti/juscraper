@@ -1353,7 +1353,8 @@ caminho = tjsp.baixar_acordaos(um)["caminho_acordao"].iloc[0]
 
 - **Falha.** O método antigo levantava uma exceção. O lote devolve a linha com
   o caminho vazio e o `motivo_falha`: troque o `try`/`except` pela conferência
-  dessa coluna.
+  dessa coluna. As exceções que ainda sobem estão em
+  [Baixar um documento só](#baixar-um-documento-so).
 - **Colunas.** As que cada método pede estão em
   [Baixar um documento só](#baixar-um-documento-so).
 - **Arquivos.** O nome e a pasta não mudam: o que já foi baixado é
@@ -2718,9 +2719,13 @@ baixado[["caminho_acordao", "motivo_falha"]]
 | STM | `baixar_inteiros_teores` | `url_inteiro_teor` |
 | TSE | `baixar_inteiros_teores` | `codigo_decisao`, ou uma lista: `baixar_inteiros_teores(["3400524"])` |
 
-A falha não levanta exceção: o caminho sai vazio, o `motivo_falha` diz o
-motivo, e o log do pacote (`logging`) traz a mensagem do erro. Passe os
-códigos como texto, porque os longos perdem dígitos como número.
+A falha do download não levanta exceção: o caminho sai vazio, e o
+`motivo_falha` diz o motivo. Para ver a mensagem do erro, ligue o log antes:
+`logging.basicConfig()` e
+`logging.getLogger("juscraper").setLevel(logging.INFO)`. Continuam levantando
+exceção a tabela sem as colunas pedidas e a falta de um programa na máquina
+(o extra do Playwright, o Chrome). Passe os códigos como texto, porque os
+longos perdem dígitos como número.
 
 ## Inteiro teor dos acórdãos (eSAJ)
 
