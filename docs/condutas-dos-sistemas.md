@@ -952,6 +952,28 @@ Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 2
 
 *Fonte:* [#1575](https://github.com/jtrecenti/juscraper/issues/1575). As amostras são pequenas, de dois tribunais. O `tabela_movimentos` do juscraper deixa vazios o agente e o ramo do movimento sem código.
 
+### Resultado do julgamento no DataJud
+
+**O que o sistema faz.** O DataJud não tem um campo com o resultado do processo. Ele traz os movimentos que o tribunal registrou, como "Procedência" (219) ou "Não-Provimento" (239), e um processo pode ter vários. O `tabela_resultados` do juscraper usa o primeiro julgamento de cada registro e lista os outros em `demais_resultados`.
+
+**Por que passa despercebido.** O movimento é lançado pelo tribunal e pode divergir do que a decisão diz. E o processo sem movimento de julgamento não quer dizer processo sem julgamento.
+
+**O quanto acerta.** As medidas são de 27 e 28/12/2026:
+
+| Amostra | O que se comparou | Resultado |
+|---|---|---|
+| 236 processos de juizados especiais federais (TRF1 a TRF4), com o resultado anotado por leitura dos autos | O primeiro julgamento, em quatro categorias | 212 iguais (90%) |
+| 186 dos processos acima, com a data anotada | A data da sentença | 177 iguais (95%) |
+| 40 sentenças do TRT9 | O movimento de até 7 dias da sentença com o texto dela | 40 com movimento, nenhuma contradição |
+| 75 sentenças do TJES | O mesmo | 63 com movimento, nenhuma contradição |
+| 250 acórdãos do TJES, da 2ª instância e das turmas recursais | O mesmo | 248 com movimento, 2 contradições |
+
+Nas duas contradições, o texto nega o recurso e o movimento registra provimento ou provimento em parte. Em outros 7 acórdãos há mais de um resultado no mesmo dia, porque as duas partes recorreram.
+
+**O efeito na pesquisa.** Uma taxa de procedência tirada dos movimentos tem erro, e o processo sem resultado não pode entrar como improcedente. O primeiro julgamento também não é sempre o que vale no fim: a sentença pode ter sido anulada, e um acordo pode vir antes da sentença de outro pedido. Leia uma amostra das decisões antes de publicar a taxa.
+
+*Fonte:* [#1572](https://github.com/jtrecenti/juscraper/issues/1572). Nas amostras do TRT9 e do TJES, a leitura foi feita por um agente de IA, em trechos das decisões, e em 3 das sentenças do TRT9 o trecho não dizia o resultado. Elas conferem o movimento da data da decisão, e não a escolha do primeiro. Os outros tribunais não foram medidos.
+
 ### Processo encerrado que ficou só no sistema antigo
 
 **O que o sistema faz.** A Justiça Federal da 5ª Região trocou de versão do PJe em 2025. O [Ato 423/2025](https://espacomemoria.jfpe.jus.br/biblioteca/atos/Ato_423_2025.pdf) mandou migrar os processos em tramitação para o PJe 2.x. Os outros ficaram no PJe 1.x, que continua no ar com uma consulta para cada seção judiciária (Alagoas, Ceará, Paraíba, Pernambuco, Rio Grande do Norte e Sergipe). A consulta do PJe 2.x, a única das varas e dos juizados que a página de busca processual do tribunal lista, responde que não achou nada, sem dizer que o processo pode estar na outra.
@@ -1110,6 +1132,16 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 **O efeito na pesquisa.** Uma série anual feita com o total da busca mede o acervo da busca, e não a produção do tribunal. Em 2006, ela mostraria pouco mais de um terço dos acórdãos.
 
 *Fonte:* conferência de 27/12/2026, só do ano de 2006. O juscraper devolve o total da busca em `contar_decisoes`, e a página do STF traz o aviso.
+
+### Acórdãos do STF que recebem o PDF de outro
+
+**O que o sistema faz.** Nos acórdãos antigos, o endereço do PDF que a busca do STF informa leva só a classe e o número do processo. Quando o mesmo processo tem mais de um acórdão da mesma classe, o endereço é igual para todos, e o portal responde sempre o mesmo PDF. O ACO 312 AgR tem acórdãos de 1983, 2003 e 2007, e vem sempre o de 20/02/2003. A AP 252 tem um de 1978 e outro de 1979, e vem o de 31/10/1979.
+
+**Por que passa despercebido.** O PDF vem inteiro, da classe e do número pedidos. Só a data do julgamento, na primeira página, mostra que é outro.
+
+**O efeito na pesquisa.** O voto lido ou classificado pode ser de outro julgamento. Em 1.198 acórdãos de ACO, Inq e AP julgados até 2011, 11 dividiam o endereço com outro.
+
+*Fonte:* sondagem de 27/12/2026. O `baixar_acordaos` do juscraper avisa quando a tabela traz os acórdãos que dividem o endereço; quando ela traz só um deles, não há como saber.
 
 ### Operadores antigos que a busca do STF lê como palavras
 

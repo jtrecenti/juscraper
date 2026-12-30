@@ -172,6 +172,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "InputListarPecasSTF"),
     ("stf", "consultar_processos"): ("juscraper.courts.stf.processos_schemas", "InputConsultarProcessosSTF"),
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "InputBaixarPecasSTF"),
+    ("stf", "baixar_acordaos"): ("juscraper.courts.stf.schemas", "InputBaixarAcordaosSTF"),
     ("stf", "listar_audiencias"): ("juscraper.courts.stf.audiencias_schemas", "InputListarAudienciasSTF"),
     ("stf", "baixar_documentos_audiencias"): (
         "juscraper.courts.stf.audiencias_schemas", "InputBaixarDocumentosAudienciasSTF",
@@ -316,6 +317,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "OutputListarPecasSTF"),
     ("stf", "consultar_processos"): ("juscraper.courts.stf.processos_schemas", "OutputConsultarProcessosSTF"),
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "OutputBaixarPecasSTF"),
+    ("stf", "baixar_acordaos"): ("juscraper.courts.stf.schemas", "OutputBaixarAcordaosSTF"),
     ("stf", "listar_audiencias"): ("juscraper.courts.stf.audiencias_schemas", "OutputListarAudienciasSTF"),
     ("stf", "baixar_documentos_audiencias"): (
         "juscraper.courts.stf.audiencias_schemas", "OutputBaixarDocumentosAudienciasSTF",
