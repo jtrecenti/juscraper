@@ -12,6 +12,7 @@ from ...common.datas import ler_data_usuario
 from ...common.opcoes import PELO_NOME_DA_OPCAO, SEM_CONFERENCIA, Opcao, Opcoes
 from ...schemas import (
     AutoChunkMixin,
+    CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     NomeOuLista,
@@ -65,8 +66,8 @@ _COMO_BUSCAR_MONOCRATICAS = (
 )
 
 
-class InputCJSGTJPA(
-    SearchBase, InstanciasMixin, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin
+class InputCJSGTJPA(  # pylint: disable=too-many-ancestors  # filtros por mixins
+    SearchBase, InstanciasMixin, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin
 ):
     """Filtros de :meth:`TJPAScraper.cjsg`."""
 

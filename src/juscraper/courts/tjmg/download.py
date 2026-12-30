@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 import requests
 
+from juscraper.common.contagem_previa import contando, ressalvar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
 from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import BuscaRecusadaError
@@ -467,7 +468,7 @@ def _acordaos_da_pagina(pagina: _Pagina) -> list[str] | None:
     return pagina.acordaos
 
 
-def _contar(pagina: _Pagina) -> int | None:
+def _contar(pagina: _Pagina, *, divide: bool = True) -> int | None:
     """O total da página: a de "muitos resultados" passa sempre do teto.
 
     Ela não tem lista, e a janela é partida mesmo que o ``N`` não passe de
@@ -476,10 +477,15 @@ def _contar(pagina: _Pagina) -> int | None:
     ``MAX_RESULTS + 1``, que é o que os avisos da divisão mostram: a divisão
     decide pelo total, que a pasta de ``retomada`` guarda sem a página, e o
     ``N`` real abaixo do teto mandaria baixar a lista que o portal não dá.
+    O ``count_only`` devolve o ``N`` real e, sem ``divide`` (``auto_chunk=False``), diz que a coleta não traz nada.
     """
     muitos = total_de_muitos_resultados(pagina.html)
     if muitos is not None:
-        return max(muitos, MAX_RESULTS + 1)
+        if not contando():
+            return max(muitos, MAX_RESULTS + 1)
+        if not divide:  # o mesmo texto da entrada comum, que não o repete acima do teto
+            ressalvar("maximo", "Sem auto_chunk, o TJMG não entrega nada de uma busca deste tamanho.")
+        return muitos
     return _total_da_pagina(pagina.html)
 
 
@@ -583,7 +589,7 @@ def _baixar(
         por_pagina=inp.tamanho_pagina,
         piso=PISO_DATA_JULGAMENTO,
         buscar=consulta.buscar,
-        contar_resultados=_contar,
+        contar_resultados=functools.partial(_contar, divide=inp.auto_chunk),
         itens=_acordaos_da_pagina,
         chave=id_do_acordao,
         parse=lambda paginas: cjsg_parse([pagina.texto() for pagina in paginas]),

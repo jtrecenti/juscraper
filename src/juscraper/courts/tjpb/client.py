@@ -7,8 +7,9 @@ from collections.abc import Mapping
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.escopo import EscopoDoCjsg
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 from juscraper.core.exceptions import ColetaParcialError
@@ -131,6 +132,25 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
         kwargs.setdefault("on_response", partial(_anti_bot.conferir_desafio_cloudflare, tribunal="TJPB"))
         return super()._request_with_retry(method, url, **kwargs)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -215,7 +235,7 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
         raw_fim = kwargs.get("data_julgamento_fim")
 
         def na_janela(tabela: pd.DataFrame) -> pd.DataFrame:
-            if _download_mod.filtra_pela_data_do_documento(pesquisa):
+            if not (raw_inicio or raw_fim) or _download_mod.filtra_pela_data_do_documento(pesquisa):
                 return tabela
             return _na_janela_de_julgamento(tabela, raw_inicio, raw_fim)
 

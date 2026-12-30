@@ -203,7 +203,8 @@ def _obtain_waf_token(
         except Error as exc:
             for trecho, falta, comando in _FALTA_NA_INSTALACAO:
                 if trecho in str(exc):
-                    raise NavegadorIndisponivelError(tribunal, falta, comando, alternativa) from exc
+                    mensagem = f"{tribunal}: a obtenção do cookie do AWS WAF precisa {falta}. Rode `{comando}`."
+                    raise NavegadorIndisponivelError(f"{mensagem} {alternativa}".rstrip(), tribunal=tribunal) from exc
             raise
         try:
             context = browser.new_context(user_agent=USER_AGENT, locale="pt-BR")

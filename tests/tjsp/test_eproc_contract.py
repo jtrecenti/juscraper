@@ -23,6 +23,7 @@ from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.common.contagem_previa import TotalDeResultados
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from juscraper.courts._esaj.base import EsajSearchScraper
@@ -323,7 +324,7 @@ def test_pasta_da_0_7_0_continua_o_colegio_e_recusa_o_padrao_novo(tjsp, tmp_path
 @responses.activate
 @pytest.mark.parametrize("fonte", ["eproc", "ambos"])
 def test_baixar_sg_nas_duas_fontes_avisa_uma_vez_e_faz_a_mesma_busca(tjsp, mocker, fonte):
-    esaj = mocker.patch.object(EsajSearchScraper, "_executar_busca", return_value=5)
+    esaj = mocker.patch.object(EsajSearchScraper, "_executar_busca", return_value=TotalDeResultados(5))
     _responder("cjsg/eproc_colegio_recursal.html")
     antiga = {**{k: v for k, v in COLEGIO.items() if k != "segundo_grau"}, "baixar_sg": False}
     with pytest.warns(DeprecationWarning, match=r"use segundo_grau=False") as avisos:
@@ -476,7 +477,7 @@ def test_ambos_junta_as_duas_fontes_sem_tirar_repetidas(tjsp, mocker):
 
 @responses.activate
 def test_ambos_soma_as_contagens(tjsp, mocker):
-    mocker.patch.object(EsajSearchScraper, "_executar_busca", return_value=5)
+    mocker.patch.object(EsajSearchScraper, "_executar_busca", return_value=TotalDeResultados(5))
     _responder("cjsg/eproc_colegio_recursal.html")
     assert tjsp.cjsg(fonte="ambos", count_only=True, **COLEGIO) == 43
 
@@ -570,7 +571,7 @@ def test_ambos_count_only_e_download_sem_data_fim_avisam_uma_vez(tjsp, mocker, t
     """``count_only=True`` e ``*_download`` com ``fonte="ambos"`` sem fim também validam e avisam uma única vez."""
     _no_dia(mocker, datetime(2026, 12, 1, 12, tzinfo=UTC))
     mocker.patch.object(TJSPScraper, f"_{metodo}_count_only", return_value=2)
-    mocker.patch.object(TJSPScraper, "_contar_no_eproc", return_value=3)
+    mocker.patch.object(TJSPScraper, "_contar_no_eproc", return_value=TotalDeResultados(3))
     mocker.patch.object(TJSPScraper, f"_{metodo}_baixar", return_value=str(tmp_path / "esaj"))
     mocker.patch.object(TJSPScraper, "_baixar_no_eproc", return_value=[])
 
@@ -582,7 +583,7 @@ def test_ambos_count_only_e_download_sem_data_fim_avisam_uma_vez(tjsp, mocker, t
     assert total == 5
     abertos_count = [str(a.message) for a in avisos_count if "data_julgamento_fim" in str(a.message)]
     assert len(abertos_count) == 1
-    assert sum("paginas e ignorado" in str(a.message) for a in avisos_count) == 1
+    assert sum("paginas é ignorado" in str(a.message) for a in avisos_count) == 1
 
     with warnings.catch_warnings(record=True) as avisos_dl:
         warnings.simplefilter("always")

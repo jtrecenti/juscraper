@@ -7,6 +7,7 @@ from dataclasses import replace
 from datetime import date
 
 from juscraper.common.avisos import avisar
+from juscraper.common.contagem_previa import ressalvar
 from juscraper.common.datas import ler_data_br
 from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, PaginaInesperadaError
 from juscraper.core.http import RequestFn
@@ -290,6 +291,7 @@ def _baixar_paginas(
             resultados_por_pagina=None,
         )
     busca.n_pags = contagem.n_pags
+    ressalvar("maximo", "O TJGO conta decisões que não lista.")
 
     return baixar_paginas_pedidas(
         inp.paginas_normalizadas,

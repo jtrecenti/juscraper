@@ -20,7 +20,7 @@ from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.retomada import Retomada
 
 from .download import BASE, fetch_page_revalidating, resolver_nomes_e_captcha, total_de_linhas
-from .parse import INICIO_DO_ACORDAO, cjsg_parse, e_espelho, id_do_acordao
+from .parse import INICIO_DO_ACORDAO, cjsg_parse, e_espelho, id_do_acordao, levantar_se_sem_lista
 from .schemas import InputCJSGTJMG
 
 NUMERO_URL = f"{BASE}/pesquisaNumeroCNJEspelhoAcordao.do"
@@ -58,6 +58,8 @@ def numero_download(
     """Os acórdãos do ``numero_processo`` de ``inp``, num pedido depois do captcha.
 
     Raises:
+        BuscaRecusadaError: O formulário volta com a recusa do portal.
+        TJMGBuscaSemListaError: A página traz o erro do banco.
         PaginaInesperadaError: A resposta não é nenhuma das três da busca, ou lista menos acórdãos do que conta.
     """
     params = {
@@ -73,6 +75,7 @@ def numero_download(
         return fetch_page_revalidating(request_fn, session, params, url=NUMERO_URL)
 
     def contar(html: str) -> Contagem:
+        levantar_se_sem_lista(html)
         total, itens = _total(html), _itens(html)
         if total is None or itens is None or itens[0] != total:
             raise PaginaInesperadaError(

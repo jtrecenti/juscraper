@@ -13,6 +13,7 @@ from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
+    CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     DiretorioMixin,
@@ -70,7 +71,9 @@ def _exigir_comarca_do_orgao(orgao_julgador: object, comarca: object) -> None:
         raise ValueError("orgao_julgador exige comarca: o portal só lista os órgãos depois de escolhida a comarca.")
 
 
-class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
+class InputCJSGTJMG(
+    SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin
+):
     """Filtros de :meth:`TJMGScraper.cjsg`; o download troca os nomes pelos códigos do formulário."""
 
     base: BaseCJSG = Field(
@@ -87,7 +90,8 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     numero_processo: Annotated[str | None, NumeroDeProcessoConferido(), AfterValidator(cnj_formatado)] = Field(
         default=None,
         description="Número CNJ, com ou sem a máscara: traz todos os acórdãos do processo. É outra pesquisa do portal, "
-        "que não aceita termo nem outro filtro; passe ``pesquisa=\"\"``.",
+        "que não aceita termo nem outro filtro; passe ``pesquisa=\"\"``. ``tamanho_pagina`` e ``auto_chunk`` não têm "
+        "efeito nela.",
     )
     comarca: UmNome = Field(
         default=None, description=f"Só nas turmas recursais: nome, {PELO_NOME_DA_OPCAO}, como ``Uberlândia``."
@@ -215,7 +219,7 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
     tipo_decisao: TipoDaDecisao | None = None
 
 
-class InputCJPGTJMG(SearchBase, DataPublicacaoMixin, RetomadaMixin):
+class InputCJPGTJMG(SearchBase, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJMGScraper.cjpg`; a data é a da publicação, a única que o portal filtra."""
 
     FILTRO_DE_DATA: ClassVar[str] = "data_publicacao"

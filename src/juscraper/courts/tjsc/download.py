@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from itertools import pairwise
 
+from juscraper.common.contagem_previa import tamanho_da_pagina
 from juscraper.common.datas import data_usuario_iso, to_br_date
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto
@@ -60,7 +61,7 @@ def build_cjsg_form_body(inp: InputCJSGTJSC, page: int = 1) -> dict:
         "dtPublicacaoInicio": inp.data_publicacao_inicio or "",
         "dtPublicacaoFim": inp.data_publicacao_fim or "",
         "hdnPaginaAtual": str(page),
-        "selTamanhoPagina": str(RESULTS_PER_PAGE),
+        "selTamanhoPagina": str(tamanho_da_pagina(RESULTS_PER_PAGE, menor=10)),
     }
     if inp.tipos:
         corpo["selTipoDocumento[]"] = [TIPOS_DOCUMENTO[tipo] for tipo in inp.tipos]

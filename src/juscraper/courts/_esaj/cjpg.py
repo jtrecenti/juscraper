@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast, overload
 
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 
+from ...common.contagem_previa import TotalDeResultados
 from ...core.exceptions import ColetaParcialError
 from .base import EsajSearchScraper
 from .pessoas import MAGISTRADOS_CJPG, PopupDePessoas
@@ -120,7 +121,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         *,
         count_only: Literal[True],
         **kwargs: Any,
-    ) -> int: ...
+    ) -> TotalDeResultados: ...
 
     @overload
     def cjpg(
@@ -140,7 +141,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         *,
         count_only: bool,
         **kwargs: Any,
-    ) -> pd.DataFrame | int: ...
+    ) -> pd.DataFrame | TotalDeResultados: ...
 
     @overload
     def cjpg(
@@ -155,7 +156,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         pesquisa: str = "",
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
         ``data_disponibilizacao_*`` filtra pela data em que a sentença foi
@@ -190,7 +191,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 pelos filtros (ex.: as decisões de uma vara num intervalo de
                 datas).
             paginas: Páginas 1-based; ``None`` baixa todas. Ignorado com
-                ``count_only=True``, com ``UserWarning``.
+                ``count_only=True``, com ``UserWarning``, como ``retomada``.
             **kwargs: [Filtros](../filtros.md#InputCJPGEsaj) de :class:`InputCJPGEsaj`.
 
         Raises:

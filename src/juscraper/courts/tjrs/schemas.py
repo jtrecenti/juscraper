@@ -11,6 +11,7 @@ from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...common.texto import chave_de_comparacao, e_codigo
 from ...schemas import (
     BuscarEm,
+    CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     NoneUsaOPadrao,
@@ -23,7 +24,7 @@ from ...schemas import (
 from ...schemas.cjsg import Instancia, TipoDaDecisao
 
 
-class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJRSScraper.cjsg`."""
 
     #: Explícito: o portal valida as datas com ``parseDate("d/m/yy")`` e as

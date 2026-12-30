@@ -36,7 +36,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Tribunal | Funcionalidades Disponíveis |
 |----------|-----------------------------|
-| STF      | baixar_documento_audiencia, baixar_documentos_audiencias, baixar_peca, baixar_pecas, consultar_processos, contar_decisoes, listar_audiencias, listar_decisoes, listar_facetas, listar_pecas |
+| STF      | baixar_acordaos, baixar_documento_audiencia, baixar_documentos_audiencias, baixar_peca, baixar_pecas, consultar_processos, contar_decisoes, listar_audiencias, listar_decisoes, listar_estatisticas, listar_facetas, listar_informativos, listar_noticias, listar_pecas |
 | TSE      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores |
 | STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
 | TJAC     | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
@@ -91,7 +91,7 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 
 | Raspador | Decisão | O que a busca traz | Como ter o texto inteiro | Limites |
 | --- | --- | --- | --- | --- |
-| STF | Acórdão | Ementa e texto inteiro | Coluna `inteiro_teor` do `listar_decisoes`, em texto | Vazia em quase todos os julgados até 2011. `incluir_inteiro_teor=False` a deixa de fora. |
+| STF | Acórdão | Ementa e texto inteiro | Coluna `inteiro_teor` do `listar_decisoes`, em texto | Vazia em quase todos os julgados até 2011. `incluir_inteiro_teor=False` a deixa de fora. O `baixar_acordaos` baixa o PDF, que nos antigos é imagem, sem texto. |
 | STF | Monocrática | Texto inteiro | Coluna `decisao_texto` do `listar_decisoes`, em texto | Pede `base="decisoes"`. |
 | TSE | Acórdão e resolução (TSE e TREs) | Ementa e resultado, em `decisao` | `baixar_inteiros_teores`, em PDF | 10 s por decisão. `temInteiroTeorPDF` diz se há PDF. |
 | TSE | Monocrática e sentença | Texto inteiro | Coluna `inteiro_teor`, em texto | Só vêm com `tipo_decisao`. |

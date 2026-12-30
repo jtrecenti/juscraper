@@ -1123,6 +1123,16 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 *Fonte:* [#1337](https://github.com/jtrecenti/juscraper/issues/1337) (medições de 24/12/2026). O juscraper procura no inteiro teor com `buscar_em="inteiro_teor"` e traz o texto dos acórdãos na coluna `inteiro_teor`, que sai vazia quando o STF não tem o texto.
 
+### Estatística oficial com anos que faltam
+
+**O que o sistema faz.** O STF publica num arquivo o movimento de processos por ano, desde 1940. Em 27/12/2026, o arquivo ia até 2019 e pulava para 2024, sem 2020 a 2023. A linha de 2024 tem só os primeiros meses: 15.036 processos recebidos, contra 93.197 em 2019. O critério também muda no meio: em 2019, os processos distribuídos são 87.595, e a outra estatística do tribunal, por classe, dá 42.310 distribuídos e 45.306 registrados à Presidência, que somam 87.616. Nos anos anteriores, o arquivo parece contar só os primeiros (55.201 em 2018, contra 55.227 por classe).
+
+**Por que passa despercebido.** Os anos estão em três quadros separados, e nenhum aviso diz que faltam quatro. O quadro de 2024 se chama só "Ano Atual".
+
+**O efeito na pesquisa.** Um gráfico feito com a tabela mostra uma queda de mais de 80% entre 2019 e 2024 e um salto na distribuição em 2019. Nenhum dos dois aconteceu.
+
+*Fonte:* o [arquivo do STF](https://www.stf.jus.br/arquivo/cms/publicacaoBOInternet/anexo/movimentacao.mhtml), medido em 27/12/2026. O juscraper traz os números como estão no `listar_estatisticas`, com a coluna `ano_em_curso` para o ano incompleto.
+
 ### Acórdãos antigos que faltam na busca do STF
 
 **O que o sistema faz.** A busca de jurisprudência do STF não reúne todos os acórdãos que o tribunal publicou. Em 27/12/2026, ela tinha 4.068 acórdãos publicados em 2006, e a estatística oficial do STF registra 11.421 no mesmo ano.
@@ -1132,6 +1142,16 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 **O efeito na pesquisa.** Uma série anual feita com o total da busca mede o acervo da busca, e não a produção do tribunal. Em 2006, ela mostraria pouco mais de um terço dos acórdãos.
 
 *Fonte:* conferência de 27/12/2026, só do ano de 2006. O juscraper devolve o total da busca em `contar_decisoes`, e a página do STF traz o aviso.
+
+### Acórdãos do STF que recebem o PDF de outro
+
+**O que o sistema faz.** Nos acórdãos antigos, o endereço do PDF que a busca do STF informa leva só a classe e o número do processo. Quando o mesmo processo tem mais de um acórdão da mesma classe, o endereço é igual para todos, e o portal responde sempre o mesmo PDF. O ACO 312 AgR tem acórdãos de 1983, 2003 e 2007, e vem sempre o de 20/02/2003. A AP 252 tem um de 1978 e outro de 1979, e vem o de 31/10/1979.
+
+**Por que passa despercebido.** O PDF vem inteiro, da classe e do número pedidos. Só a data do julgamento, na primeira página, mostra que é outro.
+
+**O efeito na pesquisa.** O voto lido ou classificado pode ser de outro julgamento. Em 1.198 acórdãos de ACO, Inq e AP julgados até 2011, 11 dividiam o endereço com outro.
+
+*Fonte:* sondagem de 27/12/2026. O `baixar_acordaos` do juscraper avisa quando a tabela traz os acórdãos que dividem o endereço; quando ela traz só um deles, não há como saber.
 
 ### Operadores antigos que a busca do STF lê como palavras
 
@@ -1184,7 +1204,7 @@ Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a l
 
 **O efeito na pesquisa.** Quem confere uma lista de processos pelo número conclui que parte deles não foi julgada, ou que a base do tribunal está incompleta. Use sempre o campo do número. No TJMG, essa pesquisa só alcança os acórdãos: a decisão monocrática do mesmo processo fica em outra base, e não aparece.
 
-*Fonte:* sondagens de 27 e 29/12/2026. No juscraper, o `cjsg` dos dois tribunais tem o filtro `numero_processo`, e avisa quando o termo da busca é só um número.
+*Fonte:* sondagens de 27 e 29/12/2026. No juscraper, o `cjsg` dos dois tribunais tem o filtro `numero_processo`, e avisa quando o termo da busca é só um número CNJ.
 
 ### Resposta que pesa mais que o conteúdo
 
@@ -1209,6 +1229,16 @@ Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a l
 **O efeito na pesquisa.** A restrição segue um padrão. Sentenças, decisões e despachos vêm públicos. Certidões, intimações, cartas e decursos de prazo vêm sob senha: 19 de 58 documentos no TJSP, 29 de 33 no TJAM e 369 de 416 no TJCE, nos processos sondados. Um estudo sobre comunicação de atos e prazos fica com a base enviesada para os atos decisórios.
 
 *Fonte:* [#481](https://github.com/jtrecenti/juscraper/issues/481) (aberta, novembro de 2026).
+
+### Busca com aspas que perde a sigla entre parênteses
+
+**O que o sistema faz.** O portal de notícias do STF aceita aspas para procurar uma expressão exata. Só que as notícias costumam escrever a sigla do processo entre parênteses, "(ADI) 3510", e às vezes o número com ponto, "RE 349.703". Para o portal, nada disso é igual a "ADI 3510".
+
+**Por que passa despercebido.** A busca com aspas parece a mais precisa, e traz notícias que são mesmo do processo. Nada indica que outras ficaram de fora.
+
+**O efeito na pesquisa.** Em 27/12/2026, a busca por "ADI 3510" entre aspas, o caso das células-tronco, achou 66 notícias. Sem as aspas, e descartadas as que só têm as duas palavras em lugares diferentes do texto, são 130. Quem mede a atenção dada a um caso pela busca com aspas conta a metade.
+
+*Fonte:* [#1583](https://github.com/jtrecenti/juscraper/pull/1583) (medições de 27/12/2026). O `listar_noticias` manda as palavras soltas ao portal e confere aqui se elas estão seguidas, sem contar parênteses nem pontos.
 
 ### Processo que aparece na busca e só abre com senha
 

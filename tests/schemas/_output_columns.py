@@ -38,6 +38,9 @@ from juscraper.aggregators.pdpj.parse import (
 from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
 from juscraper.courts.stf.audiencias import parse_audiencias, tabela_de_audiencias
+from juscraper.courts.stf.estatisticas import COLUNAS_ESTATISTICAS, parse_estatisticas
+from juscraper.courts.stf.informativos import parse_informativos
+from juscraper.courts.stf.noticias import tabela_de_noticias
 from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
 from juscraper.courts.stf.processos import ler_processo, parse_cabecalho, tabelas_dos_processos
@@ -544,6 +547,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("stf", "listar_facetas"): Leitura(_json_solto, parse_facetas),
+    ("stf", "listar_estatisticas"): Leitura(
+        lambda arquivo: (arquivo.read_bytes(), arquivo.stem),
+        lambda conteudo, serie: tabela(parse_estatisticas(conteudo, serie), COLUNAS_ESTATISTICAS),
+    ),
+    ("stf", "listar_informativos"): Leitura(lambda arquivo: (arquivo.read_bytes(),), parse_informativos),
+    ("stf", "listar_noticias"): Leitura(
+        _json_solto, lambda lista: tabela_de_noticias([{"noticias": lista}]),
+    ),
     ("stf", "listar_pecas"): Leitura(
         lambda arquivo: (_texto(arquivo), "2224694"),
         lambda html, incidente: tabela(parse_pecas(html, incidente), COLUNAS_PECAS),
@@ -630,7 +641,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     def baixar(*entrada: Any) -> pd.DataFrame:
         raspador = jus.scraper(tribunal)
         tabela = pd.DataFrame(_parser(tribunal, origem, leitura)(*entrada))
-        for nome in DOCUMENTOS:
+        for nome in (*DOCUMENTOS, "_baixar_acordao"):  # o STF não tem o singular público
             setattr(raspador, nome, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote
@@ -660,6 +671,7 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("tjdft", "cjsg"): "repassa cada registro do JSON da API com 5 chaves renomeadas; extra='allow' é o contrato",
     ("tse", "cjsg"): "repassa cada registro do JSON da API com 7 chaves renomeadas; extra='allow' é o contrato",
     ("stf", "listar_decisoes"): "repassa o _source da API com 6 chaves renomeadas; extra='allow' é o contrato",
+    ("stf", "baixar_acordaos"): "repassa a tabela do listar_decisoes, com o _source da API; extra='allow' é o contrato",
     ("datajud", "listar_processos"): "repassa o _source do Elasticsearch; extra='allow' é o contrato",
     ("comunica_cnj", "listar_comunicacoes"): "repassa os itens do JSON da API; extra='allow' é o contrato",
     ("cnj", "listar_justica_em_numeros"): "uma coluna por indicador da base, mais de 1.300; extra='allow' é o contrato",

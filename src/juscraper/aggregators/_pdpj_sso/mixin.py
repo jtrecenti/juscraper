@@ -104,8 +104,9 @@ class PdpjSsoMixin:
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
-            RuntimeError: Quando não há navegador, a janela é fechada ou o
-                prazo acaba sem token.
+            NavegadorIndisponivelError: Não há Chrome, Chromium ou Edge instalado, ou o
+                ``navegador`` informado não existe. Subclasse de ``RuntimeError``.
+            RuntimeError: Quando a janela é fechada ou o prazo acaba sem token.
             ValueError: Quando o token capturado é inválido ou já expirou.
 
         Examples: Exemplo

@@ -9,6 +9,7 @@ from collections.abc import Callable
 from urllib.parse import urlencode
 
 from juscraper.common.avisos import avisar
+from juscraper.common.contagem_previa import contando, ressalvar
 from juscraper.common.sob_demanda import pd
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import (
@@ -447,10 +448,15 @@ def baixar_paginas(
         return ler_parcial([_completar(html) for html in htmls])
 
     # Com ``retomada``, a página só é completada ao ser gravada, quando o laço a lê, uma vez: a pedida para o total
-    # pode já estar na pasta. As duas funções trocam juntas.
+    # pode já estar na pasta. Com ``count_only``, ela só dá o total e não é completada. As duas funções trocam juntas.
     buscar, ler = (
-        (_pagina_completa, ler_parcial) if retomada is None else (_pagina_de_resultados, _completar_e_ler)
+        (_pagina_completa, ler_parcial)
+        if retomada is None and not contando()
+        else (_pagina_de_resultados, _completar_e_ler)
     )
+
+    if not inp.incluir_corte_idh:
+        ressalvar("maximo", "O TJPR conta também os precedentes da Corte IDH, que incluir_corte_idh=False tira.")
 
     # O total vem da menor página pedida, também com ``paginas`` explícito: a
     # pedida além do total vai para o log, sem requisição.

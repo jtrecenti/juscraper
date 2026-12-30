@@ -8,6 +8,7 @@ from pydantic import Field, StrictBool, field_validator, model_validator
 from ...common.cnj import clean_cnj, format_cnj
 from ...schemas import (
     BuscarEm,
+    CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     NoneUsaOPadrao,
@@ -33,10 +34,11 @@ def exigir_bool_incluir_corte_idh(valor: object) -> None:
 
 
 # O número de antes de 2010, como na coluna ``processo``: "138114-2", "1196654-2" e, com o recurso, "138114-2/01".
-_NUMERO_ANTIGO_RE = re.compile(r"\d{4,8}-?\d(/\d{2})?", re.ASCII)
+# O hífen é exigido: sem ele, o começo de um número CNJ passaria por número antigo.
+_NUMERO_ANTIGO_RE = re.compile(r"\d{4,8}-\d(/\d{2})?", re.ASCII)
 
 
-class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJPRScraper.cjsg`."""
 
     buscar_em: NoneUsaOPadrao[BuscarEm] = Field(
@@ -73,7 +75,8 @@ class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
         if re.fullmatch(r"[\d.\-\s]+", numero, re.ASCII) and len(clean_cnj(numero)) == 20:
             return format_cnj(numero)
         raise ValueError(
-            f"numero_processo inválido: {valor!r}. Passe o número CNJ, com 20 dígitos, ou o antigo, como 138114-2."
+            f"numero_processo inválido: {valor!r}. Passe o número CNJ, com 20 dígitos, ou o antigo, "
+            "com o hífen, como 138114-2."
         )
 
     @model_validator(mode="after")

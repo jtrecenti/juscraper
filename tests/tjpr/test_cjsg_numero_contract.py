@@ -43,16 +43,16 @@ def test_numero_do_sistema_novo_sem_decisao_avisa(incluir_corte_idh):
     assert df["processo"].notna().sum() == 0
 
 
+@pytest.mark.parametrize("numero", ["0000001-00.2024.8.16.0000", "612345-6"])
 @responses.activate
-def test_numero_do_sistema_antigo_sem_decisao_nao_avisa():
-    numero = "0000001-00.2024.8.16.0000"
+def test_numero_do_sistema_antigo_sem_decisao_nao_avisa(numero):
     add_home()
     add_search_page("", 1, "cjsg/numero_sem_decisao.html", numero_processo=numero)
 
     assert jus.scraper("tjpr").cjsg("", numero_processo=numero).empty
 
 
-@pytest.mark.parametrize("numero", ["138114-2", "1381142", "138114-2/01"])
+@pytest.mark.parametrize("numero", ["138114-2", "0433250-2", "138114-2/01"])
 def test_numero_antigo_vai_como_veio(numero):
     entrada = jus.scraper("tjpr").INPUT_CJSG(pesquisa="", numero_processo=numero)
 
@@ -60,7 +60,8 @@ def test_numero_antigo_vai_como_veio(numero):
 
 
 @pytest.mark.parametrize(
-    "numero", ["", " ", "0002216-78.2021.8.16", "2216782021816000", "abc", "0002216-78.2021.8.16.0000x"]
+    "numero",
+    ["", " ", "0002216-78.2021.8.16", "2216782021816000", "abc", "0002216-78.2021.8.16.0000x", "0002216", "000221678"],
 )
 def test_numero_incompleto_levanta_antes_do_pedido(numero):
     """O campo vazio traria a base inteira, e o número incompleto, zero, os dois sem erro."""

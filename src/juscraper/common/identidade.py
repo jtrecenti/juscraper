@@ -232,6 +232,7 @@ def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
     chave = (gravada.get("tribunal", ""), gravada.get("metodo", ""))
     busca = _trocar_campos(renomear_campos(gravada, busca), CAMPOS_TROCADOS.get(chave, {}))
     retirados = CAMPOS_RETIRADOS.get(chave, {})
+    busca.pop("count_only", None)  # o eSAJ gravava o ``False`` até a contagem chegar aos demais tribunais
     mantidos = {campo: valor for campo, valor in busca.items() if campo not in retirados or valor != retirados[campo]}
     return {**gravada, "busca": {**CAMPOS_ACRESCENTADOS.get(chave, {}), **mantidos}}
 
@@ -274,10 +275,10 @@ def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str |
 def identidade_da_busca(
     inp: BaseModel, *, tribunal: str, metodo: str, extra: dict[str, Any] | None = None
 ) -> dict[str, Any]:
-    """Identidade canônica da busca: tribunal, método e parâmetros validados, sem ``retomada``."""
+    """Identidade canônica da busca: tribunal, método e parâmetros validados, sem ``retomada`` nem ``count_only``."""
     extra = {**_impressoes_marcadas(inp), **(extra or {})}
     tabelas = {nome for nome, valor in inp if hasattr(valor, "columns") and hasattr(valor, "itertuples")}
-    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", *tabelas, *extra})
+    busca = inp.model_dump(mode="json", exclude={"retomada", "paginas", "count_only", *tabelas, *extra})
     busca["paginas"] = identificar_selecao(getattr(inp, "paginas_normalizadas", None))
     busca.update(extra)
     return normalizar_caminhos({"tribunal": tribunal, "metodo": metodo, "busca": busca}, campos_de_caminho(type(inp)))

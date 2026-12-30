@@ -172,6 +172,10 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "InputListarPecasSTF"),
     ("stf", "consultar_processos"): ("juscraper.courts.stf.processos_schemas", "InputConsultarProcessosSTF"),
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "InputBaixarPecasSTF"),
+    ("stf", "baixar_acordaos"): ("juscraper.courts.stf.schemas", "InputBaixarAcordaosSTF"),
+    ("stf", "listar_estatisticas"): ("juscraper.courts.stf.schemas", "InputListarEstatisticasSTF"),
+    ("stf", "listar_informativos"): ("juscraper.courts.stf.schemas", "InputListarInformativosSTF"),
+    ("stf", "listar_noticias"): ("juscraper.courts.stf.schemas", "InputListarNoticiasSTF"),
     ("stf", "listar_audiencias"): ("juscraper.courts.stf.audiencias_schemas", "InputListarAudienciasSTF"),
     ("stf", "baixar_documentos_audiencias"): (
         "juscraper.courts.stf.audiencias_schemas", "InputBaixarDocumentosAudienciasSTF",
@@ -316,6 +320,10 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "OutputListarPecasSTF"),
     ("stf", "consultar_processos"): ("juscraper.courts.stf.processos_schemas", "OutputConsultarProcessosSTF"),
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "OutputBaixarPecasSTF"),
+    ("stf", "baixar_acordaos"): ("juscraper.courts.stf.schemas", "OutputBaixarAcordaosSTF"),
+    ("stf", "listar_estatisticas"): ("juscraper.courts.stf.schemas", "OutputListarEstatisticasSTF"),
+    ("stf", "listar_informativos"): ("juscraper.courts.stf.schemas", "OutputListarInformativosSTF"),
+    ("stf", "listar_noticias"): ("juscraper.courts.stf.schemas", "OutputListarNoticiasSTF"),
     ("stf", "listar_audiencias"): ("juscraper.courts.stf.audiencias_schemas", "OutputListarAudienciasSTF"),
     ("stf", "baixar_documentos_audiencias"): (
         "juscraper.courts.stf.audiencias_schemas", "OutputBaixarDocumentosAudienciasSTF",
@@ -576,7 +584,8 @@ def _valor_neutro(anotacao: object) -> Any:
     if get_origin(anotacao) is list:
         return []
     tipos = get_args(anotacao) or (anotacao,)
-    for tipo, valor in ((pd.DataFrame, pd.DataFrame()), (int, 0), (float, 0.0), (date, date(2024, 1, 1))):
+    neutros = ((pd.DataFrame, pd.DataFrame()), (bool, False), (int, 0), (float, 0.0), (date, date(2024, 1, 1)))
+    for tipo, valor in neutros:
         if tipo in tipos and str not in tipos:
             return valor
     return "x"

@@ -82,6 +82,7 @@ TESTES_COMUNS_TRIBUNAIS = [
     "tests/test_http_profiles_migration.py",
     "tests/test_item_recusado_sem_consulta.py",
     "tests/test_matriz_de_falhas.py",
+    "tests/test_navegador_ausente_contract.py",
     "tests/test_numeros_de_processo_nas_consultas.py",
     "tests/test_processo_no_formato_cnj.py",
     "tests/test_retomada_contract.py",

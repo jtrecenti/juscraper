@@ -279,7 +279,7 @@ def test_desafio_no_meio_do_lote_preserva_as_linhas_anteriores(tjpe, obter):
 
 @pytest.mark.parametrize(("erro", "trecho"), [
     (SEM_PLAYWRIGHT, r"juscraper\[navegador\]"),
-    (NavegadorIndisponivelError("TJPE", "do Chromium", "playwright install chromium"), "playwright install chromium"),
+    (NavegadorIndisponivelError("rode `playwright install chromium`", tribunal="TJPE"), "playwright install chromium"),
 ], ids=["sem_playwright", "sem_chromium"])
 @responses.activate
 def test_sem_o_navegador_o_erro_chega_ao_usuario(tjpe, mocker, erro, trecho):

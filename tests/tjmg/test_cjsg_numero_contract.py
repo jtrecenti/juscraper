@@ -4,7 +4,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.courts.tjmg.numero import NUMERO_URL
 from tests._helpers import chamadas_para, load_sample_bytes, params_enviados, trocar
 from tests.fixtures.capture.tjmg import NUMEROS
@@ -67,6 +67,21 @@ def test_lista_que_nao_traz_todos_os_que_conta_levanta(de, para):
 
     with pytest.raises(PaginaInesperadaError, match="pesquisa por número"):
         jus.scraper("tjmg").cjsg("", numero_processo=NUMEROS["varios"])
+
+
+@responses.activate
+def test_recusa_do_formulario_chega_com_o_texto_do_portal():
+    _add("um", '<p class="erro">Informe o(a) Número do processo.</p>'.encode("iso-8859-1"))
+
+    with pytest.raises(BuscaRecusadaError, match="Informe o"):
+        jus.scraper("tjmg").cjsg("", numero_processo=NUMEROS["um"])
+
+
+@responses.activate
+def test_count_only_conta_os_acordaos_do_processo():
+    _add("varios")
+
+    assert jus.scraper("tjmg").cjsg("", numero_processo=NUMEROS["varios"], count_only=True) == 3
 
 
 @responses.activate

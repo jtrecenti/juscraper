@@ -11,6 +11,7 @@ from ...common.exceptions import TermoSoNaEmentaWarning
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     BuscarEm,
+    CountOnlyMixin,
     DataConvertida,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
@@ -77,7 +78,9 @@ _OPCOES_DE_TIPO = Opcoes(
 )
 
 
-class InputCJSGTJSC(SearchBase, InstanciasMixin, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTJSC(
+    SearchBase, InstanciasMixin, DataJulgamentoMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin
+):
     """Filtros de :meth:`TJSCScraper.cjsg`."""
 
     # Em ``AAAA-MM-DD``, a busca volta vazia (#495).
