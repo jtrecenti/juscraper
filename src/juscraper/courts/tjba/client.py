@@ -95,6 +95,7 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
             medida_em=date(2026, 12, 29),
             texto="quase não havia decisões publicadas depois de 08/10/2026, e nenhuma em novembro e dezembro; "
             "só em novembro de 2025, eram 21.618",
+            data="publicacao",
         ),
     )
     _cjsg_parse = staticmethod(_ler_cjsg_tjba)

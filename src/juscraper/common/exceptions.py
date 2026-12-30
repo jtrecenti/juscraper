@@ -11,10 +11,11 @@ class ContagemInexataWarning(UserWarning):
 
 
 class BuscaIncompletaWarning(UserWarning):
-    """Aviso de que o ``cjsg`` alcança um período em que a busca do portal tinha poucas decisões ou nenhuma.
+    """Aviso de que a busca alcança um período em que a busca do portal tinha poucas decisões ou nenhuma.
 
-    Sai nos tribunais com ``LACUNAS_CJSG``, com a data da medição, uma vez por chamada. Subclasse de ``UserWarning``,
-    para silenciar só este aviso: ``warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)``.
+    Sai no ``cjsg`` dos tribunais com ``LACUNAS_CJSG`` e no ``cjpg`` do TJTO, com a data da medição, uma vez por
+    chamada. Subclasse de ``UserWarning``, para silenciar só este aviso:
+    ``warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)``.
     """
 
 

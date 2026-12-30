@@ -1041,8 +1041,8 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 | Busca | O que falta | Contagem no portal |
 | --- | --- | --- |
 | TJAL | Tudo desde outubro de 2026; a última publicação é de 29/09 | Julgados em novembro: 9.031 em 2025, 0 em 2026 |
-| TJBA | Quase tudo desde 08/10/2026 | Publicadas em outubro: 23.992 em 2025, 2.987 em 2026; em novembro: 21.618 e 0 |
-| TJPB | Quase tudo de setembro a novembro de 2026; dezembro voltou a ter decisões | Acórdãos de setembro a novembro: 13.416 em 2025, 436 em 2026. Em dezembro, até o dia 29, 2.623 |
+| TJBA | Quase tudo depois de 08/10/2026 | Publicadas em outubro: 23.992 em 2025, 2.987 em 2026; em novembro: 21.618 e 0 |
+| TJPB | Quase tudo de setembro a novembro de 2026; dezembro voltou a ter decisões | De setembro a novembro, 13.416 acórdãos e 13.835 monocráticas em 2025; 436 e 716 em 2026. Em dezembro, até o dia 29, 2.623 acórdãos |
 | TJPI | Quase tudo desde julho de 2026 | "Recurso", publicadas em novembro: 3.684 em 2024, 1.715 em 2025, 91 em 2026 |
 | TJRO | De 24/10 a 04/11/2026 | Julgadas nesses 12 dias: 2.393 em 2025, 3 em 2026 |
 | TJRS | A maior parte desde 02/10/2026 | Publicadas em outubro: 70.471 em 2025, 27.456 em 2026; em novembro: 62.369 e 8.986 |

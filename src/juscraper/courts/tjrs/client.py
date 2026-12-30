@@ -63,6 +63,7 @@ class TJRSScraper(ConstrutorMixin, _CatalogosTJRS, _BaseTJRS):
             medida_em=date(2026, 12, 27),
             texto="faltava a maior parte das decisões de 02/10/2026 em diante: 8.986 publicadas em novembro, "
             "contra 62.369 no mesmo mês de 2025, e nenhuma em dezembro",
+            data="publicacao",
         ),
     )
     _cjsg_parse = staticmethod(_cjsg_parse_tjrs)

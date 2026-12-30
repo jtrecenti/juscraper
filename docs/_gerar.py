@@ -548,7 +548,7 @@ def pagina_excecoes() -> str:
             "   :show-inheritance:",
             "```",
             "",
-            "## Avisos do `cjsg`",
+            "## Avisos sobre o alcance da busca",
             "",
             "```{eval-rst}",
             ".. automodule:: juscraper.common.exceptions",

@@ -1,6 +1,7 @@
 """O aviso do período em que a busca do portal tem poucas decisões (``LACUNAS_CJSG``)."""
 import contextlib
 import warnings
+from dataclasses import replace
 from datetime import date, timedelta
 from types import SimpleNamespace
 
@@ -53,7 +54,24 @@ def _raspador(sigla: str, mocker):
     ],
 )
 def test_periodo_que_toca_a_lacuna(lacuna, inicio, fim, alcanca):
-    assert lacuna.alcancada(inicio, fim) is alcanca
+    assert lacuna.alcancada(SimpleNamespace(data_julgamento_inicio=inicio, data_julgamento_fim=fim)) is alcanca
+
+
+@pytest.mark.parametrize(
+    ("medida", "filtros", "alcanca"),
+    [
+        ("publicacao", {"data_julgamento_fim": "2026-10-01"}, True),  # julgada antes, publicada dentro da lacuna
+        ("publicacao", {"data_julgamento_fim": "2026-08-31"}, False),
+        ("publicacao", {"data_publicacao_fim": "2026-10-23"}, False),
+        ("julgamento", {"data_publicacao_inicio": "2026-11-20"}, True),  # publicada depois, julgada dentro da lacuna
+        ("julgamento", {"data_publicacao_inicio": "2026-12-20"}, False),
+        ("julgamento", {"data_publicacao_fim": "2026-10-23"}, False),
+    ],
+)
+def test_filtro_pela_outra_data(medida, filtros, alcanca):
+    lacuna = replace(_FECHADA, data=medida)
+
+    assert lacuna.alcancada(SimpleNamespace(**filtros)) is alcanca
 
 
 def test_basta_uma_das_datas_ficar_fora_da_lacuna():
@@ -87,7 +105,7 @@ def test_cjsg_avisa_uma_vez_antes_do_primeiro_pedido(sigla, mocker):
 @pytest.mark.parametrize("sigla", _COM_LACUNA)
 def test_cjsg_nao_avisa_no_periodo_anterior_as_lacunas(sigla, mocker):
     raspador = _raspador(sigla, mocker)
-    vespera = min(lacuna.inicio for lacuna in raspador.LACUNAS_CJSG) - timedelta(days=1)
+    vespera = min(lacuna.inicio for lacuna in raspador.LACUNAS_CJSG) - timedelta(days=31)
     campo = "data_julgamento_fim"
     if campo not in raspador.INPUT_CJSG.model_fields:
         campo = "data_publicacao_fim"

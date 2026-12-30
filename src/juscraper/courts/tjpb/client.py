@@ -112,8 +112,8 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
             inicio=date(2026, 9, 1),
             fim=date(2026, 11, 30),
             medida_em=date(2026, 12, 29),
-            texto="havia 436 acórdãos de setembro a novembro de 2026, contra 13.416 nos mesmos meses de "
-            "2025",
+            texto="havia 436 acórdãos e 716 monocráticas de setembro a novembro de 2026, contra 13.416 e "
+            "13.835 nos mesmos meses de 2025",
         ),
     )
 
