@@ -30,9 +30,11 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from juscraper.common.sob_demanda import modulo_sob_demanda, pd, valor_sob_demanda
 
 from .base import EsajSearchScraper
+from .outro_sistema import avisar_copias_paradas, movimentacoes_do_cpopg
 
 if TYPE_CHECKING:
     import shutil as _shutil
+    from datetime import date
 
     from ...core import download as _core_download
     from ...schemas import RetomadaMixin
@@ -45,7 +47,6 @@ if TYPE_CHECKING:
     from . import cpopg_parse as _cpopg_parse
     from . import download as _esaj_dl
     from . import falhas_processo as _falhas_proc
-    from . import outro_sistema as _outro_sistema
     from . import padrao as _padrao
     from . import schemas as _schemas
     from .cpopg_parse import tabelas_do_processo
@@ -62,7 +63,6 @@ else:
     _cpopg_parse = modulo_sob_demanda("juscraper.courts._esaj.cpopg_parse")
     _esaj_dl = modulo_sob_demanda("juscraper.courts._esaj.download")
     _falhas_proc = modulo_sob_demanda("juscraper.courts._esaj.falhas_processo")
-    _outro_sistema = modulo_sob_demanda("juscraper.courts._esaj.outro_sistema")
     _padrao = modulo_sob_demanda("juscraper.courts._esaj.padrao")
     _schemas = modulo_sob_demanda("juscraper.courts._esaj.schemas")
 
@@ -353,7 +353,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             if inp.diretorio is not None:
                 result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), inp.diretorio)
         _shutil.rmtree(pasta)
-        self._avisar_copias_do_cpopg(result)
+        self._avisar_copias(movimentacoes_do_cpopg(result))
         return result
 
     def cpopg_download(
@@ -552,15 +552,9 @@ class EsajCpopgScraper(EsajSearchScraper):
             tabelas = _com_documentos(_cpopg_parse.cpopg_parse_manager(
                 str(path), metodo=self._rotulo("cpopg_parse"), sinal=self._sinal_nao_encontrado(),
             ))
-        self._avisar_copias_do_cpopg(tabelas)
+        self._avisar_copias(movimentacoes_do_cpopg(tabelas))
         return tabelas
 
-    def _sinal_nao_encontrado(self) -> str:
-        """O que ``nao_encontrado`` quer dizer neste tribunal, com o sistema de :attr:`OUTRO_SISTEMA`."""
-        return _outro_sistema.sinal_nao_encontrado(self.OUTRO_SISTEMA)
-
-    def _avisar_copias_do_cpopg(self, tabelas: dict[str, pd.DataFrame]) -> None:
-        """O aviso das cópias paradas do 1º grau (:func:`~.outro_sistema.avisar_copias_paradas`)."""
-        _outro_sistema.avisar_copias_paradas(
-            _outro_sistema.movimentacoes_do_cpopg(tabelas), self.OUTRO_SISTEMA, self.TRIBUNAL_NAME
-        )
+    def _avisar_copias(self, movimentacoes: Iterable[tuple[str, object, date | None]]) -> None:
+        """O aviso das cópias paradas (:func:`~.outro_sistema.avisar_copias_paradas`) deste tribunal, nos dois graus."""
+        avisar_copias_paradas(movimentacoes, self.OUTRO_SISTEMA, self.TRIBUNAL_NAME)

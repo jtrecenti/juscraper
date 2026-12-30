@@ -56,7 +56,7 @@ def sinal_nao_encontrado(outro: OutroSistema | None) -> str:
 
 
 def avisar_copias_paradas(
-    movimentacoes: Iterable[tuple[str | None, object, date | None]], outro: OutroSistema | None, tribunal: str,
+    movimentacoes: Iterable[tuple[str, object, date | None]], outro: OutroSistema | None, tribunal: str,
 ) -> None:
     """Um :class:`ProcessoEmOutroSistemaWarning` com os processos que têm a movimentação da mudança de sistema.
 
@@ -74,7 +74,7 @@ def avisar_copias_paradas(
     levados: dict[str, date | None] = {}
     for numero, titulo, data in movimentacoes:
         if isinstance(titulo, str) and chave_de_comparacao(titulo).startswith(marca):
-            levados.setdefault(numero or "número não lido", data)
+            levados.setdefault(numero, data)
     if not levados:
         return
     exemplos = [
@@ -90,7 +90,7 @@ def avisar_copias_paradas(
     )
 
 
-def movimentacoes_do_cpopg(tabelas: dict[str, pd.DataFrame]) -> Iterable[tuple[str | None, object, date | None]]:
+def movimentacoes_do_cpopg(tabelas: dict[str, pd.DataFrame]) -> Iterable[tuple[str, object, date | None]]:
     """As movimentações das tabelas do ``cpopg``, para :func:`avisar_copias_paradas`.
 
     O arquivo fora da pasta do download não tem ``id_cnj``: o número é o da página, em ``basicos``, ou o caminho dele.
@@ -102,7 +102,7 @@ def movimentacoes_do_cpopg(tabelas: dict[str, pd.DataFrame]) -> Iterable[tuple[s
         yield _primeiro_texto(id_cnj, da_pagina.get(arquivo), arquivo), movimento, data
 
 
-def movimentacoes_do_cposg(tabela: pd.DataFrame) -> Iterable[tuple[str | None, object, date | None]]:
+def movimentacoes_do_cposg(tabela: pd.DataFrame) -> Iterable[tuple[str, object, date | None]]:
     """As movimentações da tabela do ``cposg``, para :func:`avisar_copias_paradas`."""
     colunas = tabela.reindex(columns=["id_cnj", "processo", "movimentacoes"])
     for id_cnj, processo, lista in colunas.itertuples(index=False, name=None):
@@ -111,5 +111,5 @@ def movimentacoes_do_cposg(tabela: pd.DataFrame) -> Iterable[tuple[str | None, o
             yield _primeiro_texto(id_cnj, processo), movimentacao["movimento"], movimentacao["data"]
 
 
-def _primeiro_texto(*celulas: object) -> str | None:
-    return next((texto for celula in celulas if (texto := texto_da_celula(celula))), None)
+def _primeiro_texto(*celulas: object) -> str:
+    return next((texto for celula in celulas if (texto := texto_da_celula(celula))), "número não lido")

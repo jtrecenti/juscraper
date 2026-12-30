@@ -60,13 +60,11 @@ from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...utils.lote import DownloadEmLote, codigo_da_celula
 from .base import EsajSearchScraper
 from .escolha_da_decisao import (
-    SINAL_NAO_ENCONTRADO,
     TIPOS_DECISAO,
     DecisaoDaLinha,
     TipoDecisao,
     por_que_nao_e_o_acordao,
 )
-from .outro_sistema import sinal_nao_encontrado
 
 if TYPE_CHECKING:
     from ...common import caminhos as _caminhos
@@ -306,7 +304,6 @@ _LOTE_ACORDAO = DownloadEmLote(
     coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     logger=logger,
     descricao="download(s) de acórdão",
-    sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
 )
 
 
@@ -619,7 +616,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 ),
                 na_consulta=self.TURMAS_RECURSAIS_NO_CPOSG,
             ),
-            replace(_LOTE_ACORDAO, sinal_nao_encontrado=sinal_nao_encontrado(self.OUTRO_SISTEMA)),
+            replace(_LOTE_ACORDAO, sinal_nao_encontrado=self._sinal_nao_encontrado()),
             "baixar_acordaos_por_processo",
             inp,
         )

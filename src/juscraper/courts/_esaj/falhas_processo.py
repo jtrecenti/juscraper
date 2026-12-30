@@ -35,7 +35,6 @@ from ...core.failures import (
     motivo_do_item,
 )
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, seguidos
-from .escolha_da_decisao import SINAL_NAO_ENCONTRADO
 from .tentativas import TentativasEsgotadasError
 
 if TYPE_CHECKING:
@@ -280,7 +279,7 @@ def _baixar_um(id_cnj: str, baixar: Callable[[str], bool], logger: logging.Logge
 
 
 def avisar_falhas_de_processo(
-    sem_arquivo: dict, ilegiveis: list[str], metodo: str, onde: str, *, sinal: str = SINAL_NAO_ENCONTRADO
+    sem_arquivo: dict, ilegiveis: list[str], metodo: str, onde: str, *, sinal: str
 ) -> None:
     """Um único ``UserWarning`` com os processos sem arquivo e os arquivos ilegíveis, se houver.
 
@@ -310,7 +309,7 @@ def avisar_falhas_de_processo(
 
 
 def avisar_falhas_da_pasta(
-    tabela: pd.DataFrame, coluna: str, metodo: str, onde: str, *, sinal: str = SINAL_NAO_ENCONTRADO
+    tabela: pd.DataFrame, coluna: str, metodo: str, onde: str, *, sinal: str
 ) -> None:
     """O aviso de :func:`avisar_falhas_de_processo` com as falhas lidas da pasta da retomada.
 

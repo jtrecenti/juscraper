@@ -38,6 +38,7 @@ from ...core.failures import EntradaInvalidaError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...utils.lote import DownloadEmLote, baixar_em_lote
 from ...utils.pagination._chamada import Chamada
+from .outro_sistema import OutroSistema, sinal_nao_encontrado
 from .pessoas import ListasDosPopupsMixin
 
 if TYPE_CHECKING:
@@ -54,7 +55,6 @@ if TYPE_CHECKING:
     from . import parse as _parse
     from . import retomada as _retomada
     from .janelas import BuscaDoEsaj, Janela
-    from .outro_sistema import OutroSistema
     from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 else:
     _datas = modulo_sob_demanda("juscraper.common.datas")
@@ -234,6 +234,10 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             **kwargs,
         )
         self.set_download_path(download_path)
+
+    def _sinal_nao_encontrado(self) -> str:
+        """O que ``nao_encontrado`` quer dizer neste tribunal, com o sistema de :attr:`OUTRO_SISTEMA`."""
+        return sinal_nao_encontrado(self.OUTRO_SISTEMA)
 
     def _get_espacado(self, url: str, **kwargs: Any) -> requests.Response:
         """GET com retry que guarda ``sleep_time`` desde o pedido anterior.

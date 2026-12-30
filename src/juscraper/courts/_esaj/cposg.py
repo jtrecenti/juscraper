@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from juscraper.common.sob_demanda import modulo_sob_demanda, pd, valor_sob_demanda
 
 from .cpopg import EsajCpopgScraper
+from .outro_sistema import movimentacoes_do_cposg
 
 if TYPE_CHECKING:
     import shutil as _shutil
@@ -33,7 +34,6 @@ if TYPE_CHECKING:
     from . import cposg_parse as _cposg_parse
     from . import download as _esaj_dl
     from . import falhas_processo as _falhas_proc
-    from . import outro_sistema as _outro_sistema
     from . import padrao as _padrao
     from . import retomada as _esaj_retomada
     from . import schemas as _schemas
@@ -53,7 +53,6 @@ else:
     _cposg_parse = modulo_sob_demanda("juscraper.courts._esaj.cposg_parse")
     _esaj_dl = modulo_sob_demanda("juscraper.courts._esaj.download")
     _falhas_proc = modulo_sob_demanda("juscraper.courts._esaj.falhas_processo")
-    _outro_sistema = modulo_sob_demanda("juscraper.courts._esaj.outro_sistema")
     _padrao = modulo_sob_demanda("juscraper.courts._esaj.padrao")
     _esaj_retomada = modulo_sob_demanda("juscraper.courts._esaj.retomada")
     _schemas = modulo_sob_demanda("juscraper.courts._esaj.schemas")
@@ -153,7 +152,7 @@ class EsajCposgScraper(EsajCpopgScraper):
                 str(pasta), metodo=self._rotulo("cposg"), pedidos=ids, sinal=self._sinal_nao_encontrado(),
             )
         _shutil.rmtree(pasta)
-        self._avisar_copias_do_cposg(result)
+        self._avisar_copias(movimentacoes_do_cposg(result))
         return result
 
     def cposg_download(
@@ -269,14 +268,8 @@ class EsajCposgScraper(EsajCpopgScraper):
         ).reindex(
             columns=_cposg_parse.tabela_vazia().columns
         )  # a pasta gravada antes de uma coluna existir a traz vazia
-        self._avisar_copias_do_cposg(tabela)
+        self._avisar_copias(movimentacoes_do_cposg(tabela))
         return tabela
-
-    def _avisar_copias_do_cposg(self, tabela: pd.DataFrame) -> None:
-        """O aviso das cópias paradas do 2º grau (:func:`~.outro_sistema.avisar_copias_paradas`)."""
-        _outro_sistema.avisar_copias_paradas(
-            _outro_sistema.movimentacoes_do_cposg(tabela), self.OUTRO_SISTEMA, self.TRIBUNAL_NAME
-        )
 
     def vinculos(
         self,
