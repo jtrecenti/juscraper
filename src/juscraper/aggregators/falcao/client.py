@@ -218,6 +218,10 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         (``data_juntada_fim`` ou a data de hoje), e o que for juntado depois
         fica de fora.
 
+        O TRT10, o TRT14 e o TRT16 (este só nos acórdãos) pararam de entrar na base em
+        2026: a busca que alcança o período emite um ``BuscaIncompletaWarning``. Para
+        conferir os outros, use :meth:`contar_por_tribunal`.
+
         ``relator``, ``orgao_julgador``, ``classe`` e ``prioridade`` são conferidos
         nas listas do site antes da busca, sem diferença de acento e de caixa. As
         listas da coleção vêm num pedido só, na primeira busca que filtra por um
@@ -440,6 +444,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         # Como no TJBA e nos demais portais com teto: a página além dele é erro, antes de qualquer requisição.
         teto = self._total_paginas(_ALCANCE, inp.tamanho_pagina)
         _pagination.recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="Falcao")
+        _avisos_mod.avisar_tribunais_parados(inp)
         nomes = cache(partial(self._conferir_nomes, inp))
         # O nome recusado não deixa uma pasta vazia; a de ``retomada`` que já existe pode estar completa e não
         # pedir nada.

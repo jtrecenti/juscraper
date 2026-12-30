@@ -82,6 +82,13 @@ class TestCJSGTJPE(CJSGComum):
         assert len(df) == min(com_assunto, 100)
         assert set(df["assunto"].map(chave_de_comparacao)) == {chave_de_comparacao(nome)}
 
+    @pytest.mark.parametrize("numero", ["0000051-51.2015.8.17.1290", "411707900"])
+    def test_filtro_numero_processo(self, scraper: TJPEScraper, numero: str):
+        """O CNJ e o número antigo do mesmo processo acham as mesmas decisões: 3 em 30/12/2026."""
+        df = scraper.cjsg("", numero_processo=numero, tipo_decisao="todos")
+        assert len(df) >= 3
+        assert set(df["processo"]) == {"0000051-51.2015.8.17.1290"}
+
     def test_pagina_com_decisao_que_a_api_nao_serve(self):
         """A página que contém uma decisão que a API não serve vem uma decisão por vez, sem ela.
 

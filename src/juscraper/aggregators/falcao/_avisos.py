@@ -1,10 +1,14 @@
-"""Os avisos da busca do Falcao: a ordem instável da relevância e o alcance de 200 documentos."""
+"""Os avisos da busca do Falcao: a ordem instável, o alcance de 200 documentos e os tribunais que pararam."""
 from __future__ import annotations
 
+from datetime import date
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, NamedTuple
 
 from ...common.avisos import avisar
+from ...common.lacunas import LacunaDaBusca, avisar_lacunas
 from ...utils.divisao import descrever_contagem
+from .schemas import valores_do_filtro
 
 if TYPE_CHECKING:
     from .schemas import InputListarDecisoesFalcao
@@ -20,6 +24,43 @@ class Limites(NamedTuple):
 # A coleção sem data de juntada: não se divide por data, e nela também ``menos_recente`` variou entre
 # chamadas (medido em 05/12/2026: com 5 por página, a página 2 veio em duas versões em três pedidos seguidos).
 SEM_DATA_DE_JUNTADA = "precedentes"
+
+
+_MEDIDA_EM = date(2026, 12, 30)
+_DECISOES = ("acordaos", "sentencas", "decisoesmonocraticas")
+
+# O tribunal, as coleções medidas e o período em que ele quase não tem documentos. A data é a da juntada, que faz aqui
+# o papel da de publicação.
+LACUNAS: tuple[tuple[str, tuple[str, ...], LacunaDaBusca], ...] = (
+    ("TRT10", _DECISOES, LacunaDaBusca(
+        date(2026, 11, 17), None, _MEDIDA_EM,
+        "os últimos documentos do TRT10 eram de 22/11/2026 (acórdãos), 16/11/2026 (sentenças) e 23/11/2026 "
+        "(monocráticas)",
+        data="publicacao",
+    )),
+    ("TRT14", _DECISOES, LacunaDaBusca(
+        date(2026, 10, 24), None, _MEDIDA_EM,
+        "os últimos documentos do TRT14 eram de 23/10/2026 (acórdãos) e 28/10/2026 (sentenças e monocráticas)",
+        data="publicacao",
+    )),
+    ("TRT16", ("acordaos",), LacunaDaBusca(
+        date(2026, 4, 1), None, _MEDIDA_EM,
+        "o TRT16 tinha 176 acórdãos de abril de 2026, 9 de maio a agosto e nenhum de setembro em diante, contra 612 "
+        "em fevereiro",
+        data="publicacao",
+    )),
+)
+
+
+def avisar_tribunais_parados(inp: InputListarDecisoesFalcao) -> None:
+    """Avisa dos tribunais de :data:`LACUNAS` que a busca alcança, pela coleção, por ``tribunais`` e pela juntada."""
+    tribunais = valores_do_filtro(inp.tribunais)
+    lacunas = [
+        lacuna for tribunal, colecoes, lacuna in LACUNAS
+        if inp.colecao in colecoes and (not tribunais or tribunal in tribunais)
+    ]
+    juntada = SimpleNamespace(data_publicacao_inicio=inp.data_juntada_inicio, data_publicacao_fim=inp.data_juntada_fim)
+    avisar_lacunas("Falcao", lacunas, juntada)
 
 
 def avisar_ordem_instavel(inp: InputListarDecisoesFalcao) -> None:

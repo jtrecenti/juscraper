@@ -11,6 +11,7 @@ import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.common.exceptions import BuscaIncompletaWarning
 from juscraper.common.lacunas import LacunaDaBusca, avisar_lacunas
+from juscraper.utils.divisao.coleta import hoje
 from tests._helpers import classe_da_sigla
 
 pytestmark = pytest.mark.usefixtures("pausas")
@@ -129,3 +130,35 @@ def test_cjpg_do_tjto_avisa(mocker):
     assert "acórdão" not in mensagem
     fora = {"data_julgamento_inicio": "2026-01-01", "data_julgamento_fim": "2026-03-31"}
     assert _avisos(lambda: raspador.cjpg("dano moral", paginas=1, **fora)) == []
+
+
+@pytest.mark.parametrize(
+    ("filtros", "tribunais"),
+    [
+        ({}, {"TRT10", "TRT14", "TRT16"}),
+        ({"colecao": "sentencas"}, {"TRT10", "TRT14"}),
+        ({"colecao": "precedentes"}, set()),
+        ({"tribunais": ["TST", "TRT16"]}, {"TRT16"}),
+        ({"tribunais": "TRT3"}, set()),
+        ({"data_juntada_fim": "2026-03-31"}, set()),
+        ({"data_juntada_inicio": "01/11/2026", "data_juntada_fim": "16/11/2026"}, {"TRT14", "TRT16"}),
+    ],
+)
+def test_listar_decisoes_do_falcao_avisa_dos_tribunais_parados(filtros, tribunais, mocker):
+    raspador = _raspador("falcao", mocker)
+
+    mensagens = _avisos(lambda: raspador.listar_decisoes("dano moral", paginas=1, **filtros))
+
+    assert len(mensagens) == bool(tribunais)
+    assert {t for t in ("TRT10", "TRT14", "TRT16") if t in "".join(mensagens)} == tribunais
+
+
+@pytest.mark.parametrize(
+    ("dias_atras", "avisa"), [(None, True), (30, True), (90, False)], ids=["sem_data", "recente", "antiga"]
+)
+def test_cjsg_do_stm_avisa_dos_ultimos_60_dias(dias_atras, avisa, mocker):
+    raspador = _raspador("stm", mocker)
+    fim = None if dias_atras is None else hoje() - timedelta(days=dias_atras)
+    filtros = {} if fim is None else {"data_julgamento_inicio": date(2020, 1, 1), "data_julgamento_fim": fim}
+
+    assert len(_avisos(lambda: raspador.cjsg("deserção", paginas=1, **filtros))) == avisa

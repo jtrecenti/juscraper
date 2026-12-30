@@ -72,7 +72,7 @@ Há ainda um terceiro formato, mais raro: um número que conta os milissegundos 
 - **Precisão.** O TJMT compara o fim do dia até o milésimo de segundo. Um filtro que termina em "23:59:59" deixa de fora o que foi publicado entre 23:59:59,001 e 23:59:59,999.
 - **Data do movimento gravada como texto.** No DataJud do TJRN, a data de cada movimento está gravada como texto, e não como data. O filtro por período dos movimentos responde zero, sem erro, embora 473.537 registros de 2º grau e de turma recursal tenham movimento de julgamento (27/12/2026). O juscraper não oferece esse filtro: o problema é de quem escreve a própria consulta.
 - **Data da decisão, posterior ao dia em que foi tomada.** Em 5 de 72 decisões do TSE sorteadas no DataJud (7%; IC 95%: 3% a 15%), o movimento de julgamento está datado de 3, 18, 22, 27 e 104 dias depois da data que a busca do tribunal traz. Um acórdão de 19/12/2024 aparece em 02/04/2025, em outro ano (28/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588)).
-- **Data de publicação que falta.** Na busca do TJRS, 1.572.316 das 11.621.966 decisões julgadas de 1950 a 2026 (13,5%) não têm a data de publicação, e o filtro por ela as deixa de fora, sem aviso (27/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588)).
+- **Data de publicação que falta.** Na busca do TJRS, 1.572.316 das 11.621.966 decisões julgadas de 1950 a 2026 (13,5%) não têm a data de publicação, e o filtro por ela as deixa de fora, sem aviso (27/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588)). A maior parte é antiga: a busca tinha 1.350.079 decisões julgadas até 2004 e só 2.487 publicadas até aquele ano. O volume fica normal em março de 2005. Para o período anterior, use a data de julgamento. O juscraper avisa quando o filtro por publicação o alcança.
 - **Datas impossíveis.**
   - O TJMT registra 2.620 decisões monocráticas antigas com data de publicação 01/01/0001, e elas ficam fora de qualquer recorte de período. O juscraper entrega essa data vazia ([#1175](https://github.com/jtrecenti/juscraper/pull/1175)).
   - O TJPA tem decisões julgadas "no ano 8201" ou "em 2106", que aparecem em primeiro lugar quando se ordena da mais recente para a mais antiga.
@@ -531,6 +531,7 @@ No TJPB, as aspas não mudam nada, e não há como pedir a frase. O TJMT não fo
 - **TJRR:** o servidor só guarda o relator escolhido quando a escolha chega pela chamada que o formulário faz a cada clique na caixa do relator, antes da busca. O relator enviado só com a busca é ignorado: em 17/12/2026, "dano moral" no 1º semestre de 2025 trazia as mesmas 54 páginas de acórdãos com e sem o relator, 3 de 20 linhas dele na primeira página; com a chamada antes, 7 páginas, 20 de 20 linhas dele. O juscraper faz essa chamada antes da busca. O formulário tem três caixas de relatores (2º grau, Turma Recursal e magistrados aposentados e ex-convocados), cada uma com a sua chamada, e a escolha numa soma-se à das outras. O intervalo de datas do formulário vale para a data escolhida no campo "Procedimento"; no padrão, "Todos", vale para o julgamento e a publicação ao mesmo tempo, e fica de fora o que foi julgado no intervalo e publicado depois (junho de 2025: 58 páginas de acórdãos, contra 73 com "Julgamento", em 18/12/2026). O juscraper manda "Julgamento" ou "Publicação", conforme a data pedida. O órgão julgador só filtra pelo código interno: com o nome que o formulário mostra ("Primeira Turma Cível", e não `PRIMEIRA_TURMA_CIVEL`), a busca volta inteira, sem erro. Em 25/12/2026, "dano moral" trazia as mesmas 20 linhas com e sem o nome, de quatro órgãos diferentes ([#1452](https://github.com/jtrecenti/juscraper/issues/1452)). O juscraper aceita o nome ou o código e recusa o que não está no formulário.
 - **eSAJ, nome no lugar do código:** classe, assunto, órgão julgador e comarca só filtram pelo código interno. Com o nome, o servidor ignora o filtro e devolve a busca inteira, sem erro: em 26/12/2026, no TJAC, "dano moral" em junho de 2025 trazia as mesmas 417 decisões sem filtro e com o nome em cada um dos quatro. No relator e no juiz prolator, e na classe, no assunto e no magistrado das sentenças do TJMS, o nome dá zero. O juscraper recusa o que não tem a forma do código.
 - **Código que não existe (eSAJ, TJBA, TJPB, TJRJ e TJRS):** a busca volta com zero decisões, sem erro, e parece que o tribunal não julgou nada daquilo (26/12/2026, com o código 999999). Nem sempre dá para conferir antes, porque as listas de opções dos portais não trazem tudo. No TJPB, a soma dos 14 órgãos da lista dá 197.151 dos 198.325 acórdãos com "recurso"; os 1.174 restantes são de quatro órgãos que ela omite. No TJRS, a lista de classes não traz 24 das 97 que têm decisões com "recurso", entre elas o Recurso Inominado (774.845 decisões). No TJRJ, a lista de órgãos muda com a competência escolhida, e a que abre com o formulário não traz as câmaras criminais nem as turmas recursais criminais e fazendárias. No TJBA, as listas cobrem todos os órgãos e classes das 3.152.524 decisões da busca sem termo. O juscraper recusa o código fora da lista no TJBA e avisa no TJPB e, quando a busca vem vazia, no TJRJ. Nos três e no TJRS, também aceita o nome do órgão e do relator, conferido na lista: o dos órgãos que ela omite não é achado, e eles só vão pelo código. No TJRJ, o nome é procurado também nas listas das outras competências.
+- **TJRS, asterisco:** o `*` sozinho, que em outros sistemas pede tudo, é procurado como caractere. Com datas, ele traz tudo (67.402 decisões julgadas em novembro de 2025); sem datas, zero, sem erro (27/12/2026). A busca sem termo traz a base inteira, e o juscraper envia o `*` sozinho assim.
 - **TJRS, tipo de processo:** o filtro compara o texto exato. "Apelação Cível" trazia 2.972 decisões de "dano moral" em junho de 2025; "apelacao civel" e "Apelação", zero, sem erro (26/12/2026). O juscraper leva o nome à grafia da lista do portal e avisa quando ele não está nela.
 
 *Fontes:* `src/juscraper/courts/tjrn/schemas.py`, `src/juscraper/courts/trf3/cjsg_download.py`, [#475](https://github.com/jtrecenti/juscraper/pull/475), [#1098](https://github.com/jtrecenti/juscraper/issues/1098), `src/juscraper/courts/_esaj/pessoas.py`; [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJPB, TJRN, TJBA, TJPA, TJES, TJRR, Falcão e DataJud); [#1129](https://github.com/jtrecenti/juscraper/pull/1129) (TJRR); `src/juscraper/courts/tjes/download.py` (bases antigas do TJES); [#1174](https://github.com/jtrecenti/juscraper/pull/1174) (TJES, nomes com espaço nas pontas e filtro que encolhe o termo) e [#1183](https://github.com/jtrecenti/juscraper/pull/1183) (TJES, nome sem o espaço na saída); [#1144](https://github.com/jtrecenti/juscraper/pull/1144) (TJRJ, tipo de documento); [#1181](https://github.com/jtrecenti/juscraper/pull/1181) (TJBA, nome do relator); [#1519](https://github.com/jtrecenti/juscraper/pull/1519) (filtros por código do eSAJ, do TJBA, do TJPB, do TJRJ e do TJRS).
@@ -923,6 +924,15 @@ No TRF1 e no TRF2, a falta se concentra nos mais antigos:
 
 A cobertura também varia dentro do mesmo tribunal. Num sorteio de processos de 1º grau coletados nos portais em 2020, o DataJud tinha 15 dos 60 do TRF3, todos de 2017 e de varas em geral, e 4 dos 12 do TJRJ.
 
+O 2º grau também pode ter começado depois. Registros de 2º grau no DataJud, pelo ano de ajuizamento, em 27/12/2026:
+
+| Tribunal | 2014 | 2016 | 2018 | 2019 | 2022 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| TJAC | 58 | 97 | 374 | 2.631 | 5.129 |
+| TJPE | 2.544 | 8.025 | 23.558 | 49.969 | 75.868 |
+
+Não comparamos esses números com os do próprio tribunal. Um crescimento desse tamanho em poucos anos indica cobertura, e não mais recursos.
+
 **Por que passa despercebido.** A resposta vem com sucesso e com processos de verdade. Só quem compara o que pediu com o que recebeu nota a diferença, e na busca por período não há com o que comparar.
 
 **O efeito na pesquisa.** Contar os processos de 2015 a 2019 nesses tribunais dá uma série que parece crescer, quando parte do crescimento pode ser só cobertura. Antes de montar uma série histórica, compare a contagem com outra fonte, como o Justiça em Números ou o portal do tribunal.
@@ -1065,9 +1075,9 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 
 **Por que passa despercebido.** A página abre sem erro, com partes, classe e movimentações. O aviso da mudança é só mais uma linha entre as movimentações.
 
-**O efeito na pesquisa.** A duração do processo sai menor, e a transferência conta como encerramento. Um processo do TJAM terminava em 30/01/2025 no eSAJ e foi julgado em 19/11/2026. Um do TJCE terminava em 13/11/2023 e seguia em andamento em novembro de 2026. Antes de medir duração ou arquivamento, procure "migração", "transferido" e "remetido" nas movimentações, e não só na última: no TJSP, a publicação da remessa no diário vem depois dela.
+**O efeito na pesquisa.** A duração do processo sai menor, e a transferência conta como encerramento. Um processo do TJAM terminava em 30/01/2025 no eSAJ e foi julgado em 19/11/2026. Um do TJCE terminava em 13/11/2023 e seguia em andamento em novembro de 2026. Antes de medir duração ou arquivamento, separe as linhas em que a coluna `outro_sistema` do juscraper está preenchida (`df[df["outro_sistema"].isna()]` tira as cópias paradas). Vazia, ela não prova que o processo segue no eSAJ. Preenchida, ela diz que a mudança foi registrada: não vimos processo que tenha voltado ao eSAJ, mas, se houver, ele também sai marcado, com movimentações posteriores à mudança. Em dados de outra origem, procure "migração", "transferido" e "remetido" nas movimentações, e não só na última: no TJSP, a publicação da remessa no diário vem depois dela.
 
-*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra e avisam nos dois casos. O aviso de `nao_encontrado`, nesses tribunais, diz que o processo pode correr no outro sistema. A cópia parada do TJAM, do TJCE e do TJSP emite um `ProcessoEmOutroSistemaWarning`, com o número e a data da mudança; no TJAC, não vimos nenhuma cópia, e por isso não sabemos reconhecê-la. A frase da mudança no TJCE e no TJSP foi lida na consulta de 1º grau; no 2º, o juscraper procura a mesma, e não a conferimos. O aviso diz também o `cd_processo`, porque um número pode ter vários autos, e só um deles ter mudado.
+*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra e avisam nos dois casos. O aviso de `nao_encontrado`, nesses tribunais, diz que o processo pode correr no outro sistema. A cópia parada do TJAM, do TJCE e do TJSP emite um `ProcessoEmOutroSistemaWarning`, com o número e a data da mudança, e traz o nome do sistema novo na coluna `outro_sistema` (em `basicos`, no `cpopg`); no TJAC, não vimos nenhuma cópia, e por isso não sabemos reconhecê-la. A frase da mudança no TJCE e no TJSP foi lida na consulta de 1º grau; no 2º, o juscraper procura a mesma, e não a conferimos. O aviso diz também o `cd_processo`, porque um número pode ter vários autos, e só um deles ter mudado.
 
 ### Decisões monocráticas que param numa data
 
@@ -1081,7 +1091,7 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 
 ### Busca que para numa data, ou com um intervalo vazio no meio
 
-**O que os sistemas fazem.** Em vários tribunais, a busca de jurisprudência deixou de receber decisões a partir de uma data, ou tem um intervalo quase vazio, e continua a responder normalmente. O tribunal não parou: processos que o DataJud ou o ComunicaCNJ registram como julgados no período não têm a decisão na busca. As amostras, com os intervalos de confiança, estão em [Cobertura por tribunal](cobertura-por-tribunal.md#buscas-de-jurisprudencia-com-falta-conhecida). Medições de 27 a 29/12/2026:
+**O que os sistemas fazem.** Em vários tribunais, a busca de jurisprudência deixou de receber decisões a partir de uma data, ou tem um intervalo quase vazio, e continua a responder normalmente. O tribunal não parou: processos que o DataJud ou o ComunicaCNJ registram como julgados no período não têm a decisão na busca. As amostras, com os intervalos de confiança, estão em [Cobertura por tribunal](cobertura-por-tribunal.md#buscas-de-jurisprudencia-com-falta-conhecida). Medições de 27 a 30/12/2026:
 
 | Busca | O que falta | Contagem no portal |
 | --- | --- | --- |
@@ -1093,8 +1103,9 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 | TJRS | A maior parte desde 02/10/2026 | Publicadas em outubro: 70.471 em 2025, 27.456 em 2026; em novembro: 62.369 e 8.986 |
 | TJTO | Tudo depois de 15/10/2026 | Acórdãos julgados em novembro: 2.433 em 2025, 0 em 2026 |
 | TJTO | Quase tudo em outubro de 2025 | Acórdãos julgados: 166 em outubro de 2025, 2.433 no mês seguinte |
-| Falcão, TRT14 | Acórdãos, sentenças e monocráticas em novembro de 2026 | Acórdãos juntados em novembro: 1.058 em 2025, 0 em 2026 |
-| Falcão, TRT16 | Acórdãos em outubro e novembro de 2026 | Acórdãos juntados em novembro: 904 em 2025, 0 em 2026 |
+| Falcão, TRT10 | Acórdãos, sentenças e monocráticas desde a segunda metade de novembro de 2026 | Últimos acórdãos juntados em 22/11, sentenças em 16/11 e monocráticas em 23/11. Em dezembro, até o dia 29, zero nas três |
+| Falcão, TRT14 | Acórdãos, sentenças e monocráticas desde o fim de outubro de 2026 | Últimos acórdãos juntados em 23/10, sentenças e monocráticas em 28/10. Acórdãos juntados em novembro: 1.058 em 2025, 0 em 2026 |
+| Falcão, TRT16 | Quase todos os acórdãos desde abril de 2026 | Juntados em fevereiro de 2026: 612; em abril: 176; de maio a agosto: 9; de setembro em diante: 0 |
 
 Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 continuava vazio mais de um ano depois. No TJRS, nove dos 15 processos ausentes eram da mesma câmara, mas a contagem cai no tribunal inteiro.
 
@@ -1102,7 +1113,7 @@ Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 conti
 
 **O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado.
 
-*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588) e, no TJPB e na repetição das contagens em 29/12, [#1603](https://github.com/jtrecenti/juscraper/pull/1603). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS e no TJTO, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, ainda não há aviso, mas o `contar_por_tribunal` conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero ([exemplo](cobertura-por-tribunal.md#conferir-os-tribunais-do-trabalho-antes-de-coletar)).
+*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588), [#1603](https://github.com/jtrecenti/juscraper/pull/1603) (TJPB e a repetição das contagens em 29/12) e [#1613](https://github.com/jtrecenti/juscraper/pull/1613) (Falcão, em 30/12). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS, no TJTO e no Falcão, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, o `contar_por_tribunal` conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero ([exemplo](cobertura-por-tribunal.md#conferir-os-tribunais-do-trabalho-antes-de-coletar)).
 
 ### O primeiro grau que entra na busca de um mês para o outro
 
@@ -1145,6 +1156,16 @@ Separamos o primeiro grau pelo nome do órgão, e alguns órgãos podem ter fica
 Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 2026 sem que o tribunal tenha julgado menos. Até o começo de 2019, a busca no inteiro teor serve; depois, só a busca na ementa cobre os dois sistemas, e as decisões do eproc que trazem o termo só no corpo do voto não são achadas por nenhuma das duas.
 
 *Fonte:* [#1301](https://github.com/jtrecenti/juscraper/pull/1301) (medição de 23/12/2026) e [#1325](https://github.com/jtrecenti/juscraper/issues/1325) (o texto das decisões do eproc, 24/12/2026). O `cjsg` do TJRS procura na ementa, como o site, e no inteiro teor com `buscar_em="inteiro_teor"`; essa busca avisa quando o período pedido chega às decisões do eproc. O texto de cada decisão, dos dois sistemas, sai decodificado na coluna `inteiro_teor`.
+
+### Processo do sistema antigo que só aparece pelo número antigo
+
+**O que o sistema faz.** A busca de jurisprudência do TJRS tem um campo para o número do processo e guarda um número só por decisão. Nas do eproc, é o número CNJ; nas do Themis, o sistema anterior, é o antigo, de 11 dígitos. O processo `0091615-08.2016.8.21.7000` tem duas decisões na busca, guardadas como `70068814219`. Em 30/12/2026, o campo do número dava zero com o CNJ e as duas com o número antigo.
+
+**Por que passa despercebido.** O portal responde com sucesso e zero resultados, como faz com o processo que não está na base. O CNJ aparece no texto da decisão, e parece natural procurar por ele.
+
+**O efeito na pesquisa.** Quem confere uma lista de números CNJ conclui que os processos antigos não foram julgados, ou que a base está incompleta. O CNJ entre aspas na busca pelo inteiro teor achou as duas decisões do exemplo. Nas decisões de 2010 e antes que vimos, o texto não traz o CNJ, e só o número antigo serve.
+
+*Fonte:* sondagem de 30/12/2026. No juscraper, o filtro `numero_processo` do `cjsg` do TJRS aceita os dois números e avisa quando recebe um CNJ que não começa em 5, como os do eproc.
 
 ### Busca no inteiro teor que só alcança os acórdãos recentes
 

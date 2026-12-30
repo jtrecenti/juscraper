@@ -186,6 +186,9 @@ class STMScraper(PastaDeDownloadMixin, _BaseSTM):
         aspas emite ``UserWarning``, e o lado que falta do intervalo vira
         01/01/1990 ou hoje, também com aviso.
 
+        O acórdão só entra na busca depois de publicado: a que alcança os últimos
+        60 dias emite um ``BuscaIncompletaWarning``.
+
         Raises:
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
@@ -219,6 +222,7 @@ class STMScraper(PastaDeDownloadMixin, _BaseSTM):
         ))
 
     def _baixar_cjsg(self, inp: InputCJSGSTM, retomada: Retomada | None) -> list:
+        _download_mod.avisar_meses_recentes(inp)
         datas = inp.model_dump(include=set(_datas.DATE_CANONICAL))
         if any(datas.values()):
             _download_mod.avisar_expressao_exata(inp.pesquisa, inp.buscar_em)

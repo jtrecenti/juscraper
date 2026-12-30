@@ -146,7 +146,7 @@ específico desse erro), com os parâmetros que satisfazem o portal. Uma
 | `cjpg` do TJSP e do TJMS | um de `pesquisa`, `classe`, `assunto`, `vara`, `relator`, `id_processo` ou uma data de disponibilização |
 | `cjsg` do TJMG | `pesquisa`, `orgao_julgador` ou `relator` (datas, `classe` e `assunto` não bastam); com `base` diferente de `"acordaos"`, `pesquisa` |
 | `cjpg` do TJMG | `pesquisa` |
-| `cjsg` do TJPE | `pesquisa`, `relator`, `classe`, `assunto` ou uma data de julgamento (`meio_tramitacao` e `tipo_decisao` não bastam: sem um critério, a busca devolve o acervo inteiro) |
+| `cjsg` do TJPE | `pesquisa`, `relator`, `classe`, `assunto`, `numero_processo` ou uma data de julgamento (`meio_tramitacao` e `tipo_decisao` não bastam: sem um critério, a busca devolve o acervo inteiro) |
 | `cjsg` do TJPI | `pesquisa` (os filtros não bastam) |
 | `cjsg` do TJRJ | `pesquisa` |
 | `cjsg` do TRF3 | `pesquisa` ou um filtro |
@@ -2548,7 +2548,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - A pasta gravada antes das colunas `id_cnj` e `cd_processo` do `cpopg` as
     ganha na leitura. A do `cposg` não guarda de onde tirar o código, e
     `cd_processo` sai vazio nos processos já gravados: para tê-lo, colete
-    numa pasta nova. O `.resultado` da `ColetaParcialError` traz as linhas
+    numa pasta nova. A coluna `outro_sistema` é preenchida na leitura das
+    duas. O `.resultado` da `ColetaParcialError` traz as linhas
     como foram gravadas, sem completar as colunas.
   - O `diretorio` do `cpopg_download` e do `cposg_download` é a pasta dos
     HTMLs, que a `retomada` substitui: com ela, ele levanta `ValueError`
@@ -3051,7 +3052,8 @@ No `cpopg` e no `cposg` do eSAJ, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
 pede a senha) e, no TJAC, no TJAM, no TJCE e no TJSP, o que corre no outro
 sistema do tribunal, como diz o aviso. O que foi levado do eSAJ e deixou lá
-uma cópia parada sai com os dados dela e um `ProcessoEmOutroSistemaWarning`
+uma cópia parada sai com os dados dela, o nome do sistema novo na coluna
+`outro_sistema` e um `ProcessoEmOutroSistemaWarning`
 ([Condutas dos sistemas](condutas-dos-sistemas.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado)).
 `cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
 `falhas_download.json`, na pasta `cpopg/` ou `cposg/`; assim,
