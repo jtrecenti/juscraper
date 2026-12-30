@@ -233,7 +233,7 @@ def _cposg_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypa
     pedidos: list[str] = []
     numeros = ["00003597920208130205", "10000264083767001"]
 
-    def get(_request_fn: object, _url: str, numero: str) -> str:
+    def get(_request_fn: object, _url: str, numero: str, _ver_resposta: object) -> str:
         pedidos.append(numero)
         if numeros[0] in numero:
             raise exc
