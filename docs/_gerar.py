@@ -136,6 +136,7 @@ METODOS: dict[str, tuple[str, str]] = {
     "listar_atos": ("Atos normativos", "busca"),
     "detalhar_atos": ("Texto e ficha dos atos", "dados"),
     "listar_facetas": ("Quantas por classe, ministro e UF", "contagem"),
+    "contar_por_tribunal": ("Quantas por tribunal e período", "contagem"),
     "contar_processos": ("Quantos processos", "contagem"),
     "baixar_acordao": ("PDF de um acórdão", "arquivo"),
     "baixar_acordaos": ("PDFs de acórdãos", "arquivo"),

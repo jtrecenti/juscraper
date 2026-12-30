@@ -26,6 +26,7 @@ from juscraper.aggregators.cnj.justica_em_numeros import ler_base, ler_indicador
 from juscraper.aggregators.cnj.schemas import InputListarJusticaEmNumerosCNJ
 from juscraper.aggregators.comunica_cnj.parse import tabela_de_comunicacoes
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
+from juscraper.aggregators.falcao.download import ler_contagem
 from juscraper.aggregators.falcao.parse import parse_documentos, tabela_de_documentos
 from juscraper.aggregators.jusbr.parse import parse_process_details_response
 from juscraper.aggregators.pdpj.parse import (
@@ -41,7 +42,7 @@ from juscraper.courts.stf.audiencias import parse_audiencias, tabela_de_audienci
 from juscraper.courts.stf.estatisticas import COLUNAS_ESTATISTICAS, parse_estatisticas
 from juscraper.courts.stf.informativos import parse_informativos
 from juscraper.courts.stf.noticias import tabela_de_noticias
-from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
+from juscraper.courts.stf.parse import com_decisoes_da_linha, parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
 from juscraper.courts.stf.processos import ler_processo, parse_cabecalho, tabelas_dos_processos
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
@@ -187,7 +188,7 @@ def _linhas_pesquisa_pdpj(resposta: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
     """As linhas como o ``listar_decisoes`` as junta."""
-    return tabela_de_decisoes(parse_decisoes([resposta]))
+    return com_decisoes_da_linha(tabela_de_decisoes(parse_decisoes([resposta])))
 
 
 def _pagina_stf(arquivo: Path) -> tuple:
@@ -611,6 +612,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "typical_single.json": "listagem, lida no download para achar o processo",
         },
     ),
+    ("falcao", "contar_por_tribunal"): Leitura(_colecao_falcao, ler_contagem),
     ("falcao", "listar_decisoes"): Leitura(
         _colecao_falcao,
         _documentos_falcao,

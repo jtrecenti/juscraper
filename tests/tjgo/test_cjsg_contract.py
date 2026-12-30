@@ -18,6 +18,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA, TokenDoCaptchaError
 from juscraper.courts.tjgo.download import CODIFICACAO, TurnstileRecusadoError, _extract_total
+from juscraper.courts.tjgo.exceptions import AcervoIncompletoWarning
 from juscraper.courts.tjgo.parse import _split_blocks, cjsg_parse
 from juscraper.courts.tjgo.schemas import OutputCJSGTJGO
 from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO, recusou
@@ -258,6 +259,17 @@ def test_resposta_que_nao_e_a_pagina_da_busca_levanta(pagina):
     assert isinstance(erro, PaginaInesperadaError)
     assert "não é a página da busca" in str(erro)
     assert erro.pagina == pagina
+
+
+@responses.activate
+def test_busca_vazia_avisa_que_o_portal_so_tem_uma_parte():
+    responder("no_results.html")
+
+    with pytest.warns(AcervoIncompletoWarning, match="não prova que não há decisão") as avisos:
+        df = jus.scraper("tjgo").cjsg("dano moral")
+
+    assert df.empty
+    assert [aviso.filename for aviso in avisos] == [__file__]
 
 
 # --- Leitura das páginas ---

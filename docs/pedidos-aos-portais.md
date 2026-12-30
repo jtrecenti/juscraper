@@ -79,9 +79,21 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de 
                retomada="coleta_protesto")
 ```
 
+## Processos longos no eSAJ
+
+No TJSP, a página do processo não traz as movimentações, e no TJAL e no TJMS isso acontece no 2º grau. O `cpopg` e o `cposg` as pedem à parte, de cinco em cinco, como faz o botão "Mais" do site: um processo com 145 movimentações custa 29 pedidos. O pedido leva só o código do processo e a posição na lista, sem um campo para o tamanho da página, e por isso não há como pedir menos vezes (29/12/2026).
+
+Cada pedido espera o `sleep_time` do raspador (0,5 segundo no TJSP) desde o fim do anterior, também dentro do mesmo processo. Antes, a pausa separava só os processos, e as 29 páginas saíam em cerca de 2 segundos. Com o valor padrão, elas somam uns 15 segundos de espera no TJSP e uns 30 no TJAL e no TJMS, onde o padrão é 1 segundo. A posição na lista continuou valendo depois de 60 segundos parada, e mais que isso não medimos: por isso, dentro de um processo, a pausa para em 60 segundos, mesmo com um `sleep_time` maior. No TJMS, o pedido do código do reCAPTCHA e a busca que o usa saem seguidos, como no site.
+
+Quem não precisa das movimentações as dispensa no `cpopg` e no `cpopg_download` com `baixar_movimentacoes=False`. O `cposg` não tem essa opção.
+
 ## A base do Justiça em Números guardada no computador
 
 A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arquivo da vez, e o arquivo, de 4 MB, com todos os anos e indicadores. Outra sessão custa um, o da página, até o CNJ publicar outro arquivo; com `atualizar=False`, nenhum ([CNJ: Justiça em Números](cnj.md)).
+
+## O mesmo raspador em várias buscas no TJPB
+
+O código de segurança do formulário do TJPB é pedido uma vez por raspador, e não por busca. Para procurar vários processos, crie `jus.scraper("tjpb")` uma vez e use o mesmo em todas as buscas: a partir da segunda, cada uma custa um pedido, e não dois. A pausa (`sleep_time`) vale também entre uma busca e outra.
 
 ## O que só vem se você pedir
 
@@ -114,7 +126,7 @@ Estes foram estudados em 25 e 26/12/2026 e continuam, porque tirá-los poria o r
 - **O CAPTCHA de cada processo no TRF6.** O portal não aceita o segundo processo com o CAPTCHA do primeiro.
 - **A segunda consulta do `cpopg` e do `vinculos` do TRF5, no PJe 1.x.** Só é feita para o número que o PJe 2.x não acha. O número não diz em qual dos dois sistemas o processo está, e o 1.x pede a imagem do CAPTCHA a cada busca. O `vinculos` para na busca pelo número, sem abrir a página do processo, que não mostra vínculo. A busca do 1.x por processo associado, que traria os derivados, ficou de fora: em 26/12/2026, levou de 40 a 47 segundos em Sergipe e, em Pernambuco e em Alagoas, terminou aos 60 segundos com erro ou página de bloqueio.
 - **As datas em que a divisão de uma busca grande começa, no Falcão (1900) e no ComunicaCNJ (2000), e o limite de oito partes no corte por data das buscas do eproc do TJSP.** Em simulações, mudá-los pouparia cerca de 10% dos pedidos, ou menos.
-- **Um pedido por chamada em alguns portais:** o código da sessão do CAPTCHA no TJMS, o código de segurança do formulário no TJPB, a página inicial no TJPR e a lista de acórdãos do processo que o `baixar_acordaos` do TRF3 às vezes repete.
+- **Um pedido por chamada em alguns portais:** o código da sessão do CAPTCHA no TJMS, a página inicial no TJPR e a lista de acórdãos do processo que o `baixar_acordaos` do TRF3 às vezes repete.
 - **A segunda rodada do STM nos processos que não vieram na primeira.** Só repete o que faltou.
 - **Um pedido por recurso nas partes do `cposg` do TJMG.** A página de partes e advogados não aceita vários recursos: pedida para três, trouxe só o primeiro (26/12/2026).
 - **A página de resultados do `cjsg` do TJRJ, em cada busca.** O raspador só lê o endereço dela, porque as decisões vêm num pedido à parte. Mas é essa página que prepara a busca no portal: sem abri-la, o pedido das decisões responde com erro (HTTP 500), e, depois de aberta, o mesmo pedido funciona (29/12/2026).
