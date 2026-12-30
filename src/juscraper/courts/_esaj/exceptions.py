@@ -10,3 +10,14 @@ class BuscaVaziaRepetidaWarning(UserWarning):
     Subclasse de ``UserWarning``, para quem já sabe disso silenciar só este aviso:
     ``warnings.filterwarnings("ignore", category=BuscaVaziaRepetidaWarning)``.
     """
+
+
+class ProcessoEmOutroSistemaWarning(UserWarning):
+    """A consulta trouxe a cópia que ficou no eSAJ de processos que o tribunal levou para outro sistema.
+
+    As movimentações param no dia da mudança, e a situação da cópia parece o fim do processo (ver
+    ``docs/condutas-dos-sistemas.md``).
+
+    Subclasse de ``UserWarning``, para quem já sabe disso silenciar só este aviso:
+    ``warnings.filterwarnings("ignore", category=ProcessoEmOutroSistemaWarning)``.
+    """

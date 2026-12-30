@@ -29,7 +29,7 @@ O número da Justiça Federal de Minas Gerais anterior ao TRF6 (`4.01.38xx`) diz
 
 O JusBR e o PDPJ consultam processos de qualquer tribunal, mas pedem login; `jus.cpopg` não os usa. Para eles, veja `jus.scraper("jusbr")` e `jus.scraper("pdpj")`.
 
-No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc.
+No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc. O mesmo acontece no TJAC (eproc), no TJAM (Projudi) e no TJCE (PJe), e o aviso das falhas diz isso. O processo que saiu do eSAJ depois de começar nele pode vir com a história cortada no dia da mudança: um `ProcessoEmOutroSistemaWarning` diz quais, menos no TJAC.
 
 No TRF5, a consulta é a do PJe 2.x e, para o que ela não acha, a do PJe 1.x da seção judiciária do número, onde continuam os processos que não foram migrados em 2025, como os baixados. O PJe 1.x pede um captcha por busca, lido pelo extra `captcha` ([Instalação](setup.md)); sem ele, esses processos saem com `nao_encontrado`, e o aviso diz que faltou consultar o 1.x.
 

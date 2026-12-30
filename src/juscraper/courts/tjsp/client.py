@@ -23,6 +23,7 @@ from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper, trocar_data_do_cjpg
 from .._esaj.cposg import EsajCposgScraper
+from .._esaj.outro_sistema import OutroSistema
 from .eproc.acordao import LOTE_COM_EPROC
 from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
@@ -116,11 +117,17 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     o ``cd_acordao`` e o ``id_jurisprudencia`` pela ``fonte`` de cada linha.
     O ``fonte`` do ``cjpg`` e do ``cjsg`` escolhe o eSAJ, o eproc
     (:mod:`juscraper.courts.tjsp.eproc`) ou os dois.
+
+    O ``cpopg`` e o ``cposg`` consultam só o eSAJ: o processo que nasceu no
+    eproc sai ``nao_encontrado``, e o que foi levado para lá vem numa cópia
+    parada no dia da mudança, com
+    :class:`~juscraper.courts._esaj.exceptions.ProcessoEmOutroSistemaWarning`.
     """
 
     BASE_URL = "https://esaj.tjsp.jus.br/"
     TRIBUNAL_NAME = "TJSP"
     CPOSG_PATH = "cposg/"
+    OUTRO_SISTEMA = OutroSistema("eproc", "Remetidos os autos em razão de migração para outro sistema")
     FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
     # Em 26/12/2026, oito decisões de quatro turmas, de três foros, de 2012 e 2025: nenhuma na consulta de 2º grau.
     TURMAS_RECURSAIS_NO_CPOSG = False
