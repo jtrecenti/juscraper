@@ -16,17 +16,17 @@ from typing import TYPE_CHECKING
 
 from ...common.avisos import avisar, listar_com_resto
 from ...common.celula import celula_vazia, texto_da_celula
+from ...common.sob_demanda import pd
 from ...common.texto import chave_de_comparacao
 from .escolha_da_decisao import SINAL_NAO_ENCONTRADO
 from .exceptions import ProcessoEmOutroSistemaWarning
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-
-    import pandas as pd
+    from collections.abc import Iterable, Iterator
 
 _CONDUTAS = "https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html"
 _NUMEROS_NO_AVISO = 5
+COLUNA_OUTRO_SISTEMA = "outro_sistema"
 CONFERIR_A_TROCA = "compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal"
 """O que fazer na lacuna da troca (``LacunaDaBusca.conferir``): contar por mês pode não mostrar a falta."""
 
@@ -55,61 +55,68 @@ def sinal_nao_encontrado(outro: OutroSistema | None) -> str:
     )
 
 
-def avisar_copias_paradas(
-    movimentacoes: Iterable[tuple[str, object, date | None]], outro: OutroSistema | None, tribunal: str,
-) -> None:
-    """Um :class:`ProcessoEmOutroSistemaWarning` com os processos que têm a movimentação da mudança de sistema.
+def marcar_copias(
+    tabela: pd.DataFrame, movimentacoes: Iterable[tuple[int, object, date | None]], outro: OutroSistema | None,
+) -> dict[int, date | None]:
+    """Preenche ``outro_sistema`` na ``tabela``: o nome do sistema novo na cópia parada, ``None`` nas demais linhas.
 
     A frase é procurada em todas as movimentações, e não só na última: no TJSP, a publicação da remessa no diário vem
     depois dela.
 
     Args:
-        movimentacoes: Os autos, como saem no aviso (:func:`_autos`), o título e a data de cada movimentação.
-        outro: O do tribunal; ``None``, ou sem ``movimentacao``, não avisa.
-        tribunal: Sigla que abre a mensagem.
+        tabela: ``basicos`` do ``cpopg`` ou a tabela do ``cposg``, com uma linha por autos; muda no lugar.
+        movimentacoes: A posição da linha dos autos na ``tabela``, o título e a data de cada movimentação.
+        outro: O do tribunal; com ``None``, ou sem ``movimentacao``, nenhuma linha é marcada.
+
+    Returns:
+        A posição de cada linha marcada e a data da mudança.
     """
-    if outro is None or not outro.movimentacao:
+    levados: dict[int, date | None] = {}
+    marcas: list[str | None] = [None] * len(tabela)
+    if outro is not None and outro.movimentacao:
+        marca = chave_de_comparacao(outro.movimentacao)
+        for linha, titulo, data in movimentacoes:
+            if isinstance(titulo, str) and chave_de_comparacao(titulo).startswith(marca):
+                levados.setdefault(linha, data)
+                marcas[linha] = outro.nome
+    tabela[COLUNA_OUTRO_SISTEMA] = pd.Series(marcas, index=tabela.index, dtype=object)
+    return levados
+
+
+def avisar_copias_paradas(
+    tabela: pd.DataFrame, levados: dict[int, date | None], outro: OutroSistema | None, tribunal: str,
+) -> None:
+    """Um :class:`ProcessoEmOutroSistemaWarning` com os ``levados`` da ``tabela`` (:func:`marcar_copias`)."""
+    if outro is None or not levados:
         return
-    marca = chave_de_comparacao(outro.movimentacao)
-    levados: dict[str, date | None] = {}
-    for autos, titulo, data in movimentacoes:
-        if isinstance(titulo, str) and chave_de_comparacao(titulo).startswith(marca):
-            levados.setdefault(autos, data)
-    if not levados:
-        return
-    exemplos = [
-        f"{autos} em {data:%d/%m/%Y}" if isinstance(data, date) and not celula_vazia(data) else autos
-        for autos, data in list(levados.items())[:_NUMEROS_NO_AVISO]
-    ]
+    colunas = tabela.reindex(columns=["cd_processo", "id_cnj", "processo", "file_path"])
+    exemplos = []
+    for linha, data in list(levados.items())[:_NUMEROS_NO_AVISO]:
+        autos = _autos(*colunas.iloc[linha], f"linha {linha} da tabela")
+        exemplos.append(f"{autos} em {data:%d/%m/%Y}" if isinstance(data, date) and not celula_vazia(data) else autos)
     avisar(
         f"{tribunal}: {len(levados)} processo(s) da consulta foram levados do eSAJ para outro sistema ({outro.nome}): "
         f"{listar_com_resto(exemplos, len(levados))}. O que veio é a cópia que ficou no eSAJ: a história para na "
         "mudança, e a situação dela (como \"Arquivado\") não quer dizer que o processo acabou. "
-        f"Ver {_CONDUTAS}.",
+        f"A coluna {COLUNA_OUTRO_SISTEMA} marca essas linhas. Ver {_CONDUTAS}.",
         ProcessoEmOutroSistemaWarning,
     )
 
 
-def movimentacoes_do_cpopg(tabelas: dict[str, pd.DataFrame]) -> Iterable[tuple[str, object, date | None]]:
-    """As movimentações das tabelas do ``cpopg``, para :func:`avisar_copias_paradas`.
-
-    O arquivo fora da pasta do download não tem ``id_cnj``: o número é o da página, em ``basicos``, ou o caminho dele.
-    """
-    basicos = tabelas["basicos"].reindex(columns=["file_path", "processo"])
-    da_pagina = dict(basicos.itertuples(index=False, name=None))
-    colunas = tabelas["movimentacoes"].reindex(columns=["file_path", "id_cnj", "cd_processo", "movimento", "data"])
-    for arquivo, id_cnj, codigo, movimento, data in colunas.itertuples(index=False, name=None):
-        yield _autos(codigo, id_cnj, da_pagina.get(arquivo), arquivo), movimento, data
+def movimentacoes_do_cpopg(tabelas: dict[str, pd.DataFrame]) -> Iterator[tuple[int, object, date | None]]:
+    """As movimentações das tabelas do ``cpopg``, com a linha de ``basicos`` de cada uma, para :func:`marcar_copias`."""
+    linha_da_pagina = {arquivo: linha for linha, arquivo in enumerate(tabelas["basicos"]["file_path"])}
+    colunas = tabelas["movimentacoes"].reindex(columns=["file_path", "movimento", "data"])
+    for arquivo, movimento, data in colunas.itertuples(index=False, name=None):
+        yield linha_da_pagina[arquivo], movimento, data
 
 
-def movimentacoes_do_cposg(tabela: pd.DataFrame) -> Iterable[tuple[str, object, date | None]]:
-    """As movimentações da tabela do ``cposg``, para :func:`avisar_copias_paradas`."""
-    colunas = tabela.reindex(columns=["cd_processo", "id_cnj", "processo", "movimentacoes"])
-    for linha, (codigo, id_cnj, processo, lista) in enumerate(colunas.itertuples(index=False, name=None)):
+def movimentacoes_do_cposg(tabela: pd.DataFrame) -> Iterator[tuple[int, object, date | None]]:
+    """As movimentações da tabela do ``cposg``, com a linha de cada uma, para :func:`marcar_copias`."""
+    for linha, lista in enumerate(tabela["movimentacoes"]):
         # A linha de falha não tem a lista.
         for movimentacao in lista if isinstance(lista, list) else ():
-            autos = _autos(codigo, id_cnj, processo, f"linha {linha} da tabela")
-            yield autos, movimentacao["movimento"], movimentacao["data"]
+            yield linha, movimentacao["movimento"], movimentacao["data"]
 
 
 def _autos(codigo: object, *numeros: object) -> str:

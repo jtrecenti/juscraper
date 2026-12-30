@@ -31,6 +31,7 @@ from .falhas_processo import (
     com_linhas_de_falha,
     numero_da_chave,
 )
+from .outro_sistema import COLUNA_OUTRO_SISTEMA
 from .parse import DATA_AUSENTE
 from .pasta import documento_vinculado
 from .processo import LISTA_DO_CPOPG, lista_da_pagina
@@ -78,6 +79,7 @@ _BASIC_COLUMNS = (
     *(field for field, _, _ in _BASIC_SELECTORS),
     'data_hora_distribuicao',
     'situacao',
+    COLUNA_OUTRO_SISTEMA,
     'tipo_distribuicao',
 )
 _PARTY_COLUMNS = ('file_path', 'tipo', 'nome', 'advogados', 'reu_preso')

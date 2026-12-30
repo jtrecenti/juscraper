@@ -62,7 +62,7 @@ PERMITIDOS: dict[tuple[str, str], str] = {
         "a seção é Literal; a chave a leva ao valor do Literal, que recusa o resto"
     ),
     ("courts/stf/estatisticas.py", "_Tabela.titulo"): "acha a tabela pelo título, lido no arquivo do STF",
-    ("courts/_esaj/outro_sistema.py", "avisar_copias_paradas"): (
+    ("courts/_esaj/outro_sistema.py", "marcar_copias"): (
         "reconhece a movimentação da mudança de sistema na resposta, não um nome digitado"
     ),
     ("courts/tjpr/parse.py", "<módulo>"): "lê a ementa pendente na resposta, não um nome digitado",

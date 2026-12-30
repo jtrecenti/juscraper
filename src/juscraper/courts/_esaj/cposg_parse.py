@@ -28,6 +28,7 @@ from .falhas_processo import (
     codigo_do_arquivo,
     numero_da_chave,
 )
+from .outro_sistema import COLUNA_OUTRO_SISTEMA
 from .parse import DATA_AUSENTE
 from .processo import LISTA_DO_CPOSG, lista_da_pagina
 from .secoes import julgamentos_do_processo, linhas_do_historico_de_classes
@@ -50,6 +51,7 @@ _OUTPUT_COLUMNS = (
     'id_original',
     'processo',
     'status',
+    COLUNA_OUTRO_SISTEMA,
     'classe',
     'assunto',
     'secao',
