@@ -423,7 +423,14 @@ def test_arquivo_salvo_ilegivel_nao_sai_erro_de_gravacao(tmp_path, contexto, moc
     (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").write_text(
         _processo('<div id="containerMovimentacoes"></div>'), encoding="utf-8",
     )
-    mocker.patch.object(Path, "read_text", side_effect=PermissionError(13, "Permission denied"))
+    ler = Path.read_text
+
+    def ler_sem_permissao_no_processo(caminho, *args, **kwargs):
+        if "PRIMEIRO" in caminho.name:
+            raise PermissionError(13, "Permission denied")
+        return ler(caminho, *args, **kwargs)
+
+    mocker.patch.object(Path, "read_text", ler_sem_permissao_no_processo)
     falhas = _baixar_lote(mocker, sessao, tmp_path, [CNJ], extrair)
     assert falhas == {CNJ: "resposta_inesperada"}
     sessao.get.assert_not_called()
