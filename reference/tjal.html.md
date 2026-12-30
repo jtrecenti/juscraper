@@ -16,7 +16,7 @@ o `cposg` (`juscraper.courts._esaj.cposg`) e o PDF do acórdão pela movimentaç
 consulta, e a rota direta do `cd_acordao` do cjsg pede reCAPTCHA (sonda
 de 2026-12-11); ver `juscraper.courts._esaj.acordao`.
 
-#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2026, 9, 30), fim=None, medida_em=datetime.date(2026, 12, 27), texto='a última publicação era de 29/09/2026, e não havia acórdão julgado em novembro; no mesmo mês de 2025, eram 9.031', data='publicacao'),)*
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2026, 9, 30), fim=None, medida_em=datetime.date(2026, 12, 27), texto='a última publicação era de 29/09/2026, e não havia acórdão julgado em novembro; no mesmo mês de 2025, eram 9.031', data='publicacao', conferir='conte as decisões mês a mês'),)*
 
 a busca que alcança um deles avisa.
 
@@ -348,7 +348,10 @@ nem apagado.
     pode ser lido), e as falhas saem num único `UserWarning`. O
     processo em segredo de justiça (a página pede a senha) fica
     fora das tabelas, num `UserWarning` à parte, só na chamada que fez a
-    consulta. Em `basicos`,
+    consulta. O processo que o tribunal levou para outro sistema
+    sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
+    `ProcessoEmOutroSistemaWarning`
+    (só com as movimentações, que trazem o registro da mudança). Em `basicos`,
     `situacao` é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
     `tipo_distribuicao`, o texto depois de “ - “ em “dd/mm/aaaa
     às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (<CNJ>)”
@@ -423,8 +426,8 @@ Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.
 `basicos` traz a coluna `motivo_falha`, como no [`cpopg()`](#juscraper.courts.tjal.client.TJALScraper.cpopg):
 o arquivo que não pode ser lido e o processo que
 [`cpopg_download()`](#juscraper.courts.tjal.client.TJALScraper.cpopg_download) não baixou nessa pasta saem numa linha com o
-motivo, e as falhas, num `UserWarning`. A pasta de `retomada`
-se lê sem aviso, que sai no download.
+motivo, e as falhas, num `UserWarning`. As da pasta de `retomada`
+saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados por
@@ -483,7 +486,9 @@ nem apagado.
     `decisoes`) e `motivo_falha`: `None` no processo
     lido; no que falhou, os motivos do [`cpopg()`](#juscraper.courts.tjal.client.TJALScraper.cpopg), em que
     `nao_encontrado` quer dizer que a consulta de 2º grau não
-    mostra o número. As falhas saem num único `UserWarning`. Com
+    mostra o número. As falhas saem num único `UserWarning`. O
+    processo levado para outro sistema vem na cópia que ficou no
+    eSAJ, com o aviso do [`cpopg()`](#juscraper.courts.tjal.client.TJALScraper.cpopg). Com
     `retomada`, a tabela da pasta, na ordem de `id_cnj`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -528,7 +533,7 @@ Lê os arquivos HTML baixados por [`cposg_download()`](#juscraper.courts.tjal.cl
 Com a coluna `motivo_falha`, como no [`cposg()`](#juscraper.courts.tjal.client.TJALScraper.cposg): o arquivo que não
 pode ser lido e o processo que [`cposg_download()`](#juscraper.courts.tjal.client.TJALScraper.cposg_download) não baixou nessa
 pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
-A pasta de `retomada` se lê sem aviso, que sai no download.
+As falhas da pasta de `retomada` saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a

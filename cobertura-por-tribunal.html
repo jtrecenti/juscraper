@@ -475,7 +475,7 @@
 <p class="admonition-title">Estes números envelhecem</p>
 <p>As bases mudam toda semana: o que faltava pode ter entrado, e outra parte pode ter parado. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior.</p>
 </div>
-<p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJAL, do TJBA, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO, emitem um <code class="docutils literal notranslate"><span class="pre">BuscaIncompletaWarning</span></code> quando a busca alcança o período com falta, inclusive a busca sem data final. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: <code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=BuscaIncompletaWarning)</span></code>, com a classe importada de <code class="docutils literal notranslate"><span class="pre">juscraper.common.exceptions</span></code>.</p>
+<p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJAC, do TJAL, do TJAM, do TJBA, do TJCE, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO, emitem um <code class="docutils literal notranslate"><span class="pre">BuscaIncompletaWarning</span></code> quando a busca alcança o período com falta, inclusive a busca sem data final. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: <code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=BuscaIncompletaWarning)</span></code>, com a classe importada de <code class="docutils literal notranslate"><span class="pre">juscraper.common.exceptions</span></code>.</p>
 <section id="como-medimos">
 <h2>Como medimos<a class="headerlink" href="#como-medimos" title="Link para este cabeçalho">¶</a></h2>
 <p>Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num período e os procuramos, pelo número, na busca do tribunal. Também comparamos o total de decisões de alguns meses com o dos mesmos meses de anos anteriores.</p>
@@ -501,7 +501,7 @@
 <tbody>
 <tr class="row-even"><td><p>TJAC</p></td>
 <td><p>Só o eSAJ</p></td>
-<td><p>As decisões do eproc: 94 de 97 acórdãos da 1ª Turma Recursal de novembro de 2026 (91% a 99%). Início da troca não medido</p></td>
+<td><p>As decisões do eproc: 94 de 97 acórdãos da 1ª Turma Recursal de novembro de 2026 (91% a 99%). A troca começa em abril de 2026 pelas turmas recursais e chega às câmaras cíveis em junho; em outubro, 491 de 935 publicações de acórdão no ComunicaCNJ eram do eproc (29/12/2026)</p></td>
 <td><p>Não medido</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJAL</p></td>
@@ -510,8 +510,8 @@
 <td><p>Março de 2022: 0 de 11 faltam</p></td>
 </tr>
 <tr class="row-even"><td><p>TJAM</p></td>
-<td><p>Só o eSAJ, até 2024</p></td>
-<td><p>As decisões do Projudi, que são quase todas desde 2025: 12 de 12 em novembro de 2026 (76% a 100%). O ano de 2024 já pode estar incompleto</p></td>
+<td><p>Só o eSAJ, até agosto de 2024</p></td>
+<td><p>As decisões do Projudi, que são quase todas desde 2025: 12 de 12 em novembro de 2026 (76% a 100%). A queda começa em setembro de 2024: 4.927 acórdãos, contra 11.131 em agosto (29/12/2026)</p></td>
 <td><p>Março de 2022: 0 de 8 faltam</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJBA</p></td>
@@ -521,7 +521,7 @@
 </tr>
 <tr class="row-even"><td><p>TJCE</p></td>
 <td><p>Só o eSAJ, hoje quase só o criminal</p></td>
-<td><p>As decisões do PJe, sobretudo cíveis e de direito público: 9 de 9 em agosto de 2026 (70% a 100%)</p></td>
+<td><p>As decisões do PJe, sobretudo cíveis e de direito público: 9 de 9 em agosto de 2026 (70% a 100%). No DataJud, o PJe já recebia 20% dos processos novos do 2º grau em janeiro de 2024, o primeiro mês medido, e mais da metade em outubro (29/12/2026)</p></td>
 <td><p>Março de 2022: 0 de 12 faltam</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJGO</p></td>
@@ -726,7 +726,7 @@
 <tbody>
 <tr class="row-even"><td><p>TJAC, TJAL, TJAM, TJCE, TJMS e TJSP</p></td>
 <td><p>Só o eSAJ</p></td>
-<td><p>Os processos do sistema novo no TJAC, no TJAM, no TJCE e no TJSP saem <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, ou aparecem com a história cortada e “arquivados”. Ver <a class="reference internal" href="condutas-dos-sistemas.html#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado"><span class="std std-ref">a cópia parada</span></a></p></td>
+<td><p>Os processos do sistema novo no TJAC, no TJAM, no TJCE e no TJSP saem <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, ou aparecem com a história cortada e “arquivados”. Um aviso diz isso, menos na cópia do TJAC. Ver <a class="reference internal" href="condutas-dos-sistemas.html#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado"><span class="std std-ref">a cópia parada</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>TRF1</p></td>
 <td><p>1º grau: 0 de 18 processos faltam (até 18%)</p></td>

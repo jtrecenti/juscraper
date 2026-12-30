@@ -9051,7 +9051,7 @@ O número da Justiça Federal de Minas Gerais anterior ao TRF6 (`4.01.38xx`) diz
 
 O JusBR e o PDPJ consultam processos de qualquer tribunal, mas pedem login; `jus.cpopg` não os usa. Para eles, veja `jus.scraper("jusbr")` e `jus.scraper("pdpj")`.
 
-No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc.
+No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc. O mesmo acontece no TJAC (eproc), no TJAM (Projudi) e no TJCE (PJe), e o aviso das falhas diz isso. O processo que saiu do eSAJ depois de começar nele pode vir com a história cortada no dia da mudança: um `ProcessoEmOutroSistemaWarning` diz quais, menos no TJAC.
 
 No TRF5, a consulta é a do PJe 2.x e, para o que ela não acha, a do PJe 1.x da seção judiciária do número, onde continuam os processos que não foram migrados em 2025, como os baixados. O PJe 1.x pede um captcha por busca, lido pelo extra `captcha` ([Instalação](setup.html.md)); sem ele, esses processos saem com `nao_encontrado`, e o aviso diz que faltou consultar o 1.x.
 
@@ -13104,7 +13104,11 @@ avisa quantas linhas da tabela do `cpopg` pulou por não terem o que baixar.
 
 No `cpopg` e no `cposg` do eSAJ, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
-pede a senha), e `cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
+pede a senha) e, no TJAC, no TJAM, no TJCE e no TJSP, o que corre no outro
+sistema do tribunal, como diz o aviso. O que foi levado do eSAJ e deixou lá
+uma cópia parada sai com os dados dela e um `ProcessoEmOutroSistemaWarning`
+([Condutas dos sistemas](condutas-dos-sistemas.html.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado)).
+`cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
 `falhas_download.json`, na pasta `cpopg/` ou `cposg/`; assim,
 `cpopg_parse` e `cposg_parse` devolvem as mesmas linhas de falha da chamada
 em uma etapa. O `*_parse` lê a pasta inteira, e a chamada em uma etapa
@@ -14571,7 +14575,9 @@ Em 27 e 28/12/2026, achamos o mesmo em outros quatro tribunais. Em todos, procur
 | TJCE       | eSAJ para PJe                                           | 9 de 9 processos do PJe julgados em agosto de 2026 (IC 95%: 70% a 100%)                                       | 5.073 acórdãos julgados em novembro de 2024, 1.762 em 2025 e 227 em 2026                       |
 | TJPR       | Sistema antigo para um novo, com números iniciados em 6 | 12 de 12 processos julgados de 03 a 20/11/2026 (IC 95%: 76% a 100%)                                           | Ainda não cai: 83.413 decisões em outubro e novembro de 2025 e 93.750 nos mesmos meses de 2026 |
 
-O que sobra na busca antiga não é uma amostra do tribunal. No TJCE, 19 dos 20 acórdãos mais recentes de novembro de 2026 eram criminais: comparar o cível com o criminal nesses meses mede a troca de sistema. Não achamos busca pública de jurisprudência do eproc do TJAC, e não procuramos a do Projudi do TJAM nem a do PJe do TJCE. Nesses três tribunais, o `cjsg` do juscraper lê só o eSAJ e ainda não avisa da troca (medições no [#1588](https://github.com/jtrecenti/juscraper/pull/1588)).
+O que sobra na busca antiga não é uma amostra do tribunal. No TJCE, 19 dos 20 acórdãos mais recentes de novembro de 2026 eram criminais: comparar o cível com o criminal nesses meses mede a troca de sistema. Não achamos busca pública de jurisprudência do eproc do TJAC, e não procuramos a do Projudi do TJAM nem a do PJe do TJCE. Nesses três tribunais, o `cjsg` do juscraper lê só o eSAJ, e a busca que alcança o período da troca emite um `BuscaIncompletaWarning`: desde abril de 2026 no TJAC, setembro de 2024 no TJAM e janeiro de 2024 no TJCE (medições no [#1588](https://github.com/jtrecenti/juscraper/pull/1588) e, das datas, em 29/12/2026).
+
+Como achamos as datas: no TJAC, pelos números do eproc entre as publicações de acórdão do ComunicaCNJ, uma página por mês; no TJAM, contando os acórdãos da busca mês a mês; no TJCE, pelos processos novos do 2º grau que o DataJud registra em cada sistema. No TJCE, a troca pode ter começado antes de 2024, que não medimos. No TJAC, o total da busca não mostra a troca: eram 1.152 acórdãos em abril de 2026, 1.338 em junho e 839 em outubro.
 
 ### Processo que mudou de tribunal, com uma cópia parada no antigo
 
@@ -14671,9 +14677,9 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 
 **Por que passa despercebido.** A página abre sem erro, com partes, classe e movimentações. O aviso da mudança é só mais uma linha entre as movimentações.
 
-**O efeito na pesquisa.** A duração do processo sai menor, e a transferência conta como encerramento. Um processo do TJAM terminava em 30/01/2025 no eSAJ e foi julgado em 19/11/2026. Um do TJCE terminava em 13/11/2023 e seguia em andamento em novembro de 2026. Antes de medir duração ou arquivamento, procure “migração”, “transferido” e “remetido” na última movimentação.
+**O efeito na pesquisa.** A duração do processo sai menor, e a transferência conta como encerramento. Um processo do TJAM terminava em 30/01/2025 no eSAJ e foi julgado em 19/11/2026. Um do TJCE terminava em 13/11/2023 e seguia em andamento em novembro de 2026. Antes de medir duração ou arquivamento, procure “migração”, “transferido” e “remetido” nas movimentações, e não só na última: no TJSP, a publicação da remessa no diário vem depois dela.
 
-*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra: `nao_encontrado`, nesses tribunais, quer dizer “não está no eSAJ”.
+*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra e avisam nos dois casos. O aviso de `nao_encontrado`, nesses tribunais, diz que o processo pode correr no outro sistema. A cópia parada do TJAM, do TJCE e do TJSP emite um `ProcessoEmOutroSistemaWarning`, com o número e a data da mudança; no TJAC, não vimos nenhuma cópia, e por isso não sabemos reconhecê-la. A frase da mudança no TJCE e no TJSP foi lida na consulta de 1º grau; no 2º, o juscraper procura a mesma, e não a conferimos. O aviso diz também o `cd_processo`, porque um número pode ter vários autos, e só um deles ter mudado.
 
 ### Decisões monocráticas que param numa data
 
@@ -14979,7 +14985,7 @@ As bases mudam toda semana: o que faltava pode ter entrado, e outra parte pode t
 Estes números envelhecem
 ```
 
-O `cjsg` do TJAL, do TJBA, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o `cjpg` do TJTO, emitem um `BuscaIncompletaWarning` quando a busca alcança o período com falta, inclusive a busca sem data final. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: `warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)`, com a classe importada de `juscraper.common.exceptions`.
+O `cjsg` do TJAC, do TJAL, do TJAM, do TJBA, do TJCE, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o `cjpg` do TJTO, emitem um `BuscaIncompletaWarning` quando a busca alcança o período com falta, inclusive a busca sem data final. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: `warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)`, com a classe importada de `juscraper.common.exceptions`.
 
 ## Como medimos
 
@@ -14993,24 +14999,24 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 
 ## Buscas de jurisprudência com falta conhecida
 
-| Busca         | O que alcança                                | O que falta, e com que perfil                                                                                                                                                                             | No passado                                                                                                          |
-|---------------|----------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------|
-| TJAC          | Só o eSAJ                                    | As decisões do eproc: 94 de 97 acórdãos da 1ª Turma Recursal de novembro de 2026 (91% a 99%). Início da troca não medido                                                                                  | Não medido                                                                                                          |
-| TJAL          | Até setembro de 2026                         | Tudo desde outubro de 2026: 11 de 11 (74% a 100%)                                                                                                                                                         | Março de 2022: 0 de 11 faltam                                                                                       |
-| TJAM          | Só o eSAJ, até 2024                          | As decisões do Projudi, que são quase todas desde 2025: 12 de 12 em novembro de 2026 (76% a 100%). O ano de 2024 já pode estar incompleto                                                                 | Março de 2022: 0 de 8 faltam                                                                                        |
-| TJBA          | Até o começo de outubro de 2026              | Quase tudo depois de 08/10/2026: 12 de 12 (76% a 100%). Setembro de 2026 já pode estar incompleto                                                                                                         | Março de 2021: 4 de 12 faltam (14% a 61%), sem explicação. No 2º grau, nada com “apelação” publicado de 2008 a 2010 |
-| TJCE          | Só o eSAJ, hoje quase só o criminal          | As decisões do PJe, sobretudo cíveis e de direito público: 9 de 9 em agosto de 2026 (70% a 100%)                                                                                                          | Março de 2022: 0 de 12 faltam                                                                                       |
-| TJGO          | Uma fração das decisões                      | A maioria, em todos os anos medidos: 7 de 7 em junho de 2024 (65% a 100%) e 6 de 6 em novembro de 2026 (61% a 100%)                                                                                       | Não achamos nada antes de junho de 2019                                                                             |
-| TJPB          | Até agosto de 2026, e de novo em dezembro    | Quase tudo de setembro a novembro de 2026: 436 acórdãos e 716 monocráticas, contra 13.416 e 13.835 nos mesmos meses de 2025 (29/12/2026). Dos 5 processos sorteados em novembro, faltam os 5 (57% a 100%) | Março de 2021: 0 de 3 faltam no 2º grau e 2 de 2 nas turmas recursais                                               |
-| TJPI          | Até junho de 2026                            | Quase tudo desde julho de 2026: 8 de 8 em novembro (68% a 100%). A queda começa em 2025                                                                                                                   | Não medido                                                                                                          |
-| TJPR          | O sistema antigo                             | Os processos do sistema novo, com número iniciado em 6: 12 de 12 (76% a 100%). Ainda são poucos                                                                                                           | Março de 2021: 7 de 12 achados pelo número no texto, que não é prova de falta                                       |
-| TJRO          | Tudo o que conferimos, menos 12 dias         | De 24/10 a 04/11/2026: 3 decisões, contra 2.393 nos mesmos dias de 2025. Dos 12 processos sorteados, faltam 4 (14% a 61%), todos julgados nesses dias                                                     | Março de 2021: 0 de 12 faltam                                                                                       |
-| TJRS          | Até setembro de 2026                         | A maior parte desde 02/10/2026: 15 de 18 (61% a 94%). Em agosto, 0 de 9                                                                                                                                   | Acórdãos de 2023 e 2024: 1 de 18 falta (1% a 26%)                                                                   |
-| TJTO          | Até 15/10/2026                               | Tudo depois disso: 11 de 11 em novembro (74% a 100%). E quase tudo em outubro de 2025: 10 de 11 (62% a 98%)                                                                                               | Março de 2021: 0 de 7 faltam no 2º grau. Nas turmas recursais, 5 casos não bastam para dizer                        |
-| Falcão, TRT14 | Até outubro de 2026                          | Acórdãos, sentenças e monocráticas de novembro de 2026: 5 de 5 (57% a 100%)                                                                                                                               | Não medido                                                                                                          |
-| Falcão, TRT16 | Acórdãos até antes de outubro de 2026        | Acórdãos de outubro e novembro de 2026: 5 de 5 (57% a 100%). O mês em que param não foi medido                                                                                                            | Não medido                                                                                                          |
-| STF           | Uma linha pode reunir várias decisões iguais | No 1º semestre de 2025, a busca tem 46% das decisões colegiadas e 63% das monocráticas da estatística do tribunal. Só uma parte da diferença vem das decisões reunidas                                    | De 40 *habeas corpus* de 2009 a 2012, 11 não aparecem (não sabemos quantos têm decisão)                             |
-| STM           | Até cerca de dois meses atrás                | O acórdão entra depois da publicação: 2 de 8 julgados de outubro e novembro de 2026 faltavam (7% a 59%)                                                                                                   | Março e abril de 2021: 0 de 5 faltam                                                                                |
+| Busca         | O que alcança                                | O que falta, e com que perfil                                                                                                                                                                                                                                                    | No passado                                                                                                          |
+|---------------|----------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------|
+| TJAC          | Só o eSAJ                                    | As decisões do eproc: 94 de 97 acórdãos da 1ª Turma Recursal de novembro de 2026 (91% a 99%). A troca começa em abril de 2026 pelas turmas recursais e chega às câmaras cíveis em junho; em outubro, 491 de 935 publicações de acórdão no ComunicaCNJ eram do eproc (29/12/2026) | Não medido                                                                                                          |
+| TJAL          | Até setembro de 2026                         | Tudo desde outubro de 2026: 11 de 11 (74% a 100%)                                                                                                                                                                                                                                | Março de 2022: 0 de 11 faltam                                                                                       |
+| TJAM          | Só o eSAJ, até agosto de 2024                | As decisões do Projudi, que são quase todas desde 2025: 12 de 12 em novembro de 2026 (76% a 100%). A queda começa em setembro de 2024: 4.927 acórdãos, contra 11.131 em agosto (29/12/2026)                                                                                      | Março de 2022: 0 de 8 faltam                                                                                        |
+| TJBA          | Até o começo de outubro de 2026              | Quase tudo depois de 08/10/2026: 12 de 12 (76% a 100%). Setembro de 2026 já pode estar incompleto                                                                                                                                                                                | Março de 2021: 4 de 12 faltam (14% a 61%), sem explicação. No 2º grau, nada com “apelação” publicado de 2008 a 2010 |
+| TJCE          | Só o eSAJ, hoje quase só o criminal          | As decisões do PJe, sobretudo cíveis e de direito público: 9 de 9 em agosto de 2026 (70% a 100%). No DataJud, o PJe já recebia 20% dos processos novos do 2º grau em janeiro de 2024, o primeiro mês medido, e mais da metade em outubro (29/12/2026)                            | Março de 2022: 0 de 12 faltam                                                                                       |
+| TJGO          | Uma fração das decisões                      | A maioria, em todos os anos medidos: 7 de 7 em junho de 2024 (65% a 100%) e 6 de 6 em novembro de 2026 (61% a 100%)                                                                                                                                                              | Não achamos nada antes de junho de 2019                                                                             |
+| TJPB          | Até agosto de 2026, e de novo em dezembro    | Quase tudo de setembro a novembro de 2026: 436 acórdãos e 716 monocráticas, contra 13.416 e 13.835 nos mesmos meses de 2025 (29/12/2026). Dos 5 processos sorteados em novembro, faltam os 5 (57% a 100%)                                                                        | Março de 2021: 0 de 3 faltam no 2º grau e 2 de 2 nas turmas recursais                                               |
+| TJPI          | Até junho de 2026                            | Quase tudo desde julho de 2026: 8 de 8 em novembro (68% a 100%). A queda começa em 2025                                                                                                                                                                                          | Não medido                                                                                                          |
+| TJPR          | O sistema antigo                             | Os processos do sistema novo, com número iniciado em 6: 12 de 12 (76% a 100%). Ainda são poucos                                                                                                                                                                                  | Março de 2021: 7 de 12 achados pelo número no texto, que não é prova de falta                                       |
+| TJRO          | Tudo o que conferimos, menos 12 dias         | De 24/10 a 04/11/2026: 3 decisões, contra 2.393 nos mesmos dias de 2025. Dos 12 processos sorteados, faltam 4 (14% a 61%), todos julgados nesses dias                                                                                                                            | Março de 2021: 0 de 12 faltam                                                                                       |
+| TJRS          | Até setembro de 2026                         | A maior parte desde 02/10/2026: 15 de 18 (61% a 94%). Em agosto, 0 de 9                                                                                                                                                                                                          | Acórdãos de 2023 e 2024: 1 de 18 falta (1% a 26%)                                                                   |
+| TJTO          | Até 15/10/2026                               | Tudo depois disso: 11 de 11 em novembro (74% a 100%). E quase tudo em outubro de 2025: 10 de 11 (62% a 98%)                                                                                                                                                                      | Março de 2021: 0 de 7 faltam no 2º grau. Nas turmas recursais, 5 casos não bastam para dizer                        |
+| Falcão, TRT14 | Até outubro de 2026                          | Acórdãos, sentenças e monocráticas de novembro de 2026: 5 de 5 (57% a 100%)                                                                                                                                                                                                      | Não medido                                                                                                          |
+| Falcão, TRT16 | Acórdãos até antes de outubro de 2026        | Acórdãos de outubro e novembro de 2026: 5 de 5 (57% a 100%). O mês em que param não foi medido                                                                                                                                                                                   | Não medido                                                                                                          |
+| STF           | Uma linha pode reunir várias decisões iguais | No 1º semestre de 2025, a busca tem 46% das decisões colegiadas e 63% das monocráticas da estatística do tribunal. Só uma parte da diferença vem das decisões reunidas                                                                                                           | De 40 *habeas corpus* de 2009 a 2012, 11 não aparecem (não sabemos quantos têm decisão)                             |
+| STM           | Até cerca de dois meses atrás                | O acórdão entra depois da publicação: 2 de 8 julgados de outubro e novembro de 2026 faltavam (7% a 59%)                                                                                                                                                                          | Março e abril de 2021: 0 de 5 faltam                                                                                |
 
 ## Buscas de jurisprudência em que não achamos falta recente
 
@@ -15060,14 +15066,14 @@ Em novembro de 2025, o TRT16 e o TRT19 não tinham nenhuma monocrática. Contage
 
 ## Consulta de processos
 
-| Consulta                            | O que alcança                                            | O que falta                                                                                                                                                                                                                                                                  |
-|-------------------------------------|----------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| TJAC, TJAL, TJAM, TJCE, TJMS e TJSP | Só o eSAJ                                                | Os processos do sistema novo no TJAC, no TJAM, no TJCE e no TJSP saem `nao_encontrado`, ou aparecem com a história cortada e “arquivados”. Ver [a cópia parada](condutas-dos-sistemas.html.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado) |
-| TRF1                                | 1º grau: 0 de 18 processos faltam (até 18%)              | Os de Minas Gerais passaram ao TRF6. No 2º grau, só conferimos 2: o filtro de acesso do portal (Cloudflare) recusou a segunda busca, 3 segundos depois da primeira                                                                                                           |
-| TRF5                                | PJe 2.x e, com o extra `captcha`, PJe 1.x: 0 de 5 faltam | Pode faltar o que nunca chegou ao PJe. No DataJud, 263 de 1.000 registros sorteados do TRF5 têm o sistema “Inválido”, quase todos de juizado. Procuramos dois: um não está em nenhum dos dois sistemas, e o outro não está no 2.x (o 1.x não foi consultado)                 |
-| TRF6                                | 1º grau: 0 de 12 faltam (até 24%)                        | O 2º grau não é coberto                                                                                                                                                                                                                                                      |
-| STM                                 | 0 de 10 processos faltam (até 28%)                       |                                                                                                                                                                                                                                                                              |
-| TJMG, TJPE e TRF3                   | Não medimos a cobertura                                  | No TJMG, a consulta sai do ar das 23h às 3h. No TRF3, foi recusada (HTTP 403)                                                                                                                                                                                                |
+| Consulta                            | O que alcança                                            | O que falta                                                                                                                                                                                                                                                                                                             |
+|-------------------------------------|----------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| TJAC, TJAL, TJAM, TJCE, TJMS e TJSP | Só o eSAJ                                                | Os processos do sistema novo no TJAC, no TJAM, no TJCE e no TJSP saem `nao_encontrado`, ou aparecem com a história cortada e “arquivados”. Um aviso diz isso, menos na cópia do TJAC. Ver [a cópia parada](condutas-dos-sistemas.html.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado) |
+| TRF1                                | 1º grau: 0 de 18 processos faltam (até 18%)              | Os de Minas Gerais passaram ao TRF6. No 2º grau, só conferimos 2: o filtro de acesso do portal (Cloudflare) recusou a segunda busca, 3 segundos depois da primeira                                                                                                                                                      |
+| TRF5                                | PJe 2.x e, com o extra `captcha`, PJe 1.x: 0 de 5 faltam | Pode faltar o que nunca chegou ao PJe. No DataJud, 263 de 1.000 registros sorteados do TRF5 têm o sistema “Inválido”, quase todos de juizado. Procuramos dois: um não está em nenhum dos dois sistemas, e o outro não está no 2.x (o 1.x não foi consultado)                                                            |
+| TRF6                                | 1º grau: 0 de 12 faltam (até 24%)                        | O 2º grau não é coberto                                                                                                                                                                                                                                                                                                 |
+| STM                                 | 0 de 10 processos faltam (até 28%)                       |                                                                                                                                                                                                                                                                                                                         |
+| TJMG, TJPE e TRF3                   | Não medimos a cobertura                                  | No TJMG, a consulta sai do ar das 23h às 3h. No TRF3, foi recusada (HTTP 403)                                                                                                                                                                                                                                           |
 
 ## DataJud e ComunicaCNJ
 
@@ -17960,16 +17966,19 @@ o `cposg` (`juscraper.courts._esaj.cposg`) e o PDF do acórdão pela movimentaç
 pede reCAPTCHA no TJAC (sonda de 2026-11-28); ver
 `juscraper.courts._esaj.acordao`.
 
-#### INPUT_CJSG
+O tribunal está passando ao eproc, e só o eSAJ é consultado aqui: o
+processo do eproc sai `nao_encontrado`.
 
-apelido de [`InputCJSGEsajPuro`](reference/tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
-
-#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= ()*
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2026, 4, 1), fim=None, medida_em=datetime.date(2026, 12, 29), texto='a busca só tinha as decisões do eSAJ, e o tribunal passava ao eproc: faltavam 94 de 97 acórdãos da 1ª Turma Recursal de novembro de 2026. O eproc aparece nas turmas recursais em abril de 2026 e nas câmaras cíveis em junho; em outubro, era metade das publicações de acórdão. O total da busca quase não mostrava a falta', data='publicacao', conferir='compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal'),)*
 
 a busca que alcança um deles avisa.
 
 * **Type:**
   Os períodos em que o `cjsg` do portal tem poucas decisões
+
+#### INPUT_CJSG
+
+apelido de [`InputCJSGEsajPuro`](reference/tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
@@ -18292,7 +18301,10 @@ nem apagado.
     pode ser lido), e as falhas saem num único `UserWarning`. O
     processo em segredo de justiça (a página pede a senha) fica
     fora das tabelas, num `UserWarning` à parte, só na chamada que fez a
-    consulta. Em `basicos`,
+    consulta. O processo que o tribunal levou para outro sistema
+    sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
+    `ProcessoEmOutroSistemaWarning`
+    (só com as movimentações, que trazem o registro da mudança). Em `basicos`,
     `situacao` é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
     `tipo_distribuicao`, o texto depois de “ - “ em “dd/mm/aaaa
     às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (<CNJ>)”
@@ -18367,8 +18379,8 @@ Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.
 `basicos` traz a coluna `motivo_falha`, como no [`cpopg()`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.cpopg):
 o arquivo que não pode ser lido e o processo que
 [`cpopg_download()`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.cpopg_download) não baixou nessa pasta saem numa linha com o
-motivo, e as falhas, num `UserWarning`. A pasta de `retomada`
-se lê sem aviso, que sai no download.
+motivo, e as falhas, num `UserWarning`. As da pasta de `retomada`
+saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados por
@@ -18427,7 +18439,9 @@ nem apagado.
     `decisoes`) e `motivo_falha`: `None` no processo
     lido; no que falhou, os motivos do [`cpopg()`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.cpopg), em que
     `nao_encontrado` quer dizer que a consulta de 2º grau não
-    mostra o número. As falhas saem num único `UserWarning`. Com
+    mostra o número. As falhas saem num único `UserWarning`. O
+    processo levado para outro sistema vem na cópia que ficou no
+    eSAJ, com o aviso do [`cpopg()`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.cpopg). Com
     `retomada`, a tabela da pasta, na ordem de `id_cnj`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -18472,7 +18486,7 @@ Lê os arquivos HTML baixados por [`cposg_download()`](reference/tjac.html.md#ju
 Com a coluna `motivo_falha`, como no [`cposg()`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.cposg): o arquivo que não
 pode ser lido e o processo que [`cposg_download()`](reference/tjac.html.md#juscraper.courts.tjac.client.TJACScraper.cposg_download) não baixou nessa
 pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
-A pasta de `retomada` se lê sem aviso, que sai no download.
+As falhas da pasta de `retomada` saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
@@ -18910,7 +18924,7 @@ o `cposg` (`juscraper.courts._esaj.cposg`) e o PDF do acórdão pela movimentaç
 consulta, e a rota direta do `cd_acordao` do cjsg pede reCAPTCHA (sonda
 de 2026-12-11); ver `juscraper.courts._esaj.acordao`.
 
-#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2026, 9, 30), fim=None, medida_em=datetime.date(2026, 12, 27), texto='a última publicação era de 29/09/2026, e não havia acórdão julgado em novembro; no mesmo mês de 2025, eram 9.031', data='publicacao'),)*
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2026, 9, 30), fim=None, medida_em=datetime.date(2026, 12, 27), texto='a última publicação era de 29/09/2026, e não havia acórdão julgado em novembro; no mesmo mês de 2025, eram 9.031', data='publicacao', conferir='conte as decisões mês a mês'),)*
 
 a busca que alcança um deles avisa.
 
@@ -19242,7 +19256,10 @@ nem apagado.
     pode ser lido), e as falhas saem num único `UserWarning`. O
     processo em segredo de justiça (a página pede a senha) fica
     fora das tabelas, num `UserWarning` à parte, só na chamada que fez a
-    consulta. Em `basicos`,
+    consulta. O processo que o tribunal levou para outro sistema
+    sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
+    `ProcessoEmOutroSistemaWarning`
+    (só com as movimentações, que trazem o registro da mudança). Em `basicos`,
     `situacao` é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
     `tipo_distribuicao`, o texto depois de “ - “ em “dd/mm/aaaa
     às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (<CNJ>)”
@@ -19317,8 +19334,8 @@ Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.
 `basicos` traz a coluna `motivo_falha`, como no [`cpopg()`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cpopg):
 o arquivo que não pode ser lido e o processo que
 [`cpopg_download()`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cpopg_download) não baixou nessa pasta saem numa linha com o
-motivo, e as falhas, num `UserWarning`. A pasta de `retomada`
-se lê sem aviso, que sai no download.
+motivo, e as falhas, num `UserWarning`. As da pasta de `retomada`
+saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados por
@@ -19377,7 +19394,9 @@ nem apagado.
     `decisoes`) e `motivo_falha`: `None` no processo
     lido; no que falhou, os motivos do [`cpopg()`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cpopg), em que
     `nao_encontrado` quer dizer que a consulta de 2º grau não
-    mostra o número. As falhas saem num único `UserWarning`. Com
+    mostra o número. As falhas saem num único `UserWarning`. O
+    processo levado para outro sistema vem na cópia que ficou no
+    eSAJ, com o aviso do [`cpopg()`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cpopg). Com
     `retomada`, a tabela da pasta, na ordem de `id_cnj`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -19422,7 +19441,7 @@ Lê os arquivos HTML baixados por [`cposg_download()`](reference/tjal.html.md#ju
 Com a coluna `motivo_falha`, como no [`cposg()`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cposg): o arquivo que não
 pode ser lido e o processo que [`cposg_download()`](reference/tjal.html.md#juscraper.courts.tjal.client.TJALScraper.cposg_download) não baixou nessa
 pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
-A pasta de `retomada` se lê sem aviso, que sai no download.
+As falhas da pasta de `retomada` saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
@@ -19861,16 +19880,21 @@ login do portal. A rota direta do `cd_acordao` do cjsg pede reCAPTCHA,
 com ou sem `casChecked` (sonda de 2026-12-15); ver
 `juscraper.courts._esaj.acordao`.
 
-#### INPUT_CJSG
+O tribunal passou ao Projudi, e só o eSAJ é consultado aqui: o processo que
+nasceu no Projudi sai `nao_encontrado`, e o que foi levado para lá vem
+numa cópia parada no dia da mudança, com
+`ProcessoEmOutroSistemaWarning`.
 
-apelido de [`InputCJSGEsajPuro`](reference/tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
-
-#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= ()*
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2024, 9, 1), fim=None, medida_em=datetime.date(2026, 12, 29), texto='a busca só tinha as decisões do eSAJ, e o tribunal passou ao Projudi: os acórdãos caíam de 11.131 em agosto de 2024 para 4.927 em setembro e 2.669 em outubro; eram 241 em todo o ano de 2025 e nenhum em 2026', data='julgamento', conferir='compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal'),)*
 
 a busca que alcança um deles avisa.
 
 * **Type:**
   Os períodos em que o `cjsg` do portal tem poucas decisões
+
+#### INPUT_CJSG
+
+apelido de [`InputCJSGEsajPuro`](reference/tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
@@ -20193,7 +20217,10 @@ nem apagado.
     pode ser lido), e as falhas saem num único `UserWarning`. O
     processo em segredo de justiça (a página pede a senha) fica
     fora das tabelas, num `UserWarning` à parte, só na chamada que fez a
-    consulta. Em `basicos`,
+    consulta. O processo que o tribunal levou para outro sistema
+    sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
+    `ProcessoEmOutroSistemaWarning`
+    (só com as movimentações, que trazem o registro da mudança). Em `basicos`,
     `situacao` é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
     `tipo_distribuicao`, o texto depois de “ - “ em “dd/mm/aaaa
     às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (<CNJ>)”
@@ -20268,8 +20295,8 @@ Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.
 `basicos` traz a coluna `motivo_falha`, como no [`cpopg()`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.cpopg):
 o arquivo que não pode ser lido e o processo que
 [`cpopg_download()`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.cpopg_download) não baixou nessa pasta saem numa linha com o
-motivo, e as falhas, num `UserWarning`. A pasta de `retomada`
-se lê sem aviso, que sai no download.
+motivo, e as falhas, num `UserWarning`. As da pasta de `retomada`
+saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados por
@@ -20328,7 +20355,9 @@ nem apagado.
     `decisoes`) e `motivo_falha`: `None` no processo
     lido; no que falhou, os motivos do [`cpopg()`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.cpopg), em que
     `nao_encontrado` quer dizer que a consulta de 2º grau não
-    mostra o número. As falhas saem num único `UserWarning`. Com
+    mostra o número. As falhas saem num único `UserWarning`. O
+    processo levado para outro sistema vem na cópia que ficou no
+    eSAJ, com o aviso do [`cpopg()`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.cpopg). Com
     `retomada`, a tabela da pasta, na ordem de `id_cnj`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -20373,7 +20402,7 @@ Lê os arquivos HTML baixados por [`cposg_download()`](reference/tjam.html.md#ju
 Com a coluna `motivo_falha`, como no [`cposg()`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.cposg): o arquivo que não
 pode ser lido e o processo que [`cposg_download()`](reference/tjam.html.md#juscraper.courts.tjam.client.TJAMScraper.cposg_download) não baixou nessa
 pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
-A pasta de `retomada` se lê sem aviso, que sai no download.
+As falhas da pasta de `retomada` saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
@@ -21225,16 +21254,21 @@ O inteiro teor do acórdão sai direto do `cd_acordao` do cjsg
 (`cjsg/getArquivo.do`), sem login e sem captcha (sonda de 2026-11); ver
 `juscraper.courts._esaj.acordao_cjsg`.
 
-#### INPUT_CJSG
+O tribunal está passando ao PJe, e só o eSAJ é consultado aqui: o processo
+que nasceu no PJe sai `nao_encontrado`, e o que foi levado para lá vem
+numa cópia parada no dia da mudança, com
+`ProcessoEmOutroSistemaWarning`.
 
-apelido de [`InputCJSGEsajPuro`](reference/tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
-
-#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= ()*
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2024, 1, 1), fim=None, medida_em=datetime.date(2026, 12, 27), texto='a busca só tinha as decisões do eSAJ, e o tribunal passou ao PJe: os acórdãos de novembro eram 5.073 em 2024, 1.762 em 2025 e 227 em 2026, estes quase todos criminais. No DataJud, consultado em 29/12/2026, o PJe recebia 20% dos processos novos do 2º grau em janeiro de 2024, o primeiro mês medido, e mais da metade em outubro', data='julgamento', conferir='compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal'),)*
 
 a busca que alcança um deles avisa.
 
 * **Type:**
   Os períodos em que o `cjsg` do portal tem poucas decisões
+
+#### INPUT_CJSG
+
+apelido de [`InputCJSGEsajPuro`](reference/tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
@@ -21520,7 +21554,10 @@ nem apagado.
     pode ser lido), e as falhas saem num único `UserWarning`. O
     processo em segredo de justiça (a página pede a senha) fica
     fora das tabelas, num `UserWarning` à parte, só na chamada que fez a
-    consulta. Em `basicos`,
+    consulta. O processo que o tribunal levou para outro sistema
+    sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
+    `ProcessoEmOutroSistemaWarning`
+    (só com as movimentações, que trazem o registro da mudança). Em `basicos`,
     `situacao` é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
     `tipo_distribuicao`, o texto depois de “ - “ em “dd/mm/aaaa
     às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (<CNJ>)”
@@ -21595,8 +21632,8 @@ Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.
 `basicos` traz a coluna `motivo_falha`, como no [`cpopg()`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cpopg):
 o arquivo que não pode ser lido e o processo que
 [`cpopg_download()`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cpopg_download) não baixou nessa pasta saem numa linha com o
-motivo, e as falhas, num `UserWarning`. A pasta de `retomada`
-se lê sem aviso, que sai no download.
+motivo, e as falhas, num `UserWarning`. As da pasta de `retomada`
+saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados por
@@ -21655,7 +21692,9 @@ nem apagado.
     `decisoes`) e `motivo_falha`: `None` no processo
     lido; no que falhou, os motivos do [`cpopg()`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cpopg), em que
     `nao_encontrado` quer dizer que a consulta de 2º grau não
-    mostra o número. As falhas saem num único `UserWarning`. Com
+    mostra o número. As falhas saem num único `UserWarning`. O
+    processo levado para outro sistema vem na cópia que ficou no
+    eSAJ, com o aviso do [`cpopg()`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cpopg). Com
     `retomada`, a tabela da pasta, na ordem de `id_cnj`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -21700,7 +21739,7 @@ Lê os arquivos HTML baixados por [`cposg_download()`](reference/tjce.html.md#ju
 Com a coluna `motivo_falha`, como no [`cposg()`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cposg): o arquivo que não
 pode ser lido e o processo que [`cposg_download()`](reference/tjce.html.md#juscraper.courts.tjce.client.TJCEScraper.cposg_download) não baixou nessa
 pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
-A pasta de `retomada` se lê sem aviso, que sai no download.
+As falhas da pasta de `retomada` saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
@@ -24514,7 +24553,10 @@ nem apagado.
     pode ser lido), e as falhas saem num único `UserWarning`. O
     processo em segredo de justiça (a página pede a senha) fica
     fora das tabelas, num `UserWarning` à parte, só na chamada que fez a
-    consulta. Em `basicos`,
+    consulta. O processo que o tribunal levou para outro sistema
+    sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
+    `ProcessoEmOutroSistemaWarning`
+    (só com as movimentações, que trazem o registro da mudança). Em `basicos`,
     `situacao` é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
     `tipo_distribuicao`, o texto depois de “ - “ em “dd/mm/aaaa
     às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (<CNJ>)”
@@ -24589,8 +24631,8 @@ Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.
 `basicos` traz a coluna `motivo_falha`, como no [`cpopg()`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cpopg):
 o arquivo que não pode ser lido e o processo que
 [`cpopg_download()`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cpopg_download) não baixou nessa pasta saem numa linha com o
-motivo, e as falhas, num `UserWarning`. A pasta de `retomada`
-se lê sem aviso, que sai no download.
+motivo, e as falhas, num `UserWarning`. As da pasta de `retomada`
+saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados por
@@ -24649,7 +24691,9 @@ nem apagado.
     `decisoes`) e `motivo_falha`: `None` no processo
     lido; no que falhou, os motivos do [`cpopg()`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cpopg), em que
     `nao_encontrado` quer dizer que a consulta de 2º grau não
-    mostra o número. As falhas saem num único `UserWarning`. Com
+    mostra o número. As falhas saem num único `UserWarning`. O
+    processo levado para outro sistema vem na cópia que ficou no
+    eSAJ, com o aviso do [`cpopg()`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cpopg). Com
     `retomada`, a tabela da pasta, na ordem de `id_cnj`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -24694,7 +24738,7 @@ Lê os arquivos HTML baixados por [`cposg_download()`](reference/tjms.html.md#ju
 Com a coluna `motivo_falha`, como no [`cposg()`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cposg): o arquivo que não
 pode ser lido e o processo que [`cposg_download()`](reference/tjms.html.md#juscraper.courts.tjms.client.TJMSScraper.cposg_download) não baixou nessa
 pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
-A pasta de `retomada` se lê sem aviso, que sai no download.
+As falhas da pasta de `retomada` saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
@@ -29113,6 +29157,11 @@ o `cd_acordao` e o `id_jurisprudencia` pela `fonte` de cada linha.
 O `fonte` do `cjpg` e do `cjsg` escolhe o eSAJ, o eproc
 (`juscraper.courts.tjsp.eproc`) ou os dois.
 
+O `cpopg` e o `cposg` consultam só o eSAJ: o processo que nasceu no
+eproc sai `nao_encontrado`, e o que foi levado para lá vem numa cópia
+parada no dia da mudança, com
+`ProcessoEmOutroSistemaWarning`.
+
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJSP`](reference/tjsp.html.md#juscraper.courts.tjsp.schemas.InputCJSGTJSP)
@@ -29518,7 +29567,10 @@ nem apagado.
     pode ser lido), e as falhas saem num único `UserWarning`. O
     processo em segredo de justiça (a página pede a senha) fica
     fora das tabelas, num `UserWarning` à parte, só na chamada que fez a
-    consulta. Em `basicos`,
+    consulta. O processo que o tribunal levou para outro sistema
+    sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
+    `ProcessoEmOutroSistemaWarning`
+    (só com as movimentações, que trazem o registro da mudança). Em `basicos`,
     `situacao` é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
     `tipo_distribuicao`, o texto depois de “ - “ em “dd/mm/aaaa
     às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (<CNJ>)”
@@ -29593,8 +29645,8 @@ Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.
 `basicos` traz a coluna `motivo_falha`, como no [`cpopg()`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cpopg):
 o arquivo que não pode ser lido e o processo que
 [`cpopg_download()`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cpopg_download) não baixou nessa pasta saem numa linha com o
-motivo, e as falhas, num `UserWarning`. A pasta de `retomada`
-se lê sem aviso, que sai no download.
+motivo, e as falhas, num `UserWarning`. As da pasta de `retomada`
+saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados por
@@ -29653,7 +29705,9 @@ nem apagado.
     `decisoes`) e `motivo_falha`: `None` no processo
     lido; no que falhou, os motivos do [`cpopg()`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cpopg), em que
     `nao_encontrado` quer dizer que a consulta de 2º grau não
-    mostra o número. As falhas saem num único `UserWarning`. Com
+    mostra o número. As falhas saem num único `UserWarning`. O
+    processo levado para outro sistema vem na cópia que ficou no
+    eSAJ, com o aviso do [`cpopg()`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cpopg). Com
     `retomada`, a tabela da pasta, na ordem de `id_cnj`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -29698,7 +29752,7 @@ Lê os arquivos HTML baixados por [`cposg_download()`](reference/tjsp.html.md#ju
 Com a coluna `motivo_falha`, como no [`cposg()`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cposg): o arquivo que não
 pode ser lido e o processo que [`cposg_download()`](reference/tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper.cposg_download) não baixou nessa
 pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
-A pasta de `retomada` se lê sem aviso, que sai no download.
+As falhas da pasta de `retomada` saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a

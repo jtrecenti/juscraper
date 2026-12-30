@@ -17,16 +17,21 @@ login do portal. A rota direta do `cd_acordao` do cjsg pede reCAPTCHA,
 com ou sem `casChecked` (sonda de 2026-12-15); ver
 `juscraper.courts._esaj.acordao`.
 
-#### INPUT_CJSG
+O tribunal passou ao Projudi, e só o eSAJ é consultado aqui: o processo que
+nasceu no Projudi sai `nao_encontrado`, e o que foi levado para lá vem
+numa cópia parada no dia da mudança, com
+`ProcessoEmOutroSistemaWarning`.
 
-apelido de [`InputCJSGEsajPuro`](tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
-
-#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= ()*
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2024, 9, 1), fim=None, medida_em=datetime.date(2026, 12, 29), texto='a busca só tinha as decisões do eSAJ, e o tribunal passou ao Projudi: os acórdãos caíam de 11.131 em agosto de 2024 para 4.927 em setembro e 2.669 em outubro; eram 241 em todo o ano de 2025 e nenhum em 2026', data='julgamento', conferir='compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal'),)*
 
 a busca que alcança um deles avisa.
 
 * **Type:**
   Os períodos em que o `cjsg` do portal tem poucas decisões
+
+#### INPUT_CJSG
+
+apelido de [`InputCJSGEsajPuro`](tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
@@ -349,7 +354,10 @@ nem apagado.
     pode ser lido), e as falhas saem num único `UserWarning`. O
     processo em segredo de justiça (a página pede a senha) fica
     fora das tabelas, num `UserWarning` à parte, só na chamada que fez a
-    consulta. Em `basicos`,
+    consulta. O processo que o tribunal levou para outro sistema
+    sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
+    `ProcessoEmOutroSistemaWarning`
+    (só com as movimentações, que trazem o registro da mudança). Em `basicos`,
     `situacao` é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
     `tipo_distribuicao`, o texto depois de “ - “ em “dd/mm/aaaa
     às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (<CNJ>)”
@@ -424,8 +432,8 @@ Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.
 `basicos` traz a coluna `motivo_falha`, como no [`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg):
 o arquivo que não pode ser lido e o processo que
 [`cpopg_download()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg_download) não baixou nessa pasta saem numa linha com o
-motivo, e as falhas, num `UserWarning`. A pasta de `retomada`
-se lê sem aviso, que sai no download.
+motivo, e as falhas, num `UserWarning`. As da pasta de `retomada`
+saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados por
@@ -484,7 +492,9 @@ nem apagado.
     `decisoes`) e `motivo_falha`: `None` no processo
     lido; no que falhou, os motivos do [`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg), em que
     `nao_encontrado` quer dizer que a consulta de 2º grau não
-    mostra o número. As falhas saem num único `UserWarning`. Com
+    mostra o número. As falhas saem num único `UserWarning`. O
+    processo levado para outro sistema vem na cópia que ficou no
+    eSAJ, com o aviso do [`cpopg()`](#juscraper.courts.tjam.client.TJAMScraper.cpopg). Com
     `retomada`, a tabela da pasta, na ordem de `id_cnj`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -529,7 +539,7 @@ Lê os arquivos HTML baixados por [`cposg_download()`](#juscraper.courts.tjam.cl
 Com a coluna `motivo_falha`, como no [`cposg()`](#juscraper.courts.tjam.client.TJAMScraper.cposg): o arquivo que não
 pode ser lido e o processo que [`cposg_download()`](#juscraper.courts.tjam.client.TJAMScraper.cposg_download) não baixou nessa
 pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
-A pasta de `retomada` se lê sem aviso, que sai no download.
+As falhas da pasta de `retomada` saem no download, e não aqui.
 
 * **Parâmetros:**
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a

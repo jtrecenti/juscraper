@@ -4025,7 +4025,11 @@ linha sai com <code class="docutils literal notranslate"><span class="pre">exist
 avisa quantas linhas da tabela do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> pulou por não terem o que baixar.</p>
 <p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
-pede a senha), e <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg_download</span></code> devolvem as falhas como <code class="docutils literal notranslate"><span class="pre">{cnj:</span> <span class="pre">motivo_falha}</span></code> e as gravam em
+pede a senha) e, no TJAC, no TJAM, no TJCE e no TJSP, o que corre no outro
+sistema do tribunal, como diz o aviso. O que foi levado do eSAJ e deixou lá
+uma cópia parada sai com os dados dela e um <code class="docutils literal notranslate"><span class="pre">ProcessoEmOutroSistemaWarning</span></code>
+(<a class="reference internal" href="condutas-dos-sistemas.html#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado"><span class="std std-ref">Condutas dos sistemas</span></a>).
+<code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg_download</span></code> devolvem as falhas como <code class="docutils literal notranslate"><span class="pre">{cnj:</span> <span class="pre">motivo_falha}</span></code> e as gravam em
 <code class="docutils literal notranslate"><span class="pre">falhas_download.json</span></code>, na pasta <code class="docutils literal notranslate"><span class="pre">cpopg/</span></code> ou <code class="docutils literal notranslate"><span class="pre">cposg/</span></code>; assim,
 <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg_parse</span></code> devolvem as mesmas linhas de falha da chamada
 em uma etapa. O <code class="docutils literal notranslate"><span class="pre">*_parse</span></code> lê a pasta inteira, e a chamada em uma etapa

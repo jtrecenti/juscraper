@@ -1130,7 +1130,10 @@ falhou tem só <code class="docutils literal notranslate"><span class="pre">proc
 pode ser lido), e as falhas saem num único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. O
 processo em segredo de justiça (a página pede a senha) fica
 fora das tabelas, num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> à parte, só na chamada que fez a
-consulta. Em <code class="docutils literal notranslate"><span class="pre">basicos</span></code>,
+consulta. O processo que o tribunal levou para outro sistema
+sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
+<code class="xref py py-class docutils literal notranslate"><span class="pre">ProcessoEmOutroSistemaWarning</span></code>
+(só com as movimentações, que trazem o registro da mudança). Em <code class="docutils literal notranslate"><span class="pre">basicos</span></code>,
 <code class="docutils literal notranslate"><span class="pre">situacao</span></code> é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
 <code class="docutils literal notranslate"><span class="pre">tipo_distribuicao</span></code>, o texto depois de “ - “ em “dd/mm/aaaa
 às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (&lt;CNJ&gt;)”
@@ -1224,8 +1227,8 @@ na pasta, e <a class="reference internal" href="#juscraper.courts.tjms.client.TJ
 <p><code class="docutils literal notranslate"><span class="pre">basicos</span></code> traz a coluna <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, como no <a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cpopg" title="juscraper.courts.tjms.client.TJMSScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>:
 o arquivo que não pode ser lido e o processo que
 <a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cpopg_download" title="juscraper.courts.tjms.client.TJMSScraper.cpopg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg_download()</span></code></a> não baixou nessa pasta saem numa linha com o
-motivo, e as falhas, num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>
-se lê sem aviso, que sai no download.</p>
+motivo, e as falhas, num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. As da pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>
+saem no download, e não aqui.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a>) – Arquivo HTML ou diretório com os arquivos baixados por
@@ -1300,7 +1303,9 @@ recurso de número próprio. Vêm ainda os dados do processo
 <code class="docutils literal notranslate"><span class="pre">decisoes</span></code>) e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>: <code class="docutils literal notranslate"><span class="pre">None</span></code> no processo
 lido; no que falhou, os motivos do <a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cpopg" title="juscraper.courts.tjms.client.TJMSScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>, em que
 <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> quer dizer que a consulta de 2º grau não
-mostra o número. As falhas saem num único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. Com
+mostra o número. As falhas saem num único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. O
+processo levado para outro sistema vem na cópia que ficou no
+eSAJ, com o aviso do <a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cpopg" title="juscraper.courts.tjms.client.TJMSScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>. Com
 <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a tabela da pasta, na ordem de <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>.</p>
 </dd>
 </dl>
@@ -1364,7 +1369,7 @@ DataFrame. Com <code class="docutils literal notranslate"><span class="pre">reto
 <p>Com a coluna <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, como no <a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cposg" title="juscraper.courts.tjms.client.TJMSScraper.cposg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cposg()</span></code></a>: o arquivo que não
 pode ser lido e o processo que <a class="reference internal" href="#juscraper.courts.tjms.client.TJMSScraper.cposg_download" title="juscraper.courts.tjms.client.TJMSScraper.cposg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cposg_download()</span></code></a> não baixou nessa
 pasta saem numa linha com o motivo, e as falhas, num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.
-A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> se lê sem aviso, que sai no download.</p>
+As falhas da pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> saem no download, e não aqui.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a>) – Arquivo HTML de um processo, pasta do download (ou a
