@@ -654,6 +654,63 @@
 </div>
 <p><strong>TJSP.</strong> O eSAJ continua no ar com as áreas que ainda não passaram ao eproc, e <code class="docutils literal notranslate"><span class="pre">fonte=&quot;ambos&quot;</span></code> busca nos dois. As datas de cada área e as contagens estão em <a class="reference internal" href="condutas-dos-sistemas.html#tribunal-que-troca-de-sistema-a-busca-antiga-continua-no-ar-com-so-uma-parte-das-decisoes"><span class="std std-ref">Tribunal que troca de sistema</span></a>. Não sorteamos decisões do TJSP nesta medição.</p>
 <p><strong>Sem medição.</strong> O TJMT respondia com erro em 27/12/2026. O TJPA não foi testado. No TRF3, a busca respondeu com erro em 6 de 10 pedidos, e não deu para testar se falta decisão.</p>
+<section id="conferir-os-tribunais-do-trabalho-antes-de-coletar">
+<h3>Conferir os tribunais do trabalho antes de coletar<a class="headerlink" href="#conferir-os-tribunais-do-trabalho-antes-de-coletar" title="Link para este cabeçalho">¶</a></h3>
+<p>No Falcão, um pedido conta os documentos de todos os tribunais num período:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+
+<span class="n">falcao</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"falcao"</span><span class="p">)</span>
+<span class="n">antes</span> <span class="o">=</span> <span class="n">falcao</span><span class="o">.</span><span class="n">contar_por_tribunal</span><span class="p">(</span><span class="n">data_juntada_inicio</span><span class="o">=</span><span class="s2">"2025-11-01"</span><span class="p">,</span> <span class="n">data_juntada_fim</span><span class="o">=</span><span class="s2">"2025-11-30"</span><span class="p">)</span>
+<span class="n">agora</span> <span class="o">=</span> <span class="n">falcao</span><span class="o">.</span><span class="n">contar_por_tribunal</span><span class="p">(</span><span class="n">data_juntada_inicio</span><span class="o">=</span><span class="s2">"2026-11-01"</span><span class="p">,</span> <span class="n">data_juntada_fim</span><span class="o">=</span><span class="s2">"2026-11-30"</span><span class="p">)</span>
+<span class="n">antes</span><span class="o">.</span><span class="n">merge</span><span class="p">(</span><span class="n">agora</span><span class="p">,</span> <span class="n">on</span><span class="o">=</span><span class="s2">"tribunal"</span><span class="p">,</span> <span class="n">suffixes</span><span class="o">=</span><span class="p">(</span><span class="s2">"_2025"</span><span class="p">,</span> <span class="s2">"_2026"</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>O zero é sinal de que o tribunal parou de entrar na base, e a queda grande pede cuidado. Entre novembro de 2025 e novembro de 2026, estes volumes mudaram muito, e não sabemos por quê. A data é a da juntada:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tribunal</p></th>
+<th class="head"><p>Tipo</p></th>
+<th class="head text-right"><p>2025</p></th>
+<th class="head text-right"><p>2026</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TRT3</p></td>
+<td><p>Monocráticas</p></td>
+<td class="text-right"><p>3.915</p></td>
+<td class="text-right"><p>14.542</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRT6</p></td>
+<td><p>Monocráticas</p></td>
+<td class="text-right"><p>4.173</p></td>
+<td class="text-right"><p>1.227</p></td>
+</tr>
+<tr class="row-even"><td><p>TRT8</p></td>
+<td><p>Monocráticas</p></td>
+<td class="text-right"><p>3.734</p></td>
+<td class="text-right"><p>1.068</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRT10</p></td>
+<td><p>Monocráticas</p></td>
+<td class="text-right"><p>4.998</p></td>
+<td class="text-right"><p>1.614</p></td>
+</tr>
+<tr class="row-even"><td><p>TRT10</p></td>
+<td><p>Sentenças</p></td>
+<td class="text-right"><p>9.756</p></td>
+<td class="text-right"><p>4.255</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRT17</p></td>
+<td><p>Monocráticas</p></td>
+<td class="text-right"><p>3.497</p></td>
+<td class="text-right"><p>1.698</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Em novembro de 2025, o TRT16 e o TRT19 não tinham nenhuma monocrática. Contagens de 28/12/2026.</p>
+</section>
 </section>
 <section id="consulta-de-processos">
 <h2>Consulta de processos<a class="headerlink" href="#consulta-de-processos" title="Link para este cabeçalho">¶</a></h2>
@@ -672,7 +729,7 @@
 </tr>
 <tr class="row-odd"><td><p>TRF1</p></td>
 <td><p>1º grau: 0 de 18 processos faltam (até 18%)</p></td>
-<td><p>Os de Minas Gerais passaram ao TRF6. No 2º grau, só conferimos 2</p></td>
+<td><p>Os de Minas Gerais passaram ao TRF6. No 2º grau, só conferimos 2: o filtro de acesso do portal (Cloudflare) recusou a segunda busca, 3 segundos depois da primeira</p></td>
 </tr>
 <tr class="row-even"><td><p>TRF5</p></td>
 <td><p>PJe 2.x e, com o extra <code class="docutils literal notranslate"><span class="pre">captcha</span></code>, PJe 1.x: 0 de 5 faltam</p></td>
@@ -897,7 +954,10 @@
 <li><a class="reference internal" href="#">Cobertura por tribunal</a><ul>
 <li><a class="reference internal" href="#como-medimos">Como medimos</a></li>
 <li><a class="reference internal" href="#buscas-de-jurisprudencia-com-falta-conhecida">Buscas de jurisprudência com falta conhecida</a></li>
-<li><a class="reference internal" href="#buscas-de-jurisprudencia-em-que-nao-achamos-falta-recente">Buscas de jurisprudência em que não achamos falta recente</a></li>
+<li><a class="reference internal" href="#buscas-de-jurisprudencia-em-que-nao-achamos-falta-recente">Buscas de jurisprudência em que não achamos falta recente</a><ul>
+<li><a class="reference internal" href="#conferir-os-tribunais-do-trabalho-antes-de-coletar">Conferir os tribunais do trabalho antes de coletar</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#consulta-de-processos">Consulta de processos</a></li>
 <li><a class="reference internal" href="#datajud-e-comunicacnj">DataJud e ComunicaCNJ</a></li>
 <li><a class="reference internal" href="#de-onde-vem-os-numeros">De onde vêm os números</a></li>

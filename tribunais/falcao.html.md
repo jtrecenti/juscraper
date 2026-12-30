@@ -1,6 +1,6 @@
 # Falcao: Falcão, a busca de jurisprudência da Justiça do Trabalho (TST e TRTs)
 
-O que o juscraper coleta do Falcao: decisões. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do Falcao: quantas por tribunal e período e decisões. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,9 +14,10 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                             | O que faz                                                                                      |
-|------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
-| [`listar_decisoes`](../reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes) | Consulta a jurisprudência da Justiça do Trabalho: acórdãos; os outros tipos, só com `colecao`. |
+| Método                                                                                                                                     | O que faz                                                                                      |
+|--------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`contar_por_tribunal`](../reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.contar_por_tribunal) | Conta os documentos de cada tribunal numa coleção e num período, num pedido só.                |
+| [`listar_decisoes`](../reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes)         | Consulta a jurisprudência da Justiça do Trabalho: acórdãos; os outros tipos, só com `colecao`. |
 
 ## O site que o juscraper consulta
 

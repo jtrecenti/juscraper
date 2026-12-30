@@ -175,6 +175,49 @@ mais parecidos se a busca não trouxer nada.
 ...                  data_juntada_fim="2024-12-31")
 ```
 
+#### contar_por_tribunal(pesquisa=None, \*\*kwargs)
+
+Conta os documentos de cada tribunal numa coleção e num período, num pedido só.
+
+Use antes de coletar: compare o mês com o mesmo mês do ano anterior. O tribunal
+que parou de mandar decisões ao site aparece com `0`, e a busca não avisa
+disso. São os números que o site mostra ao lado dos filtros, sem o teto de
+10.000 da contagem de [`listar_decisoes()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes).
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre. `None` conta tudo o que há na coleção e no
+    período. Palavras soltas contam os documentos com qualquer uma delas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcontarportribunalfalcao) de
+    `InputContarPorTribunalFalcao`. O período é o da data de juntada,
+    e não o do julgamento.
+* **Retorna:**
+  Uma linha por tribunal, na ordem do site, com `tribunal` (`TST`, `TRT1`) e
+  : `n`. O tribunal sem documento sai com `0`.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
+  * **ValidationError** – Coleção fora do domínio, ou período em `precedentes`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida ou intervalo invertido.
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a lista de tribunais, ou em que eles não
+        somam o total da coleção.
+  * [**BuscaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.BuscaRecusadaError) – O backend recusou a busca e disse por quê.
+  * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta 200 sem corpo JSON depois das tentativas
+        do perfil `listagem`.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O WAF (CloudFront) bloqueou a requisição.
+  * [**requests.HTTPError**](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError) – IP bloqueado por excesso de requisições (429 com espera de
+        horas) ou recusa HTTP 400. O pedido conta para o limite diário do site.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> falcao = jus.scraper("falcao")
+>>> novembro = falcao.contar_por_tribunal(
+...     data_juntada_inicio="2026-11-01", data_juntada_fim="2026-11-30")
+>>> novembro[novembro["n"] == 0]
+```
+
 #### listar_decisoes_download(pesquisa=None, paginas=None, diretorio=None, \*\*kwargs)
 
 Baixa as páginas cruas (JSON) da busca de [`listar_decisoes()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes) para um diretório.
@@ -255,7 +298,7 @@ Base: `SearchBase`, `AutoChunkMixin`, `RetomadaMixin`
 
 Filtros de `FalcaoScraper.listar_decisoes()`.
 
-#### *field* colecao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'acordaos'*
+#### *field* colecao *: Colecao* *= 'acordaos'*
 
 Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`; `precedentes` traz enunciados (súmulas, OJs), e não decisões, e `recursorevista`, a decisão do TRT que admite ou não o recurso de revista, e não o julgamento dele no TST, que está em `acordaos`.
 
@@ -318,3 +361,23 @@ Divide por data a busca que passa do teto do portal e junta as partes, sem repet
 #### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 #### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
+
+### *pydantic model* juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao
+
+Base: [`BaseModel`](https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel)
+
+Filtros de `FalcaoScraper.contar_por_tribunal()`.
+
+#### *field* pesquisa *: NoneUsaOPadrao[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= ''*
+
+#### *field* colecao *: Colecao* *= 'acordaos'*
+
+Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`.
+
+#### *field* data_juntada_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+#### *field* data_juntada_fim *: DataConvertida* *= None*
+
+As duas datas não valem em `precedentes`, que não tem data de juntada.

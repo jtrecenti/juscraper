@@ -774,6 +774,16 @@ Filtros de `InputListarProcessosDataJud`, passados por `**kwargs`.
 * `mostrar_movs` (`bool`, padrão `False`). Inclui `movimentos` e `movimentacoes` em cada processo; sem eles, a paginação é mais leve. `tipos_movimentacao` e `movimentos_codigo` escolhem os processos, mas não mostram as movimentações: para ver a que casou com o filtro, e a data dela, use `mostrar_movs=True`.
 * `tamanho_pagina` (`int`, padrão `5000`, de 10 a 10.000). Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repete o pedido com `size // 4`, com `UserWarning`, e passa a buscar cada página em pedaços desse tamanho; `paginas` continua contando páginas de `tamanho_pagina`. Valores perto do teto da API são instáveis.
 
+<a id="inputcontarportribunalfalcao"></a>
+
+### Falcao: `contar_por_tribunal`
+
+Filtros de `InputContarPorTribunalFalcao`, passados por `**kwargs`.
+
+* `colecao` (`str`, padrão `'acordaos'`). Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`.
+* `data_juntada_inicio` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_juntada_fim` (`str | date | None`, padrão `None`). As duas datas não valem em `precedentes`, que não tem data de juntada.
+
 <a id="inputlistardecisoesfalcao"></a>
 
 ### Falcao: `listar_decisoes`

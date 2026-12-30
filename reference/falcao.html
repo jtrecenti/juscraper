@@ -662,6 +662,60 @@ identifique, <code class="docutils literal notranslate"><span class="pre">None</
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.falcao.client.FalcaoScraper.contar_por_tribunal">
+<span class="sig-name descname"><span class="pre">contar_por_tribunal</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.falcao.client.FalcaoScraper.contar_por_tribunal" title="Link para esta definição">¶</a></dt>
+<dd><p>Conta os documentos de cada tribunal numa coleção e num período, num pedido só.</p>
+<p>Use antes de coletar: compare o mês com o mesmo mês do ano anterior. O tribunal
+que parou de mandar decisões ao site aparece com <code class="docutils literal notranslate"><span class="pre">0</span></code>, e a busca não avisa
+disso. São os números que o site mostra ao lado dos filtros, sem o teto de
+10.000 da contagem de <a class="reference internal" href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes" title="juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_decisoes()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo de busca livre. <code class="docutils literal notranslate"><span class="pre">None</span></code> conta tudo o que há na coleção e no
+período. Palavras soltas contam os documentos com qualquer uma delas.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcontarportribunalfalcao"><span class="std std-ref">Filtros</span></a> de
+<code class="xref py py-class docutils literal notranslate"><span class="pre">InputContarPorTribunalFalcao</span></code>. O período é o da data de juntada,
+e não o do julgamento.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por tribunal, na ordem do site, com <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> (<code class="docutils literal notranslate"><span class="pre">TST</span></code>, <code class="docutils literal notranslate"><span class="pre">TRT1</span></code>) e</dt><dd><p><code class="docutils literal notranslate"><span class="pre">n</span></code>. O tribunal sem documento sai com <code class="docutils literal notranslate"><span class="pre">0</span></code>.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido.</p></li>
+<li><p><strong>ValidationError</strong> – Coleção fora do domínio, ou período em <code class="docutils literal notranslate"><span class="pre">precedentes</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Data inválida ou intervalo invertido.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – Resposta sem a lista de tribunais, ou em que eles não
+    somam o total da coleção.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BuscaRecusadaError" title="juscraper.core.exceptions.BuscaRecusadaError"><strong>BuscaRecusadaError</strong></a> – O backend recusou a busca e disse por quê.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.InvalidJSONResponseError" title="juscraper.core.exceptions.InvalidJSONResponseError"><strong>InvalidJSONResponseError</strong></a> – Resposta 200 sem corpo JSON depois das tentativas
+    do perfil <code class="docutils literal notranslate"><span class="pre">listagem</span></code>.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – O WAF (CloudFront) bloqueou a requisição.</p></li>
+<li><p><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.HTTPError" title="(em Requests v2.34.2)"><strong>requests.HTTPError</strong></a> – IP bloqueado por excesso de requisições (429 com espera de
+    horas) ou recusa HTTP 400. O pedido conta para o limite diário do site.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">falcao</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"falcao"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">novembro</span> <span class="o">=</span> <span class="n">falcao</span><span class="o">.</span><span class="n">contar_por_tribunal</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">data_juntada_inicio</span><span class="o">=</span><span class="s2">"2026-11-01"</span><span class="p">,</span> <span class="n">data_juntada_fim</span><span class="o">=</span><span class="s2">"2026-11-30"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">novembro</span><span class="p">[</span><span class="n">novembro</span><span class="p">[</span><span class="s2">"n"</span><span class="p">]</span> <span class="o">==</span> <span class="mi">0</span><span class="p">]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download">
 <span class="sig-name descname"><span class="pre">listar_decisoes_download</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">diretorio</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download" title="Link para esta definição">¶</a></dt>
 <dd><p>Baixa as páginas cruas (JSON) da busca de <a class="reference internal" href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes" title="juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_decisoes()</span></code></a> para um diretório.</p>
@@ -763,7 +817,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">FalcaoScraper.listar_decisoes()</span></code>.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.colecao">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">colecao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'acordaos'</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.colecao" title="Link para esta definição">¶</a></dt>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">colecao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Colecao</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'acordaos'</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.colecao" title="Link para esta definição">¶</a></dt>
 <dd><p>Uma de <code class="docutils literal notranslate"><span class="pre">acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">sentencas</span></code>, <code class="docutils literal notranslate"><span class="pre">decisoesmonocraticas</span></code>, <code class="docutils literal notranslate"><span class="pre">precedentes</span></code>, <code class="docutils literal notranslate"><span class="pre">recursorevista</span></code>; <code class="docutils literal notranslate"><span class="pre">precedentes</span></code> traz enunciados (súmulas, OJs), e não decisões, e <code class="docutils literal notranslate"><span class="pre">recursorevista</span></code>, a decisão do TRT que admite ou não o recurso de revista, e não o julgamento dele no TST, que está em <code class="docutils literal notranslate"><span class="pre">acordaos</span></code>.</p>
 </dd></dl>
 
@@ -863,6 +917,36 @@ uma pasta temporária é criada no primeiro uso.</p>
 
 </dd></dl>
 
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.falcao.schemas.</span></span><span class="sig-name descname"><span class="pre">InputContarPorTribunalFalcao</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <a class="reference external" href="https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel" title="(em Pydantic v0.0.0)"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseModel</span></code></a></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">FalcaoScraper.contar_por_tribunal()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NoneUsaOPadrao</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.colecao">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">colecao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Colecao</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'acordaos'</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.colecao" title="Link para esta definição">¶</a></dt>
+<dd><p>Uma de <code class="docutils literal notranslate"><span class="pre">acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">sentencas</span></code>, <code class="docutils literal notranslate"><span class="pre">decisoesmonocraticas</span></code>, <code class="docutils literal notranslate"><span class="pre">precedentes</span></code>, <code class="docutils literal notranslate"><span class="pre">recursorevista</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.data_juntada_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_juntada_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.data_juntada_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.data_juntada_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_juntada_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.data_juntada_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>As duas datas não valem em <code class="docutils literal notranslate"><span class="pre">precedentes</span></code>, que não tem data de juntada.</p>
+</dd></dl>
+
+</dd></dl>
+
 </section>
 </section>
 
@@ -930,6 +1014,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.aggregators.falcao.client.FalcaoScraper.__init__"><code class="docutils literal notranslate"><span class="pre">FalcaoScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.falcao.client.FalcaoScraper.set_verbose"><code class="docutils literal notranslate"><span class="pre">FalcaoScraper.set_verbose()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code class="docutils literal notranslate"><span class="pre">FalcaoScraper.listar_decisoes()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.falcao.client.FalcaoScraper.contar_por_tribunal"><code class="docutils literal notranslate"><span class="pre">FalcaoScraper.contar_por_tribunal()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code class="docutils literal notranslate"><span class="pre">FalcaoScraper.listar_decisoes_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse"><code class="docutils literal notranslate"><span class="pre">FalcaoScraper.listar_decisoes_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.falcao.client.FalcaoScraper.download_path"><code class="docutils literal notranslate"><span class="pre">FalcaoScraper.download_path</span></code></a></li>
@@ -957,6 +1042,13 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.auto_chunk"><code class="docutils literal notranslate"><span class="pre">InputListarDecisoesFalcao.auto_chunk</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.paginas"><code class="docutils literal notranslate"><span class="pre">InputListarDecisoesFalcao.paginas</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputListarDecisoesFalcao.pesquisa</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao"><code class="docutils literal notranslate"><span class="pre">InputContarPorTribunalFalcao</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputContarPorTribunalFalcao.pesquisa</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.colecao"><code class="docutils literal notranslate"><span class="pre">InputContarPorTribunalFalcao.colecao</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.data_juntada_inicio"><code class="docutils literal notranslate"><span class="pre">InputContarPorTribunalFalcao.data_juntada_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao.data_juntada_fim"><code class="docutils literal notranslate"><span class="pre">InputContarPorTribunalFalcao.data_juntada_fim</span></code></a></li>
 </ul>
 </li>
 </ul>

@@ -1217,7 +1217,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | CNJ         | detalhar_atos, listar_atos, listar_indicadores, listar_justica_em_numeros           |
 | ComunicaCNJ | listar_comunicacoes                                                                 |
 | Datajud     | contar_processos, listar_processos                                                  |
-| Falcao      | listar_decisoes                                                                     |
+| Falcao      | contar_por_tribunal, listar_decisoes                                                |
 | JusBR       | cpopg, download_documents                                                           |
 | PDPJ        | cpopg, contar, documentos, download_documents, existe, movimentos, partes, pesquisa |
 
@@ -7811,7 +7811,7 @@ Paginando api_publica_tjmg: 100%|██████████| 1/1 [00:37<00:0
 
 # Falcao: Falcão, a busca de jurisprudência da Justiça do Trabalho (TST e TRTs)
 
-O que o juscraper coleta do Falcao: decisões. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do Falcao: quantas por tribunal e período e decisões. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -7825,9 +7825,10 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                             | O que faz                                                                                      |
-|------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
-| [`listar_decisoes`](reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes) | Consulta a jurisprudência da Justiça do Trabalho: acórdãos; os outros tipos, só com `colecao`. |
+| Método                                                                                                                                     | O que faz                                                                                      |
+|--------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| [`contar_por_tribunal`](reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.contar_por_tribunal) | Conta os documentos de cada tribunal numa coleção e num período, num pedido só.                |
+| [`listar_decisoes`](reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes)         | Consulta a jurisprudência da Justiça do Trabalho: acórdãos; os outros tipos, só com `colecao`. |
 
 ## O site que o juscraper consulta
 
@@ -10003,6 +10004,16 @@ Filtros de `InputListarProcessosDataJud`, passados por `**kwargs`.
 * `query` (`dict[str, Any] | None`, padrão `None`). Query Elasticsearch que vai literalmente na chave `query` do payload, no formato de https://datajud-wiki.cnj.jus.br/api-publica/: dá o que a requisição direta a `/<alias>/_search` dá (`must_not`, `should` com `minimum_should_match`, `range` em qualquer campo, `wildcard`, `nested`…). Não combina com os demais filtros e exige `tribunal`; a paginação (`size`, `sort`, `_source`, `search_after`) continua com a biblioteca.
 * `mostrar_movs` (`bool`, padrão `False`). Inclui `movimentos` e `movimentacoes` em cada processo; sem eles, a paginação é mais leve. `tipos_movimentacao` e `movimentos_codigo` escolhem os processos, mas não mostram as movimentações: para ver a que casou com o filtro, e a data dela, use `mostrar_movs=True`.
 * `tamanho_pagina` (`int`, padrão `5000`, de 10 a 10.000). Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repete o pedido com `size // 4`, com `UserWarning`, e passa a buscar cada página em pedaços desse tamanho; `paginas` continua contando páginas de `tamanho_pagina`. Valores perto do teto da API são instáveis.
+
+<a id="inputcontarportribunalfalcao"></a>
+
+### Falcao: `contar_por_tribunal`
+
+Filtros de `InputContarPorTribunalFalcao`, passados por `**kwargs`.
+
+* `colecao` (`str`, padrão `'acordaos'`). Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`.
+* `data_juntada_inicio` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_juntada_fim` (`str | date | None`, padrão `None`). As duas datas não valem em `precedentes`, que não tem data de juntada.
 
 <a id="inputlistardecisoesfalcao"></a>
 
@@ -13870,7 +13881,7 @@ O registro vazio ainda guarda o número do processo no identificador interno, qu
 
 Há também registros que o tribunal não atualiza há anos. Em 27/12/2026, a última atualização era de 2024 ou antes em 62% dos registros do TJTO, 54% dos do TJMG e do TRF2, 52% dos do TJAL e 46% dos do TJSP. A base não distingue o processo encerrado do que andou sem que o tribunal mandasse a novidade.
 
-O campo que diz em que sistema o processo corre também erra. No TRF6, 3.829.380 dos 4.746.512 registros dizem “Projudi”, e os 12 processos sorteados estavam no eproc. No TJAM, 4.863.156 dos 4.939.847 dizem “Eproc”, e os processos correm no Projudi.
+O campo que diz em que sistema o processo corre também erra. No TRF6, 3.829.380 dos 4.746.512 registros dizem “Projudi”, e os 12 processos sorteados estavam no eproc. No STM, os 250 registros sorteados em 28/12/2026 também diziam “Projudi”. No TJAM, 4.863.156 dos 4.939.847 dizem “Eproc”, e os processos correm no Projudi.
 
 **Por que passa despercebido.** O registro vazio entra no total do tribunal e não aparece em nenhuma busca por número, grau ou data. O registro sem movimento parece o de um processo parado, e o nome do sistema vem preenchido, como um dado qualquer.
 
@@ -14696,7 +14707,7 @@ Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 conti
 
 **O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado.
 
-*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O juscraper devolve o que o portal traz, sem aviso.
+*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O juscraper devolve o que o portal traz, sem aviso. No Falcão, o `contar_por_tribunal` conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero ([exemplo](cobertura-por-tribunal.html.md#conferir-os-tribunais-do-trabalho-antes-de-coletar)).
 
 ### O primeiro grau que entra na busca de um mês para o outro
 
@@ -15018,12 +15029,38 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 
 **Sem medição.** O TJMT respondia com erro em 27/12/2026. O TJPA não foi testado. No TRF3, a busca respondeu com erro em 6 de 10 pedidos, e não deu para testar se falta decisão.
 
+### Conferir os tribunais do trabalho antes de coletar
+
+No Falcão, um pedido conta os documentos de todos os tribunais num período:
+
+```python
+import juscraper as jus
+
+falcao = jus.scraper("falcao")
+antes = falcao.contar_por_tribunal(data_juntada_inicio="2025-11-01", data_juntada_fim="2025-11-30")
+agora = falcao.contar_por_tribunal(data_juntada_inicio="2026-11-01", data_juntada_fim="2026-11-30")
+antes.merge(agora, on="tribunal", suffixes=("_2025", "_2026"))
+```
+
+O zero é sinal de que o tribunal parou de entrar na base, e a queda grande pede cuidado. Entre novembro de 2025 e novembro de 2026, estes volumes mudaram muito, e não sabemos por quê. A data é a da juntada:
+
+| Tribunal   | Tipo         |   2025 |   2026 |
+|------------|--------------|--------|--------|
+| TRT3       | Monocráticas |  3.915 | 14.542 |
+| TRT6       | Monocráticas |  4.173 |  1.227 |
+| TRT8       | Monocráticas |  3.734 |  1.068 |
+| TRT10      | Monocráticas |  4.998 |  1.614 |
+| TRT10      | Sentenças    |  9.756 |  4.255 |
+| TRT17      | Monocráticas |  3.497 |  1.698 |
+
+Em novembro de 2025, o TRT16 e o TRT19 não tinham nenhuma monocrática. Contagens de 28/12/2026.
+
 ## Consulta de processos
 
 | Consulta                            | O que alcança                                            | O que falta                                                                                                                                                                                                                                                                  |
 |-------------------------------------|----------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | TJAC, TJAL, TJAM, TJCE, TJMS e TJSP | Só o eSAJ                                                | Os processos do sistema novo no TJAC, no TJAM, no TJCE e no TJSP saem `nao_encontrado`, ou aparecem com a história cortada e “arquivados”. Ver [a cópia parada](condutas-dos-sistemas.html.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado) |
-| TRF1                                | 1º grau: 0 de 18 processos faltam (até 18%)              | Os de Minas Gerais passaram ao TRF6. No 2º grau, só conferimos 2                                                                                                                                                                                                             |
+| TRF1                                | 1º grau: 0 de 18 processos faltam (até 18%)              | Os de Minas Gerais passaram ao TRF6. No 2º grau, só conferimos 2: o filtro de acesso do portal (Cloudflare) recusou a segunda busca, 3 segundos depois da primeira                                                                                                           |
 | TRF5                                | PJe 2.x e, com o extra `captcha`, PJe 1.x: 0 de 5 faltam | Pode faltar o que nunca chegou ao PJe. No DataJud, 263 de 1.000 registros sorteados do TRF5 têm o sistema “Inválido”, quase todos de juizado. Procuramos dois: um não está em nenhum dos dois sistemas, e o outro não está no 2.x (o 1.x não foi consultado)                 |
 | TRF6                                | 1º grau: 0 de 12 faltam (até 24%)                        | O 2º grau não é coberto                                                                                                                                                                                                                                                      |
 | STM                                 | 0 de 10 processos faltam (até 28%)                       |                                                                                                                                                                                                                                                                              |
@@ -33597,6 +33634,49 @@ mais parecidos se a busca não trouxer nada.
 ...                  data_juntada_fim="2024-12-31")
 ```
 
+#### contar_por_tribunal(pesquisa=None, \*\*kwargs)
+
+Conta os documentos de cada tribunal numa coleção e num período, num pedido só.
+
+Use antes de coletar: compare o mês com o mesmo mês do ano anterior. O tribunal
+que parou de mandar decisões ao site aparece com `0`, e a busca não avisa
+disso. São os números que o site mostra ao lado dos filtros, sem o teto de
+10.000 da contagem de [`listar_decisoes()`](reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes).
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre. `None` conta tudo o que há na coleção e no
+    período. Palavras soltas contam os documentos com qualquer uma delas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputcontarportribunalfalcao) de
+    `InputContarPorTribunalFalcao`. O período é o da data de juntada,
+    e não o do julgamento.
+* **Retorna:**
+  Uma linha por tribunal, na ordem do site, com `tribunal` (`TST`, `TRT1`) e
+  : `n`. O tribunal sem documento sai com `0`.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
+  * **ValidationError** – Coleção fora do domínio, ou período em `precedentes`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida ou intervalo invertido.
+  * [**PaginaInesperadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a lista de tribunais, ou em que eles não
+        somam o total da coleção.
+  * [**BuscaRecusadaError**](reference/excecoes.html.md#juscraper.core.exceptions.BuscaRecusadaError) – O backend recusou a busca e disse por quê.
+  * [**InvalidJSONResponseError**](reference/excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta 200 sem corpo JSON depois das tentativas
+        do perfil `listagem`.
+  * [**BotChallengeBlockedError**](reference/excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O WAF (CloudFront) bloqueou a requisição.
+  * [**requests.HTTPError**](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError) – IP bloqueado por excesso de requisições (429 com espera de
+        horas) ou recusa HTTP 400. O pedido conta para o limite diário do site.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> falcao = jus.scraper("falcao")
+>>> novembro = falcao.contar_por_tribunal(
+...     data_juntada_inicio="2026-11-01", data_juntada_fim="2026-11-30")
+>>> novembro[novembro["n"] == 0]
+```
+
 #### listar_decisoes_download(pesquisa=None, paginas=None, diretorio=None, \*\*kwargs)
 
 Baixa as páginas cruas (JSON) da busca de [`listar_decisoes()`](reference/falcao.html.md#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes) para um diretório.
@@ -33677,7 +33757,7 @@ Base: `SearchBase`, `AutoChunkMixin`, `RetomadaMixin`
 
 Filtros de `FalcaoScraper.listar_decisoes()`.
 
-#### *field* colecao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'acordaos'*
+#### *field* colecao *: Colecao* *= 'acordaos'*
 
 Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`; `precedentes` traz enunciados (súmulas, OJs), e não decisões, e `recursorevista`, a decisão do TRT que admite ou não o recurso de revista, e não o julgamento dele no TST, que está em `acordaos`.
 
@@ -33740,6 +33820,26 @@ Divide por data a busca que passa do teto do portal e junta as partes, sem repet
 #### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 #### *field* pesquisa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *[Required]*
+
+### *pydantic model* juscraper.aggregators.falcao.schemas.InputContarPorTribunalFalcao
+
+Base: [`BaseModel`](https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel)
+
+Filtros de `FalcaoScraper.contar_por_tribunal()`.
+
+#### *field* pesquisa *: NoneUsaOPadrao[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= ''*
+
+#### *field* colecao *: Colecao* *= 'acordaos'*
+
+Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`.
+
+#### *field* data_juntada_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+#### *field* data_juntada_fim *: DataConvertida* *= None*
+
+As duas datas não valem em `precedentes`, que não tem data de juntada.
 
 
 # reference/jusbr.html.md
