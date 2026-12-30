@@ -26,6 +26,7 @@ from juscraper.aggregators.cnj.justica_em_numeros import ler_base, ler_indicador
 from juscraper.aggregators.cnj.schemas import InputListarJusticaEmNumerosCNJ
 from juscraper.aggregators.comunica_cnj.parse import tabela_de_comunicacoes
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
+from juscraper.aggregators.falcao.download import ler_contagem
 from juscraper.aggregators.falcao.parse import parse_documentos, tabela_de_documentos
 from juscraper.aggregators.jusbr.parse import parse_process_details_response
 from juscraper.aggregators.pdpj.parse import (
@@ -601,6 +602,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "typical_single.json": "listagem, lida no download para achar o processo",
         },
     ),
+    ("falcao", "contar_por_tribunal"): Leitura(_colecao_falcao, ler_contagem),
     ("falcao", "listar_decisoes"): Leitura(
         _colecao_falcao,
         _documentos_falcao,

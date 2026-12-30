@@ -452,6 +452,10 @@ filterwarnings = [
     # A busca do DataJud pelo número avisa dos que não vieram; os testes do aviso o capturam. Pelo texto, pelo motivo
     # do TJBA.
     "ignore:DataJud. .*número.* de processo não vieram:UserWarning",
+    # Toda busca do TJGO avisa que o portal só tem parte das decisões, e a do TJSC que alcança novembro de 2026, da entrada
+    # do primeiro grau; os testes dos avisos os capturam. Pelo texto, pelo motivo do TJBA.
+    "ignore:TJGO. a busca do portal só tem uma parte:UserWarning",
+    "ignore:TJSC. a busca traz também as decisões de varas:UserWarning",
     # Busca do TJRS no inteiro teor não acha as decisões do eproc, de 2019 em diante; o teste do aviso o captura.
     "ignore::juscraper.courts.tjrs.exceptions.SemInteiroTeorDoEprocWarning",
     # Busca do TJDFT por data de julgamento deixa de fora as monocráticas; o teste do aviso o captura.
@@ -462,6 +466,8 @@ filterwarnings = [
     "ignore::juscraper.common.exceptions.EscoposDiferentesWarning",
     # O cjsg do TJMT só de acórdãos e o do TJBA com termo avisam das monocráticas que ficam de fora; os testes o capturam.
     "ignore::juscraper.common.exceptions.MonocraticasDeForaWarning",
+    # O cjsg avisa do período em que a busca do portal tem poucas decisões (LACUNAS_CJSG); os testes o capturam.
+    "ignore::juscraper.common.exceptions.BuscaIncompletaWarning",
     # O cjsg do TJSC e do TJRN com termo na ementa avisa dos tipos sem ementa; os testes do aviso o capturam.
     "ignore::juscraper.common.exceptions.TermoSoNaEmentaWarning",
 ]

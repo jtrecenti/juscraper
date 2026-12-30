@@ -6,6 +6,7 @@ import functools
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, NoReturn, TypeVar
 
+from juscraper.common.lacunas import LacunaDaBusca, avisar_lacunas
 from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import ColetaParcialError
@@ -131,9 +132,11 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
     mudar, a pasta de ``retomada`` antiga é recusada.
     ``_tipos_da_pasta_antiga`` diz o ``tipo_decisao`` de cada rótulo que a pasta da 0.7.0 guardou na coluna
     (:func:`com_tipo_da_decisao`).
+    ``LACUNAS_CJSG`` diz os períodos em que a busca do portal tem poucas decisões: a que alcança um deles avisa.
     """
 
     INPUT_CJSG: type[_Entrada]
+    LACUNAS_CJSG: ClassVar[tuple[LacunaDaBusca, ...]] = ()
     _opcoes_da_pasta: ClassVar[OpcoesDaPasta | None] = None
     _tipos_da_pasta_antiga: ClassVar[Mapping[str, str | None]] = {}
     _cjsg_download: Callable[..., list]
@@ -176,6 +179,7 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
             kwargs=kwargs,
             conferir_pesquisa=True,
         )
+        avisar_lacunas(self.tribunal_name, self.LACUNAS_CJSG, inp)
         baixar_com_retomada = globals().get("baixar_com_retomada") or _pagination.baixar_com_retomada
         try:
             return baixar_com_retomada(

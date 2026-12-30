@@ -11,6 +11,7 @@ from responses.matchers import urlencoded_params_matcher
 import juscraper as jus
 from juscraper.common.exceptions import TermoSoNaEmentaWarning
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
+from juscraper.courts.tjsc.exceptions import PrimeiroGrauDesdeNovembroWarning
 from juscraper.courts.tjsc.parse import cjsg_parse_manager
 from juscraper.courts.tjsc.schemas import TIPOS_DOCUMENTO, InputCJSGTJSC
 from tests._helpers import corpo_enviado, corpo_form_enviado, ler_html, load_sample_bytes
@@ -205,3 +206,51 @@ def test_termo_na_ementa_avisa_dos_tipos_sem_ementa(filtros, avisa):
     mensagens = [str(aviso.message) for aviso in registro if aviso.category is TermoSoNaEmentaWarning]
     assert len(mensagens) == avisa
     assert all('buscar_em="inteiro_teor"' in mensagem for mensagem in mensagens)
+
+
+@pytest.mark.parametrize(
+    ("filtros", "avisa"),
+    [
+        pytest.param({"buscar_em": "inteiro_teor"}, True, id="sem-datas"),
+        pytest.param({"pesquisa": ""}, True, id="sem-termo"),
+        pytest.param({}, False, id="termo-na-ementa"),
+        pytest.param({"buscar_em": "inteiro_teor", "tipo_documento": "Sentenças"}, False, id="tipo-escolhido"),
+        pytest.param({"buscar_em": "inteiro_teor", "turmas_recursais": False}, False, id="so-o-segundo-grau"),
+        pytest.param({"pesquisa": "", "processo": "50001234520268240023"}, False, id="pelo-numero"),
+        pytest.param(
+            {"pesquisa": "", "data_julgamento_inicio": "2026-10-01", "data_julgamento_fim": "2026-10-31"},
+            False, id="ate-outubro",
+        ),
+        pytest.param(
+            {"pesquisa": "", "data_julgamento_inicio": "2026-11-01", "data_julgamento_fim": "2026-11-30"},
+            True, id="so-novembro",
+        ),
+        pytest.param(
+            {"pesquisa": "", "data_publicacao_inicio": "2026-10-01", "data_publicacao_fim": "2026-11-01"},
+            True, id="publicacao-no-primeiro-dia",
+        ),
+    ],
+)
+def test_busca_que_alcanca_a_entrada_do_primeiro_grau_avisa(filtros, avisa):
+    """As varas e os juizados entraram na busca em novembro de 2026: 22 decisões em outubro e 54.642 no mês seguinte."""
+    with warnings.catch_warnings(record=True) as registro:
+        warnings.simplefilter("always")
+        InputCJSGTJSC(**{"pesquisa": "dano moral", **filtros})
+
+    mensagens = [str(a.message) for a in registro if a.category is PrimeiroGrauDesdeNovembroWarning]
+    assert len(mensagens) == avisa
+    assert all("tipo_documento" in mensagem for mensagem in mensagens)
+
+
+@responses.activate
+def test_cjsg_avisa_uma_vez_do_primeiro_grau_na_linha_de_quem_chama():
+    responses.post(
+        cjsg_url_for_page(1),
+        body=load_sample_bytes("tjsc", "cjsg/no_results.html"),
+        content_type="text/html; charset=iso-8859-1",
+    )
+
+    with pytest.warns(PrimeiroGrauDesdeNovembroWarning) as avisos:
+        jus.scraper("tjsc", sleep_time=0).cjsg("dano moral", paginas=1, buscar_em="inteiro_teor")
+
+    assert [aviso.filename for aviso in avisos if aviso.category is PrimeiroGrauDesdeNovembroWarning] == [__file__]

@@ -7,6 +7,7 @@ from typing import ClassVar, Self
 from pydantic import Field, field_validator, model_validator
 
 from ...common.avisos import avisar
+from ...common.datas import ler_data_usuario
 from ...common.exceptions import TermoSoNaEmentaWarning
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
@@ -27,6 +28,7 @@ from ...schemas import (
 from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao, instancia_do_orgao, tipo_pelo_comeco
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.types import InteiroPositivo
+from .exceptions import PrimeiroGrauDesdeNovembroWarning
 
 #: Os tipos de documento do formulário e o valor de cada um em ``selTipoDocumento[]``, nas cinco origens
 #: (``selOrigem``) do portal, que o servidor não exige junto (24/12/2026).
@@ -45,6 +47,10 @@ TIPOS_DOCUMENTO = {
     "Despachos/Decisões do Primeiro Grau": "12",
     "Termos de Audiência do Primeiro Grau": "13",
 }
+
+#: Quando as decisões de varas e juizados entraram em massa na busca: 22 julgadas em outubro de 2026 e 54.642 em
+#: novembro (28/12/2026).
+_ENTRADA_DO_PRIMEIRO_GRAU = date(2026, 11, 1)
 
 _DO_PRIMEIRO_GRAU = ("Sentenças", "Despachos/Decisões do Primeiro Grau", "Termos de Audiência do Primeiro Grau")
 
@@ -135,6 +141,21 @@ class InputCJSGTJSC(
             f'TJSC: o termo é procurado na ementa: {alcance}. Para buscar no texto da decisão, use '
             'buscar_em="inteiro_teor".',
             TermoSoNaEmentaWarning,
+        )
+        return self
+
+    @model_validator(mode="after")
+    def _avisa_do_primeiro_grau(self) -> Self:
+        if self.tipos or self.processo or (self.buscar_em == "ementa" and self.pesquisa.strip()):
+            return self
+        fins = (ler_data_usuario(self.data_julgamento_fim), ler_data_usuario(self.data_publicacao_fim))
+        if any(fim is not None and fim < _ENTRADA_DO_PRIMEIRO_GRAU for fim in fins):
+            return self
+        avisar(
+            "TJSC: a busca traz também as decisões de varas e juizados, que o portal quase não tinha até outubro de "
+            "2026 (22 julgadas naquele mês, contra 54.642 em novembro). Para comparar períodos, escolha os tipos com "
+            'tipo_documento, como "Acórdãos do Tribunal de Justiça".',
+            PrimeiroGrauDesdeNovembroWarning,
         )
         return self
 
