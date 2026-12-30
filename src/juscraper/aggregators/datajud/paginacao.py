@@ -14,17 +14,24 @@ from typing import TYPE_CHECKING, Any, NamedTuple, NoReturn, cast
 
 from juscraper.common.sob_demanda import pd, requests
 
-from ...common.avisos import avisar
+from ...common.avisos import avisar, listar_com_resto
+from ...common.cnj import clean_cnj, cnj_formatado, tribunais_do_cnj
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError, RetryExhaustedError
 from ...core.failures import descrever_erro, exemplos_do_aviso, status_http
 from ...utils.divisao.avisos import REQUISICOES_SEM_AVISO
 from ...utils.pagination import exigir_avanco_do_cursor
+from .exceptions import NumerosNaoEncontradosWarning
+from .mappings import lista_de_numeros
 from .parse import TotalDaConsulta, contagem_da_resposta, tabela_vazia
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
+    from .schemas import InputListarProcessosDataJud
 
 logger = logging.getLogger(__name__)
+
+#: Quantos números o aviso dos que não vieram lista; os demais, só a contagem.
+NUMEROS_NO_AVISO = 10
 
 
 class FimPagina(NamedTuple):
@@ -150,6 +157,36 @@ def avisar_coleta_grande(
         f"DataJud: a consulta em {alias} achou {_total_em_texto(total)} processos, e esta coleta faz {pedidos} "
         "pedidos. Para limitá-la, interrompa e use filtros ou 'paginas' (contar_processos dá o total sem baixar "
         "nada); para poder continuá-la depois, use 'retomada'.",
+    )
+
+
+def avisar_numeros_nao_encontrados(inp: InputListarProcessosDataJud, resultado: pd.DataFrame) -> None:
+    """Avisa quais números de ``numero_processo`` não estão em ``resultado``, a coleta completa.
+
+    O número procurado em dois índices (o da Justiça Federal de Minas) só falta se nenhum o trouxe. Com
+    ``paginas``, a tabela pode estar incompleta por escolha de quem pediu, e não há aviso.
+    """
+    if not inp.numero_processo or inp.paginas_normalizadas is not None:
+        return
+    pedidos = dict.fromkeys(map(clean_cnj, lista_de_numeros(inp.numero_processo)))
+    # O aviso não pode custar a tabela: o registro da API pode vir sem o número ou com ele fora do formato.
+    vieram = set(resultado["processo"].dropna().astype(str).map(clean_cnj)) if "processo" in resultado else set()
+    faltam = [cnj_formatado(numero) for numero in pedidos if numero not in vieram]
+    if not faltam:
+        return
+    # Com ``tribunal``, todos os números vão ao índice dele, também os que estão no de outro.
+    sigla = (inp.tribunal or "").upper()
+    onde = (
+        f" Só o índice do {sigla} foi consultado, e há número de outro tribunal: sem 'tribunal', cada um vai ao seu."
+        if sigla and any(set(tribunais_do_cnj(numero)) - {sigla} for numero in faltam)
+        else ""
+    )
+    avisar(
+        f"DataJud: {len(faltam)} de {len(pedidos)} número(s) de processo não vieram: "
+        f"{listar_com_resto(faltam[:NUMEROS_NO_AVISO], len(faltam))}. Ou o DataJud não os tem, o que é comum em "
+        "processos antigos de alguns tribunais, ou eles não atendem aos outros filtros da busca. A falta aqui não "
+        "prova que o processo não existe: confira no portal do tribunal." + onde,
+        NumerosNaoEncontradosWarning,
     )
 
 
