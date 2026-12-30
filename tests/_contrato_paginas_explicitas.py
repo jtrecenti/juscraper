@@ -19,10 +19,11 @@ from juscraper.courts.tjpe import download as tjpe_download
 from juscraper.courts.tjpi import download as tjpi_download
 from juscraper.courts.tjro import download as tjro_download
 from juscraper.courts.tjrs import download as tjrs_download
-from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL
+from tests._eproc.trf import url_da_pagina
 from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes
 from tests.tjes._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJES
 from tests.tjpb._helpers import add_get_classes
+from tests.tjsc._cjsg_contract import AJAX_URL, SEARCH_URL
 
 
 def _registrar_tjrn() -> None:
@@ -62,18 +63,19 @@ def _pagina_tjpe(request) -> int:
     return int(parse_qs(urlparse(request.url).query)["page"][0]) + 1
 
 
-def _registrar_tjsc() -> None:
-    corpo = load_sample_bytes("tjsc", "cjsg/results_normal_page_02.html")
-    for url in (SEARCH_URL, AJAX_URL):
+def _registrar_eproc(sigla: str, urls: tuple[str, str]) -> None:
+    """A página 1 tem um endereço, e as seguintes, outro."""
+    corpo = load_sample_bytes(sigla, "cjsg/results_normal_page_02.html")
+    for url in urls:
         responses.add_callback(
             responses.POST,
             url,
-            callback=lambda request: (200, {}, corpo_da_pagina(corpo, _pagina_tjsc(request))),
+            callback=lambda request: (200, {}, corpo_da_pagina(corpo, _pagina_do_eproc(request))),
             content_type="text/html; charset=iso-8859-1",
         )
 
 
-def _pagina_tjsc(request) -> int:
+def _pagina_do_eproc(request) -> int:
     return int(parse_qs(request.body)["hdnPaginaAtual"][0])
 
 
@@ -181,5 +183,13 @@ PORTAIS: dict[str, tuple[Callable[[], None], Callable[..., int | None], int]] = 
     "tjrn": (_registrar_tjrn, _pagina_tjrn, 10**6),
     "tjro": (partial(_registrar_alem_do_total, "tjro"), _pagina_tjro, 501),
     "tjrs": (partial(registrar_busca, "tjrs"), _pagina_tjrs, 10**6),
-    "tjsc": (_registrar_tjsc, _pagina_tjsc, 10**6),
+    "tjsc": (partial(_registrar_eproc, "tjsc", (SEARCH_URL, AJAX_URL)), _pagina_do_eproc, 10**6),
+    **{
+        sigla: (
+            partial(_registrar_eproc, sigla, (url_da_pagina(sigla, 1), url_da_pagina(sigla, 2))),
+            _pagina_do_eproc,
+            10**6,
+        )
+        for sigla in ("trf2", "trf4")
+    },
 }

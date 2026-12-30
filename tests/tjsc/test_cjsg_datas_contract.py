@@ -6,9 +6,11 @@ import responses
 from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
-from juscraper.courts.tjsc.download import SEARCH_URL, build_cjsg_form_body, cjsg_url_for_page
+from juscraper.courts._eproc.enderecos import endereco_da_pagina
+from juscraper.courts.tjsc.download import CONTROLADOR_URL, build_cjsg_form_body
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from tests._helpers import load_sample_bytes
+from tests.tjsc._cjsg_contract import SEARCH_URL
 
 
 @responses.activate
@@ -57,7 +59,7 @@ def test_cjsg_redirecionamento_da_busca_falha_alto(mocker, pagina):
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
-        cjsg_url_for_page(pagina),
+        endereco_da_pagina(CONTROLADOR_URL, pagina),
         status=302,
         headers={"Location": "https://outro.tjsc.jus.br/listar_resultados"},
     )

@@ -5,7 +5,7 @@ a origem do documento, e as duas devolvem HTML em ISO-8859-1 (sondas de
 24/12/2026):
 
 - ``download_inteiro_teor``, dos documentos do eproc, com id de 30 dígitos: a
-  página inteira, no formato descrito em :mod:`juscraper.courts._eproc`;
+  página inteira, no formato descrito em :mod:`juscraper.courts._eproc.inteiro_teor`;
 - ``tj_sc@jurisprudenciaInteiroTeor/inteiroTeor``, dos documentos dos sistemas
   anteriores e do Conselho da Magistratura, com id de 7 dígitos: um trecho de
   HTML, sem ``<html>``. O link do portal leva também o número do processo, que
@@ -24,8 +24,8 @@ import re
 from juscraper.common.sob_demanda import requests
 from juscraper.core.exceptions import BotChallengeBlockedError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
-from juscraper.courts._eproc import (
-    ACAO_INTEIRO_TEOR,
+from juscraper.courts._eproc.enderecos import url_do_inteiro_teor
+from juscraper.courts._eproc.inteiro_teor import (
     e_documento_do_eproc,
     e_id_do_eproc,
     erro_de_id,
@@ -79,8 +79,9 @@ def id_da_linha(valor: object) -> str:
 
 def url_do_documento(id_jurisprudencia: str) -> str:
     """O endereço do inteiro teor, na rota do id."""
-    acao = ACAO_INTEIRO_TEOR if e_id_do_eproc(id_jurisprudencia) else _ACAO_ANTERIOR
-    return f"{CONTROLADOR_URL}?acao={acao}&id_jurisprudencia={id_jurisprudencia}"
+    if e_id_do_eproc(id_jurisprudencia):
+        return url_do_inteiro_teor(CONTROLADOR_URL, id_jurisprudencia)
+    return f"{CONTROLADOR_URL}?acao={_ACAO_ANTERIOR}&id_jurisprudencia={id_jurisprudencia}"
 
 
 def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -> bytes:

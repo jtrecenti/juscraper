@@ -11,6 +11,7 @@ from juscraper.common.sob_demanda import np, pd
 from juscraper.core.download import baixar_arquivo
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
+from juscraper.courts._eproc.busca import PERFIL_BUSCA
 from juscraper.schemas.cjsg import EscopoDoCjsg
 from juscraper.utils.lote import baixar_do_cjsg
 from juscraper.utils.pagination import Chamada, baixar_com_retomada, tabela_da_retomada
@@ -19,7 +20,7 @@ from juscraper.utils.params import apply_input_pipeline_search
 
 from .acordao import LOTE_ACORDAOS, PERFIL_ACORDAO, conteudo_do_documento, id_da_linha, url_do_documento
 from .diario import PERFIL_DIARIO, POR_PAGINA, baixar_diario, tabela_do_diario
-from .download import PERFIL_CJSG, RESULTS_PER_PAGE, cjsg_download_manager
+from .download import RESULTS_PER_PAGE, cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJSC, InputCJSGTJSC, InputListarDiarioTJSC
 
@@ -56,7 +57,7 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     #: repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
     #: 2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        PERFIL_CJSG: RequestPolicy(timeout=60, retry_on_timeout=True, retry_on_connection_error=True),
+        PERFIL_BUSCA: RequestPolicy(timeout=60, retry_on_timeout=True, retry_on_connection_error=True),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
         PERFIL_DIARIO: RequestPolicy(
             timeout=60, expect_json=True, retry_on_timeout=True, retry_on_connection_error=True

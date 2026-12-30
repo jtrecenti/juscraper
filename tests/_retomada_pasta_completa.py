@@ -32,6 +32,7 @@ from juscraper.courts.tse.download import INTEIRO_TEOR_URL
 from tests import _contrato_paginas_explicitas as portais
 from tests import _pje_api
 from tests._ast_do_pacote import argumento_nomeado, nome_chamado
+from tests._eproc.trf import adicionar_pagina
 from tests._esaj._cpopg_familia_contract import CNJS as CNJ_DO_CPOPG
 from tests._esaj._cpopg_familia_contract import registrar_busca as esaj_registrar_busca
 from tests._esaj._cpopg_familia_contract import trocar_o_recaptcha
@@ -531,6 +532,18 @@ def _tjmg_cjpg(_mocker) -> Chamada:
     )
 
 
+def _eproc_trf(sigla: str, metodo: str) -> Callable[[Any], Chamada]:
+    """O ``cjpg`` do TRF4 lê as mesmas páginas, com outra origem no formulário."""
+    def montar(_mocker) -> Chamada:
+        for pagina in (1, 2):
+            adicionar_pagina(sigla, "dano moral", pagina, f"cjsg/results_normal_page_0{pagina}.html")
+        return lambda pasta: getattr(jus.scraper(sigla, sleep_time=0), metodo)(
+            "dano moral", paginas=[1, 2], retomada=pasta
+        )
+
+    return montar
+
+
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf3", "cjsg"): _trf3,
     ("tjrr", "cjsg"): _tjrr,
@@ -569,6 +582,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("pdpj", "download_documents"): _pdpj_download_documents,
     ("jusbr", "download_documents"): _jusbr_download_documents,
     ("datajud", "listar_processos"): _datajud,
+    **{chave: _eproc_trf(*chave) for chave in [("trf2", "cjsg"), ("trf4", "cjsg"), ("trf4", "cjpg")]},
     **DOWNLOADS_EM_LOTE,
 }
 """Por método com ``retomada``, o portal simulado da pasta completa (``tests/test_retomada_pasta_completa.py``)."""

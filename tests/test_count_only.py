@@ -31,6 +31,7 @@ from juscraper.courts.tjpe.download import SEARCH_URL as TJPE_URL
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjto.download import BASE_URL as TJTO_URL
 from tests._cjsg_samples_contract import CENARIOS, PORTAIS
+from tests._eproc.trf import adicionar_pagina
 from tests._helpers import classe_da_sigla, load_sample, trocar_o_chrome_dos_tokens
 from tests.stm import _cjsg as stm
 from tests.tjes._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJES
@@ -63,7 +64,8 @@ def portal_falso(mocker) -> Iterator[None]:
 #: Os portais de página pesada, a que a contagem pede a menor: o campo do tamanho e o valor, como vai no pedido.
 PAGINA_PEQUENA = {
     "stm": "rows=1&", "tjba": '"itemsPerPage": 1}', "tjdft": '"tamanho": 1,', "tjes": "per_page=1",
-    "tjro": '"size": 1,', "tjsc": "selTamanhoPagina=10", "tjto": "rows=1&", "tse": '"tamanho": 1,',
+    "tjro": '"size": 1,', "tjsc": "selTamanhoPagina=10", "tjto": "rows=1&",
+    "trf2": "selTamanhoPagina=10", "trf4": "selTamanhoPagina=10", "tse": '"tamanho": 1,',
 }
 
 
@@ -187,6 +189,10 @@ def _tse(total: int | None = None) -> None:
     responses.post(re.compile(r"https://sjur-pesquisa-api\.tse\.jus\.br/tse/.*/pesquisa$"), json=pagina)
 
 
+def _eproc_dos_trfs(sigla: str, sample: str = "cjsg/results_normal_page_01.html") -> Callable[[], None]:
+    return lambda: adicionar_pagina(sigla, TERMO, 1, sample)
+
+
 def _cjpg_do_tjto() -> None:
     responses.post(TJTO_URL, body=load_sample("tjto", "cjpg/results_normal_page_01.html"), content_type="text/html")
 
@@ -203,6 +209,9 @@ OUTROS: dict[str, tuple[str, str, Callable[[], None], dict[str, Any], tuple[int,
              tjpe.JANELA, (130, "exato", 1)),
     "tjrr, a última página de cada tabela": ("tjrr", "cjsg", _tjrr, {}, (17130, "exato", 4)),
     "trf3": ("trf3", "cjsg", _trf3, SEMESTRE, (591, "exato", 3)),
+    "trf2": ("trf2", "cjsg", _eproc_dos_trfs("trf2"), {}, (59788, "exato", 1)),
+    "trf4": ("trf4", "cjsg", _eproc_dos_trfs("trf4"), {}, (200021, "exato", 1)),
+    "trf4 cjpg": ("trf4", "cjpg", _eproc_dos_trfs("trf4", "cjpg/sentencas.html"), {}, (32, "exato", 1)),
     "tse": ("tse", "cjsg", _tse, {}, (68, "exato", 1)),
     "tse acima do teto": ("tse", "cjsg", lambda: _tse(50_000), {}, (50_000, "maximo", 1)),
     "tjmt acima do teto, sem divisão": (

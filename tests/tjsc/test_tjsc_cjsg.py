@@ -1,7 +1,7 @@
 """Integration tests for the TJSC scraper.
 
 Os filtros conferidos na auditoria de 17/12/2026 (#1127) vão pelo ``cjsg_download``, que dá o total ("N
-documentos encontrados" da página crua, lido por ``_total``, o mesmo que a paginação usa) e a página 1 no
+documentos encontrados" da página crua, lido por ``total_da_busca``, o mesmo que a paginação usa) e a página 1 no
 mesmo pedido, contra o da página 1 crua de ``TERMO`` (fixture ``brutos``): 815.783 em 18/12/2026.
 """
 from pathlib import Path
@@ -10,15 +10,16 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from juscraper.courts._eproc.busca import Pagina, total_da_busca
 from juscraper.courts.tjsc.client import TJSCScraper
-from juscraper.courts.tjsc.download import LIMITE_DA_JANELA, _Pagina, _total
+from juscraper.courts.tjsc.download import LIMITE_DA_JANELA
 from tests._baixar_um import baixar_um
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
 
 def _contagem(html: str) -> int | None:
-    return _total(_Pagina.ler(html))
+    return total_da_busca(Pagina.ler(html))
 
 
 @pytest.mark.integration

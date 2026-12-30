@@ -109,11 +109,16 @@ Tabelas geradas em 2026-12-29.
 | TRF1 | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF1 | `cposg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF1 | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
+| TRF2 | `cjsg` | Não verificado | - | - |
+| TRF2 | `baixar_acordaos` | Não verificado | - | - |
 | TRF3 | `cpopg` | Indisponível | 2026-12-27 | 2027-01-26 |
 | TRF3 | `cposg` | Não verificado | 2026-12-27 | - |
 | TRF3 | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF3 | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF3 | `vinculos` | Não verificado | 2026-12-27 | - |
+| TRF4 | `cjsg` | Não verificado | - | - |
+| TRF4 | `cjpg` | Não verificado | - | - |
+| TRF4 | `baixar_acordaos` | Não verificado | - | - |
 | TRF5 | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF5 | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF6 | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |

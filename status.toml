@@ -922,6 +922,12 @@ motivo = "Retornou 2 linhas de vínculo, com id_cnj e situacao preenchidos; moti
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf1').vinculos(processos='10088283520214013502'). Somente esse processo"
 
 [[fontes]]
+sigla = "trf2"
+nome = "TRF2"
+tipo = "tribunal"
+endpoints = ["cjsg", "baixar_acordaos"]
+
+[[fontes]]
 sigla = "trf3"
 nome = "TRF3"
 tipo = "tribunal"
@@ -966,6 +972,12 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L9015"]
 motivo = "A Akamai recusou a busca com HTTP 403 nos dois graus e nas duas vezes, com cerca de 20 minutos entre elas. No 2º grau, veio sempre a página curta \"Access Denied\". No 1º grau, veio na primeira vez a página do sensor de bot descrita no cpopg e, na segunda, uma página do mesmo tamanho da do 2º grau. O processo saiu com motivo_falha=\"bloqueio_anti_bot\". No mesmo dia e na mesma rede, o cjsg e os acórdãos do TRF3 responderam, e outro script de consulta ao TRF3 estava em execução na mesma máquina. Não se sabe se a recusa vem do volume de pedidos do IP."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf3').vinculos(processos='50211226520184036100'), 2 vezes. Somente esse processo"
+
+[[fontes]]
+sigla = "trf4"
+nome = "TRF4"
+tipo = "tribunal"
+endpoints = ["cjsg", "cjpg", "baixar_acordaos"]
 
 [[fontes]]
 sigla = "trf5"
