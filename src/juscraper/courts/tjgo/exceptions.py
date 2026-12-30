@@ -1,6 +1,16 @@
 """Avisos do TJGO."""
 
 
+class AcervoIncompletoWarning(UserWarning):
+    """A busca do Projudi só tem uma parte das decisões do TJGO, em todos os anos medidos.
+
+    Sai em toda busca do ``cjsg``, porque nenhum filtro contorna a falta: o que o portal não recebeu não aparece nem
+    pelo número do processo (``docs/condutas-dos-sistemas.md``, "Meses com quase nenhuma decisão, ou nenhuma").
+    Subclasse de ``UserWarning``, para quem já sabe disso silenciar só este aviso:
+    ``warnings.filterwarnings("ignore", category=AcervoIncompletoWarning)``.
+    """
+
+
 class DecisoesNaoListadasWarning(UserWarning):
     """O ``cjsg`` trouxe menos decisões que as que o portal conta: na coleta completa ou na última página pedida.
 

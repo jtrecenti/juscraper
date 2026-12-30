@@ -13,17 +13,17 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from juscraper.common.sob_demanda import requests
+from juscraper.common.sob_demanda import pd, requests
 
 from ...common.opcoes import Opcao, Opcoes
 from ...core.corpo_json import corpo_json_objeto
 from ...core.download import gravar_arquivo
-from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
+from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError, PaginaInesperadaError
 from ...utils.catalogo import opcoes_do_portal
 from .schemas import DATA_INICIO_PISO, em_csv
 
 if TYPE_CHECKING:
-    from .schemas import InputListarDecisoesFalcao
+    from .schemas import InputContarPorTribunalFalcao, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
 
@@ -171,6 +171,19 @@ def params_das_listas(colecao: str, *, session_id: str) -> dict[str, str]:
     return {"texto": "", "colecao": colecao, "sessionId": session_id}
 
 
+def params_da_contagem(inp: InputContarPorTribunalFalcao, *, session_id: str) -> dict[str, str]:
+    """A querystring de :data:`FILTROS_URL` com o termo e o período da contagem por tribunal."""
+    params = {**params_das_listas(inp.colecao, session_id=session_id), "texto": inp.pesquisa}
+    return params | _periodo(inp.data_juntada_inicio, inp.data_juntada_fim)
+
+
+def _periodo(inicio: str | None, fim: str | None) -> dict[str, str]:
+    """``dataInicio`` e ``dataFim``; só com o fim, que o backend recusa sozinho, o início é o piso."""
+    if fim is not None and inicio is None:
+        inicio = DATA_INICIO_PISO
+    return {chave: valor for chave, valor in (("dataInicio", inicio), ("dataFim", fim)) if valor is not None}
+
+
 def _contagem_dos_itens(itens: Iterable[Mapping[str, Any]]) -> int:
     return sum(item["quantidade"] for item in itens)
 
@@ -195,6 +208,38 @@ def _com_o_apelido_sem_o_zero(orgaos: Opcoes[str]) -> Opcoes[str]:
     return replace(orgaos, opcoes=[_com_apelidos(orgao) for orgao in orgaos.opcoes])
 
 
+def _listas_da_resposta(dados: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    return {lista["nomeDoFiltro"]: lista["valoresFiltro"] or [] for lista in dados.get("filtrosDisponiveis") or []}
+
+
+def _total_da_colecao(listas: Mapping[str, list[dict[str, Any]]], colecao: str) -> int:
+    return _contagem_dos_itens(item for item in listas.get("colecao", []) if item["valor"] == colecao)
+
+
+def ler_contagem(dados: Mapping[str, Any], colecao: str) -> pd.DataFrame:
+    """A tabela ``tribunal`` e ``n`` da resposta de :data:`FILTROS_URL`, com o zero de quem não tem documento.
+
+    Raises:
+        PaginaInesperadaError: A resposta não traz a lista de tribunais, ou as contagens deles não somam o total
+            da coleção na mesma resposta. As 9 de 28/12/2026, de três coleções e quatro meses, somavam.
+    """
+    listas = _listas_da_resposta(dados)
+    linhas = [{"tribunal": item["valor"], "n": item["quantidade"]} for item in listas.get("tribunal", [])]
+    if not linhas:
+        raise PaginaInesperadaError(
+            "Falcao: a resposta veio sem a lista de tribunais. O site pode ter mudado.",
+            tribunal="Falcao", etapa="contagem", url=FILTROS_URL,
+        )
+    soma, total = sum(linha["n"] for linha in linhas), _total_da_colecao(listas, colecao)
+    if soma != total:
+        raise PaginaInesperadaError(
+            f"Falcao: os tribunais somam {soma} documentos, e a coleção {colecao} tem {total} na mesma resposta. "
+            "A contagem por tribunal não é confiável; o site pode ter mudado.",
+            tribunal="Falcao", etapa="contagem", url=FILTROS_URL,
+        )
+    return pd.DataFrame(linhas, columns=["tribunal", "n"])
+
+
 def ler_listas(dados: Mapping[str, Any], colecao: str) -> dict[str, Opcoes[str]]:
     """As listas de opções de :data:`LISTAS` na resposta de :data:`FILTROS_URL`.
 
@@ -202,8 +247,8 @@ def ler_listas(dados: Mapping[str, Any], colecao: str) -> dict[str, Opcoes[str]]
     e a de órgãos são, em ``acordaos`` e ``recursorevista``; a de relatores para nos que têm mais documentos em
     todas as coleções; e, em ``decisoesmonocraticas``, nenhuma traz os nomes do TST.
     """
-    listas = {lista["nomeDoFiltro"]: lista["valoresFiltro"] or [] for lista in dados.get("filtrosDisponiveis") or []}
-    total = _contagem_dos_itens(item for item in listas.get("colecao", []) if item["valor"] == colecao)
+    listas = _listas_da_resposta(dados)
+    total = _total_da_colecao(listas, colecao)
     dica_da_classe = "A classe vai pela sigla, a da coluna ``classe_sigla``."
 
     def _opcoes(filtro: str) -> Opcoes[str]:
@@ -287,10 +332,4 @@ def build_pesquisa_params(
         params["pesquisaSomenteNasEmentas"] = str(inp.somente_ementa).lower()
     if inp.ordenacao is not None:
         params["ordenacao"] = inp.ordenacao
-    if inp.data_juntada_fim is not None:
-        params["dataInicio"] = DATA_INICIO_PISO if inp.data_juntada_inicio is None else inp.data_juntada_inicio
-        params["dataFim"] = inp.data_juntada_fim
-    elif inp.data_juntada_inicio is not None:
-        params["dataInicio"] = inp.data_juntada_inicio
-
-    return params
+    return params | _periodo(inp.data_juntada_inicio, inp.data_juntada_fim)

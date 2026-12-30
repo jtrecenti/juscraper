@@ -451,6 +451,20 @@ def test_cposg_pagina_que_nao_e_de_processo_sai_como_falha(tmp_path, mocker):
 
 
 @responses.activate
+@pytest.mark.parametrize(("sleep_time", "pausa"), [(0.5, 0.5), (300, 60)])
+def test_cposg_pausa_entre_os_pedidos_do_mesmo_processo(tmp_path, pausas, sleep_time, pausa):
+    """A busca e cada página de movimentações saem a ``sleep_time`` uma da outra, até 60 s, que a sessão aguenta."""
+    _registrar_busca()
+    _registrar_movimentacoes()
+
+    assert jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=sleep_time).cposg_download(CNJ) == {}
+
+    pedidos = rotas_enviadas()
+    assert pedidos[-5:] == ["carregarMovimentacoesAjax.do"] * 5
+    assert pausas == [pausa] * (len(pedidos) - 1)
+
+
+@responses.activate
 def test_cposg_pausa_entre_processos_tambem_depois_de_um_erro(tmp_path, mocker):
     """O processo que falha não encurta o intervalo até a busca seguinte: o eSAJ bloqueia buscas em sequência.
 
@@ -462,9 +476,9 @@ def test_cposg_pausa_entre_processos_tambem_depois_de_um_erro(tmp_path, mocker):
     responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=requests.ConnectionError("recusada"))
 
     with pytest.warns(UserWarning, match=f"{sem_conexao}: conexao"):
-        jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0.7).cposg_download([sem_conexao, sem_conexao])
+        jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0.5).cposg_download([sem_conexao, sem_conexao])
 
-    assert pausas == [0.7] * 9  # 4 entre as tentativas de cada um e 1 entre os dois; nenhuma depois do último
+    assert pausas == [0.5] * 9  # 4 entre as tentativas de cada um e 1 entre os dois; nenhuma depois do último
 
 
 @responses.activate
