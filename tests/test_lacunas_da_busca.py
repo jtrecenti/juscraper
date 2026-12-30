@@ -124,6 +124,8 @@ def test_a_contagem_do_esaj_avisa(mocker):
 def test_cjpg_do_tjto_avisa(mocker):
     raspador = _raspador("tjto", mocker)
 
-    assert len(_avisos(lambda: raspador.cjpg("dano moral", paginas=1, data_julgamento_inicio="2026-11-01"))) == 1
+    [mensagem] = _avisos(lambda: raspador.cjpg("dano moral", paginas=1, data_julgamento_inicio="2026-11-01"))
+    assert "sentença" in mensagem
+    assert "acórdão" not in mensagem
     fora = {"data_julgamento_inicio": "2026-01-01", "data_julgamento_fim": "2026-03-31"}
     assert _avisos(lambda: raspador.cjpg("dano moral", paginas=1, **fora)) == []

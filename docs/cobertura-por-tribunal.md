@@ -1,6 +1,6 @@
 # Cobertura por tribunal
 
-O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 e 28 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está em [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.md).
+O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 29 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está em [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.md).
 
 :::{admonition} Estes números envelhecem
 :class: important

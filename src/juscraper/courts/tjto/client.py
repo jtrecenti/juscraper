@@ -116,6 +116,20 @@ class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
             texto="não havia acórdão julgado depois de 15/10/2026 nem, em novembro, monocrática ou sentença",
         ),
     )
+    LACUNAS_CJPG = (
+        LacunaDaBusca(
+            inicio=date(2025, 10, 1),
+            fim=date(2025, 10, 31),
+            medida_em=date(2026, 12, 27),
+            texto="havia 3.657 sentenças julgadas em outubro de 2025, contra 8.423 em novembro",
+        ),
+        LacunaDaBusca(
+            inicio=date(2026, 10, 16),
+            fim=None,
+            medida_em=date(2026, 12, 27),
+            texto="não havia sentença julgada em novembro de 2026, contra 8.423 no mesmo mês de 2025",
+        ),
+    )
 
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 
@@ -281,7 +295,7 @@ class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
             numero_processo=numero_processo,
             soementa=soementa,
         )
-        avisar_lacunas("TJTO", self.LACUNAS_CJSG, inp)  # medidas também nas sentenças e nas decisões do 1º grau
+        avisar_lacunas("TJTO", self.LACUNAS_CJPG, inp)
         ressalvar("maximo", "O TJTO conta com o 1º grau as decisões das turmas recursais, que o cjpg tira da tabela.")
         baixar_com_retomada = _pagination.baixar_com_retomada
         return baixar_com_retomada(
