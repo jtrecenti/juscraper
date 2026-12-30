@@ -373,6 +373,9 @@ def _registrar_busca(
     """
     combos = dict(zip(_COMBOS, (*anos, competencia), strict=True))
     data = formulario.corpo | {_FIELD_PREFIX + campo: valor for campo, valor in combos.items()}
+    # Só o endereço da página de resultados é lido, mas carregá-la é obrigatório: é ela que prepara a busca no servidor.
+    # Com o ``PageSeq`` lido do ``Location``, sem abrir a página, o XHR responde HTTP 500, inclusive na segunda busca da
+    # sessão; depois do GET da página, o mesmo XHR responde 200 (29/12/2026).
     resp = request_fn("POST", FORM_URL, data=data, allow_redirects=True, perfil="formulario")
     page_seq = parse_qs(urlparse(resp.url).query).get("PageSeq")
     if not page_seq:
