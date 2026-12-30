@@ -11,7 +11,12 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError, InvalidJSONResponseError, PaginaInesperadaError
+from juscraper.core.exceptions import (
+    BotChallengeBlockedError,
+    ColetaParcialError,
+    InvalidJSONResponseError,
+    PaginaInesperadaError,
+)
 from juscraper.courts.stf import noticias
 from juscraper.courts.stf.noticias import NOTICIAS_URL
 from tests._helpers import load_sample_bytes, params_enviados
@@ -235,6 +240,16 @@ def test_noticia_repetida_na_virada_da_pagina_pede_a_que_falta(stf, monkeypatch)
     df = stf.listar_noticias(**FIM_DE_2008)
 
     assert sorted(df["id_noticia"]) == sorted(noticia["id"] for noticia in todas)
+
+
+@responses.activate
+def test_403_para_na_primeira_recusa(stf):
+    responses.add(responses.GET, NOTICIAS_URL, status=403)
+
+    with pytest.raises(BotChallengeBlockedError):
+        stf.listar_noticias("ADI 3510")
+
+    assert len(responses.calls) == 1
 
 
 @responses.activate

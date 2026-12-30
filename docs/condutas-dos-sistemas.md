@@ -1100,6 +1100,26 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 *Fonte:* o [arquivo do STF](https://www.stf.jus.br/arquivo/cms/publicacaoBOInternet/anexo/movimentacao.mhtml), medido em 27/12/2026. O juscraper traz os números como estão no `listar_estatisticas`, com a coluna `ano_em_curso` para o ano incompleto.
 
+### Acórdãos antigos que faltam na busca do STF
+
+**O que o sistema faz.** A busca de jurisprudência do STF não reúne todos os acórdãos que o tribunal publicou. Em 27/12/2026, ela tinha 4.068 acórdãos publicados em 2006, e a estatística oficial do STF registra 11.421 no mesmo ano.
+
+**Por que passa despercebido.** A busca filtra por data de publicação e dá um total exato, sem dizer que há acórdãos fora dela.
+
+**O efeito na pesquisa.** Uma série anual feita com o total da busca mede o acervo da busca, e não a produção do tribunal. Em 2006, ela mostraria pouco mais de um terço dos acórdãos.
+
+*Fonte:* conferência de 27/12/2026, só do ano de 2006. O juscraper devolve o total da busca em `contar_decisoes`, e a página do STF traz o aviso.
+
+### Operadores antigos que a busca do STF lê como palavras
+
+**O que o sistema faz.** Artigos e manuais trazem buscas com `adj3` e `prox1`, operadores que limitam a distância entre as palavras. A busca atual do STF não os conhece e procura "adj3" no texto da decisão. Hoje, a distância se escreve depois das aspas: `"direito saúde"~3`.
+
+**Por que passa despercebido.** A resposta é zero, sem erro, igual à da busca que não achou nada.
+
+**O efeito na pesquisa.** Refazer a busca de um artigo antigo dá a impressão de que os acórdãos sumiram. Em 27/12/2026, `direito adj3 saúde` e `direito prox1 saúde` davam zero acórdãos, e `"direito saúde"~3`, 1.467.
+
+*Fonte:* sondagem de 27/12/2026. O juscraper manda o termo como ele vem, e a página do STF mostra a forma atual.
+
 ### Decisões que a busca na ementa não mostra
 
 **O que o sistema faz.** O formulário de jurisprudência do TJSC deixa escolher entre procurar na ementa e procurar no inteiro teor, e tem um filtro com 11 tipos de documento, de acórdãos a sentenças. As decisões monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa. Na busca pela ementa, eles não aparecem, mesmo quando o tipo é escolhido no filtro.
@@ -1176,6 +1196,20 @@ Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a l
 **O efeito na pesquisa.** O processo entra na planilha como se tivesse sido coletado, mas vazio, e se mistura aos processos com dados faltantes por outros motivos. O juscraper passa a registrar esse caso como processo não encontrado na consulta pública, o mesmo tratamento do número inexistente, e avisa que o processo existe, mas só abre com a senha.
 
 *Fonte:* [#486](https://github.com/jtrecenti/juscraper/issues/486) (dezembro de 2026).
+
+### Andamento anulado que continua na lista
+
+**O que o sistema faz.** No acompanhamento processual do STF, o andamento lançado por engano não sai da lista: o portal só o mostra riscado. Em 27/12/2026, 9 de 20 processos de classes e épocas variadas tinham ao menos um. No AI 791292, eram 6 dos 30 andamentos, cinco deles "Determinada a devolução, art. 543-B do CPC".
+
+**Por que passa despercebido.** O risco é só um estilo da página. O texto copiado dela, ou lido por um raspador, é igual ao de um andamento válido.
+
+**O efeito na pesquisa.** Contagens e prazos passam a incluir atos que o tribunal anulou. O `consultar_processos` do juscraper mantém a linha e a marca com `invalido=True`.
+
+**Outras armadilhas do mesmo portal.** O texto de alguns julgamentos aparece cortado em cerca de 1.000 caracteres, no meio da frase e sem aviso: 15 dos 4.033 andamentos dos mesmos 20 processos, de 2008 a 2022. O texto inteiro está no arquivo "Decisão de Julgamento" do andamento. E, quando uma parte tem vários advogados, a lista pode repetir o último: na ADO 26, isso acontece com cinco deles; no AI 791292, um aparece quatro vezes. O juscraper tira essa repetição.
+
+**Outros vazios do mesmo portal.** O processo sigiloso mostra os andamentos, mas traz a lista de partes em branco, sem dizer que a omitiu (Inq 4781). O endereço de um processo que não existe responde como sucesso, com a página sem os dados.
+
+*Fonte:* conferência de 20 processos em 27/12/2026.
 
 ### A página que diz não haver recursos quando há
 

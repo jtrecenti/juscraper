@@ -6,7 +6,8 @@ from typing import TYPE_CHECKING, Any, Literal, TypeVar
 
 from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd, requests
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.core.http import HTTPScraper
+
+from .portal import PortalSTFMixin, levantar_bloqueio
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -42,11 +43,10 @@ _T = TypeVar("_T")
 
 # Tiram os cabeçalhos da API de jurisprudência, que a sessão manda por padrão.
 _HEADERS_DAS_NOTICIAS = {"Accept": "application/json", "Origin": None, "Referer": None}
-_HEADERS_DE_ARQUIVO = {"Accept": "*/*", "Origin": None, "Referer": None}
 _INICIO_DA_PAGINA_SALVA = b"MIME-Version:"
 
 
-class PublicacoesMixin(HTTPScraper):
+class PublicacoesMixin(PortalSTFMixin):
     """Os arquivos do site do STF, cada um baixado uma vez por raspador, e as notícias."""
 
     @functools.cached_property
@@ -55,8 +55,7 @@ class PublicacoesMixin(HTTPScraper):
 
     def _baixar_publicado(self, url: str) -> bytes:
         """O arquivo cru, num pedido; levanta quando o site responde outra coisa."""
-        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            resposta = self._request_with_retry("GET", url, perfil="documento", headers=_HEADERS_DE_ARQUIVO)
+        resposta = self._pedir_ao_portal(url, perfil="documento")
         if not resposta.content.startswith((_planilha.INICIO_DO_ZIP, _INICIO_DA_PAGINA_SALVA)):
             raise PaginaInesperadaError(
                 f"STF: {url} respondeu {resposta.headers.get('Content-Type')!r} no lugar do arquivo; "
@@ -226,7 +225,7 @@ class PublicacoesMixin(HTTPScraper):
         def pedir(pagina: int, **params: str) -> dict[str, Any]:
             return _noticias.ler_resposta(self._request_with_retry(
                 "GET", _noticias.NOTICIAS_URL, params=_noticias.build_noticias_params(inp, pagina) | params,
-                perfil="noticias", headers=_HEADERS_DAS_NOTICIAS,
+                perfil="noticias", headers=_HEADERS_DAS_NOTICIAS, on_response=levantar_bloqueio,
             ))
 
         def buscar(pagina: int) -> dict[str, Any]:
