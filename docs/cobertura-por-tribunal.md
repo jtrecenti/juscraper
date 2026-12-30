@@ -113,6 +113,8 @@ Nos tribunais em que o DataJud vai até novembro de 2026, esse era o último mê
 - a Justiça Eleitoral quase não usa o ComunicaCNJ;
 - o STF não está em nenhuma das duas bases.
 
+O CNJ, o CJF, o PJeCor (corregedorias) e o SEEU (execução penal) estão no ComunicaCNJ, mas não entre os índices do DataJud que o juscraper consulta.
+
 No TJDFT, o DataJud não serve para o passado: não tinha registro de 35 de 40 processos com decisão de novembro de 2023 (74% a 95%).
 
 ## De onde vêm os números

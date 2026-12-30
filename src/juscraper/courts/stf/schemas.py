@@ -116,6 +116,9 @@ class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPu
     decisao_texto: str | None = None
     inteiro_teor: str | None = None
     inteiro_teor_url: str | None = None
+    # A decisão da linha e as da lista "no mesmo sentido", que o portal não mostra em linha própria.
+    n_decisoes: int
+    processos_mesmo_sentido: list[str]
 
 
 class InputBaixarAcordaosSTF(DiretorioMixin, RetomadaMixin):

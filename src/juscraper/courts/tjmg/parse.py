@@ -10,7 +10,7 @@ from juscraper.common.cnj import CNJ_FORMATADO_RE
 from juscraper.common.datas import ler_data_br
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import clean_html, html_para_texto
-from juscraper.core.exceptions import BuscaRecusadaError, HTTPSemanticError
+from juscraper.core.exceptions import BuscaRecusadaError, HTTPSemanticError, PaginaInesperadaError
 from juscraper.core.tabelas import coerce_br_date_columns
 
 _INTERNAL_RE = re.compile(r"(\d\.\d{4}\.\d{2}\.\d{6}-\d/\d{3})")
@@ -191,16 +191,6 @@ def id_do_acordao(bloco: str) -> str | None:
     return m.group(0) if m else None
 
 
-def id_acordao(bloco: str) -> str | None:
-    """A coluna ``id_acordao``: os números de :data:`_PROC_ID_RE`, na ordem, com hífen (``24-1-0-506095-1-0``).
-
-    :func:`id_do_acordao` tem os mesmos números na forma do portal, que as
-    pastas de ``retomada`` já guardam e por isso não muda.
-    """
-    m = _PROC_ID_RE.search(bloco)
-    return "-".join(m.groups()) if m else None
-
-
 def data_de_julgamento(bloco: str) -> date | None:
     """A data de julgamento de um acórdão da lista; ``None`` quando o trecho não a traz."""
     m = _DJULG_RE.search(bloco)
@@ -216,16 +206,31 @@ def _split_blocks(html: str) -> list:
 
 
 def _parse_block(block: str) -> dict:
-    cnj_match = CNJ_FORMATADO_RE.search(block)
-    internal_match = _INTERNAL_RE.search(block)
     tipo_match = _TIPO_RE.search(block)
     relator_match = _RELATOR_RE.search(block)
     djulg_match = _DJULG_RE.search(block)
     dpubl_match = _DPUBL_RE.search(block)
     ementa_match = _EMENTA_RE.search(block)
-    proc_id_match = _PROC_ID_RE.search(block)
+    return _linha(
+        block,
+        tipo_ato=clean_html(tipo_match.group(1)) if tipo_match else None,
+        relator=clean_html(relator_match.group(1)) if relator_match else None,
+        data_julgamento=djulg_match.group(1) if djulg_match else None,
+        data_publicacao=dpubl_match.group(1) if dpubl_match else None,
+        ementa=ementa_match.group(1) if ementa_match else None,
+        chave=_PROC_ID_RE.search(block),
+    )
 
-    ementa = html_para_texto(ementa_match.group(1)) if ementa_match else None
+
+def _linha(numeros: str, *, ementa: str | None, chave: re.Match[str] | None, **campos: str | None) -> dict:
+    """A linha de um acórdão: os números de processo saem do trecho ``numeros``.
+
+    ``chave`` traz os seis números de ``id_acordao``, na ordem (``24-1-0-506095-1-0``). :func:`id_do_acordao` tem os
+    mesmos na forma do portal, que as pastas de ``retomada`` já guardam e por isso não muda.
+    """
+    cnj_match = CNJ_FORMATADO_RE.search(numeros)
+    internal_match = _INTERNAL_RE.search(numeros)
+    ementa = html_para_texto(ementa) if ementa else None
     if ementa:
         # Strip leading "EMENTA:" label that appears in the body text.
         ementa = re.sub(r"^EMENTA:\s*", "", ementa, flags=re.IGNORECASE)
@@ -233,17 +238,52 @@ def _parse_block(block: str) -> dict:
     return {
         "processo": cnj_match.group(0) if cnj_match else None,
         "processo_interno": internal_match.group(1) if internal_match else None,
-        "tipo_ato": clean_html(tipo_match.group(1)) if tipo_match else None,
-        "relator": clean_html(relator_match.group(1)) if relator_match else None,
-        "data_julgamento": djulg_match.group(1) if djulg_match else None,
-        "data_publicacao": dpubl_match.group(1) if dpubl_match else None,
+        **campos,
         "ementa": ementa,
-        "proc_ano": proc_id_match.group(1) if proc_id_match else None,
-        "proc_numero": proc_id_match.group(4) if proc_id_match else None,
-        "id_acordao": id_acordao(block),
+        "proc_ano": chave.group(1) if chave else None,
+        "proc_numero": chave.group(4) if chave else None,
+        "id_acordao": "-".join(chave.groups()) if chave else None,
         "instancia": "segundo_grau",  # o formulário de acórdãos não tem as turmas recursais
         "tipo_decisao": "acordao",
     }
+
+
+# A página de um acórdão só, com que a pesquisa por número responde no lugar da lista: cada campo é um ``div`` depois
+# do ``div`` com o nome dele, e a chave do acórdão está só no botão do PDF.
+_ESPELHO_RE = re.compile(r'<span id="tabelaEspelho">')
+_CAMPO_DO_ESPELHO_RE = re.compile(
+    r'<div class="cabecalho">\s*([^<]*?)\s*</div>\s*<div[^>]*>(.*?)</div>', re.DOTALL | re.IGNORECASE
+)
+_CHAVE_DO_ESPELHO_RE = re.compile(
+    r"inteiroTeor=true&ano=(\d+)&ttriCodigo=(\d+)&codigoOrigem=(\d+)&numero=(\d+)&sequencial=(\d+)&sequencialAcordao=(\d+)"
+)
+
+
+def e_espelho(html: str) -> bool:
+    """Se ``html`` é a página de um acórdão (o "Espelho do Acórdão"), e não a lista."""
+    return bool(_ESPELHO_RE.search(html))
+
+
+def _parse_espelho(html: str) -> dict:
+    """A linha de um acórdão pela página dele, com as mesmas colunas da lista."""
+    campos = {unescape(nome): valor for nome, valor in _CAMPO_DO_ESPELHO_RE.findall(html)}
+    processo = campos.get("Processo", "")
+    chave = _CHAVE_DO_ESPELHO_RE.search(html)
+    if not processo or chave is None:
+        raise PaginaInesperadaError(
+            "TJMG: a página do acórdão veio sem o processo ou sem a chave do acórdão; o portal pode ter mudado.",
+            tribunal="TJMG",
+            etapa="espelho do acórdão",
+        )
+    return _linha(
+        processo,
+        tipo_ato=clean_html(processo.split("<a ", 1)[0]),
+        relator=clean_html(campos.get("Relator(a)", "")),
+        data_julgamento=clean_html(campos.get("Data de Julgamento", "")),
+        data_publicacao=clean_html(campos.get("Data da publicação da súmula", "")),
+        ementa=campos.get("Ementa"),
+        chave=chave,
+    )
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
@@ -262,7 +302,10 @@ def cjsg_parse(raw_pages: list) -> pd.DataFrame:
             continue
         levantar_se_muitos_resultados(html)
         levantar_se_sem_lista(html)
-        rows.extend(_parse_block(block) for block in _split_blocks(html))
+        if e_espelho(html):
+            rows.append(_parse_espelho(html))
+        else:
+            rows.extend(_parse_block(block) for block in _split_blocks(html))
     df = pd.DataFrame(rows, columns=_COLUNAS)
     coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
     return df

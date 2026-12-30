@@ -48,6 +48,11 @@ rows of the saved ``single_page.html``), ``... tjpr busca_no_inteiro_teor``
 only the two of that search (3 requests), and ``... tjpr extinto_ta`` only
 ``extinto_tribunal_de_alcada.html`` (3 requests).
 
+``... tjpr numero`` captures only ``numero_do_processo.html`` and
+``numero_sem_decisao.html`` (4 requests), the searches by case number: one with
+a ruling, and one of the court's new system, with none. Both bring a ruling of
+the Corte IDH, as every search does.
+
 Not captured here: ``ementa_completa_cidh.html`` (Corte IDH case 120,
 ``actionType=exibirTextoCompletoCidh``), ``parser_edge_cases.html``
 (hand-written) and ``pagina_intranet.html``, the portal page that
@@ -159,6 +164,19 @@ def capturar_extinto_ta() -> None:
     dump(samples_dir_for("tjpr", "cjsg") / "extinto_tribunal_de_alcada.html", respostas[1].content)
 
 
+#: Um processo com decisão na busca e um do sistema novo, que não está nela (29/12/2026).
+NUMEROS = {"do_processo": "0002216-78.2021.8.16.0000", "sem_decisao": "6000075-74.2026.8.16.0075"}
+
+
+def capturar_numero() -> None:
+    """Capture as buscas pelos números de ``NUMEROS``; a resposta que completa as ementas não é gravada."""
+    scraper = jus.scraper("tjpr", sleep_time=3)
+    for nome, numero in NUMEROS.items():
+        with respostas_da_sessao(scraper.session) as respostas:
+            scraper.cjsg_download("", paginas=1, numero_processo=numero)
+        dump(samples_dir_for("tjpr", "cjsg") / f"numero_{nome}.html", respostas[1].content)
+
+
 def capturar_ementa_individual() -> None:
     """Capture a ementa da primeira linha cortada do ``results_normal_page_01.html`` gravado."""
     dest = samples_dir_for("tjpr", "cjsg")
@@ -250,6 +268,8 @@ if __name__ == "__main__":
         capturar_ementas()
     elif sys.argv[1:] == ["busca_no_inteiro_teor"]:
         capturar_busca_no_inteiro_teor()
+    elif sys.argv[1:] == ["numero"]:
+        capturar_numero()
     elif sys.argv[1:] == ["extinto_ta"]:
         capturar_extinto_ta()
     else:
@@ -259,3 +279,4 @@ if __name__ == "__main__":
         capturar_inteiro_teor()
         capturar_busca_no_inteiro_teor()
         capturar_extinto_ta()
+        capturar_numero()
