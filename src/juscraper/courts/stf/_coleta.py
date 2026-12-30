@@ -33,7 +33,6 @@ from typing import TYPE_CHECKING
 from ...common.avisos import avisar
 from ...common.datas import IntervaloDeDatas, partir_ao_meio
 from ...core.exceptions import PastaRecusadaError
-from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.pagination import baixar_com_retomada, maior_pagina, paginas_no_intervalo, tabela_da_retomada
 from ...utils.pagination.chaves import chave_canonica, chave_da_janela
 from .download import MAX_REGISTROS, build_payload, traduzir_operadores
@@ -153,13 +152,11 @@ class Coleta:
     def __init__(
         self,
         buscar: Callable[[dict, int | None], dict],
-        intervalo: float,
         entrada: InputListarDecisoesSTF,
         limites: LimitesDatas,
     ) -> None:
         """Normaliza a busca e valida a seleção de páginas, antes de abrir a pasta e de requisitar."""
         self.buscar = buscar
-        self.intervalo = intervalo
         # A ordem das classes e os operadores do portal ("ou", "$") não mudam a busca: na forma
         # normalizada, a mesma busca escrita de outro jeito retoma a mesma pasta.
         self.inp = entrada.model_copy(update={
@@ -178,7 +175,6 @@ class Coleta:
         self.referencia = datetime.now(UTC).isoformat(timespec="milliseconds")
         self.retomada: Retomada | None = None
         self.linhas: list[dict] = []
-        self._entre_buscas = IntervaloEntrePedidos()
 
     def run(self) -> pd.DataFrame:
         """As linhas de todas as janelas, conferidas; com ``retomada``, lidas da pasta."""
@@ -260,14 +256,9 @@ class Coleta:
             ]
         return payload
 
-    def request(self, payload: dict, page: int | None = None) -> dict:
-        """Espaça as buscas; ``page`` vai para o erro. Quem chama lê a contagem exata (:func:`exact_total`)."""
-        with self._entre_buscas.pedido(self.intervalo):
-            return self.buscar(payload, page)
-
     def count(self, janela: Janela) -> int:
         """Consulta a contagem da janela sem requisitar documentos."""
-        return exact_total(self.request(self.payload(janela)))
+        return exact_total(self.buscar(self.payload(janela), None))
 
     # ------------------------------------------------------------------ janelas
 
@@ -359,7 +350,7 @@ class Coleta:
 
     def discover(self, janela: Janela, total: int) -> list[Janela]:
         """Descobre limites na fonte sem omitir o residual sem data."""
-        response = self.request(bounds_payload(self.payload(janela), f"{self.eixo}_data"))
+        response = self.buscar(bounds_payload(self.payload(janela), f"{self.eixo}_data"), None)
         if exact_total(response) != total:
             raise ValueError("Contagem STF mudou durante a descoberta dos limites.")
         try:
@@ -447,7 +438,7 @@ class Coleta:
     def _pedir_pagina(self, janela: Janela, pagina: int) -> dict:
         # Na coleta integral, a página é da janela de datas, não a que o usuário vê.
         payload = self.payload(janela, pagina, self.inp.tamanho_pagina)
-        return self.request(payload, pagina if self.selecao is not None else None)
+        return self.buscar(payload, pagina if self.selecao is not None else None)
 
     def _conferir_pagina(
         self, response: dict, parte: Retomada | None, pagina: int, total: int, vistos: set[Hashable]

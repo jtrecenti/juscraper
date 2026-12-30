@@ -23,13 +23,16 @@ Cloudflare. Os nomes dos campos do formulário mudam a cada sessão. Uma
 busca sem token válido, ou com um token falso, devolve HTTP 200 com
 o formulário e a mensagem "Código da imagem (captcha) incorreto.".
 
-## Por que o juscraper não cobre este site
+## Por que o juscraper não cobre esta consulta
 
 O widget não emite o token sem uma pessoa, nem para um navegador
 controlado por automação (ver "Revalidação", abaixo). O juscraper não resolve
 captchas interativos (desafios Turnstile, reCAPTCHA v2/v3, hCaptcha)
-e não usa serviços pagos de anticaptcha. `jus.scraper("trf2")` levanta
-`ValueError` com esta explicação e um link para esta página.
+e não usa serviços pagos de anticaptcha. O `cpopg` e o `cposg` do
+TRF2 levantam `NotImplementedError` com esta explicação e um link para esta página.
+
+O captcha é só da consulta de processos. A pesquisa de jurisprudência do TRF2
+fica noutro endereço e não o pede (26/12/2026): o `cjsg` e o `baixar_acordaos` do juscraper funcionam.
 
 ## Reprodução
 

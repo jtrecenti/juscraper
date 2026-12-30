@@ -179,10 +179,9 @@ class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
         )
 
     def _buscar(self, inp: InputCJSGTJTO | InputCJPGTJTO, escopo: Escopo, retomada: Retomada | None) -> list:
-        # A busca inteira conta como um pedido no intervalo do raspador, que espaça
-        # também o inteiro teor e o ementa.php: o WAF conta os pedidos juntos.
-        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._com_pedidos(_download_mod.cjsg_download_manager, inp, escopo=escopo)(retomada)
+        # A pausa é a do intervalo do raspador, que espaça também o inteiro teor e o ementa.php: o WAF conta os
+        # pedidos juntos.
+        return self._com_pedidos(_download_mod.cjsg_download_manager, inp, escopo=escopo)(retomada)
 
     @overload
     def cjsg(

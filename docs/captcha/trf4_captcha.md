@@ -21,13 +21,16 @@ O formulário em si não tem captcha. Enviá-lo devolve uma página intermediár
 **confere o token**: um token falso devolve "Captcha inválido.", e a falta de
 token devolve a mesma página intermediária.
 
-## Por que o juscraper não cobre este site
+## Por que o juscraper não cobre esta consulta
 
 O widget não emite o token sem uma pessoa, nem para um navegador
 controlado por automação (ver "Revalidação", abaixo). O juscraper não resolve
 captchas interativos (desafios Turnstile, reCAPTCHA v2/v3, hCaptcha)
-e não usa serviços pagos de anticaptcha. `jus.scraper("trf4")` levanta
-`ValueError` com esta explicação e um link para esta página.
+e não usa serviços pagos de anticaptcha. O `cpopg` e o `cposg` do
+TRF4 levantam `NotImplementedError` com esta explicação e um link para esta página.
+
+O captcha é só da consulta de processos. A pesquisa de jurisprudência do TRF4
+fica noutro endereço e não o pede (26/12/2026): o `cjsg`, o `cjpg` e o `baixar_acordaos` do juscraper funcionam.
 
 ## Reprodução
 

@@ -15,8 +15,8 @@ import responses
 
 import juscraper as jus
 from juscraper.common.datas import ler_data_br
-from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL
 from tests._helpers import corpo_form_enviado, load_sample
+from tests.tjsc._cjsg_contract import AJAX_URL, SEARCH_URL
 
 pytestmark = pytest.mark.usefixtures("pausas")
 

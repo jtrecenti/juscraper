@@ -71,7 +71,7 @@ TRIBUNAIS = [
     "tjpr",
     pytest.param("tjrj", marks=pytest.mark.xfail(strict=True, reason="TJRJ só filtra por ano (#220)")),
     "tjrn", "tjro", "tjrr", "tjrs", "tjsc", "tjsp",
-    "tjto", "stm",
+    "tjto", "trf2", "trf4", "stm",
 ]
 
 
