@@ -25,7 +25,7 @@ nesse caso a busca levanta
 [`BotChallengeBlockedError`](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError).
 
 * **Parâmetros:**
-  * **sleep_time** – Segundos entre duas páginas de resultados e entre dois
+  * **sleep_time** – Segundos entre duas páginas de resultados, entre uma chamada e a seguinte e entre dois
     pedidos de inteiro teor (default 1).
   * **download_path** – Pasta de downloads. `None` usa um diretório temporário.
   * **politica** – Ajustes dos perfis HTTP `cjsg`, `modais`, `processos`, `movimentacoes`,

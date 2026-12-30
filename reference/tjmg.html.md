@@ -109,7 +109,7 @@ Cria o raspador.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, entre páginas do `cjsg` e do
-    `cjpg`, entre requisições do `cposg` e entre dois arquivos.
+    `cjpg`, entre uma busca e a seguinte, entre requisições do `cposg` e entre dois arquivos.
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de [`baixar_acordaos()`](#juscraper.courts.tjmg.client.TJMGScraper.baixar_acordaos) e de [`baixar_sentencas()`](#juscraper.courts.tjmg.client.TJMGScraper.baixar_sentencas). `None` usa um
     diretório temporário.
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP `"cjsg"`, `"cposg"` e `"acordao"`

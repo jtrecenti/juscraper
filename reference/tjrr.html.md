@@ -45,7 +45,7 @@ Cria o raspador.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
+    primeira e entre uma busca e a seguinte. Default 1.
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
     `perfis_http` (ver `RequestPolicy`),
     por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
