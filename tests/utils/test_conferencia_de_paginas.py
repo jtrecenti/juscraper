@@ -28,7 +28,7 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
     selecao_de_paginas,
 )
-from juscraper.utils.pagination.laco import OpcoesDoLaco
+from juscraper.utils.pagination.laco import OpcoesDoLaco, contagem_com_releitura
 
 # ---------------------------------------------------------------------------
 # contagem_json
@@ -340,6 +340,31 @@ def test_baixar_paginas_pedidas_primeira_alem_do_total_nao_e_conferida():
     buscar, contar, itens, pedidas = _portal({}, 2)
     assert _baixar(buscar, contar, selecao_de_paginas([5]), itens_da_pagina=itens) == []
     assert pedidas == [5]
+
+
+@pytest.mark.parametrize(
+    ("n_pags", "n_resultados", "paginas", "esperadas"),
+    [
+        pytest.param(3, 5, [9, 10], [9, 1], id="alem-da-ultima-rele-a-1"),
+        pytest.param(1, 0, [2], [2, 1], id="busca-vazia-a-partir-da-2"),
+        pytest.param(1, 0, [1, 2], [1], id="busca-vazia-com-a-1-pedida"),
+        pytest.param(1, 0, None, [1], id="busca-vazia-inteira"),
+        pytest.param(3, None, [2, 9], [2], id="dentro-do-total-que-o-portal-nao-publica"),
+    ],
+)
+def test_contagem_com_releitura_so_pede_a_pagina_1_quando_falta_o_total(n_pags, n_resultados, paginas, esperadas):
+    """A página além da última conta 0, como a busca vazia: só então a 1 é pedida, e uma vez."""
+    buscar, _, _, pedidas = _portal({}, n_pags)
+
+    def contar(aberta: dict) -> Contagem:
+        dentro = aberta["pagina"] <= n_pags
+        return Contagem(n_pags=n_pags if dentro else 1, n_resultados=n_resultados if dentro else 0)
+
+    selecao = None if paginas is None else selecao_de_paginas(paginas)
+    aberta = buscar(esperadas[0])
+
+    assert contagem_com_releitura(contar, buscar, selecao)(aberta).n_pags == n_pags
+    assert pedidas == esperadas
 
 
 def test_baixar_paginas_pedidas_pagina_reprovada_vira_coleta_parcial():
