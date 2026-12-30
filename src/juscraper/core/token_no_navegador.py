@@ -20,6 +20,8 @@ chama. O Ctrl-C fecha o Chrome e devolve o controle; o token seguinte abre outro
 Toda falha do Chrome que a matriz de falhas não manda propagar sai como
 :class:`TokenDoCaptchaError`, um bloqueio anti-bot: sem token, nenhuma busca
 seguinte passaria, e o lote encerra em vez de reabrir o navegador a cada item.
+Sem navegador na máquina, o portal não bloqueou nada: sobe o
+:class:`~juscraper.core.exceptions.NavegadorIndisponivelError`.
 """
 from __future__ import annotations
 
@@ -108,7 +110,7 @@ _FOLGA_DO_PRAZO = 5.0
 
 
 class TokenDoCaptchaError(BotChallengeBlockedError, RuntimeError):
-    """O Chrome da máquina não deu o token do CAPTCHA: desafio, janela fechada, navegador ausente.
+    """O Chrome da máquina não deu o token do CAPTCHA: desafio, janela fechada, navegador que não abriu.
 
     Como o cookie do WAF não emitido (:class:`~juscraper.core.exceptions.WafChallengeError`),
     vale para a coleta inteira: é bloqueio anti-bot e encerra o lote
@@ -184,7 +186,9 @@ class ChromeDoCaptcha:
         Raises:
             BotChallengeBlockedError: O bot manager do portal bloqueou o IP.
             TokenDoCaptchaError: O CAPTCHA não entregou o token no prazo, ou o
-                navegador está ausente ou não abriu.
+                navegador não abriu.
+            NavegadorIndisponivelError: Não há Chrome, Chromium ou Edge
+                instalado, ou o executável informado não existe.
             BaseException: A interrupção (Ctrl-C) da espera, como veio.
         """
         captcha = self._captcha
@@ -303,8 +307,8 @@ class _Chrome:
                 self._pagina = self._abrir()
             return self._gerar_token(self._pagina)
         except Exception as exc:
-            # Pela matriz de falhas, o erro de programação propaga, e o bloqueio do portal já encerra o
-            # lote: sobem como vieram. Só a falha que viraria a linha de um item vira bloqueio.
+            # O que a matriz de falhas manda propagar (como o navegador ausente) e o bloqueio do portal,
+            # que já encerra o lote, sobem como vieram. Só a falha que viraria a linha de um item vira bloqueio.
             if not falha_vira_linha(exc):
                 raise
             raise TokenDoCaptchaError(self._captcha, str(exc)) from exc
@@ -321,7 +325,7 @@ class _Chrome:
         localizar = localizar_navegador if TYPE_CHECKING else (
             globals().get("localizar_navegador") or _navegador.localizar_navegador
         )
-        executavel = localizar(self._navegador, uso=captcha.uso, parametro=captcha.parametro)
+        executavel = localizar(self._navegador, uso=captcha.uso, parametro=captcha.parametro, tribunal=captcha.fonte)
         # O Chrome que não chega a dar a página fecha já: o próximo token abre outro, e não um segundo junto dele.
         with ExitStack() as pilha:
             pagina = pilha.enter_context(

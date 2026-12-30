@@ -96,7 +96,7 @@ def test_recusas_seguidas_saem_captcha_esgotado_e_encerram_o_lote(tmp_path, mock
 @responses.activate
 @pytest.mark.usefixtures("pausas")
 def test_falha_do_chrome_encerra_o_lote_sem_busca(tmp_path, mocker):
-    """O desafio, a janela fechada ou o navegador ausente valem para o lote inteiro (``bloqueio_anti_bot``)."""
+    """O desafio ou a janela fechada valem para o lote inteiro (``bloqueio_anti_bot``)."""
 
     def sem_token() -> str:
         raise TokenDoCaptchaError(recaptcha_do_cpopg("https://esaj.tjms.jus.br/cpopg5/", "TJMS"), "prazo esgotado")

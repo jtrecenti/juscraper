@@ -258,8 +258,10 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
             ValidationError: Filtro inválido, como ``tamanho_pagina`` acima de
                 250, ou busca sem ``pesquisa``, ``classe`` nem data.
             TokenDoCaptchaError: O Chrome não deu o token (o hCaptcha pediu um
-                desafio, a janela foi fechada, ou não há Chrome, Chromium ou
-                Edge instalado); fica em :mod:`juscraper.core.token_no_navegador`.
+                desafio ou a janela foi fechada); fica em
+                :mod:`juscraper.core.token_no_navegador`.
+            NavegadorIndisponivelError: Não há Chrome, Chromium ou Edge instalado, ou o
+                ``navegador`` informado não existe; o portal não bloqueou nada.
             VerificacaoAntirroboError: A API recusou o token em todas as
                 tentativas de uma página; fica em :mod:`juscraper.courts.tse.download`.
             ServidorDaBuscaError: A API respondeu com erro do servidor (429,

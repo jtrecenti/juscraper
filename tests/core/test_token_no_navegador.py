@@ -14,7 +14,7 @@ import pickle
 
 import pytest
 
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import BotChallengeBlockedError, NavegadorIndisponivelError
 from juscraper.core.token_no_navegador import (
     CaptchaNaPagina,
     ChromeDoCaptcha,
@@ -170,14 +170,28 @@ def test_portal_bloqueado_levanta_sem_esperar_o_widget_e_fecha_o_chrome(chrome):
     assert estado["fechado"].wait(5)
 
 
-def test_navegador_ausente_e_bloqueio_que_encerra_o_lote(chrome):
+def test_navegador_ausente_sobe_como_veio(chrome):
+    """O portal não bloqueou nada: o erro que diz o que instalar não vira ``TokenDoCaptchaError``."""
     estado = chrome(["a"])
-    estado["localizar"].side_effect = RuntimeError("A busca do TJXX precisa do Google Chrome")
+    ausente = NavegadorIndisponivelError("A busca do TJXX precisa do Google Chrome", tribunal="TJXX")
+    estado["localizar"].side_effect = ausente
 
-    with pytest.raises(TokenDoCaptchaError, match="Google Chrome"):
+    with pytest.raises(NavegadorIndisponivelError) as erro:
         ChromeDoCaptcha(CAPTCHA, navegador="/opt/chrome").token()
 
-    estado["localizar"].assert_called_once_with("/opt/chrome", uso=CAPTCHA.uso, parametro=CAPTCHA.parametro)
+    assert erro.value is ausente
+    estado["localizar"].assert_called_once_with(
+        "/opt/chrome", uso=CAPTCHA.uso, parametro=CAPTCHA.parametro, tribunal="TJXX"
+    )
+
+
+def test_o_chrome_que_nao_abriu_continua_bloqueio(chrome):
+    """Fechar ao abrir ou não publicar a porta pode passar: encerra o lote, sem perder as linhas."""
+    estado = chrome(["a"])
+    estado["abrir"].side_effect = RuntimeError("O navegador fechou logo ao abrir (codigo 1).")
+
+    with pytest.raises(TokenDoCaptchaError, match="fechou logo ao abrir"):
+        ChromeDoCaptcha(CAPTCHA).token()
 
 
 def test_o_chrome_que_o_objeto_larga_fecha_na_coleta(chrome):

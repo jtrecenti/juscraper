@@ -56,7 +56,7 @@ def test_navegador_informado_e_procurado_com_a_dica_do_tse(chrome):
         tse._gerador_de_token(HCAPTCHA_DO_TSE)()  # noqa: SLF001 - o gerador que o cjsg usa
 
     estado["localizar"].assert_called_once_with(
-        "/opt/chrome", uso=HCAPTCHA_DO_TSE.uso, parametro='jus.scraper("tse", navegador=...)'
+        "/opt/chrome", uso=HCAPTCHA_DO_TSE.uso, parametro='jus.scraper("tse", navegador=...)', tribunal="TSE"
     )
 
 

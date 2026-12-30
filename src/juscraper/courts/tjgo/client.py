@@ -199,8 +199,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
                 do formulário não oferecem para a instância, ``id_area`` e
                 ``id_serventia_subtipo``, ou combinação deles que o formulário não monta.
             TokenDoCaptchaError: O Chrome não deu o token (pediu o clique de
-                uma pessoa, a janela foi fechada, ou não há navegador
-                instalado); fica em :mod:`juscraper.core.token_no_navegador`.
+                uma pessoa ou a janela foi fechada); fica em
+                :mod:`juscraper.core.token_no_navegador`.
+            NavegadorIndisponivelError: Não há Chrome, Chromium ou Edge instalado, ou o
+                ``navegador`` informado não existe; o portal não bloqueou nada.
             TurnstileRecusadoError: O Projudi recusou o token em todas as
                 tentativas de uma página; fica em :mod:`juscraper.courts.tjgo.download`.
             PaginaInesperadaError: A página 1 traz resultados sem o total, uma
@@ -257,6 +259,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
                 diz que o arquivo não está disponível ou está bloqueado, como
                 ao id que não conhece.
             TokenDoCaptchaError: O arquivo pede token, e o Chrome não o deu.
+            NavegadorIndisponivelError: O arquivo pede token, e não há Chrome, Chromium ou
+                Edge instalado, ou o ``navegador`` informado não existe.
             TurnstileRecusadoError: O Projudi recusou todos os tokens.
 
         Returns:
@@ -309,6 +313,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
             pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
                 ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
             PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+            NavegadorIndisponivelError: Um arquivo pede token, e não há Chrome, Chromium ou
+                Edge instalado, ou o ``navegador`` informado não existe. Sem
+                ``retomada``, a tabela se perde, mas os PDFs já baixados ficam no
+                destino, e a nova chamada não os pede de novo.
 
         Returns:
             As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
