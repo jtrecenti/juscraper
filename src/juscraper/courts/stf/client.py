@@ -150,6 +150,7 @@ class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin, PublicacoesMixin):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
         "pecas": RequestPolicy(timeout=60),
+        "noticias": RequestPolicy(timeout=60, expect_json=True),
         # O volume digitalizado passa de 6 MB, e a planilha dos informativos, de 9 MB.
         "documento": RequestPolicy(timeout=(30, 180)),
     }
