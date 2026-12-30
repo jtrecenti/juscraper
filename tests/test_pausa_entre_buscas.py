@@ -5,8 +5,6 @@ curtas sai sem pausa nenhuma. O intervalo é o da instância (``HTTPScraper.inte
 """
 from __future__ import annotations
 
-import json
-import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
@@ -15,19 +13,16 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper import _SCRAPERS
-from juscraper.courts.tjto.download import BASE_URL as TJTO_URL
 from juscraper.courts.tse.download import INTERVALO_BUSCA
+from tests._buscas_de_uma_pagina import cjpg_do_tjto, com_o_metodo, decisoes_do_tjmg, tse
 from tests._cjsg_samples_contract import CENARIOS, PORTAIS
 from tests._esaj._portal_cjpg import PortalFalso
-from tests._helpers import classe_da_sigla, load_sample, trocar_o_chrome_dos_tokens
+from tests._helpers import trocar_o_chrome_dos_tokens
 from tests.stf._collection_helpers import Source, make_rows
 from tests.stm import _cjsg as stm
 from tests.tjes._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJES
 from tests.tjes._cjsg_contract import _add_page as pagina_tjes
 from tests.tjgo import _helpers as tjgo
-from tests.tjmg import _decisoes_contract as decisoes_tjmg
-from tests.tjmg._helpers import add_sessao
 from tests.tjmt._cjsg_contract import _add_page as pagina_tjmt
 from tests.tjpe import _helpers as tjpe
 from tests.tjrr import _helpers as tjrr
@@ -71,22 +66,9 @@ def _cjpg_do_esaj(sigla: str) -> Busca:
     return Busca(lambda: PortalFalso(sigla, [{1: list(range(10))}] * 2, total=10))
 
 
-def _decisoes_do_tjmg(base: str, sample: str) -> Callable[[], None]:
-    def registrar() -> None:
-        add_sessao()
-        decisoes_tjmg.add_pagina(base, 1, sample)
-
-    return registrar
-
-
 def _tjrr() -> None:
     tjrr.add_get_initial()
     add_post_initial("cjsg/step_02_search.html")
-
-
-def _tse() -> None:
-    pagina = json.loads(load_sample("tse", "cjsg/results_normal_page_01.json"))
-    responses.post(re.compile(r"https://sjur-pesquisa-api\.tse\.jus\.br/tse/.*/pesquisa$"), json=pagina)
 
 
 BUSCAS: dict[tuple[str, str], Busca] = {
@@ -101,22 +83,16 @@ BUSCAS: dict[tuple[str, str], Busca] = {
     ("tjpe", "cjsg"): Busca(lambda: tjpe.registrar_busca(tjpe.sample("results_normal_page_01")), tjpe.JANELA),
     ("tjrr", "cjsg"): Busca(_tjrr),
     ("trf3", "cjsg"): Busca(lambda: add_search(_semestre(TERMO), "results_normal_page_01.html"), SEMESTRE),
-    ("tse", "cjsg"): Busca(_tse, pausa=INTERVALO_BUSCA),
+    ("tse", "cjsg"): Busca(tse, pausa=INTERVALO_BUSCA),
     ("stf", "listar_decisoes"): Busca(lambda: Source(make_rows(1)).install()),
     ("tjes", "cjpg"): Busca(
         lambda: pagina_tjes(TERMO, 1, "cjpg/results_normal_page_01.json", core="pje1g"),
         {"tamanho_pagina": TAMANHO_TJES},
     ),
-    ("tjmg", "cjpg"): Busca(_decisoes_do_tjmg("sentencas", "cjpg/sentencas_page_01.html")),
+    ("tjmg", "cjpg"): Busca(decisoes_do_tjmg("sentencas", "cjpg/sentencas_page_01.html")),
     ("tjms", "cjpg"): _cjpg_do_esaj("tjms"),
     ("tjsp", "cjpg"): _cjpg_do_esaj("tjsp"),
-    ("tjto", "cjpg"): Busca(
-        lambda: responses.post(
-            TJTO_URL,
-            body=load_sample("tjto", "cjpg/results_normal_page_01.html"),
-            content_type="text/html; charset=utf-8",
-        )
-    ),
+    ("tjto", "cjpg"): Busca(cjpg_do_tjto),
 }
 
 
@@ -130,11 +106,7 @@ def portal_falso(mocker) -> Iterator[None]:
 
 def test_todo_cjsg_e_todo_cjpg_estao_na_lista():
     """O raspador novo entra em ``BUSCAS``, e o teste abaixo confere a pausa dele."""
-    com_busca = {
-        (sigla, metodo) for sigla in _SCRAPERS for metodo in ("cjsg", "cjpg")
-        if callable(getattr(classe_da_sigla(sigla), metodo, None))
-    }
-    assert com_busca - BUSCAS.keys() == set()
+    assert set(com_o_metodo()) - BUSCAS.keys() == set()
 
 
 @pytest.mark.parametrize(("sigla", "metodo"), BUSCAS, ids=[" ".join(chave) for chave in BUSCAS])
@@ -160,3 +132,15 @@ def test_buscas_seguidas_de_uma_pagina_esperam_o_sleep_time(sigla, metodo, pausa
 
     assert 0 < da_primeira < len(ate_o_pedido)
     assert ate_o_pedido[da_primeira] - ate_o_pedido[da_primeira - 1] >= busca.pausa
+
+
+def test_tjmg_pasta_de_retomada_completa_volta_sem_espera(pausas, tmp_path):
+    """A chamada que não faz pedido não espera o anterior, nem conta como um."""
+    BUSCAS["tjmg", "cjpg"].registrar()
+    tjmg = jus.scraper("tjmg", sleep_time=SLEEP_TIME)
+    tjmg.cjpg(TERMO, paginas=1, retomada=tmp_path / "coleta")
+    pedidos = len(responses.calls)
+
+    tjmg.cjpg(TERMO, paginas=1, retomada=tmp_path / "coleta")
+
+    assert (len(responses.calls), pausas) == (pedidos, [])

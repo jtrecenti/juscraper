@@ -216,12 +216,17 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         return self._baixar_a_busca(_decisoes_mod.decisoes_download, consulta, retomada)
 
     def _baixar_a_busca(self, baixar: Callable[..., list], busca: object, retomada: Retomada | None) -> list:
-        # A busca inteira conta como um pedido no intervalo do raspador, e a função HTTP vai sem a pausa: os pedidos
-        # do captcha saem em seguida, como no navegador.
-        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._com_pedidos(
-                baixar, busca, session=self.session, request_fn=self._request_with_retry
-            )(retomada)
+        # Só o primeiro pedido espera o anterior do raspador: os do captcha saem em seguida, como no navegador, e a
+        # pausa entre as páginas é a do laço. A pasta de retomada completa não pede nada, e não espera.
+        pausa = self.sleep_time
+
+        def pedir(method: str, url: str, **kwargs: Any) -> requests.Response:
+            nonlocal pausa
+            with self.intervalo_entre_pedidos.pedido(pausa):
+                pausa = 0
+                return self._request_with_retry(method, url, **kwargs)
+
+        return self._com_pedidos(baixar, busca, session=self.session, request_fn=pedir)(retomada)
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.

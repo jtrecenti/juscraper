@@ -10,7 +10,6 @@ import functools
 import inspect
 import json
 import pickle
-import re
 import warnings
 from collections.abc import Callable, Iterator
 from typing import Any, cast
@@ -20,7 +19,6 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper import _SCRAPERS
 from juscraper.common.contagem_previa import TotalDeResultados, contar_antes, somar_totais
 from juscraper.common.exceptions import BuscaIncompletaWarning, ContagemInexataWarning, EscoposDiferentesWarning
 from juscraper.common.identidade import identidade_da_busca
@@ -30,13 +28,13 @@ from juscraper.courts.tjpb.download import SEARCH_URL as TJPB_URL
 from juscraper.courts.tjpe.download import SEARCH_URL as TJPE_URL
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjto.download import BASE_URL as TJTO_URL
+from tests._buscas_de_uma_pagina import cjpg_do_tjto, com_o_metodo, decisoes_do_tjmg, tse
 from tests._cjsg_samples_contract import CENARIOS, PORTAIS
 from tests._helpers import classe_da_sigla, load_sample, trocar_o_chrome_dos_tokens
 from tests.stm import _cjsg as stm
 from tests.tjes._cjsg_contract import TAMANHO_DOS_SAMPLES as TAMANHO_TJES
 from tests.tjes._cjsg_contract import _add_page as pagina_tjes
 from tests.tjgo import _helpers as tjgo
-from tests.tjmg import _decisoes_contract as decisoes_tjmg
 from tests.tjmg._helpers import add_busca, add_sessao
 from tests.tjmt._cjsg_contract import _add_page as pagina_tjmt
 from tests.tjpb._helpers import add_get_classes
@@ -172,25 +170,6 @@ def _acordaos_do_tjmg(sample: str) -> Callable[[], None]:
     return registrar
 
 
-def _decisoes_do_tjmg(base: str, sample: str) -> Callable[[], None]:
-    def registrar() -> None:
-        add_sessao()
-        decisoes_tjmg.add_pagina(base, 1, sample)
-
-    return registrar
-
-
-def _tse(total: int | None = None) -> None:
-    pagina = json.loads(load_sample("tse", "cjsg/results_normal_page_01.json"))
-    if total is not None:
-        pagina["totalRegistros"] = total
-    responses.post(re.compile(r"https://sjur-pesquisa-api\.tse\.jus\.br/tse/.*/pesquisa$"), json=pagina)
-
-
-def _cjpg_do_tjto() -> None:
-    responses.post(TJTO_URL, body=load_sample("tjto", "cjpg/results_normal_page_01.html"), content_type="text/html")
-
-
 #: Os que não têm cenário comum e os de contagem própria: método, registro, filtros e o esperado, como acima.
 OUTROS: dict[str, tuple[str, str, Callable[[], None], dict[str, Any], tuple[int, str, int]]] = {
     "stm": ("stm", "cjsg", lambda: stm.add_page(TERMO, 1, "results_normal_page_01.html"), {}, (205, "exato", 1)),
@@ -203,8 +182,8 @@ OUTROS: dict[str, tuple[str, str, Callable[[], None], dict[str, Any], tuple[int,
              tjpe.JANELA, (130, "exato", 1)),
     "tjrr, a última página de cada tabela": ("tjrr", "cjsg", _tjrr, {}, (17130, "exato", 4)),
     "trf3": ("trf3", "cjsg", _trf3, SEMESTRE, (591, "exato", 3)),
-    "tse": ("tse", "cjsg", _tse, {}, (68, "exato", 1)),
-    "tse acima do teto": ("tse", "cjsg", lambda: _tse(50_000), {}, (50_000, "maximo", 1)),
+    "tse": ("tse", "cjsg", tse, {}, (68, "exato", 1)),
+    "tse acima do teto": ("tse", "cjsg", lambda: tse(50_000), {}, (50_000, "maximo", 1)),
     "tjmt acima do teto, sem divisão": (
         "tjmt", "cjsg", lambda: pagina_tjmt(TERMO, 1, "cjsg/results_normal_page_01.json", tamanho_pagina=1),
         {"tamanho_pagina": 1, "auto_chunk": False}, (176931, "maximo", 1)),
@@ -213,10 +192,10 @@ OUTROS: dict[str, tuple[str, str, Callable[[], None], dict[str, Any], tuple[int,
     "tjmg categorizada, sem as listas": (
         "tjmg", "cjsg", _acordaos_do_tjmg("categorizada.html"), {}, (2523, "exato", 3)),
     "tjmg turmas recursais": (
-        "tjmg", "cjsg", _decisoes_do_tjmg("turmas_recursais", "cjsg/turmas_recursais_page_01.html"),
+        "tjmg", "cjsg", decisoes_do_tjmg("turmas_recursais", "cjsg/turmas_recursais_page_01.html"),
         {"base": "turmas_recursais"}, (2, "aproximado", 3)),
     "tjmg cjpg": (
-        "tjmg", "cjpg", _decisoes_do_tjmg("sentencas", "cjpg/sentencas_page_01.html"), {}, (17, "exato", 3)),
+        "tjmg", "cjpg", decisoes_do_tjmg("sentencas", "cjpg/sentencas_page_01.html"), {}, (17, "exato", 3)),
     "tjes monocráticas": (
         "tjes", "cjsg",
         lambda: pagina_tjes(TERMO, 1, "cjsg/results_pje2g_mono_page_01.json", core="pje2g_mono"),
@@ -224,7 +203,7 @@ OUTROS: dict[str, tuple[str, str, Callable[[], None], dict[str, Any], tuple[int,
     "tjes cjpg": (
         "tjes", "cjpg", lambda: pagina_tjes(TERMO, 1, "cjpg/results_normal_page_01.json", core="pje1g"),
         {"tamanho_pagina": TAMANHO_TJES}, (600606, "maximo", 1)),
-    "tjto cjpg": ("tjto", "cjpg", _cjpg_do_tjto, {}, (61261, "maximo", 1)),
+    "tjto cjpg": ("tjto", "cjpg", cjpg_do_tjto, {}, (61261, "maximo", 1)),
 }
 
 
@@ -269,14 +248,7 @@ def test_tjpr_com_a_corte_idh_e_exato():
 # --- a opção
 
 
-def _com_o_metodo() -> list[tuple[str, str]]:
-    return [
-        (sigla, metodo) for sigla in _SCRAPERS for metodo in ("cjsg", "cjpg")
-        if callable(getattr(classe_da_sigla(sigla), metodo, None))
-    ]
-
-
-@pytest.mark.parametrize(("sigla", "metodo"), _com_o_metodo())
+@pytest.mark.parametrize(("sigla", "metodo"), com_o_metodo())
 def test_todo_raspador_tem_a_opcao_e_o_download_a_recusa(sigla, metodo):
     """Raspador novo com ``cjsg`` ou ``cjpg`` já nasce com a contagem; o ``*_download`` não conta."""
     classe = classe_da_sigla(sigla)
