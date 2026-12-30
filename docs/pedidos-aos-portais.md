@@ -93,7 +93,7 @@ A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arqui
 
 ## O mesmo raspador em várias buscas no TJPB
 
-O código de segurança do formulário do TJPB é pedido uma vez por raspador, e não por busca. Para procurar vários processos, crie `jus.scraper("tjpb")` uma vez e use o mesmo em todas as buscas: a partir da segunda, cada uma custa um pedido, e não dois. A pausa (`sleep_time`) vale também entre uma busca e outra.
+O código de segurança do formulário do TJPB é pedido uma vez por raspador, e não por busca. Para procurar vários processos, crie `jus.scraper("tjpb")` uma vez e use o mesmo em todas as buscas: a partir da segunda, cada uma custa um pedido, e não dois. A pausa (`sleep_time`) vale também entre uma busca e outra, como nos outros tribunais (no TSE, a pausa da busca é sempre de 1 segundo).
 
 ## O que só vem se você pedir
 

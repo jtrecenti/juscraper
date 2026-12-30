@@ -185,7 +185,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
     def _baixar_cjsg(self, inp: InputCJSGTSE, retomada: Retomada | None) -> list:
         return _download_mod.baixar_paginas_da_busca(
             inp,
-            request_fn=self._request_with_retry,
+            request_fn=self.intervalo_entre_pedidos.em_cada(_download_mod.INTERVALO_BUSCA, self._request_with_retry),
             gerar_token=self._gerador_de_token(HCAPTCHA_DO_TSE),
             retomada=retomada,
             catalogos=self._catalogos,

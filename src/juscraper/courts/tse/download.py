@@ -34,7 +34,6 @@ from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_c
 from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, RetryExhaustedError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError, ErroComMotivo
 from juscraper.core.http import RequestFn
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
 from juscraper.schemas.cjsg import informado
 from juscraper.utils.catalogo import ler_lista
@@ -321,7 +320,8 @@ def baixar_paginas_da_busca(
 
     Args:
         inp: Entrada validada de ``cjsg``, com as datas já em ``dd/mm/aaaa``.
-        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        request_fn: HTTP callable que aplica retry + ``raise_for_status``, já com a pausa de
+            :data:`INTERVALO_BUSCA` em cada pedido.
         gerar_token: Devolve um token novo do hCaptcha a cada chamada.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
@@ -339,26 +339,21 @@ def baixar_paginas_da_busca(
         As decisões do JSON da API, na ordem das páginas.
     """
     url = busca_url(inp.tribunal)
-    # O token sai antes da espera do intervalo, que só cerca o pedido: o tempo
-    # do hCaptcha (até 2 s) abate da pausa entre as páginas, em vez de somar a ela.
-    intervalo = IntervaloEntrePedidos()
-
     # Na primeira página, e não antes: a pasta de retomada completa não pede nada.
     conferido = functools.cache(
-        lambda: conferir_classe(inp, intervalo.em_cada(INTERVALO_BUSCA, request_fn), catalogos or CatalogosLidos())
+        lambda: conferir_classe(inp, request_fn, catalogos or CatalogosLidos())
     )
 
     def _fetch_page(pagina: int) -> dict:
         com_siglas = conferido()
         for _ in range(TOKENS_POR_RECUSA):
+            # O token sai antes da espera, que está em ``request_fn``: o tempo do hCaptcha (até 2 s) abate da pausa
+            # entre as páginas, em vez de somar a ela.
             corpo = _corpo_com_token_novo(com_siglas, pagina, gerar_token(), gerar_token)
-            with intervalo.pedido(INTERVALO_BUSCA):
-                try:
-                    resp = request_fn(
-                        "POST", url, headers=CABECALHOS_DA_BUSCA, perfil="cjsg", kwargs_da_tentativa=corpo
-                    )
-                except RetryExhaustedError as exc:
-                    raise ServidorDaBuscaError(exc.status_code, exc.attempts, pagina) from exc
+            try:
+                resp = request_fn("POST", url, headers=CABECALHOS_DA_BUSCA, perfil="cjsg", kwargs_da_tentativa=corpo)
+            except RetryExhaustedError as exc:
+                raise ServidorDaBuscaError(exc.status_code, exc.attempts, pagina) from exc
             dados = exigir_json(resp, dict)
             mensagem = dados.get("mensagem")
             if not mensagem:
@@ -380,8 +375,7 @@ def baixar_paginas_da_busca(
         OpcoesDoLaco[dict](
             tribunal="TSE",
             ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas)),
-            sleep_time=0,
-            intervalo=intervalo,
+            sleep_time=0,  # a pausa é a de ``request_fn``
             teto=MAX_RESULTADOS // inp.tamanho_pagina,
             itens_da_pagina=_RESPOSTA.itens_da_pagina,
             itens="decisões",

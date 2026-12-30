@@ -124,7 +124,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
         # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             gerar_token = self._gerador_de_token(_turnstile.TURNSTILE_DO_TJGO)
-            return self._com_pedidos(_download_mod.cjsg_download, inp, gerar_token=gerar_token)(retomada)
+            # Sem a pausa dentro da página: o token da nova tentativa sai antes do pedido, e envelheceria nela.
+            return self._com_pedidos(
+                _download_mod.cjsg_download, inp, gerar_token=gerar_token, request_fn=self._request_with_retry
+            )(retomada)
 
     @overload
     def cjsg(

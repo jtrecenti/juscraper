@@ -123,7 +123,7 @@ def test_modal_sem_charset_e_lido_em_utf8():
 
 @responses.activate
 def test_lotes_esperam_o_sleep_time_entre_os_pedidos(pausas):
-    """Entre as pautas, entre as movimentações e entre os modais de dois itens, a mesma espera."""
+    """Entre os dois itens de cada lote, e entre um lote e o seguinte, a mesma espera."""
     pauta = amostra_json("pautas/pauta_38_processos.json")
     add_pauta(SESSAO_GRANDE, 0, pauta)
     add_pauta(OUTRA_SESSAO, 0, pauta)
@@ -136,9 +136,9 @@ def test_lotes_esperam_o_sleep_time_entre_os_pedidos(pausas):
     stm.pautas([SESSAO_GRANDE, OUTRA_SESSAO])
     assert pausas == [3]
     stm.movimentacoes([COM_DOCUMENTO, COMPLEMENTO_E_DOCUMENTO])
-    assert pausas == [3, 3]
+    assert pausas == [3] * 3
     stm.baixar_modais([ID], tipos=["notas", "thesaurus"])
-    assert pausas == [3, 3, 3]
+    assert pausas == [3] * 5
 
 
 @responses.activate

@@ -209,15 +209,16 @@ class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin, PublicacoesMixin):
     def _buscar(self, payload: dict, pagina: int | None = None) -> dict:
         # O cookie so e obtido quando o WAF desafia: desde novembro de 2026 o portal
         # responde sem desafio e nao emite mais o aws-waf-token.
-        resp = _waf.requisitar_com_renovacao(
-            self._request_with_retry,
-            "POST",
-            BASE_URL,
-            _waf.WafDoPortal(self._renovar_token, "STF"),
-            on_response=partial(_levantar_limite_da_api, pagina=pagina),
-            json=payload,
-            perfil="cjsg",
-        )
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            resp = _waf.requisitar_com_renovacao(
+                self._request_with_retry,
+                "POST",
+                BASE_URL,
+                _waf.WafDoPortal(self._renovar_token, "STF"),
+                on_response=partial(_levantar_limite_da_api, pagina=pagina),
+                json=payload,
+                perfil="cjsg",
+            )
         dados = _pagination.exigir_pagina(
             _corpo_json.exigir_json(resp, dict, url=BASE_URL), _resposta_da_busca(), pagina=pagina, url=BASE_URL
         )
@@ -306,7 +307,7 @@ class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin, PublicacoesMixin):
             _schemas.InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
             pesquisa, kwargs,
         )
-        return _coleta_mod.Coleta(self._buscar, self.sleep_time, inp, limites).run()
+        return _coleta_mod.Coleta(self._buscar, inp, limites).run()
 
     def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> dict[str, int]:
         """Conta os resultados de uma busca, separados por tipo de documento, numa requisição só.
