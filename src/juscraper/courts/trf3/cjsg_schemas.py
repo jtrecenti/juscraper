@@ -14,6 +14,7 @@ from ...common.avisos import avisar
 from ...common.opcoes import PELO_NOME_DA_OPCAO, SEM_CONFERENCIA
 from ...common.texto import chave_de_comparacao
 from ...schemas import (
+    CountOnlyMixin,
     InteiroPositivo,
     OutputCJSGBase,
     RetomadaMixin,
@@ -99,7 +100,8 @@ def _caso_com_letra_ou_numero(valor: object) -> object:
     return valor
 
 
-class InputCJSGTRF3(SearchBase, InstanciasMixin, UmaDataSoMixin, RetomadaMixin):
+# pylint: disable-next=too-many-ancestors  # filtros por mixins
+class InputCJSGTRF3(SearchBase, InstanciasMixin, UmaDataSoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TRF3Scraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"

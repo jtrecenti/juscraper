@@ -155,7 +155,7 @@ def test_sem_o_chromium_no_meio_da_busca_a_retomada_entrega_o_que_ja_veio(stf, t
 
     def before(body):
         if body["from"] == 2:
-            raise NavegadorIndisponivelError("STF", "do Chromium", "playwright install chromium")
+            raise NavegadorIndisponivelError("rode `playwright install chromium`", tribunal="STF")
 
     source.before = before
     with pytest.raises(ColetaParcialError, match="playwright install chromium") as erro:

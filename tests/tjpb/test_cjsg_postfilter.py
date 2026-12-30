@@ -5,6 +5,7 @@ The TJPB backend may return rows whose ``dt_ementa`` is outside the window (see
 #195: that filter must work even when only one of the two dates is supplied, and
 must accept any of the canonical input formats (BR, ISO, ``date``).
 """
+import json
 from datetime import date
 
 import pandas as pd
@@ -127,6 +128,18 @@ def test_postfilter_no_dates_is_noop(mocker):
     df = jus.scraper("tjpb").cjsg("dano moral", paginas=1)
 
     assert len(df) == 10  # all hits from the sample
+
+
+@responses.activate
+def test_sem_datas_a_linha_sem_data_julgamento_fica(mocker):
+    """Sem período pedido não há janela a conferir, e a decisão sem data saía da tabela sem aviso."""
+    mocker.patch("time.sleep")
+    pagina = json.loads(_RESULTS_BODY)
+    pagina["hits"][0]["dt_ementa"] = None
+    add_get_classes()
+    responses.post(SEARCH_URL, json=pagina)
+
+    assert len(jus.scraper("tjpb").cjsg("dano moral", paginas=1)) == 10
 
 
 @responses.activate

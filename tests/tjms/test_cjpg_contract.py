@@ -167,7 +167,7 @@ def test_cjpg_count_only_ignora_paginas_com_aviso(tmp_path, mocker):
     _add_pesquisar("dano moral", "cjpg/single_page.html")
     scraper = jus.scraper("tjms", download_path=str(tmp_path))
 
-    with pytest.warns(UserWarning, match="paginas e ignorado quando count_only"):
+    with pytest.warns(UserWarning, match="paginas é ignorado com count_only"):
         n = scraper.cjpg("dano moral", paginas=[2, 3], count_only=True)
 
     assert n == 2

@@ -11,6 +11,7 @@ from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...common.texto import e_codigo
 from ...schemas import (
     AutoChunkMixin,
+    CountOnlyMixin,
     DataJulgamentoMixin,
     OutputCJSGBase,
     RetomadaMixin,
@@ -36,7 +37,7 @@ def _onde_esta_o_id(filtro: str) -> str:
     return f"o campo ``{campo}`` de {url}"
 
 
-class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
+class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJPBScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

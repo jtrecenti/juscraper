@@ -92,8 +92,7 @@ def tabela_de_decisoes(linhas: list[dict], *, com_inteiro_teor: bool = False) ->
     """O DataFrame das linhas de :func:`parse_decisoes`, com ``data_julgamento`` e ``data_publicacao`` em ``date``.
 
     Sem linha, vazio com :data:`COLUNAS_BUSCA_VAZIA`. ``com_inteiro_teor``, a coluna ``inteiro_teor``
-    sai sempre, e a resposta com linhas que não a traz emite aviso. ``n_decisoes`` e ``processos_mesmo_sentido``
-    vêm de :func:`com_decisoes_da_linha`.
+    sai sempre, e a resposta com linhas que não a traz emite aviso.
     """
     df = coerce_iso_date_columns(
         tabela(linhas, COLUNAS_BUSCA_VAZIA), ["data_julgamento", "data_publicacao"], com_hora=True
@@ -105,7 +104,7 @@ def tabela_de_decisoes(linhas: list[dict], *, com_inteiro_teor: bool = False) ->
                 "O portal pode ter mudado."
             )
         df["inteiro_teor"] = None
-    return com_decisoes_da_linha(df)
+    return df
 
 
 def _textos_das_listas(df: pd.DataFrame) -> list[str]:
@@ -117,33 +116,33 @@ def _textos_das_listas(df: pd.DataFrame) -> list[str]:
 
 
 def com_decisoes_da_linha(df: pd.DataFrame) -> pd.DataFrame:
-    """Acrescenta ``n_decisoes`` e ``processos_mesmo_sentido``, lidas das listas de :data:`COLUNAS_MESMO_SENTIDO`."""
+    """Acrescenta ``n_decisoes`` e ``processos_mesmo_sentido``, lidas das listas de :data:`COLUNAS_MESMO_SENTIDO`.
+
+    Avisa quantas linhas valem por mais de uma decisão e quantas têm uma lista que não foi lida.
+    """
+    textos = _textos_das_listas(df)
     processos = [
         [achado.group() for linha in texto.splitlines() if (achado := _DECISAO_DA_LISTA.match(linha))]
-        for texto in _textos_das_listas(df)
+        for texto in textos
     ]
-    return df.assign(
-        n_decisoes=pd.Series([1 + len(p) for p in processos], index=df.index, dtype="int64"),
-        processos_mesmo_sentido=pd.Series(processos, index=df.index, dtype="object"),
-    )
-
-
-def avisar_linhas_com_varias_decisoes(df: pd.DataFrame) -> None:
-    """Avisa quantas linhas de :func:`com_decisoes_da_linha` valem por mais de uma decisão, e quantas são ao todo."""
-    com_lista = df["n_decisoes"] > 1
-    if com_lista.any():
+    com_lista = sum(map(bool, processos))
+    if com_lista:
         avisar(
-            f"STF: {com_lista.sum()} de {len(df)} linha(s) valem por mais de uma decisão, porque o portal junta as "
-            f"iguais: são {df['n_decisoes'].sum()} decisões ao todo. Some n_decisoes para contar e procure o "
-            "processo também em processos_mesmo_sentido.",
+            f"STF: {com_lista} de {len(df)} linha(s) valem por mais de uma decisão, porque o portal junta as "
+            f"iguais: são {len(df) + sum(map(len, processos))} decisões ao todo. Some n_decisoes para contar e "
+            "procure o processo também em processos_mesmo_sentido.",
             LinhaComVariasDecisoesWarning,
         )
-    ilegiveis = sum(bool(texto) and not lida for texto, lida in zip(_textos_das_listas(df), com_lista, strict=True))
+    ilegiveis = sum(map(bool, textos)) - com_lista
     if ilegiveis:
         avisar(
             f"STF: a lista de decisões no mesmo sentido de {ilegiveis} linha(s) não foi lida, e n_decisoes conta a "
             "menos nelas. O portal pode ter mudado."
         )
+    return df.assign(
+        n_decisoes=pd.Series([1 + len(p) for p in processos], index=df.index, dtype="int64"),
+        processos_mesmo_sentido=pd.Series(processos, index=df.index, dtype="object"),
+    )
 
 
 def parse_contagem(resposta: dict) -> dict[str, int]:

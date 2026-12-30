@@ -27,7 +27,7 @@ from juscraper.common.sob_demanda import pd
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
-from ...common.avisos import avisar
+from ...common.contagem_previa import TotalDeResultados, avisar_dos_ignorados
 from ...common.datas import (
     FORMATO_DATA_BR,
     OpcoesDoIntervalo,
@@ -96,12 +96,6 @@ class BuscaDoEsaj:
         )
 
 
-def avisar_paginas_na_contagem(paginas: object) -> None:
-    """O ``count_only`` olha só a página 1: ``paginas`` informado é ignorado, com um aviso."""
-    if paginas is not None:
-        avisar("paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).", UserWarning)
-
-
 def baixar_entrada(busca: BuscaDoEsaj, inp: BaseModel, *, tribunal: str, diretorio: str | Path | None = None) -> str:
     """Baixa a busca numa janela só, com a entrada validada: a pasta das páginas, ou a da ``retomada``.
 
@@ -163,7 +157,7 @@ def dividir_em_janelas(
     Sempre devolve ``(inp, janelas)`` — também com uma janela só ou com
     ``auto_chunk=False`` — para que o download da janela única use ``inp`` sem
     passar pelo pipeline outra vez. Com ``count_only=True``, avisa se
-    ``paginas`` foi informado e o ignora antes da validação do schema; o
+    ``paginas`` ou ``retomada`` vieram e os ignora antes da validação do schema; o
     ``TypeError`` do kwarg desconhecido cita ``<classe>.<endpoint>(count_only=True)``.
     ``auto_chunk`` sai de ``kwargs`` antes do schema, como antes: a entrada
     fica com o default, e a identidade da pasta de ``retomada`` não muda com ele.
@@ -171,7 +165,7 @@ def dividir_em_janelas(
     auto_chunk = kwargs.pop("auto_chunk", True)
     metodo = f"{classe}.{busca.endpoint}()"
     if kwargs.get("count_only", False):
-        avisar_paginas_na_contagem(paginas)
+        avisar_dos_ignorados(paginas=paginas, retomada=kwargs.pop("retomada", None))
         paginas = None
         metodo = f"{classe}.{busca.endpoint}(count_only=True)"
     inp = apply_input_pipeline_search(
@@ -187,14 +181,16 @@ def dividir_em_janelas(
     return inp, validar_intervalo_do_esaj(inp, dividir=bool(auto_chunk))
 
 
-def somar_contagens_por_janela(busca: BuscaDoEsaj, inp: BaseModel, janelas: list[Janela]) -> int:
+def somar_contagens_por_janela(busca: BuscaDoEsaj, inp: BaseModel, janelas: list[Janela]) -> TotalDeResultados:
     """Soma ``busca.contar`` nas ``janelas`` e diz, no erro, qual janela falhou.
+
+    A soma de várias janelas é um máximo: o documento publicado de novo conta em cada uma, e a coleta o traz uma vez.
 
     ``count_only`` para na primeira falha (contagem parcial nao tem uso), mas
     sem a nota o usuario receberia um 404 cru sem saber que datas repetir.
     """
     if len(janelas) == 1:
-        return busca.contar(inp)
+        return TotalDeResultados(busca.contar(inp))
     total = 0
     for win_i, win_f in janelas:
         janela = _janela_da_busca(inp, win_i, win_f)
@@ -203,7 +199,12 @@ def somar_contagens_por_janela(busca: BuscaDoEsaj, inp: BaseModel, janelas: list
         except Exception as exc:
             exc.add_note(f"count_only: falhou a janela de {win_i} a {win_f}.")
             raise
-    return total
+    return TotalDeResultados(
+        total,
+        "maximo",
+        f"A busca foi contada em {len(janelas)} janelas de até um ano, e o documento que se repete entre elas conta em "
+        "cada uma, mas sai uma vez só na tabela.",
+    )
 
 
 def ler_e_apagar_pasta(parse: Callable[[str], pd.DataFrame], path: str) -> pd.DataFrame:
@@ -268,7 +269,6 @@ __all__ = [
     "ESAJ_JANELA_ANOS",
     "BuscaDoEsaj",
     "Janela",
-    "avisar_paginas_na_contagem",
     "baixar_entrada",
     "baixar_janelas",
     "dividir_em_janelas",

@@ -56,7 +56,8 @@ def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None)
         Access token e, quando o SSO o entrega ao navegador, refresh token.
 
     Raises:
-        RuntimeError: Quando não há navegador, a janela é fechada ou o prazo acaba sem token.
+        NavegadorIndisponivelError: Quando não há navegador instalado, ou o informado não existe.
+        RuntimeError: Quando a janela é fechada ou o prazo acaba sem token.
     """
     # Roda em thread interrompível para o Ctrl-C encerrar o navegador e devolver o
     # controle na hora, mesmo durante a abertura ou uma navegação lenta.

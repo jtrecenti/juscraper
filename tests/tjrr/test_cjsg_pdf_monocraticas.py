@@ -41,7 +41,8 @@ _VIEWSTATE_DA_PAGINA_1 = valor_oculto(load_sample("tjrr", "cjsg/step_02_search.h
 
 
 def _cjsg(pasta: Path, paginas: int | range = range(1, 3), **extra) -> pd.DataFrame:
-    return jus.scraper("tjrr", sleep_time=0).cjsg("dano moral", paginas=paginas, diretorio=pasta, **extra)
+    df: pd.DataFrame = jus.scraper("tjrr", sleep_time=0).cjsg("dano moral", paginas=paginas, diretorio=pasta, **extra)
+    return df
 
 
 def _monocraticas(df: pd.DataFrame) -> pd.DataFrame:

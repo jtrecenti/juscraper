@@ -123,7 +123,8 @@ No TJRS, a sigla cobre três origens, que a coluna `nome_tribunal`, a mesma do `
 - `paginas`: as páginas de cada tribunal; `None` (o padrão) baixa todas;
 - `data_julgamento_inicio` e `data_julgamento_fim`;
 - `data_publicacao_inicio` e `data_publicacao_fim`;
-- `retomada`: a pasta da coleta retomável (ver abaixo).
+- `retomada`: a pasta da coleta retomável (ver abaixo);
+- `count_only`: `True` conta as decisões sem baixá-las (ver [Contar antes de baixar](#contar-antes-de-baixar)).
 
 `classe`, `relator` e `orgao_julgador` ficam de fora de propósito. O nome é o mesmo, mas o valor não: o eSAJ recebe o código da lista do portal (`listar_classes()`), o TJPE recebe o código CNJ da classe, outros portais recebem o nome, e o TJMG recebe uma lista de nomes. Para usar esses filtros, chame o `cjsg` de cada tribunal com o valor que ele entende e junte as tabelas:
 
@@ -134,6 +135,27 @@ tjsp = jus.scraper("tjsp").cjsg("dano moral", classe="1234", paginas=1)  # id de
 tjpe = jus.scraper("tjpe").cjsg("dano moral", classe="198", paginas=1)  # código CNJ da apelação cível
 df = pd.concat([tjsp.assign(tribunal="TJSP"), tjpe.assign(tribunal="TJPE")], ignore_index=True)
 ```
+
+(contar-antes-de-baixar)=
+## Contar antes de baixar
+
+Com `count_only=True`, `jus.cjsg` e `jus.cjpg` só perguntam a cada portal quantas decisões a busca tem, e devolvem uma linha por tribunal:
+
+```python
+jus.cjsg(["tjdft", "tjba", "tjpe"], "dano moral", count_only=True)
+```
+
+| tribunal | total | limite | ressalva |
+| --- | --- | --- | --- |
+| TJDFT | 178883 | exato | |
+| TJBA | 1091994 | maximo | O TJBA conta em dobro muitas decisões de 2015 a 2023 (...) |
+| TJPE | 10000 | minimo | (o portal para de contar em 10.000) |
+
+`limite` diz o quanto o número vale como previsão da coleta: `"exato"`, `"minimo"` (a coleta traz ao menos isso), `"maximo"` (isso ou menos) ou `"aproximado"`. `ressalva` diz por quê. Os casos de cada tribunal e o número de pedidos estão em [Convenções da API](api-conventions.md#contagem-antes-da-coleta-count-only).
+
+**Os totais lado a lado não comparam os tribunais.** Eles servem para planejar a coleta, e não para dizer que um tribunal decide mais que outro sobre o tema: uns portais incluem as monocráticas e as turmas recursais, outros não, e cada um lê o termo de um jeito. `jus.cjsg` emite aqui o mesmo `EscoposDiferentesWarning` da busca (ver [Um portal não é igual ao outro](#um-portal-nao-e-igual-ao-outro)).
+
+`paginas` e `retomada` são ignorados, com aviso. O tribunal que falha sai no `ColetaParcialError` do fim, com as contagens dos outros em `.resultado`.
 
 ## O que é conferido antes do primeiro pedido
 
@@ -203,7 +225,7 @@ df = jus.cjpg(
 )
 ```
 
-Aceita `pesquisa`, `paginas`, `data_inicio`, `data_fim` e `retomada`. O período tem nome neutro porque cada portal filtra uma data diferente (ver a tabela abaixo). Os filtros próprios de cada portal (`classe`, `vara` e `assunto` com os ids do eSAJ, `comarca` no TJES e no TJMG, `tipo_documento` no TJTO, `fonte="eproc"` no TJSP) ficam no `cjpg` de cada tribunal, cuja tabela se junta às outras com `pd.concat`.
+Aceita `pesquisa`, `paginas`, `data_inicio`, `data_fim`, `retomada` e `count_only`. O período tem nome neutro porque cada portal filtra uma data diferente (ver a tabela abaixo). Os filtros próprios de cada portal (`classe`, `vara` e `assunto` com os ids do eSAJ, `comarca` no TJES e no TJMG, `tipo_documento` no TJTO, `fonte="eproc"` no TJSP) ficam no `cjpg` de cada tribunal, cuja tabela se junta às outras com `pd.concat`.
 
 Abrem a tabela, nesta ordem:
 

@@ -11,7 +11,6 @@ import pytest
 import juscraper as jus
 from juscraper.courts.stf.exceptions import LinhaComVariasDecisoesWarning
 from juscraper.courts.stf.parse import (
-    avisar_linhas_com_varias_decisoes,
     com_decisoes_da_linha,
     parse_decisoes,
     tabela_de_decisoes,
@@ -29,7 +28,7 @@ def _resposta(nome: str) -> Any:
 def _tabela(nome: str, **campos: object) -> Any:
     linhas = parse_decisoes([_resposta(nome)])
     linhas[0].update(campos)
-    return tabela_de_decisoes(linhas)
+    return com_decisoes_da_linha(tabela_de_decisoes(linhas))
 
 
 def test_a_linha_traz_os_processos_da_lista():
@@ -70,7 +69,7 @@ def test_formatos_da_lista(coluna, texto, processos):
 
 
 def test_busca_vazia_tem_as_colunas():
-    df = tabela_de_decisoes([])
+    df = com_decisoes_da_linha(tabela_de_decisoes([]))
 
     assert df.empty
     assert {"n_decisoes", "processos_mesmo_sentido"} <= set(df.columns)
@@ -115,14 +114,6 @@ def test_sem_lista_nao_avisa(mocker):
     assert set(df["n_decisoes"]) == {1}
 
 
-def test_pagina_gravada_por_versao_anterior_ganha_as_colunas():
-    antiga = _tabela("results_normal_page_02").drop(columns=["n_decisoes", "processos_mesmo_sentido"])
-
-    assert com_decisoes_da_linha(antiga)["n_decisoes"].sum() == len(antiga) + 1
-
-
 def test_lista_em_formato_desconhecido_avisa():
-    df = _tabela("single_page", **{DECISAO: "outro formato, sem processo"})
-
-    with pytest.warns(UserWarning, match="não foi lida"):
-        avisar_linhas_com_varias_decisoes(df)
+    with pytest.warns(UserWarning, match="1 linha.* não foi lida"):
+        _tabela("single_page", **{DECISAO: "outro formato, sem processo"})

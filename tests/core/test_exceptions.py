@@ -99,7 +99,7 @@ def test_desafio_f5_passa_a_propria_mensagem():
         TxtcaptchaAusenteError("TJMG"),
         ExtraAusenteError("playwright", "navegador", uso="o login pelo gov.br", complemento="Ou passe um token."),
         CompressaoNaoSuportadaError(URL, "gzip, br", ("br",)),
-        NavegadorIndisponivelError("STF", "do Chromium", "playwright install chromium", "Ou passe um cookie."),
+        NavegadorIndisponivelError("falta o Chromium", tribunal="STF"),
     ],
     ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "json-forma", "tjmt-json-forma", "retry",
          "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjrs", "pagina-inesperada",
