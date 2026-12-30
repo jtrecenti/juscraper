@@ -9,6 +9,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- Falcão `contar_por_tribunal`: quantos documentos cada tribunal tem numa coleção e num período, num pedido só e sem o teto de 10.000 da busca. O tribunal que parou de mandar decisões ao site aparece com `0`: em novembro de 2026, o TRT14 e o TRT16 não têm nenhum acórdão.
 - STF `listar_decisoes`: as colunas `n_decisoes` e `processos_mesmo_sentido`, para a linha que vale por várias decisões. O portal junta decisões iguais na linha de um dos processos e põe as outras numa lista: quem contava linhas contava a menos, e o processo que só está na lista parecia não julgado. Quando há linhas assim, sai um `LinhaComVariasDecisoesWarning`, subclasse de `UserWarning`. O número de linhas e o de pedidos não mudam.
 - STF `listar_informativos`: os julgados de todos os Informativos do STF desde 1995, com processo, data, relator, ramo do direito, matéria, tese e notícia, a partir da planilha oficial, num pedido só. O `contar_decisoes` só os contava (#1581).
 - STF `listar_noticias`: as notícias do portal do STF desde 2001, com o texto inteiro, por termo e por período. `"ADI 3510"` acha também `(ADI) 3510` e `ADI 3.510`, que a busca do portal com aspas perde (#1583).

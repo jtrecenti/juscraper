@@ -261,7 +261,7 @@ O registro vazio ainda guarda o número do processo no identificador interno, qu
 
 Há também registros que o tribunal não atualiza há anos. Em 27/12/2026, a última atualização era de 2024 ou antes em 62% dos registros do TJTO, 54% dos do TJMG e do TRF2, 52% dos do TJAL e 46% dos do TJSP. A base não distingue o processo encerrado do que andou sem que o tribunal mandasse a novidade.
 
-O campo que diz em que sistema o processo corre também erra. No TRF6, 3.829.380 dos 4.746.512 registros dizem "Projudi", e os 12 processos sorteados estavam no eproc. No TJAM, 4.863.156 dos 4.939.847 dizem "Eproc", e os processos correm no Projudi.
+O campo que diz em que sistema o processo corre também erra. No TRF6, 3.829.380 dos 4.746.512 registros dizem "Projudi", e os 12 processos sorteados estavam no eproc. No STM, os 250 registros sorteados em 28/12/2026 também diziam "Projudi". No TJAM, 4.863.156 dos 4.939.847 dizem "Eproc", e os processos correm no Projudi.
 
 **Por que passa despercebido.** O registro vazio entra no total do tribunal e não aparece em nenhuma busca por número, grau ou data. O registro sem movimento parece o de um processo parado, e o nome do sistema vem preenchido, como um dado qualquer.
 
@@ -768,7 +768,7 @@ As decisões que faltam existem. Em 28/12/2026, procuramos pelo número processo
 
 **O efeito na pesquisa.** Uma série mensal cai a quase zero e volta, sem que se possa dizer que o tribunal julgou menos. A soma do ano também sai menor, e a comparação entre 2023 e 2024 mistura a atividade do tribunal com o que está na base. Antes de ler uma queda, compare com o total de um termo muito comum, como "recurso", no mesmo mês.
 
-*Fonte:* medições de 26/12/2026, no [#1514](https://github.com/jtrecenti/juscraper/pull/1514), e de 27 e 28/12/2026, no [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O `cjsg` do juscraper devolve o que o portal traz, sem aviso: a tabela vazia desses meses não se distingue da busca sem resultado.
+*Fonte:* medições de 26/12/2026, no [#1514](https://github.com/jtrecenti/juscraper/pull/1514), e de 27 e 28/12/2026, no [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O `cjsg` do juscraper devolve o que o portal traz: a tabela vazia desses meses não se distingue da busca sem resultado, e por isso toda busca avisa que o portal só tem uma parte das decisões.
 
 ### Diário que perdeu quase todo o conteúdo e continua no ar
 
@@ -1088,7 +1088,7 @@ Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 conti
 
 **O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado.
 
-*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588) e, no TJPB e na repetição das contagens em 29/12, [#1603](https://github.com/jtrecenti/juscraper/pull/1603). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS e no TJTO, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, ainda não.
+*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588) e, no TJPB e na repetição das contagens em 29/12, [#1603](https://github.com/jtrecenti/juscraper/pull/1603). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS e no TJTO, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, ainda não há aviso, mas o `contar_por_tribunal` conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero ([exemplo](cobertura-por-tribunal.md#conferir-os-tribunais-do-trabalho-antes-de-coletar)).
 
 ### O primeiro grau que entra na busca de um mês para o outro
 
@@ -1107,7 +1107,7 @@ Separamos o primeiro grau pelo nome do órgão, e alguns órgãos podem ter fica
 
 **O efeito na pesquisa.** O número de decisões mais que dobra de um mês para o outro, e o salto não é do tribunal. Para comparar períodos, filtre o tipo: os acórdãos do Tribunal e das turmas foram 14.393 em novembro de 2025 e 19.013 em novembro de 2026.
 
-*Fonte:* contagens de 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). No juscraper, o filtro é `tipo_documento`.
+*Fonte:* contagens de 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). No juscraper, o filtro é `tipo_documento`, e a busca de todos os tipos que alcança novembro de 2026, no inteiro teor ou sem termo, avisa do salto.
 
 ### Busca no inteiro teor que não lê as decisões do sistema novo
 
