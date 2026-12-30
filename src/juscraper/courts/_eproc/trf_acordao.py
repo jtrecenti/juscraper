@@ -66,4 +66,4 @@ def conteudo_do_documento(tribunal: str, resposta: requests.Response, id_jurispr
         return conteudo
     if _SEM_TEXTO.search(conteudo):
         raise InteiroTeorIndisponivelError(tribunal, id_jurisprudencia)
-    raise erro_sem_documento(tribunal, "baixar_acordao", resposta, id_jurisprudencia)
+    raise erro_sem_documento(tribunal, "baixar_acordaos", resposta, id_jurisprudencia)

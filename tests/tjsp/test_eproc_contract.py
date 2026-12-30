@@ -685,7 +685,7 @@ def test_lote_sobre_a_tabela_do_eproc_marca_cada_linha(tjsp, metodo, busca, samp
 @responses.activate
 def test_acordaos_por_processo_de_ambos_baixa_so_a_linha_do_esaj(tjsp, mocker):
     """A linha do eproc tem ``processo`` e ``data_julgamento``, mas não vai à consulta do eSAJ."""
-    baixar = mocker.patch.object(TJSPScraper, "baixar_acordao_por_processo", return_value="acordao.pdf")
+    baixar = mocker.patch.object(TJSPScraper, "_baixar_acordao_por_processo", return_value="acordao.pdf")
     tabela = pd.DataFrame({
         "processo": ["1000000-00.2024.8.26.0100", "4007440-32.2025.8.26.0477"],
         "data_julgamento": ["10/12/2026", "10/12/2026"],

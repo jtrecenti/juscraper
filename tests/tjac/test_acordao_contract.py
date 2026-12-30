@@ -1,4 +1,4 @@
-"""Contratos de ``baixar_acordao_por_processo`` no TJAC, pela movimentação do processo.
+"""Contratos de ``baixar_acordaos_por_processo`` no TJAC, pela movimentação do processo.
 
 Samples de ``tests/fixtures/capture/tjac.py``: o processo
 0700021-98.2018.8.01.0001 tem dois acórdãos, a apelação (julgada em
@@ -28,6 +28,7 @@ from juscraper.courts._esaj.acordao import (
     RespostaNaoPdfError,
 )
 from juscraper.courts._esaj.pasta import parse_parametros_pasta, tipo_documento
+from tests._baixar_um import baixar_um
 from tests._helpers import PDF_FALSO, chamadas_para, load_sample, params_enviados, registrar_rota_acordao, url_enviada
 from tests.tjac._acordao_contract import CNJ
 
@@ -45,7 +46,7 @@ def tjac(tmp_path, mocker):
 def test_baixa_acordao_da_apelacao_pela_data_de_julgamento(tjac, tmp_path):
     registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
 
-    caminho = tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+    caminho = baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="13/04/2026")
 
     assert caminho == str(tmp_path / "acordaos" / f"07000219820188010001_{CD_PROCESSO}_8.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
@@ -66,7 +67,7 @@ def test_pula_documentos_com_senha_e_aceita_acordao_de_embargos(tjac, caplog):
     registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
 
     with caplog.at_level(logging.WARNING, logger="juscraper._esaj.acordao"):
-        caminho = tjac.baixar_acordao_por_processo(CNJ, "22/04/2026")
+        caminho = baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="22/04/2026")
 
     assert caminho.endswith(f"_{CD_PROCESSO}_33.pdf")
     verificados = [
@@ -86,7 +87,7 @@ def test_sem_documento_com_senha_antes_nao_avisa(tjac, caplog):
     registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
 
     with caplog.at_level(logging.WARNING, logger="juscraper._esaj.acordao"):
-        tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+        baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="13/04/2026")
 
     assert not [r for r in caplog.records if r.levelno == logging.WARNING]
 
@@ -102,7 +103,7 @@ def test_sem_acordao_depois_da_data_explica_documentos_com_senha(tjac, tmp_path)
     )
 
     with pytest.raises(AcordaoNaoEncontradoError, match=r"29/10/2026.*1 pede\(m\) a senha do processo"):
-        tjac.baixar_acordao_por_processo(CNJ, "29/10/2026")
+        baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="29/10/2026")
 
     assert not (tmp_path / "acordaos").exists()
 
@@ -112,7 +113,7 @@ def test_processo_fora_da_consulta_publica(tjac):
     registrar_rota_acordao("tjac", "sem_informacoes", BASE, "cposg5/")
 
     with pytest.raises(ProcessoNaoEncontradoError, match="segredo de justiça") as erro:
-        tjac.baixar_acordao_por_processo("0700000-00.2026.8.01.0001", "01/01/2026")
+        baixar_um(tjac.baixar_acordaos_por_processo, processo="0700000-00.2026.8.01.0001", data_julgamento="01/01/2026")
 
     assert erro.value.motivo == "nao_encontrado"
 
@@ -128,7 +129,7 @@ def test_resposta_que_nao_e_pdf_nao_vira_arquivo(tjac, tmp_path):
     registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
 
     with pytest.raises(RespostaNaoPdfError, match="Sessão expirada"):
-        tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+        baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="13/04/2026")
 
     assert not list(tmp_path.rglob("*.pdf"))
 
@@ -176,7 +177,7 @@ def test_baixar_acordaos_por_processo_exige_colunas_do_cjsg(tjac):
 @pytest.mark.parametrize("data", ["2026-13-01", "ontem", 20260413, "31/02/2026", pd.NaT, float("nan"), None, ""])
 def test_data_de_julgamento_invalida(tjac, data):
     with pytest.raises(EntradaInvalidaError, match="data_julgamento inválida") as erro:
-        tjac.baixar_acordao_por_processo(CNJ, data)
+        baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento=data)
 
     assert erro.value.motivo == "entrada_invalida"
     assert issubclass(EntradaInvalidaError, ValueError)
@@ -185,7 +186,7 @@ def test_data_de_julgamento_invalida(tjac, data):
 @pytest.mark.parametrize("processo", [float("nan"), None, 700021982018801000, "0700021-98.2018.8.01"])
 def test_processo_invalido(tjac, processo):
     with pytest.raises(EntradaInvalidaError, match="processo inválido"):
-        tjac.baixar_acordao_por_processo(processo, "13/04/2026")
+        baixar_um(tjac.baixar_acordaos_por_processo, processo=processo, data_julgamento="13/04/2026")
 
 
 @responses.activate
@@ -214,7 +215,9 @@ def test_baixar_acordaos_por_processo_registra_entrada_invalida_e_segue(tjac):
 def test_data_de_julgamento_aceita_date_e_formatos_canonicos(tjac, data):
     registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
 
-    assert tjac.baixar_acordao_por_processo(CNJ, data).endswith(f"_{CD_PROCESSO}_8.pdf")
+    assert baixar_um(
+        tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento=data
+    ).endswith(f"_{CD_PROCESSO}_8.pdf")
 
 
 @pytest.mark.parametrize(
@@ -237,7 +240,7 @@ def test_pagina_fora_do_formato_levanta_resposta_inesperada(tjac, rota, corpo, m
     registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
 
     with pytest.raises(RespostaInesperadaError, match=mensagem):
-        tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+        baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="13/04/2026")
 
 
 @responses.activate
@@ -252,7 +255,7 @@ def test_url_da_pasta_em_outro_host_nao_e_seguida(tjac, tmp_path):
     registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
 
     with pytest.raises(RespostaInesperadaError, match="documento 8 não devolveu a URL"):
-        tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+        baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="13/04/2026")
 
     assert not [c for c in responses.calls if urlparse(c.request.url).hostname == "outro.host"]
     assert not list(tmp_path.rglob("*.pdf"))
@@ -341,7 +344,7 @@ def test_link_de_documento_sem_cddocumento_levanta_resposta_inesperada(tjac):
     registrar_rota_acordao("tjac", "dois_acordaos", BASE, "cposg5/")
 
     with pytest.raises(RespostaInesperadaError, match="link de documento sem cddocumento"):
-        tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+        baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="13/04/2026")
 
     assert not chamadas_para("verificarAcessoMovimentacao.do")
 
@@ -376,7 +379,7 @@ def test_acordao_ja_baixado_nao_pede_a_pasta_nem_o_pdf(tjac, tmp_path):
     destino.parent.mkdir()
     destino.write_bytes(PDF_FALSO)
 
-    caminho = tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+    caminho = baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="13/04/2026")
 
     assert caminho == str(destino)
     assert not chamadas_para("verificarAcessoMovimentacao.do")
@@ -391,7 +394,7 @@ def test_acordao_vazio_ou_html_no_destino_e_baixado_de_novo(tjac, tmp_path, queb
     destino.parent.mkdir()
     destino.write_bytes(quebrado)
 
-    tjac.baixar_acordao_por_processo(CNJ, "13/04/2026")
+    baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="13/04/2026")
 
     assert len(chamadas_para("getPDF.do")) == 1
     assert destino.read_bytes() == PDF_FALSO
@@ -418,7 +421,7 @@ def test_acordao_ja_baixado_ainda_avisa_dos_documentos_com_senha_antes(tjac, tmp
     destino.write_bytes(PDF_FALSO)
 
     with caplog.at_level(logging.WARNING, logger="juscraper._esaj.acordao"):
-        caminho = tjac.baixar_acordao_por_processo(CNJ, "22/04/2026")
+        caminho = baixar_um(tjac.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="22/04/2026")
 
     assert caminho == str(destino)
     assert not chamadas_para("getPDF.do")

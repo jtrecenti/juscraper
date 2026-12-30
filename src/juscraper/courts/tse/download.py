@@ -165,7 +165,6 @@ class LimiteDeRequisicoesError(_ErroDaDecisao):
 class CodigoInvalidoError(EntradaInvalidaError):
     """``codigo_decisao`` não é inteiro nem texto só de dígitos; nada é pedido.
 
-    Herda de ``ValueError`` porque é erro de argumento em ``baixar_inteiro_teor``;
     ``baixar_inteiros_teores`` o converte em linha de falha.
     """
 

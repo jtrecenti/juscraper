@@ -103,7 +103,7 @@ def extensao_do_arquivo(resposta: requests.Response, hash_: str) -> str:
     raise PaginaInesperadaError(
         f"TJBA: a resposta ao hash {hash_} não é o inteiro teor (HTML, PDF ou DOC); nada foi gravado.",
         tribunal="TJBA",
-        etapa="baixar_acordao",
+        etapa="baixar_acordaos",
         url=resposta.url,
     )
 

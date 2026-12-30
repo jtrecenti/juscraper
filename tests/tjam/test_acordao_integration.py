@@ -1,4 +1,4 @@
-"""Integração de ``baixar_acordao_por_processo`` e ``baixar_acordaos_por_processo`` do TJAM.
+"""Integração de ``baixar_acordaos_por_processo`` do TJAM.
 
 O processo é o do sample ``apelacao`` de ``test_acordao_contract.py``:
 0696361-10.2021.8.04.0001, julgado em 26/05/2025, pela consulta de 2º grau em
@@ -22,12 +22,6 @@ JULGAMENTO = "26/05/2025"
 @pytest.fixture(scope="module")
 def tjam() -> TJAMScraper:
     return jus.scraper("tjam")
-
-
-def test_baixar_acordao_por_processo(tjam: TJAMScraper, tmp_path):
-    caminho = tjam.baixar_acordao_por_processo(APELACAO, JULGAMENTO, diretorio=str(tmp_path))
-
-    assert Path(caminho).read_bytes().startswith(b"%PDF")
 
 
 def test_baixar_acordaos_por_processo(tjam: TJAMScraper, tmp_path):

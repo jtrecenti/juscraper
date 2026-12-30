@@ -9,6 +9,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts.tse.download import LimiteDeRequisicoesError
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample_bytes
 from tests.tse._inteiro_teor_contract import PDF_PURO, TEXTO, _registrar
 
@@ -92,7 +93,7 @@ def test_excesso_de_requisicoes_diz_o_codigo(tmp_path):
     _registrar("3522031", load_sample_bytes("tse", "inteiro_teor/excesso_requisicoes.txt"), TEXTO)
 
     with pytest.raises(LimiteDeRequisicoesError) as erro:
-        jus.scraper("tse").baixar_inteiro_teor(3522031, diretorio=str(tmp_path))
+        baixar_um(jus.scraper("tse").baixar_inteiros_teores, str(tmp_path), codigo_decisao=3522031)
 
     assert erro.value.codigo_decisao == "3522031"
     assert str(erro.value).startswith("Decisão 3522031: o TSE recusou o pedido por excesso de requisições")

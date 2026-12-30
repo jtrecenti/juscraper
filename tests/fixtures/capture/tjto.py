@@ -9,7 +9,7 @@ Run from repo root::
 Saves the Solr-style HTML responses for each public method (cjsg, cjpg)
 plus two ``ementa_<uuid>.json`` payloads from the ``ementa.php`` endpoint
 that powers ``cjsg_ementa(uuid)``, and one ``documento_<uuid>.html`` from the
-``documento.php`` that ``baixar_acordao(uuid)`` saves (the first of the two
+``documento.php`` that ``baixar_acordaos`` saves (the first of the two
 UUIDs, whose ementa the tests compare with the document).
 
 A captura completa faz 13 buscas, 2 GETs de ementa e 1 de documento. O AWS WAF do TJTO
@@ -202,7 +202,7 @@ def _capture_ementas(session: requests.Session, uuids: list[str], padroes: list[
 
 
 def _capture_documento(session: requests.Session, uuids: list[str], padroes: list[str] | None) -> None:
-    """Capture o inteiro teor (``documento.php``) do primeiro de ``uuids``, como ``baixar_acordao`` o grava."""
+    """Capture o inteiro teor (``documento.php``) do primeiro de ``uuids``, como ``baixar_acordaos`` o grava."""
     out = samples_dir_for("tjto", "cjsg")
     if not uuids:
         return
@@ -212,7 +212,7 @@ def _capture_documento(session: requests.Session, uuids: list[str], padroes: lis
         return
     response = session.get(DOCUMENTO_URL, params={"uuid": uuid}, timeout=60)
     response.raise_for_status()
-    conteudo = conteudo_do_documento(response, uuid)  # a mesma conferência de baixar_acordao
+    conteudo = conteudo_do_documento(response, uuid)  # a mesma conferência de baixar_acordaos
     dump(out / filename, conteudo)
     logger.info("[tjto/cjsg] wrote %s (bytes=%s)", filename, len(conteudo))
 

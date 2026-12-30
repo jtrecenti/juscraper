@@ -8,6 +8,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts.tse.download import INTEIRO_TEOR_URL, InteiroTeorIndisponivelError, LimiteDeRequisicoesError
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample_bytes, relogio_do_intervalo
 from tests.tse._inteiro_teor_contract import PDF_PURO, TEXTO, _registrar
 
@@ -22,7 +23,7 @@ def _pdfs(pasta: Path) -> list[Path]:
 def test_pdf_puro_e_gravado_como_veio(tmp_path):
     _registrar("2972172", PDF_PURO)
 
-    caminho = jus.scraper("tse").baixar_inteiro_teor(2972172, diretorio=str(tmp_path))
+    caminho = baixar_um(jus.scraper("tse").baixar_inteiros_teores, str(tmp_path), codigo_decisao=2972172)
 
     assert Path(caminho) == tmp_path / "inteiro_teor" / "2972172.pdf"
     assert Path(caminho).read_bytes() == PDF_PURO
@@ -34,7 +35,7 @@ def test_envelope_multipart_e_desembrulhado(tmp_path):
     assert ENVELOPE.startswith(b"--")
     _registrar("3522031", ENVELOPE)
 
-    caminho = jus.scraper("tse").baixar_inteiro_teor("3522031", diretorio=str(tmp_path))
+    caminho = baixar_um(jus.scraper("tse").baixar_inteiros_teores, str(tmp_path), codigo_decisao="3522031")
 
     gravado = Path(caminho).read_bytes()
     assert gravado.startswith(b"%PDF-")
@@ -48,7 +49,7 @@ def test_envelope_multipart_e_desembrulhado(tmp_path):
 def test_codigo_inteiro_do_numpy_e_float_inteiro_sao_aceitos(codigo, tmp_path):
     _registrar("2972172", PDF_PURO)
 
-    caminho = jus.scraper("tse").baixar_inteiro_teor(codigo, diretorio=str(tmp_path))
+    caminho = baixar_um(jus.scraper("tse").baixar_inteiros_teores, str(tmp_path), codigo_decisao=codigo)
 
     assert Path(caminho).name == "2972172.pdf"
 
@@ -59,7 +60,7 @@ def test_status_retentavel_ganha_uma_nova_tentativa_depois_do_intervalo(mocker, 
     responses.add(responses.GET, f"{INTEIRO_TEOR_URL}/2972172", status=503)
     _registrar("2972172", PDF_PURO)
 
-    jus.scraper("tse").baixar_inteiro_teor(2972172, diretorio=str(tmp_path))
+    baixar_um(jus.scraper("tse").baixar_inteiros_teores, str(tmp_path), codigo_decisao=2972172)
 
     espera.assert_called_once_with(10.0)
 
@@ -69,7 +70,7 @@ def test_sem_diretorio_grava_em_download_path(tmp_path):
     _registrar("2972172", PDF_PURO)
     tse = jus.scraper("tse", download_path=str(tmp_path))
 
-    caminho = tse.baixar_inteiro_teor(2972172)
+    caminho = baixar_um(tse.baixar_inteiros_teores, codigo_decisao=2972172)
 
     assert Path(caminho) == tmp_path / "inteiro_teor" / "2972172.pdf"
 
@@ -79,7 +80,7 @@ def test_codigo_inexistente_levanta_erro_e_nao_grava(tmp_path):
     _registrar("1", load_sample_bytes("tse", "inteiro_teor/codigo_inexistente.txt"), TEXTO)
 
     with pytest.raises(InteiroTeorIndisponivelError, match="SitDoc") as erro:
-        jus.scraper("tse").baixar_inteiro_teor(1, diretorio=str(tmp_path))
+        baixar_um(jus.scraper("tse").baixar_inteiros_teores, str(tmp_path), codigo_decisao=1)
 
     assert not isinstance(erro.value, LimiteDeRequisicoesError)
     assert erro.value.codigo_decisao == "1"
@@ -92,7 +93,7 @@ def test_excesso_de_requisicoes_levanta_erro_proprio(tmp_path):
     _registrar("3522031", load_sample_bytes("tse", "inteiro_teor/excesso_requisicoes.txt"), TEXTO)
 
     with pytest.raises(LimiteDeRequisicoesError, match="Excesso de requisições"):
-        jus.scraper("tse").baixar_inteiro_teor(3522031, diretorio=str(tmp_path))
+        baixar_um(jus.scraper("tse").baixar_inteiros_teores, str(tmp_path), codigo_decisao=3522031)
 
     assert len(responses.calls) == 1
     assert _pdfs(tmp_path) == []
@@ -103,7 +104,7 @@ def test_envelope_cortado_nao_e_gravado(tmp_path):
     _registrar("3522031", ENVELOPE[: len(ENVELOPE) // 2])
 
     with pytest.raises(InteiroTeorIndisponivelError, match="sem PDF"):
-        jus.scraper("tse").baixar_inteiro_teor(3522031, diretorio=str(tmp_path))
+        baixar_um(jus.scraper("tse").baixar_inteiros_teores, str(tmp_path), codigo_decisao=3522031)
 
     assert _pdfs(tmp_path) == []
 
@@ -114,7 +115,7 @@ def test_envelope_cortado_nao_e_gravado(tmp_path):
 )
 def test_codigo_invalido_e_recusado_antes_do_pedido(codigo, tmp_path):
     with pytest.raises(ValueError, match="codigo_decisao"):
-        jus.scraper("tse").baixar_inteiro_teor(codigo, diretorio=str(tmp_path))
+        baixar_um(jus.scraper("tse").baixar_inteiros_teores, str(tmp_path), codigo_decisao=codigo)
 
     assert len(responses.calls) == 0
 
@@ -126,8 +127,8 @@ def test_instancias_diferentes_dividem_o_intervalo(mocker, tmp_path):
     _registrar("3522031", ENVELOPE)
     pausas = relogio_do_intervalo(mocker, 100.0, 103.0, 110.0)
 
-    jus.scraper("tse").baixar_inteiro_teor(2972172, diretorio=str(tmp_path))
-    jus.scraper("tse", sleep_time=5).baixar_inteiro_teor(3522031, diretorio=str(tmp_path))
+    baixar_um(jus.scraper("tse").baixar_inteiros_teores, str(tmp_path), codigo_decisao=2972172)
+    baixar_um(jus.scraper("tse", sleep_time=5).baixar_inteiros_teores, str(tmp_path), codigo_decisao=3522031)
 
     # Vale o ``sleep_time`` da instância que faz o pedido: faltam 2 dos 5 s.
     assert pausas == [2.0]
@@ -247,7 +248,7 @@ def test_lote_erro_ao_gravar_vira_linha_e_preserva_o_que_ja_baixou(tmp_path):
 @pytest.mark.parametrize("codigo", ["2972172", 2972172, np.int64(2972172), 2972172.0])
 def test_lote_recusa_um_codigo_solto(codigo):
     # Um texto seria percorrido caractere a caractere, um pedido por dígito.
-    with pytest.raises(TypeError, match="baixar_inteiro_teor"):
+    with pytest.raises(TypeError, match="passe uma lista com ele"):
         jus.scraper("tse").baixar_inteiros_teores(codigo)
 
     assert len(responses.calls) == 0
@@ -324,7 +325,7 @@ def test_arquivo_vazio_ou_html_no_destino_e_baixado_de_novo(tmp_path, quebrado):
     destino.parent.mkdir()
     destino.write_bytes(quebrado)
 
-    jus.scraper("tse").baixar_inteiro_teor(2972172, diretorio=tmp_path)
+    baixar_um(jus.scraper("tse").baixar_inteiros_teores, tmp_path, codigo_decisao=2972172)
 
     assert len(responses.calls) == 1
     assert destino.read_bytes() == PDF_PURO

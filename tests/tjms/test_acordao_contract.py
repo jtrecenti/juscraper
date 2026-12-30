@@ -1,4 +1,4 @@
-"""Contratos offline de ``TJMSScraper.baixar_acordao`` e ``baixar_acordaos`` (#466).
+"""Contratos offline de ``TJMSScraper.baixar_acordaos`` (#466).
 
 O código é o de :mod:`juscraper.courts._esaj.acordao_cjsg`, que o TJCE também
 usa; validação dos códigos, erros de rede e colunas exigidas estão em
@@ -24,6 +24,7 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.core.download import MARCA_DO_CAS, PAGINAS_NO_LUGAR_DO_PDF
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
+from tests._baixar_um import baixar_um
 from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
 from tests.tjms._acordao_contract import CD_ACORDAO, CD_FORO, DIAGNOSTICO_RECAPTCHA, GET_ARQUIVO, RECAPTCHA, _cjsg
 
@@ -58,7 +59,9 @@ def test_baixar_acordao_grava_o_pdf_de_get_arquivo(tjms, tmp_path):
     _registrar()
     linha = _cjsg().iloc[0]
 
-    caminho = tjms.baixar_acordao(linha.cd_acordao, linha.cd_foro, diretorio=str(tmp_path / "destino"))
+    caminho = baixar_um(
+        tjms.baixar_acordaos, str(tmp_path / "destino"), cd_acordao=linha.cd_acordao, cd_foro=linha.cd_foro
+    )
 
     assert caminho == str(tmp_path / "destino" / "acordaos" / f"{CD_ACORDAO}.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
@@ -71,7 +74,7 @@ def test_baixar_acordao_recusa_pagina_de_captcha(tjms, tmp_path):
     _registrar(body=load_sample_bytes(*RECAPTCHA), content_type="text/html;charset=UTF-8")
 
     with pytest.raises(DocumentoNaoPdfError, match="nada foi gravado") as erro:
-        tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
+        baixar_um(tjms.baixar_acordaos, cd_acordao=CD_ACORDAO, cd_foro=CD_FORO)
 
     assert erro.value.motivo == "nao_pdf"
     assert DIAGNOSTICO_RECAPTCHA in str(erro.value)
@@ -85,7 +88,7 @@ def test_baixar_acordao_diz_que_o_esaj_desviou_para_o_login_do_cas(tjms, tmp_pat
     _registrar(body=load_sample_bytes(*SEM_CASCHECKED), content_type="text/html;charset=UTF-8")
 
     with pytest.raises(DocumentoNaoPdfError, match="nada foi gravado") as erro:
-        tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
+        baixar_um(tjms.baixar_acordaos, cd_acordao=CD_ACORDAO, cd_foro=CD_FORO)
 
     assert erro.value.motivo == "nao_pdf"
     assert str(erro.value) == (
@@ -150,7 +153,7 @@ def test_baixar_acordao_aceita_o_float_inteiro_do_numpy(tjms, tmp_path):
     """A célula de uma coluna ``float32`` (de parquet, por exemplo) é ``np.float32``, que não é ``float``."""
     _registrar()
 
-    caminho = tjms.baixar_acordao(np.float32(CD_ACORDAO), CD_FORO)
+    caminho = baixar_um(tjms.baixar_acordaos, cd_acordao=np.float32(CD_ACORDAO), cd_foro=CD_FORO)
 
     assert caminho == str(tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf")
 
@@ -161,7 +164,7 @@ def test_acordao_ja_baixado_volta_sem_pedido(tjms, tmp_path):
     destino.parent.mkdir()
     destino.write_bytes(PDF_FALSO)
 
-    assert tjms.baixar_acordao(CD_ACORDAO, CD_FORO) == str(destino)
+    assert baixar_um(tjms.baixar_acordaos, cd_acordao=CD_ACORDAO, cd_foro=CD_FORO) == str(destino)
     assert not responses.calls
 
 
@@ -173,7 +176,7 @@ def test_acordao_vazio_ou_html_no_destino_e_baixado_de_novo(tjms, tmp_path, queb
     destino.parent.mkdir()
     destino.write_bytes(quebrado)
 
-    tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
+    baixar_um(tjms.baixar_acordaos, cd_acordao=CD_ACORDAO, cd_foro=CD_FORO)
 
     assert len(responses.calls) == 1
     assert destino.read_bytes() == PDF_FALSO

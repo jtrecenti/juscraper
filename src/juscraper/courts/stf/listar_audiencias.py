@@ -73,32 +73,8 @@ class AudienciasSTFMixin(PortalSTFMixin, PastaDeDownloadMixin):
             linhas += _audiencias.parse_audiencias(self._pagina_de_audiencias(pagina))
         return _audiencias.tabela_de_audiencias(linhas)
 
-    def baixar_documento_audiencia(self, url_documento: str, diretorio: str | Path | None = None) -> str:
-        """Baixa um documento de audiência pública, o de uma linha do :meth:`listar_audiencias`.
-
-        O arquivo que já está no destino volta sem pedido.
-
-        Args:
-            url_documento: A coluna ``url_documento`` do :meth:`listar_audiencias`.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                arquivo vai para ``<diretorio>/audiencias/``, em PDF ou, em alguns dos
-                antigos, em DOCX.
-
-        Raises:
-            EntradaInvalidaError: Endereço que não é de documento de audiência,
-                como a célula vazia; antes do pedido. Subclasse de ``ValueError``.
-            DocumentoIndisponivelError: O STF respondeu sem o arquivo; nada é gravado.
-            BotChallengeBlockedError: O portal recusou o pedido.
-
-        Returns:
-            Caminho do arquivo gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> stf = jus.scraper("stf")
-            >>> audiencias = stf.listar_audiencias()
-            >>> caminho = stf.baixar_documento_audiencia(audiencias["url_documento"].dropna().iloc[0])
-        """
+    def _baixar_documento_audiencia(self, url_documento: str, diretorio: str | Path | None = None) -> str:
+        """Baixa um documento e devolve o caminho; o que já está no destino volta sem pedido."""
         url, nome = _audiencias.endereco_e_nome(url_documento)
         return _core_download.baixar_arquivo(
             Path(diretorio or self.download_path) / "audiencias" / nome,
@@ -110,15 +86,19 @@ class AudienciasSTFMixin(PortalSTFMixin, PastaDeDownloadMixin):
     def baixar_documentos_audiencias(
         self, audiencias: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o documento de cada linha do :meth:`listar_audiencias`; ver :meth:`baixar_documento_audiencia`.
+        """Baixa o documento de cada linha do :meth:`listar_audiencias`.
 
         Baixa todas as linhas que recebe: filtre antes a tabela pelos
-        documentos que quer. A falha de uma linha não interrompe o lote.
+        documentos que quer (para um só, passe uma linha: ``df.head(1)``). A
+        linha cujo arquivo já está em ``diretorio`` não faz pedido, e a falha
+        de uma linha não interrompe o lote.
 
         Args:
             audiencias: Saída de :meth:`listar_audiencias`, inteira ou filtrada, ou tabela com a
-                coluna ``url_documento``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+                coluna ``url_documento`` (``pd.DataFrame({"url_documento": [...]})``).
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                arquivo vai para ``<diretorio>/audiencias/``, em PDF ou, em alguns dos
+                antigos, em DOCX.
             retomada: Pasta da coleta retomável: repetir a chamada pede só as
                 linhas que faltam, que falharam por motivo passageiro ou cujo
                 arquivo não está mais no caminho gravado.
@@ -148,7 +128,7 @@ class AudienciasSTFMixin(PortalSTFMixin, PastaDeDownloadMixin):
         )
         return baixar_em_lote(
             inp.audiencias,
-            lambda linha: self.baixar_documento_audiencia(linha.url_documento, inp.diretorio),
+            lambda linha: self._baixar_documento_audiencia(linha.url_documento, inp.diretorio),
             _LOTE,
             Chamada("STF", "STFScraper.baixar_documentos_audiencias"),
             inp=inp,

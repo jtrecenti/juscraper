@@ -41,14 +41,6 @@ def test_cjpg_com_intervalo_de_julgamento(tjsp: TJSPScraper):
     assert len(df) <= 10  # a sentença que a página repete sai
 
 
-def test_baixar_sentenca_pelos_codigos_da_primeira_linha(tjsp: TJSPScraper, cjpg_direito, tmp_path):
-    linha = cjpg_direito.iloc[0]
-    caminho = tjsp.baixar_sentenca(
-        linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, diretorio=str(tmp_path)
-    )
-    assert Path(caminho).read_bytes().startswith(b"%PDF")
-
-
 def test_baixar_sentencas_da_primeira_linha(tjsp: TJSPScraper, cjpg_direito, tmp_path):
     resultado = tjsp.baixar_sentencas(cjpg_direito.head(1), diretorio=str(tmp_path))
     assert resultado["motivo_falha"].tolist() == [None]

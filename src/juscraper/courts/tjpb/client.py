@@ -273,42 +273,8 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
         tabela_da_retomada = _pagination.tabela_da_retomada
         return tabela_da_retomada(resultados_brutos, _parse_mod.cjsg_parse_manager, tribunal="TJPB", metodo="cjsg")
 
-    def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o inteiro teor de uma decisão da busca, acórdão ou monocrática, em HTML.
-
-        É o texto que o portal mostra em "Inteiro Teor" ao abrir o resultado:
-        ele o serve em HTML, e não em PDF. O arquivo sai em UTF-8, com o HTML
-        como o portal o manda; o texto puro sai, por exemplo, com
-        ``juscraper.common.texto.html_para_texto``.
-
-        Um pedido por decisão, a ``sleep_time`` segundos ou mais do anterior.
-        O arquivo que já está no destino volta sem pedido.
-
-        Args:
-            id_documento: Coluna ``id_documento`` do :meth:`cjsg`.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                HTML vai para ``<diretorio>/acordaos/<id_documento>-<crc>.html``;
-                o CRC-32 do id separa os que só diferem na caixa das letras.
-
-        Raises:
-            EntradaInvalidaError: ``id_documento`` vazio ou fora da forma do
-                portal; antes do pedido. Subclasse de ``ValueError``.
-            DocumentoIndisponivelError: O portal não conhece o id, ou o
-                registro dele vem sem o texto; nada é gravado.
-            PaginaInesperadaError: Resposta sem o registro da decisão.
-            InvalidJSONResponseError: Resposta sem JSON depois das tentativas do
-                perfil ``"acordao"``, ou JSON que não é objeto.
-            BotChallengeBlockedError: O Cloudflare do portal desafiou o pedido.
-
-        Returns:
-            Caminho do HTML gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjpb = jus.scraper("tjpb")
-            >>> df = tjpb.cjsg("dano moral", paginas=1)
-            >>> caminho = tjpb.baixar_acordao(df["id_documento"].iloc[0])
-        """
+    def _baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o HTML de uma decisão e devolve o caminho; o que já está no destino volta sem pedido."""
         codigo = _acordao.id_da_linha(id_documento)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
 
@@ -322,15 +288,24 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o inteiro teor de cada linha da busca, em HTML; ver :meth:`baixar_acordao`.
+        """Baixa o inteiro teor de cada linha da busca, acórdão ou monocrática, em HTML.
 
-        Um pedido por linha, na ordem da tabela. A linha cujo arquivo já está
-        em ``diretorio`` não faz pedido, e a falha de uma linha não interrompe
-        o lote.
+        É o texto que o portal mostra em "Inteiro Teor" ao abrir o resultado:
+        ele o serve em HTML, e não em PDF. O arquivo sai em UTF-8, com o HTML
+        como o portal o manda; o texto puro sai, por exemplo, com
+        ``juscraper.common.texto.html_para_texto``.
+
+        Um pedido por linha, na ordem da tabela, a ``sleep_time`` segundos ou
+        mais do anterior. A linha cujo arquivo já está em ``diretorio`` não faz
+        pedido, e a falha de uma linha não interrompe o lote. Para uma decisão
+        só, passe uma linha (``df.head(1)``).
 
         Args:
-            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_documento``
+                (``pd.DataFrame({"id_documento": [...]})``).
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                HTML vai para ``<diretorio>/acordaos/<id_documento>-<crc>.html``;
+                o CRC-32 do id separa os que só diferem na caixa das letras.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -358,5 +333,5 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
         """
         inp = _schemas_mod.InputBaixarAcordaosTJPB(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_do_cjsg(
-            self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJPB", "TJPBScraper.baixar_acordaos")
+            self._baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJPB", "TJPBScraper.baixar_acordaos")
         )

@@ -97,7 +97,7 @@ def publicacao_da_linha(valor: object) -> date:
 
 
 def _inesperada(resposta: requests.Response, problema: str) -> PaginaInesperadaError:
-    return PaginaInesperadaError(f"TRF3: {problema}.", tribunal="TRF3", etapa="baixar_acordao", url=resposta.url)
+    return PaginaInesperadaError(f"TRF3: {problema}.", tribunal="TRF3", etapa="baixar_acordaos", url=resposta.url)
 
 
 def url_do_documento(resposta: requests.Response, numero: str, publicacao: date) -> str:

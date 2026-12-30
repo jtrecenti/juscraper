@@ -12,7 +12,7 @@ class TJALScraper(EsajCposgScraper, EsajAcordaoScraper):
     Oferece o ``cjsg``, o ``cpopg`` (com os documentos públicos das
     movimentações por ``download_pecas``; ver :mod:`juscraper.courts._esaj.cpopg`),
     o ``cposg`` (:mod:`juscraper.courts._esaj.cposg`) e o PDF do acórdão pela movimentação do processo
-    (``baixar_acordao_por_processo``). A consulta de 2º grau fica em
+    (``baixar_acordaos_por_processo``). A consulta de 2º grau fica em
     ``cposg5/``: ``cposg/open.do`` serve o "Portal de Serviços", sem a
     consulta, e a rota direta do ``cd_acordao`` do cjsg pede reCAPTCHA (sonda
     de 2026-12-11); ver :mod:`juscraper.courts._esaj.acordao`.

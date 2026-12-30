@@ -3,8 +3,8 @@
 Serve a quem tem o número do processo e a data de julgamento, mas não o
 ``cd_acordao`` do cjsg. No TJAC, no TJAL e no TJAM, é a única rota: a direta do cjsg
 (``cjsg/getArquivo.do?cdAcordao=...``, em :mod:`.acordao_cjsg`) pede
-reCAPTCHA. No TJSP, a direta funciona e é a de ``baixar_acordao``; esta fica
-como ``baixar_acordao_por_processo``. Esta rota, a mesma de
+reCAPTCHA. No TJSP, a direta funciona e é a de ``baixar_acordaos``; esta fica
+como ``baixar_acordaos_por_processo``. Esta rota, a mesma de
 ``tjsp_baixar_acordaos_cposg`` no pacote R ``tjsp`` de jjesusfilho, funciona
 sem login e sem captcha:
 
@@ -135,7 +135,6 @@ class RespostaInesperadaError(AcordaoIndisponivelError):
 class EntradaInvalidaError(_EntradaInvalida):
     """``processo`` ou ``data_julgamento`` da linha não servem para a consulta.
 
-    Herda de ``ValueError`` porque é erro de argumento em :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`;
     :meth:`EsajAcordaoScraper.baixar_acordaos_por_processo` o converte em linha de falha. Só a
     validação deste módulo o levanta, então ``ValueError`` de outra origem não vira
     motivo de linha.
@@ -233,8 +232,7 @@ def parse_movimentacoes(
 def _resposta_inesperada(cnj: str) -> Generator[None, None, None]:
     """Troca o ``PaginaInesperadaError`` pelo erro do acórdão por processo, :class:`RespostaInesperadaError`.
 
-    É o erro que :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`
-    documenta para a página fora do formato conhecido, ao lado dos outros
+    É o erro da página fora do formato conhecido, ao lado dos outros
     :class:`AcordaoIndisponivelError`.
     """
     try:
@@ -423,7 +421,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
 
     TIPOS_DOCUMENTO_ACORDAO: ClassVar[frozenset[str]] = frozenset({"Acórdão"})
 
-    def baixar_acordao_por_processo(
+    def _baixar_acordao_por_processo(
         self,
         processo: str,
         data_julgamento: str | date,
@@ -432,65 +430,14 @@ class EsajAcordaoScraper(EsajSearchScraper):
         data_publicacao: str | date | None = None,
         tipo_decisao: TipoDecisao | None = None,
     ) -> str:
-        """Baixa o PDF da decisão de uma linha do cjsg, acórdão ou monocrática, pela movimentação do processo.
+        """Baixa o PDF da decisão de uma linha e devolve o caminho.
 
-        Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a
-        extração de texto fica com quem usa a biblioteca. Passe os quatro
-        valores da linha do cjsg: a ``data_publicacao`` é o que identifica o
-        documento quando o processo tem mais de uma decisão, porque o portal
-        repete a ``data_julgamento`` da primeira em monocráticas dadas depois.
-        O documento que não corresponde à linha não é entregue.
-
-        O PDF escolhido que já está no destino (o arquivo começa com
-        ``%PDF-``) volta sem pedir a pasta nem o PDF de novo; o processo ainda
-        é consultado, para achar o documento. O arquivo que não começa com
-        ``%PDF-`` (vazio, uma página HTML) é baixado outra vez. No TJSP, a
-        decisão do eproc (``fonte="eproc"`` no cjsg) não está na consulta de
-        2º grau do eSAJ, nem a do Colégio Recursal: o processo sai não
-        encontrado ou sem acórdão. A do Colégio se baixa por ``baixar_acordaos``.
-
-        Args:
-            processo: Número CNJ, como na coluna ``processo`` do cjsg.
-            data_julgamento: ``DD/MM/AAAA`` ou ``date``, como na
-                coluna ``data_julgamento`` do cjsg. Nenhum documento anterior a
-                ela é olhado.
-            diretorio: Pasta de destino. Default
-                :attr:`download_path`. O acórdão vai para
-                ``<diretorio>/acordaos/<cnj>_<cdProcesso>_<cdDocumento>.pdf``, e
-                a monocrática, para ``<diretorio>/monocraticas/``, com o mesmo nome.
-            data_publicacao: Como na coluna ``data_publicacao`` do cjsg. Vale o
-                documento desse dia; a monocrática, sem ele, a de até três dias
-                antes. O acórdão que não estiver ali, ou sem ``data_publicacao``, é o
-                primeiro a partir de ``data_julgamento``, desde que o processo
-                não tenha outro julgamento entre os dois; a monocrática sem
-                ``data_publicacao`` só vale no dia do julgamento. No empate de
-                data entre acórdãos de incidentes, vale o que a busca lista
-                primeiro, e um aviso no log cita o do outro; entre monocráticas
-                do mesmo dia, nenhuma é entregue.
-            tipo_decisao: ``"acordao"`` ou ``"monocratica"``, como na coluna
-                ``tipo_decisao`` do cjsg. Sem ele, só acórdão é entregue, e não
-                quando os documentos indicam que a linha é de monocrática.
+        O PDF escolhido que já está no destino volta sem pedir a pasta nem o
+        PDF de novo; o processo ainda é consultado, para achar o documento.
 
         Raises:
-            EntradaInvalidaError: ``processo`` sem 20 dígitos,
-                ``data_julgamento`` vazia (``None``, ``NaN``, ``NaT``), data
-                fora dos formatos aceitos ou impossível (31/02), ou
-                ``tipo_decisao`` desconhecido. Herda de ``ValueError``.
-            ProcessoNaoEncontradoError: Número inexistente ou processo em
-                segredo de justiça (o eSAJ não distingue os dois).
-            AcordaoNaoEncontradoError: Nenhum documento acessível corresponde à
-                decisão da linha.
-            RespostaNaoPdfError: ``getPDF.do`` respondeu sem ``%PDF-``.
-            RespostaInesperadaError: Página do cposg ou da pasta fora do formato
-                conhecido; a busca para em vez de cair na decisão seguinte.
-
-        Returns:
-            Caminho do PDF gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
-            >>> caminho = tjsp.baixar_acordao_por_processo("1001667-32.2025.8.26.0356", "13/10/2026")
+            EntradaInvalidaError: Número, data ou tipo que não servem para a consulta.
+            AcordaoIndisponivelError: A subclasse diz por que nenhum documento foi entregue.
         """
         julgamento = _como_data(data_julgamento, "data_julgamento")
         publicacao = None if _celula.celula_vazia(data_publicacao) else _como_data(data_publicacao, "data_publicacao")
@@ -554,16 +501,42 @@ class EsajAcordaoScraper(EsajSearchScraper):
     def baixar_acordaos_por_processo(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o PDF da decisão de cada linha do cjsg; ver :meth:`baixar_acordao_por_processo`.
+        """Baixa o PDF da decisão de cada linha do cjsg, acórdão ou monocrática, pela movimentação do processo.
+
+        Sem login e sem captcha. Grava o PDF como o tribunal o publica; a
+        extração de texto fica com quem usa a biblioteca. O documento que não
+        corresponde à linha não é entregue. Para uma decisão só, passe uma
+        linha (``df.head(1)``).
+
+        O PDF escolhido que já está no destino (o arquivo começa com
+        ``%PDF-``) volta sem pedir a pasta nem o PDF de novo; o processo ainda
+        é consultado, para achar o documento. O arquivo que não começa com
+        ``%PDF-`` (vazio, uma página HTML) é baixado outra vez.
 
         Args:
             cjsg: Saída de ``cjsg``, de acórdãos ou de monocráticas, ou
-                qualquer tabela com as colunas ``processo`` e
-                ``data_julgamento``. As colunas ``data_publicacao`` e
-                ``tipo_decisao``, que a saída do ``cjsg`` traz, dizem qual
-                documento é o da linha; sem elas, a linha de monocrática não é
-                baixada, e o acórdão se escolhe só pela data de julgamento.
-            diretorio: Pasta de destino. Default :attr:`download_path`.
+                qualquer tabela com as colunas ``processo`` (o número CNJ) e
+                ``data_julgamento`` (``DD/MM/AAAA`` ou ``date``), como
+                ``pd.DataFrame({"processo": [...], "data_julgamento": [...]})``.
+                As colunas ``data_publicacao`` e ``tipo_decisao``
+                (``"acordao"`` ou ``"monocratica"``), que a saída do ``cjsg``
+                traz, dizem qual documento é o da linha: o portal repete a
+                ``data_julgamento`` da primeira decisão em monocráticas dadas
+                depois. Vale o documento do dia da ``data_publicacao``; se
+                não houver nenhum nesse dia, a monocrática de até três dias
+                antes também vale. A linha de monocrática sem
+                ``data_publicacao`` só vale com documento do dia da
+                ``data_julgamento``. O acórdão que não estiver ali é o primeiro a partir da ``data_julgamento``,
+                desde que o processo não tenha outro julgamento entre os dois.
+                Sem as duas colunas, a linha de monocrática não é baixada, e o
+                acórdão se escolhe só pela data de julgamento. No empate de
+                data entre acórdãos de incidentes, vale o que a busca lista
+                primeiro, e um aviso no log cita o do outro; entre monocráticas
+                do mesmo dia, nenhuma é entregue.
+            diretorio: Pasta de destino. Default
+                :attr:`download_path`. O acórdão vai para
+                ``<diretorio>/acordaos/<cnj>_<cdProcesso>_<cdDocumento>.pdf``, e
+                a monocrática, para ``<diretorio>/monocraticas/``, com o mesmo nome.
             retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
                 pasta assim que baixada, e repetir a chamada com a mesma tabela e
                 a mesma pasta baixa só as que faltam, que falharam por motivo
@@ -580,7 +553,9 @@ class EsajAcordaoScraper(EsajSearchScraper):
         Returns:
             As linhas de entrada com ``caminho_acordao`` (``None``
                 quando falhou) e ``motivo_falha``. O motivo é ``entrada_invalida``,
-                ``nao_encontrado``, ``sem_acordao``, ``nao_pdf``,
+                ``nao_encontrado`` (número inexistente ou processo em segredo
+                de justiça, que o eSAJ não distingue), ``sem_acordao`` (nenhum
+                documento acessível corresponde à linha), ``nao_pdf``,
                 ``resposta_inesperada`` ou um motivo de rede de
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`; as falhas saem
                 também num único ``UserWarning`` ao fim. O primeiro
@@ -606,7 +581,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         return self._baixar_lote(
             inp.cjsg,
             _sem_turma_recursal(
-                lambda linha: self.baixar_acordao_por_processo(
+                lambda linha: self._baixar_acordao_por_processo(
                     linha.processo,
                     linha.data_julgamento,
                     inp.diretorio,

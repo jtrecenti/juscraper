@@ -1,4 +1,4 @@
-"""Contratos offline de ``TJSPScraper.baixar_sentenca`` e ``baixar_sentencas``.
+"""Contratos offline de ``TJSPScraper.baixar_sentencas``.
 
 As linhas vêm do parser do cjpg sobre a captura real
 ``samples/cjpg/results_normal_page_01.html``. ``cjpg/obterArquivo.do``
@@ -21,6 +21,7 @@ from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlocke
 from juscraper.courts._esaj.acordao import EntradaInvalidaError
 from juscraper.courts._esaj.cjpg_parse import _codigos_inteiro_teor, cjpg_parse_single
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
+from tests._baixar_um import baixar_um
 from tests._helpers import PDF_FALSO, caminho_do_sample, chamadas_para, relogio_do_intervalo, url_enviada
 from tests.tjsp._sentenca_contract import CD_DOCUMENTO, CD_FORO, CD_PROCESSO, ESAJ, registrar_sentenca
 
@@ -66,8 +67,13 @@ def test_baixar_sentenca_pede_obter_arquivo_com_os_quatro_codigos(tmp_path, mock
     registrar_sentenca()
     linha = _cjpg().iloc[0]
 
-    caminho = jus.scraper("tjsp", download_path=str(tmp_path / "padrao")).baixar_sentenca(
-        linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, diretorio=str(tmp_path / "destino")
+    caminho = baixar_um(
+        jus.scraper("tjsp", download_path=str(tmp_path / "padrao")).baixar_sentencas,
+        str(tmp_path / "destino"),
+        cd_processo=linha.cd_processo,
+        cd_foro=linha.cd_foro,
+        cd_documento=linha.cd_documento,
+        nm_alias=linha.nm_alias,
     )
 
     assert caminho == str(tmp_path / "destino" / "sentencas" / f"{CD_PROCESSO}_{CD_DOCUMENTO}.pdf")
@@ -89,7 +95,13 @@ def test_baixar_sentenca_usa_download_path_sem_diretorio(tmp_path, mocker):
     mocker.patch("time.sleep")
     registrar_sentenca()
 
-    caminho = jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentenca(CD_PROCESSO, CD_FORO, CD_DOCUMENTO)
+    caminho = baixar_um(
+        jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentencas,
+        cd_processo=CD_PROCESSO,
+        cd_foro=CD_FORO,
+        cd_documento=CD_DOCUMENTO,
+        nm_alias=None,
+    )
 
     assert caminho == str(tmp_path / "sentencas" / f"{CD_PROCESSO}_{CD_DOCUMENTO}.pdf")
 
@@ -101,7 +113,9 @@ def test_baixar_sentenca_espaca_os_pedidos(tmp_path, mocker):
     registrar_sentenca()
     scraper = jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=3)
 
-    scraper.baixar_sentenca(CD_PROCESSO, CD_FORO, CD_DOCUMENTO)
+    baixar_um(
+        scraper.baixar_sentencas, cd_processo=CD_PROCESSO, cd_foro=CD_FORO, cd_documento=CD_DOCUMENTO, nm_alias=None
+    )
 
     assert pausas == [3]
 
@@ -112,7 +126,13 @@ def test_baixar_sentenca_recusa_corpo_sem_pdf(tmp_path, mocker):
     registrar_sentenca(pdf=b"<html>erro</html>")
 
     with pytest.raises(DocumentoNaoPdfError):
-        jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentenca(CD_PROCESSO, CD_FORO, CD_DOCUMENTO)
+        baixar_um(
+            jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentencas,
+            cd_processo=CD_PROCESSO,
+            cd_foro=CD_FORO,
+            cd_documento=CD_DOCUMENTO,
+            nm_alias=None,
+        )
 
     assert not list(tmp_path.rglob("*.pdf"))
 
@@ -132,7 +152,10 @@ def test_baixar_sentenca_recusa_corpo_sem_pdf(tmp_path, mocker):
 @responses.activate
 def test_baixar_sentenca_recusa_codigo_fora_do_formato_sem_pedido(tmp_path, campo, valores):
     with pytest.raises(EntradaInvalidaError, match=f"{campo} inválido"):
-        jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentenca(*valores)
+        baixar_um(
+            jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentencas,
+            **dict(zip(("cd_processo", "cd_foro", "cd_documento", "nm_alias"), valores, strict=True)),
+        )
 
     assert len(responses.calls) == 0
 
@@ -206,8 +229,12 @@ def test_baixar_sentenca_aceita_codigo_float_inteiro_de_csv(tmp_path, mocker):
     mocker.patch("time.sleep")
     registrar_sentenca()
 
-    caminho = jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentenca(
-        CD_PROCESSO, float(CD_FORO), float(CD_DOCUMENTO)
+    caminho = baixar_um(
+        jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentencas,
+        cd_processo=CD_PROCESSO,
+        cd_foro=float(CD_FORO),
+        cd_documento=float(CD_DOCUMENTO),
+        nm_alias=None,
     )
 
     assert caminho == str(tmp_path / "sentencas" / f"{CD_PROCESSO}_{CD_DOCUMENTO}.pdf")
@@ -237,7 +264,13 @@ def test_sentenca_ja_baixada_volta_sem_pedido(tmp_path, mocker):
     destino.parent.mkdir()
     destino.write_bytes(PDF_FALSO)
 
-    caminho = jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentenca(CD_PROCESSO, CD_FORO, CD_DOCUMENTO)
+    caminho = baixar_um(
+        jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentencas,
+        cd_processo=CD_PROCESSO,
+        cd_foro=CD_FORO,
+        cd_documento=CD_DOCUMENTO,
+        nm_alias=None,
+    )
 
     assert caminho == str(destino)
     assert not responses.calls
@@ -252,7 +285,13 @@ def test_sentenca_vazia_ou_html_no_destino_e_baixada_de_novo(tmp_path, mocker, q
     destino.parent.mkdir()
     destino.write_bytes(quebrado)
 
-    jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentenca(CD_PROCESSO, CD_FORO, CD_DOCUMENTO)
+    baixar_um(
+        jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentencas,
+        cd_processo=CD_PROCESSO,
+        cd_foro=CD_FORO,
+        cd_documento=CD_DOCUMENTO,
+        nm_alias=None,
+    )
 
     assert len(chamadas_para("getPDF.do")) == 1
     assert destino.read_bytes() == PDF_FALSO

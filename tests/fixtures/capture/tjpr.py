@@ -39,7 +39,7 @@ classifies each response by URL/scenario. Files produced:
 - ``extinto_tribunal_de_alcada.html`` — a search in 2003, with rows whose court
   body is marked "(extinto TA)".
 - ``decisao_com_arquivo.html`` and ``decisao_em_segredo.html`` — the decision
-  page that ``baixar_acordao`` opens to find the link of the file.
+  page that ``baixar_acordaos`` opens to find the link of the file.
 
 ``python -m tests.fixtures.capture.tjpr inteiro_teor`` captures only
 ``inteiro_teor_completo.html`` and the two ``decisao_*.html`` (3 requests),

@@ -72,7 +72,7 @@ def _cjsg_parse_tjto(raw_pages: list) -> pd.DataFrame:
 class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
     """Raspador do Tribunal de Justiça do Tocantins.
 
-    Entre dois inteiros teores, a pausa é a maior entre ``sleep_time`` e 120 s (:meth:`baixar_acordao`).
+    Entre dois inteiros teores, a pausa é a maior entre ``sleep_time`` e 120 s (:meth:`baixar_acordaos`).
     Os perfis de ``politica`` são ``"ementa"``, ``"cjsg"`` e ``"acordao"``.
     """
 
@@ -454,48 +454,8 @@ class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
 
     # --- inteiro teor ---
 
-    def baixar_acordao(self, uuid: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.
-
-        O botão "Inteiro Teor" da busca leva a uma página HTML (ISO-8859-1),
-        e não a um PDF. No acórdão, ela traz o voto, o acórdão, o relatório
-        e o extrato da ata, um depois do outro. O arquivo é
-        gravado como veio; o texto sai, por exemplo, com
-        ``juscraper.common.texto.html_para_texto``. Serve também às decisões
-        monocráticas e às sentenças, cujo texto já vem na busca, em
-        ``inteiro_teor``.
-
-        Um pedido por documento, a 120 s ou mais do anterior, também de uma
-        página da busca (ou ``sleep_time``, se maior). O AWS WAF do portal
-        conta as buscas e os documentos juntos: de IP de datacenter, o 6º
-        pedido recebeu o desafio mesmo com 120 s entre eles (sonda de
-        24/12/2026). Pela mesma razão, a falha do servidor tem uma nova
-        tentativa só, 120 s depois. O arquivo que já está no destino volta sem
-        pedido.
-
-        Args:
-            uuid: Coluna ``uuid`` do :meth:`cjsg` ou do :meth:`cjpg`.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                HTML vai para ``<diretorio>/acordaos/<uuid>.html``.
-
-        Raises:
-            UuidInvalidoError: ``uuid`` fora da forma do portal (32 dígitos
-                hexadecimais), como a célula vazia; antes do pedido. Subclasse
-                de ``ValueError``.
-            DocumentoNaoEncontradoError: O portal respondeu sem documento (corpo
-                vazio), como ao ``uuid`` que ele não conhece; nada é gravado.
-            PaginaInesperadaError: O portal respondeu com outra página.
-            BotChallengeBlockedError: O AWS WAF desafiou ou pediu CAPTCHA.
-
-        Returns:
-            Caminho do HTML gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjto = jus.scraper("tjto")
-            >>> df = tjto.cjsg("dano moral", paginas=1)
-            >>> caminho = tjto.baixar_acordao(df["uuid"].iloc[0])
-        """
+    def _baixar_acordao(self, uuid: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o HTML de um documento e devolve o caminho; o que já está no destino volta sem pedido."""
         codigo = _acordao.uuid_da_linha(uuid)
         destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.html"
 
@@ -512,18 +472,32 @@ class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o inteiro teor de cada linha da busca, em HTML; ver :meth:`baixar_acordao`.
+        """Baixa o inteiro teor de cada linha da busca, em HTML, como o portal o serve.
 
-        Um pedido por linha, na ordem da tabela, a 120 s ou mais do anterior:
-        um lote de 20 documentos leva uns 40 minutos. A linha cujo arquivo já
+        O botão "Inteiro Teor" da busca leva a uma página HTML (ISO-8859-1),
+        e não a um PDF. No acórdão, ela traz o voto, o acórdão, o relatório
+        e o extrato da ata, um depois do outro. O arquivo é
+        gravado como veio; o texto sai, por exemplo, com
+        ``juscraper.common.texto.html_para_texto``. Serve também às decisões
+        monocráticas e às sentenças, cujo texto já vem na busca, em
+        ``inteiro_teor``. Para um documento só, passe uma linha
+        (``df.head(1)``).
+
+        Um pedido por linha, na ordem da tabela, a 120 s ou mais do anterior,
+        também de uma página da busca (ou ``sleep_time``, se maior): um lote de
+        20 documentos leva uns 40 minutos. O AWS WAF do portal conta as buscas
+        e os documentos juntos: de IP de datacenter, o 6º pedido recebeu o
+        desafio mesmo com 120 s entre eles (sonda de 24/12/2026). Pela mesma
+        razão, a falha do servidor tem uma nova tentativa só, 120 s depois. A linha cujo arquivo já
         está em ``diretorio`` não faz pedido, e a falha de uma linha não
         interrompe o lote. O bloqueio do AWS WAF encerra o lote; repita a
         chamada com a mesma ``retomada`` depois de pelo menos 10 minutos.
 
         Args:
             cjsg: Saída de :meth:`cjsg` ou de :meth:`cjpg`, ou tabela com a
-                coluna ``uuid``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+                coluna ``uuid`` (``pd.DataFrame({"uuid": [...]})``).
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                HTML vai para ``<diretorio>/acordaos/<uuid>.html``.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -551,5 +525,5 @@ class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
         """
         inp = _schemas_mod.InputBaixarAcordaosTJTO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_do_cjsg(
-            self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJTO", "TJTOScraper.baixar_acordaos")
+            self._baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJTO", "TJTOScraper.baixar_acordaos")
         )

@@ -37,7 +37,7 @@ Scenarios:
   ``monocraticas_turmas_recursais``.
 * ``acordaos_2012``: acórdãos julgados em 2012, older layout
   (``e-DJF3 Judicial 1 DATA:...``, órgão as ``TERCEIRA TURMA``).
-* ``acordao``: what ``baixar_acordao`` reads, uncut (24/12/2026): the list of
+* ``acordao``: what ``baixar_acordaos`` reads, uncut (24/12/2026): the list of
   acórdãos and the document of one row of ``acordaos_2012`` (Gedpro) and of
   one row of ``results_normal`` (PJe), the list of a process with none, and
   the page the Gedpro serves for an unknown id.

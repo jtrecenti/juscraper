@@ -13,6 +13,7 @@ from juscraper.courts.tjba import download
 from juscraper.courts.tjba.client import TJBAScraper
 from juscraper.courts.tjba.download import _RESPOSTA, COLUNAS_DA_DECISAO
 from juscraper.courts.tjba.exceptions import AcordaosDoSajForaWarning
+from tests._baixar_um import baixar_um
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
@@ -58,7 +59,7 @@ class TestCJSGTJBA(CJSGComum):
         """O acórdão da Câmara (PJe) chega com o voto que a busca não traz."""
         df = scraper.cjsg(TERMO, paginas=1, turmas_recursais=False, tipo_acordaos=True)
         linha = df[df["inteiro_teor"].isna() & df["hash"].notna()].head(1)
-        caminho = scraper.baixar_acordao(linha["hash"].iloc[0], diretorio=tmp_path)
+        caminho = baixar_um(scraper.baixar_acordaos, tmp_path, hash=linha["hash"].iloc[0])
         baixados = scraper.baixar_acordaos(linha, diretorio=tmp_path)
         assert baixados[["caminho_acordao", "motivo_falha"]].values.tolist() == [[caminho, None]]
         texto = html_para_texto(Path(caminho).read_text(encoding="utf-8"))

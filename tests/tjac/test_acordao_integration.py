@@ -1,4 +1,4 @@
-"""Integração de ``baixar_acordao_por_processo`` e ``baixar_acordaos_por_processo`` do TJAC.
+"""Integração de ``baixar_acordaos_por_processo`` do TJAC.
 
 O processo é o dos samples de ``test_acordao_contract.py``: 0700021-98.2018.8.01.0001,
 com o acórdão da apelação (julgada em 13/04/2026) e o dos embargos (27/10/2026),
@@ -13,6 +13,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjac.client import TJACScraper
+from tests._baixar_um import baixar_um
 
 pytestmark = pytest.mark.integration
 
@@ -25,7 +26,7 @@ def tjac() -> TJACScraper:
 
 
 def test_baixar_acordao_por_processo(tjac: TJACScraper, tmp_path):
-    caminho = tjac.baixar_acordao_por_processo(CNJ, "13/04/2026", diretorio=str(tmp_path))
+    caminho = baixar_um(tjac.baixar_acordaos_por_processo, str(tmp_path), processo=CNJ, data_julgamento="13/04/2026")
 
     assert Path(caminho).read_bytes().startswith(b"%PDF")
 

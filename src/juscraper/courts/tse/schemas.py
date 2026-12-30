@@ -149,10 +149,10 @@ class OutputCJSGTSE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMi
 
 
 def _dica_do_codigo_solto(valor: object) -> str:
-    """A dica do código solto (texto, bytes ou número), que tem método próprio."""
+    """A dica do código solto (texto, bytes ou número): a lista de um código."""
     # A tabela e o dicionário têm a dica da coluna.
     solto = isinstance(valor, (str, numbers.Real)) or nao_e_colecao(valor)
-    return "; para um código só, use baixar_inteiro_teor()" if solto else ""
+    return "; para um código só, passe uma lista com ele" if solto else ""
 
 
 def _codigos_da_tabela(tabela: pd.DataFrame) -> list[Any]:

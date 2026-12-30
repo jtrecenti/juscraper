@@ -1,4 +1,4 @@
-"""Contratos offline do inteiro teor do eproc do TJSP (``baixar_acordao_eproc`` e ``baixar_acordaos``).
+"""Contratos offline do inteiro teor do eproc do TJSP (``baixar_acordaos``).
 
 O portal responde HTTP 200 com o documento ou com a página de erro (samples
 ``cjsg/eproc_documento_*.html``, de 25/12/2026).
@@ -26,6 +26,7 @@ from juscraper.core.failures import (
     EntradaInvalidaError,
 )
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
+from tests._baixar_um import baixar_um
 from tests.tjsp._eproc import responder
 from tests.tjsp._eproc_acordao_contract import ID_ACORDAO, ID_COLEGIO, documento, registrar, tabela
 
@@ -59,7 +60,7 @@ def _linhas(nome: str) -> list[str]:
 def test_documento_e_gravado_como_veio(tmp_path, id_jurisprudencia, sample):
     registrar(id_jurisprudencia, documento(sample))
 
-    caminho = _tjsp().baixar_acordao_eproc(id_jurisprudencia, diretorio=tmp_path)
+    caminho = baixar_um(_tjsp().baixar_acordaos, tmp_path, id_jurisprudencia=id_jurisprudencia, fonte="eproc")
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{id_jurisprudencia}.html"
     assert Path(caminho).read_bytes() == documento(sample)
@@ -93,7 +94,7 @@ def test_resposta_sem_o_documento_levanta_e_nao_grava(tmp_path, corpo):
     registrar(DESCONHECIDO, corpo)
 
     with pytest.raises(PaginaInesperadaError, match=DESCONHECIDO):
-        _tjsp().baixar_acordao_eproc(DESCONHECIDO, diretorio=tmp_path)
+        baixar_um(_tjsp().baixar_acordaos, tmp_path, id_jurisprudencia=DESCONHECIDO, fonte="eproc")
 
     assert not (tmp_path / "acordaos").exists()
 
@@ -103,14 +104,14 @@ def test_bloqueio_do_portal_levanta(tmp_path):
     registrar(ID_ACORDAO, BLOQUEIO, status=403)
 
     with pytest.raises(BotChallengeBlockedError, match="Avi Vantage"):
-        _tjsp().baixar_acordao_eproc(ID_ACORDAO, diretorio=tmp_path)
+        baixar_um(_tjsp().baixar_acordaos, tmp_path, id_jurisprudencia=ID_ACORDAO, fonte="eproc")
 
 
 @pytest.mark.parametrize("valor", ["", "abc", ID_ACORDAO[:-1], f"{ID_ACORDAO}0", float(ID_ACORDAO), None, True])
 @responses.activate
 def test_id_fora_da_forma_levanta_sem_pedido(tmp_path, valor):
     with pytest.raises(EntradaInvalidaError, match="dtype="):
-        _tjsp().baixar_acordao_eproc(valor, diretorio=tmp_path)
+        baixar_um(_tjsp().baixar_acordaos, tmp_path, id_jurisprudencia=valor, fonte="eproc")
 
     assert len(responses.calls) == 0
 
@@ -121,7 +122,9 @@ def test_documento_ja_baixado_volta_sem_pedido(tmp_path):
     destino.parent.mkdir()
     destino.write_bytes(documento("acordao"))
 
-    assert _tjsp().baixar_acordao_eproc(f" {ID_ACORDAO} ", diretorio=tmp_path) == str(destino)
+    assert baixar_um(
+        _tjsp().baixar_acordaos, tmp_path, id_jurisprudencia=f" {ID_ACORDAO} ", fonte="eproc"
+    ) == str(destino)
     assert len(responses.calls) == 0
 
 

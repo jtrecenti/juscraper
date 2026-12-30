@@ -58,7 +58,7 @@ def sem_decisoes_repetidas(tabela: pd.DataFrame) -> pd.DataFrame:
 
 
 class EsajCjpgScraper(EsajSentencaScraper):
-    """Base eSAJ com ``cjpg`` e o PDF da sentença de cada linha dele (``baixar_sentenca``)."""
+    """Base eSAJ com ``cjpg`` e o PDF da sentença de cada linha dele (``baixar_sentencas``)."""
 
     if TYPE_CHECKING:
         INPUT_CJPG: type[InputCJPGEsaj]

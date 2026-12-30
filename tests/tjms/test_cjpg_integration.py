@@ -44,15 +44,6 @@ def test_baixar_sentencas_da_primeira_linha_do_cjpg(scraper: TJMSScraper, cjpg_d
 
 
 @pytest.mark.integration
-def test_baixar_sentenca_pelos_codigos_da_primeira_linha(scraper: TJMSScraper, cjpg_dano_moral, tmp_path):
-    linha = cjpg_dano_moral.iloc[0]
-    caminho = scraper.baixar_sentenca(
-        linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, diretorio=str(tmp_path)
-    )
-    assert Path(caminho).read_bytes().startswith(b"%PDF")
-
-
-@pytest.mark.integration
 def test_arvores_de_primeiro_grau():
     """As árvores do formulário do cjpg respondem no TJMS, no formato das do TJSP."""
     scraper = jus.scraper("tjms")

@@ -13,6 +13,7 @@ import pytest
 import juscraper as jus
 from juscraper.courts.tjrj.client import TJRJScraper
 from juscraper.courts.tjrj.download import _RESPOSTA
+from tests._baixar_um import baixar_um
 from tests._filtros_ao_vivo import total_da_pagina_1
 from tests.tjrj._acordao_contract import ACORDAO
 
@@ -264,5 +265,5 @@ def test_baixar_acordaos(tjrj: TJRJScraper, tmp_path, request, busca):
 @pytest.mark.integration
 def test_baixar_acordao(tjrj: TJRJScraper, tmp_path):
     """A chave de um acórdão de 2024 segue valendo sem refazer a busca."""
-    caminho = tjrj.baixar_acordao(ACORDAO, diretorio=tmp_path)
+    caminho = baixar_um(tjrj.baixar_acordaos, tmp_path, arq_ged=ACORDAO)
     assert Path(caminho).read_bytes().startswith(b"%PDF-")

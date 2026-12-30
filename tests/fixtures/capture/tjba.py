@@ -4,7 +4,7 @@ Run from repo root::
 
     python -m tests.fixtures.capture.tjba
 
-Só as decisões inteiras, sem corte, e os documentos do ``baixar_acordao``::
+Só as decisões inteiras, sem corte, e os documentos do ``baixar_acordaos``::
 
     python -m tests.fixtures.capture.tjba --inteiro-teor
 

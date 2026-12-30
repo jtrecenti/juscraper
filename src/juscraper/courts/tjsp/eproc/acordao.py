@@ -45,7 +45,7 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
     """
     if e_documento_do_eproc(resposta.content):
         return resposta.content
-    raise erro_sem_documento(_TRIBUNAL, "baixar_acordao_eproc", resposta, id_jurisprudencia)
+    raise erro_sem_documento(_TRIBUNAL, "baixar_acordaos", resposta, id_jurisprudencia)
 
 
 LOTE_COM_EPROC = DownloadEmLote(

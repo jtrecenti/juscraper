@@ -201,10 +201,12 @@ A tabela [Onde está o texto inteiro das decisões](tribunais.md#onde-esta-o-tex
 
 Os métodos que baixam arquivos:
 
-- `baixar_acordao` e `baixar_acordaos` baixam acórdãos (um ou vários) e, onde o `cjsg` as traz, decisões monocráticas.
-- `baixar_sentenca` e `baixar_sentencas` baixam sentenças.
+- `baixar_acordaos` baixa acórdãos e, onde o `cjsg` as traz, decisões monocráticas.
+- `baixar_sentencas` baixa sentenças.
 - `baixar_acordaos_por_processo` acha o acórdão ou a monocrática pelo número do processo e pelas datas da decisão.
-- `baixar_inteiro_teor` e `baixar_inteiros_teores` baixam as decisões do TSE e do STM.
+- `baixar_inteiros_teores` baixa as decisões do TSE e do STM.
+
+Todos recebem a tabela da busca. Para um documento só, passe uma linha (`df.head(1)`) ou uma tabela com o código dele ([exemplos](api-conventions.md#baixar-um-documento-so)).
 
 **O que volta:** os arquivos numa pasta e uma tabela que diz, para cada decisão, onde o arquivo foi salvo (por exemplo, na coluna `caminho_acordao`) ou, na coluna `motivo_falha`, por que não deu para baixar.
 

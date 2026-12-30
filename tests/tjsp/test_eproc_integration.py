@@ -13,6 +13,7 @@ import pytest
 
 from juscraper.common.texto import html_para_texto
 from juscraper.courts.tjsp.client import TJSPScraper
+from tests._baixar_um import baixar_um
 from tests._helpers import datas_da_fonte
 
 pytestmark = pytest.mark.integration
@@ -124,4 +125,6 @@ def test_inteiro_teor_dos_acordaos_vai_do_relatorio_ao_resultado(tjsp: TJSPScrap
         assert linha["processo"] in texto
         assert "RELATÓRIO" in texto
         assert " ".join(linha["decisao"].split())[:80] in texto
-    assert tjsp.baixar_acordao_eproc(cjsg["id_jurisprudencia"].iloc[0], tmp_path) == lote["caminho_acordao"].iloc[0]
+    assert baixar_um(
+        tjsp.baixar_acordaos, tmp_path, id_jurisprudencia=cjsg["id_jurisprudencia"].iloc[0], fonte="eproc"
+    ) == lote["caminho_acordao"].iloc[0]

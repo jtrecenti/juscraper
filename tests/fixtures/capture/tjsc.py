@@ -7,7 +7,7 @@ Run from repo root::
 Saves raw HTML responses (eproc) under ``tests/tjsc/samples/cjsg/``.
 TJSC is dual-URL: page 1 hits ``listar_resultados``; page 2+ hit
 ``ajax_paginar_resultado``. The script exercises both. The full texts that
-``baixar_acordao`` saves go to ``documento_*.html``, one per route plus the two
+``baixar_acordaos`` saves go to ``documento_*.html``, one per route plus the two
 pages the portal serves instead of a document::
 
     python -m tests.fixtures.capture.tjsc --documentos

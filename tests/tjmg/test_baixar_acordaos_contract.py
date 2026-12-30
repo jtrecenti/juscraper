@@ -1,4 +1,4 @@
-"""Contratos offline do inteiro teor do TJMG (``id_acordao``, ``baixar_acordao`` e ``baixar_acordaos``).
+"""Contratos offline do inteiro teor do TJMG (``id_acordao``, ``baixar_acordaos``).
 
 O PDF de ``samples/inteiro_teor/`` é fictício, porque o real cita as partes; que
 o PDF real é o do acórdão da linha se confere ao vivo (``test_cjsg.py``). O
@@ -27,6 +27,7 @@ from juscraper.courts.tjmg.acordao import (
     parametros_do_pdf,
 )
 from juscraper.courts.tjmg.parse import cjsg_parse
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample, load_sample_bytes, params_enviados
 from tests.tjmg._acordao_contract import ID_ACORDAO, PDF, registrar, tabela
 
@@ -82,7 +83,7 @@ def test_toda_linha_da_busca_tem_o_seu_id_acordao(pagina):
 def test_pdf_e_gravado_como_veio_sem_abrir_a_sessao_do_captcha(tmp_path):
     registrar(ID_ACORDAO)
 
-    caminho = _tjmg().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
+    caminho = baixar_um(_tjmg().baixar_acordaos, tmp_path, id_acordao=ID_ACORDAO)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{ID_ACORDAO}.pdf"
     assert Path(caminho).read_bytes() == PDF
@@ -93,7 +94,7 @@ def test_pdf_e_gravado_como_veio_sem_abrir_a_sessao_do_captcha(tmp_path):
 def test_sem_diretorio_grava_no_download_path(tmp_path):
     registrar(ID_ACORDAO)
 
-    caminho = _tjmg(download_path=str(tmp_path)).baixar_acordao(ID_ACORDAO)
+    caminho = baixar_um(_tjmg(download_path=str(tmp_path)).baixar_acordaos, id_acordao=ID_ACORDAO)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{ID_ACORDAO}.pdf"
 
@@ -104,7 +105,7 @@ def test_pdf_ja_baixado_volta_sem_pedido(tmp_path):
     destino.parent.mkdir()
     destino.write_bytes(PDF)
 
-    assert _tjmg().baixar_acordao(f" {ID_ACORDAO} ", diretorio=tmp_path) == str(destino)
+    assert baixar_um(_tjmg().baixar_acordaos, tmp_path, id_acordao=f" {ID_ACORDAO} ") == str(destino)
     assert len(responses.calls) == 0
 
 
@@ -114,7 +115,7 @@ def test_pdf_ja_baixado_volta_sem_pedido(tmp_path):
 @responses.activate
 def test_id_fora_da_forma_levanta_sem_pedido(tmp_path, valor):
     with pytest.raises(EntradaInvalidaError, match="24-1-0-506095-1-0"):
-        _tjmg().baixar_acordao(valor, diretorio=tmp_path)
+        baixar_um(_tjmg().baixar_acordaos, tmp_path, id_acordao=valor)
 
     assert len(responses.calls) == 0
 
@@ -132,7 +133,7 @@ def test_pagina_no_lugar_do_pdf_levanta_e_nao_grava(tmp_path, corpo, erro, motiv
     registrar(ID_ACORDAO, corpo)
 
     with pytest.raises(erro, match=ID_ACORDAO) as excecao:
-        _tjmg().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
+        baixar_um(_tjmg().baixar_acordaos, tmp_path, id_acordao=ID_ACORDAO)
 
     assert type(excecao.value) is erro
     assert excecao.value.motivo == motivo

@@ -1,4 +1,4 @@
-"""Contratos offline das peças do STF: ``listar_pecas``, ``baixar_peca`` e ``baixar_pecas``."""
+"""Contratos offline das peças do STF: ``listar_pecas``, ``baixar_pecas``."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ from juscraper.courts.stf.pecas import (
     ler_pedido,
     parse_pecas,
 )
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample_bytes, relogio_do_intervalo, resposta_falsa
 from tests.stf._pecas import (
     INCIDENTE,
@@ -257,11 +258,11 @@ def test_baixa_o_pdf_com_o_nome_do_incidente_e_da_peca(tmp_path):
     registrar_peca(VOLUME)
     stf = jus.scraper("stf", download_path=str(tmp_path))
 
-    caminho = stf.baixar_peca(url_da_peca(VOLUME))
+    caminho = baixar_um(stf.baixar_pecas, url_peca=url_da_peca(VOLUME))
 
     assert Path(caminho) == tmp_path / "pecas" / f"{INCIDENTE}_{VOLUME}.pdf"
     assert Path(caminho).read_bytes() == PDF
-    assert stf.baixar_peca(url_da_peca(VOLUME)) == caminho
+    assert baixar_um(stf.baixar_pecas, url_peca=url_da_peca(VOLUME)) == caminho
     assert len(responses.calls) == 1
 
 
@@ -270,7 +271,7 @@ def test_peca_de_acesso_restrito_nao_grava(tmp_path):
     registrar_peca(VOLUME, body=load_sample_bytes("stf", "baixar_peca/acesso_restrito.html"), content_type="text/html")
 
     with pytest.raises(PecaIndisponivelError, match="Documento de acesso restrito"):
-        jus.scraper("stf").baixar_peca(url_da_peca(VOLUME), tmp_path)
+        baixar_um(jus.scraper("stf").baixar_pecas, tmp_path, url_peca=url_da_peca(VOLUME))
 
     assert list(tmp_path.rglob("*")) == []
 
@@ -280,7 +281,7 @@ def test_desafio_repetido_no_pdf_levanta(token, tmp_path):
     registrar_desafio(url_da_peca(VOLUME))
 
     with pytest.raises(WafChallengeError):
-        jus.scraper("stf").baixar_peca(url_da_peca(VOLUME), tmp_path)
+        baixar_um(jus.scraper("stf").baixar_pecas, tmp_path, url_peca=url_da_peca(VOLUME))
 
     token.assert_called_once()
 
@@ -297,7 +298,7 @@ def test_desafio_repetido_no_pdf_levanta(token, tmp_path):
 ])
 def test_endereco_que_nao_e_de_peca_e_recusado_sem_pedido(url, tmp_path):
     with responses.RequestsMock() as rsps, pytest.raises(EntradaInvalidaError, match="url_peca"):
-        jus.scraper("stf").baixar_peca(url, tmp_path)
+        baixar_um(jus.scraper("stf").baixar_pecas, tmp_path, url_peca=url)
     assert not rsps.calls
 
 

@@ -13,6 +13,7 @@ import pytest
 from juscraper.courts._eproc.busca import Pagina, total_da_busca
 from juscraper.courts.tjsc.client import TJSCScraper
 from juscraper.courts.tjsc.download import LIMITE_DA_JANELA
+from tests._baixar_um import baixar_um
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
@@ -74,7 +75,7 @@ class TestCJSGTJSC(CJSGComum):
         """O inteiro teor sai pelas duas rotas: o id do eproc, da busca, e o de uma monocrática de 2010."""
         df = scraper.cjsg(TERMO, paginas=1).head(1)[["processo", "id_jurisprudencia"]]
         df = pd.concat([df, pd.DataFrame({"id_jurisprudencia": ["3594930"]})], ignore_index=True)
-        caminho = scraper.baixar_acordao(df["id_jurisprudencia"].iloc[0], diretorio=tmp_path)
+        caminho = baixar_um(scraper.baixar_acordaos, tmp_path, id_jurisprudencia=df["id_jurisprudencia"].iloc[0])
         baixados = scraper.baixar_acordaos(df, diretorio=tmp_path)
         assert baixados["motivo_falha"].isna().all()
         assert baixados["caminho_acordao"].iloc[0] == caminho

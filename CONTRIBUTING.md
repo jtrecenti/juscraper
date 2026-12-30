@@ -208,7 +208,7 @@ Limites conhecidos:
 
 ## Download do inteiro teor
 
-O `baixar_acordao(s)` novo segue o do TJSC (`courts/tjsc/client.py` e `acordao.py`). Está pronto quando:
+O método público é só o plural, em lote (`baixar_acordaos`, `baixar_sentencas`): para um documento, o usuário passa uma tabela de uma linha. O download de um documento é interno (`_baixar_acordao`). O método novo segue o do TJSC (`courts/tjsc/client.py` e `acordao.py`). Está pronto quando:
 
 - [ ] o id da linha é conferido antes do pedido e levanta `EntradaInvalidaError` ou subclasse;
 - [ ] o arquivo vai para `<diretorio ou download_path>/acordaos/<id>.<extensão>`, com o id que distingue o documento também em disco que não separa maiúsculas (o TJPB acrescenta o CRC-32);
@@ -217,7 +217,7 @@ O `baixar_acordao(s)` novo segue o do TJSC (`courts/tjsc/client.py` e `acordao.p
 - [ ] o lote é um `baixar_em_lote` com o `DownloadEmLote` do tribunal, e os schemas herdam `InputBaixarDoCjsgBase` e `OutputBaixarAcordaosBase` (`schemas/lote.py`);
 - [ ] o contrato offline cobre o arquivo já baixado (sem pedido), cada motivo de falha e a `retomada`, e o método entra nos registros que os gates de `tests/schemas` e `tests/core/test_download_path.py` cobram e nas listas de `retomada` de `docs/api-conventions.md`.
 
-A guarda é `tests/core/test_download.py`: módulo que chama `gravar_arquivo` direto só passa em `GRAVACOES_DE_ARQUIVO`, com o motivo.
+As guardas são `tests/core/test_download.py` (módulo que chama `gravar_arquivo` direto só passa em `GRAVACOES_DE_ARQUIVO`, com o motivo) e `test_download_publico_e_so_em_lote`, em `tests/schemas/test_schema_coverage_gates.py` (`baixar_*` público sem `retomada` reprova).
 
 Fica de fora, de propósito:
 

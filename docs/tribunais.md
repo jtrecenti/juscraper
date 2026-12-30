@@ -36,37 +36,37 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Tribunal | Funcionalidades Disponíveis |
 |----------|-----------------------------|
-| STF      | baixar_acordaos, baixar_documento_audiencia, baixar_documentos_audiencias, baixar_peca, baixar_pecas, consultar_processos, contar_decisoes, listar_audiencias, listar_decisoes, listar_estatisticas, listar_facetas, listar_informativos, listar_noticias, listar_pecas |
-| TSE      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores |
-| STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
-| TJAC     | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
-| TJAL     | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
-| TJAM     | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos |
-| TJBA     | cjsg, baixar_acordao, baixar_acordaos |
-| TJCE     | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos |
+| STF      | baixar_acordaos, baixar_documentos_audiencias, baixar_pecas, consultar_processos, contar_decisoes, listar_audiencias, listar_decisoes, listar_estatisticas, listar_facetas, listar_informativos, listar_noticias, listar_pecas |
+| TSE      | cjsg, baixar_inteiros_teores |
+| STM      | cjsg, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
+| TJAC     | cpopg, cposg, cjsg, baixar_acordaos_por_processo, vinculos |
+| TJAL     | cpopg, cposg, cjsg, baixar_acordaos_por_processo, vinculos |
+| TJAM     | cpopg, cposg, cjsg, baixar_acordaos_por_processo, vinculos |
+| TJBA     | cjsg, baixar_acordaos |
+| TJCE     | cpopg, cposg, cjsg, baixar_acordaos, vinculos |
 | TJDFT    | cjsg |
 | TJES     | cjsg, cjpg |
-| TJGO     | cjsg, baixar_acordao, baixar_acordaos |
-| TJMG     | cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos |
-| TJMS     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos |
+| TJGO     | cjsg, baixar_acordaos |
+| TJMG     | cposg, cjsg, cjpg, baixar_acordaos, baixar_sentencas, vinculos |
+| TJMS     | cpopg, cposg, cjsg, cjpg, baixar_acordaos, baixar_sentencas, vinculos |
 | TJMT     | cjsg |
 | TJPA     | cjsg |
-| TJPB     | cjsg, baixar_acordao, baixar_acordaos |
+| TJPB     | cjsg, baixar_acordaos |
 | TJPE     | cpopg, cjsg, vinculos |
-| TJPI     | cjsg, baixar_acordao, baixar_acordaos |
-| TJPR     | cjsg, baixar_acordao, baixar_acordaos |
-| TJRJ     | cjsg, baixar_acordao, baixar_acordaos |
+| TJPI     | cjsg, baixar_acordaos |
+| TJPR     | cjsg, baixar_acordaos |
+| TJRJ     | cjsg, baixar_acordaos |
 | TJRN     | cjsg |
 | TJRO     | cjsg |
 | TJRR     | cjsg |
 | TJRS     | cjsg |
-| TJSC     | cjsg, baixar_acordao, baixar_acordaos, listar_diario |
-| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_eproc, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas, vinculos |
-| TJTO     | cjsg, cjpg, baixar_acordao, baixar_acordaos, cjsg_ementa |
+| TJSC     | cjsg, baixar_acordaos, listar_diario |
+| TJSP     | cpopg, cposg, cjsg, cjpg, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentencas, vinculos |
+| TJTO     | cjsg, cjpg, baixar_acordaos, cjsg_ementa |
 | TRF1     | cpopg, cposg, vinculos |
-| TRF2     | cjsg, baixar_acordao, baixar_acordaos |
-| TRF3     | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos |
-| TRF4     | cjsg, cjpg, baixar_acordao, baixar_acordaos |
+| TRF2     | cjsg, baixar_acordaos |
+| TRF3     | cpopg, cposg, cjsg, baixar_acordaos, vinculos |
+| TRF4     | cjsg, cjpg, baixar_acordaos |
 | TRF5     | cpopg, vinculos |
 | TRF6     | cpopg, vinculos |
 

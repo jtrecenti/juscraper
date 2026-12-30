@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
+from tests._baixar_um import baixar_um
 from tests._filtros_ao_vivo import total_da_retomada
 
 pytestmark = pytest.mark.skipif(
@@ -190,7 +191,7 @@ def test_baixar_acordao_separa_os_do_mesmo_recurso(tmp_path):
     """O recurso 1.0024.09.755692-2/001 tem dois acórdãos, que só o último número do ``id_acordao`` separa."""
     tjmg = jus.scraper("tjmg")
     um, outro = (
-        Path(tjmg.baixar_acordao(f"9-1-24-755692-1-{n}", diretorio=tmp_path)).read_bytes() for n in (0, 1)
+        Path(baixar_um(tjmg.baixar_acordaos, tmp_path, id_acordao=f"9-1-24-755692-1-{n}")).read_bytes() for n in (0, 1)
     )
     assert um != outro
 

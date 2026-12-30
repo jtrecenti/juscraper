@@ -82,7 +82,7 @@ def conteudo_do_documento(resposta: requests.Response, id_documento: str) -> byt
         raise PaginaInesperadaError(
             f"TJPI: a resposta ao id_documento {id_documento} não é a página da decisão.",
             tribunal="TJPI",
-            etapa="baixar_acordao",
+            etapa="baixar_acordaos",
             url=resposta.url,
         )
     # O bloco de cada parte vem logo depois do título dela, e o da decisão é o último.

@@ -1,4 +1,4 @@
-"""Contratos offline do inteiro teor do TJPI (``baixar_acordao`` e ``baixar_acordaos``).
+"""Contratos offline do inteiro teor do TJPI (``baixar_acordaos``).
 
 O portal responde com a página da decisão, com HTTP 404 ao id que não conhece
 e com HTTP 500 às súmulas (samples ``cjsg/documento_*.html``, de 25/12/2026).
@@ -20,6 +20,7 @@ from juscraper.core.failures import (
     EntradaInvalidaError,
 )
 from juscraper.courts.tjpi.acordao import DocumentoIndisponivelError
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample, trocar
 from tests.tjpi._acordao_contract import ID_ACORDAO, ID_INEXISTENTE, ID_TERMINATIVA, documento, registrar, tabela
 
@@ -46,7 +47,7 @@ def _pagina(*partes: tuple[str, str]) -> bytes:
 def test_acordao_e_gravado_como_veio_e_vai_ate_a_assinatura(tmp_path):
     registrar(ID_ACORDAO)
 
-    caminho = _tjpi().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
+    caminho = baixar_um(_tjpi().baixar_acordaos, tmp_path, id_documento=ID_ACORDAO)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{ID_ACORDAO}.html"
     assert Path(caminho).read_bytes() == documento("acordao")
@@ -64,7 +65,7 @@ def test_acordao_e_gravado_como_veio_e_vai_ate_a_assinatura(tmp_path):
 def test_decisao_terminativa_vai_ate_a_assinatura(tmp_path):
     registrar(ID_TERMINATIVA, documento("terminativa"))
 
-    linhas = _linhas(_tjpi().baixar_acordao(ID_TERMINATIVA, diretorio=tmp_path))
+    linhas = _linhas(baixar_um(_tjpi().baixar_acordaos, tmp_path, id_documento=ID_TERMINATIVA))
 
     assert "DECISÃO TERMINATIVA" in linhas
     assert "Desembargador Agrimar Rodrigues de Araújo" in linhas
@@ -96,7 +97,7 @@ def test_resposta_sem_o_texto_levanta_e_nao_grava(tmp_path, corpo, erro):
     registrar(ID_ACORDAO, corpo)
 
     with pytest.raises(erro, match=ID_ACORDAO):
-        _tjpi().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
+        baixar_um(_tjpi().baixar_acordaos, tmp_path, id_documento=ID_ACORDAO)
 
     assert not (tmp_path / "acordaos").exists()
 
@@ -105,7 +106,7 @@ def test_resposta_sem_o_texto_levanta_e_nao_grava(tmp_path, corpo, erro):
 def test_decisao_so_com_imagem_e_gravada(tmp_path):
     registrar(ID_ACORDAO, _pagina(("Ementa", "DIREITO CIVIL."), ("Acórdão", '<img src="data:image/png;base64,AAAA">')))
 
-    assert Path(_tjpi().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)).exists()
+    assert Path(baixar_um(_tjpi().baixar_acordaos, tmp_path, id_documento=ID_ACORDAO)).exists()
 
 
 @responses.activate
@@ -113,14 +114,14 @@ def test_404_de_outra_origem_nao_vale_como_documento_inexistente(tmp_path):
     registrar(ID_ACORDAO, b"<html>proxy</html>", status=404)
 
     with pytest.raises(requests.HTTPError):
-        _tjpi().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
+        baixar_um(_tjpi().baixar_acordaos, tmp_path, id_documento=ID_ACORDAO)
 
 
 @pytest.mark.parametrize("valor", ["", "  ", "33715097a", "../../etc/passwd", None, 1.5])
 @responses.activate
 def test_id_fora_da_forma_levanta_sem_pedido(tmp_path, valor):
     with pytest.raises(EntradaInvalidaError, match="id_documento do cjsg"):
-        _tjpi().baixar_acordao(valor, diretorio=tmp_path)
+        baixar_um(_tjpi().baixar_acordaos, tmp_path, id_documento=valor)
 
     assert len(responses.calls) == 0
 
@@ -131,7 +132,7 @@ def test_documento_ja_baixado_volta_sem_pedido(tmp_path):
     destino.parent.mkdir()
     destino.write_text("<p>texto</p>", encoding="utf-8")
 
-    assert _tjpi().baixar_acordao(f" {ID_ACORDAO} ", diretorio=tmp_path) == str(destino)
+    assert baixar_um(_tjpi().baixar_acordaos, tmp_path, id_documento=f" {ID_ACORDAO} ") == str(destino)
     assert len(responses.calls) == 0
 
 
@@ -139,7 +140,7 @@ def test_documento_ja_baixado_volta_sem_pedido(tmp_path):
 def test_sem_diretorio_grava_no_download_path(tmp_path):
     registrar(ID_ACORDAO)
 
-    caminho = jus.scraper("tjpi", download_path=str(tmp_path)).baixar_acordao(ID_ACORDAO)
+    caminho = baixar_um(jus.scraper("tjpi", download_path=str(tmp_path)).baixar_acordaos, id_documento=ID_ACORDAO)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{ID_ACORDAO}.html"
 

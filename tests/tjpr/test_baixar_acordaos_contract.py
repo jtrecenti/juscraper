@@ -1,4 +1,4 @@
-"""Contratos offline do arquivo das decisões do TJPR (``baixar_acordao`` e ``baixar_acordaos``).
+"""Contratos offline do arquivo das decisões do TJPR (``baixar_acordaos``).
 
 O endereço do arquivo sai da página da decisão, e o portal serve um PDF ou, nas
 decisões mais novas, um ZIP com um ou mais PDFs (sondas de 24/12/2026). As
@@ -24,6 +24,7 @@ from juscraper.courts.tjpr.inteiro_teor import (
     url_da_decisao,
 )
 from juscraper.courts.tjpr.parse import cjsg_parse
+from tests._baixar_um import baixar_um
 from tests._helpers import PDF_FALSO, load_sample
 from tests.tjpr._helpers import add_home, add_search_page
 from tests.tjpr._inteiro_teor_contract import (
@@ -50,14 +51,14 @@ def test_arquivo_e_gravado_como_veio(pausas, tmp_path, conteudo, extensao):
     add_arquivo(conteudo)
     tjpr = jus.scraper("tjpr", sleep_time=2)
 
-    caminho = tjpr.baixar_acordao(MONOCRATICA, diretorio=tmp_path)
+    caminho = baixar_um(tjpr.baixar_acordaos, tmp_path, id_documento=MONOCRATICA)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{MONOCRATICA}{extensao}"
     assert Path(caminho).read_bytes() == conteudo
     assert str(responses.calls[1].request.url).startswith(f"{ARQUIVO_URL}?tjpr.url.crypto=")
     assert pausas == [2]
     # O arquivo já baixado, PDF ou ZIP, volta sem pedido.
-    assert tjpr.baixar_acordao(f" {MONOCRATICA} ", diretorio=tmp_path) == caminho
+    assert baixar_um(tjpr.baixar_acordaos, tmp_path, id_documento=f" {MONOCRATICA} ") == caminho
     assert len(responses.calls) == 2
 
 
@@ -66,7 +67,7 @@ def test_sem_diretorio_grava_em_download_path(tmp_path):
     add_decisao()
     add_arquivo()
 
-    caminho = jus.scraper("tjpr", download_path=str(tmp_path)).baixar_acordao(MONOCRATICA)
+    caminho = baixar_um(jus.scraper("tjpr", download_path=str(tmp_path)).baixar_acordaos, id_documento=MONOCRATICA)
 
     assert Path(caminho).parent == tmp_path / "acordaos"
 
@@ -81,7 +82,7 @@ def test_decisao_sem_arquivo_levanta(tmp_path, resposta, erro):
     add_decisao(EM_SEGREDO, **resposta)
 
     with pytest.raises(erro, match=EM_SEGREDO):
-        jus.scraper("tjpr").baixar_acordao(EM_SEGREDO, diretorio=tmp_path)
+        baixar_um(jus.scraper("tjpr").baixar_acordaos, tmp_path, id_documento=EM_SEGREDO)
 
     assert len(responses.calls) == 1
 
@@ -92,7 +93,7 @@ def test_pagina_de_outra_decisao_levanta_e_nao_grava(tmp_path):
     add_decisao(ACORDAO, body=load_sample("tjpr", "cjsg/decisao_com_arquivo.html"))
 
     with pytest.raises(PaginaInesperadaError, match=ACORDAO):
-        jus.scraper("tjpr").baixar_acordao(ACORDAO, diretorio=tmp_path)
+        baixar_um(jus.scraper("tjpr").baixar_acordaos, tmp_path, id_documento=ACORDAO)
 
     assert len(responses.calls) == 1
     assert not (tmp_path / "acordaos").exists()
@@ -104,7 +105,7 @@ def test_resposta_que_nao_e_pdf_nem_zip_levanta_e_nao_grava(tmp_path):
     add_arquivo(b"<html><title>Erro</title></html>")
 
     with pytest.raises(ArquivoInesperadoError, match="Erro"):
-        jus.scraper("tjpr").baixar_acordao(MONOCRATICA, diretorio=tmp_path)
+        baixar_um(jus.scraper("tjpr").baixar_acordaos, tmp_path, id_documento=MONOCRATICA)
 
     assert not (tmp_path / "acordaos").exists()
 
@@ -113,7 +114,7 @@ def test_resposta_que_nao_e_pdf_nem_zip_levanta_e_nao_grava(tmp_path):
 @responses.activate
 def test_id_fora_da_forma_levanta_sem_pedido(tmp_path, valor):
     with pytest.raises(IdDocumentoInvalidoError, match="id_documento"):
-        jus.scraper("tjpr").baixar_acordao(valor, diretorio=tmp_path)
+        baixar_um(jus.scraper("tjpr").baixar_acordaos, tmp_path, id_documento=valor)
 
     assert len(responses.calls) == 0
 
@@ -124,7 +125,7 @@ def test_id_lido_de_csv_como_numero_exato_serve(tmp_path, tipo):
     add_decisao()
     add_arquivo()
 
-    caminho = jus.scraper("tjpr").baixar_acordao(tipo(MONOCRATICA), diretorio=tmp_path)
+    caminho = baixar_um(jus.scraper("tjpr").baixar_acordaos, tmp_path, id_documento=tipo(MONOCRATICA))
 
     assert Path(caminho).stem == MONOCRATICA
 
@@ -205,7 +206,7 @@ def test_arquivo_logo_depois_da_busca_espera_o_intervalo(pausas, tmp_path):
     tjpr = jus.scraper("tjpr", sleep_time=2)
 
     tjpr.cjsg_download("quilombola", paginas=1)
-    tjpr.baixar_acordao(MONOCRATICA, diretorio=tmp_path)
+    baixar_um(tjpr.baixar_acordaos, tmp_path, id_documento=MONOCRATICA)
 
     # Antes da busca (depois da home), das ementas, da página da decisão e do arquivo.
     assert pausas == [2] * 4

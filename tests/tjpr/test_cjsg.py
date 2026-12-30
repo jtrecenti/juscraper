@@ -4,6 +4,7 @@ from bs4 import BeautifulSoup
 
 from juscraper.courts.tjpr import parse as tjpr_parse
 from juscraper.courts.tjpr.client import TJPRScraper
+from tests._baixar_um import baixar_um
 
 
 @pytest.mark.integration
@@ -79,7 +80,9 @@ def test_inteiro_teor_e_arquivo(tmp_path):
     baixados = scraper.baixar_acordaos(com_texto.head(1), diretorio=tmp_path)
     assert baixados["motivo_falha"].isna().all(), baixados["motivo_falha"].tolist()
     # O arquivo que já está na pasta volta sem pedido.
-    assert scraper.baixar_acordao(com_texto["id_documento"].iloc[0], tmp_path) == baixados["caminho_acordao"].iloc[0]
+    assert baixar_um(
+        scraper.baixar_acordaos, tmp_path, id_documento=com_texto["id_documento"].iloc[0]
+    ) == baixados["caminho_acordao"].iloc[0]
 
 
 @pytest.mark.integration

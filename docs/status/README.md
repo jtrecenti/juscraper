@@ -21,10 +21,8 @@ Tabelas geradas em 2026-12-30.
 | STF | `baixar_acordaos` | Não verificado | - | - |
 | STF | `consultar_processos` | Não verificado | - | - |
 | STF | `listar_pecas` | Funcionando | 2026-12-27 | 2027-01-26 |
-| STF | `baixar_peca` | Funcionando | 2026-12-27 | 2027-01-26 |
 | STF | `baixar_pecas` | Funcionando | 2026-12-27 | 2027-01-26 |
 | STF | `listar_audiencias` | Não verificado | - | - |
-| STF | `baixar_documento_audiencia` | Não verificado | - | - |
 | STF | `baixar_documentos_audiencias` | Não verificado | - | - |
 | STF | `listar_informativos` | Não verificado | - | - |
 | STF | `listar_estatisticas` | Não verificado | - | - |
@@ -35,121 +33,96 @@ Tabelas geradas em 2026-12-30.
 | STM | `baixar_modais` | Funcionando | 2026-12-27 | 2027-01-26 |
 | STM | `listar_sessoes` | Funcionando | 2026-12-27 | 2027-01-26 |
 | STM | `pautas` | Funcionando | 2026-12-27 | 2027-01-26 |
-| STM | `baixar_inteiro_teor` | Funcionando | 2026-12-27 | 2027-01-26 |
 | STM | `baixar_inteiros_teores` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJAC | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAC | `cposg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJAC | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJAC | `baixar_acordao_por_processo` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJAC | `baixar_acordaos_por_processo` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJAC | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJAL | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `cposg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJAL | `cjsg` | Funcionando | 2026-12-11 | 2027-01-10 |
-| TJAL | `baixar_acordao_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `baixar_acordaos_por_processo` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAL | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJAM | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJAM | `cposg` | Não verificado | 2026-12-27 | - |
 | TJAM | `cjsg` | Funcionando | 2026-12-16 | 2027-01-15 |
-| TJAM | `baixar_acordao_por_processo` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJAM | `baixar_acordaos_por_processo` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJAM | `vinculos` | Não verificado | 2026-12-27 | - |
 | TJBA | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJBA | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJBA | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJCE | `cpopg` | Funcionando | 2026-12-11 | 2027-01-10 |
 | TJCE | `cposg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJCE | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJCE | `baixar_acordao` | Indisponível | 2026-12-27 | 2027-01-26 |
 | TJCE | `baixar_acordaos` | Indisponível | 2026-12-27 | 2027-01-26 |
 | TJCE | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJDFT | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJES | `cjsg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJES | `cjpg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJGO | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJGO | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJGO | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMG | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMG | `cjpg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMG | `cposg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJMG | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMG | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJMG | `baixar_sentenca` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMG | `baixar_sentencas` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMG | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMS | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMS | `cjpg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMS | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMS | `cposg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJMS | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMS | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJMS | `baixar_sentenca` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMS | `baixar_sentencas` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMS | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJMT | `cjsg` | Indisponível | 2026-12-27 | 2027-01-26 |
 | TJPA | `cjsg` | Indisponível | 2026-12-27 | 2027-01-26 |
 | TJPB | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJPB | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJPB | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJPE | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJPE | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJPE | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJPI | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJPI | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJPI | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJPR | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJPR | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJPR | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJRJ | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJRJ | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJRJ | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJRN | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJRO | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJRR | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJRS | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSC | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJSC | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSC | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSC | `listar_diario` | Não verificado | - | - |
 | TJSP | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSP | `cposg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSP | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSP | `cjpg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJSP | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSP | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJSP | `baixar_acordao_eproc` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJSP | `baixar_acordao_por_processo` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSP | `baixar_acordaos_por_processo` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJSP | `baixar_sentenca` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSP | `baixar_sentencas` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJSP | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJTO | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJTO | `cjpg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJTO | `cjsg_ementa` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TJTO | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TJTO | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF1 | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF1 | `cposg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF1 | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF2 | `cjsg` | Não verificado | - | - |
-| TRF2 | `baixar_acordao` | Não verificado | - | - |
 | TRF2 | `baixar_acordaos` | Não verificado | - | - |
 | TRF3 | `cpopg` | Indisponível | 2026-12-27 | 2027-01-26 |
 | TRF3 | `cposg` | Não verificado | 2026-12-27 | - |
 | TRF3 | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TRF3 | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF3 | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF3 | `vinculos` | Não verificado | 2026-12-27 | - |
 | TRF4 | `cjsg` | Não verificado | - | - |
 | TRF4 | `cjpg` | Não verificado | - | - |
-| TRF4 | `baixar_acordao` | Não verificado | - | - |
 | TRF4 | `baixar_acordaos` | Não verificado | - | - |
 | TRF5 | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF5 | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF6 | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF6 | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
-| TSE | `baixar_inteiro_teor` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TSE | `baixar_inteiros_teores` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TSE | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 
@@ -211,14 +184,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('stf').listar_p
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L506)
 
-### STF: `baixar_peca`
-
-Gravou o arquivo (PDF, 1116496 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('stf').baixar_peca(url_peca=&lt;segunda peça disponível de listar_pecas&gt;, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L577)
-
 ### STF: `baixar_pecas`
 
 Gravou o arquivo (PDF, 1116489 bytes), com motivo_falha vazio na única linha do lote.
@@ -275,14 +240,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('stm').pautas(i
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L1031)
 
-### STM: `baixar_inteiro_teor`
-
-Gravou o arquivo (PDF, 425244 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('stm').baixar_inteiro_teor(url_inteiro_teor='https://www2.stm.jus.br/pesquisa/acordao/2005/510/01.000014501.0000145.pdf', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L1098)
-
 ### STM: `baixar_inteiros_teores`
 
 Gravou o arquivo (PDF, 1187666 bytes), com motivo_falha vazio na única linha do lote.
@@ -314,14 +271,6 @@ Retornou 20 decisões, com processo e ementa preenchidos. Colunas exigidas e pre
 Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L1281)
-
-### TJAC: `baixar_acordao_por_processo`
-
-Gravou o arquivo (PDF, 500635 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjac').baixar_acordao_por_processo(processo='0700021-98.2018.8.01.0001', data_julgamento='13/04/2026', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L1355)
 
 ### TJAC: `baixar_acordaos_por_processo`
 
@@ -363,14 +312,6 @@ Ambiente/cenário: Windows local, Wi-Fi residencial; jus.scraper('tjal').cjsg(pe
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L20)
 
-### TJAL: `baixar_acordao_por_processo`
-
-Gravou o PDF do acórdão da apelação (328866 bytes, começa com %PDF-) pela movimentação no cposg5/, sem login e sem captcha.
-
-Ambiente/cenário: Windows local, Wi-Fi residencial; jus.scraper('tjal').baixar_acordao_por_processo('0724125-83.2025.8.02.0001', '23/09/2026', diretorio=&lt;pasta temporária&gt;). Um processo, cujo acórdão vem depois de um documento com senha. Versão ou commit testado: 0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L103)
-
 ### TJAL: `baixar_acordaos_por_processo`
 
 Gravou os 2 PDFs (apelação e incidente de embargos de declaração), com motivo_falha vazio nas duas linhas.
@@ -411,14 +352,6 @@ Ambiente/cenário: Linux local, rede do contribuidor; VPN não inspecionada; jus
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L19)
 
-### TJAM: `baixar_acordao_por_processo`
-
-Gravou o PDF do acórdão da apelação (409743 bytes, começa com %PDF-) pela movimentação no cposgcr/, sem login e sem captcha.
-
-Ambiente/cenário: Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper('tjam').baixar_acordao_por_processo('0696361-10.2021.8.04.0001', '26/05/2025', diretorio=&lt;pasta temporária&gt;). Um processo, cujo acórdão vem depois de um documento com senha. Versão ou commit testado: 0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L102)
-
 ### TJAM: `baixar_acordaos_por_processo`
 
 Gravou os 2 PDFs (duas apelações), com motivo_falha vazio nas duas linhas.
@@ -442,14 +375,6 @@ Retornou 250 decisões, com processo e ementa preenchidos. Colunas exigidas e pr
 Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjba').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L2319)
-
-### TJBA: `baixar_acordao`
-
-Gravou o arquivo (HTML, 85089 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjba').baixar_acordao(hash='0f01c0e8-7aa6-3663-8f3f-c05c50187912', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L2388)
 
 ### TJBA: `baixar_acordaos`
 
@@ -482,16 +407,6 @@ Retornou 20 decisões, com processo e ementa preenchidos. Colunas exigidas e pre
 Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjce').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L2589)
-
-### TJCE: `baixar_acordao`
-
-O portal respondeu HTTP 200 com a página "Arquivo não econtrado, por favor tente novamente mais tarde" (título "Arquivo não localizado") no lugar do PDF, a mesma resposta de 23/12/2026 (docs/condutas-dos-sistemas.md). A falha é do portal: o código do acórdão veio da busca feita segundos antes.
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjce').baixar_acordao(cd_acordao='3847676', cd_foro='0', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L2663)
-
-Exceção relacionada: juscraper.courts._esaj.pasta.DocumentoNaoPdfError.
 
 ### TJCE: `baixar_acordaos`
 
@@ -541,14 +456,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjgo').cjsg(pe
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L2950)
 
-### TJGO: `baixar_acordao`
-
-Gravou o arquivo (PDF, 24454 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjgo').baixar_acordao(id_arquivo='591290603', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L3019)
-
 ### TJGO: `baixar_acordaos`
 
 Gravou o arquivo (PDF, 24739 bytes), com motivo_falha vazio na única linha do lote.
@@ -581,14 +488,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').cposg(i
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L3362)
 
-### TJMG: `baixar_acordao`
-
-Gravou o arquivo (PDF, 15855 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').baixar_acordao(id_acordao='25-1-0-35103-1-0', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L3473)
-
 ### TJMG: `baixar_acordaos`
 
 Gravou o arquivo (PDF, 23186 bytes), com motivo_falha vazio na única linha do lote.
@@ -596,14 +495,6 @@ Gravou o arquivo (PDF, 23186 bytes), com motivo_falha vazio na única linha do l
 Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').baixar_acordaos(cjsg={'id_acordao': '24-1-0-466814-1-0'}, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L3514)
-
-### TJMG: `baixar_sentenca`
-
-Gravou o arquivo (HTML, 15811 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').baixar_sentenca(id_sentenca='1-359605689-b7799156baffe6cc3a7dfa51f530c55e', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L3583)
 
 ### TJMG: `baixar_sentencas`
 
@@ -653,14 +544,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjms').cposg(i
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4085)
 
-### TJMS: `baixar_acordao`
-
-Gravou o arquivo (PDF, 583415 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjms').baixar_acordao(cd_acordao='2009664', cd_foro='0', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4206)
-
 ### TJMS: `baixar_acordaos`
 
 Gravou o arquivo (PDF, 911697 bytes), com motivo_falha vazio na única linha do lote.
@@ -668,14 +551,6 @@ Gravou o arquivo (PDF, 911697 bytes), com motivo_falha vazio na única linha do 
 Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjms').baixar_acordaos(cjsg={'cd_acordao': '2009663', 'cd_foro': '0'}, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4248)
-
-### TJMS: `baixar_sentenca`
-
-Gravou o arquivo (PDF, 1246696 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjms').baixar_sentenca(cd_processo='02000CY480000', cd_foro='2', cd_documento='179509677', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4320)
 
 ### TJMS: `baixar_sentencas`
 
@@ -721,14 +596,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpb').cjsg(pe
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4741)
 
-### TJPB: `baixar_acordao`
-
-Gravou o arquivo (HTML, 125144 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpb').baixar_acordao(id_documento='AZiBnvp-xm6ThrR3vT46', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4808)
-
 ### TJPB: `baixar_acordaos`
 
 Gravou o arquivo (HTML, 19377 bytes), com motivo_falha vazio na única linha do lote.
@@ -769,14 +636,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpi').cjsg(pe
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5235)
 
-### TJPI: `baixar_acordao`
-
-Gravou o arquivo (HTML, 65519 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpi').baixar_acordao(id_documento='39020785', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5300)
-
 ### TJPI: `baixar_acordaos`
 
 Gravou o arquivo (HTML, 98695 bytes), com motivo_falha vazio na única linha do lote.
@@ -793,14 +652,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpr').cjsg(pe
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5411)
 
-### TJPR: `baixar_acordao`
-
-Gravou o arquivo (ZIP, 45184 bytes). A primeira decisão pedida, da busca do dia, levantou ArquivoIndisponivelError, porque o portal não oferece o arquivo dela.
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpr').baixar_acordao(id_documento='4100000041654512', diretorio=&lt;pasta temporária&gt;); depois jus.scraper('tjpr').baixar_acordao(id_documento='4100000004794252', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5492)
-
 ### TJPR: `baixar_acordaos`
 
 Gravou o arquivo (ZIP, 63168 bytes), com motivo_falha vazio na única linha do lote. A primeira decisão pedida, da busca do dia, saiu com motivo_falha="nao_encontrado", porque o portal não oferece o arquivo dela.
@@ -816,14 +667,6 @@ Retornou 50 decisões, com processo e ementa preenchidos. Colunas exigidas e pre
 Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjrj').cjsg(pesquisa='dano moral', paginas=1, ano_inicio=2024, ano_fim=2024). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5691)
-
-### TJRJ: `baixar_acordao`
-
-Gravou o arquivo (PDF, 656306 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjrj').baixar_acordao(arq_ged='0004CE6B49BE3ED564D1B8CA76E07A22D19CC51819281747', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5889)
 
 ### TJRJ: `baixar_acordaos`
 
@@ -873,14 +716,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsc').cjsg(pe
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L6307)
 
-### TJSC: `baixar_acordao`
-
-Gravou o arquivo (HTML, 257715 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsc').baixar_acordao(id_jurisprudencia='321797611979333978977833268215', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L6375)
-
 ### TJSC: `baixar_acordaos`
 
 Gravou o arquivo (HTML, 237955 bytes), com motivo_falha vazio na única linha do lote.
@@ -921,14 +756,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').cjpg(pe
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7043)
 
-### TJSP: `baixar_acordao`
-
-Gravou o arquivo (PDF, 377287 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').baixar_acordao(cd_acordao='2435067', cd_foro='9061', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7112)
-
 ### TJSP: `baixar_acordaos`
 
 Gravou o arquivo (PDF, 380371 bytes), com motivo_falha vazio na única linha do lote.
@@ -937,22 +764,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').baixar_
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7154)
 
-### TJSP: `baixar_acordao_eproc`
-
-Gravou o arquivo (HTML, 212316 bytes). O código veio de uma busca do cjsg com fonte="eproc", que trouxe 6 decisões.
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').cjsg(pesquisa='overbooking', fonte='eproc', segundo_grau=False, data_julgamento_inicio='01/12/2026', data_julgamento_fim='05/12/2026'); depois jus.scraper('tjsp').baixar_acordao_eproc(id_jurisprudencia='611796405830179001206832629687', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7228)
-
-### TJSP: `baixar_acordao_por_processo`
-
-Gravou o arquivo (PDF, 183839 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').baixar_acordao_por_processo(processo='1041967-28.2025.8.26.0100', data_julgamento='25/11/2026', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7331)
-
 ### TJSP: `baixar_acordaos_por_processo`
 
 Gravou o arquivo (PDF, 379346 bytes), com motivo_falha vazio na única linha do lote.
@@ -960,14 +771,6 @@ Gravou o arquivo (PDF, 379346 bytes), com motivo_falha vazio na única linha do 
 Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').baixar_acordaos_por_processo(processo=['1502870-48.2020.8.26.0161'], data_julgamento=['21/09/2026'], diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7437)
-
-### TJSP: `baixar_sentenca`
-
-Gravou o arquivo (PDF, 31702 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').baixar_sentenca(cd_processo='1H0011CWF0000', cd_foro='53', cd_documento='162266649', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7626)
 
 ### TJSP: `baixar_sentencas`
 
@@ -1008,14 +811,6 @@ Retornou o texto da decisão (4816 caracteres).
 Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjto').cjsg_ementa(uuid='68201c605e557a02867a95088fa67221'). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L8041)
-
-### TJTO: `baixar_acordao`
-
-Gravou o arquivo (HTML, 252265 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjto').baixar_acordao(uuid='f232618a47906695de76ea1489789d4b', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L8082)
 
 ### TJTO: `baixar_acordaos`
 
@@ -1073,14 +868,6 @@ Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf3').cjsg(pe
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L8775)
 
-### TRF3: `baixar_acordao`
-
-Gravou o arquivo (HTML, 86616 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf3').baixar_acordao(processo='5016964-21.2024.4.03.0000', data_publicacao='2025-07-09', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L8884)
-
 ### TRF3: `baixar_acordaos`
 
 Gravou o arquivo (HTML, 506542 bytes), com motivo_falha vazio na única linha do lote.
@@ -1128,14 +915,6 @@ Retornou 3 linhas de vínculo, com id_cnj e situacao preenchidos; motivo_falha v
 Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf6').vinculos(processos='10052295520234063801'). Somente esse processo. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
 
 [Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L9413)
-
-### TSE: `baixar_inteiro_teor`
-
-Gravou o arquivo (PDF, 55080 bytes).
-
-Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper('tse').baixar_inteiro_teor(codigo_decisao='3400524', diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados. Versão ou commit testado: 0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4.
-
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L9494)
 
 ### TSE: `baixar_inteiros_teores`
 

@@ -1,4 +1,4 @@
-"""Contratos offline do inteiro teor do TJPB (``baixar_acordao`` e ``baixar_acordaos``).
+"""Contratos offline do inteiro teor do TJPB (``baixar_acordaos``).
 
 A API responde HTTP 200 também ao id que não conhece, com ``"found": false``
 (samples ``cjsg/documento_*.json``, de 24/12/2026).
@@ -22,6 +22,7 @@ from juscraper.core.failures import (
 )
 from juscraper.courts.tjpb.acordao import DocumentoIndisponivelError
 from juscraper.courts.tjpb.download import CLASSES_URL, SEARCH_URL
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample
 from tests.tjpb._acordao_contract import ID_ACORDAO, ID_INEXISTENTE, ID_MONOCRATICA, URL, documento, registrar, tabela
 from tests.tjpb._helpers import add_get_classes
@@ -56,7 +57,7 @@ def _linhas(caminho: str) -> list[str]:
 def test_acordao_e_gravado_como_o_portal_o_manda_e_vai_ate_a_assinatura(tmp_path):
     registrar(ID_ACORDAO)
 
-    caminho = _tjpb().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
+    caminho = baixar_um(_tjpb().baixar_acordaos, tmp_path, id_documento=ID_ACORDAO)
 
     assert Path(caminho) == tmp_path / "acordaos" / ARQUIVO
     gravado = Path(caminho).read_bytes().decode("utf-8")
@@ -77,7 +78,7 @@ def test_monocratica_traz_a_decisao_e_nao_o_acordao_da_ementa(tmp_path):
     assert monocratica["dt_teor"] == "26/04/2024"
     registrar(ID_MONOCRATICA, documento("monocratica"))
 
-    linhas = _linhas(_tjpb().baixar_acordao(ID_MONOCRATICA, diretorio=tmp_path))
+    linhas = _linhas(baixar_um(_tjpb().baixar_acordaos, tmp_path, id_documento=ID_MONOCRATICA))
 
     assert "DECISÃO" in linhas
     assert linhas[-3:] == ["João Pessoa, 26 de abril de 2024.", "TULIA GOMES DE SOUZA NEVES", "RELATORA"]
@@ -101,7 +102,7 @@ def test_resposta_sem_o_texto_levanta_e_nao_grava(tmp_path, corpo, erro):
     registrar(ID_ACORDAO, corpo)
 
     with pytest.raises(erro, match=ID_ACORDAO):
-        _tjpb().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
+        baixar_um(_tjpb().baixar_acordaos, tmp_path, id_documento=ID_ACORDAO)
 
     assert not (tmp_path / "acordaos").exists()
 
@@ -110,7 +111,9 @@ def test_resposta_sem_o_texto_levanta_e_nao_grava(tmp_path, corpo, erro):
 def test_decisao_so_com_imagem_e_gravada(tmp_path):
     registrar(ID_ACORDAO, _com_texto('<p><img src="data:image/png;base64,AAAA"></p>'))
 
-    assert "<img" in Path(_tjpb().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)).read_text(encoding="utf-8")
+    assert "<img" in Path(baixar_um(
+        _tjpb().baixar_acordaos, tmp_path, id_documento=ID_ACORDAO
+    )).read_text(encoding="utf-8")
 
 
 @responses.activate
@@ -146,7 +149,7 @@ def test_desafio_do_cloudflare_levanta_sem_nova_tentativa(tmp_path):
     _registrar_desafio(f"{URL}{ID_ACORDAO}")
 
     with pytest.raises(BotChallengeBlockedError, match="Cloudflare do TJPB"):
-        _tjpb().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
+        baixar_um(_tjpb().baixar_acordaos, tmp_path, id_documento=ID_ACORDAO)
 
     assert len(responses.calls) == 1
 
@@ -155,7 +158,7 @@ def test_desafio_do_cloudflare_levanta_sem_nova_tentativa(tmp_path):
 @responses.activate
 def test_id_fora_da_forma_levanta_sem_pedido(tmp_path, valor):
     with pytest.raises(EntradaInvalidaError, match="id_documento do cjsg"):
-        _tjpb().baixar_acordao(valor, diretorio=tmp_path)
+        baixar_um(_tjpb().baixar_acordaos, tmp_path, id_documento=valor)
 
     assert len(responses.calls) == 0
 
@@ -166,7 +169,7 @@ def test_documento_ja_baixado_volta_sem_pedido(tmp_path):
     destino.parent.mkdir()
     destino.write_text("<p>texto</p>", encoding="utf-8")
 
-    assert _tjpb().baixar_acordao(f" {ID_ACORDAO} ", diretorio=tmp_path) == str(destino)
+    assert baixar_um(_tjpb().baixar_acordaos, tmp_path, id_documento=f" {ID_ACORDAO} ") == str(destino)
     assert len(responses.calls) == 0
 
 
@@ -174,7 +177,7 @@ def test_documento_ja_baixado_volta_sem_pedido(tmp_path):
 def test_sem_diretorio_grava_no_download_path(tmp_path):
     registrar(ID_ACORDAO)
 
-    caminho = jus.scraper("tjpb", download_path=str(tmp_path)).baixar_acordao(ID_ACORDAO)
+    caminho = baixar_um(jus.scraper("tjpb", download_path=str(tmp_path)).baixar_acordaos, id_documento=ID_ACORDAO)
 
     assert Path(caminho) == tmp_path / "acordaos" / ARQUIVO
 

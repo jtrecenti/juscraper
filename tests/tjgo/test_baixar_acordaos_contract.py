@@ -1,4 +1,4 @@
-"""Contratos offline do inteiro teor do TJGO (``baixar_acordao`` e ``baixar_acordaos``).
+"""Contratos offline do inteiro teor do TJGO (``baixar_acordaos``).
 
 O PDF de ``samples/inteiro_teor/`` é fictício, com o cabeçalho do real, que
 cita as partes; as páginas de recusa e de erro são as do portal. Cada arquivo é
@@ -24,6 +24,7 @@ from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA, TokenDoCaptchaE
 from juscraper.courts.tjgo.acordao import ArquivoIndisponivelError, InteiroTeorIndisponivelError
 from juscraper.courts.tjgo.download import TurnstileRecusadoError
 from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample_bytes, trocar_o_chrome_dos_tokens
 from tests.tjgo._acordao_contract import IDS, PDF, RECUSADO, pedidos, registrar, tabela
 from tests.tjgo._helpers import TAMANHO_DOS_SAMPLES, responder
@@ -44,7 +45,7 @@ def _tjgo(sleep_time: float = 0):
 def test_arquivo_da_propria_busca_vem_sem_token_e_como_veio(tmp_path, tokens):
     registrar(ID)
 
-    caminho = _tjgo().baixar_acordao(ID, diretorio=tmp_path)
+    caminho = baixar_um(_tjgo().baixar_acordaos, tmp_path, id_arquivo=ID)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{ID}.pdf"
     assert Path(caminho).read_bytes() == PDF
@@ -58,7 +59,7 @@ def test_a_recusa_e_tentada_de_novo_com_um_token_novo(tmp_path):
     registrar(ID, RECUSADO, token="token-1")
     registrar(ID, token="token-2")
 
-    caminho = _tjgo().baixar_acordao(ID, diretorio=tmp_path)
+    caminho = baixar_um(_tjgo().baixar_acordaos, tmp_path, id_arquivo=ID)
 
     assert Path(caminho).read_bytes() == PDF
     assert pedidos() == [(ID, ""), (ID, "token-1"), (ID, "token-2")]
@@ -70,7 +71,7 @@ def test_a_recusa_de_todos_os_tokens_levanta(tmp_path):
         registrar(ID, RECUSADO, token=token)
 
     with pytest.raises(TurnstileRecusadoError, match=f"recusou o token do Turnstile {TOKENS_POR_RECUSA} vezes.*{ID}"):
-        _tjgo().baixar_acordao(ID, diretorio=tmp_path)
+        baixar_um(_tjgo().baixar_acordaos, tmp_path, id_arquivo=ID)
 
     assert len(pedidos()) == TOKENS_POR_RECUSA + 1
     assert not (tmp_path / "acordaos").exists()
@@ -80,7 +81,7 @@ def test_a_recusa_de_todos_os_tokens_levanta(tmp_path):
 def test_sem_diretorio_grava_no_download_path(tmp_path):
     registrar(ID)
 
-    caminho = jus.scraper("tjgo", download_path=str(tmp_path)).baixar_acordao(ID)
+    caminho = baixar_um(jus.scraper("tjgo", download_path=str(tmp_path)).baixar_acordaos, id_arquivo=ID)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{ID}.pdf"
 
@@ -91,7 +92,7 @@ def test_pdf_ja_baixado_volta_sem_pedido(tmp_path):
     destino.parent.mkdir()
     destino.write_bytes(PDF)
 
-    assert _tjgo().baixar_acordao(ID, diretorio=tmp_path) == str(destino)
+    assert baixar_um(_tjgo().baixar_acordaos, tmp_path, id_arquivo=ID) == str(destino)
     assert len(responses.calls) == 0
 
 
@@ -99,7 +100,7 @@ def test_pdf_ja_baixado_volta_sem_pedido(tmp_path):
 @responses.activate
 def test_id_fora_da_forma_levanta_sem_pedido(tmp_path, id_arquivo):
     with pytest.raises(EntradaInvalidaError, match="id_arquivo"):
-        _tjgo().baixar_acordao(id_arquivo, diretorio=tmp_path)
+        baixar_um(_tjgo().baixar_acordaos, tmp_path, id_arquivo=id_arquivo)
 
     assert len(responses.calls) == 0
 
@@ -108,7 +109,7 @@ def test_id_fora_da_forma_levanta_sem_pedido(tmp_path, id_arquivo):
 def test_id_que_voltou_do_csv_como_numero_serve(tmp_path):
     registrar(ID)
 
-    assert Path(_tjgo().baixar_acordao(float(ID), diretorio=tmp_path)).name == f"{ID}.pdf"
+    assert Path(baixar_um(_tjgo().baixar_acordaos, tmp_path, id_arquivo=float(ID))).name == f"{ID}.pdf"
 
 
 @pytest.mark.parametrize(
@@ -124,7 +125,7 @@ def test_resposta_sem_pdf_levanta_sem_gastar_token(tmp_path, tokens, corpo, erro
     registrar(ID, corpo)
 
     with pytest.raises(erro, match=ID) as excecao:
-        _tjgo().baixar_acordao(ID, diretorio=tmp_path)
+        baixar_um(_tjgo().baixar_acordaos, tmp_path, id_arquivo=ID)
 
     assert type(excecao.value) is erro
     assert excecao.value.motivo == motivo
@@ -138,7 +139,7 @@ def test_aviso_desconhecido_do_portal_sai_na_mensagem(tmp_path):
     registrar(ID, OUTRA_PAGINA.replace(b"mensagemErro = ''", f"mensagemErro = '{aviso}'".encode("iso-8859-1")))
 
     with pytest.raises(InteiroTeorIndisponivelError, match=aviso):
-        _tjgo().baixar_acordao(ID, diretorio=tmp_path)
+        baixar_um(_tjgo().baixar_acordaos, tmp_path, id_arquivo=ID)
 
 
 @responses.activate

@@ -53,7 +53,7 @@ from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
 from juscraper.courts.tjsc.diario import tabela_do_diario
 from tests import _pje_api
 from tests._saidas_guardadas import saida_guardada
-from tests.schemas._registro import DOCUMENTOS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
+from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
 from tests.tjpr._helpers import add_ementa_completa
 
 TESTS = Path(__file__).resolve().parent.parent
@@ -272,8 +272,8 @@ def _cposg_de_acordao(cenario: str) -> Leitura:
         pasta=f"acordao/{cenario}",
         ignorar={
             "search.html": _CPOSG_SEM_PROCESSO["search.html"],
-            "pasta_*.html": "pasta digital do acórdão, lida pelo baixar_acordao_por_processo",
-            "verificar_acesso_*.html": "acesso a um documento, lido pelo baixar_acordao_por_processo",
+            "pasta_*.html": "pasta digital do acórdão, lida pelo baixar_acordaos_por_processo",
+            "verificar_acesso_*.html": "acesso a um documento, lido pelo baixar_acordaos_por_processo",
         },
     )
 
@@ -383,7 +383,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("tjba", "cjsg"): Leitura(
         ignorar={
-            "documento_*.html": "inteiro teor de uma decisão, que o baixar_acordao grava como veio",
+            "documento_*.html": "inteiro teor de uma decisão, que o baixar_acordaos grava como veio",
             **dict.fromkeys(("relatores.json", "orgaos.json", "classes.json"), _LISTA_DE_OPCOES),
         }
     ),
@@ -414,8 +414,8 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "form_acordao.html": "formulário de busca, não chega ao parser",
             "captcha.png": "imagem do captcha, resolvida no download",
             "dwr_validate.txt": "resposta DWR da validação do captcha, lida no download",
-            "espelho_acordao.html": "página de um acórdão, com o botão que leva ao PDF de baixar_acordao",
-            "acordao_nao_encontrado.html": "resposta de baixar_acordao à chave que o portal não conhece",
+            "espelho_acordao.html": "página de um acórdão, com o botão que leva ao PDF de baixar_acordaos",
+            "acordao_nao_encontrado.html": "resposta de baixar_acordaos à chave que o portal não conhece",
             "form_turmas_recursais.html": "formulário de busca, não chega ao parser",
         },
     ),
@@ -472,7 +472,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "ementas_das_selecionadas.html": "ementas completas de várias decisões, lidas por completar_pagina",
             "selecionadas_do_inteiro_teor.html": "ementas e textos de várias decisões, lidos por completar_pagina",
             "inteiro_teor_completo.html": "texto das decisões selecionadas, lido por ler_textos",
-            "decisao_*.html": "página de uma decisão, de onde baixar_acordao lê o link do arquivo",
+            "decisao_*.html": "página de uma decisão, de onde baixar_acordaos lê o link do arquivo",
         },
     ),
     ("tjrj", "cjsg"): Leitura(
@@ -538,7 +538,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("trf3", "cjsg"): Leitura(
         ignorar={
             "index_*.html": "página inicial da pesquisa, não chega ao parser",
-            "acordao_*.html": "lista de acórdãos ou documento do baixar_acordao, não chega ao parser",
+            "acordao_*.html": "lista de acórdãos ou documento do baixar_acordaos, não chega ao parser",
         },
     ),
     ("trf1", "cpopg"): _leitura_pje_api(
@@ -640,10 +640,15 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
 }
 
 
+#: O download de um documento em cada raspador, interno: a API pública só tem o lote.
+_DOWNLOADS_DE_UM = ("_baixar_acordao", "_baixar_acordao_eproc", "_baixar_acordao_por_processo",
+                    "_baixar_inteiro_teor", "_baixar_peca", "_baixar_sentenca", "_baixar_documento_audiencia")
+
+
 def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     """O download em lote ``metodo`` sobre as linhas que o ``origem`` (cjsg, cjpg) lê dos samples dele.
 
-    Só o download de cada documento (:data:`~tests.schemas._registro.DOCUMENTOS`) é
+    Só o download de cada documento (:data:`_DOWNLOADS_DE_UM`) é
     trocado por um caminho fixo: as colunas saem do método público, com a tabela de entrada,
     o caminho e ``motivo_falha``. Página que o ``origem`` lê sem linhas
     (busca vazia, formulário) chega ao lote como tabela ``(0, 0)`` e sai só com essas duas colunas.
@@ -653,7 +658,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     def baixar(*entrada: Any) -> pd.DataFrame:
         raspador = jus.scraper(tribunal)
         tabela = pd.DataFrame(_parser(tribunal, origem, leitura)(*entrada))
-        for nome in (*DOCUMENTOS, "_baixar_acordao"):  # o STF não tem o singular público
+        for nome in _DOWNLOADS_DE_UM:
             setattr(raspador, nome, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote

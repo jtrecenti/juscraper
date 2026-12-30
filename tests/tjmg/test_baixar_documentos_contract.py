@@ -13,6 +13,7 @@ import responses
 import juscraper as jus
 from juscraper.core.failures import EntradaInvalidaError
 from juscraper.courts.tjmg.documento import ArquivoIndisponivelError
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample_bytes
 from tests.tjmg._acordao_contract import ID_ACORDAO, PDF, registrar
 from tests.tjmg._decisoes_contract import ERRO_DO_SERVIDOR, HTML, ID_PJE, ID_SENTENCA, registrar_arquivo
@@ -28,11 +29,11 @@ def test_sentenca_e_gravada_com_a_extensao_da_resposta_e_nao_e_pedida_de_novo(tm
     registrar_arquivo(ID_SENTENCA, corpo, "application/pdf" if extensao == ".pdf" else "text/html")
     tjmg = jus.scraper("tjmg")
 
-    caminho = Path(tjmg.baixar_sentenca(ID_SENTENCA, tmp_path))
+    caminho = Path(baixar_um(tjmg.baixar_sentencas, tmp_path, id_sentenca=ID_SENTENCA))
 
     assert caminho == tmp_path / "sentencas" / f"{ID_SENTENCA}{extensao}"
     assert caminho.read_bytes() == corpo
-    assert tjmg.baixar_sentenca(ID_SENTENCA, tmp_path) == str(caminho)
+    assert baixar_um(tjmg.baixar_sentencas, tmp_path, id_sentenca=ID_SENTENCA) == str(caminho)
     assert len(responses.calls) == 1
 
 
@@ -41,7 +42,7 @@ def test_sentenca_e_gravada_com_a_extensao_da_resposta_e_nao_e_pedida_de_novo(tm
 def test_baixar_acordao_aceita_o_arquivo_das_turmas(tmp_path, id_acordao):
     registrar_arquivo(id_acordao)
 
-    assert Path(jus.scraper("tjmg").baixar_acordao(id_acordao, tmp_path)) == (
+    assert Path(baixar_um(jus.scraper("tjmg").baixar_acordaos, tmp_path, id_acordao=id_acordao)) == (
         tmp_path / "acordaos" / f"{id_acordao}.html"
     )
 
@@ -62,7 +63,7 @@ def test_resposta_que_nao_e_o_documento_levanta_e_nao_grava(tmp_path, corpo, tip
     registrar_arquivo(ID_SENTENCA, corpo, tipo)
 
     with pytest.raises(ArquivoIndisponivelError, match=ID_SENTENCA):
-        jus.scraper("tjmg").baixar_sentenca(ID_SENTENCA, tmp_path)
+        baixar_um(jus.scraper("tjmg").baixar_sentencas, tmp_path, id_sentenca=ID_SENTENCA)
 
     assert not (tmp_path / "sentencas").exists()
 
@@ -71,7 +72,7 @@ def test_resposta_que_nao_e_o_documento_levanta_e_nao_grava(tmp_path, corpo, tip
 @responses.activate
 def test_id_sentenca_fora_da_forma_levanta_sem_pedido(tmp_path, valor):
     with pytest.raises(EntradaInvalidaError, match="id_sentenca"):
-        jus.scraper("tjmg").baixar_sentenca(valor, tmp_path)
+        baixar_um(jus.scraper("tjmg").baixar_sentencas, tmp_path, id_sentenca=valor)
 
     assert len(responses.calls) == 0
 
