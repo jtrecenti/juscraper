@@ -780,7 +780,7 @@
 <span id="4-bases-nacionais-agregadores"></span><h3>4. Bases nacionais (agregadores)<a class="headerlink" href="#bases-nacionais-agregadores" title="Link para este cabeçalho">¶</a></h3>
 <p>Algumas bases do Conselho Nacional de Justiça (CNJ) juntam dados de todos os tribunais do país:</p>
 <ul class="simple">
-<li><p><strong>DataJud</strong>: os dados básicos (classe, assunto, datas, movimentações) dos processos de todos os tribunais. O acesso usa a chave pública que o CNJ divulga, e o juscraper já vem com ela.</p></li>
+<li><p><strong>DataJud</strong>: os dados básicos (classe, assunto, datas, movimentações) dos processos de todos os tribunais. O acesso usa a chave pública que o CNJ divulga, e o juscraper já vem com ela. Com <code class="docutils literal notranslate"><span class="pre">mostrar_movs=True</span></code>, os movimentos vêm numa lista dentro de cada processo, e <code class="docutils literal notranslate"><span class="pre">tabela_movimentos</span></code> os abre numa tabela com uma linha por movimento, que diz se o ato é de magistrado ou de serventuário. <code class="docutils literal notranslate"><span class="pre">tabela_resultados</span></code> diz o resultado do julgamento de cada processo (procedente, improcedente, acordo) e a data dele.</p></li>
 <li><p><strong>PDPJ</strong> e <strong>Jus.br</strong>: a consulta processual nacional, com documentos. Pedem login no gov.br (<a class="reference internal" href="setup.html#login-no-jusbr-e-no-pdpj"><span class="std std-ref">como fazer</span></a>).</p></li>
 <li><p><strong>Comunica</strong>: as intimações e outras comunicações publicadas pelos tribunais.</p></li>
 <li><p><strong>Falcão</strong>: a jurisprudência da Justiça do Trabalho.</p></li>

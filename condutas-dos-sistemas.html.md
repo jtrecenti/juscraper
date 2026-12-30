@@ -66,6 +66,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 - **Fuso horário.** O TJBA grava toda data às 3h da manhã no horário universal (meia-noite em Brasília). O TJDFT grava o instante exato em horário universal, e uma decisão de 13/11 à noite aparece como 14/11. O STM recorta o dia pelo horário universal, e um ato de 21h a 23h59 em Brasília cairia no dia seguinte (nos 40 dias medidos em 29/11/2026, nenhum documento tinha hora nessa faixa).
 - **Data que só um dos sistemas grava.** A busca de jurisprudência do TJRO junta os documentos do PJe e os de um sistema anterior, e só os do sistema anterior trazem a data de publicação. Em 23/12/2026, nos 100 primeiros resultados de “dano moral” de cada tipo de documento, ela vinha em 12 dos acórdãos e em 3 das decisões, todos do sistema anterior, e em nenhuma ementa nem em nenhuma sentença. Nos documentos do PJe, a data falta sem aviso, e quem conta decisões pela data de publicação perde quase todas. O juscraper entrega a data de publicação quando o portal a traz e a deixa vazia nos demais ([#1294](https://github.com/jtrecenti/juscraper/pull/1294)).
 - **Dia final de fora.** Na busca das turmas recursais do TJMG no PJe, o filtro deixa de fora o dia final: o período de um dia só volta vazio (25/12/2026). O juscraper envia o dia seguinte.
+- **Hora local marcada como UTC.** O DataJud grava a hora dos movimentos com um `Z` no fim (`2025-03-11T14:03:22.000Z`), que quer dizer hora de Londres. Mas, no TJES, ela é a de Brasília: em 28/12/2026, 323 de 324 julgamentos tinham no DataJud a mesma hora que o portal mostra. O programa que converte a hora tira três horas de todos os atos e joga para a véspera os da madrugada. Em amostras de 100 processos do TJSP, do TJBA, do TJMT e do TRT2 (29/12/2026), a hora sem conversão também cai no expediente; no TJRS e no TRF3, a amostra não decide. Nesses, compare alguns atos com o portal antes de usar a hora. O `tabela_movimentos` do juscraper não converte ([#1575](https://github.com/jtrecenti/juscraper/issues/1575)).
 - **Precisão.** O TJMT compara o fim do dia até o milésimo de segundo. Um filtro que termina em “23:59:59” deixa de fora o que foi publicado entre 23:59:59,001 e 23:59:59,999.
 - **Data do movimento gravada como texto.** No DataJud do TJRN, a data de cada movimento está gravada como texto, e não como data. O filtro por período dos movimentos responde zero, sem erro, embora 473.537 registros de 2º grau e de turma recursal tenham movimento de julgamento (27/12/2026). O juscraper não oferece esse filtro: o problema é de quem escreve a própria consulta.
 - **Data da decisão, posterior ao dia em que foi tomada.** Em 5 de 72 decisões do TSE sorteadas no DataJud (7%; IC 95%: 3% a 15%), o movimento de julgamento está datado de 3, 18, 22, 27 e 104 dias depois da data que a busca do tribunal traz. Um acórdão de 19/12/2024 aparece em 02/04/2025, em outro ano (28/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588)).
@@ -939,6 +940,38 @@ O que sobra na busca antiga não é uma amostra do tribunal. No TJCE, 19 dos 20 
 Um deles tinha 31 movimentações no TRF1, até 30/08/2022, e 73 no TRF6, até 29/04/2026. No DataJud, de 3.739 números de Minas ajuizados em cinco dias e registrados no TRF6, 2.944 (79%) estavam também no TRF1; quem consultava só o índice do TRF1 perdia os outros. Os processos que começaram no segundo grau (`4.01.0000`) e nas turmas recursais não dizem no número de que estado são, e por isso não dá para saber quais foram para o TRF6.
 
 *Fonte:* [#1470](https://github.com/jtrecenti/juscraper/issues/1470) (sondagens de 26/12/2026). `jus.cpopg` e `jus.vinculos` procuram esses números no TRF6 e, se ele não os tem, no TRF1; o DataJud, consultado pelo número, usa os dois índices; e as consultas do TRF1 avisam.
+
+### Movimentos que não estão no DataJud
+
+**O que o sistema faz.** O DataJud traz os movimentos de cada processo, mas não necessariamente todos. Em 15 processos do TRF3, até a última data de uma coleta feita no portal em 2020, ele tinha 121 movimentos, e o portal, 380 (27/12/2026). Outros registros vêm sem movimento nenhum: 27 de 569 do TJES, em 28/12/2026. Há também movimento sem código nem nome, só com a data: 1.460 de 27.974 na mesma amostra.
+
+**Por que passa despercebido.** O processo aparece, com classe, assunto e órgão julgador, e a lista de movimentos não diz que está incompleta.
+
+**O efeito na pesquisa.** O processo sem movimentos parece parado, e o julgamento que falta parece não ter acontecido. Antes de medir tempo entre atos, confira uma amostra no portal do tribunal.
+
+*Fonte:* [#1575](https://github.com/jtrecenti/juscraper/issues/1575). As amostras são pequenas, de dois tribunais. O `tabela_movimentos` do juscraper deixa vazios o agente e o ramo do movimento sem código.
+
+### Resultado do julgamento no DataJud
+
+**O que o sistema faz.** O DataJud não tem um campo com o resultado do processo. Ele traz os movimentos que o tribunal registrou, como “Procedência” (219) ou “Não-Provimento” (239), e um processo pode ter vários. O `tabela_resultados` do juscraper usa o primeiro julgamento de cada registro e lista os outros em `demais_resultados`.
+
+**Por que passa despercebido.** O movimento é lançado pelo tribunal e pode divergir do que a decisão diz. E o processo sem movimento de julgamento não quer dizer processo sem julgamento.
+
+**O quanto acerta.** As medidas são de 27 e 28/12/2026:
+
+| Amostra                                                                                                   | O que se comparou                                      | Resultado                             |
+|-----------------------------------------------------------------------------------------------------------|--------------------------------------------------------|---------------------------------------|
+| 236 processos de juizados especiais federais (TRF1 a TRF4), com o resultado anotado por leitura dos autos | O primeiro julgamento, em quatro categorias            | 212 iguais (90%)                      |
+| 186 dos processos acima, com a data anotada                                                               | A data da sentença                                     | 177 iguais (95%)                      |
+| 40 sentenças do TRT9                                                                                      | O movimento de até 7 dias da sentença com o texto dela | 40 com movimento, nenhuma contradição |
+| 75 sentenças do TJES                                                                                      | O mesmo                                                | 63 com movimento, nenhuma contradição |
+| 250 acórdãos do TJES, da 2ª instância e das turmas recursais                                              | O mesmo                                                | 248 com movimento, 2 contradições     |
+
+Nas duas contradições, o texto nega o recurso e o movimento registra provimento ou provimento em parte. Em outros 7 acórdãos há mais de um resultado no mesmo dia, porque as duas partes recorreram.
+
+**O efeito na pesquisa.** Uma taxa de procedência tirada dos movimentos tem erro, e o processo sem resultado não pode entrar como improcedente. O primeiro julgamento também não é sempre o que vale no fim: a sentença pode ter sido anulada, e um acordo pode vir antes da sentença de outro pedido. Leia uma amostra das decisões antes de publicar a taxa.
+
+*Fonte:* [#1572](https://github.com/jtrecenti/juscraper/issues/1572). Nas amostras do TRT9 e do TJES, a leitura foi feita por um agente de IA, em trechos das decisões, e em 3 das sentenças do TRT9 o trecho não dizia o resultado. Elas conferem o movimento da data da decisão, e não a escolha do primeiro. Os outros tribunais não foram medidos.
 
 ### Processo encerrado que ficou só no sistema antigo
 

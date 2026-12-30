@@ -682,6 +682,126 @@ e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</s
 </div>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.client.DatajudScraper.tabela_movimentos">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tabela_movimentos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processos</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.datajud.client.DatajudScraper.tabela_movimentos" title="Link para esta definição">¶</a></dt>
+<dd><p>Abre os movimentos de <code class="docutils literal notranslate"><span class="pre">listar_processos(mostrar_movs=True)</span></code>: uma linha por movimento, sem pedido novo.</p>
+<p>A API não diz quem pratica cada ato. <code class="docutils literal notranslate"><span class="pre">agente</span></code> e <code class="docutils literal notranslate"><span class="pre">ramo</span></code> saem da tabela de
+movimentos do CNJ (TPU, versão de 05/11/2026), em que todo código fica abaixo
+de <code class="docutils literal notranslate"><span class="pre">Magistrado</span></code> ou de <code class="docutils literal notranslate"><span class="pre">Serventuário</span></code>:</p>
+<ul class="simple">
+<li><p>o agente é o da tabela, e não a pessoa que praticou o ato. A juntada de
+petição sai como <code class="docutils literal notranslate"><span class="pre">Serventuário</span></code>, embora a petição seja do advogado, e o ato
+do assessor não se separa do ato do juiz;</p></li>
+<li><p>o movimento sem código, ou com código fora da tabela, sai com <code class="docutils literal notranslate"><span class="pre">agente</span></code> e
+<code class="docutils literal notranslate"><span class="pre">ramo</span></code> vazios;</p></li>
+<li><p>o DataJud pode ter menos movimentos que o portal do tribunal, e parte dos
+processos vem sem nenhum: eles não têm linha aqui.</p></li>
+</ul>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>processos</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – A tabela de <a class="reference internal" href="#juscraper.aggregators.datajud.client.DatajudScraper.listar_processos" title="juscraper.aggregators.datajud.client.DatajudScraper.listar_processos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_processos()</span></code></a> com <code class="docutils literal notranslate"><span class="pre">mostrar_movs=True</span></code>,
+inteira ou filtrada.</p>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>Uma linha por movimento, na ordem dos processos e, em cada um, da data</em> –     <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, <code class="docutils literal notranslate"><span class="pre">grau</span></code> e <code class="docutils literal notranslate"><span class="pre">id</span></code> (o registro do DataJud), <code class="docutils literal notranslate"><span class="pre">data</span></code>
+e <code class="docutils literal notranslate"><span class="pre">data_hora</span></code> (como a API grava: ela diz UTC, mas no TJES é a hora de Brasília), <code class="docutils literal notranslate"><span class="pre">codigo</span></code> e
+<code class="docutils literal notranslate"><span class="pre">movimento</span></code> (o nome que a API traz ou, na falta dele, o da tabela do CNJ),
+<code class="docutils literal notranslate"><span class="pre">complementos</span></code>, em texto, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (o do movimento), <code class="docutils literal notranslate"><span class="pre">agente</span></code> e
+<code class="docutils literal notranslate"><span class="pre">ramo</span></code> (o nível abaixo do agente, como <code class="docutils literal notranslate"><span class="pre">Despacho</span></code> ou <code class="docutils literal notranslate"><span class="pre">Distribuidor</span></code>).</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Tabela sem a coluna <code class="docutils literal notranslate"><span class="pre">movimentos</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Coluna <code class="docutils literal notranslate"><span class="pre">movimentos</span></code> em texto, como volta de um CSV.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dj</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"datajud"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">processos</span> <span class="o">=</span> <span class="n">dj</span><span class="o">.</span><span class="n">listar_processos</span><span class="p">(</span><span class="n">numero_processo</span><span class="o">=</span><span class="s2">"1000413-22.2017.8.26.0415"</span><span class="p">,</span> <span class="n">mostrar_movs</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">movimentos</span> <span class="o">=</span> <span class="n">dj</span><span class="o">.</span><span class="n">tabela_movimentos</span><span class="p">(</span><span class="n">processos</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">movimentos</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"agente"</span><span class="p">)</span><span class="o">.</span><span class="n">size</span><span class="p">()</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.datajud.client.DatajudScraper.tabela_resultados">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tabela_resultados</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processos</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.datajud.client.DatajudScraper.tabela_resultados" title="Link para esta definição">¶</a></dt>
+<dd><p>Diz o resultado do julgamento de cada processo (procedente, acordo, não provido…), sem pedido novo.</p>
+<p>O resultado sai dos movimentos de <code class="docutils literal notranslate"><span class="pre">listar_processos(mostrar_movs=True)</span></code>, pela
+tabela de movimentos do CNJ (TPU, versão de 05/11/2026). É o que o tribunal
+registrou, e não a leitura da decisão:</p>
+<ul class="simple">
+<li><p>num processo com mais de um julgamento, <code class="docutils literal notranslate"><span class="pre">resultado</span></code> é o do primeiro. Os
+outros ficam em <code class="docutils literal notranslate"><span class="pre">demais_resultados</span></code>, com a data. A sentença pode ter sido
+anulada depois, e a de uma ação pode vir antes da de outra no mesmo processo;</p></li>
+<li><p>os julgamentos do mesmo instante, como os dos recursos das duas partes, saem na
+ordem do código: confira <code class="docutils literal notranslate"><span class="pre">demais_resultados</span></code> antes de contar;</p></li>
+<li><p>os embargos de declaração, a pronúncia, a homologação da decisão de juiz leigo e o
+habeas corpus de ofício não dizem o resultado do processo e só aparecem em
+<code class="docutils literal notranslate"><span class="pre">demais_resultados</span></code>;</p></li>
+<li><p>o processo sem movimento de julgamento sai com <code class="docutils literal notranslate"><span class="pre">resultado</span></code> vazio, o que não
+quer dizer improcedente nem pendente: o DataJud pode não ter o movimento;</p></li>
+<li><p>o julgamento sem categoria, como a decretação de falência, sai com <code class="docutils literal notranslate"><span class="pre">resultado</span></code> vazio e com
+<code class="docutils literal notranslate"><span class="pre">codigo</span></code> e <code class="docutils literal notranslate"><span class="pre">movimento</span></code> preenchidos.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">data</span></code> e <code class="docutils literal notranslate"><span class="pre">data_hora</span></code> são como em <a class="reference internal" href="#juscraper.aggregators.datajud.client.DatajudScraper.tabela_movimentos" title="juscraper.aggregators.datajud.client.DatajudScraper.tabela_movimentos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">tabela_movimentos()</span></code></a>, sem converter o fuso.
+As taxas de acerto medidas estão em
+<a class="reference external" href="https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html#resultado-do-julgamento-no-datajud">Resultado do julgamento no DataJud</a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>processos</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – A tabela de <a class="reference internal" href="#juscraper.aggregators.datajud.client.DatajudScraper.listar_processos" title="juscraper.aggregators.datajud.client.DatajudScraper.listar_processos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_processos()</span></code></a> com <code class="docutils literal notranslate"><span class="pre">mostrar_movs=True</span></code>,
+inteira ou filtrada.</p>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por registro do DataJud, na ordem da tabela recebida. O processo que</dt><dd><p>passou por dois graus tem ao menos duas. As colunas são <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>,
+<code class="docutils literal notranslate"><span class="pre">grau</span></code>, <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">resultado</span></code>, <code class="docutils literal notranslate"><span class="pre">codigo</span></code> e <code class="docutils literal notranslate"><span class="pre">movimento</span></code> (os do julgamento
+escolhido), <code class="docutils literal notranslate"><span class="pre">data</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> e <code class="docutils literal notranslate"><span class="pre">demais_resultados</span></code>, em
+texto. Os valores de <code class="docutils literal notranslate"><span class="pre">resultado</span></code> são:</p>
+<ul class="simple">
+<li><p>do pedido: <code class="docutils literal notranslate"><span class="pre">procedente</span></code>, <code class="docutils literal notranslate"><span class="pre">procedente_em_parte</span></code>, <code class="docutils literal notranslate"><span class="pre">improcedente</span></code>, <code class="docutils literal notranslate"><span class="pre">acordo</span></code>,
+<code class="docutils literal notranslate"><span class="pre">renuncia</span></code>, <code class="docutils literal notranslate"><span class="pre">prescricao_ou_decadencia</span></code>, <code class="docutils literal notranslate"><span class="pre">sem_resolucao_do_merito</span></code> e
+<code class="docutils literal notranslate"><span class="pre">extincao_da_execucao</span></code>;</p></li>
+<li><p>de mandado de segurança, habeas corpus e semelhantes: <code class="docutils literal notranslate"><span class="pre">concedido</span></code>,
+<code class="docutils literal notranslate"><span class="pre">concedido_em_parte</span></code> e <code class="docutils literal notranslate"><span class="pre">denegado</span></code>;</p></li>
+<li><p>do processo penal: <code class="docutils literal notranslate"><span class="pre">absolvicao_sumaria</span></code> e <code class="docutils literal notranslate"><span class="pre">extincao_da_punibilidade</span></code>. A
+condenação sai como <code class="docutils literal notranslate"><span class="pre">procedente</span></code>;</p></li>
+<li><p>do recurso: <code class="docutils literal notranslate"><span class="pre">provido</span></code>, <code class="docutils literal notranslate"><span class="pre">provido_em_parte</span></code>, <code class="docutils literal notranslate"><span class="pre">nao_provido</span></code>,
+<code class="docutils literal notranslate"><span class="pre">nao_conhecido</span></code>, <code class="docutils literal notranslate"><span class="pre">seguimento_negado</span></code> e <code class="docutils literal notranslate"><span class="pre">prejudicado</span></code>.</p></li>
+</ul>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Tabela sem a coluna <code class="docutils literal notranslate"><span class="pre">movimentos</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Coluna <code class="docutils literal notranslate"><span class="pre">movimentos</span></code> em texto, como volta de um CSV.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">dj</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"datajud"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">processos</span> <span class="o">=</span> <span class="n">dj</span><span class="o">.</span><span class="n">listar_processos</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="n">tribunal</span><span class="o">=</span><span class="s2">"TJES"</span><span class="p">,</span> <span class="n">tipos_movimentacao</span><span class="o">=</span><span class="p">[</span><span class="s2">"sentenca"</span><span class="p">],</span> <span class="n">mostrar_movs</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">resultados</span> <span class="o">=</span> <span class="n">dj</span><span class="o">.</span><span class="n">tabela_resultados</span><span class="p">(</span><span class="n">processos</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">resultados</span><span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="s2">"grau"</span><span class="p">,</span> <span class="s2">"resultado"</span><span class="p">])</span><span class="o">.</span><span class="n">size</span><span class="p">()</span>
+</pre></div>
+</div>
+</dd></dl>
+
 </dd></dl>
 
 <section id="schemas-de-entrada">
@@ -934,6 +1054,8 @@ e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</s
 <li><a class="reference internal" href="#juscraper.aggregators.datajud.client.DatajudScraper.__init__"><code class="docutils literal notranslate"><span class="pre">DatajudScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.datajud.client.DatajudScraper.contar_processos"><code class="docutils literal notranslate"><span class="pre">DatajudScraper.contar_processos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.datajud.client.DatajudScraper.listar_processos"><code class="docutils literal notranslate"><span class="pre">DatajudScraper.listar_processos()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.client.DatajudScraper.tabela_movimentos"><code class="docutils literal notranslate"><span class="pre">DatajudScraper.tabela_movimentos()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.datajud.client.DatajudScraper.tabela_resultados"><code class="docutils literal notranslate"><span class="pre">DatajudScraper.tabela_resultados()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
