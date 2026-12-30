@@ -544,8 +544,9 @@ nem em CI; nesses ambientes, use `auth(token)` ou a variável
   `True` quando o token foi aceito.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
-  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Quando não há navegador, a janela é fechada ou o
-        prazo acaba sem token.
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Não há Chrome, Chromium ou Edge instalado, ou o
+        `navegador` informado não existe. Subclasse de `RuntimeError`.
+  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Quando a janela é fechada ou o prazo acaba sem token.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando o token capturado é inválido ou já expirou.
 * **Tipo de retorno:**
   [bool](https://docs.python.org/3/builtins/functions.html#bool)

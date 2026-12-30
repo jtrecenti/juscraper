@@ -597,8 +597,8 @@ capturado e a janela fecha sozinha:</p>
 <span class="n">jusbr</span><span class="o">.</span><span class="n">auth_govbr</span><span class="p">()</span>
 </pre></div>
 </div>
-<p>Se nenhum navegador for encontrado, informe o caminho do programa em
-<code class="docutils literal notranslate"><span class="pre">auth_govbr(navegador=...)</span></code>. O token fica guardado em
+<p>Se nenhum navegador for encontrado (<code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code>), instale um
+deles ou informe o caminho do programa em <code class="docutils literal notranslate"><span class="pre">auth_govbr(navegador=...)</span></code>. O token fica guardado em
 <code class="docutils literal notranslate"><span class="pre">~/.config/juscraper/pdpj_token.json</span></code> (ou em <code class="docutils literal notranslate"><span class="pre">$XDG_CONFIG_HOME/juscraper/</span></code>),
 num arquivo que só o seu usuário pode ler. Depois disso, novas instâncias do
 JusBR e do PDPJ carregam o token sem pedir outro login. Quando o portal fornece
@@ -812,6 +812,10 @@ Antes de contar com ele, considere que:</p>
 <li><p><strong>Precisa de janela.</strong> Como o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code>, só funciona num computador
 com o Chrome (ou o Chromium, ou o Edge) instalado e uma tela. Não roda no
 Google Colab nem em CI.</p></li>
+<li><p><strong>Sem navegador, o erro diz o que instalar.</strong> Quando não há Chrome, Chromium
+nem Edge no computador, ou o <code class="docutils literal notranslate"><span class="pre">navegador=</span></code> informado não existe, a coleta
+levanta <code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code>: o portal não bloqueou nada. Instalado o
+navegador, repita a chamada.</p></li>
 <li><p><strong>O CAPTCHA decide a cada vez.</strong> O resultado depende do navegador, do
 endereço IP e do volume de pedidos, e pode mudar sem aviso. O teste foi feito
 numa conexão residencial no Brasil.</p></li>

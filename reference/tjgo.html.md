@@ -213,8 +213,10 @@ compare com um termo muito comum antes de ler uma queda.
         do formulário não oferecem para a instância, `id_area` e
         `id_serventia_subtipo`, ou combinação deles que o formulário não monta.
   * **TokenDoCaptchaError** – O Chrome não deu o token (pediu o clique de
-        uma pessoa, a janela foi fechada, ou não há navegador
-        instalado); fica em `juscraper.core.token_no_navegador`.
+        uma pessoa ou a janela foi fechada); fica em
+        `juscraper.core.token_no_navegador`.
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Não há Chrome, Chromium ou Edge instalado, ou o
+        `navegador` informado não existe; o portal não bloqueou nada.
   * **TurnstileRecusadoError** – O Projudi recusou o token em todas as
         tentativas de uma página; fica em `juscraper.courts.tjgo.download`.
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – A página 1 traz resultados sem o total, uma
@@ -271,6 +273,8 @@ está no destino volta sem pedido.
         diz que o arquivo não está disponível ou está bloqueado, como
         ao id que não conhece.
   * **TokenDoCaptchaError** – O arquivo pede token, e o Chrome não o deu.
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – O arquivo pede token, e não há Chrome, Chromium ou
+        Edge instalado, ou o `navegador` informado não existe.
   * **TurnstileRecusadoError** – O Projudi recusou todos os tokens.
 * **Retorna:**
   Caminho do PDF gravado. Ele traz o voto e o acórdão, e nem sempre
@@ -313,6 +317,10 @@ linha não interrompe o lote.
   * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
         `diretorio` ou `retomada` de tipo errado; nada é pedido.
   * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Um arquivo pede token, e não há Chrome, Chromium ou
+        Edge instalado, ou o `navegador` informado não existe. Sem
+        `retomada`, a tabela se perde, mas os PDFs já baixados ficam no
+        destino, e a nova chamada não os pede de novo.
 * **Retorna:**
   As linhas da entrada com `caminho_acordao` (`None` na falha) e
   : `motivo_falha`: `entrada_invalida` (sem pedido),

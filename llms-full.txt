@@ -625,8 +625,8 @@ jusbr = jus.scraper("jusbr")
 jusbr.auth_govbr()
 ```
 
-Se nenhum navegador for encontrado, informe o caminho do programa em
-`auth_govbr(navegador=...)`. O token fica guardado em
+Se nenhum navegador for encontrado (`NavegadorIndisponivelError`), instale um
+deles ou informe o caminho do programa em `auth_govbr(navegador=...)`. O token fica guardado em
 `~/.config/juscraper/pdpj_token.json` (ou em `$XDG_CONFIG_HOME/juscraper/`),
 num arquivo que só o seu usuário pode ler. Depois disso, novas instâncias do
 JusBR e do PDPJ carregam o token sem pedir outro login. Quando o portal fornece
@@ -743,6 +743,10 @@ Antes de contar com ele, considere que:
 - **Precisa de janela.** Como o `auth_govbr()`, só funciona num computador
   com o Chrome (ou o Chromium, ou o Edge) instalado e uma tela. Não roda no
   Google Colab nem em CI.
+- **Sem navegador, o erro diz o que instalar.** Quando não há Chrome, Chromium
+  nem Edge no computador, ou o `navegador=` informado não existe, a coleta
+  levanta `NavegadorIndisponivelError`: o portal não bloqueou nada. Instalado o
+  navegador, repita a chamada.
 - **O CAPTCHA decide a cada vez.** O resultado depende do navegador, do
   endereço IP e do volume de pedidos, e pode mudar sem aviso. O teste foi feito
   numa conexão residencial no Brasil.
@@ -13031,8 +13035,10 @@ erro, qualquer que seja o método:
   - um login que falhou;
   - qualquer `ImportError` (um extra opcional ausente ou uma instalação
     quebrada);
-  - o Chromium do Playwright, ou uma biblioteca do sistema de que ele precisa,
-    por instalar (`NavegadorIndisponivelError`, no STF e no TJPE);
+  - o navegador de que a coleta precisa, por instalar, ou o `navegador=`
+    informado que não existe (`NavegadorIndisponivelError`): no STF e no TJPE,
+    o Chromium do Playwright ou uma biblioteca do sistema de que ele precisa;
+    no TSE, no TJGO e no TJMS, o Chrome, o Chromium ou o Edge da máquina;
   - uma pasta de `retomada=` recusada.
 
   O 401 e o login que falhou carregam as falhas dos itens anteriores numa
@@ -13044,7 +13050,9 @@ erro, qualquer que seja o método:
   `retomada=` e algo gravado, ele vem como `ColetaParcialError`, dizendo
   para repetir a chamada. O `NavegadorIndisponivelError` também: instalado o
   navegador, a mesma chamada baixa o que falta. Num lote sem `retomada=`, as
-  linhas já consultadas se perdem, como no `ImportError`.
+  linhas já consultadas se perdem, como no `ImportError`. No
+  `baixar_acordaos` do TJGO, os PDFs já baixados ficam na pasta de destino e
+  não são pedidos de novo.
 - **HTTP 401 nos outros raspadores.** Nos outros raspadores, o HTTP 401 é a
   sessão que o próprio portal abre (o captcha do TJMG), e não uma
   credencial: é uma falha do item como qualquer outro status (`http_401`).
@@ -13069,7 +13077,7 @@ erro, qualquer que seja o método:
 | `conexao`                  | A conexão falhou ou caiu, também no meio da resposta.                                                                                                                                                                                                                                                                                                                                                |
 | `json_invalido`            | A resposta não é o JSON esperado.                                                                                                                                                                                                                                                                                                                                                                    |
 | `compressao_nao_suportada` | A resposta veio comprimida numa codificação que o `urllib3` instalado não consegue descomprimir (`br` sem o pacote `brotli`, `zstd` sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (`pip install 'urllib3[brotli]'` para `br`) e peça de novo as linhas que falharam.                                                                                            |
-| `resposta_inesperada`      | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio.                                                                                                                                                                                                                                                                                 |
+| `resposta_inesperada`      | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. No `.resultado` de `jus.cpopg`, `jus.cposg` e `jus.vinculos`, também os números do tribunal que parou por falta de um extra ou do navegador; a mensagem do `ColetaParcialError` diz o que instalar.                                                                             |
 | `nao_pdf`                  | O endereço do arquivo respondeu com outra coisa; nada foi gravado.                                                                                                                                                                                                                                                                                                                                   |
 | `sem_acordao`              | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). No `baixar_acordaos` do TJMG, a linha das monocráticas e da Vice-Presidência, cujo texto já veio na busca.                                                                                                                                                                           |
 | `bloqueio_anti_bot`        | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido.                                                                                                                                                                                                                                                                                                 |
@@ -16510,8 +16518,10 @@ explícitas, as páginas vêm como a API as serviu.
   * **ValidationError** – Filtro inválido, como `tamanho_pagina` acima de
         250, ou busca sem `pesquisa`, `classe` nem data.
   * **TokenDoCaptchaError** – O Chrome não deu o token (o hCaptcha pediu um
-        desafio, a janela foi fechada, ou não há Chrome, Chromium ou
-        Edge instalado); fica em `juscraper.core.token_no_navegador`.
+        desafio ou a janela foi fechada); fica em
+        `juscraper.core.token_no_navegador`.
+  * [**NavegadorIndisponivelError**](reference/excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Não há Chrome, Chromium ou Edge instalado, ou o
+        `navegador` informado não existe; o portal não bloqueou nada.
   * **VerificacaoAntirroboError** – A API recusou o token em todas as
         tentativas de uma página; fica em `juscraper.courts.tse.download`.
   * **ServidorDaBuscaError** – A API respondeu com erro do servidor (429,
@@ -22656,8 +22666,10 @@ compare com um termo muito comum antes de ler uma queda.
         do formulário não oferecem para a instância, `id_area` e
         `id_serventia_subtipo`, ou combinação deles que o formulário não monta.
   * **TokenDoCaptchaError** – O Chrome não deu o token (pediu o clique de
-        uma pessoa, a janela foi fechada, ou não há navegador
-        instalado); fica em `juscraper.core.token_no_navegador`.
+        uma pessoa ou a janela foi fechada); fica em
+        `juscraper.core.token_no_navegador`.
+  * [**NavegadorIndisponivelError**](reference/excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Não há Chrome, Chromium ou Edge instalado, ou o
+        `navegador` informado não existe; o portal não bloqueou nada.
   * **TurnstileRecusadoError** – O Projudi recusou o token em todas as
         tentativas de uma página; fica em `juscraper.courts.tjgo.download`.
   * [**PaginaInesperadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – A página 1 traz resultados sem o total, uma
@@ -22714,6 +22726,8 @@ está no destino volta sem pedido.
         diz que o arquivo não está disponível ou está bloqueado, como
         ao id que não conhece.
   * **TokenDoCaptchaError** – O arquivo pede token, e o Chrome não o deu.
+  * [**NavegadorIndisponivelError**](reference/excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – O arquivo pede token, e não há Chrome, Chromium ou
+        Edge instalado, ou o `navegador` informado não existe.
   * **TurnstileRecusadoError** – O Projudi recusou todos os tokens.
 * **Retorna:**
   Caminho do PDF gravado. Ele traz o voto e o acórdão, e nem sempre
@@ -22756,6 +22770,10 @@ linha não interrompe o lote.
   * **pydantic.ValidationError** – `cjsg` que não é `DataFrame`, ou
         `diretorio` ou `retomada` de tipo errado; nada é pedido.
   * [**PastaRecusadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+  * [**NavegadorIndisponivelError**](reference/excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Um arquivo pede token, e não há Chrome, Chromium ou
+        Edge instalado, ou o `navegador` informado não existe. Sem
+        `retomada`, a tabela se perde, mas os PDFs já baixados ficam no
+        destino, e a nova chamada não os pede de novo.
 * **Retorna:**
   As linhas da entrada com `caminho_acordao` (`None` na falha) e
   : `motivo_falha`: `entrada_invalida` (sem pedido),
@@ -23651,7 +23669,9 @@ temporário, só para gerar os tokens; a janela fica aberta para as chamadas
 seguintes e fecha com `close()`, na saída de `with jus.scraper("tjms")
 as tjms:` ou no fim do processo. Os processos vêm por pedidos HTTP
 comuns. Precisa de um desses navegadores instalado e de um computador com
-tela. Ver `juscraper.courts._esaj.recaptcha`.
+tela: sem navegador, sobe o [`NavegadorIndisponivelError`](reference/excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError),
+e o `vinculos` entrega o 2º grau, que não pede token, no
+`ColetaParcialError`. Ver `juscraper.courts._esaj.recaptcha`.
 O PDF da sentença sai de `baixar_sentenca`.
 
 * **Parâmetros:**
@@ -33750,8 +33770,9 @@ nem em CI; nesses ambientes, use `auth(token)` ou a variável
   `True` quando o token foi aceito.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
-  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Quando não há navegador, a janela é fechada ou o
-        prazo acaba sem token.
+  * [**NavegadorIndisponivelError**](reference/excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Não há Chrome, Chromium ou Edge instalado, ou o
+        `navegador` informado não existe. Subclasse de `RuntimeError`.
+  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Quando a janela é fechada ou o prazo acaba sem token.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando o token capturado é inválido ou já expirou.
 * **Tipo de retorno:**
   [bool](https://docs.python.org/3/builtins/functions.html#bool)
@@ -34388,8 +34409,9 @@ nem em CI; nesses ambientes, use `auth(token)` ou a variável
   `True` quando o token foi aceito.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
-  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Quando não há navegador, a janela é fechada ou o
-        prazo acaba sem token.
+  * [**NavegadorIndisponivelError**](reference/excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Não há Chrome, Chromium ou Edge instalado, ou o
+        `navegador` informado não existe. Subclasse de `RuntimeError`.
+  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Quando a janela é fechada ou o prazo acaba sem token.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando o token capturado é inválido ou já expirou.
 * **Tipo de retorno:**
   [bool](https://docs.python.org/3/builtins/functions.html#bool)
@@ -34900,24 +34922,25 @@ Monta a mensagem com o tribunal e o extra a instalar.
 
 Base: `_RecriaSemInit`, [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
-Falta instalar o Chromium do Playwright, que obtém o cookie do AWS WAF, ou uma biblioteca de que ele precisa.
+Falta na máquina o navegador de que a coleta precisa, ou uma biblioteca dele; a mensagem diz o que instalar.
 
-O extra `juscraper[navegador]` traz só o pacote. O portal não bloqueou
-nada; como o [`ExtraAusenteError`](reference/excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError), propaga, porque nenhuma consulta
-seguinte passaria.
+É o Chromium do Playwright, que obtém o cookie do AWS WAF (o extra
+`juscraper[navegador]` traz só o pacote), ou o Chrome, Chromium ou Edge
+da máquina, que gera os tokens de CAPTCHA e faz o login pelo gov.br. O
+portal não bloqueou nada; como o [`ExtraAusenteError`](reference/excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError), propaga,
+porque nenhuma consulta seguinte passaria.
 
 * **Variáveis:**
-  **tribunal** – Sigla do tribunal que precisou do navegador.
+  **tribunal** – Sigla do tribunal que precisou do navegador, ou `None`
+  quando o uso não é de um tribunal só (o login pelo gov.br).
 
-#### \_\_init_\_(tribunal, falta, comando, complemento='')
+#### \_\_init_\_(mensagem, `*`, tribunal=None)
 
-Monta a mensagem com o que `falta` e o `comando` que o instala; `complemento` vai no fim.
+Guarda o `tribunal`; a `mensagem` diz o que falta e como instalar.
 
 * **Parâmetros:**
-  * **tribunal** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
-  * **falta** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
-  * **comando** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
-  * **complemento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+  * **mensagem** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+  * **tribunal** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
 * **Tipo de retorno:**
   None
 

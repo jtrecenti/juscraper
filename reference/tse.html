@@ -571,8 +571,10 @@ explícitas, as páginas vêm como a API as serviu.</p>
 <li><p><strong>ValidationError</strong> – Filtro inválido, como <code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code> acima de
     250, ou busca sem <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code> nem data.</p></li>
 <li><p><strong>TokenDoCaptchaError</strong> – O Chrome não deu o token (o hCaptcha pediu um
-    desafio, a janela foi fechada, ou não há Chrome, Chromium ou
-    Edge instalado); fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.core.token_no_navegador</span></code>.</p></li>
+    desafio ou a janela foi fechada); fica em
+    <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.core.token_no_navegador</span></code>.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.NavegadorIndisponivelError" title="juscraper.core.exceptions.NavegadorIndisponivelError"><strong>NavegadorIndisponivelError</strong></a> – Não há Chrome, Chromium ou Edge instalado, ou o
+    <code class="docutils literal notranslate"><span class="pre">navegador</span></code> informado não existe; o portal não bloqueou nada.</p></li>
 <li><p><strong>VerificacaoAntirroboError</strong> – A API recusou o token em todas as
     tentativas de uma página; fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts.tse.download</span></code>.</p></li>
 <li><p><strong>ServidorDaBuscaError</strong> – A API respondeu com erro do servidor (429,

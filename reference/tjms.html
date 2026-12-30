@@ -484,7 +484,9 @@ temporário, só para gerar os tokens; a janela fica aberta para as chamadas
 seguintes e fecha com <code class="docutils literal notranslate"><span class="pre">close()</span></code>, na saída de <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">jus.scraper(&quot;tjms&quot;)</span>
 <span class="pre">as</span> <span class="pre">tjms:</span></code> ou no fim do processo. Os processos vêm por pedidos HTTP
 comuns. Precisa de um desses navegadores instalado e de um computador com
-tela. Ver <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts._esaj.recaptcha</span></code>.
+tela: sem navegador, sobe o <a class="reference internal" href="excecoes.html#juscraper.core.exceptions.NavegadorIndisponivelError" title="juscraper.core.exceptions.NavegadorIndisponivelError"><code class="xref py py-class docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code></a>,
+e o <code class="docutils literal notranslate"><span class="pre">vinculos</span></code> entrega o 2º grau, que não pede token, no
+<code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>. Ver <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts._esaj.recaptcha</span></code>.
 O PDF da sentença sai de <code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>

@@ -205,24 +205,25 @@ Monta a mensagem com o tribunal e o extra a instalar.
 
 Base: `_RecriaSemInit`, [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
 
-Falta instalar o Chromium do Playwright, que obtém o cookie do AWS WAF, ou uma biblioteca de que ele precisa.
+Falta na máquina o navegador de que a coleta precisa, ou uma biblioteca dele; a mensagem diz o que instalar.
 
-O extra `juscraper[navegador]` traz só o pacote. O portal não bloqueou
-nada; como o [`ExtraAusenteError`](#juscraper.core.exceptions.ExtraAusenteError), propaga, porque nenhuma consulta
-seguinte passaria.
+É o Chromium do Playwright, que obtém o cookie do AWS WAF (o extra
+`juscraper[navegador]` traz só o pacote), ou o Chrome, Chromium ou Edge
+da máquina, que gera os tokens de CAPTCHA e faz o login pelo gov.br. O
+portal não bloqueou nada; como o [`ExtraAusenteError`](#juscraper.core.exceptions.ExtraAusenteError), propaga,
+porque nenhuma consulta seguinte passaria.
 
 * **Variáveis:**
-  **tribunal** – Sigla do tribunal que precisou do navegador.
+  **tribunal** – Sigla do tribunal que precisou do navegador, ou `None`
+  quando o uso não é de um tribunal só (o login pelo gov.br).
 
-#### \_\_init_\_(tribunal, falta, comando, complemento='')
+#### \_\_init_\_(mensagem, `*`, tribunal=None)
 
-Monta a mensagem com o que `falta` e o `comando` que o instala; `complemento` vai no fim.
+Guarda o `tribunal`; a `mensagem` diz o que falta e como instalar.
 
 * **Parâmetros:**
-  * **tribunal** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
-  * **falta** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
-  * **comando** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
-  * **complemento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+  * **mensagem** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+  * **tribunal** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
 * **Tipo de retorno:**
   None
 

@@ -4045,8 +4045,10 @@ DataJud, o token do PDPJ e do JusBR), levantado como
 <li><p>um login que falhou;</p></li>
 <li><p>qualquer <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> (um extra opcional ausente ou uma instalação
 quebrada);</p></li>
-<li><p>o Chromium do Playwright, ou uma biblioteca do sistema de que ele precisa,
-por instalar (<code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code>, no STF e no TJPE);</p></li>
+<li><p>o navegador de que a coleta precisa, por instalar, ou o <code class="docutils literal notranslate"><span class="pre">navegador=</span></code>
+informado que não existe (<code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code>): no STF e no TJPE,
+o Chromium do Playwright ou uma biblioteca do sistema de que ele precisa;
+no TSE, no TJGO e no TJMS, o Chrome, o Chromium ou o Edge da máquina;</p></li>
 <li><p>uma pasta de <code class="docutils literal notranslate"><span class="pre">retomada=</span></code> recusada.</p></li>
 </ul>
 <p>O 401 e o login que falhou carregam as falhas dos itens anteriores numa
@@ -4058,7 +4060,9 @@ foi gravado. O mesmo vale para o serviço de login do PJe fora do ar
 <code class="docutils literal notranslate"><span class="pre">retomada=</span></code> e algo gravado, ele vem como <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, dizendo
 para repetir a chamada. O <code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code> também: instalado o
 navegador, a mesma chamada baixa o que falta. Num lote sem <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, as
-linhas já consultadas se perdem, como no <code class="docutils literal notranslate"><span class="pre">ImportError</span></code>.</p>
+linhas já consultadas se perdem, como no <code class="docutils literal notranslate"><span class="pre">ImportError</span></code>. No
+<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJGO, os PDFs já baixados ficam na pasta de destino e
+não são pedidos de novo.</p>
 </li>
 <li><p><strong>HTTP 401 nos outros raspadores.</strong> Nos outros raspadores, o HTTP 401 é a
 sessão que o próprio portal abre (o captcha do TJMG), e não uma
@@ -4109,7 +4113,7 @@ continua; o traceback (o rastro do erro) fica no log.</p></li>
 <td><p>A resposta veio comprimida numa codificação que o <code class="docutils literal notranslate"><span class="pre">urllib3</span></code> instalado não consegue descomprimir (<code class="docutils literal notranslate"><span class="pre">br</span></code> sem o pacote <code class="docutils literal notranslate"><span class="pre">brotli</span></code>, <code class="docutils literal notranslate"><span class="pre">zstd</span></code> sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'urllib3[brotli]'</span></code> para <code class="docutils literal notranslate"><span class="pre">br</span></code>) e peça de novo as linhas que falharam.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code></p></td>
-<td><p>Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio.</p></td>
+<td><p>Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. No <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> de <code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.vinculos</span></code>, também os números do tribunal que parou por falta de um extra ou do navegador; a mensagem do <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code> diz o que instalar.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code></p></td>
 <td><p>O endereço do arquivo respondeu com outra coisa; nada foi gravado.</p></td>

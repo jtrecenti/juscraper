@@ -734,8 +734,10 @@ com todas elas; aspas buscam a frase exata.</p></li>
     do formulário não oferecem para a instância, <code class="docutils literal notranslate"><span class="pre">id_area</span></code> e
     <code class="docutils literal notranslate"><span class="pre">id_serventia_subtipo</span></code>, ou combinação deles que o formulário não monta.</p></li>
 <li><p><strong>TokenDoCaptchaError</strong> – O Chrome não deu o token (pediu o clique de
-    uma pessoa, a janela foi fechada, ou não há navegador
-    instalado); fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.core.token_no_navegador</span></code>.</p></li>
+    uma pessoa ou a janela foi fechada); fica em
+    <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.core.token_no_navegador</span></code>.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.NavegadorIndisponivelError" title="juscraper.core.exceptions.NavegadorIndisponivelError"><strong>NavegadorIndisponivelError</strong></a> – Não há Chrome, Chromium ou Edge instalado, ou o
+    <code class="docutils literal notranslate"><span class="pre">navegador</span></code> informado não existe; o portal não bloqueou nada.</p></li>
 <li><p><strong>TurnstileRecusadoError</strong> – O Projudi recusou o token em todas as
     tentativas de uma página; fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts.tjgo.download</span></code>.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – A página 1 traz resultados sem o total, uma
@@ -802,6 +804,8 @@ PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;di
     diz que o arquivo não está disponível ou está bloqueado, como
     ao id que não conhece.</p></li>
 <li><p><strong>TokenDoCaptchaError</strong> – O arquivo pede token, e o Chrome não o deu.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.NavegadorIndisponivelError" title="juscraper.core.exceptions.NavegadorIndisponivelError"><strong>NavegadorIndisponivelError</strong></a> – O arquivo pede token, e não há Chrome, Chromium ou
+    Edge instalado, ou o <code class="docutils literal notranslate"><span class="pre">navegador</span></code> informado não existe.</p></li>
 <li><p><strong>TurnstileRecusadoError</strong> – O Projudi recusou todos os tokens.</p></li>
 </ul>
 </dd>
@@ -855,6 +859,10 @@ caminho gravado.</p></li>
 <li><p><strong>pydantic.ValidationError</strong> – <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> que não é <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code>, ou
     <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> ou <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de tipo errado; nada é pedido.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de outra tabela.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.NavegadorIndisponivelError" title="juscraper.core.exceptions.NavegadorIndisponivelError"><strong>NavegadorIndisponivelError</strong></a> – Um arquivo pede token, e não há Chrome, Chromium ou
+    Edge instalado, ou o <code class="docutils literal notranslate"><span class="pre">navegador</span></code> informado não existe. Sem
+    <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a tabela se perde, mas os PDFs já baixados ficam no
+    destino, e a nova chamada não os pede de novo.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
