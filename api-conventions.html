@@ -3417,7 +3417,8 @@ TJAL, TJAM, TJCE e TJMS);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
 do TJRJ, do TJSC, do TJTO e do TRF3;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">consultar_processos</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">consultar_processos</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> e
+<code class="docutils literal notranslate"><span class="pre">baixar_documentos_audiencias</span></code> do STF;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pautas</span></code> do STM;</p></li>
 <li><p>e o <code class="docutils literal notranslate"><span class="pre">download_documents</span></code> do JusBR e do PDPJ.</p></li>
 </ul>
@@ -3928,16 +3929,20 @@ DataJud, o token do PDPJ e do JusBR), levantado como
 <li><p>um login que falhou;</p></li>
 <li><p>qualquer <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> (um extra opcional ausente ou uma instalação
 quebrada);</p></li>
+<li><p>o Chromium do Playwright, ou uma biblioteca do sistema de que ele precisa,
+por instalar (<code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code>, no STF e no TJPE);</p></li>
 <li><p>uma pasta de <code class="docutils literal notranslate"><span class="pre">retomada=</span></code> recusada.</p></li>
 </ul>
 <p>O 401 e o login que falhou carregam as falhas dos itens anteriores numa
-nota (“Antes do 401, …”); o <code class="docutils literal notranslate"><span class="pre">ImportError</span></code>, não. Essa falha nunca vem
+nota (“Antes do 401, …”); o <code class="docutils literal notranslate"><span class="pre">ImportError</span></code> e o <code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code>, não. Essa falha nunca vem
 embrulhada em <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, porque repetir a chamada falharia do
 mesmo jeito. O Ctrl-C também sobe, e uma pasta de <code class="docutils literal notranslate"><span class="pre">retomada=</span></code> mantém o que
 foi gravado. O mesmo vale para o serviço de login do PJe fora do ar
 (<code class="docutils literal notranslate"><span class="pre">SsoPdpjIndisponivelError</span></code>), que repetir a chamada pode resolver: com
 <code class="docutils literal notranslate"><span class="pre">retomada=</span></code> e algo gravado, ele vem como <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, dizendo
-para repetir a chamada.</p>
+para repetir a chamada. O <code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code> também: instalado o
+navegador, a mesma chamada baixa o que falta. Num lote sem <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, as
+linhas já consultadas se perdem, como no <code class="docutils literal notranslate"><span class="pre">ImportError</span></code>.</p>
 </li>
 <li><p><strong>HTTP 401 nos outros raspadores.</strong> Nos outros raspadores, o HTTP 401 é a
 sessão que o próprio portal abre (o captcha do TJMG), e não uma

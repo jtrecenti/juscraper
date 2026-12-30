@@ -510,6 +510,59 @@ o portal mostra ao lado dos filtros, de uma base por vez, numa tabela com
 <span class="n">facetas</span><span class="p">[</span><span class="n">facetas</span><span class="p">[</span><span class="s2">"faceta"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"ministro_facet"</span><span class="p">]</span>
 </pre></div>
 </div>
+<ul class="simple">
+<li><p><strong>Por ano, não é a série oficial.</strong> A busca não reúne todos os acórdãos que o STF
+publicou. Em 27/12/2026, tinha 4.068 publicados em 2006; a estatística oficial do
+tribunal registra 11.421. Use a contagem para dimensionar a coleta, e a estatística
+do STF para dizer quantos acórdãos o tribunal publicou num ano.</p></li>
+</ul>
+</section>
+<section id="operadores-da-busca">
+<h2>Operadores da busca<a class="headerlink" href="#operadores-da-busca" title="Link para este cabeçalho">¶</a></h2>
+<p>O juscraper traduz os operadores que o portal traduz: <code class="docutils literal notranslate"><span class="pre">e</span></code>, <code class="docutils literal notranslate"><span class="pre">ou</span></code> e <code class="docutils literal notranslate"><span class="pre">não</span></code> entre as
+palavras, e <code class="docutils literal notranslate"><span class="pre">$</span></code> no fim da palavra (<code class="docutils literal notranslate"><span class="pre">terceiriz$</span></code>). Sem operador, a busca exige todas
+as palavras. Entre aspas, procura a expressão (<code class="docutils literal notranslate"><span class="pre">&quot;repercussão</span> <span class="pre">geral&quot;</span></code>).</p>
+<p>Os operadores de distância da pesquisa antiga do STF, <code class="docutils literal notranslate"><span class="pre">adj</span></code> e <code class="docutils literal notranslate"><span class="pre">prox</span></code>, que aparecem
+em artigos e manuais, não existem mais. A busca procura <code class="docutils literal notranslate"><span class="pre">adj3</span></code> como uma palavra do
+texto e quase sempre responde zero, sem erro. Hoje, a distância vai depois das aspas,
+com <code class="docutils literal notranslate"><span class="pre">~</span></code> e um número:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Busca</p></th>
+<th class="head text-right"><p>Acórdãos em 27/12/2026</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">direito</span> <span class="pre">saúde</span></code></p></td>
+<td class="text-right"><p>4.069</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">direito</span> <span class="pre">adj3</span> <span class="pre">saúde</span></code></p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">direito</span> <span class="pre">prox1</span> <span class="pre">saúde</span></code></p></td>
+<td class="text-right"><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;direito</span> <span class="pre">saúde&quot;</span></code></p></td>
+<td class="text-right"><p>9</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;direito</span> <span class="pre">saúde&quot;~1</span></code></p></td>
+<td class="text-right"><p>1.317</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;direito</span> <span class="pre">saúde&quot;~3</span></code></p></td>
+<td class="text-right"><p>1.467</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;saúde</span> <span class="pre">direito&quot;~3</span></code></p></td>
+<td class="text-right"><p>1.392</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>O número é quantas posições as palavras podem se afastar da expressão escrita:
+<code class="docutils literal notranslate"><span class="pre">&quot;direito</span> <span class="pre">saúde&quot;~1</span></code> acha “direito à saúde”. A busca com <code class="docutils literal notranslate"><span class="pre">~</span></code> aceita também a ordem
+inversa, que gasta duas posições, e por isso não equivale exatamente ao <code class="docutils literal notranslate"><span class="pre">adj</span></code>: no
+manual do STJ, que usa os mesmos operadores, ele exige a ordem das palavras. Ao refazer uma busca antiga, diga no trabalho qual forma usou e
+confira uma amostra dos resultados.</p>
 </section>
 <section id="coletar-e-retomar">
 <h2>Coletar e retomar<a class="headerlink" href="#coletar-e-retomar" title="Link para este cabeçalho">¶</a></h2>
@@ -709,6 +762,46 @@ confunde com um processo sem partes. O processo repetido na lista repete as linh
 medido. Se ele recusar um pedido, a coleta para.</p></li>
 </ul>
 </section>
+<section id="audiencias-publicas">
+<h2>Audiências públicas<a class="headerlink" href="#audiencias-publicas" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">listar_audiencias</span></code> traz todas as audiências públicas do STF, desde a de 2007
+sobre células-tronco, com os arquivos de cada uma: despacho de convocação,
+edital, cronograma, lista de expositores, transcrição.
+<code class="docutils literal notranslate"><span class="pre">baixar_documentos_audiencias</span></code> baixa as linhas que você escolher. Nenhum dos
+dois pede login, navegador nem extra.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+
+<span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
+<span class="n">audiencias</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_audiencias</span><span class="p">()</span>
+
+<span class="c1"># Uma linha por audiência</span>
+<span class="n">audiencias</span><span class="o">.</span><span class="n">drop_duplicates</span><span class="p">(</span><span class="s2">"titulo"</span><span class="p">)[[</span><span class="s2">"numero"</span><span class="p">,</span> <span class="s2">"data_inicio"</span><span class="p">,</span> <span class="s2">"ministro"</span><span class="p">,</span> <span class="s2">"processos"</span><span class="p">]]</span>
+
+<span class="c1"># As transcrições, que nas mais antigas se chamam "Notas Taquigráficas"</span>
+<span class="n">nomes</span> <span class="o">=</span> <span class="n">audiencias</span><span class="p">[</span><span class="s2">"documento"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"transcri|taquigr|degrava"</span><span class="p">,</span> <span class="n">case</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">transcricoes</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">baixar_documentos_audiencias</span><span class="p">(</span><span class="n">audiencias</span><span class="p">[</span><span class="n">nomes</span><span class="p">],</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"stf"</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Uma linha por documento.</strong> Os dados da audiência se repetem em cada uma.
+Conte audiências por <code class="docutils literal notranslate"><span class="pre">titulo</span></code>, porque a mais nova pode não ter <code class="docutils literal notranslate"><span class="pre">numero</span></code>.</p></li>
+<li><p><strong>As datas</strong> são o período que o portal informa. Nas mais novas, ele começa
+na convocação, e não no dia da audiência; o dia está em <code class="docutils literal notranslate"><span class="pre">descricao</span></code>.</p></li>
+<li><p><strong>O ministro e os processos saem do texto da página</strong>, que é livre. Em 5 das
+52 audiências (as de nº 21 a 25), o texto não diz quem convocou, e <code class="docutils literal notranslate"><span class="pre">ministro</span></code>
+fica vazio. <code class="docutils literal notranslate"><span class="pre">processos</span></code> traz primeiro os que têm link e depois os que o texto
+só cita, como a ADPF 324 na nº 47.</p></li>
+<li><p><strong>Confira o processo pelo incidente.</strong> Na audiência nº 48, sobre o ARE 1542420,
+o portal escreveu “ADI 7788”, que é o processo da nº 46, e os dois saem em
+<code class="docutils literal notranslate"><span class="pre">processos</span></code>. <code class="docutils literal notranslate"><span class="pre">incidentes</span></code> traz o número dos links, que <code class="docutils literal notranslate"><span class="pre">consultar_processos</span></code> aceita.</p></li>
+<li><p><strong>O que não entra.</strong> Vídeos, notícias, os textos publicados como página do
+portal, e não como arquivo (as notas taquigráficas da audiência nº 4, por
+exemplo), e as peças que o portal liga ao visualizador de autos, que são do
+<code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code>.</p></li>
+<li><p><strong>Onde ficam os arquivos.</strong> Em <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/audiencias/</span></code>, em PDF ou, em alguns
+dos antigos, em DOCX. O arquivo que já está lá não é pedido de novo.</p></li>
+</ul>
+</section>
 <section id="pecas-dos-autos-eletronicos">
 <h2>Peças dos autos eletrônicos<a class="headerlink" href="#pecas-dos-autos-eletronicos" title="Link para este cabeçalho">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code> lista o que há nos autos eletrônicos de um processo: petição
@@ -824,11 +917,13 @@ cada um. <code class="docutils literal notranslate"><span class="pre">sleep_time
             <ul>
 <li><a class="reference internal" href="#">Coleta no STF e retomada</a><ul>
 <li><a class="reference internal" href="#contar-antes-de-coletar">Contar antes de coletar</a></li>
+<li><a class="reference internal" href="#operadores-da-busca">Operadores da busca</a></li>
 <li><a class="reference internal" href="#coletar-e-retomar">Coletar e retomar</a></li>
 <li><a class="reference internal" href="#o-texto-inteiro-das-decisoes">O texto inteiro das decisões</a></li>
 <li><a class="reference internal" href="#buscas-acima-do-limite-da-api">Buscas acima do limite da API</a></li>
 <li><a class="reference internal" href="#o-que-as-conferencias-garantem">O que as conferências garantem</a></li>
 <li><a class="reference internal" href="#acompanhamento-processual">Acompanhamento processual</a></li>
+<li><a class="reference internal" href="#audiencias-publicas">Audiências públicas</a></li>
 <li><a class="reference internal" href="#pecas-dos-autos-eletronicos">Peças dos autos eletrônicos</a></li>
 </ul>
 </li>

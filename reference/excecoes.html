@@ -736,6 +736,40 @@ quando o uso não é de um tribunal só (o login pelo gov.br).</p></li>
 </dd></dl>
 
 <dl class="py exception">
+<dt class="sig sig-object py" id="juscraper.core.exceptions.NavegadorIndisponivelError">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.core.exceptions.</span></span><span class="sig-name descname"><span class="pre">NavegadorIndisponivelError</span></span><a class="headerlink" href="#juscraper.core.exceptions.NavegadorIndisponivelError" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">_RecriaSemInit</span></code>, <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">RuntimeError</span></code></a></p>
+<p>Falta instalar o Chromium do Playwright, que obtém o cookie do AWS WAF, ou uma biblioteca de que ele precisa.</p>
+<p>O extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code> traz só o pacote. O portal não bloqueou
+nada; como o <a class="reference internal" href="#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><code class="xref py py-class docutils literal notranslate"><span class="pre">ExtraAusenteError</span></code></a>, propaga, porque nenhuma consulta
+seguinte passaria.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Variáveis<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>tribunal</strong> – Sigla do tribunal que precisou do navegador.</p>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.core.exceptions.NavegadorIndisponivelError.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tribunal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">falta</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">comando</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">complemento</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">''</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.core.exceptions.NavegadorIndisponivelError.__init__" title="Link para esta definição">¶</a></dt>
+<dd><p>Monta a mensagem com o que <code class="docutils literal notranslate"><span class="pre">falta</span></code> e o <code class="docutils literal notranslate"><span class="pre">comando</span></code> que o instala; <code class="docutils literal notranslate"><span class="pre">complemento</span></code> vai no fim.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>tribunal</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>falta</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>comando</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>)</p></li>
+<li><p><strong>complemento</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py exception">
 <dt class="sig sig-object py" id="juscraper.core.exceptions.BotChallengeBlockedError">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.core.exceptions.</span></span><span class="sig-name descname"><span class="pre">BotChallengeBlockedError</span></span><a class="headerlink" href="#juscraper.core.exceptions.BotChallengeBlockedError" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">_RecriaSemInit</span></code></p>
@@ -1137,6 +1171,10 @@ para quem já sabe disso silenciar só este aviso:
 <li><a class="reference internal" href="#juscraper.core.exceptions.importando_extra"><code class="docutils literal notranslate"><span class="pre">importando_extra()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.core.exceptions.TxtcaptchaAusenteError"><code class="docutils literal notranslate"><span class="pre">TxtcaptchaAusenteError</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.core.exceptions.TxtcaptchaAusenteError.__init__"><code class="docutils literal notranslate"><span class="pre">TxtcaptchaAusenteError.__init__()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.core.exceptions.NavegadorIndisponivelError"><code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.core.exceptions.NavegadorIndisponivelError.__init__"><code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError.__init__()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.core.exceptions.BotChallengeBlockedError"><code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code></a><ul>

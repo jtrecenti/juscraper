@@ -43,6 +43,38 @@ facetas = stf.listar_facetas("pejotização")
 facetas[facetas["faceta"] == "ministro_facet"]
 ```
 
+- **Por ano, não é a série oficial.** A busca não reúne todos os acórdãos que o STF
+  publicou. Em 27/12/2026, tinha 4.068 publicados em 2006; a estatística oficial do
+  tribunal registra 11.421. Use a contagem para dimensionar a coleta, e a estatística
+  do STF para dizer quantos acórdãos o tribunal publicou num ano.
+
+## Operadores da busca
+
+O juscraper traduz os operadores que o portal traduz: `e`, `ou` e `não` entre as
+palavras, e `$` no fim da palavra (`terceiriz$`). Sem operador, a busca exige todas
+as palavras. Entre aspas, procura a expressão (`"repercussão geral"`).
+
+Os operadores de distância da pesquisa antiga do STF, `adj` e `prox`, que aparecem
+em artigos e manuais, não existem mais. A busca procura `adj3` como uma palavra do
+texto e quase sempre responde zero, sem erro. Hoje, a distância vai depois das aspas,
+com `~` e um número:
+
+| Busca                 |   Acórdãos em 27/12/2026 |
+|-----------------------|--------------------------|
+| `direito saúde`       |                    4.069 |
+| `direito adj3 saúde`  |                    0     |
+| `direito prox1 saúde` |                    0     |
+| `"direito saúde"`     |                    9     |
+| `"direito saúde"~1`   |                    1.317 |
+| `"direito saúde"~3`   |                    1.467 |
+| `"saúde direito"~3`   |                    1.392 |
+
+O número é quantas posições as palavras podem se afastar da expressão escrita:
+`"direito saúde"~1` acha “direito à saúde”. A busca com `~` aceita também a ordem
+inversa, que gasta duas posições, e por isso não equivale exatamente ao `adj`: no
+manual do STJ, que usa os mesmos operadores, ele exige a ordem das palavras. Ao refazer uma busca antiga, diga no trabalho qual forma usou e
+confira uma amostra dos resultados.
+
 ## Coletar e retomar
 
 ```python
@@ -251,6 +283,46 @@ stf.consultar_processos(["ADI 4277"], abas=["informacoes", "decisoes"])
 - **Coletas longas.** Use `retomada`, com uma pasta. Conferimos 20 processos em
   27/12/2026, sem bloqueio; o ritmo que o portal aceita em milhares deles não foi
   medido. Se ele recusar um pedido, a coleta para.
+
+## Audiências públicas
+
+`listar_audiencias` traz todas as audiências públicas do STF, desde a de 2007
+sobre células-tronco, com os arquivos de cada uma: despacho de convocação,
+edital, cronograma, lista de expositores, transcrição.
+`baixar_documentos_audiencias` baixa as linhas que você escolher. Nenhum dos
+dois pede login, navegador nem extra.
+
+```python
+import juscraper as jus
+
+stf = jus.scraper("stf")
+audiencias = stf.listar_audiencias()
+
+# Uma linha por audiência
+audiencias.drop_duplicates("titulo")[["numero", "data_inicio", "ministro", "processos"]]
+
+# As transcrições, que nas mais antigas se chamam "Notas Taquigráficas"
+nomes = audiencias["documento"].str.contains("transcri|taquigr|degrava", case=False, na=False)
+transcricoes = stf.baixar_documentos_audiencias(audiencias[nomes], diretorio="stf")
+```
+
+- **Uma linha por documento.** Os dados da audiência se repetem em cada uma.
+  Conte audiências por `titulo`, porque a mais nova pode não ter `numero`.
+- **As datas** são o período que o portal informa. Nas mais novas, ele começa
+  na convocação, e não no dia da audiência; o dia está em `descricao`.
+- **O ministro e os processos saem do texto da página**, que é livre. Em 5 das
+  52 audiências (as de nº 21 a 25), o texto não diz quem convocou, e `ministro`
+  fica vazio. `processos` traz primeiro os que têm link e depois os que o texto
+  só cita, como a ADPF 324 na nº 47.
+- **Confira o processo pelo incidente.** Na audiência nº 48, sobre o ARE 1542420,
+  o portal escreveu “ADI 7788”, que é o processo da nº 46, e os dois saem em
+  `processos`. `incidentes` traz o número dos links, que `consultar_processos` aceita.
+- **O que não entra.** Vídeos, notícias, os textos publicados como página do
+  portal, e não como arquivo (as notas taquigráficas da audiência nº 4, por
+  exemplo), e as peças que o portal liga ao visualizador de autos, que são do
+  `listar_pecas`.
+- **Onde ficam os arquivos.** Em `<diretorio>/audiencias/`, em PDF ou, em alguns
+  dos antigos, em DOCX. O arquivo que já está lá não é pedido de novo.
 
 ## Peças dos autos eletrônicos
 

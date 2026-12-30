@@ -201,6 +201,31 @@ Monta a mensagem com o tribunal e o extra a instalar.
 * **Tipo de retorno:**
   None
 
+### *exception* juscraper.core.exceptions.NavegadorIndisponivelError
+
+Base: `_RecriaSemInit`, [`RuntimeError`](https://docs.python.org/3/builtins/exceptions.html#RuntimeError)
+
+Falta instalar o Chromium do Playwright, que obtém o cookie do AWS WAF, ou uma biblioteca de que ele precisa.
+
+O extra `juscraper[navegador]` traz só o pacote. O portal não bloqueou
+nada; como o [`ExtraAusenteError`](#juscraper.core.exceptions.ExtraAusenteError), propaga, porque nenhuma consulta
+seguinte passaria.
+
+* **Variáveis:**
+  **tribunal** – Sigla do tribunal que precisou do navegador.
+
+#### \_\_init_\_(tribunal, falta, comando, complemento='')
+
+Monta a mensagem com o que `falta` e o `comando` que o instala; `complemento` vai no fim.
+
+* **Parâmetros:**
+  * **tribunal** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+  * **falta** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+  * **comando** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+  * **complemento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str))
+* **Tipo de retorno:**
+  None
+
 ### *exception* juscraper.core.exceptions.BotChallengeBlockedError
 
 Base: `_RecriaSemInit`

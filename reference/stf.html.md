@@ -4,9 +4,77 @@ Referência completa do raspador do STF. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.stf.client.STFScraper
 
-Base: `PastaDeDownloadMixin`, `AcompanhamentoSTFMixin`
+Base: `AudienciasSTFMixin`, `AcompanhamentoSTFMixin`
 
 Raspador do STF: a busca de jurisprudência, o acompanhamento processual e as peças dos autos eletrônicos.
+
+#### baixar_documento_audiencia(url_documento, diretorio=None)
+
+Baixa um documento de audiência pública, o de uma linha do [`listar_audiencias()`](#juscraper.courts.stf.client.STFScraper.listar_audiencias).
+
+O arquivo que já está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **url_documento** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – A coluna `url_documento` do [`listar_audiencias()`](#juscraper.courts.stf.client.STFScraper.listar_audiencias).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path). O
+    arquivo vai para `<diretorio>/audiencias/`, em PDF ou, em alguns dos
+    antigos, em DOCX.
+* **Levanta:**
+  * **EntradaInvalidaError** – Endereço que não é de documento de audiência,
+        como a célula vazia; antes do pedido. Subclasse de `ValueError`.
+  * **DocumentoIndisponivelError** – O STF respondeu sem o arquivo; nada é gravado.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O portal recusou o pedido.
+* **Retorna:**
+  Caminho do arquivo gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> audiencias = stf.listar_audiencias()
+>>> caminho = stf.baixar_documento_audiencia(audiencias["url_documento"].dropna().iloc[0])
+```
+
+#### baixar_documentos_audiencias(audiencias, diretorio=None, `*`, retomada=None)
+
+Baixa o documento de cada linha do [`listar_audiencias()`](#juscraper.courts.stf.client.STFScraper.listar_audiencias); ver [`baixar_documento_audiencia()`](#juscraper.courts.stf.client.STFScraper.baixar_documento_audiencia).
+
+Baixa todas as linhas que recebe: filtre antes a tabela pelos
+documentos que quer. A falha de uma linha não interrompe o lote.
+
+* **Parâmetros:**
+  * **audiencias** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`listar_audiencias()`](#juscraper.courts.stf.client.STFScraper.listar_audiencias), inteira ou filtrada, ou tabela com a
+    coluna `url_documento`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetir a chamada pede só as
+    linhas que faltam, que falharam por motivo passageiro ou cujo
+    arquivo não está mais no caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `audiencias` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+* **Retorna:**
+  As linhas da entrada com `caminho_documento` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida` (linha sem `url_documento` ou de outro formato),
+    `nao_pdf` (o STF respondeu sem o arquivo) ou um motivo de rede de
+    `MOTIVOS_FALHA`, num `UserWarning` ao
+    fim. O primeiro `bloqueio_anti_bot` ou `erro_de_gravacao` encerra o
+    lote, e as linhas seguintes saem com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> audiencias = stf.listar_audiencias()
+>>> da_adi = audiencias[audiencias["processos"].apply(lambda processos: "ADI 4650" in processos)]
+>>> da_adi = stf.baixar_documentos_audiencias(da_adi, diretorio="stf")
+```
 
 #### consultar_processos(processos, abas=None, `*`, retomada=None)
 
@@ -70,6 +138,37 @@ O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
 
+#### listar_audiencias()
+
+Lista as audiências públicas do STF, desde a primeira, de 2007, com os arquivos de cada uma.
+
+A lista vem inteira, num pedido por página de 20 audiências: eram três
+em 27/12/2026, com 52 audiências.
+
+* **Levanta:**
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – O portal respondeu outra página.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O portal recusou o pedido.
+* **Retorna:**
+  Uma linha por documento, da audiência mais nova à mais antiga; a audiência
+  : sem documento sai numa linha com `documento` e `url_documento` vazios.
+    `numero`, `titulo`, `data_inicio`, `data_fim` (o período que o portal
+    informa, que pode começar antes da audiência), `ministro` (quem a convocou),
+    `processos` (como `["ADI 4650"]`), `incidentes` (o número interno
+    deles, que `consultar_processos` e `listar_pecas` aceitam) e `descricao`, o texto
+    da página, se repetem em cada documento. `ministro` e `processos` saem
+    desse texto; o que ele não diz fica vazio.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> audiencias = stf.listar_audiencias()
+>>> transcricoes = audiencias[audiencias["documento"].str.contains("Transcri", na=False)]
+```
+
 #### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
 
 Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
@@ -119,7 +218,8 @@ cada uma, use [`contar_decisoes()`](#juscraper.courts.stf.client.STFScraper.cont
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termos na sintaxe do portal: `$` como curinga
     (`terceiriz$`), `ou` como disjunção, `AND`/`NOT` e aspas do
-    Elasticsearch. `None` busca tudo o que os filtros selecionam.
+    Elasticsearch. A distância entre palavras vai como `"direito saúde"~3`;
+    `adj3` e `prox1`, da pesquisa antiga, dão zero. `None` busca tudo o que os filtros selecionam.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. A página repetida
     sai uma vez só, e a além do total vai para o log, sem requisição.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputlistardecisoesstf) de `InputListarDecisoesSTF`.
@@ -156,6 +256,7 @@ se a contagem mudou, recomeça na página 1 com `UserWarning`.
   * [**WafChallengeError**](excecoes.html.md#juscraper.core.exceptions.WafChallengeError) – O WAF desafia de novo logo depois da renovação do
         cookie `aws-waf-token`, ou o cookie não pôde ser obtido.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O WAF desafia e o Playwright não está instalado.
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 * **Retorna:**
   Uma linha por documento. A `ementa` só vem nos acórdãos; o texto
   : inteiro das monocráticas sai em `decisao_texto`. O dos acórdãos
@@ -203,6 +304,7 @@ Conta os resultados de uma busca, separados por tipo de documento, numa requisi�
   * [**WafChallengeError**](excecoes.html.md#juscraper.core.exceptions.WafChallengeError) – O WAF desafia de novo logo depois da renovação do
         cookie `aws-waf-token`, ou o cookie não pôde ser obtido.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O WAF desafia e o Playwright não está instalado.
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 * **Retorna:**
   *Quantos documentos há de cada tipo* –
 
@@ -246,6 +348,7 @@ São os números que o portal mostra ao lado dos filtros.
   * [**WafChallengeError**](excecoes.html.md#juscraper.core.exceptions.WafChallengeError) – O WAF desafia de novo logo depois da renovação do
         cookie `aws-waf-token`, ou o cookie não pôde ser obtido.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O WAF desafia e o Playwright não está instalado.
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 * **Retorna:**
   Colunas `faceta`, `valor` e `n`. A primeira linha é
   : `faceta="total"`, com `valor=None`; as demais são os baldes das agregações do portal
@@ -285,6 +388,7 @@ por classe e número. Para baixar, filtre a tabela pelo título e passe-a a
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, o bloqueio do WAF com processos por pedir.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O Playwright, que obtém o cookie do WAF, não está
         instalado (extra `juscraper[navegador]`).
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 * **Retorna:**
   *Uma linha por peça, na ordem dos autos* –
 
@@ -331,6 +435,7 @@ O PDF que já está no destino volta sem pedido.
   * [**WafChallengeError**](excecoes.html.md#juscraper.core.exceptions.WafChallengeError) – O WAF desafia de novo logo depois da renovação do
         cookie, ou o cookie não pôde ser obtido.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O Playwright não está instalado (extra `juscraper[navegador]`).
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 * **Retorna:**
   Caminho do PDF gravado.
 * **Tipo de retorno:**
@@ -364,6 +469,7 @@ falha de uma linha não interrompe o lote.
         `diretorio` ou `retomada` de tipo errado; nada é pedido.
   * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O Playwright não está instalado (extra `juscraper[navegador]`).
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 * **Retorna:**
   As linhas da entrada com `caminho_peca` (`None` na falha) e
   : `motivo_falha`: `entrada_invalida` (linha sem `url_peca`, a da
@@ -545,6 +651,26 @@ Base: `DiretorioMixin`, `RetomadaMixin`
 Filtros de `STFScraper.baixar_pecas()`.
 
 #### *field* pecas *: TabelaDeEntrada* *[Required]*
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+### *pydantic model* juscraper.courts.stf.audiencias_schemas.InputListarAudienciasSTF
+
+Base: [`BaseModel`](https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel)
+
+Filtros de `STFScraper.listar_audiencias()`: nenhum, a lista vem inteira.
+
+### *pydantic model* juscraper.courts.stf.audiencias_schemas.InputBaixarDocumentosAudienciasSTF
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `STFScraper.baixar_documentos_audiencias()`.
+
+#### *field* audiencias *: TabelaDeEntrada* *[Required]*
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

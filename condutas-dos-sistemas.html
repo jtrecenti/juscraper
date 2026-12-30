@@ -2130,6 +2130,20 @@
 <p>Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o resultado. Quem compara os dois períodos com a opção ligada compara buscas diferentes.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1337">#1337</a> (medições de 24/12/2026). O juscraper procura no inteiro teor com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code> e traz o texto dos acórdãos na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, que sai vazia quando o STF não tem o texto.</p>
 </section>
+<section id="acordaos-antigos-que-faltam-na-busca-do-stf">
+<h3>Acórdãos antigos que faltam na busca do STF<a class="headerlink" href="#acordaos-antigos-que-faltam-na-busca-do-stf" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> A busca de jurisprudência do STF não reúne todos os acórdãos que o tribunal publicou. Em 27/12/2026, ela tinha 4.068 acórdãos publicados em 2006, e a estatística oficial do STF registra 11.421 no mesmo ano.</p>
+<p><strong>Por que passa despercebido.</strong> A busca filtra por data de publicação e dá um total exato, sem dizer que há acórdãos fora dela.</p>
+<p><strong>O efeito na pesquisa.</strong> Uma série anual feita com o total da busca mede o acervo da busca, e não a produção do tribunal. Em 2006, ela mostraria pouco mais de um terço dos acórdãos.</p>
+<p><em>Fonte:</em> conferência de 27/12/2026, só do ano de 2006. O juscraper devolve o total da busca em <code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code>, e a página do STF traz o aviso.</p>
+</section>
+<section id="operadores-antigos-que-a-busca-do-stf-le-como-palavras">
+<h3>Operadores antigos que a busca do STF lê como palavras<a class="headerlink" href="#operadores-antigos-que-a-busca-do-stf-le-como-palavras" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> Artigos e manuais trazem buscas com <code class="docutils literal notranslate"><span class="pre">adj3</span></code> e <code class="docutils literal notranslate"><span class="pre">prox1</span></code>, operadores que limitam a distância entre as palavras. A busca atual do STF não os conhece e procura “adj3” no texto da decisão. Hoje, a distância se escreve depois das aspas: <code class="docutils literal notranslate"><span class="pre">&quot;direito</span> <span class="pre">saúde&quot;~3</span></code>.</p>
+<p><strong>Por que passa despercebido.</strong> A resposta é zero, sem erro, igual à da busca que não achou nada.</p>
+<p><strong>O efeito na pesquisa.</strong> Refazer a busca de um artigo antigo dá a impressão de que os acórdãos sumiram. Em 27/12/2026, <code class="docutils literal notranslate"><span class="pre">direito</span> <span class="pre">adj3</span> <span class="pre">saúde</span></code> e <code class="docutils literal notranslate"><span class="pre">direito</span> <span class="pre">prox1</span> <span class="pre">saúde</span></code> davam zero acórdãos, e <code class="docutils literal notranslate"><span class="pre">&quot;direito</span> <span class="pre">saúde&quot;~3</span></code>, 1.467.</p>
+<p><em>Fonte:</em> sondagem de 27/12/2026. O juscraper manda o termo como ele vem, e a página do STF mostra a forma atual.</p>
+</section>
 <section id="decisoes-que-a-busca-na-ementa-nao-mostra">
 <h3>Decisões que a busca na ementa não mostra<a class="headerlink" href="#decisoes-que-a-busca-na-ementa-nao-mostra" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que o sistema faz.</strong> O formulário de jurisprudência do TJSC deixa escolher entre procurar na ementa e procurar no inteiro teor, e tem um filtro com 11 tipos de documento, de acórdãos a sentenças. As decisões monocráticas, os despachos e os documentos do primeiro grau quase nunca têm ementa. Na busca pela ementa, eles não aparecem, mesmo quando o tipo é escolhido no filtro.</p>
@@ -2436,6 +2450,8 @@
 <li><a class="reference internal" href="#o-primeiro-grau-que-entra-na-busca-de-um-mes-para-o-outro">O primeiro grau que entra na busca de um mês para o outro</a></li>
 <li><a class="reference internal" href="#busca-no-inteiro-teor-que-nao-le-as-decisoes-do-sistema-novo">Busca no inteiro teor que não lê as decisões do sistema novo</a></li>
 <li><a class="reference internal" href="#busca-no-inteiro-teor-que-so-alcanca-os-acordaos-recentes">Busca no inteiro teor que só alcança os acórdãos recentes</a></li>
+<li><a class="reference internal" href="#acordaos-antigos-que-faltam-na-busca-do-stf">Acórdãos antigos que faltam na busca do STF</a></li>
+<li><a class="reference internal" href="#operadores-antigos-que-a-busca-do-stf-le-como-palavras">Operadores antigos que a busca do STF lê como palavras</a></li>
 <li><a class="reference internal" href="#decisoes-que-a-busca-na-ementa-nao-mostra">Decisões que a busca na ementa não mostra</a></li>
 <li><a class="reference internal" href="#resposta-que-pesa-mais-que-o-conteudo">Resposta que pesa mais que o conteúdo</a></li>
 <li><a class="reference internal" href="#identificador-que-nao-identifica">Identificador que não identifica</a></li>

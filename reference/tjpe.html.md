@@ -132,6 +132,7 @@ Baixa o HTML do detalhe de cada `id_cnj`, na mesma sessão de [`cpopg()`](#juscr
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Argumento desconhecido, `download_pecas=True` ou `diretorio`.
   * **ValidationError** – CNJ em formato inválido.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O WAF desafiou e o Playwright não está instalado.
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 * **Tipo de retorno:**
   [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | None] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
@@ -185,6 +186,7 @@ o AWS WAF desafia, o cookie vem do Playwright (extra
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Argumento desconhecido.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O WAF desafiou e o Playwright não está instalado.
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 * **Avisos:**
   * **\`\`UserWarning\`\`** – `diretorio` sem `download_pecas=True`; a consulta
   * **segue sem as peças.**
@@ -227,6 +229,7 @@ ficam no 2º grau, não aparecem.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando a coleta para com
         números sem consulta; `.resultado` traz a tabela da pasta.
   * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O WAF desafiou e o Playwright não está instalado.
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 * **Avisos:**
   **\`\`UserWarning\`\`** – a busca não mostrou todos os derivados, nem
   dividida por data de autuação; o número sai também com uma linha

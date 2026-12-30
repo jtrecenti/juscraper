@@ -555,7 +555,8 @@ uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'juscraper
 </div>
 <p>Quando um método precisa de um extra que não está instalado, ele levanta
 <code class="docutils literal notranslate"><span class="pre">ExtraAusenteError</span></code> (uma subclasse de <code class="docutils literal notranslate"><span class="pre">ImportError</span></code>) com o nome do extra que
-falta instalar. A versão 0.7.0 trocou o nome de alguns extras; veja o
+falta instalar. Com o Playwright instalado, mas sem o Chromium dele, o STF e o
+TJPE levantam <code class="docutils literal notranslate"><span class="pre">NavegadorIndisponivelError</span></code>, que manda rodar <code class="docutils literal notranslate"><span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> (ou, no Linux sem as bibliotecas do sistema, <code class="docutils literal notranslate"><span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">--with-deps</span> <span class="pre">chromium</span></code>); o portal não bloqueou nada. A versão 0.7.0 trocou o nome de alguns extras; veja o
 <a class="reference internal" href="api-conventions.html#extras-opcionais-renomeados-na-0-7-0"><span class="std std-ref">guia de migração</span></a>.</p>
 <section id="extra-captcha-sem-os-pacotes-de-placa-de-video">
 <h3>Extra <code class="docutils literal notranslate"><span class="pre">captcha</span></code> sem os pacotes de placa de vídeo<a class="headerlink" href="#extra-captcha-sem-os-pacotes-de-placa-de-video" title="Link para este cabeçalho">¶</a></h3>
