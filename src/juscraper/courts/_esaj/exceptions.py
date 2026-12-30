@@ -17,6 +17,8 @@ class ProcessoEmOutroSistemaWarning(UserWarning):
 
     As movimentações param no dia da mudança, e a situação da cópia parece o fim do processo (ver
     ``docs/condutas-dos-sistemas.md``). A coluna ``outro_sistema`` marca essas linhas na tabela.
+    No ``baixar_acordaos_por_processo``, que não tem a coluna, o aviso traz os processos ``sem_acordao``: a decisão
+    pode estar no outro sistema.
 
     Subclasse de ``UserWarning``, para quem já sabe disso silenciar só este aviso:
     ``warnings.filterwarnings("ignore", category=ProcessoEmOutroSistemaWarning)``.

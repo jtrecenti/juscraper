@@ -140,7 +140,7 @@ def _acordao_por_processo(exc: BaseException, request: pytest.FixtureRequest, mo
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     mov = Movimentacao("CD1", date(2024, 1, 2), "DOC1", "Acórdão", 0)
     monkeypatch.setattr(scraper, "_abrir_processo", lambda _cnj: [("CD1", "<html></html>")])
-    monkeypatch.setattr(scraper, "_carregar_movimentacoes", lambda *_args: [mov])
+    monkeypatch.setattr(scraper, "_carregar_movimentacoes", lambda *_args: ([mov], []))
     monkeypatch.setattr(scraper, "_parametros_da_pasta", lambda *_args: "deTipoDocDigital=Ac%F3rd%E3o")
     monkeypatch.setattr(scraper, "_gravar_pdf", lambda *_args: str(tmp_path / "acordao.pdf"))
     monkeypatch.setattr(scraper, "_avisar_empate_entre_incidentes", levantar(exc))
