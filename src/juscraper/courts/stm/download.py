@@ -5,15 +5,18 @@ import functools
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
-from typing import Any
+from datetime import date, timedelta
+from typing import TYPE_CHECKING, Any
 
 from juscraper.common.avisos import avisar
 from juscraper.common.contagem_previa import tamanho_da_pagina
+from juscraper.common.lacunas import LacunaDaBusca, avisar_lacunas
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.common.sob_demanda import requests
 from juscraper.core.html import css_select, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.utils.catalogo import conferir_nomes, ler_lista, opcoes_do_portal
+from juscraper.utils.divisao.coleta import hoje
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
@@ -26,6 +29,9 @@ from juscraper.utils.pagination import (
 
 from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import MARCA_DO_WAF, cjsg_parse_manager, levantar_se_bloqueio
+
+if TYPE_CHECKING:
+    from .schemas import InputCJSGSTM
 
 BASE_URL = "https://jurisprudencia.stm.jus.br/consulta.php"
 # A tela oferece 25, 50 e 100 documentos por página, mas o servidor aceita até
@@ -113,6 +119,19 @@ def avisar_expressao_exata(pesquisa: str, buscar_em: str) -> None:
             f"expressão exata ({termo!r}) e não aplica os operadores E, OU e NÃO nem os curingas. "
             "Ponha o termo entre aspas para confirmar a expressão exata e dispensar este aviso."
         )
+
+
+def avisar_meses_recentes(entrada: InputCJSGSTM) -> None:
+    """Avisa quando a busca alcança os últimos 60 dias, em que parte dos acórdãos ainda não entrou na busca."""
+    recente = LacunaDaBusca(
+        inicio=hoje() - timedelta(days=60),
+        fim=None,
+        medida_em=date(2026, 12, 28),
+        texto="faltavam 2 de 8 processos julgados em outubro e novembro, porque o acórdão só entra na busca depois de "
+        "publicado; novembro tinha 50 documentos, contra 106 em 2025",
+        conferir="termine o período 60 dias antes de hoje ou repita a coleta depois",
+    )
+    avisar_lacunas("STM", (recente,), entrada)
 
 
 def montar_consulta_avancada(pesquisa: str, buscar_em: str, datas: Mapping[str, str | None]) -> str | None:
