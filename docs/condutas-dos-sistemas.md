@@ -1124,7 +1124,7 @@ No TJRS, nove dos 15 processos ausentes eram da mesma câmara, mas a contagem ca
 
 **O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado. O que continuar faltando dificilmente entrará, e é preciso buscá-lo em outra fonte, como o `listar_comunicacoes` do ComunicaCNJ ou, no TJAL, a [consulta de 2º grau](cobertura-por-tribunal.md#baixar-acordaos-do-tjal-que-a-busca-nao-tem).
 
-*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588), [#1603](https://github.com/jtrecenti/juscraper/pull/1603) (TJPB e a repetição das contagens em 29/12) e [#1613](https://github.com/jtrecenti/juscraper/pull/1613) (Falcão, em 30/12). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS, no TJTO e no Falcão, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, o `contar_por_tribunal` conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero ([exemplo](cobertura-por-tribunal.md#conferir-os-tribunais-do-trabalho-antes-de-coletar)).
+*Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588), [#1603](https://github.com/jtrecenti/juscraper/pull/1603) (TJPB e a repetição das contagens em 29/12), [#1613](https://github.com/jtrecenti/juscraper/pull/1613) (Falcão, em 30/12) e [#1620](https://github.com/jtrecenti/juscraper/pull/1620) (as datas de carga, em 30/12). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS, no TJTO e no Falcão, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, o `contar_por_tribunal` conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero ([exemplo](cobertura-por-tribunal.md#conferir-os-tribunais-do-trabalho-antes-de-coletar)).
 
 ### Base que troca de composição sem que o total mostre
 
@@ -1140,7 +1140,7 @@ No TJRS, nove dos 15 processos ausentes eram da mesma câmara, mas a contagem ca
 
 **O efeito na pesquisa.** Uma série de todas as decisões compara juizados, até 2024, com câmaras, em 2025. Mudam os temas, os valores e as taxas de provimento, sem que os julgadores tenham mudado. Conte e analise o 2º grau e as turmas recursais em separado.
 
-*Fonte:* contagens de 30/12/2026. No juscraper, os filtros são `segundo_grau`, `turmas_recursais` e `orgaos`.
+*Fonte:* contagens de 30/12/2026 ([#1620](https://github.com/jtrecenti/juscraper/pull/1620)). No juscraper, os filtros são `segundo_grau`, `turmas_recursais` e `orgaos`.
 
 ### O primeiro grau que entra na busca de um mês para o outro
 
