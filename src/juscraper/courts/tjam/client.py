@@ -12,7 +12,7 @@ class TJAMScraper(EsajCposgScraper, EsajAcordaoScraper):
     Oferece o ``cjsg``, o ``cpopg`` (com os documentos públicos das
     movimentações por ``download_pecas``; ver :mod:`juscraper.courts._esaj.cpopg`),
     o ``cposg`` (:mod:`juscraper.courts._esaj.cposg`) e o PDF do acórdão pela movimentação do processo
-    (``baixar_acordao_por_processo``). A consulta de 2º grau fica em
+    (``baixar_acordaos_por_processo``). A consulta de 2º grau fica em
     ``cposgcr/``: ``cposg/open.do`` responde 503 e ``cposg5/open.do`` leva ao
     login do portal. A rota direta do ``cd_acordao`` do cjsg pede reCAPTCHA,
     com ou sem ``casChecked`` (sonda de 2026-12-15); ver

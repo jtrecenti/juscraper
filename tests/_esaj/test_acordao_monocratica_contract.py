@@ -32,6 +32,7 @@ from juscraper.courts._esaj.acordao import (
     _Documentos,
 )
 from juscraper.courts._esaj.escolha_da_decisao import DecisaoDaLinha
+from tests._baixar_um import baixar_um
 from tests._helpers import PDF_FALSO, chamadas_para, params_enviados, registrar_rota_acordao
 
 
@@ -116,7 +117,7 @@ def test_linha_de_monocratica_sem_o_tipo_nao_recebe_o_acordao_posterior(raspador
 @responses.activate
 def test_sem_o_tipo_a_mensagem_diz_por_que_e_o_que_passar(raspador):
     with pytest.raises(AcordaoNaoEncontradoError, match="29/09/2026 há uma decisão monocrática") as erro:
-        raspador("tjal").baixar_acordao_por_processo(TJAL.cnj, TJAL.julgamento)
+        baixar_um(raspador("tjal").baixar_acordaos_por_processo, processo=TJAL.cnj, data_julgamento=TJAL.julgamento)
 
     assert "passe a data_publicacao e o tipo_decisao" in str(erro.value)
 
@@ -125,17 +126,31 @@ def test_sem_o_tipo_a_mensagem_diz_por_que_e_o_que_passar(raspador):
 def test_sem_a_publicacao_a_monocratica_so_vale_no_dia_do_julgamento(raspador):
     tjam = raspador("tjam")
 
-    caminho = tjam.baixar_acordao_por_processo(TJAM.cnj, TJAM.julgamento, tipo_decisao="monocratica")
+    caminho = baixar_um(
+        tjam.baixar_acordaos_por_processo,
+        processo=TJAM.cnj,
+        data_julgamento=TJAM.julgamento,
+        tipo_decisao="monocratica",
+    )
     with pytest.raises(AcordaoNaoEncontradoError, match="nenhuma decisão monocrática acessível nas datas"):
-        tjam.baixar_acordao_por_processo(TJAM.cnj, "18/03/2020", tipo_decisao="monocratica")
+        baixar_um(
+            tjam.baixar_acordaos_por_processo,
+            processo=TJAM.cnj,
+            data_julgamento="18/03/2020",
+            tipo_decisao="monocratica",
+        )
 
     assert caminho.endswith("_P00007KVU0000_45.pdf")
 
 
 @responses.activate
 def test_monocratica_no_dia_da_publicacao_so_abre_os_documentos_do_dia(raspador):
-    raspador("tjam").baixar_acordao_por_processo(
-        TJAM.cnj, TJAM.julgamento, data_publicacao=TJAM.publicacao, tipo_decisao="monocratica"
+    baixar_um(
+        raspador("tjam").baixar_acordaos_por_processo,
+        processo=TJAM.cnj,
+        data_julgamento=TJAM.julgamento,
+        data_publicacao=TJAM.publicacao,
+        tipo_decisao="monocratica",
     )
 
     verificados = {params_enviados(r)["cdDocumento"] for r in chamadas_para("verificarAcessoMovimentacao.do")}
@@ -147,9 +162,11 @@ def test_documento_de_ate_tres_dias_antes_da_publicacao_e_o_da_linha(raspador):
     tjac = raspador("tjac")
     linha = {"data_julgamento": "30/06/2023", "tipo_decisao": "monocratica"}
 
-    assert tjac.baixar_acordao_por_processo(TJAC.cnj, data_publicacao="03/07/2023", **linha).endswith("12KW_12.pdf")
+    assert baixar_um(
+        tjac.baixar_acordaos_por_processo, processo=TJAC.cnj, data_publicacao="03/07/2023", **linha
+    ).endswith("12KW_12.pdf")
     with pytest.raises(AcordaoNaoEncontradoError, match=r"julgamento em 30/06/2023, publicação em 04/07/2023"):
-        tjac.baixar_acordao_por_processo(TJAC.cnj, data_publicacao="04/07/2023", **linha)
+        baixar_um(tjac.baixar_acordaos_por_processo, processo=TJAC.cnj, data_publicacao="04/07/2023", **linha)
 
 
 def _documentos(tmp_path, linha, documentos):
@@ -214,8 +231,12 @@ def test_monocratica_ja_baixada_nao_pede_a_pasta_nem_o_pdf(raspador, tmp_path):
     destino.parent.mkdir()
     destino.write_bytes(PDF_FALSO)
 
-    caminho = tjac.baixar_acordao_por_processo(
-        TJAC.cnj, TJAC.julgamento, data_publicacao=TJAC.publicacao, tipo_decisao="monocratica"
+    caminho = baixar_um(
+        tjac.baixar_acordaos_por_processo,
+        processo=TJAC.cnj,
+        data_julgamento=TJAC.julgamento,
+        data_publicacao=TJAC.publicacao,
+        tipo_decisao="monocratica",
     )
 
     assert caminho == str(destino)
@@ -225,8 +246,12 @@ def test_monocratica_ja_baixada_nao_pede_a_pasta_nem_o_pdf(raspador, tmp_path):
 
 @responses.activate
 def test_tjsp_monocratica_dos_embargos_pelo_modal(raspador, tmp_path):
-    caminho = raspador("tjsp", "modal_incidentes").baixar_acordao_por_processo(
-        "1502870-48.2020.8.26.0161", DATA_DO_4, data_publicacao=DATA_DO_4, tipo_decisao="monocratica"
+    caminho = baixar_um(
+        raspador("tjsp", "modal_incidentes").baixar_acordaos_por_processo,
+        processo="1502870-48.2020.8.26.0161",
+        data_julgamento=DATA_DO_4,
+        data_publicacao=DATA_DO_4,
+        tipo_decisao="monocratica",
     )
 
     assert caminho == str(tmp_path / "monocraticas" / "15028704820208260161_RI009HVDD12KX_4.pdf")
@@ -242,7 +267,9 @@ def test_tjsp_monocratica_dos_embargos_pelo_modal(raspador, tmp_path):
 @responses.activate
 def test_coluna_opcional_invalida_e_recusada_sem_pedido(raspador, campos, mensagem):
     with pytest.raises(EntradaInvalidaError, match=mensagem):
-        raspador("tjac").baixar_acordao_por_processo(TJAC.cnj, TJAC.julgamento, **campos)
+        baixar_um(
+            raspador("tjac").baixar_acordaos_por_processo, processo=TJAC.cnj, data_julgamento=TJAC.julgamento, **campos
+        )
 
     assert not responses.calls
 

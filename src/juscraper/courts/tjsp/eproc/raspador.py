@@ -141,42 +141,8 @@ class EprocTJSPMixin(EsajSearchScraper):
         """O ``POST`` da busca."""
         return self._resposta_do_eproc("POST", _eproc_busca.URL, data=corpo).content
 
-    def baixar_acordao_eproc(self, id_jurisprudencia: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o inteiro teor de uma decisão do eproc, em HTML, como o portal o serve.
-
-        Nos acórdãos, o :meth:`cjsg` com ``fonte="eproc"`` traz só a ementa e o
-        resultado; aqui vêm também o relatório, os votos e, quando há, o
-        extrato da ata. Vale também para as monocráticas, cujo texto a busca
-        já traz. O portal entrega uma página HTML (ISO-8859-1), e não um PDF, com
-        os nomes de pessoas físicas ocultados por ele. O arquivo é gravado como
-        veio; o texto sai, por exemplo, com
-        ``juscraper.common.texto.html_para_texto``.
-
-        Um pedido por documento, a 3 s ou mais do anterior (``sleep_time``, se
-        maior). O arquivo que já está no destino volta sem pedido.
-
-        Args:
-            id_jurisprudencia: Coluna ``id_jurisprudencia`` do :meth:`cjsg`, em
-                texto: são 30 dígitos, que um número arredonda.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                HTML vai para ``<diretorio>/acordaos/<id_jurisprudencia>.html``.
-
-        Raises:
-            EntradaInvalidaError: ``id_jurisprudencia`` vazio ou sem os 30
-                dígitos; antes do pedido. Subclasse de ``ValueError``.
-            PaginaInesperadaError: O portal respondeu com outra página, como a
-                de erro, que ele dá ao id que não conhece; nada é gravado.
-            BotChallengeBlockedError: O portal recusou o pedido duas vezes, com 5 minutos entre elas.
-
-        Returns:
-            Caminho do HTML gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
-            >>> df = tjsp.cjsg("usucapião", fonte="eproc", paginas=1)
-            >>> caminho = tjsp.baixar_acordao_eproc(df["id_jurisprudencia"].iloc[0])
-        """
+    def _baixar_acordao_eproc(self, id_jurisprudencia: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o HTML de uma decisão do eproc e devolve o caminho; o que já está no destino volta sem pedido."""
         codigo = _eproc_acordao.id_da_linha(id_jurisprudencia)
         destino = Path(diretorio or self.download_path) / "acordaos" / f"{codigo}.html"
         return _core_download.baixar_arquivo(

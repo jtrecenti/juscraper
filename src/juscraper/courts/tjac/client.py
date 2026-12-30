@@ -9,7 +9,7 @@ class TJACScraper(EsajCposgScraper, EsajAcordaoScraper):
     Oferece o ``cjsg``, o ``cpopg`` (com os documentos públicos das
     movimentações por ``download_pecas``; ver :mod:`juscraper.courts._esaj.cpopg`),
     o ``cposg`` (:mod:`juscraper.courts._esaj.cposg`) e o PDF do acórdão pela movimentação do processo
-    (``baixar_acordao_por_processo``). A rota direta do ``cd_acordao`` do cjsg
+    (``baixar_acordaos_por_processo``). A rota direta do ``cd_acordao`` do cjsg
     pede reCAPTCHA no TJAC (sonda de 2026-11-28); ver
     :mod:`juscraper.courts._esaj.acordao`.
     """

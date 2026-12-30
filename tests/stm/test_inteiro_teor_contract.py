@@ -1,4 +1,4 @@
-"""Contratos offline do download de inteiro teor do STM (``baixar_inteiro_teor`` e ``baixar_inteiros_teores``).
+"""Contratos offline do download de inteiro teor do STM (``baixar_inteiros_teores``).
 
 Os dois endereços devolvem o PDF direto (sondas de 16/11 e de 06/12/2026). O
 PDF em si não é sample: aos contratos basta um corpo que comece com ``%PDF-``.
@@ -19,6 +19,7 @@ from juscraper.core.failures import (
     MOTIVO_NAO_PDF,
 )
 from juscraper.courts.stm.inteiro_teor import EnderecoInvalidoError, InteiroTeorIndisponivelError, url_corrigida
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample_bytes, relogio_do_intervalo
 from tests.stm._inteiro_teor_contract import PDF, URL_EPROC, UUID, registrar_pdf, tabela_cjsg
 
@@ -60,7 +61,7 @@ def _no_destino(pasta: Path, conteudo: bytes, nome: str = f"{UUID}.pdf") -> Path
 def test_pdf_e_gravado_como_veio(tmp_path, url, nome):
     registrar_pdf(url)
 
-    caminho = _stm().baixar_inteiro_teor(url, diretorio=str(tmp_path))
+    caminho = baixar_um(_stm().baixar_inteiros_teores, str(tmp_path), url_inteiro_teor=url)
 
     assert responses.calls[0].request.url == url
     assert Path(caminho) == tmp_path / "inteiro_teor" / nome
@@ -73,7 +74,7 @@ def test_endereco_sem_a_barra_e_pedido_com_a_barra(tmp_path):
     responses.add(responses.GET, URL_SEM_BARRA, status=404)
     registrar_pdf(URL_COM_BARRA)
 
-    caminho = _stm().baixar_inteiro_teor(URL_SEM_BARRA, diretorio=str(tmp_path))
+    caminho = baixar_um(_stm().baixar_inteiros_teores, str(tmp_path), url_inteiro_teor=URL_SEM_BARRA)
 
     assert [call.request.url for call in responses.calls] == [URL_COM_BARRA]
     assert Path(caminho) == tmp_path / "inteiro_teor" / "2005_510_01.0000145.pdf"
@@ -97,7 +98,7 @@ def test_url_corrigida_so_mexe_na_pasta_colada_ao_arquivo_de_mesmo_nome(url):
 def test_sem_diretorio_grava_no_download_path(tmp_path):
     registrar_pdf(URL_WWW2)
 
-    caminho = _stm(download_path=str(tmp_path)).baixar_inteiro_teor(URL_WWW2)
+    caminho = baixar_um(_stm(download_path=str(tmp_path)).baixar_inteiros_teores, url_inteiro_teor=URL_WWW2)
 
     assert Path(caminho) == tmp_path / "inteiro_teor" / "2015_50_10022722.pdf"
 
@@ -123,7 +124,7 @@ def test_sem_diretorio_grava_no_download_path(tmp_path):
 @responses.activate
 def test_endereco_fora_do_formato_levanta_antes_do_pedido(tmp_path, url):
     with pytest.raises(EnderecoInvalidoError, match="url_inteiro_teor"):
-        _stm().baixar_inteiro_teor(url, diretorio=str(tmp_path))
+        baixar_um(_stm().baixar_inteiros_teores, str(tmp_path), url_inteiro_teor=url)
 
     assert len(responses.calls) == 0
 
@@ -141,7 +142,7 @@ def test_resposta_sem_pdf_levanta_e_nao_grava(tmp_path, corpo):
     responses.add(responses.GET, URL_EPROC, body=corpo, content_type="text/html")
 
     with pytest.raises(InteiroTeorIndisponivelError, match="sem PDF") as erro:
-        _stm().baixar_inteiro_teor(URL_EPROC, diretorio=str(tmp_path))
+        baixar_um(_stm().baixar_inteiros_teores, str(tmp_path), url_inteiro_teor=URL_EPROC)
 
     assert erro.value.url == URL_EPROC
     assert _arquivos(tmp_path) == []
@@ -152,7 +153,7 @@ def test_erro_http_levanta_e_nao_grava(tmp_path):
     responses.add(responses.GET, URL_WWW2, status=404)
 
     with pytest.raises(requests.HTTPError, match="404"):
-        _stm().baixar_inteiro_teor(URL_WWW2, diretorio=str(tmp_path))
+        baixar_um(_stm().baixar_inteiros_teores, str(tmp_path), url_inteiro_teor=URL_WWW2)
 
     assert _arquivos(tmp_path) == []
 
@@ -164,7 +165,7 @@ def test_status_passageiro_esgotado_sobe_o_erro_das_tentativas(mocker, tmp_path)
     responses.add(responses.GET, URL_WWW2, status=503)
 
     with pytest.raises(RetryExhaustedError):
-        _stm().baixar_inteiro_teor(URL_WWW2, diretorio=str(tmp_path))
+        baixar_um(_stm().baixar_inteiros_teores, str(tmp_path), url_inteiro_teor=URL_WWW2)
 
     assert _arquivos(tmp_path) == []
 
@@ -181,7 +182,7 @@ def test_bloqueio_do_waf_levanta_e_nao_grava(tmp_path):
     _waf(URL_WWW2)
 
     with pytest.raises(BotChallengeBlockedError, match="Request Rejected"):
-        _stm().baixar_inteiro_teor(URL_WWW2, diretorio=str(tmp_path))
+        baixar_um(_stm().baixar_inteiros_teores, str(tmp_path), url_inteiro_teor=URL_WWW2)
 
     assert _arquivos(tmp_path) == []
 
@@ -283,7 +284,7 @@ def test_pdf_ja_baixado_volta_sem_pedido(tmp_path):
     """O destino que já começa com ``%PDF-`` não é baixado de novo; o caminho volta como se tivesse baixado."""
     destino = _no_destino(tmp_path, PDF)
 
-    caminho = _stm().baixar_inteiro_teor(URL_EPROC, diretorio=str(tmp_path))
+    caminho = baixar_um(_stm().baixar_inteiros_teores, str(tmp_path), url_inteiro_teor=URL_EPROC)
 
     assert Path(caminho) == destino
     assert len(responses.calls) == 0
@@ -296,7 +297,7 @@ def test_arquivo_vazio_ou_quebrado_e_baixado_de_novo(tmp_path, quebrado):
     _no_destino(tmp_path, quebrado)
     registrar_pdf(URL_EPROC)
 
-    caminho = _stm().baixar_inteiro_teor(URL_EPROC, diretorio=str(tmp_path))
+    caminho = baixar_um(_stm().baixar_inteiros_teores, str(tmp_path), url_inteiro_teor=URL_EPROC)
 
     assert len(responses.calls) == 1
     assert Path(caminho).read_bytes() == PDF

@@ -8,7 +8,7 @@ Saves raw HTML responses under ``tests/tjpi/samples/cjsg/``. TJPI uses
 a GET with query-string parameters.
 ``single_page`` must have no ``ul.pagination`` paginator, which is how
 ``_contagem`` recognizes a one-page result and returns 1. The pages that
-``baixar_acordao`` saves go to ``documento_*.html``, uncut, with a search that
+``baixar_acordaos`` saves go to ``documento_*.html``, uncut, with a search that
 lists only acórdãos::
 
     python -m tests.fixtures.capture.tjpi --documentos

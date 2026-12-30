@@ -20,6 +20,7 @@ from juscraper.courts.stf.audiencias import (
     parse_audiencias,
     parse_ultima_pagina,
 )
+from tests._baixar_um import baixar_um
 from tests._helpers import PDF_FALSO, linhas_com_none, load_sample, relogio_do_intervalo, valores_das_linhas
 from tests.stf._audiencias import CRONOGRAMA, EDITAL, ULTIMA_PAGINA, registrar_pagina
 
@@ -174,11 +175,11 @@ def test_baixa_pdf_e_docx_uma_vez(url, corpo, arquivo, tmp_path):
     responses.add(responses.GET, url, body=corpo)
     stf = jus.scraper("stf", download_path=str(tmp_path))
 
-    caminho = stf.baixar_documento_audiencia(url)
+    caminho = baixar_um(stf.baixar_documentos_audiencias, url_documento=url)
 
     assert Path(caminho) == tmp_path / "audiencias" / arquivo
     assert Path(caminho).read_bytes() == corpo
-    assert stf.baixar_documento_audiencia(url) == caminho
+    assert baixar_um(stf.baixar_documentos_audiencias, url_documento=url) == caminho
     assert len(responses.calls) == 1
 
 
@@ -187,7 +188,7 @@ def test_resposta_sem_o_arquivo_nao_grava(tmp_path):
     """O portal responde 200 sem corpo ao id que não existe (27/12/2026)."""
     responses.add(responses.GET, EDITAL, body=b"", content_type="text/html")
     with pytest.raises(DocumentoIndisponivelError, match="nada foi gravado"):
-        jus.scraper("stf").baixar_documento_audiencia(EDITAL, tmp_path)
+        baixar_um(jus.scraper("stf").baixar_documentos_audiencias, tmp_path, url_documento=EDITAL)
     assert list(tmp_path.rglob("*")) == []
 
 

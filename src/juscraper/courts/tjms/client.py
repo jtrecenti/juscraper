@@ -27,7 +27,7 @@ else:
 class TJMSScraper(  # pylint: disable=too-many-ancestors
     TokenNoNavegadorMixin, EsajCposgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper
 ):
-    """TJMS no eSAJ: ``cjsg``, ``cjpg``, ``cpopg``, ``cposg`` e os PDFs do acórdão (``baixar_acordao``) e da sentença.
+    """TJMS no eSAJ: ``cjsg``, ``cjpg``, ``cpopg``, ``cposg`` e os PDFs do acórdão (``baixar_acordaos``) e da sentença.
 
     A consulta de 2º grau (``cposg``, em ``cposg5/``) responde sem login e sem
     captcha (sonda de 2026-12-26). A do ``cpopg`` exige o token de um reCAPTCHA v3, e
@@ -40,7 +40,7 @@ class TJMSScraper(  # pylint: disable=too-many-ancestors
     tela: sem navegador, sobe o :class:`~juscraper.core.exceptions.NavegadorIndisponivelError`,
     e o ``vinculos`` entrega o 2º grau, que não pede token, no
     ``ColetaParcialError``. Ver :mod:`juscraper.courts._esaj.recaptcha`.
-    O PDF da sentença sai de ``baixar_sentenca``.
+    O PDF da sentença sai de ``baixar_sentencas``.
 
     Args:
         download_path: Pasta dos arquivos baixados; com ``None``, uma pasta

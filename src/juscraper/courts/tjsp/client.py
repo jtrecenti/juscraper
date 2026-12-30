@@ -107,13 +107,12 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 ):
     """Raspador principal do TJSP, pelas páginas do eSAJ e, no ``cjpg``, no ``cjsg`` e no acórdão, também pelo eproc.
 
-    O inteiro teor do acórdão do eSAJ sai por duas rotas: ``baixar_acordao``, pelo
-    ``cd_acordao`` do cjsg, num pedido (:mod:`juscraper.courts._esaj.acordao_cjsg`),
-    e ``baixar_acordao_por_processo``, pela movimentação do processo, para quem
-    só tem o número e a data de julgamento (:mod:`juscraper.courts._esaj.acordao`).
-    O do eproc sai por ``baixar_acordao_eproc``, pelo ``id_jurisprudencia``
-    (:mod:`juscraper.courts.tjsp.eproc.acordao`). ``baixar_acordaos`` escolhe entre
-    o ``cd_acordao`` e o ``id_jurisprudencia`` pela ``fonte`` de cada linha.
+    O inteiro teor do acórdão sai por ``baixar_acordaos``, que escolhe pela ``fonte``
+    de cada linha entre o ``cd_acordao`` do cjsg, no eSAJ
+    (:mod:`juscraper.courts._esaj.acordao_cjsg`), e o ``id_jurisprudencia``, no eproc
+    (:mod:`juscraper.courts.tjsp.eproc.acordao`). ``baixar_acordaos_por_processo``
+    segue a movimentação do processo no eSAJ, para quem só tem o número e a data
+    de julgamento (:mod:`juscraper.courts._esaj.acordao`).
     O ``fonte`` do ``cjpg`` e do ``cjsg`` escolhe o eSAJ, o eproc
     (:mod:`juscraper.courts.tjsp.eproc`) ou os dois.
     """
@@ -366,18 +365,32 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Baixa o inteiro teor de cada linha do cjsg, acórdão ou monocrática, do eSAJ ou do eproc.
 
         A coluna ``fonte``, que o :meth:`cjsg` preenche, escolhe a rota de cada
-        linha: ``"eproc"`` vai pelo :meth:`baixar_acordao_eproc`, que grava um
-        HTML; as demais, e a tabela sem a coluna, pelo :meth:`baixar_acordao`,
-        que grava um PDF. Um pedido por linha, na ordem da tabela, a 3 s ou mais
-        do anterior nas do eproc.
+        linha: ``"eproc"`` vai pelo ``id_jurisprudencia``, no eproc, que serve um
+        HTML; as demais, e a tabela sem a coluna, pelo ``cd_acordao``, no eSAJ,
+        que serve um PDF. Um pedido por linha, na ordem da tabela, a 3 s ou mais
+        do anterior nas do eproc (``sleep_time``, se maior). A linha cujo arquivo
+        já está em ``diretorio`` não faz pedido. Para uma decisão só, passe uma
+        linha (``df.head(1)``).
+
+        Nos acórdãos do eproc, o :meth:`cjsg` traz só a ementa e o resultado;
+        aqui vêm também o relatório, os votos e, quando há, o extrato da ata. O
+        portal entrega uma página HTML (ISO-8859-1), gravada como veio, com os
+        nomes de pessoas físicas ocultados por ele; o texto sai, por exemplo,
+        com ``juscraper.common.texto.html_para_texto``.
 
         Args:
             cjsg: Saída de :meth:`cjsg`, ou tabela com ``cd_acordao`` e
-                ``cd_foro`` nas linhas do eSAJ e ``id_jurisprudencia`` e
-                ``fonte`` nas do eproc. Ao ler a tabela de um CSV, use
-                ``dtype={"id_jurisprudencia": str}``: como número, o id perde
-                dígitos.
-            diretorio: Pasta de destino. Default :attr:`download_path`.
+                ``cd_foro`` nas linhas do eSAJ
+                (``pd.DataFrame({"cd_acordao": [...], "cd_foro": [...]})``) e
+                ``id_jurisprudencia`` e ``fonte`` nas do eproc
+                (``pd.DataFrame({"id_jurisprudencia": [...], "fonte": "eproc"})``).
+                O ``id_jurisprudencia`` tem 30 dígitos, que um número arredonda:
+                ao ler a tabela de um CSV, use
+                ``dtype={"id_jurisprudencia": str}``.
+            diretorio: Pasta de destino. Default :attr:`download_path`. O
+                arquivo vai para ``<diretorio>/acordaos/``: no eSAJ,
+                ``<cd_acordao>.pdf`` ou, na decisão de turma recursal,
+                ``<cd_acordao>_<cd_foro>.pdf``; no eproc, ``<id_jurisprudencia>.html``.
             retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
                 pasta assim que baixada, e repetir a chamada com a mesma tabela e
                 a mesma pasta baixa só as que faltam, que falharam por motivo
@@ -424,9 +437,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         return baixar_em_lote(
             inp.cjsg,
             lambda linha: (
-                self.baixar_acordao_eproc(linha.id_jurisprudencia, inp.diretorio)
+                self._baixar_acordao_eproc(linha.id_jurisprudencia, inp.diretorio)
                 if do_eproc(linha.fonte)
-                else self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio)
+                else self._baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio)
             ),
             lote,
             Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos"),

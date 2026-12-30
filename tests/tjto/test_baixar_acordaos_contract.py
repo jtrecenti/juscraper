@@ -1,4 +1,4 @@
-"""Contratos offline do inteiro teor do TJTO (``baixar_acordao`` e ``baixar_acordaos``).
+"""Contratos offline do inteiro teor do TJTO (``baixar_acordaos``).
 
 O botão "Inteiro Teor" leva ao ``documento.php?uuid=``, que devolve HTML
 (ISO-8859-1) com os documentos do julgamento, cada um num ``<fieldset>``; o
@@ -26,6 +26,7 @@ from juscraper.core.failures import (
 )
 from juscraper.courts.tjto.acordao import DocumentoNaoEncontradoError, UuidInvalidoError
 from juscraper.courts.tjto.parse import cjsg_parse_manager
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample
 from tests.tjto._acordao_contract import DOCUMENTO, UUID, registrar, tabela
 from tests.tjto._cjsg_contract import _add_post
@@ -44,7 +45,7 @@ def _tjto():
 def test_documento_e_gravado_como_veio(tmp_path):
     registrar(UUID)
 
-    caminho = _tjto().baixar_acordao(UUID, diretorio=tmp_path)
+    caminho = baixar_um(_tjto().baixar_acordaos, tmp_path, uuid=UUID)
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{UUID}.html"
     assert Path(caminho).read_bytes() == DOCUMENTO
@@ -75,7 +76,7 @@ def test_resposta_sem_o_documento_levanta_e_nao_grava(tmp_path, corpo, erro):
     registrar(UUID, corpo=corpo)
 
     with pytest.raises(erro, match=UUID):
-        _tjto().baixar_acordao(UUID, diretorio=tmp_path)
+        baixar_um(_tjto().baixar_acordaos, tmp_path, uuid=UUID)
 
     assert not (tmp_path / "acordaos").exists()
 
@@ -84,7 +85,7 @@ def test_resposta_sem_o_documento_levanta_e_nao_grava(tmp_path, corpo, erro):
 @responses.activate
 def test_uuid_fora_da_forma_levanta_sem_pedido(tmp_path, uuid):
     with pytest.raises(UuidInvalidoError):
-        _tjto().baixar_acordao(uuid, diretorio=tmp_path)
+        baixar_um(_tjto().baixar_acordaos, tmp_path, uuid=uuid)
 
     assert len(responses.calls) == 0
 
@@ -95,7 +96,7 @@ def test_documento_ja_baixado_volta_sem_pedido(tmp_path):
     destino.parent.mkdir()
     destino.write_bytes(DOCUMENTO)
 
-    assert _tjto().baixar_acordao(f" {UUID} ", diretorio=tmp_path) == str(destino)
+    assert baixar_um(_tjto().baixar_acordaos, tmp_path, uuid=f" {UUID} ") == str(destino)
     assert len(responses.calls) == 0
 
 
@@ -138,7 +139,7 @@ def test_busca_e_documento_se_espacam_nos_dois_sentidos(pausas, tmp_path):
     tjto = _tjto()
 
     tjto.cjsg("dano moral", paginas=1)
-    tjto.baixar_acordao(UUID, diretorio=tmp_path)
+    baixar_um(tjto.baixar_acordaos, tmp_path, uuid=UUID)
     tjto.cjsg("dano moral", paginas=1)
 
     assert pausas == [120, 1.0]
@@ -150,7 +151,7 @@ def test_falha_do_servidor_tem_uma_nova_tentativa_a_120_s(pausas, tmp_path):
     registrar(UUID, corpo=b"", status=503)
 
     with pytest.raises(RetryExhaustedError, match="after 2 attempts"):
-        _tjto().baixar_acordao(UUID, diretorio=tmp_path)
+        baixar_um(_tjto().baixar_acordaos, tmp_path, uuid=UUID)
 
     assert len(responses.calls) == 2
     assert pausas == [120]
@@ -162,7 +163,7 @@ def test_fieldset_com_bom_ou_atributos_e_documento(tmp_path, inicio):
     corpo = inicio + DOCUMENTO.lstrip().removeprefix(b"<fieldset>")
     registrar(UUID, corpo=corpo)
 
-    assert Path(_tjto().baixar_acordao(UUID, diretorio=tmp_path)).read_bytes() == corpo
+    assert Path(baixar_um(_tjto().baixar_acordaos, tmp_path, uuid=UUID)).read_bytes() == corpo
 
 
 @pytest.mark.parametrize(

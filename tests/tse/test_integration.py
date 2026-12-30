@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 import juscraper as jus
+from tests._baixar_um import baixar_um
 
 pytestmark = pytest.mark.integration
 
@@ -57,7 +58,7 @@ def test_baixar_inteiros_teores_ao_vivo(tmp_path):
 def test_baixar_inteiro_teor_ao_vivo(tse, tmp_path):
     # Dois pedidos seguidos: o segundo só passa se o intervalo do raspador valer.
     for codigo in (2972172, 3522031):
-        caminho = Path(tse.baixar_inteiro_teor(codigo, diretorio=str(tmp_path)))
+        caminho = Path(baixar_um(tse.baixar_inteiros_teores, str(tmp_path), codigo_decisao=codigo))
         conteudo = caminho.read_bytes()
         assert conteudo.startswith(b"%PDF-")
         assert conteudo.rstrip().endswith(b"%%EOF")

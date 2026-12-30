@@ -13,14 +13,13 @@ detectados pelo source e nao entram em lista nenhuma.
 """
 from __future__ import annotations
 
+import inspect
 from functools import cache
 
 from tests.schemas._registro import (
-    DOCUMENTOS,
     INPUT_SCHEMAS,
     OUTPUT_SCHEMAS,
     endpoints_publicos,
-    metodos_publicos,
     raspadores,
     resolve,
     schemas_definidos,
@@ -46,15 +45,18 @@ def test_mapa_sem_entradas_orfas():
     assert not orfas, "Entradas orfas em EXPECTED_*_SCHEMAS (remover):\n" + "\n".join(f"{s}.{e}" for s, e in orfas)
 
 
-def test_fora_do_registro_ainda_existe():
-    """Nome que nenhum raspador implementa sai da lista.
+def test_download_publico_e_so_em_lote():
+    """O download de documentos publico recebe a tabela; o de um documento so e interno (``_baixar_...``).
 
-    So os :data:`DOCUMENTOS`: os demais nomes vem da lista de auxiliares de
-    ``scripts/tabela_cobertura.py``, que ``tests/test_tabela_cobertura.py`` confere.
+    A marca do lote e a ``retomada``, que todos aceitam. Ver "Download do inteiro teor" no ``CONTRIBUTING.md``.
     """
-    existentes = {nome for cls in raspadores().values() for nome in metodos_publicos(cls)}
-    sobram = sorted(set(DOCUMENTOS) - existentes)
-    assert not sobram, f"Entradas de FORA_DO_REGISTRO sem metodo publico (remover): {sobram}"
+    singulares = sorted(
+        f"{sigla}.{nome}"
+        for sigla, cls in raspadores().items()
+        for nome in endpoints_publicos(cls)
+        if nome.startswith("baixar_") and "retomada" not in inspect.signature(getattr(cls, nome)).parameters
+    )
+    assert not singulares, f"Download publico de um documento so (deixar so o lote, com a tabela): {singulares}"
 
 
 def test_atributo_input_bate_com_o_mapa():

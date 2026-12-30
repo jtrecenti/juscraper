@@ -1,4 +1,4 @@
-"""Contratos de ``TJSPScraper.baixar_acordao`` e ``baixar_acordaos``, pelo ``cd_acordao`` do cjsg (#714).
+"""Contratos de ``TJSPScraper.baixar_acordaos``, pelo ``cd_acordao`` do cjsg (#714).
 
 O código é o de :mod:`juscraper.courts._esaj.acordao_cjsg`, que o TJMS e o TJCE
 também usam; validação dos códigos, erros de rede e colunas exigidas estão em
@@ -8,7 +8,7 @@ reais do cjsg dele e a recusa da página de desvio ao login do CAS
 ``tests/_esaj/test_capture_getarquivo_nao_pdf.py``). O corpo do PDF é
 :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF``.
 
-A rota pela movimentação do processo, ``baixar_acordao_por_processo``, está em
+A rota pela movimentação do processo, ``baixar_acordaos_por_processo``, está em
 ``test_acordao_contract.py``.
 """
 
@@ -25,6 +25,7 @@ from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.download import MARCA_DO_CAS, PAGINAS_NO_LUGAR_DO_PDF
 from juscraper.courts._esaj.parse import cjsg_parse_single_page
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
+from tests._baixar_um import baixar_um
 from tests._helpers import PDF_FALSO, caminho_do_sample, load_sample_bytes, params_enviados
 
 GET_ARQUIVO = "https://esaj.tjsp.jus.br/cjsg/getArquivo.do"
@@ -90,7 +91,7 @@ def test_cjsg_traz_cd_acordao_e_cd_foro():
 def test_baixar_acordao_manda_caschecked_e_grava_o_pdf(tjsp, tmp_path):
     _registrar()
 
-    caminho = tjsp.baixar_acordao(CD_ACORDAO, CD_FORO)
+    caminho = baixar_um(tjsp.baixar_acordaos, cd_acordao=CD_ACORDAO, cd_foro=CD_FORO)
 
     assert caminho == str(tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
@@ -103,7 +104,7 @@ def test_baixar_acordao_recusa_a_pagina_do_cas(tjsp, tmp_path):
     _registrar(body=load_sample_bytes(*SEM_CASCHECKED), content_type="text/html;charset=UTF-8")
 
     with pytest.raises(DocumentoNaoPdfError, match="nada foi gravado") as erro:
-        tjsp.baixar_acordao(CD_ACORDAO, CD_FORO)
+        baixar_um(tjsp.baixar_acordaos, cd_acordao=CD_ACORDAO, cd_foro=CD_FORO)
 
     assert erro.value.motivo == "nao_pdf"
     assert DIAGNOSTICO_CAS in str(erro.value)

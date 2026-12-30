@@ -62,7 +62,7 @@ def conteudo_do_documento(resposta: requests.Response, uuid: str) -> bytes:
         raise PaginaInesperadaError(
             f"TJTO: o documento.php respondeu ao uuid {uuid} com outra página, que não é o inteiro teor.",
             tribunal="TJTO",
-            etapa="baixar_acordao",
+            etapa="baixar_acordaos",
             url=resposta.url,
         )
     return conteudo

@@ -18,6 +18,7 @@ import juscraper as jus
 from juscraper.courts._esaj.cpopg_download import DownloadDoCpopg, baixar_cpopg, baixar_um_cpopg
 from juscraper.courts._esaj.cposg_download import _baixar_um_cposg
 from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
+from tests._baixar_um import baixar_um
 from tests._helpers import relogio_do_intervalo, trocar, urls_enviadas
 
 ESAJ = "https://esaj.tjsp.jus.br"
@@ -225,7 +226,7 @@ def test_acordao_rejeita_cd_processo_malicioso_antes_do_show(tmp_path):
     responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=_MODAL_ACORDAO_MALICIOSO, status=200)
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        scraper.baixar_acordao_por_processo(CNJ, "01/10/2026")
+        baixar_um(scraper.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="01/10/2026")
 
     assert len(responses.calls) == 1
     assert not list(tmp_path.rglob("*.pdf"))
@@ -244,7 +245,7 @@ def test_acordao_rejeita_cd_documento_malicioso(tmp_path):
     responses.add(responses.GET, f"{ESAJ}/cposg/carregarMovimentacoesAjax.do", body=_MOVIMENTACAO_MALICIOSA, status=200)
 
     with pytest.raises(ValueError, match="cdDocumento"):
-        scraper.baixar_acordao_por_processo(CNJ, "01/10/2026")
+        baixar_um(scraper.baixar_acordaos_por_processo, processo=CNJ, data_julgamento="01/10/2026")
 
     assert not any("verificarAcesso" in url for url in urls_enviadas())
     assert not list(tmp_path.rglob("*.pdf"))

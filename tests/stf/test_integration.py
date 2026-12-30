@@ -4,6 +4,7 @@ import pytest
 import juscraper as jus
 from juscraper.courts.stf._tipos import ABAS
 from juscraper.courts.stf.schemas import CLASSES
+from tests._baixar_um import baixar_um
 
 pytestmark = pytest.mark.integration
 
@@ -111,7 +112,9 @@ def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):
     assert len(baixadas) == 2
     assert baixadas["motivo_falha"].isna().all()
     # O PDF já gravado volta sem pedido.
-    assert stf.baixar_peca(baixadas["url_peca"].iloc[0], tmp_path) == baixadas["caminho_peca"].iloc[0]
+    assert baixar_um(
+        stf.baixar_pecas, tmp_path, url_peca=baixadas["url_peca"].iloc[0]
+    ) == baixadas["caminho_peca"].iloc[0]
 
 
 def test_listar_informativos_ao_vivo(stf):
@@ -163,7 +166,7 @@ def test_audiencias_ao_vivo(stf, tmp_path):
     assert set(range(1, 52)) <= set(audiencias["numero"].dropna())
     assert audiencias[["data_inicio", "data_fim"]].notna().all(axis=None)
     da_primeira = audiencias[audiencias["numero"] == 1]
-    caminho = stf.baixar_documento_audiencia(da_primeira["url_documento"].iloc[0], tmp_path)
+    caminho = baixar_um(stf.baixar_documentos_audiencias, tmp_path, url_documento=da_primeira["url_documento"].iloc[0])
     baixado = stf.baixar_documentos_audiencias(da_primeira, tmp_path)
     assert baixado["motivo_falha"].isna().all()
     assert baixado["caminho_documento"].iloc[0] == caminho

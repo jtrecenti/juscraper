@@ -235,46 +235,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
-    def baixar_acordao(self, id_arquivo: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o PDF do inteiro teor de uma decisão da busca.
-
-        É o documento do botão "Baixar Inteiro teor" da página de resultados.
-        O raspador que fez a busca baixa sem token os arquivos que ela
-        listou, e o Chrome não abre. O arquivo que ele não listou (a tabela
-        salva de outro dia, ou de outro raspador) pede um token do Cloudflare
-        Turnstile só para ele, como o :meth:`cjsg`: precisa do Chrome
-        instalado e de um computador com tela. O PDF que já
-        está no destino volta sem pedido.
-
-        Args:
-            id_arquivo: Coluna ``id_arquivo`` do :meth:`cjsg`.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                PDF vai para ``<diretorio>/acordaos/<id_arquivo>.pdf``.
-
-        Raises:
-            EntradaInvalidaError: ``id_arquivo`` vazio ou com algo além de
-                dígitos; antes do pedido. Subclasse de ``ValueError``.
-            InteiroTeorIndisponivelError: O portal respondeu sem PDF; nada é
-                gravado. ``ArquivoIndisponivelError``, a subclasse, quando ele
-                diz que o arquivo não está disponível ou está bloqueado, como
-                ao id que não conhece.
-            TokenDoCaptchaError: O arquivo pede token, e o Chrome não o deu.
-            NavegadorIndisponivelError: O arquivo pede token, e não há Chrome, Chromium ou
-                Edge instalado, ou o ``navegador`` informado não existe.
-            TurnstileRecusadoError: O Projudi recusou todos os tokens.
-
-        Returns:
-            Caminho do PDF gravado. Ele traz o voto e o acórdão, e nem sempre
-                repete a ementa. Nos de 2020 conferidos, o portal imprime os
-                dados da assinatura digital como caracteres ilegíveis no
-                começo e no fim do texto.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjgo = jus.scraper("tjgo")
-            >>> df = tjgo.cjsg("dano moral", paginas=1)
-            >>> caminho = tjgo.baixar_acordao(df["id_arquivo"].iloc[0])
-        """
+    def _baixar_acordao(self, id_arquivo: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o PDF de uma linha e devolve o caminho; o que já está no destino volta sem pedido."""
         codigo = _acordao.id_da_linha(id_arquivo)
         destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.pdf"
 
@@ -290,11 +252,18 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o PDF do inteiro teor de cada linha da busca; ver :meth:`baixar_acordao`.
+        """Baixa o PDF do inteiro teor de cada linha da busca, o do botão "Baixar Inteiro teor".
+
+        O PDF traz o voto e o acórdão, e nem sempre repete a ementa. Nos de
+        2020 conferidos, o portal imprime os dados da assinatura digital como
+        caracteres ilegíveis no começo e no fim do texto. O PDF que já está em
+        ``diretorio`` não é pedido de novo. Para uma decisão só, passe uma
+        linha (``df.head(1)``).
 
         Use o mesmo raspador da busca: os arquivos que ela listou vêm sem
         token, um por ``sleep_time`` ou pouco mais. Os outros gastam um token
-        cada: em 24/12/2026, levaram de 11 s a 30 s por arquivo, contra pouco
+        do Cloudflare Turnstile cada, que pede, como o :meth:`cjsg`, o Chrome
+        instalado e um computador com tela: em 24/12/2026, levaram de 11 s a 30 s por arquivo, contra pouco
         mais de 1 s dos sem token. Para uma tabela salva, repetir a busca no
         mesmo raspador antes do lote custa um token por termo; as páginas
         lidas da pasta de ``retomada`` do :meth:`cjsg` não contam, porque não
@@ -302,8 +271,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
         linha não interrompe o lote.
 
         Args:
-            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_arquivo``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``id_arquivo``
+                (``pd.DataFrame({"id_arquivo": [...]})``).
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/acordaos/<id_arquivo>.pdf``.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -338,5 +309,5 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
         """
         inp = _schemas_mod.InputBaixarAcordaosTJGO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_do_cjsg(
-            self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJGO", "TJGOScraper.baixar_acordaos")
+            self._baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJGO", "TJGOScraper.baixar_acordaos")
         )

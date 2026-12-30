@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
+from tests._baixar_um import baixar_um
 
 pytestmark = [pytest.mark.integration, pytest.mark.anti_bot]
 
@@ -34,7 +35,7 @@ def test_baixar_inteiros_teores_dos_dois_enderecos_ao_vivo(tmp_path):
 
 
 def test_baixar_inteiro_teor_sem_a_barra_ao_vivo(tmp_path):
-    caminho = jus.scraper("stm").baixar_inteiro_teor(URL_SEM_BARRA, diretorio=str(tmp_path))
+    caminho = baixar_um(jus.scraper("stm").baixar_inteiros_teores, str(tmp_path), url_inteiro_teor=URL_SEM_BARRA)
 
     assert Path(caminho).name == "2005_510_01.0000145.pdf"
     assert Path(caminho).read_bytes().startswith(b"%PDF-")

@@ -406,7 +406,8 @@ iniciais[["processo", "titulo", "caminho_peca", "motivo_falha"]]
   (`ADI-MC`) a peça está; fica vazio nas peças do próprio processo.
 - **Onde ficam os arquivos.** Em
   `<diretorio>/pecas/<incidente>_<id_peca>.pdf`. O PDF que já está lá não é
-  pedido de novo. `baixar_peca(url_peca)` baixa uma peça só.
+  pedido de novo. Para uma peça só, passe uma linha
+  (`pecas.head(1)`).
 - **Falhas.** O processo ou a peça que falha sai com `motivo_falha`, e o resto
   segue. A linha sem `url_peca` sai `entrada_invalida`, e a peça que o STF recusa
   com "Documento de acesso restrito", `nao_pdf`.

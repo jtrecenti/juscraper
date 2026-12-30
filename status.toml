@@ -73,7 +73,7 @@ endpoints = ["existe", "cpopg", "documentos", "movimentos", "partes", "pesquisa"
 sigla = "stf"
 nome = "STF"
 tipo = "tribunal"
-endpoints = ["listar_decisoes", "contar_decisoes", "listar_facetas", "baixar_acordaos", "consultar_processos", "listar_pecas", "baixar_peca", "baixar_pecas", "listar_audiencias", "baixar_documento_audiencia", "baixar_documentos_audiencias", "listar_informativos", "listar_estatisticas", "listar_noticias"]
+endpoints = ["listar_decisoes", "contar_decisoes", "listar_facetas", "baixar_acordaos", "consultar_processos", "listar_pecas", "baixar_pecas", "listar_audiencias", "baixar_documentos_audiencias", "listar_informativos", "listar_estatisticas", "listar_noticias"]
 
 [fontes.observacoes.listar_decisoes]
 estado = "funcionando"
@@ -107,14 +107,6 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba
 motivo = "Retornou 299 peças, com processo e url_peca preenchidos (url_peca em 296 de 299); motivo_falha vazio em todas as linhas. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('stf').listar_pecas(processos=['5774620']). Somente os parâmetros informados"
 
-[fontes.observacoes.baixar_peca]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L577"]
-motivo = "Gravou o arquivo (PDF, 1116496 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('stf').baixar_peca(url_peca=<segunda peça disponível de listar_pecas>, diretorio=<pasta temporária>). Somente os parâmetros informados"
-
 [fontes.observacoes.baixar_pecas]
 estado = "funcionando"
 verificado_em = 2026-12-27
@@ -127,7 +119,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('stf').baixar_pecas(pec
 sigla = "stm"
 nome = "STM"
 tipo = "tribunal"
-endpoints = ["cjsg", "listar_processos", "movimentacoes", "baixar_modais", "listar_sessoes", "pautas", "baixar_inteiro_teor", "baixar_inteiros_teores"]
+endpoints = ["cjsg", "listar_processos", "movimentacoes", "baixar_modais", "listar_sessoes", "pautas", "baixar_inteiros_teores"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -177,14 +169,6 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba
 motivo = "Retornou 3 processos da pauta, com id_sessao e processo preenchidos; motivo_falha vazio em todas as linhas. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('stm').pautas(id_sessao=['721701701302627142916357521426']). Somente os parâmetros informados"
 
-[fontes.observacoes.baixar_inteiro_teor]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L1098"]
-motivo = "Gravou o arquivo (PDF, 425244 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('stm').baixar_inteiro_teor(url_inteiro_teor='https://www2.stm.jus.br/pesquisa/acordao/2005/510/01.000014501.0000145.pdf', diretorio=<pasta temporária>). Somente os parâmetros informados"
-
 [fontes.observacoes.baixar_inteiros_teores]
 estado = "funcionando"
 verificado_em = 2026-12-27
@@ -197,7 +181,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('stm').baixar_inteiros_
 sigla = "tjac"
 nome = "TJAC"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos"]
+endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordaos_por_processo", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -223,14 +207,6 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba
 motivo = "Retornou 20 decisões, com processo e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
 
-[fontes.observacoes.baixar_acordao_por_processo]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L1355"]
-motivo = "Gravou o arquivo (PDF, 500635 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjac').baixar_acordao_por_processo(processo='0700021-98.2018.8.01.0001', data_julgamento='13/04/2026', diretorio=<pasta temporária>). Somente os parâmetros informados"
-
 [fontes.observacoes.baixar_acordaos_por_processo]
 estado = "funcionando"
 verificado_em = 2026-12-27
@@ -251,7 +227,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjac').vinculos(proces
 sigla = "tjal"
 nome = "TJAL"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos"]
+endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordaos_por_processo", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -277,14 +253,6 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40
 motivo = "Retornou 40 acórdãos em 2 páginas, com processo, cd_acordao, data_julgamento e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "Windows local, Wi-Fi residencial; jus.scraper('tjal').cjsg(pesquisa='dano moral', paginas=range(1, 3)). Duas páginas, sem outros filtros"
 
-[fontes.observacoes.baixar_acordao_por_processo]
-estado = "funcionando"
-verificado_em = 2026-12-11
-versao = "0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L103"]
-motivo = "Gravou o PDF do acórdão da apelação (328866 bytes, começa com %PDF-) pela movimentação no cposg5/, sem login e sem captcha."
-cenario = "Windows local, Wi-Fi residencial; jus.scraper('tjal').baixar_acordao_por_processo('0724125-83.2025.8.02.0001', '23/09/2026', diretorio=<pasta temporária>). Um processo, cujo acórdão vem depois de um documento com senha"
-
 [fontes.observacoes.baixar_acordaos_por_processo]
 estado = "funcionando"
 verificado_em = 2026-12-11
@@ -305,7 +273,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjal').vinculos(proces
 sigla = "tjam"
 nome = "TJAM"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos"]
+endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordaos_por_processo", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -331,14 +299,6 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d
 motivo = "Retornou 20 acórdãos em 2 páginas, com processo, cd_acordao, data_julgamento e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper('tjam').cjsg(pesquisa='dano moral', paginas=range(1, 3)). Duas páginas, sem outros filtros"
 
-[fontes.observacoes.baixar_acordao_por_processo]
-estado = "funcionando"
-verificado_em = 2026-12-16
-versao = "0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L102"]
-motivo = "Gravou o PDF do acórdão da apelação (409743 bytes, começa com %PDF-) pela movimentação no cposgcr/, sem login e sem captcha."
-cenario = "Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper('tjam').baixar_acordao_por_processo('0696361-10.2021.8.04.0001', '26/05/2025', diretorio=<pasta temporária>). Um processo, cujo acórdão vem depois de um documento com senha"
-
 [fontes.observacoes.baixar_acordaos_por_processo]
 estado = "funcionando"
 verificado_em = 2026-12-16
@@ -359,7 +319,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjam').vinculos(proces
 sigla = "tjba"
 nome = "TJBA"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cjsg", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -368,14 +328,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L2319"]
 motivo = "Retornou 250 decisões, com processo e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjba').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L2388"]
-motivo = "Gravou o arquivo (HTML, 85089 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjba').baixar_acordao(hash='0f01c0e8-7aa6-3663-8f3f-c05c50187912', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
@@ -389,7 +341,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjba').baixar_acordaos
 sigla = "tjce"
 nome = "TJCE"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos", "vinculos"]
+endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordaos", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -414,15 +366,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L2589"]
 motivo = "Retornou 20 decisões, com processo e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjce').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-
-[fontes.observacoes.baixar_acordao]
-estado = "indisponivel"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L2663"]
-motivo = "O portal respondeu HTTP 200 com a página \"Arquivo não econtrado, por favor tente novamente mais tarde\" (título \"Arquivo não localizado\") no lugar do PDF, a mesma resposta de 23/12/2026 (docs/condutas-dos-sistemas.md). A falha é do portal: o código do acórdão veio da busca feita segundos antes."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjce').baixar_acordao(cd_acordao='3847676', cd_foro='0', diretorio=<pasta temporária>). Somente os parâmetros informados"
-excecao = "juscraper.courts._esaj.pasta.DocumentoNaoPdfError"
 
 [fontes.observacoes.baixar_acordaos]
 estado = "indisponivel"
@@ -480,7 +423,7 @@ cenario = "Linux local, rede residencial; jus.scraper('tjes').cjpg(pesquisa='dan
 sigla = "tjgo"
 nome = "TJGO"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cjsg", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -489,14 +432,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L2950"]
 motivo = "Retornou 50 decisões, com processo e texto preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjgo').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L3019"]
-motivo = "Gravou o arquivo (PDF, 24454 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjgo').baixar_acordao(id_arquivo='591290603', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
@@ -510,7 +445,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjgo').baixar_acordaos
 sigla = "tjmg"
 nome = "TJMG"
 tipo = "tribunal"
-endpoints = ["cjsg", "cjpg", "cposg", "baixar_acordao", "baixar_acordaos", "baixar_sentenca", "baixar_sentencas", "vinculos"]
+endpoints = ["cjsg", "cjpg", "cposg", "baixar_acordaos", "baixar_sentencas", "vinculos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -536,14 +471,6 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba
 motivo = "Retornou 3 registros, com processo e classe preenchidos; motivo_falha vazio em todas as linhas. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').cposg(id_cnj='5000344-57.2025.8.13.0461'). Somente esse processo"
 
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L3473"]
-motivo = "Gravou o arquivo (PDF, 15855 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').baixar_acordao(id_acordao='25-1-0-35103-1-0', diretorio=<pasta temporária>). Somente os parâmetros informados"
-
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
 verificado_em = 2026-12-27
@@ -551,14 +478,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L3514"]
 motivo = "Gravou o arquivo (PDF, 23186 bytes), com motivo_falha vazio na única linha do lote."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').baixar_acordaos(cjsg={'id_acordao': '24-1-0-466814-1-0'}, diretorio=<pasta temporária>). Somente os parâmetros informados"
-
-[fontes.observacoes.baixar_sentenca]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L3583"]
-motivo = "Gravou o arquivo (HTML, 15811 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').baixar_sentenca(id_sentenca='1-359605689-b7799156baffe6cc3a7dfa51f530c55e', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_sentencas]
 estado = "funcionando"
@@ -580,7 +499,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjmg').vinculos(proces
 sigla = "tjms"
 nome = "TJMS"
 tipo = "tribunal"
-endpoints = ["cjsg", "cjpg", "cpopg", "cposg", "baixar_acordao", "baixar_acordaos", "baixar_sentenca", "baixar_sentencas", "vinculos"]
+endpoints = ["cjsg", "cjpg", "cpopg", "cposg", "baixar_acordaos", "baixar_sentencas", "vinculos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -614,14 +533,6 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba
 motivo = "Retornou 1 registro, com processo e classe preenchidos; motivo_falha vazio em todas as linhas. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjms').cposg(id_cnj='0000070-70.2002.8.12.0023'). Somente esse processo"
 
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4206"]
-motivo = "Gravou o arquivo (PDF, 583415 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjms').baixar_acordao(cd_acordao='2009664', cd_foro='0', diretorio=<pasta temporária>). Somente os parâmetros informados"
-
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
 verificado_em = 2026-12-27
@@ -629,14 +540,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4248"]
 motivo = "Gravou o arquivo (PDF, 911697 bytes), com motivo_falha vazio na única linha do lote."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjms').baixar_acordaos(cjsg={'cd_acordao': '2009663', 'cd_foro': '0'}, diretorio=<pasta temporária>). Somente os parâmetros informados"
-
-[fontes.observacoes.baixar_sentenca]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4320"]
-motivo = "Gravou o arquivo (PDF, 1246696 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjms').baixar_sentenca(cd_processo='02000CY480000', cd_foro='2', cd_documento='179509677', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_sentencas]
 estado = "funcionando"
@@ -688,7 +591,7 @@ excecao = "requests.exceptions.HTTPError"
 sigla = "tjpb"
 nome = "TJPB"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cjsg", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -697,14 +600,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4741"]
 motivo = "Retornou 10 decisões, com processo e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpb').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L4808"]
-motivo = "Gravou o arquivo (HTML, 125144 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpb').baixar_acordao(id_documento='AZiBnvp-xm6ThrR3vT46', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
@@ -748,7 +643,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpe').vinculos(proces
 sigla = "tjpi"
 nome = "TJPI"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cjsg", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -757,14 +652,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5235"]
 motivo = "Retornou 25 decisões, com processo e ementa preenchidos (ementa em 18 de 25). Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpi').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5300"]
-motivo = "Gravou o arquivo (HTML, 65519 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpi').baixar_acordao(id_documento='39020785', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
@@ -778,7 +665,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpi').baixar_acordaos
 sigla = "tjpr"
 nome = "TJPR"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cjsg", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -787,14 +674,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5411"]
 motivo = "Retornou 40 decisões, com processo e ementa preenchidos (ementa em 31 de 40). Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpr').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5492"]
-motivo = "Gravou o arquivo (ZIP, 45184 bytes). A primeira decisão pedida, da busca do dia, levantou ArquivoIndisponivelError, porque o portal não oferece o arquivo dela."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpr').baixar_acordao(id_documento='4100000041654512', diretorio=<pasta temporária>); depois jus.scraper('tjpr').baixar_acordao(id_documento='4100000004794252', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
@@ -808,7 +687,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjpr').baixar_acordaos
 sigla = "tjrj"
 nome = "TJRJ"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cjsg", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -817,14 +696,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5691"]
 motivo = "Retornou 50 decisões, com processo e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjrj').cjsg(pesquisa='dano moral', paginas=1, ano_inicio=2024, ano_fim=2024). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L5889"]
-motivo = "Gravou o arquivo (PDF, 656306 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjrj').baixar_acordao(arq_ged='0004CE6B49BE3ED564D1B8CA76E07A22D19CC51819281747', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
@@ -894,7 +765,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjrs').cjsg(pesquisa='
 sigla = "tjsc"
 nome = "TJSC"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos", "listar_diario"]
+endpoints = ["cjsg", "baixar_acordaos", "listar_diario"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -903,14 +774,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L6307"]
 motivo = "Retornou 100 decisões, com processo e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsc').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L6375"]
-motivo = "Gravou o arquivo (HTML, 257715 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsc').baixar_acordao(id_jurisprudencia='321797611979333978977833268215', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
@@ -924,7 +787,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsc').baixar_acordaos
 sigla = "tjsp"
 nome = "TJSP"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg", "cjsg", "cjpg", "baixar_acordao", "baixar_acordaos", "baixar_acordao_eproc", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "baixar_sentenca", "baixar_sentencas", "vinculos"]
+endpoints = ["cpopg", "cposg", "cjsg", "cjpg", "baixar_acordaos", "baixar_acordaos_por_processo", "baixar_sentencas", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -958,14 +821,6 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba
 motivo = "Retornou 10 sentenças, com processo e inteiro_teor preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').cjpg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
 
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7112"]
-motivo = "Gravou o arquivo (PDF, 377287 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').baixar_acordao(cd_acordao='2435067', cd_foro='9061', diretorio=<pasta temporária>). Somente os parâmetros informados"
-
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
 verificado_em = 2026-12-27
@@ -974,22 +829,6 @@ evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba
 motivo = "Gravou o arquivo (PDF, 380371 bytes), com motivo_falha vazio na única linha do lote."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').baixar_acordaos(cjsg={'cd_acordao': '2435068', 'cd_foro': '9061'}, diretorio=<pasta temporária>). Somente os parâmetros informados"
 
-[fontes.observacoes.baixar_acordao_eproc]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7228"]
-motivo = "Gravou o arquivo (HTML, 212316 bytes). O código veio de uma busca do cjsg com fonte=\"eproc\", que trouxe 6 decisões."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').cjsg(pesquisa='overbooking', fonte='eproc', segundo_grau=False, data_julgamento_inicio='01/12/2026', data_julgamento_fim='05/12/2026'); depois jus.scraper('tjsp').baixar_acordao_eproc(id_jurisprudencia='611796405830179001206832629687', diretorio=<pasta temporária>). Somente os parâmetros informados"
-
-[fontes.observacoes.baixar_acordao_por_processo]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7331"]
-motivo = "Gravou o arquivo (PDF, 183839 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').baixar_acordao_por_processo(processo='1041967-28.2025.8.26.0100', data_julgamento='25/11/2026', diretorio=<pasta temporária>). Somente os parâmetros informados"
-
 [fontes.observacoes.baixar_acordaos_por_processo]
 estado = "funcionando"
 verificado_em = 2026-12-27
@@ -997,14 +836,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7437"]
 motivo = "Gravou o arquivo (PDF, 379346 bytes), com motivo_falha vazio na única linha do lote."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').baixar_acordaos_por_processo(processo=['1502870-48.2020.8.26.0161'], data_julgamento=['21/09/2026'], diretorio=<pasta temporária>). Somente os parâmetros informados"
-
-[fontes.observacoes.baixar_sentenca]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L7626"]
-motivo = "Gravou o arquivo (PDF, 31702 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').baixar_sentenca(cd_processo='1H0011CWF0000', cd_foro='53', cd_documento='162266649', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_sentencas]
 estado = "funcionando"
@@ -1026,7 +857,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').vinculos(proces
 sigla = "tjto"
 nome = "TJTO"
 tipo = "tribunal"
-endpoints = ["cjsg", "cjpg", "cjsg_ementa", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cjsg", "cjpg", "cjsg_ementa", "baixar_acordaos"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
@@ -1051,14 +882,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L8041"]
 motivo = "Retornou o texto da decisão (4816 caracteres)."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjto').cjsg_ementa(uuid='68201c605e557a02867a95088fa67221'). Somente os parâmetros informados"
-
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L8082"]
-motivo = "Gravou o arquivo (HTML, 252265 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjto').baixar_acordao(uuid='f232618a47906695de76ea1489789d4b', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
@@ -1102,7 +925,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf1').vinculos(proces
 sigla = "trf3"
 nome = "TRF3"
 tipo = "tribunal"
-endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos", "vinculos"]
+endpoints = ["cpopg", "cposg", "cjsg", "baixar_acordaos", "vinculos"]
 
 [fontes.observacoes.cpopg]
 estado = "indisponivel"
@@ -1127,14 +950,6 @@ versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
 evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L8775"]
 motivo = "Retornou 100 decisões, com processo e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
 cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf3').cjsg(pesquisa='medicamento', paginas=1, data_julgamento_inicio='01/01/2025', data_julgamento_fim='30/06/2025'). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
-
-[fontes.observacoes.baixar_acordao]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L8884"]
-motivo = "Gravou o arquivo (HTML, 86616 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf3').baixar_acordao(processo='5016964-21.2024.4.03.0000', data_publicacao='2025-07-09', diretorio=<pasta temporária>). Somente os parâmetros informados"
 
 [fontes.observacoes.baixar_acordaos]
 estado = "funcionando"
@@ -1200,15 +1015,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('trf6').vinculos(proces
 sigla = "tse"
 nome = "TSE"
 tipo = "tribunal"
-endpoints = ["baixar_inteiro_teor", "baixar_inteiros_teores", "cjsg"]
-
-[fontes.observacoes.baixar_inteiro_teor]
-estado = "funcionando"
-verificado_em = 2026-12-27
-versao = "0.7.0; código 369d56ce2e13a71e4c1096716a590243d455bca4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/42acd7416eaff26d865ba1231a526317590f7650/docs/status/2026-12-27.json#L9494"]
-motivo = "Gravou o arquivo (PDF, 55080 bytes)."
-cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tse').baixar_inteiro_teor(codigo_decisao='3400524', diretorio=<pasta temporária>). Somente os parâmetros informados"
+endpoints = ["baixar_inteiros_teores", "cjsg"]
 
 [fontes.observacoes.baixar_inteiros_teores]
 estado = "funcionando"

@@ -75,8 +75,7 @@ class STMScraper(PastaDeDownloadMixin, _BaseSTM):
     Usa a Consulta Judicial Unificada da Justiça Militar da União
     (``jurisprudencia.stm.jus.br``): a aba de jurisprudência, que reúne os
     acórdãos do STM (:meth:`cjsg`), com os modais (:meth:`baixar_modais`) e o
-    PDF do inteiro teor de cada acórdão (:meth:`baixar_inteiro_teor` e
-    :meth:`baixar_inteiros_teores`), e a aba de processos, que cobre também as
+    PDF do inteiro teor de cada acórdão (:meth:`baixar_inteiros_teores`), e a aba de processos, que cobre também as
     Auditorias das Circunscrições Judiciárias Militares
     (:meth:`listar_processos`), com as movimentações dos processos em papel
     (:meth:`movimentacoes`). As sessões de julgamento e as pautas
@@ -202,7 +201,7 @@ class STMScraper(PastaDeDownloadMixin, _BaseSTM):
             Uma linha por documento, do julgamento mais recente ao mais antigo.
                 ``processo``, ``classe``, ``relator`` e ``data_julgamento`` vêm em
                 todo documento; as demais colunas ficam vazias quando o portal não
-                as publica. ``url_inteiro_teor`` vai para :meth:`baixar_inteiro_teor`, e
+                as publica. ``url_inteiro_teor`` vai para :meth:`baixar_inteiros_teores`, e
                 ``modais`` lista os modais do acórdão, que :meth:`baixar_modais`
                 baixa. Busca sem resultados devolve o DataFrame vazio com as
                 mesmas colunas.
@@ -245,40 +244,8 @@ class STMScraper(PastaDeDownloadMixin, _BaseSTM):
             resultados_brutos, _parse_mod.cjsg_parse_manager, tribunal="STM", metodo="cjsg"
         )
 
-    def baixar_inteiro_teor(self, url_inteiro_teor: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o PDF do inteiro teor de um acórdão do STM, como o tribunal o publica.
-
-        Um pedido por acórdão, a ``sleep_time`` segundos ou mais do anterior. O
-        PDF que já está no destino volta sem pedido. Os PDFs antigos, de
-        ``www2``, são digitalizações.
-
-        Args:
-            url_inteiro_teor: A coluna ``url_inteiro_teor`` do :meth:`cjsg`: o
-                visualizador do eproc, nos acórdãos recentes, ou o PDF em
-                ``www2.stm.jus.br``, nos antigos.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                PDF vai para ``<diretorio>/inteiro_teor/<nome>.pdf``, com o
-                ``uuid`` do eproc ou, em ``www2``, ano, classe e arquivo
-                (``2015_50_10022722``).
-
-        Raises:
-            EnderecoInvalidoError: Endereço fora desses formatos, como a célula
-                vazia; antes do pedido. Subclasse de ``ValueError``.
-            InteiroTeorIndisponivelError: O portal respondeu sem PDF; nada é gravado.
-            requests.HTTPError: Erro que não se resolve pedindo de novo, como o 404.
-            RetryExhaustedError: Status passageiro (429, 503) depois de todas as
-                tentativas; vale pedir mais tarde.
-            BotChallengeBlockedError: O WAF do portal recusou a requisição.
-
-        Returns:
-            Caminho do PDF gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> stm = jus.scraper("stm")
-            >>> df = stm.cjsg("deserção", paginas=1)
-            >>> caminho = stm.baixar_inteiro_teor(df["url_inteiro_teor"].dropna().iloc[0])
-        """
+    def _baixar_inteiro_teor(self, url_inteiro_teor: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o PDF de um acórdão e devolve o caminho; o que já está no destino volta sem pedido."""
         url, nome = _inteiro_teor.endereco_e_nome(url_inteiro_teor)
         destino = Path(diretorio or self.download_path) / "inteiro_teor" / nome
 
@@ -294,14 +261,23 @@ class STMScraper(PastaDeDownloadMixin, _BaseSTM):
     def baixar_inteiros_teores(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o PDF do inteiro teor de cada linha do cjsg; ver :meth:`baixar_inteiro_teor`.
+        """Baixa o PDF do inteiro teor de cada linha do cjsg, como o tribunal o publica.
 
-        Um pedido por linha, na ordem da tabela; a linha cujo PDF já está em
-        ``diretorio`` não faz pedido, e a falha de uma linha não interrompe o lote.
+        Um pedido por linha, na ordem da tabela, a ``sleep_time`` segundos ou
+        mais do anterior; a linha cujo PDF já está em ``diretorio`` não faz
+        pedido, e a falha de uma linha não interrompe o lote. Os PDFs antigos,
+        de ``www2``, são digitalizações. Para um acórdão só, passe uma linha
+        (``df.head(1)``).
 
         Args:
-            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``url_inteiro_teor``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna
+                ``url_inteiro_teor`` (``pd.DataFrame({"url_inteiro_teor": [...]})``):
+                o visualizador do eproc, nos acórdãos recentes, ou o PDF em
+                ``www2.stm.jus.br``, nos antigos.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/inteiro_teor/<nome>.pdf``, com o
+                ``uuid`` do eproc ou, em ``www2``, ano, classe e arquivo
+                (``2015_50_10022722``).
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo PDF não está mais no
@@ -328,7 +304,7 @@ class STMScraper(PastaDeDownloadMixin, _BaseSTM):
         """
         inp = _schemas.InputBaixarInteirosTeoresSTM(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_do_cjsg(
-            self.baixar_inteiro_teor, inp, _LOTE_INTEIRO_TEOR, Chamada("STM", "STMScraper.baixar_inteiros_teores")
+            self._baixar_inteiro_teor, inp, _LOTE_INTEIRO_TEOR, Chamada("STM", "STMScraper.baixar_inteiros_teores")
         )
 
     def baixar_modais(

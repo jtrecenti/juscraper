@@ -1,4 +1,4 @@
-"""Contratos offline do inteiro teor do TJBA (``baixar_acordao`` e ``baixar_acordaos``)."""
+"""Contratos offline do inteiro teor do TJBA (``baixar_acordaos``)."""
 import json
 from pathlib import Path
 
@@ -14,6 +14,7 @@ from juscraper.core.failures import (
     EntradaInvalidaError,
 )
 from juscraper.courts.tjba.acordao import DocumentoNaoEncontradoError
+from tests._baixar_um import baixar_um
 from tests._helpers import load_sample
 from tests.tjba._acordao_contract import HASH_PJE, HASH_PROJUDI, documento, registrar, tabela
 
@@ -43,11 +44,11 @@ def test_documento_e_gravado_como_veio_e_nao_e_pedido_de_novo(tmp_path, corpo, c
     registrar(HASH_PJE, corpo, content_type=content_type)
     tjba = _tjba()
 
-    caminho = tjba.baixar_acordao(f" {HASH_PJE} ", diretorio=tmp_path)
+    caminho = baixar_um(tjba.baixar_acordaos, tmp_path, hash=f" {HASH_PJE} ")
 
     assert Path(caminho) == tmp_path / "acordaos" / f"{HASH_PJE}{extensao}"
     assert Path(caminho).read_bytes() == corpo
-    assert tjba.baixar_acordao(HASH_PJE, diretorio=tmp_path) == caminho
+    assert baixar_um(tjba.baixar_acordaos, tmp_path, hash=HASH_PJE) == caminho
     assert len(responses.calls) == 1
 
 
@@ -68,7 +69,7 @@ def test_resposta_que_nao_e_o_documento_levanta_e_nao_grava(tmp_path, corpo, con
     registrar(HASH_PJE, corpo, content_type=content_type)
 
     with pytest.raises(PaginaInesperadaError, match=HASH_PJE):
-        _tjba().baixar_acordao(HASH_PJE, diretorio=tmp_path)
+        baixar_um(_tjba().baixar_acordaos, tmp_path, hash=HASH_PJE)
 
     assert not (tmp_path / "acordaos").exists()
 
@@ -78,7 +79,7 @@ def test_hash_que_o_portal_nao_conhece_nao_e_pedido_de_novo(tmp_path):
     registrar(HASH_PJE, b"", status=404)
 
     with pytest.raises(DocumentoNaoEncontradoError, match=HASH_PJE) as erro:
-        _tjba().baixar_acordao(HASH_PJE, diretorio=tmp_path)
+        baixar_um(_tjba().baixar_acordaos, tmp_path, hash=HASH_PJE)
 
     assert erro.value.hash == HASH_PJE
     assert len(responses.calls) == 1
@@ -98,7 +99,7 @@ def test_404_com_pagina_nao_diz_que_o_documento_falta(tmp_path):
 @responses.activate
 def test_hash_fora_da_forma_levanta_sem_pedido(tmp_path, valor):
     with pytest.raises(EntradaInvalidaError, match="monocráticas do PJe"):
-        _tjba().baixar_acordao(valor, diretorio=tmp_path)
+        baixar_um(_tjba().baixar_acordaos, tmp_path, hash=valor)
 
     assert len(responses.calls) == 0
 

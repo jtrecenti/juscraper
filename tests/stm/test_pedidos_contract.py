@@ -11,6 +11,7 @@ import responses
 import juscraper as jus
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES
+from tests._baixar_um import baixar_um
 from tests._helpers import corpo_form_enviado, load_sample, params_enviados, timeout_enviado
 from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.stm._cjsg import add_page
@@ -63,7 +64,7 @@ _CASOS = [
     pytest.param(
         "inteiro_teor",
         lambda: registrar_pdf(URL_EPROC),
-        lambda stm, pasta: stm.baixar_inteiro_teor(URL_EPROC, pasta),
+        lambda stm, pasta: baixar_um(stm.baixar_inteiros_teores, pasta, url_inteiro_teor=URL_EPROC),
         id="inteiro_teor",
     ),
 ]

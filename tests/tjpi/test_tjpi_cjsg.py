@@ -9,6 +9,7 @@ from juscraper.common.cnj import CNJ_FORMATADO
 from juscraper.common.texto import html_para_texto, sem_acento
 from juscraper.courts.tjpi.client import TJPIScraper
 from juscraper.courts.tjpi.download import _contagem
+from tests._baixar_um import baixar_um
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
@@ -64,7 +65,7 @@ class TestCJSGTJPI(CJSGComum):
         """O inteiro teor de um acórdão, que a busca não traz, e o de uma decisão terminativa."""
         acordao = scraper.cjsg(TERMO, paginas=1, tipo="Acórdão").head(1)
         assert acordao["inteiro_teor"].isna().all()
-        caminho = scraper.baixar_acordao(acordao["id_documento"].iloc[0], diretorio=tmp_path)
+        caminho = baixar_um(scraper.baixar_acordaos, tmp_path, id_documento=acordao["id_documento"].iloc[0])
         terminativa = scraper.cjsg(TERMO, paginas=1, tipo="Decisão Terminativa").head(1)
         baixados = scraper.baixar_acordaos(pd.concat([acordao, terminativa], ignore_index=True), diretorio=tmp_path)
         assert baixados["motivo_falha"].isna().all()

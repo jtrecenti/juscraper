@@ -284,41 +284,8 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
-    def baixar_acordao(self, hash_decisao: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o inteiro teor de uma decisão da busca, no formato em que o portal o serve.
-
-        É o arquivo do botão "Inteiro Teor": HTML nos acórdãos do PJe, com o
-        relatório, o voto, a ementa e o acórdão; HTML, PDF ou DOC nas decisões
-        do Projudi; PDF nas do SAJ. É gravado como veio. O HTML do Projudi pode
-        estar em Windows-1252, sem o declarar; o texto sai, por exemplo, com
-        ``juscraper.common.texto.html_para_texto``.
-
-        Um pedido por documento, a ``sleep_time`` segundos ou mais do anterior.
-        O arquivo que já está no destino volta sem pedido.
-
-        Args:
-            hash_decisao: Coluna ``hash`` do :meth:`cjsg`.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                arquivo vai para ``<diretorio>/acordaos/<hash>``, com a extensão
-                ``.html``, ``.pdf`` ou ``.doc``.
-
-        Raises:
-            EntradaInvalidaError: ``hash_decisao`` vazio, como nas monocráticas do PJe,
-                ou fora da forma do portal; antes do pedido. Subclasse de
-                ``ValueError``.
-            DocumentoNaoEncontradoError: O portal não tem o documento (HTTP 404).
-            PaginaInesperadaError: A resposta não é HTML, PDF nem DOC, ou é
-                outra página; nada é gravado.
-
-        Returns:
-            Caminho do arquivo gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjba = jus.scraper("tjba")
-            >>> df = tjba.cjsg("dano moral", paginas=1, turmas_recursais=False)
-            >>> caminho = tjba.baixar_acordao(df["hash"].iloc[0])
-        """
+    def _baixar_acordao(self, hash_decisao: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o inteiro teor de uma linha e devolve o caminho; o que já está no destino volta sem pedido."""
         codigo = hash_da_linha(hash_decisao)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
 
@@ -337,17 +304,28 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o inteiro teor de cada linha da busca; ver :meth:`baixar_acordao`.
+        """Baixa o inteiro teor de cada linha da busca, no formato em que o portal o serve.
 
-        Um pedido por linha, na ordem da tabela, salvo a linha cujo arquivo já
-        está em ``diretorio``, como a que repete um ``hash`` já baixado. A falha
-        de uma linha não interrompe o lote. As decisões que já trazem o texto em ``inteiro_teor`` dispensam
+        É o arquivo do botão "Inteiro Teor": HTML nos acórdãos do PJe, com o
+        relatório, o voto, a ementa e o acórdão; HTML, PDF ou DOC nas decisões
+        do Projudi; PDF nas do SAJ. É gravado como veio. O HTML do Projudi pode
+        estar em Windows-1252, sem o declarar; o texto sai, por exemplo, com
+        ``juscraper.common.texto.html_para_texto``.
+
+        Um pedido por linha, na ordem da tabela, a ``sleep_time`` segundos ou
+        mais do anterior, salvo a linha cujo arquivo já está em ``diretorio``,
+        como a que repete um ``hash`` já baixado. A falha de uma linha não
+        interrompe o lote. Para uma decisão só, passe uma linha
+        (``df.head(1)``). As decisões que já trazem o texto em ``inteiro_teor`` dispensam
         o download; para só as outras, passe
         ``df[df["inteiro_teor"].isna()]``.
 
         Args:
-            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``hash``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``hash``
+                (``pd.DataFrame({"hash": [...]})``).
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                arquivo vai para ``<diretorio>/acordaos/<hash>``, com a extensão
+                ``.html``, ``.pdf`` ou ``.doc``.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam, que
                 falharam por motivo passageiro ou cujo arquivo não está mais no
@@ -374,4 +352,4 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
             >>> df = tjba.baixar_acordaos(df, diretorio="tjba", retomada="tjba_acordaos")
         """
         inp = _schemas.InputBaixarAcordaosTJBA(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJBA", "TJBAScraper.baixar_acordaos"))
+        return baixar_do_cjsg(self._baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJBA", "TJBAScraper.baixar_acordaos"))

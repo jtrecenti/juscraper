@@ -40,16 +40,8 @@ _LOOKUP = (
     "(``grau``, ``tribunal``), e um ``Input*`` seria cerimonia sem validacao (refs #228); "
     "``listar_facetas_eproc`` valida os filtros pelos schemas do ``cjpg`` e do ``cjsg``"
 )
-_DOCUMENTO = "baixa o documento de uma linha ja coletada; os argumentos sao os codigos dessa linha, sem filtros"
 _CONFIGURACAO = "configura o raspador, nao consulta o portal"
 _SOBRE_A_TABELA = "reorganiza uma tabela ja baixada; o argumento e ela, sem filtros"
-
-#: Downloads do documento de uma linha ja coletada: os unicos nomes de
-#: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
-DOCUMENTOS = (
-    "baixar_acordao", "baixar_acordao_eproc", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_peca",
-    "baixar_sentenca", "baixar_documento_audiencia",
-)
 
 #: Metodos publicos que nao pedem schema, pelo nome, com o motivo. A chave e o nome
 #: e nao a classe que define o metodo: o nome tem o mesmo papel em toda a
@@ -62,7 +54,6 @@ FORA_DO_REGISTRO: dict[str, str] = {
     **dict.fromkeys(_TABELA_COBERTURA.LISTAS_DE_VALORES, _LOOKUP),
     **dict.fromkeys(_TABELA_COBERTURA.CONFIGURACAO, _CONFIGURACAO),
     **dict.fromkeys(_TABELA_COBERTURA.SOBRE_A_TABELA, _SOBRE_A_TABELA),
-    **dict.fromkeys(DOCUMENTOS, _DOCUMENTO),
 }
 
 #: Tribunais com ``vinculos``, nos mapas de Input e de Output, com o mesmo schema.

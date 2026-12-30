@@ -178,39 +178,25 @@ def _esaj(sigla: str, nome: str, base: str, cposg: str | None, metodos: Sequence
                 f"Consulta de processos de 2º grau do {nome} (e-SAJ), que o método cposg "
                 "preenche por você com cada número de processo.",
             ))
-        elif metodo == "baixar_acordao_por_processo":
-            if sigla == "tjsp":
-                entradas.append(Entrada(
-                    sigla, metodo, f"{base}{cposg}open.do", "formulário",
-                    f"Consulta de processos de 2º grau do {nome} (e-SAJ): a partir dela, o "
-                    "método baixar_acordao_por_processo encontra e baixa o PDF do acórdão.",
-                    mesmo_que=f"{sigla}-cposg",
-                ))
-            else:
-                entradas.append(Entrada(
-                    sigla, metodo, f"{base}{cposg}open.do", "formulário",
-                    f"Consulta de processos de 2º grau do {nome} (e-SAJ): a partir dela, o "
-                    "método baixar_acordao_por_processo encontra e baixa o PDF do acórdão.",
-                ))
         elif metodo == "baixar_acordaos_por_processo":
             entradas.append(Entrada(
                 sigla, metodo, f"{base}{cposg}open.do", "formulário",
                 f"Consulta de processos de 2º grau do {nome} (e-SAJ), de onde o método "
                 "baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos.",
-                mesmo_que=f"{sigla}-baixar_acordao_por_processo" if sigla != "tjsp" else f"{sigla}-cposg",
+                mesmo_que=f"{sigla}-cposg" if "cposg" in metodos else None,
             ))
-        elif metodo in ("baixar_acordao", "baixar_acordaos"):
+        elif metodo == "baixar_acordaos":
             entradas.append(Entrada(
                 sigla, metodo, f"{base}cjsg/consultaCompleta.do", "resultado",
                 f"Busca de jurisprudência do {nome} (e-SAJ): cada acórdão da lista tem um PDF, "
-                f"que o método {metodo} baixa por você.",
+                "que o método baixar_acordaos baixa por você.",
                 mesmo_que=cjsg,
             ))
-        elif metodo in ("baixar_sentenca", "baixar_sentencas"):
+        elif metodo == "baixar_sentencas":
             entradas.append(Entrada(
                 sigla, metodo, f"{base}cjpg/", "resultado",
                 f"Consulta de julgados de 1º grau do {nome} (e-SAJ): cada sentença da lista "
-                f"tem um documento, que o método {metodo} baixa por você.",
+                "tem um documento, que o método baixar_sentencas baixa por você.",
                 mesmo_que=f"{sigla}-cjpg",
             ))
         else:  # pragma: no cover - proteção contra método esquecido
@@ -267,58 +253,38 @@ ENTRADAS: list[Entrada] = [
         "Visualizador de autos do STF, com a árvore de peças do processo que o método "
         "listar_pecas organiza numa tabela.",
     ),
-    *(
-        Entrada(
-            "stf", metodo,
-            "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/"
-            "ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694",
-            "resultado",
-            f"Visualizador de autos do STF: o método {metodo} baixa em PDF {o_que} da árvore.",
-            mesmo_que="stf-listar_pecas",
-        )
-        for metodo, o_que in (("baixar_peca", "uma peça"), ("baixar_pecas", "as peças escolhidas"))
+    Entrada(
+        "stf", "baixar_pecas",
+        "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/"
+        "ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694",
+        "resultado",
+        "Visualizador de autos do STF: o método baixar_pecas baixa em PDF as peças escolhidas da árvore.",
+        mesmo_que="stf-listar_pecas",
     ),
     Entrada(
         "stf", "listar_audiencias",
         "https://portal.stf.jus.br/audienciapublica/audienciaPublica.asp?tipo=realizada", "resultado",
         "Lista de audiências públicas do STF, que o método listar_audiencias organiza numa tabela.",
     ),
-    *(
-        Entrada(
-            "stf", metodo,
-            "https://portal.stf.jus.br/audienciapublica/audienciaPublica.asp?tipo=realizada", "resultado",
-            f"Lista de audiências públicas do STF: o método {metodo} baixa {o_que} dela.",
-            mesmo_que="stf-listar_audiencias",
-        )
-        for metodo, o_que in (
-            ("baixar_documento_audiencia", "um documento"),
-            ("baixar_documentos_audiencias", "os documentos escolhidos"),
-        )
+    Entrada(
+        "stf", "baixar_documentos_audiencias",
+        "https://portal.stf.jus.br/audienciapublica/audienciaPublica.asp?tipo=realizada", "resultado",
+        "Lista de audiências públicas do STF: o método baixar_documentos_audiencias baixa os documentos escolhidos "
+        "dela.",
+        mesmo_que="stf-listar_audiencias",
     ),
     # TSE
-    Entrada(
-        "tse", "baixar_inteiro_teor", "https://jurisprudencia.tse.jus.br/", "página do serviço",
-        "Portal de jurisprudência do TSE, onde fica o inteiro teor que o método "
-        "baixar_inteiro_teor baixa em PDF.",
-        headless=False,  # o Akamai do TSE recusa o Chromium headless ("Access Denied")
-    ),
     Entrada(
         "tse", "baixar_inteiros_teores", "https://jurisprudencia.tse.jus.br/", "página do serviço",
         "Portal de jurisprudência do TSE: o método baixar_inteiros_teores baixa o inteiro teor "
         "de vários julgados de uma vez.",
-        mesmo_que="tse-baixar_inteiro_teor",
+        headless=False,  # o Akamai do TSE recusa o Chromium headless ("Access Denied")
     ),
     # STM
     Entrada(
         "stm", "cjsg", _STM_JURIS, "resultado",
         "Aba de jurisprudência do portal do STM, com a busca e a lista de acórdãos que o método "
         "cjsg percorre e organiza numa tabela.",
-    ),
-    Entrada(
-        "stm", "baixar_inteiro_teor", _STM_JURIS, "formulário",
-        "Busca de jurisprudência do STM: cada acórdão encontrado tem um inteiro teor, que o "
-        "método baixar_inteiro_teor baixa em PDF.",
-        mesmo_que="stm-cjsg",
     ),
     Entrada(
         "stm", "baixar_inteiros_teores", _STM_JURIS, "formulário",
@@ -363,19 +329,19 @@ ENTRADAS: list[Entrada] = [
     ),
     # e-SAJ
     *_esaj("tjac", "TJAC", "https://esaj.tjac.jus.br/", "cposg5/",
-           ["cjsg", "cpopg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]),
+           ["cjsg", "cpopg", "baixar_acordaos_por_processo"]),
     *_esaj("tjal", "TJAL", "https://www2.tjal.jus.br/", "cposg5/",
-           ["cjsg", "cpopg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]),
+           ["cjsg", "cpopg", "baixar_acordaos_por_processo"]),
     *_esaj("tjam", "TJAM", "https://consultasaj.tjam.jus.br/", "cposgcr/",
-           ["cjsg", "cpopg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]),
+           ["cjsg", "cpopg", "baixar_acordaos_por_processo"]),
     *_esaj("tjce", "TJCE", "https://esaj.tjce.jus.br/", "cposg/",
-           ["cjsg", "cpopg", "baixar_acordao", "baixar_acordaos"]),
+           ["cjsg", "cpopg", "baixar_acordaos"]),
     *_esaj("tjms", "TJMS", "https://esaj.tjms.jus.br/", None,
-           ["cjsg", "cjpg", "baixar_acordao", "baixar_acordaos", "baixar_sentenca", "baixar_sentencas"]),
+           ["cjsg", "cjpg", "baixar_acordaos", "baixar_sentencas"]),
     *_esaj("tjsp", "TJSP", "https://esaj.tjsp.jus.br/", "cposg/",
-           ["cjsg", "cjpg", "cpopg", "cposg", "baixar_acordao", "baixar_acordaos",
-            "baixar_acordao_por_processo", "baixar_acordaos_por_processo",
-            "baixar_sentenca", "baixar_sentencas"]),
+           ["cjsg", "cjpg", "cpopg", "cposg", "baixar_acordaos",
+            "baixar_acordaos_por_processo",
+            "baixar_sentencas"]),
     # Tribunais estaduais com portal próprio
     _cjsg("tjba", "TJBA", "https://jurisprudencia.tjba.jus.br/", "portal de jurisprudência"),
     _cjsg("tjdft", "TJDFT", "https://jurisdf.tjdft.jus.br/", "JurisDF"),

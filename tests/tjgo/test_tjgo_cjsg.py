@@ -15,6 +15,7 @@ import pytest
 
 from juscraper.courts.tjgo.client import TJGOScraper
 from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO
+from tests._baixar_um import baixar_um
 from tests._cjsg_integracao import CJSGComum
 
 
@@ -110,4 +111,4 @@ class TestCJSGTJGO(CJSGComum):
 
     def test_baixar_acordao_de_outra_sessao(self, scraper, tmp_path):
         """O arquivo que a sessão não listou (de "usucapião extraordinária", em 24/12/2026) vem com um token."""
-        _conferir_pdf(scraper.baixar_acordao("588056327", diretorio=tmp_path))
+        _conferir_pdf(baixar_um(scraper.baixar_acordaos, tmp_path, id_arquivo="588056327"))

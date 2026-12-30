@@ -32,6 +32,7 @@ from juscraper.courts._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cjpg import EsajCjpgScraper
 from juscraper.courts._esaj.parse import cjsg_n_results
+from tests._baixar_um import baixar_um
 
 TERMO = "direito"
 """Termo das buscas que os testes comuns só leem."""
@@ -418,7 +419,7 @@ class CJSGComumEsaj(CJSGPastaEsaj, FiltrosDePessoaEsaj, FiltrosDoCjsgEsaj):
 
 
 class AcordaoPorCodigoEsaj:
-    """Testes ao vivo de ``baixar_acordao`` e ``baixar_acordaos`` (``_esaj/acordao_cjsg.py``).
+    """Testes ao vivo de ``baixar_acordaos`` (``_esaj/acordao_cjsg.py``).
 
     Para combinar com :class:`CJSGComumEsaj`: a linha vem da ``pagina_1`` da
     classe, sem busca nova.
@@ -429,7 +430,9 @@ class AcordaoPorCodigoEsaj:
     def test_baixar_acordao(self, scraper: EsajAcordaoCjsgScraper, pagina_1: pd.DataFrame, tmp_path: Path) -> None:
         """O ``cd_acordao`` e o ``cd_foro`` da primeira linha levam ao PDF do acórdão."""
         linha = pagina_1.iloc[0]
-        caminho = Path(scraper.baixar_acordao(linha.cd_acordao, linha.cd_foro, diretorio=str(tmp_path)))
+        caminho = Path(baixar_um(
+            scraper.baixar_acordaos, str(tmp_path), cd_acordao=linha.cd_acordao, cd_foro=linha.cd_foro
+        ))
         assert caminho.name == f"{linha.cd_acordao}.pdf"
         assert caminho.read_bytes().startswith(b"%PDF")
 

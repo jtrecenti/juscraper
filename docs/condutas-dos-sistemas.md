@@ -657,7 +657,7 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 **O efeito na pesquisa.** Quem conta sentenças pelo número de linhas conta também documentos que não são sentença. Quem classifica o resultado pelo texto perde perto de um terço das linhas sem saber o que elas são.
 
-*Fontes:* o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima (README, "O que os testes mostraram"), e [#1089](https://github.com/jtrecenti/juscraper/issues/1089). O juscraper entrega essas linhas como vieram, com o texto vazio; o código do documento (`cd_documento`) abre o arquivo com `baixar_sentenca`.
+*Fontes:* o [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima (README, "O que os testes mostraram"), e [#1089](https://github.com/jtrecenti/juscraper/issues/1089). O juscraper entrega essas linhas como vieram, com o texto vazio; o código do documento (`cd_documento`) abre o arquivo com `baixar_sentencas`.
 
 ### Ementa "pendente de liberação" no lugar do texto
 

@@ -10,6 +10,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjms.client import TJMSScraper
+from tests._baixar_um import baixar_um
 from tests._cjsg_integracao import FiltrosDoCjpgEsaj, conferir_relator_do_cjpg
 from tests.tjsp._arvore_integration import ARVORE_COLUNAS
 
@@ -46,8 +47,13 @@ def test_baixar_sentencas_da_primeira_linha_do_cjpg(scraper: TJMSScraper, cjpg_d
 @pytest.mark.integration
 def test_baixar_sentenca_pelos_codigos_da_primeira_linha(scraper: TJMSScraper, cjpg_dano_moral, tmp_path):
     linha = cjpg_dano_moral.iloc[0]
-    caminho = scraper.baixar_sentenca(
-        linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, diretorio=str(tmp_path)
+    caminho = baixar_um(
+        scraper.baixar_sentencas,
+        str(tmp_path),
+        cd_processo=linha.cd_processo,
+        cd_foro=linha.cd_foro,
+        cd_documento=linha.cd_documento,
+        nm_alias=linha.nm_alias,
     )
     assert Path(caminho).read_bytes().startswith(b"%PDF")
 

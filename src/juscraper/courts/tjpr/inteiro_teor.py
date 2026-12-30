@@ -184,7 +184,7 @@ def url_do_arquivo(resp: requests.Response, id_documento: str) -> str:
         raise PaginaInesperadaError(
             f"TJPR: o portal respondeu ao id_documento {id_documento} com outra página, que não é a da decisão.",
             tribunal="TJPR",
-            etapa="baixar_acordao",
+            etapa="baixar_acordaos",
             url=resp.url,
         )
     link = _ARQUIVO_RE.search(html)

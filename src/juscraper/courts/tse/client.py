@@ -294,7 +294,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
                 junta os nomes da lista ``assuntos`` da API. As demais
                 chaves da API saem com o nome dela (``siglaClasse``,
                 ``siglaTribunalJE``, ``partes``, ``publicacoes``...).
-                ``codigo_decisao`` baixa o PDF em :meth:`baixar_inteiro_teor`, e
+                ``codigo_decisao`` baixa o PDF em :meth:`baixar_inteiros_teores`, e
                 ``temInteiroTeorPDF`` (``"true"`` ou ``"false"``) diz se há um;
                 :meth:`baixar_inteiros_teores` recebe a tabela inteira.
 
@@ -403,40 +403,10 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
         """
         return _parse_mod.parse_registros(self._catalogo("normas", tribunal), "normas", _parse_mod.COLUNAS_NORMAS)
 
-    def baixar_inteiro_teor(
+    def _baixar_inteiro_teor(
         self, codigo_decisao: int | np.integer | float | str, diretorio: str | Path | None = None
     ) -> str:
-        """Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.
-
-        Um pedido por decisão, sem login nem captcha; o código basta para achar
-        a decisão, do TSE ou de um TRE. Pedidos seguidos guardam ``sleep_time``
-        entre si, também entre instâncias do raspador no mesmo processo. O PDF
-        que já está no destino (começa com ``%PDF-``) volta sem pedido; o
-        arquivo que não começa assim é baixado outra vez.
-
-        Args:
-            codigo_decisao: O ``codigoDecisao`` da busca, que também fecha o
-                link de inteiro teor (``.../rest/download/pdf/<codigo>``).
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                PDF vai para ``<diretorio>/inteiro_teor/<codigo_decisao>.pdf``.
-
-        Raises:
-            CodigoInvalidoError: Código que não é inteiro nem texto só de
-                dígitos, antes do pedido; subclasse de ``ValueError``. As três
-                exceções ficam em :mod:`juscraper.courts.tse.download`.
-            LimiteDeRequisicoesError: O serviço recusou o pedido por excesso
-                de requisições; espere e peça de novo.
-            InteiroTeorIndisponivelError: Resposta sem PDF, como a de código
-                que não existe; nada é gravado.
-
-        Returns:
-            Caminho do PDF gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tse = jus.scraper("tse")
-            >>> caminho = tse.baixar_inteiro_teor(3522031)
-        """
+        """Baixa o PDF de uma decisão e devolve o caminho; o que já está no destino volta sem pedido."""
         codigo = _download_mod.normalizar_codigo_decisao(codigo_decisao)
         destino = Path(diretorio or self.download_path) / "inteiro_teor" / f"{codigo}.pdf"
 
@@ -456,24 +426,30 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
         *,
         retomada: str | Path | None = None,
     ) -> pd.DataFrame:
-        """Baixa o PDF do inteiro teor de várias decisões, uma linha por decisão.
+        """Baixa o PDF do inteiro teor de decisões do TSE ou dos TREs, uma linha por decisão.
 
-        Chama :meth:`baixar_inteiro_teor` para cada código, na ordem da
-        entrada (10 s por decisão no default). A falha de uma decisão não
+        Um pedido por decisão, sem login nem captcha, na ordem da entrada; o
+        código basta para achar a decisão, do TSE ou de um TRE. Para uma só,
+        passe uma lista de um código. Pedidos seguidos guardam ``sleep_time``
+        (10 s no default) entre si, também entre instâncias do raspador no
+        mesmo processo. O arquivo no destino que não começa com ``%PDF-`` é
+        baixado outra vez. A falha de uma decisão não
         interrompe o lote; duas recusas seguidas por excesso de requisições, ou
         o erro ao gravar um PDF, encerram o lote, e as linhas seguintes saem com
         o mesmo motivo, sem pedido.
 
         Args:
             codigos_decisao: O DataFrame do :meth:`cjsg` (ou outro com a coluna
-                ``codigo_decisao``), ou os códigos, como em
-                :meth:`baixar_inteiro_teor`, numa lista ou coluna. O repetido,
+                ``codigo_decisao``), ou os códigos, numa lista ou coluna: o
+                ``codigoDecisao`` da busca, que também fecha o link de inteiro
+                teor (``.../rest/download/pdf/<codigo>``). O repetido,
                 como o que já está em ``diretorio``, sai com o caminho, sem
                 pedido. No DataFrame, a linha com ``temInteiroTeorPDF`` falso
                 (o das monocráticas e das sentenças, cujo texto já vem na busca)
                 sai ``nao_encontrado``, sem pedido; sem a coluna, ou com a
                 célula vazia, a decisão é pedida.
-            diretorio: Pasta de destino, como em :meth:`baixar_inteiro_teor`.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/inteiro_teor/<codigo_decisao>.pdf``.
             retomada: Pasta da coleta retomável. Repetir a chamada com a mesma
                 lista e a mesma pasta baixa só as linhas que faltam, que
                 falharam por motivo passageiro ou cujo PDF não está mais no
@@ -524,7 +500,7 @@ class TSEScraper(  # pylint: disable=too-many-ancestors
         chamada = Chamada("TSE", "TSEScraper.baixar_inteiros_teores")
         baixadas = baixar_em_lote(
             tabela[~sem_pdf],
-            lambda linha: self.baixar_inteiro_teor(linha.codigo_decisao, inp.diretorio),
+            lambda linha: self._baixar_inteiro_teor(linha.codigo_decisao, inp.diretorio),
             _LOTE_INTEIRO_TEOR,
             chamada,
             inp=inp,

@@ -110,7 +110,7 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
                 "do acesso, que o raspador não resolve. Aguarde antes de tentar de novo, com sleep_time maior."
             ),
         )
-    raise erro_sem_documento("TJSC", "baixar_acordao", resposta, id_jurisprudencia)
+    raise erro_sem_documento("TJSC", "baixar_acordaos", resposta, id_jurisprudencia)
 
 
 LOTE_ACORDAOS = DownloadEmLote(colunas=("id_jurisprudencia",), logger=logger, sinal_nao_encontrado=_SEM_DOCUMENTO)

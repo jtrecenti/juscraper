@@ -127,20 +127,19 @@ def test_heranca_e_stubs_na_cobertura():
     grupos = tabela_cobertura.cobertura()
     # TJAC herda o cpopg do mixin eSAJ, o cjsg da base eSAJ e o download de acórdão da base de movimentação.
     assert grupos["tribunais"]["tjac"] == [
-        "cpopg", "cposg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
+        "cpopg", "cposg", "cjsg", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJAL, idem, com a consulta de 2º grau em cposg5/ (#467).
     assert grupos["tribunais"]["tjal"] == [
-        "cpopg", "cposg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
+        "cpopg", "cposg", "cjsg", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJAM, idem, com a consulta de 2º grau em cposgcr/ (#468).
     assert grupos["tribunais"]["tjam"] == [
-        "cpopg", "cposg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo", "vinculos",
+        "cpopg", "cposg", "cjsg", "baixar_acordaos_por_processo", "vinculos",
     ]
     # TJMG implementa cposg; o cpopg dele é stub.
     assert grupos["tribunais"]["tjmg"] == [
-        "cposg", "cjsg", "cjpg", "baixar_acordao", "baixar_acordaos", "baixar_sentenca", "baixar_sentencas",
-        "vinculos",
+        "cposg", "cjsg", "cjpg", "baixar_acordaos", "baixar_sentencas", "vinculos",
     ]
     # TRF1 recebe o cpopg, o cposg e o vinculos da base ``_pje_api``.
     assert grupos["tribunais"]["trf1"] == ["cpopg", "cposg", "vinculos"]
@@ -164,7 +163,7 @@ def test_check_reprova_tabela_desatualizada(tmp_path, monkeypatch):
     texto = arquivo.read_text(encoding="utf-8")
     assert texto.startswith("antes\n")
     assert texto.endswith("\ndepois\n")
-    baixados = "baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos"
+    baixados = "baixar_acordaos, baixar_sentencas, vinculos"
     assert f"| TJMG     | cposg, cjsg, cjpg, {baixados} |" in texto
     resumo = readme.read_text(encoding="utf-8")
     assert resumo.startswith("antes\n")
@@ -187,17 +186,16 @@ def test_json(capsys):
     assert saida == tabela_cobertura.em_exibicao(tabela_cobertura.cobertura())
     # Na ordem e com os nomes das tabelas: STF primeiro, TRFs no fim, agregadores com o nome exibido.
     metodos_stf = [
-        "baixar_acordaos", "baixar_documento_audiencia", "baixar_documentos_audiencias", "baixar_peca", "baixar_pecas",
-        "consultar_processos", "contar_decisoes", "listar_audiencias", "listar_decisoes", "listar_estatisticas",
+        "baixar_acordaos", "baixar_documentos_audiencias", "baixar_pecas", "consultar_processos",
+        "contar_decisoes", "listar_audiencias", "listar_decisoes", "listar_estatisticas",
         "listar_facetas", "listar_informativos", "listar_noticias", "listar_pecas",
     ]
     assert saida["tribunais"][0] == {"sigla": "stf", "nome": "STF", "metodos": metodos_stf}
     # Os catálogos ``listar_*`` do TSE são auxiliares e ficam fora da linha.
-    metodos_tse = ["cjsg", "baixar_inteiro_teor", "baixar_inteiros_teores"]
+    metodos_tse = ["cjsg", "baixar_inteiros_teores"]
     assert saida["tribunais"][1] == {"sigla": "tse", "nome": "TSE", "metodos": metodos_tse}
     metodos_stm = [
         "cjsg",
-        "baixar_inteiro_teor",
         "baixar_inteiros_teores",
         "baixar_modais",
         "listar_processos",
@@ -207,6 +205,6 @@ def test_json(capsys):
     ]
     assert saida["tribunais"][2] == {"sigla": "stm", "nome": "STM", "metodos": metodos_stm}
     assert saida["tribunais"][-1]["sigla"] == "trf6"
-    metodos_trf3 = ["cpopg", "cposg", "cjsg", "baixar_acordao", "baixar_acordaos", "vinculos"]
+    metodos_trf3 = ["cpopg", "cposg", "cjsg", "baixar_acordaos", "vinculos"]
     assert {"sigla": "trf3", "nome": "TRF3", "metodos": metodos_trf3} in saida["tribunais"]
     assert {"sigla": "comunica_cnj", "nome": "ComunicaCNJ", "metodos": ["listar_comunicacoes"]} in saida["agregadores"]

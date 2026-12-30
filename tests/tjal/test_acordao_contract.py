@@ -1,4 +1,4 @@
-"""Contratos de ``baixar_acordao_por_processo`` no TJAL, pela movimentação do processo.
+"""Contratos de ``baixar_acordaos_por_processo`` no TJAL, pela movimentação do processo.
 
 A consulta de 2º grau do TJAL está em ``cposg5/``: ``cposg/open.do`` serve a
 casca Next.js do "Portal de Serviços" (sonda de 11/12/2026), e a rota direta
@@ -37,6 +37,7 @@ from juscraper.courts._esaj.acordao import (
     RespostaInesperadaError,
 )
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
+from tests._baixar_um import baixar_um
 from tests._helpers import (
     PDF_FALSO,
     chamadas_para,
@@ -66,7 +67,7 @@ def tjal(tmp_path, mocker):
 def test_baixa_acordao_da_apelacao_pelo_cposg5(tjal, tmp_path):
     registrar_rota_acordao("tjal", "apelacao", BASE, CPOSG)
 
-    caminho = tjal.baixar_acordao_por_processo(APELACAO, JULGAMENTO)
+    caminho = baixar_um(tjal.baixar_acordaos_por_processo, processo=APELACAO, data_julgamento=JULGAMENTO)
 
     assert caminho == str(tmp_path / "acordaos" / "07241258320258020001_P0000C1QZ0000_23.pdf")
     assert Path(caminho).read_bytes() == PDF_FALSO
@@ -92,7 +93,7 @@ def test_pagina_sem_movimentacoes_nem_container_ajax_levanta_resposta_inesperada
     registrar_rota_acordao("tjal", "apelacao", BASE, CPOSG)
 
     with pytest.raises(RespostaInesperadaError, match="sem a tabela de movimentações") as erro:
-        tjal.baixar_acordao_por_processo(APELACAO, JULGAMENTO)
+        baixar_um(tjal.baixar_acordaos_por_processo, processo=APELACAO, data_julgamento=JULGAMENTO)
 
     assert erro.value.motivo == "resposta_inesperada"
     assert not chamadas_para("carregarMovimentacoesAjax.do")
@@ -103,7 +104,7 @@ def test_pula_documento_com_senha_antes_do_acordao_e_avisa(tjal, caplog):
     registrar_rota_acordao("tjal", "apelacao", BASE, CPOSG)
 
     with caplog.at_level(logging.WARNING, logger="juscraper._esaj.acordao"):
-        tjal.baixar_acordao_por_processo(APELACAO, JULGAMENTO)
+        baixar_um(tjal.baixar_acordaos_por_processo, processo=APELACAO, data_julgamento=JULGAMENTO)
 
     verificados = [params_enviados(r)["cdDocumento"] for r in chamadas_para("verificarAcessoMovimentacao.do")]
     assert verificados == ["22", "23"]
@@ -117,7 +118,7 @@ def test_pula_documento_com_senha_antes_do_acordao_e_avisa(tjal, caplog):
 def test_embargos_baixa_o_acordao_do_incidente(tjal):
     registrar_rota_acordao("tjal", "embargos", BASE, CPOSG)
 
-    caminho = tjal.baixar_acordao_por_processo(EMBARGOS, JULGAMENTO)
+    caminho = baixar_um(tjal.baixar_acordaos_por_processo, processo=EMBARGOS, data_julgamento=JULGAMENTO)
 
     assert caminho.endswith("07412012320258020001_P0000BOEZ12KW_24.pdf")
     abertos = sorted(params_enviados(r)["processo.codigo"] for r in chamadas_para("show.do"))
@@ -129,7 +130,7 @@ def test_acordao_atras_da_senha_explica_e_nao_grava(tjal, tmp_path):
     registrar_rota_acordao("tjal", "com_senha", BASE, CPOSG)
 
     with pytest.raises(AcordaoNaoEncontradoError, match=r"24/09/2026.*2 pede\(m\) a senha do processo") as erro:
-        tjal.baixar_acordao_por_processo(COM_SENHA, "24/09/2026")
+        baixar_um(tjal.baixar_acordaos_por_processo, processo=COM_SENHA, data_julgamento="24/09/2026")
 
     assert erro.value.motivo == "sem_acordao"
     assert not (tmp_path / "acordaos").exists()
@@ -141,7 +142,7 @@ def test_processo_fora_da_consulta_publica(tjal):
     registrar_rota_acordao("tjal", "sem_informacoes", BASE, CPOSG)
 
     with pytest.raises(ProcessoNaoEncontradoError, match="segredo de justiça") as erro:
-        tjal.baixar_acordao_por_processo(SEM_INFORMACOES, "01/01/2026")
+        baixar_um(tjal.baixar_acordaos_por_processo, processo=SEM_INFORMACOES, data_julgamento="01/01/2026")
 
     assert erro.value.motivo == "nao_encontrado"
 
@@ -171,5 +172,4 @@ def test_baixar_acordaos_por_processo_devolve_caminho_e_motivo_por_linha(tjal):
 
 def test_tjal_nao_oferece_a_rota_direta_do_cd_acordao(tjal):
     """``cjsg/getArquivo.do`` pede reCAPTCHA no TJAL: só a rota pela movimentação."""
-    assert not hasattr(tjal, "baixar_acordao")
     assert not hasattr(tjal, "baixar_acordaos")

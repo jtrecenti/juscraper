@@ -550,35 +550,8 @@ class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin, PublicacoesMixin):
         )
         return df
 
-    def baixar_peca(self, url_peca: str, diretorio: str | Path | None = None) -> str:
-        """Baixa o PDF de uma peça dos autos, a de uma linha do :meth:`listar_pecas`.
-
-        O PDF que já está no destino volta sem pedido.
-
-        Args:
-            url_peca: A coluna ``url_peca`` do :meth:`listar_pecas`.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                PDF vai para ``<diretorio>/pecas/<incidente>_<id_peca>.pdf``.
-
-        Raises:
-            EntradaInvalidaError: Endereço fora desse formato, como a célula
-                vazia; antes do pedido. Subclasse de ``ValueError``.
-            PecaIndisponivelError: O STF respondeu sem PDF, como na peça de
-                acesso restrito; nada é gravado.
-            WafChallengeError: O WAF desafia de novo logo depois da renovação do
-                cookie, ou o cookie não pôde ser obtido.
-            ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
-            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
-
-        Returns:
-            Caminho do PDF gravado.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> stf = jus.scraper("stf")
-            >>> pecas = stf.listar_pecas("ADI 3220")
-            >>> caminho = stf.baixar_peca(pecas["url_peca"].dropna().iloc[0])
-        """
+    def _baixar_peca(self, url_peca: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o PDF de uma peça e devolve o caminho; o que já está no destino volta sem pedido."""
         url, nome = _pecas_mod.endereco_e_nome(url_peca)
         destino = Path(diretorio or self.download_path) / "pecas" / nome
         return _core_download.baixar_arquivo(
@@ -588,15 +561,18 @@ class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin, PublicacoesMixin):
     def baixar_pecas(
         self, pecas: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
     ) -> pd.DataFrame:
-        """Baixa o PDF de cada linha do :meth:`listar_pecas`; ver :meth:`baixar_peca`.
+        """Baixa o PDF de cada linha do :meth:`listar_pecas`.
 
         Baixa todas as linhas que recebe: filtre antes a tabela pelas peças que
-        quer. A linha cujo PDF já está em ``diretorio`` não faz pedido, e a
-        falha de uma linha não interrompe o lote.
+        quer (para uma peça só, passe uma linha: ``pecas.head(1)``). A
+        linha cujo PDF já está em ``diretorio`` não faz pedido, e a falha de uma
+        linha não interrompe o lote.
 
         Args:
-            pecas: Saída de :meth:`listar_pecas`, inteira ou filtrada, ou tabela com a coluna ``url_peca``.
-            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            pecas: Saída de :meth:`listar_pecas`, inteira ou filtrada, ou tabela com a coluna
+                ``url_peca`` (``pd.DataFrame({"url_peca": [...]})``).
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/pecas/<incidente>_<id_peca>.pdf``.
             retomada: Pasta da coleta retomável: repetir a chamada pede só as
                 linhas que faltam, que falharam por motivo passageiro ou cujo
                 PDF não está mais no caminho gravado.
@@ -626,7 +602,7 @@ class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin, PublicacoesMixin):
         inp = _schemas.InputBaixarPecasSTF(pecas=pecas, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
             inp.pecas,
-            lambda linha: self.baixar_peca(linha.url_peca, inp.diretorio),
+            lambda linha: self._baixar_peca(linha.url_peca, inp.diretorio),
             _LOTE_PECAS,
             Chamada("STF", "STFScraper.baixar_pecas"),
             inp=inp,
