@@ -45,15 +45,13 @@ class LacunaDaBusca:
 
         O período na data que não é a da medição ganha ``_DO_JULGAMENTO_A_PUBLICACAO``.
         """
-        folga = _DO_JULGAMENTO_A_PUBLICACAO
-        antes, depois = (folga, timedelta()) if self.data == "julgamento" else (timedelta(), folga)
-        outra = "publicacao" if self.data == "julgamento" else "julgamento"
-        return self._toca(entrada, self.data) and self._toca(entrada, outra, antes, depois)
+        return self._toca(entrada, "julgamento") and self._toca(entrada, "publicacao")
 
-    def _toca(
-        self, entrada: object, data: str, antes: timedelta = timedelta(), depois: timedelta = timedelta()
-    ) -> bool:
-        """Se o período pedido em ``data``, alargado, toca a lacuna; o lado sem data, ou com data ilegível, é aberto."""
+    def _toca(self, entrada: object, data: str) -> bool:
+        """Se o período pedido em ``data`` toca a lacuna; o lado sem data, ou com data ilegível, é aberto."""
+        folga = timedelta() if data == self.data else _DO_JULGAMENTO_A_PUBLICACAO
+        # A publicação vem depois do julgamento: a folga recua o início dela ou adia o fim dele.
+        antes, depois = (folga, timedelta()) if data == "publicacao" else (timedelta(), folga)
         de = _datas.ler_data_usuario(getattr(entrada, f"data_{data}_inicio", None))
         ate = _datas.ler_data_usuario(getattr(entrada, f"data_{data}_fim", None))
         return (ate is None or ate + depois >= self.inicio) and (

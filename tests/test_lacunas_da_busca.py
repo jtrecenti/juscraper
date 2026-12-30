@@ -106,10 +106,8 @@ def test_cjsg_avisa_uma_vez_antes_do_primeiro_pedido(sigla, mocker):
 def test_cjsg_nao_avisa_no_periodo_anterior_as_lacunas(sigla, mocker):
     raspador = _raspador(sigla, mocker)
     vespera = min(lacuna.inicio for lacuna in raspador.LACUNAS_CJSG) - timedelta(days=31)
-    campo = "data_julgamento_fim"
-    if campo not in raspador.INPUT_CJSG.model_fields:
-        campo = "data_publicacao_fim"
-    filtros = {campo: vespera, campo.replace("_fim", "_inicio"): vespera - timedelta(days=30)}
+    data = "julgamento" if "data_julgamento_fim" in raspador.INPUT_CJSG.model_fields else "publicacao"
+    filtros = {f"data_{data}_inicio": vespera - timedelta(days=30), f"data_{data}_fim": vespera}
 
     assert _avisos(lambda: raspador.cjsg("dano moral", paginas=1, **filtros)) == []
 
