@@ -77,7 +77,27 @@ def test_recusa_do_token_tenta_outro_com_novo_uuid(tmp_path, mocker, pausas):
 
 
 @responses.activate
+def test_a_pausa_vem_antes_do_token(tmp_path, mocker, pausas):
+    """O token vale poucos minutos: a busca refeita espera o ``sleep_time`` antes de gerá-lo, e não com ele na mão."""
+    proximo = tokens_numerados()
+    esperas_no_token = []
+
+    def token() -> str:
+        esperas_no_token.append(sum(pausas))
+        return str(proximo())
+
+    trocar_o_recaptcha(mocker, token)
+    registrar_recusa()
+
+    with pytest.warns(UserWarning, match="captcha_esgotado"):
+        jus.scraper("tjms", sleep_time=180, download_path=str(tmp_path)).cpopg_download(CPOPG_CNJ)
+
+    assert esperas_no_token == [180 * n for n in range(TOKENS_POR_RECUSA)]
+    assert sum(pausas) == esperas_no_token[-1]
+
+
 @pytest.mark.usefixtures("pausas")
+@responses.activate
 def test_recusas_seguidas_saem_captcha_esgotado_e_encerram_o_lote(tmp_path, mocker):
     """Cada busca tenta ``TOKENS_POR_RECUSA`` tokens; dois processos seguidos sem token aceito encerram o lote."""
     trocar_o_recaptcha(mocker, tokens_numerados())

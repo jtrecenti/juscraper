@@ -13,10 +13,11 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from functools import cached_property, partial
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, NamedTuple, Protocol
+from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Protocol
 from urllib.parse import urljoin
 
 from juscraper.common.sob_demanda import requests
@@ -109,7 +110,7 @@ _BOTAO_EXIBIR = re.compile(r"""<div\b[^>]*\sid=["']containerExibirMovimentacoes[
 class _Portal:
     """O eSAJ de um tribunal no download: a sessão, a raiz e as conferências das páginas.
 
-    ``get`` é o GET da sessão com o timeout do eSAJ e a pausa do raspador: um
+    ``pausa`` é o intervalo do raspador, e :meth:`get`, o GET que a cumpre: um
     processo custa vários pedidos (a busca, cada ``show.do`` e uma página a
     cada cinco movimentações), e ``sleep_time`` separa pedidos, não processos.
 
@@ -119,10 +120,15 @@ class _Portal:
     """
 
     sessao: requests.Session
-    get: Callable[..., requests.Response]
+    pausa: Callable[[], AbstractContextManager[None]]
     url_base: str
     tribunal: str
     rota: str
+
+    def get(self, url: str, **kwargs: Any) -> requests.Response:
+        """GET com o timeout do eSAJ, a ``sleep_time`` ou mais do pedido anterior."""
+        with self.pausa():
+            return self.sessao.get(url, timeout=_TIMEOUT, **kwargs)
 
     @property
     def rota_das_movimentacoes(self) -> str:
@@ -176,10 +182,8 @@ class DownloadDoCpopg:
     @cached_property
     def portal(self) -> _Portal:
         raspador = self.raspador
-        get = raspador.intervalo_entre_pedidos.em_cada(
-            raspador.sleep_time, partial(raspador.session.get, timeout=_TIMEOUT)
-        )
-        return _Portal(raspador.session, get, raspador.BASE_URL, raspador.TRIBUNAL_NAME, raspador.CPOPG_PATH)
+        pausa = partial(raspador.intervalo_entre_pedidos.pedido, raspador.sleep_time)
+        return _Portal(raspador.session, pausa, raspador.BASE_URL, raspador.TRIBUNAL_NAME, raspador.CPOPG_PATH)
 
 
 class _BuscaLida(NamedTuple):
@@ -366,8 +370,8 @@ def baixar_um_cpopg(id_cnj: str, lote: DownloadDoCpopg) -> str:
     Args:
         id_cnj: Número CNJ do processo.
         lote: O raspador, a pasta, as opções e o que o lote acumula
-            (:class:`DownloadDoCpopg`). A pausa entre tentativas, e o
-            intervalo mínimo do fim do processo anterior ao começo deste, são
+            (:class:`DownloadDoCpopg`). A pausa entre tentativas e o
+            intervalo mínimo entre os pedidos, também os deste processo, são
             os do raspador.
 
     Returns:
@@ -450,7 +454,10 @@ def _buscar(portal: _Portal, id_limpo: str, captcha: RecaptchaDoCpopg | None) ->
     if captcha is None:
         return _pedir_busca(portal, parametros)
     for tentativa in range(TOKENS_POR_RECUSA):
-        resposta, doc = _pedir_busca(portal, {**parametros, **captcha.campos(portal.sessao, renovar=tentativa > 0)})
+        # A espera vem antes do token, que vale poucos minutos e vai direto do Chrome para a busca.
+        with portal.pausa():
+            campos = captcha.campos(portal.sessao, renovar=tentativa > 0)
+            resposta, doc = _pedir_busca(portal, {**parametros, **campos})
         if not _recusada(portal, doc, resposta.text, captcha):
             return resposta, doc
         logger.warning("Processo %s: o %s recusou o token do CAPTCHA (tentativa %d).", id_limpo, portal.tribunal,
