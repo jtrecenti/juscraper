@@ -56,7 +56,7 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     #: O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o ``HTTPScraper`` não
     #: repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
     #: 2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s. A página de 500
-    #: documentos do inteiro teor leva até 26 s (30/12/2026); o prazo de 120 s, o do TRF2 e do TRF4, é a folga.
+    #: documentos do inteiro teor leva até 26 s (30/12/2026); o resto do prazo é folga.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         PERFIL_BUSCA: RequestPolicy(timeout=120, retry_on_timeout=True, retry_on_connection_error=True),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),

@@ -14,17 +14,16 @@ from .schemas import TIPOS_DOCUMENTO, InputCJSGTJSC
 CONTROLADOR_URL = "https://eprocwebcon.tjsc.jus.br/consulta1g/externo_controlador.php"
 # O formulário oferece até 100 por página (``selTamanhoPagina``), e o servidor aceita mais. Medido em 30/12/2026, no
 # inteiro teor, a busca mais pesada: 500 documentos vieram em 14 a 26 s, com 17 a 25,5 MB; 250, em 7 a 9 s, com 10 a
-# 14 MB; e 100, em 6 s, com 5 MB. Quase todo o tempo é a espera pela resposta. Com 500, a janela de até 500 vem num
-# pedido só, em que a ordem instável dos empates de data não perde nem repete documento; com 250, viria em dois. O campo
-# ``numResultadosPorPagina`` o portal ignora.
+# 14 MB; e 100, em 6 s, com 5 MB. O campo ``numResultadosPorPagina`` o portal ignora.
 RESULTS_PER_PAGE = 500
-# Acima disto, a busca inteira se divide por data de julgamento, e cada janela cabe numa página: o portal não corta a
-# busca (a página 468 de "dano moral" veio cheia, em 30/12/2026), mas a decisão que troca de página obrigaria a
-# repassar a busca toda. Simulação de 30/12/2026, com três distribuições das 234 mil decisões desse termo por ano e
-# troca de ordem em 30% das viradas de página dentro de um dia (2 das 7 medidas entre 10 e 21/03/2025): de 920 a 1.090
-# pedidos com janelas de até 500, contra 2.345 sem dividir. Entre 500 e 1.000 decisões, dividir custa 1 ou 2 pedidos a
-# mais, ou uns 7 se todas são dos últimos anos e a busca não tem data inicial.
-LIMITE_DA_JANELA = 500
+# Acima de uma página, a busca inteira se divide por data de julgamento: na janela que vem num pedido só, a ordem
+# instável dos empates de data não perde nem repete documento. O portal não corta a busca (a página 468 de "dano moral"
+# veio cheia, em 30/12/2026), mas, sem dividir, a decisão que troca de página obriga a repassar a busca toda. Simulação
+# de 30/12/2026, com três distribuições das 234 mil decisões desse termo por ano e troca de ordem em 30% das viradas de
+# página dentro de um dia (2 das 7 medidas entre 10 e 21/03/2025): de 920 a 1.090 pedidos com janelas de até 500, contra
+# 2.345 sem dividir. Entre 500 e 1.000 decisões, dividir custa 1 ou 2 pedidos a mais, ou uns 7 se todas são dos últimos
+# anos e a busca não tem data inicial.
+LIMITE_DA_JANELA = RESULTS_PER_PAGE
 # Início das janelas. As decisões de antes (uma dúzia por década, mais as gravadas em 01/01/1900) e as sem data de
 # julgamento, que nenhum filtro de data alcança (95 das 234.289 de "dano moral"; 340.772 das 3.966.815 de "direito" no
 # inteiro teor), estão nas últimas páginas da busca, e saem de lá.
