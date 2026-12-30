@@ -38,6 +38,8 @@ from juscraper.aggregators.pdpj.parse import (
 from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
 from juscraper.courts.stf.audiencias import parse_audiencias, tabela_de_audiencias
+from juscraper.courts.stf.estatisticas import COLUNAS_ESTATISTICAS, parse_estatisticas
+from juscraper.courts.stf.informativos import parse_informativos
 from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
 from juscraper.courts.stf.processos import ler_processo, parse_cabecalho, tabelas_dos_processos
@@ -544,6 +546,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("stf", "listar_facetas"): Leitura(_json_solto, parse_facetas),
+    ("stf", "listar_estatisticas"): Leitura(
+        lambda arquivo: (arquivo.read_bytes(), arquivo.stem),
+        lambda conteudo, serie: tabela(parse_estatisticas(conteudo, serie), COLUNAS_ESTATISTICAS),
+    ),
+    ("stf", "listar_informativos"): Leitura(lambda arquivo: (arquivo.read_bytes(),), parse_informativos),
     ("stf", "listar_pecas"): Leitura(
         lambda arquivo: (_texto(arquivo), "2224694"),
         lambda html, incidente: tabela(parse_pecas(html, incidente), COLUNAS_PECAS),

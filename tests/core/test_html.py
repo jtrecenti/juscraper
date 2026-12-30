@@ -249,6 +249,12 @@ _PARSERS_DO_LXML = {
 }
 
 
+_LEEM_COM_O_LXML = {
+    "core/html.py": "o próprio parser de HTML",
+    "core/planilha.py": "o XML do .xlsx, que não é HTML: sem recover, o lxml levanta no XML cortado",
+}
+
+
 def test_so_core_html_chama_o_parser_do_lxml():
     """O parser chamado direto não teria o teto nem a conferência do corte.
 
@@ -257,7 +263,7 @@ def test_so_core_html_chama_o_parser_do_lxml():
     achados = [
         f"{rel}:{no.lineno} {nome}"
         for rel, arvore in arvores_do_pacote().items()
-        if rel != "core/html.py"
+        if rel not in _LEEM_COM_O_LXML
         for no in nos_da_arvore(arvore)
         if isinstance(no, ast.Call) and (nome := nome_chamado(no)) in _PARSERS_DO_LXML
     ]

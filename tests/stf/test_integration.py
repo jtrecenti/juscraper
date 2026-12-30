@@ -114,6 +114,27 @@ def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):
     assert stf.baixar_peca(baixadas["url_peca"].iloc[0], tmp_path) == baixadas["caminho_peca"].iloc[0]
 
 
+def test_listar_informativos_ao_vivo(stf):
+    """Em 27/12/2026, a planilha tinha 11.674 julgados, do nº 1 ao nº 1.241."""
+    df = stf.listar_informativos()
+
+    assert len(df) >= 11_674
+    assert df["informativo"].min() == 1
+    assert df["informativo"].max() >= 1_241
+    assert df["data_julgamento"].isna().sum() <= 5
+
+
+@pytest.mark.parametrize(("serie", "indicador", "ano", "total"), [
+    ("movimento", "distribuidos", 2007, 112_938),
+    ("classes", "protocolados", 2007, 108_038),
+    ("controle_concentrado", "decisoes_finais", 2020, 732),
+])
+def test_listar_estatisticas_ao_vivo(stf, serie, indicador, ano, total):
+    """Os números de anos encerrados, lidos nos arquivos em 27/12/2026; o STF pode corrigi-los."""
+    df = stf.listar_estatisticas(serie)
+    assert df.loc[(df["indicador"] == indicador) & (df["ano"] == ano), "n"].sum() == pytest.approx(total, rel=0.02)
+
+
 def test_consultar_processos_ao_vivo(stf):
     """A ADI 4, encerrada: as cinco abas batem com o sample, e o incidente que não existe sai numa linha."""
     with pytest.warns(UserWarning, match="nao_encontrado"):
