@@ -304,7 +304,7 @@ def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
         'dataJulgamentoFim': inp.data_julgamento_fim or '',
         'dataPublicacaoInicio': inp.data_publicacao_inicio or '',
         'dataPublicacaoFim': inp.data_publicacao_fim or '',
-        'processo': '',
+        'processo': inp.numero_processo or '',
         'acordao': '',
         'idComarca': '',
         'idRelator': '',
