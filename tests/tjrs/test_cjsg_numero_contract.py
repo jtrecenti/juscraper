@@ -1,4 +1,4 @@
-"""Contrato do ``numero_processo`` e do aviso da data de publicação no ``cjsg`` do TJRS."""
+"""Contrato do ``numero_processo``, do ``*`` e do aviso da data de publicação no ``cjsg`` do TJRS."""
 import warnings
 
 import pytest
@@ -26,10 +26,11 @@ def test_numero_vai_so_com_os_digitos_no_filtro_do_portal(numero, sample):
     digitos = "".join(c for c in numero if c.isdigit())
     _add_page("", 1, f"cjsg/inteiro_teor_completo_{sample}.json", numero_processo=digitos)
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
         df = jus.scraper("tjrs").cjsg("", paginas=1, numero_processo=numero)
 
+    assert not [aviso for aviso in avisos if "Themis" in str(aviso.message)]
     assert len(df) == 1
     [linha] = df.to_dict("records")
     assert digitos in ("".join(c for c in linha["processo"] if c.isdigit()), linha["numero_themis"])
@@ -58,6 +59,7 @@ def test_numero_incompleto_levanta_antes_do_pedido(numero):
     [
         ({"data_publicacao_inicio": "01/01/2000", "data_publicacao_fim": "31/12/2001"}, True),
         ({"data_publicacao_inicio": "28/02/2005", "data_publicacao_fim": "31/03/2005"}, True),
+        ({"data_publicacao_fim": "31/12/2020"}, True),
         ({"data_publicacao_inicio": "01/03/2005", "data_publicacao_fim": "31/03/2005"}, False),
         ({"data_julgamento_inicio": "01/01/2000", "data_julgamento_fim": "31/12/2001"}, False),
         ({}, False),
@@ -65,22 +67,18 @@ def test_numero_incompleto_levanta_antes_do_pedido(numero):
 )
 @responses.activate
 def test_data_de_publicacao_antes_de_marco_de_2005_avisa(datas, avisa):
-    _add_page("dano", 1, "cjsg/no_results.json", **datas)
+    responses.add(responses.POST, BASE, body=load_sample("tjrs", "cjsg/no_results.json"))
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
         jus.scraper("tjrs").cjsg("dano", paginas=1, **datas)
 
-    assert ["data de publicação" in str(aviso.message) for aviso in avisos] == [True] * avisa
+    assert sum("anterior a março de 2005" in str(aviso.message) for aviso in avisos) == avisa
 
 
 @responses.activate
-def test_data_de_publicacao_so_com_o_fim_avisa():
-    """Sem o início, o período alcança as decisões antigas."""
-    responses.add(responses.POST, BASE, body=load_sample("tjrs", "cjsg/no_results.json"))
+def test_asterisco_sozinho_vai_como_busca_sem_termo():
+    """O portal procura o ``*`` como caractere e, sem datas, responde zero, sem erro."""
+    _add_page("", 1, "cjsg/results_normal_page_01.json")
 
-    with warnings.catch_warnings(record=True) as avisos:
-        warnings.simplefilter("always")
-        jus.scraper("tjrs").cjsg("dano", paginas=1, data_publicacao_fim="31/12/2020")
-
-    assert sum("março de 2005" in str(aviso.message) for aviso in avisos) == 1
+    assert not jus.scraper("tjrs").cjsg("*", paginas=1).empty

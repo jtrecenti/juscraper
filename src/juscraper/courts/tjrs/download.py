@@ -67,7 +67,9 @@ def build_cjsg_inner_payload(inp: InputCJSGTJRS, pagina_1based: int) -> dict:
         "realizando_pesquisa": "1",
         "pagina_atual": str(pagina_1based),
         "start": "0",
-        "q_palavra_chave": inp.pesquisa,
+        # O asterisco sozinho vai como a busca sem termo: o portal o procura como caractere, e sem datas ele dá zero,
+        # sem erro. Com novembro de 2025, os dois trazem as mesmas 67.402 decisões (27 e 30/12/2026).
+        "q_palavra_chave": "" if inp.pesquisa.strip() == "*" else inp.pesquisa,
         "conteudo_busca": _CONTEUDO_BUSCA[inp.buscar_em],
         "filtroComAExpressao": "",
         "filtroComQualquerPalavra": "",
@@ -214,10 +216,9 @@ def _avisar_do_numero_do_themis(inp: InputCJSGTJRS) -> None:
 
 def _avisar_da_publicacao(inp: InputCJSGTJRS) -> None:
     """Avisa que o filtro por data de publicação deixa de fora as decisões antigas, que não têm essa data."""
-    if not (inp.data_publicacao_inicio or inp.data_publicacao_fim):
-        return
+    # A busca só com o fim chega aqui com o início preenchido (01/01/1990).
     inicio = ler_data_usuario(inp.data_publicacao_inicio)
-    if inicio is not None and inicio >= _INICIO_DAS_PUBLICACOES:
+    if inicio is None or inicio >= _INICIO_DAS_PUBLICACOES:
         return
     avisar(
         "TJRS cjsg: quase nenhuma decisão anterior a março de 2005 tem data de publicação no portal, e o filtro por "
