@@ -76,6 +76,14 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de 
                retomada="coleta_protesto")
 ```
 
+## Processos longos no eSAJ
+
+No TJSP, a página do processo não traz as movimentações. O `cpopg` e o `cposg` as pedem à parte, de cinco em cinco, como faz o botão "Mais" do site: um processo com 145 movimentações custa 29 pedidos. O pedido leva só o código do processo e a posição na lista, sem um campo para o tamanho da página, e por isso não há como pedir menos vezes (29/12/2026).
+
+Cada pedido espera o `sleep_time` do raspador (0,5 segundo no TJSP) desde o fim do anterior, também dentro do mesmo processo. Antes, a pausa separava só os processos, e as 29 páginas saíam em cerca de 2 segundos. Com o valor padrão, elas somam uns 15 segundos de espera. A posição na lista continuou valendo depois de 60 segundos parada.
+
+Quem não precisa das movimentações as dispensa no `cpopg_download` com `baixar_movimentacoes=False`.
+
 ## A base do Justiça em Números guardada no computador
 
 A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arquivo da vez, e o arquivo, de 4 MB, com todos os anos e indicadores. Outra sessão custa um, o da página, até o CNJ publicar outro arquivo; com `atualizar=False`, nenhum ([CNJ: Justiça em Números](cnj.md)).

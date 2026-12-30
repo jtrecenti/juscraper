@@ -109,12 +109,17 @@ _BOTAO_EXIBIR = re.compile(r"""<div\b[^>]*\sid=["']containerExibirMovimentacoes[
 class _Portal:
     """O eSAJ de um tribunal no download: a sessão, a raiz e as conferências das páginas.
 
+    ``get`` é o GET da sessão com o timeout do eSAJ e a pausa do raspador: um
+    processo custa vários pedidos (a busca, cada ``show.do`` e uma página a
+    cada cinco movimentações), e ``sleep_time`` separa pedidos, não processos.
+
     O ``PaginaInesperadaError`` das conferências é falha passageira
     (:func:`~.tentativas.falha_passageira`): :func:`baixar_um_cpopg`
     refaz a busca, como na falha de rede.
     """
 
     sessao: requests.Session
+    get: Callable[..., requests.Response]
     url_base: str
     tribunal: str
     rota: str
@@ -171,7 +176,10 @@ class DownloadDoCpopg:
     @cached_property
     def portal(self) -> _Portal:
         raspador = self.raspador
-        return _Portal(raspador.session, raspador.BASE_URL, raspador.TRIBUNAL_NAME, raspador.CPOPG_PATH)
+        get = raspador.intervalo_entre_pedidos.em_cada(
+            raspador.sleep_time, partial(raspador.session.get, timeout=_TIMEOUT)
+        )
+        return _Portal(raspador.session, get, raspador.BASE_URL, raspador.TRIBUNAL_NAME, raspador.CPOPG_PATH)
 
 
 class _BuscaLida(NamedTuple):
@@ -233,7 +241,6 @@ class _PecasPublicas:
         """Grava em ``pasta_processo`` (ou na de :attr:`pasta`) o PDF de cada documento público de ``html``."""
         if self.pasta is not None:
             pasta_processo = Path(self.pasta, "cpopg", id_limpo)
-        self.intervalo.marcar_pedido()  # as movimentações em ``html``, que acabaram de chegar
 
         def get(url: str) -> requests.Response:
             with self.intervalo.pedido(self.sleep_time):
@@ -276,8 +283,8 @@ def baixar_cpopg(  # noqa: PLR0913 - as opções do lote só por nome, com o CAP
     Args:
         raspador: O raspador do tribunal: dele saem a sessão, a raiz do eSAJ,
             a sigla (nas mensagens de erro e no aviso) e a pausa, em segundos,
-            entre tentativas e o intervalo mínimo entre o fim de um processo e
-            o começo do seguinte e entre os pedidos de documento
+            entre tentativas e o intervalo mínimo entre o fim de um pedido e o
+            começo do seguinte, também dentro do mesmo processo
             (``intervalo_entre_pedidos``, que separa também as chamadas seguidas).
         inp: A entrada validada: ``id_cnj`` (os números CNJ dos processos),
             ``baixar_movimentacoes`` (com ``False``, não pede as movimentações)
@@ -455,7 +462,7 @@ def _buscar(portal: _Portal, id_limpo: str, captcha: RecaptchaDoCpopg | None) ->
 
 
 def _pedir_busca(portal: _Portal, parametros: dict[str, str]) -> tuple[requests.Response, HtmlElement]:
-    resposta = portal.sessao.get(f"{portal.url_base}{portal.rota}search.do", params=parametros, timeout=_TIMEOUT)
+    resposta = portal.get(f"{portal.url_base}{portal.rota}search.do", params=parametros)
     resposta.raise_for_status()
     verificar_bloqueio(resposta.text)
     return resposta, parse_html(resposta.text)
@@ -576,7 +583,7 @@ def _pede_senha(html: str) -> bool:
 def _show_do(portal: _Portal, url: str, id_limpo: str, codigo: str) -> str:
     """A página de um processo da listagem, conferida; status diferente de 200 levanta ``HTTPError``."""
     # urljoin junta base e href com barra simples; "//cpopg/show.do" dá 404.
-    resposta = portal.sessao.get(url, timeout=_TIMEOUT)
+    resposta = portal.get(url)
     if resposta.status_code != 200:
         raise requests.HTTPError(
             f"A consulta ao site falhou. Processo: {id_limpo}; código: {codigo}; "
@@ -715,7 +722,7 @@ def _pagina_movimentacoes(portal: _Portal, codigo_processo: str, cursor: str | N
     if cursor:
         parametros['cursor'] = cursor
     rota = portal.rota_das_movimentacoes
-    resposta = portal.sessao.get(f"{portal.url_base}{rota}", params=parametros, timeout=_TIMEOUT)
+    resposta = portal.get(f"{portal.url_base}{rota}", params=parametros)
     if resposta.status_code != 200:
         raise requests.HTTPError(
             f"Movimentações do processo {codigo_processo}: status code {resposta.status_code}.",

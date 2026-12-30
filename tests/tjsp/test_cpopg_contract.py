@@ -22,7 +22,15 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from tests._esaj._cpopg import TABELAS
-from tests._helpers import chamadas_para, linhas_com_none, load_sample, load_sample_bytes, params_enviados, trocar
+from tests._helpers import (
+    chamadas_para,
+    linhas_com_none,
+    load_sample,
+    load_sample_bytes,
+    params_enviados,
+    rotas_enviadas,
+    trocar,
+)
 from tests.tjsp._cpopg_contract import (
     CD_INCIDENTE,
     CNJ,
@@ -275,6 +283,21 @@ def test_cpopg_html_carrega_todas_as_paginas_de_movimentacoes(tmp_path, mocker):
     basicos = result["basicos"].iloc[0]
     assert basicos["processo"] == CNJ_INCIDENTE
     assert basicos["situacao"] == "Extinto"
+
+
+@responses.activate
+def test_cpopg_pausa_entre_os_pedidos_do_mesmo_processo(tmp_path, pausas):
+    """A busca, a página do processo e cada página de movimentações saem a ``sleep_time`` uma da outra."""
+    _registrar_busca_incidente()
+    _registrar_pagina_movimentacoes(1)
+    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
+    _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
+
+    assert jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0.5).cpopg_download(CNJ_INCIDENTE) == {}
+
+    pedidos = rotas_enviadas()
+    assert pedidos[-3:] == ["carregarMovimentacoesAjax.do"] * 3
+    assert pausas == [0.5] * (len(pedidos) - 1)
 
 
 @responses.activate
