@@ -121,6 +121,7 @@ TABELAS = [
     }),
     LinhaDeTabela("stf", "baixar_acordaos", {"inteiro_teor_url": ["abc", None]}),
     LinhaDeTabela("stf", "baixar_pecas", {"url_peca": ["abc", None]}),
+    LinhaDeTabela("stf", "baixar_documentos_audiencias", {"url_documento": ["abc", None]}),
     LinhaDeTabela("stm", "baixar_inteiros_teores", {"url_inteiro_teor": ["abc", None]}),
 ]
 

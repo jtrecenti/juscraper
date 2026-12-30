@@ -73,7 +73,7 @@ endpoints = ["existe", "cpopg", "documentos", "movimentos", "partes", "pesquisa"
 sigla = "stf"
 nome = "STF"
 tipo = "tribunal"
-endpoints = ["listar_decisoes", "contar_decisoes", "listar_facetas", "baixar_acordaos", "listar_pecas", "baixar_peca", "baixar_pecas"]
+endpoints = ["listar_decisoes", "contar_decisoes", "listar_facetas", "baixar_acordaos", "consultar_processos", "listar_pecas", "baixar_peca", "baixar_pecas", "listar_audiencias", "baixar_documento_audiencia", "baixar_documentos_audiencias"]
 
 [fontes.observacoes.listar_decisoes]
 estado = "funcionando"
@@ -894,7 +894,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjrs').cjsg(pesquisa='
 sigla = "tjsc"
 nome = "TJSC"
 tipo = "tribunal"
-endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos"]
+endpoints = ["cjsg", "baixar_acordao", "baixar_acordaos", "listar_diario"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"

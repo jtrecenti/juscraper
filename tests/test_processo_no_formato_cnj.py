@@ -47,6 +47,7 @@ FORA_DO_GATE: dict[tuple[str, str], str] = {
     ("stf", "baixar_pecas"): "o STF numera pela classe (ADI 3220), sem CNJ",
     ("stf", "listar_decisoes"): "o STF numera pela classe (Rcl 53688 AgR), sem CNJ",
     ("stf", "listar_pecas"): "o STF numera pela classe (ADI 3220), sem CNJ",
+    ("stf", "consultar_processos"): "o STF numera pela classe (ADI 3220); o CNJ sai em id_cnj",
     ("stm", "listar_processos"): "o STM guarda os processos anteriores ao CNJ em várias formas (273/93, 7/93-1)",
     ("tjpe", "cpopg"): "a página que não é o detalhe sai com ``processo`` vazio e o número pedido em ``id_cnj``",
     ("trf5", "cpopg"): "a página que não é o detalhe sai com ``processo`` vazio e o número pedido em ``id_cnj``",

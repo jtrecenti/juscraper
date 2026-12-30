@@ -255,6 +255,11 @@ ENTRADAS: list[Entrada] = [
         mesmo_que="stf-listar_decisoes",
     ),
     Entrada(
+        "stf", "consultar_processos", "https://portal.stf.jus.br/processos/detalhe.asp?incidente=1480210", "resultado",
+        "Página de acompanhamento processual do STF, com as abas que o método consultar_processos "
+        "organiza em tabelas.",
+    ),
+    Entrada(
         "stf", "listar_pecas",
         "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/"
         "ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694",
@@ -272,6 +277,23 @@ ENTRADAS: list[Entrada] = [
             mesmo_que="stf-listar_pecas",
         )
         for metodo, o_que in (("baixar_peca", "uma peça"), ("baixar_pecas", "as peças escolhidas"))
+    ),
+    Entrada(
+        "stf", "listar_audiencias",
+        "https://portal.stf.jus.br/audienciapublica/audienciaPublica.asp?tipo=realizada", "resultado",
+        "Lista de audiências públicas do STF, que o método listar_audiencias organiza numa tabela.",
+    ),
+    *(
+        Entrada(
+            "stf", metodo,
+            "https://portal.stf.jus.br/audienciapublica/audienciaPublica.asp?tipo=realizada", "resultado",
+            f"Lista de audiências públicas do STF: o método {metodo} baixa {o_que} dela.",
+            mesmo_que="stf-listar_audiencias",
+        )
+        for metodo, o_que in (
+            ("baixar_documento_audiencia", "um documento"),
+            ("baixar_documentos_audiencias", "os documentos escolhidos"),
+        )
     ),
     # TSE
     Entrada(

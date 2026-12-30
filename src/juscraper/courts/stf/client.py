@@ -1,4 +1,4 @@
-"""Raspador da busca de jurisprudência, dos PDFs dos acórdãos e das peças dos autos do STF."""
+"""Raspador da busca de jurisprudência, dos PDFs dos acórdãos, dos processos e das peças do STF."""
 from __future__ import annotations
 
 import logging
@@ -9,9 +9,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd, requests
-from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import BuscaRecusadaError
-from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.http import RequestPolicy
 from juscraper.utils.lote import (
     ColetaPorItem,
     DownloadEmLote,
@@ -21,6 +20,10 @@ from juscraper.utils.lote import (
     rotulo_da_linha,
 )
 from juscraper.utils.pagination._chamada import Chamada
+
+from .acompanhamento import AcompanhamentoSTFMixin
+from .listar_audiencias import AudienciasSTFMixin
+from .portal import HEADERS_DE_PAGINA
 
 if TYPE_CHECKING:
     from juscraper.common import celula as _celula
@@ -41,7 +44,6 @@ if TYPE_CHECKING:
     from . import pecas as _pecas_mod
     from . import schemas as _schemas
     from ._coleta import LimitesDatas
-    from .pecas import Pedido
     from .schemas import _InputFiltrosSTF
 else:
     _celula = modulo_sob_demanda("juscraper.common.celula")
@@ -132,10 +134,6 @@ def search_input(
     return entrada, limites
 
 
-# Tira os cabeçalhos da API de jurisprudência, que a sessão manda por padrão.
-_HEADERS_DE_PAGINA = {"Accept": "text/html,application/pdf,*/*;q=0.8", "Origin": None, "Referer": None}
-
-
 def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
     """A linha do processo sem peças a listar, com o texto da entrada em ``processo``."""
     return LinhasDoItem(
@@ -143,8 +141,8 @@ def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
     )
 
 
-class STFScraper(PastaDeDownloadMixin, HTTPScraper):
-    """Raspador do STF: a busca de jurisprudência, os PDFs dos acórdãos e as peças dos autos eletrônicos."""
+class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin):
+    """Raspador do STF: a jurisprudência, os PDFs dos acórdãos, o acompanhamento processual e as peças dos autos."""
 
     BASE_URL = BASE_URL
 
@@ -467,23 +465,9 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
                 url,
                 _waf.WafDoPortal(self._renovar_token_dos_autos, "STF"),
                 perfil=perfil,
-                headers=_HEADERS_DE_PAGINA,
+                headers=HEADERS_DE_PAGINA,
                 **kwargs,
             )
-
-    def _incidente(self, pedido: Pedido) -> str:
-        if pedido.incidente is not None:
-            return pedido.incidente
-        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            resposta = self._request_with_retry(
-                "GET",
-                _pecas_mod.BUSCA_POR_NUMERO_URL,
-                params={"classe": pedido.classe, "numeroProcesso": pedido.numero},
-                allow_redirects=False,
-                perfil="pecas",
-                headers=_HEADERS_DE_PAGINA,
-            )
-        return _pecas_mod.incidente_da_resposta(resposta, f"{pedido.classe} {pedido.numero}")
 
     def _pecas_do_processo(self, entrada: object) -> LinhasDoItem:
         """As peças de um processo, ou a linha com o motivo da falha."""

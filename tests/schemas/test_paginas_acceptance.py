@@ -40,8 +40,11 @@ TODOS = schemas_mapeados()
 SEARCH_CASES = [par for par in TODOS if issubclass(par.schema, PaginasMixin)]
 
 
-#: ``listar_*`` sem paginas: a lista vem inteira, num pedido por item da entrada ou, nas facetas, num so.
-_LISTA_INTEIRA = {"listar_indicadores", "listar_justica_em_numeros", "listar_facetas", "listar_pecas"}
+#: ``listar_*`` sem paginas: a lista vem inteira, num pedido por item da entrada, num so (facetas) ou
+#: nos tres das audiencias publicas do STF.
+_LISTA_INTEIRA = {
+    "listar_audiencias", "listar_facetas", "listar_indicadores", "listar_justica_em_numeros", "listar_pecas",
+}
 
 
 def _e_busca(endpoint: str) -> bool:
