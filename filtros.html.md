@@ -651,6 +651,27 @@ Filtros de `InputCposgTRF1`, passados por `**kwargs`.
 
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
+<a id="inputcjsgtrf2"></a>
+
+### TRF2: `cjsg`
+
+Filtros de `InputCJSGTRF2`, passados por `**kwargs`.
+
+* `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+* `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `count_only` (`bool`, padrão `False`). Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `processo` (`str | None`, padrão `None`). Número do processo, com ou sem a máscara.
+* `classe` (`str | list[str] | None`, padrão `None`). Classe, ou lista delas, [pelo nome da opção](api-conventions.html.md#id1), conferido na lista do formulário. O portal repete nomes que só diferem na caixa ou no acento: escrito exatamente como um deles, vai só ele; de outro jeito, vão todos.
+* `relator` (`str | list[str] | None`, padrão `None`). Relator (no primeiro grau, o magistrado), ou lista deles, [pelo nome da opção](api-conventions.html.md#id1), conferido na lista do formulário.
+* `orgao_julgador` (`str | list[str] | None`, padrão `None`). Órgão julgador, ou lista deles, [pelo nome da opção](api-conventions.html.md#id1), conferido na lista do formulário.
+* `buscar_em` (`Literal["inteiro_teor", "ementa", "caput"] | None`, padrão `'inteiro_teor'`). `inteiro_teor` inclui a ementa; `caput` é só o começo da ementa, com as palavras-chave. Fora do inteiro teor, faltam os documentos que o portal mostra sem ementa: quase todas as monocráticas e as decisões da Vice-Presidência e, no TRF4, quase todos os acórdãos das turmas recursais. `None` usa o padrão.
+* `tipo_documento` (`str | list[str] | None`, padrão `None`). Tipos de documento, [pelo nome da opção](api-conventions.html.md#id1): Acórdão, Decisão monocrática, Súmula, Despacho/Decisão da Vice-Presidência, Sentença. Sem valor, todos. O portal não tinha nenhuma súmula em 26/12/2026, e as sentenças são as poucas que ele guarda junto das turmas recursais.
+* `so_precedentes_relevantes` (`bool`, padrão `False`). Só os documentos que o tribunal marcou como precedente relevante.
+* `agrupar_resultados` (`bool`, padrão `False`). Junta os documentos que o portal considera repetidos, e mostra um de cada grupo. No site, a opção vem marcada, e a contagem do navegador sai menor que a daqui. A busca agrupada não se divide por data.
+
 <a id="inputcjsgtrf3"></a>
 
 ### TRF3: `cjsg`
@@ -690,6 +711,42 @@ Filtros de `InputCpopgTRF3`, passados por `**kwargs`.
 Filtros de `InputCposgTRF3`, passados por `**kwargs`.
 
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputcjpgtrf4"></a>
+
+### TRF4: `cjpg`
+
+Filtros de `InputCJPGTRF4`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `count_only` (`bool`, padrão `False`). Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `processo` (`str | None`, padrão `None`). Número do processo, com ou sem a máscara.
+* `classe` (`str | list[str] | None`, padrão `None`). Classe, ou lista delas, [pelo nome da opção](api-conventions.html.md#id1), conferido na lista do formulário. O portal repete nomes que só diferem na caixa ou no acento: escrito exatamente como um deles, vai só ele; de outro jeito, vão todos.
+* `relator` (`str | list[str] | None`, padrão `None`). Relator (no primeiro grau, o magistrado), ou lista deles, [pelo nome da opção](api-conventions.html.md#id1), conferido na lista do formulário.
+* `orgao_julgador` (`str | list[str] | None`, padrão `None`). Órgão julgador, ou lista deles, [pelo nome da opção](api-conventions.html.md#id1), conferido na lista do formulário.
+
+<a id="inputcjsgtrf4"></a>
+
+### TRF4: `cjsg`
+
+Filtros de `InputCJSGTRF4`, passados por `**kwargs`.
+
+* `segundo_grau` (`bool`, padrão `True`). `False` deixa de fora as decisões do tribunal. Com `turmas_recursais=False`, levanta `ValidationError`.
+* `turmas_recursais` (`bool`, padrão `True`). `False` deixa de fora as turmas recursais dos juizados. Com `segundo_grau=False`, levanta `ValidationError`.
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `count_only` (`bool`, padrão `False`). Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `processo` (`str | None`, padrão `None`). Número do processo, com ou sem a máscara.
+* `classe` (`str | list[str] | None`, padrão `None`). Classe, ou lista delas, [pelo nome da opção](api-conventions.html.md#id1), conferido na lista do formulário. O portal repete nomes que só diferem na caixa ou no acento: escrito exatamente como um deles, vai só ele; de outro jeito, vão todos.
+* `relator` (`str | list[str] | None`, padrão `None`). Relator (no primeiro grau, o magistrado), ou lista deles, [pelo nome da opção](api-conventions.html.md#id1), conferido na lista do formulário.
+* `orgao_julgador` (`str | list[str] | None`, padrão `None`). Órgão julgador, ou lista deles, [pelo nome da opção](api-conventions.html.md#id1), conferido na lista do formulário.
+* `buscar_em` (`Literal["inteiro_teor", "ementa", "caput"] | None`, padrão `'inteiro_teor'`). `inteiro_teor` inclui a ementa; `caput` é só o começo da ementa, com as palavras-chave. Fora do inteiro teor, faltam os documentos que o portal mostra sem ementa: quase todas as monocráticas e as decisões da Vice-Presidência e, no TRF4, quase todos os acórdãos das turmas recursais. `None` usa o padrão.
+* `tipo_documento` (`str | list[str] | None`, padrão `None`). Tipos de documento, [pelo nome da opção](api-conventions.html.md#id1): Acórdão, Decisão monocrática, Despacho/Decisão da Vice-Presidência. Sem valor, todos.
+* `so_precedentes_relevantes` (`bool`, padrão `False`). Só os documentos que o tribunal marcou como precedente relevante.
+* `agrupar_resultados` (`bool`, padrão `False`). Junta os documentos que o portal considera repetidos, e mostra um de cada grupo. No site, a opção vem marcada, e a contagem do navegador sai menor que a daqui. A busca agrupada não se divide por data.
 
 <a id="inputcpopgtrf6"></a>
 

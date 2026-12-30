@@ -56,7 +56,11 @@ Se você está começando, prefira a [página de cada tribunal](../tribunais.htm
 
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['trf1'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TRF1Scraper](trf1.html.md#juscraper.courts.trf1.client.TRF1Scraper)
 
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['trf2'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TRF2Scraper](trf2.html.md#juscraper.courts.trf2.client.TRF2Scraper)
+
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['trf3'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TRF3Scraper](trf3.html.md#juscraper.courts.trf3.client.TRF3Scraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['trf4'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TRF4Scraper](trf4.html.md#juscraper.courts.trf4.client.TRF4Scraper)
 
 ### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['trf5'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TRF5Scraper](trf5.html.md#juscraper.courts.trf5.client.TRF5Scraper)
 
@@ -95,7 +99,7 @@ Devolve o raspador do tribunal ou agregador indicado pela sigla.
   : [`TJSPScraper`](tjsp.html.md#juscraper.courts.tjsp.client.TJSPScraper) para `"tjsp"`.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando a sigla não corresponde a nenhum raspador. Para
-        tribunal sem raspador por captcha do portal (TJAP, TJMA, TJSE, TRF2, TRF4), a
+        tribunal sem raspador por captcha do portal (TJAP, TJMA, TJSE), a
         mensagem diz o motivo.
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando o construtor do raspador não aceita um dos
         argumentos repassados.
@@ -473,7 +477,9 @@ não aparece, porque o número do processo não muda.
 - [TJSP](tjsp.html.md): `TJSPScraper`
 - [TJTO](tjto.html.md): `TJTOScraper`
 - [TRF1](trf1.html.md): `TRF1Scraper`
+- [TRF2](trf2.html.md): `TRF2Scraper`
 - [TRF3](trf3.html.md): `TRF3Scraper`
+- [TRF4](trf4.html.md): `TRF4Scraper`
 - [TRF5](trf5.html.md): `TRF5Scraper`
 - [TRF6](trf6.html.md): `TRF6Scraper`
 

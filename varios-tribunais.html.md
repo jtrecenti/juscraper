@@ -59,7 +59,7 @@ Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz um
 
 Mesmo nome não quer dizer mesmo valor. A classe sai “Apelação Cível” num tribunal, “APELAÇÃO CÍVEL” em outro e “AC - Apelação Cível” num terceiro, e a `ementa` de alguns portais traz a decisão inteira (o do TJBA, nas Turmas Recursais, por exemplo). Confira os valores antes de comparar tribunais.
 
-Quase toda busca mistura as decisões do tribunal com as das turmas recursais dos juizados. A coluna `instancia` diz de quem é cada uma, com os mesmos valores em todo tribunal estadual e no TRF3: `"segundo_grau"` ou `"turma_recursal"`. Para tirar as das turmas:
+Quase toda busca mistura as decisões do tribunal com as das turmas recursais dos juizados. A coluna `instancia` diz de quem é cada uma, com os mesmos valores em todo tribunal estadual, no TRF2, no TRF3 e no TRF4: `"segundo_grau"` ou `"turma_recursal"`. Para tirar as das turmas:
 
 ```python
 df = df[df["instancia"] != "turma_recursal"]
@@ -73,23 +73,23 @@ A coluna sai vazia quando a decisão não é de nenhuma das duas ou o portal nã
 
 A coluna `tipo_decisao` diz o que é cada documento, com os mesmos valores em todo tribunal. Quase tudo é acórdão, decisão monocrática ou sentença; os outros valores separam o que alguns portais publicam na mesma busca:
 
-| Valor                   | O que é                                                                                                                                   | Onde aparece                    |
-|-------------------------|-------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------|
-| `acordao`               | Decisão colegiada                                                                                                                         | Todos os que dizem o tipo       |
-| `monocratica`           | Decisão de um só relator, no 2º grau, nas turmas recursais ou nos tribunais eleitorais                                                    | Quase todos                     |
-| `sentenca`              | Sentença do 1º grau                                                                                                                       | TJRN, TJRO, TJSC, TJTO e TSE    |
-| `decisao_primeiro_grau` | Decisão do juiz de 1º grau que não é sentença. No TJSC, inclui os despachos, que o portal não separa                                      | TJRN, TJRO e TJSC               |
-| `decisao_presidencia`   | Decisão da Presidência ou da Vice-Presidência do tribunal, que o portal põe à parte das monocráticas. No TJSC, também inclui os despachos | TJDFT, TJMG e TJSC              |
-| `admissibilidade`       | Decisão que admite ou não um recurso                                                                                                      | TJRS                            |
-| `termo_audiencia`       | Termo de audiência do 1º grau                                                                                                             | TJSC                            |
-| `decisao_sem_resolucao` | “Decisão sem resolução”, o nome que o portal do TSE dá                                                                                    | TSE                             |
-| `resolucao`             | “Resolução”                                                                                                                               | TSE                             |
-| `sumula`                | Enunciado de súmula do tribunal                                                                                                           | TJPI                            |
-| `tese`                  | Tese de turma de uniformização                                                                                                            | TJPI                            |
-| `ementa`                | Só a ementa de um julgamento, num documento à parte                                                                                       | TJRO e turmas recursais do TJMG |
-| `relatorio`             | Só o relatório                                                                                                                            | TJRO                            |
-| `voto`                  | Só um voto, inclusive o vencedor                                                                                                          | TJRO e turmas recursais do TJMG |
-| `ata`                   | Ata da sessão de julgamento                                                                                                               | Turmas recursais do TJMG        |
+| Valor                   | O que é                                                                                                                                                      | Onde aparece                       |
+|-------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------|
+| `acordao`               | Decisão colegiada                                                                                                                                            | Todos os que dizem o tipo          |
+| `monocratica`           | Decisão de um só relator, no 2º grau, nas turmas recursais ou nos tribunais eleitorais                                                                       | Quase todos                        |
+| `sentenca`              | Sentença do 1º grau                                                                                                                                          | TJRN, TJRO, TJSC, TJTO, TRF2 e TSE |
+| `decisao_primeiro_grau` | Decisão do juiz de 1º grau que não é sentença. No TJSC, inclui os despachos, que o portal não separa                                                         | TJRN, TJRO e TJSC                  |
+| `decisao_presidencia`   | Decisão da Presidência ou da Vice-Presidência do tribunal, que o portal põe à parte das monocráticas. No TJSC, no TRF2 e no TRF4, também inclui os despachos | TJDFT, TJMG, TJSC, TRF2 e TRF4     |
+| `admissibilidade`       | Decisão que admite ou não um recurso                                                                                                                         | TJRS                               |
+| `termo_audiencia`       | Termo de audiência do 1º grau                                                                                                                                | TJSC                               |
+| `decisao_sem_resolucao` | “Decisão sem resolução”, o nome que o portal do TSE dá                                                                                                       | TSE                                |
+| `resolucao`             | “Resolução”                                                                                                                                                  | TSE                                |
+| `sumula`                | Enunciado de súmula do tribunal                                                                                                                              | TJPI                               |
+| `tese`                  | Tese de turma de uniformização                                                                                                                               | TJPI                               |
+| `ementa`                | Só a ementa de um julgamento, num documento à parte                                                                                                          | TJRO e turmas recursais do TJMG    |
+| `relatorio`             | Só o relatório                                                                                                                                               | TJRO                               |
+| `voto`                  | Só um voto, inclusive o vencedor                                                                                                                             | TJRO e turmas recursais do TJMG    |
+| `ata`                   | Ata da sessão de julgamento                                                                                                                                  | Turmas recursais do TJMG           |
 
 Os quatro últimos são partes de um julgamento, e o mesmo acórdão pode ocupar mais de uma linha. No TJRO, a busca padrão traz a ementa e o acórdão em linhas separadas. A súmula, a tese e o termo de audiência também não são decisão de um processo. Escolha os tipos que a pesquisa conta ou tire os que ela não conta:
 
@@ -112,7 +112,7 @@ O juscraper não deduz o tipo pela classe nem pelo texto. A coluna sai vazia qua
 - nas decisões do TJBA que vieram do SAJ e que o portal chama de monocráticas: todas as conferidas eram acórdãos (ver [Condutas dos sistemas](condutas-dos-sistemas.html.md));
 - no documento com um nome que o juscraper não conhece.
 
-O nome que o portal dá ao documento continua na tabela, na coluna própria de cada tribunal: `tipo_decisao_portal` (TJBA, TJPR, TJRN e TSE), `tipo` (TJMT, TJPA, TJPI e TJRO) ou `tipo_documento` (TJMG, TJRJ, TJRS, TJSC e o eproc do TJSP).
+O nome que o portal dá ao documento continua na tabela, na coluna própria de cada tribunal: `tipo_decisao_portal` (TJBA, TJPR, TJRN e TSE), `tipo` (TJMT, TJPA, TJPI e TJRO) ou `tipo_documento` (TJMG, TJRJ, TJRS, TJSC, TRF2, TRF4 e o eproc do TJSP).
 
 No TJRS, a sigla cobre três origens, que a coluna `nome_tribunal`, a mesma do `cjsg` do TJRS, separa: “Tribunal de Justiça do RS” (`instancia` `"segundo_grau"`), “Turmas Recursais” (`"turma_recursal"`) e “Tribunal de Alçada do RS”, o tribunal extinto em 1998, com `instancia` vazia. Numa busca por “dano” sem filtro, em 24/12/2026, eram 1.135.962, 400.144 e 7.502 decisões. Para ficar só com o 2º grau do TJ, filtre `instancia == "segundo_grau"`.
 
@@ -231,7 +231,9 @@ A tabela resume o escopo que cada raspador declara:
 | TJSC             | Todos os tipos, inclusive das turmas recursais (`segundo_grau`, `turmas_recursais`); na ementa, na prática, acórdãos (`buscar_em`)                                                                                                                                                                 | 100                   | Na ementa; todas as palavras; aspas buscam a frase exata                                                                       |
 | TJSP             | Só acórdãos, do 2º grau e do Colégio Recursal, só do eSAJ (`tipo_decisao`, `segundo_grau`, `turmas_recursais`, `fonte`)                                                                                                                                                                            | 20                    | No acórdão e na ementa, até 120 caracteres; todas as palavras; aspas buscam a frase exata                                      |
 | TJTO             | Só acórdãos, do 2º grau e das turmas recursais (`tipo_documento`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                                                              | 100                   | No documento, e só na ementa com `soementa`; qualquer uma das palavras; `E` ou `AND` exige todas, e aspas buscam a frase exata |
+| TRF2             | Todos os tipos, do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`), desde maio de 2018                                                                                                                                                                                         | 500                   | No inteiro teor, e só na ementa ou no caput com `buscar_em`; todas as palavras; aspas buscam a frase exata                     |
 | TRF3             | Só acórdãos (`base`), do TRF3 e das turmas recursais (`segundo_grau`, `turmas_recursais`), uma busca para cada                                                                                                                                                                                     | 50                    | No documento; todas as palavras; aspas buscam a frase exata, e valem os operadores do portal                                   |
+| TRF4             | Todos os tipos, do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`), desde 1989                                                                                                                                                                                                 | 500                   | No inteiro teor, e só na ementa ou no caput com `buscar_em`; todas as palavras; aspas buscam a frase exata                     |
 
 Para mudar o escopo de um tribunal (incluir as monocráticas, deixar as turmas recursais de fora, só alguns anos no TJRJ), use o `cjsg` dele com o filtro próprio, descrito na página do tribunal e em [Filtros](filtros.html.md), e junte a tabela com `pd.concat`.
 
@@ -241,7 +243,7 @@ O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o
 
 ## Sentenças: `jus.cjpg`
 
-`jus.cjpg` faz com o `cjpg` o que `jus.cjsg` faz com o `cjsg`: a mesma chamada em cada tribunal, um por vez, a coluna `tribunal`, a conferência antes do primeiro pedido, o `ColetaParcialError` quando um tribunal falha, a `retomada` com uma subpasta por tribunal e `"todos"`. Têm `cjpg` o TJSP, o TJMS, o TJES, o TJMG e o TJTO.
+`jus.cjpg` faz com o `cjpg` o que `jus.cjsg` faz com o `cjsg`: a mesma chamada em cada tribunal, um por vez, a coluna `tribunal`, a conferência antes do primeiro pedido, o `ColetaParcialError` quando um tribunal falha, a `retomada` com uma subpasta por tribunal e `"todos"`. Têm `cjpg` o TJSP, o TJMS, o TJES, o TJMG, o TJTO e o TRF4.
 
 ```python
 df = jus.cjpg(
@@ -277,6 +279,7 @@ Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da dispo
 | TJES       | Decisões do PJe de 1º grau (core `pje1g`)                                                                                |                   250 | À juntada, o `data_juntada_*` do `cjpg` dele                   |
 | TJMG       | Sentenças, quase só antigas (71.112 de “dano moral” publicadas em 2016 e 3 em 2025), sem o texto                         |                    50 | À publicação, o `data_publicacao_*` do `cjpg` dele             |
 | TJTO       | Sentenças; as decisões do juiz fora da sentença, como as liminares, só com `tipo_documento="decisoes"` no `cjpg` do TJTO |                   100 | À data do julgamento                                           |
+| TRF4       | As poucas sentenças das varas federais que o portal publica (279 em 26/12/2026, 266 delas de 2026)                       |                   500 | À data do julgamento                                           |
 
 O portal do TJTO guarda as turmas recursais junto do 1º grau. O `cjpg` tira da tabela as poucas decisões delas que vêm com as sentenças, e por isso uma página pode ter menos de 100 linhas; elas saem no `cjsg` do TJTO, com `segundo_grau=False`.
 
