@@ -70,7 +70,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 - **Precisão.** O TJMT compara o fim do dia até o milésimo de segundo. Um filtro que termina em "23:59:59" deixa de fora o que foi publicado entre 23:59:59,001 e 23:59:59,999.
 - **Data do movimento gravada como texto.** No DataJud do TJRN, a data de cada movimento está gravada como texto, e não como data. O filtro por período dos movimentos responde zero, sem erro, embora 473.537 registros de 2º grau e de turma recursal tenham movimento de julgamento (27/12/2026). O juscraper não oferece esse filtro: o problema é de quem escreve a própria consulta.
 - **Data da decisão, posterior ao dia em que foi tomada.** Em 5 de 72 decisões do TSE sorteadas no DataJud (7%; IC 95%: 3% a 15%), o movimento de julgamento está datado de 3, 18, 22, 27 e 104 dias depois da data que a busca do tribunal traz. Um acórdão de 19/12/2024 aparece em 02/04/2025, em outro ano (28/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588)).
-- **Data de publicação que falta.** Na busca do TJRS, 1.572.316 das 11.621.966 decisões julgadas de 1950 a 2026 (13,5%) não têm a data de publicação, e o filtro por ela as deixa de fora, sem aviso (27/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588)).
+- **Data de publicação que falta.** Na busca do TJRS, 1.572.316 das 11.621.966 decisões julgadas de 1950 a 2026 (13,5%) não têm a data de publicação, e o filtro por ela as deixa de fora, sem aviso (27/12/2026, [#1588](https://github.com/jtrecenti/juscraper/pull/1588)). A maior parte é antiga: a busca tinha 1.350.079 decisões julgadas até 2004 e só 2.487 publicadas até aquele ano. O volume fica normal em março de 2005. Para o período anterior, use a data de julgamento. O juscraper avisa quando o filtro por publicação o alcança.
 - **Datas impossíveis.**
   - O TJMT registra 2.620 decisões monocráticas antigas com data de publicação 01/01/0001, e elas ficam fora de qualquer recorte de período. O juscraper entrega essa data vazia ([#1175](https://github.com/jtrecenti/juscraper/pull/1175)).
   - O TJPA tem decisões julgadas "no ano 8201" ou "em 2106", que aparecem em primeiro lugar quando se ordena da mais recente para a mais antiga.
@@ -880,6 +880,15 @@ No TRF1 e no TRF2, a falta se concentra nos mais antigos:
 
 A cobertura também varia dentro do mesmo tribunal. Num sorteio de processos de 1º grau coletados nos portais em 2020, o DataJud tinha 15 dos 60 do TRF3, todos de 2017 e de varas em geral, e 4 dos 12 do TJRJ.
 
+O 2º grau também pode ter começado depois. Registros de 2º grau no DataJud, pelo ano de ajuizamento, em 27/12/2026:
+
+| Tribunal | 2014 | 2016 | 2018 | 2019 | 2022 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| TJAC | 58 | 97 | 374 | 2.631 | 5.129 |
+| TJPE | 2.544 | 8.025 | 23.558 | 49.969 | 75.868 |
+
+Não comparamos esses números com os do próprio tribunal. Um crescimento desse tamanho em poucos anos indica cobertura, e não mais recursos.
+
 **Por que passa despercebido.** A resposta vem com sucesso e com processos de verdade. Só quem compara o que pediu com o que recebeu nota a diferença, e na busca por período não há com o que comparar.
 
 **O efeito na pesquisa.** Contar os processos de 2015 a 2019 nesses tribunais dá uma série que parece crescer, quando parte do crescimento pode ser só cobertura. Antes de montar uma série histórica, compare a contagem com outra fonte, como o Justiça em Números ou o portal do tribunal.
@@ -1099,6 +1108,16 @@ Separamos o primeiro grau pelo nome do órgão, e alguns órgãos podem ter fica
 Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 2026 sem que o tribunal tenha julgado menos. Até o começo de 2019, a busca no inteiro teor serve; depois, só a busca na ementa cobre os dois sistemas, e as decisões do eproc que trazem o termo só no corpo do voto não são achadas por nenhuma das duas.
 
 *Fonte:* [#1301](https://github.com/jtrecenti/juscraper/pull/1301) (medição de 23/12/2026) e [#1325](https://github.com/jtrecenti/juscraper/issues/1325) (o texto das decisões do eproc, 24/12/2026). O `cjsg` do TJRS procura na ementa, como o site, e no inteiro teor com `buscar_em="inteiro_teor"`; essa busca avisa quando o período pedido chega às decisões do eproc. O texto de cada decisão, dos dois sistemas, sai decodificado na coluna `inteiro_teor`.
+
+### Processo do sistema antigo que só aparece pelo número antigo
+
+**O que o sistema faz.** A busca de jurisprudência do TJRS tem um campo para o número do processo e guarda um número só por decisão. Nas do eproc, é o número CNJ; nas do Themis, o sistema anterior, é o antigo, de 11 dígitos. O processo `0091615-08.2016.8.21.7000` tem duas decisões na busca, guardadas como `70068814219`. Em 30/12/2026, o campo do número dava zero com o CNJ e as duas com o número antigo.
+
+**Por que passa despercebido.** O portal responde com sucesso e zero resultados, como faz com o processo que não está na base. O CNJ aparece no texto da decisão, e parece natural procurar por ele.
+
+**O efeito na pesquisa.** Quem confere uma lista de números CNJ conclui que os processos antigos não foram julgados, ou que a base está incompleta. O CNJ entre aspas na busca pelo inteiro teor achou as duas decisões do exemplo. Nas decisões de 2010 e antes que vimos, o texto não traz o CNJ, e só o número antigo serve.
+
+*Fonte:* sondagem de 30/12/2026. No juscraper, o filtro `numero_processo` do `cjsg` do TJRS aceita os dois números e avisa quando recebe um CNJ que não começa em 5, como os do eproc.
 
 ### Busca no inteiro teor que só alcança os acórdãos recentes
 

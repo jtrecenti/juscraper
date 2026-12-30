@@ -353,7 +353,7 @@ class TJPEScraper(PastaDeDownloadMixin, _CatalogosTJPE):
                 ``assunto`` fora da lista do formulário ou ambíguo nela.
             ValidationError: Filtro inválido, ``pesquisa`` com mais de 100
                 caracteres, ou busca sem ``pesquisa``, ``relator``, ``classe``,
-                ``assunto`` nem data de julgamento.
+                ``assunto``, ``numero_processo`` nem data de julgamento.
             PaginaInesperadaError: Página sem ``X-Total-Count`` ou, dentro do
                 total, vazia, incompleta ou repetida.
             ColetaParcialError: Falha depois de outra página baixada, também na
@@ -387,5 +387,7 @@ class TJPEScraper(PastaDeDownloadMixin, _CatalogosTJPE):
             >>> df = tjpe.cjsg("dano moral", paginas=1,
             ...                data_julgamento_inicio="01/03/2025",
             ...                data_julgamento_fim="31/03/2025")
+            >>> df = tjpe.cjsg("", numero_processo="0000051-51.2015.8.17.1290",
+            ...                tipo_decisao="todos")
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

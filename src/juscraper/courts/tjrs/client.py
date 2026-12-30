@@ -139,7 +139,11 @@ class TJRSScraper(ConstrutorMixin, _CatalogosTJRS, _BaseTJRS):
 
         Avisos:
             ``UserWarning``: Intervalo de datas só com o início ou só com o fim;
-            e ``tipo_processo`` fora da lista do portal.
+            ``tipo_processo`` fora da lista do portal; ``numero_processo``
+            com um CNJ que não começa em 5, que pode ser de um processo do
+            Themis, guardado só com o número antigo; e filtro por data de
+            publicação que alcança o período anterior a março de 2005, em que
+            quase nenhuma decisão tem essa data.
             ``SemInteiroTeorDoEprocWarning``: Busca com
             ``buscar_em="inteiro_teor"`` cujo período chega a março de 2019 ou
             não tem fim: o portal não procura no texto das decisões do eproc.
@@ -187,6 +191,7 @@ class TJRSScraper(ConstrutorMixin, _CatalogosTJRS, _BaseTJRS):
             ...     data_julgamento_inicio=date(2024, 1, 1),
             ...     data_julgamento_fim="31/03/2024",
             ... )
+            >>> df = tjrs.cjsg("", numero_processo="5009294-05.2019.8.21.0021")
             >>> df = tjrs.cjsg(
             ...     '"voto vencido"',
             ...     paginas=1,

@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from ...common.cnj import clean_cnj, numero_de_processo_valido
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     AutoChunkMixin,
@@ -28,6 +29,10 @@ MeioTramitacao = Literal["FISICO", "ELETRONICO"]
 # O campo do formulário para em 100.
 MAX_PESQUISA = 100
 
+# Dígitos do CNJ e do número antigo dos processos físicos (coluna ``numero_antigo``): "411707900" e "94891402".
+DIGITOS_DO_CNJ = 20
+_DIGITOS_DO_NUMERO = (8, 9, DIGITOS_DO_CNJ)
+
 
 class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJPEScraper.cjsg`."""
@@ -40,6 +45,24 @@ class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
     assunto: str | None = Field(default=None, description="Código CNJ do assunto, como na lista do formulário.")
     meio_tramitacao: MeioTramitacao | None = Field(default=None, description="Sem valor, busca os dois meios.")
     tipo_decisao: TipoDecisao = "acordaos"
+    numero_processo: str | None = Field(
+        default=None,
+        description="Número CNJ ou, nos processos físicos, o antigo, da coluna ``numero_antigo`` (``411707900``), com "
+        "ou sem a máscara. Vale junto com os outros filtros; só por ele, passe ``pesquisa=\"\"``. As monocráticas do "
+        "processo só vêm com ``tipo_decisao=\"todos\"``.",
+    )
+
+    @field_validator("numero_processo")
+    @classmethod
+    def _numero_so_com_digitos(cls, valor: str | None) -> str | None:
+        if valor is None:
+            return None
+        if not numero_de_processo_valido(valor, _DIGITOS_DO_NUMERO):
+            raise ValueError(
+                f"numero_processo inválido: {valor!r}. Passe o número CNJ, com 20 dígitos, ou o antigo, com 8 ou 9, "
+                "como 411707900."
+            )
+        return clean_cnj(valor)
 
     @field_validator("pesquisa")
     @classmethod
@@ -70,6 +93,7 @@ class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMi
             relator=self.relator,
             classe=self.classe,
             assunto=self.assunto,
+            numero_processo=self.numero_processo,
             data_julgamento_inicio=self.data_julgamento_inicio,
             data_julgamento_fim=self.data_julgamento_fim,
         )

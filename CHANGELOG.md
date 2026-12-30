@@ -9,6 +9,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- TJRS e TJPE `cjsg`: filtro `numero_processo`, que procura no campo do número do portal, com ou sem a máscara (`tjpe.cjsg("", numero_processo="0000051-51.2015.8.17.1290", tipo_decisao="todos")`). Vale junto com os outros filtros e aceita também o número antigo. No TJRS, as decisões do Themis, o sistema anterior ao eproc, só são achadas pelo número antigo (`70068814219`), e o CNJ que não começa em 5 avisa disso.
+- TJRS `cjsg`: a busca por data de publicação que alcança o período anterior a março de 2005 avisa que quase nenhuma decisão dessa época tem essa data no portal: até 2004, 1.350.079 julgadas e 2.487 publicadas.
 - STF `listar_informativos`: os julgados de todos os Informativos do STF desde 1995, com processo, data, relator, ramo do direito, matéria, tese e notícia, a partir da planilha oficial, num pedido só. O `contar_decisoes` só os contava (#1581).
 - STF `listar_noticias`: as notícias do portal do STF desde 2001, com o texto inteiro, por termo e por período. `"ADI 3510"` acha também `(ADI) 3510` e `ADI 3.510`, que a busca do portal com aspas perde (#1583).
 - STF `listar_estatisticas`: as estatísticas oficiais por ano, em três séries: o movimento do tribunal desde 1940, os processos por classe de 1990 a 2020 e o controle concentrado desde 1988, com o resultado das decisões finais. O ano incompleto sai marcado em `ano_em_curso`; os limites de cada série estão na [página do STF](https://jtrecenti.github.io/juscraper/stf.html) (#1581).
