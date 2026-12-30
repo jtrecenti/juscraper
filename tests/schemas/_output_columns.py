@@ -629,8 +629,8 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
 
 
 #: O download de um documento em cada raspador, interno: a API pública só tem o lote.
-_DOWNLOADS_DE_UM = ("_baixar_acordao", "_baixar_acordao_por_processo", "_baixar_inteiro_teor", "_baixar_peca",
-                    "_baixar_sentenca", "_baixar_documento_audiencia")
+_DOWNLOADS_DE_UM = ("_baixar_acordao", "_baixar_acordao_eproc", "_baixar_acordao_por_processo",
+                    "_baixar_inteiro_teor", "_baixar_peca", "_baixar_sentenca", "_baixar_documento_audiencia")
 
 
 def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
