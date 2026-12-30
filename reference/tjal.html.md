@@ -110,7 +110,15 @@ O PDF escolhido que já está no destino (o arquivo começa com
     do eproc vai ao eSAJ. A do Colégio Recursal
     (`instancia="turma_recursal"`) também sai com
     `entrada_invalida`, sem pedido: baixe-a por
-    `baixar_acordaos`.
+    `baixar_acordaos`. No TJSP e no TJAM, os processos
+    `sem_acordao` que o tribunal levou para outro sistema (eproc,
+    Projudi) saem num `ProcessoEmOutroSistemaWarning` por
+    chamada, com a data da mudança: a decisão dada depois dela
+    pode estar lá, e o eSAJ só tem a cópia parada naquele dia. Sem
+    o aviso, a decisão ainda pode estar lá: no TJSP, as
+    movimentações vêm em páginas, e o registro da mudança pode
+    estar numa que não é lida. Na coleta retomada, o aviso traz
+    só os processos consultados nesta chamada.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 

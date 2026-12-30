@@ -13247,7 +13247,13 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
     para um processo em segredo de justiça.
   - `sem_acordao` quando nenhum documento acessível corresponde à decisão da
     linha; a mensagem no log diz por quê e conta os
-    documentos que pediram a senha do processo.
+    documentos que pediram a senha do processo. No TJSP e no TJAM, a decisão
+    pode ter saído em outro sistema, para onde o tribunal levou o processo: um
+    `ProcessoEmOutroSistemaWarning` por chamada diz quais processos e quando
+    ([Condutas dos sistemas](condutas-dos-sistemas.html.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado)).
+    A falta do aviso não prova que o processo ficou no eSAJ: no TJSP, as
+    movimentações vêm em páginas, e o registro da mudança pode estar numa que
+    não é lida. Com `retomada`, ele traz só os processos consultados na chamada.
   - `nao_pdf` quando o endereço do PDF responde com outra coisa
     (nada é gravado).
   - `resposta_inesperada` quando uma página não está no formato
@@ -15028,7 +15034,7 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 
 **O efeito na pesquisa.** A duração do processo sai menor, e a transferência conta como encerramento. Um processo do TJAM terminava em 30/01/2025 no eSAJ e foi julgado em 19/11/2026. Um do TJCE terminava em 13/11/2023 e seguia em andamento em novembro de 2026. Antes de medir duração ou arquivamento, separe as linhas em que a coluna `outro_sistema` do juscraper está preenchida (`df[df["outro_sistema"].isna()]` tira as cópias paradas). Vazia, ela não prova que o processo segue no eSAJ. Preenchida, ela diz que a mudança foi registrada: não vimos processo que tenha voltado ao eSAJ, mas, se houver, ele também sai marcado, com movimentações posteriores à mudança. Em dados de outra origem, procure “migração”, “transferido” e “remetido” nas movimentações, e não só na última: no TJSP, a publicação da remessa no diário vem depois dela.
 
-*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra e avisam nos dois casos. O aviso de `nao_encontrado`, nesses tribunais, diz que o processo pode correr no outro sistema. A cópia parada do TJAM, do TJCE e do TJSP emite um `ProcessoEmOutroSistemaWarning`, com o número e a data da mudança, e traz o nome do sistema novo na coluna `outro_sistema` (em `basicos`, no `cpopg`); no TJAC, não vimos nenhuma cópia, e por isso não sabemos reconhecê-la. A frase da mudança no TJCE e no TJSP foi lida na consulta de 1º grau; no 2º, o juscraper procura a mesma, e não a conferimos. O aviso diz também o `cd_processo`, porque um número pode ter vários autos, e só um deles ter mudado.
+*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra e avisam nos dois casos. O aviso de `nao_encontrado`, nesses tribunais, diz que o processo pode correr no outro sistema. A cópia parada do TJAM, do TJCE e do TJSP emite um `ProcessoEmOutroSistemaWarning`, com o número e a data da mudança, e traz o nome do sistema novo na coluna `outro_sistema` (em `basicos`, no `cpopg`); no TJAC, não vimos nenhuma cópia, e por isso não sabemos reconhecê-la. A frase da mudança no TJCE e no TJSP foi lida na consulta de 1º grau; no 2º, o juscraper procura a mesma, e não a conferimos. O aviso diz também o `cd_processo`, porque um número pode ter vários autos, e só um deles ter mudado. No TJAM e no TJSP, o `baixar_acordaos_por_processo` emite o mesmo aviso quando não acha a decisão (`motivo_falha="sem_acordao"`) e a página registra a mudança: a decisão pode estar no sistema novo.
 
 ### Decisões monocráticas que param numa data
 
@@ -18320,7 +18326,15 @@ O PDF escolhido que já está no destino (o arquivo começa com
     do eproc vai ao eSAJ. A do Colégio Recursal
     (`instancia="turma_recursal"`) também sai com
     `entrada_invalida`, sem pedido: baixe-a por
-    `baixar_acordaos`.
+    `baixar_acordaos`. No TJSP e no TJAM, os processos
+    `sem_acordao` que o tribunal levou para outro sistema (eproc,
+    Projudi) saem num `ProcessoEmOutroSistemaWarning` por
+    chamada, com a data da mudança: a decisão dada depois dela
+    pode estar lá, e o eSAJ só tem a cópia parada naquele dia. Sem
+    o aviso, a decisão ainda pode estar lá: no TJSP, as
+    movimentações vêm em páginas, e o registro da mudança pode
+    estar numa que não é lida. Na coleta retomada, o aviso traz
+    só os processos consultados nesta chamada.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -19244,7 +19258,15 @@ O PDF escolhido que já está no destino (o arquivo começa com
     do eproc vai ao eSAJ. A do Colégio Recursal
     (`instancia="turma_recursal"`) também sai com
     `entrada_invalida`, sem pedido: baixe-a por
-    `baixar_acordaos`.
+    `baixar_acordaos`. No TJSP e no TJAM, os processos
+    `sem_acordao` que o tribunal levou para outro sistema (eproc,
+    Projudi) saem num `ProcessoEmOutroSistemaWarning` por
+    chamada, com a data da mudança: a decisão dada depois dela
+    pode estar lá, e o eSAJ só tem a cópia parada naquele dia. Sem
+    o aviso, a decisão ainda pode estar lá: no TJSP, as
+    movimentações vêm em páginas, e o registro da mudança pode
+    estar numa que não é lida. Na coleta retomada, o aviso traz
+    só os processos consultados nesta chamada.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -20174,7 +20196,15 @@ O PDF escolhido que já está no destino (o arquivo começa com
     do eproc vai ao eSAJ. A do Colégio Recursal
     (`instancia="turma_recursal"`) também sai com
     `entrada_invalida`, sem pedido: baixe-a por
-    `baixar_acordaos`.
+    `baixar_acordaos`. No TJSP e no TJAM, os processos
+    `sem_acordao` que o tribunal levou para outro sistema (eproc,
+    Projudi) saem num `ProcessoEmOutroSistemaWarning` por
+    chamada, com a data da mudança: a decisão dada depois dela
+    pode estar lá, e o eSAJ só tem a cópia parada naquele dia. Sem
+    o aviso, a decisão ainda pode estar lá: no TJSP, as
+    movimentações vêm em páginas, e o registro da mudança pode
+    estar numa que não é lida. Na coleta retomada, o aviso traz
+    só os processos consultados nesta chamada.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -29126,7 +29156,15 @@ O PDF escolhido que já está no destino (o arquivo começa com
     do eproc vai ao eSAJ. A do Colégio Recursal
     (`instancia="turma_recursal"`) também sai com
     `entrada_invalida`, sem pedido: baixe-a por
-    `baixar_acordaos`.
+    `baixar_acordaos`. No TJSP e no TJAM, os processos
+    `sem_acordao` que o tribunal levou para outro sistema (eproc,
+    Projudi) saem num `ProcessoEmOutroSistemaWarning` por
+    chamada, com a data da mudança: a decisão dada depois dela
+    pode estar lá, e o eSAJ só tem a cópia parada naquele dia. Sem
+    o aviso, a decisão ainda pode estar lá: no TJSP, as
+    movimentações vêm em páginas, e o registro da mudança pode
+    estar numa que não é lida. Na coleta retomada, o aviso traz
+    só os processos consultados nesta chamada.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 

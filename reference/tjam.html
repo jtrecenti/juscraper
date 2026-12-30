@@ -608,7 +608,15 @@ eSAJ. A conferência lê a coluna <code class="docutils literal notranslate"><sp
 do eproc vai ao eSAJ. A do Colégio Recursal
 (<code class="docutils literal notranslate"><span class="pre">instancia=&quot;turma_recursal&quot;</span></code>) também sai com
 <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, sem pedido: baixe-a por
-<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>.</p>
+<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>. No TJSP e no TJAM, os processos
+<code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code> que o tribunal levou para outro sistema (eproc,
+Projudi) saem num <code class="docutils literal notranslate"><span class="pre">ProcessoEmOutroSistemaWarning</span></code> por
+chamada, com a data da mudança: a decisão dada depois dela
+pode estar lá, e o eSAJ só tem a cópia parada naquele dia. Sem
+o aviso, a decisão ainda pode estar lá: no TJSP, as
+movimentações vêm em páginas, e o registro da mudança pode
+estar numa que não é lida. Na coleta retomada, o aviso traz
+só os processos consultados nesta chamada.</p>
 </dd>
 </dl>
 </p>

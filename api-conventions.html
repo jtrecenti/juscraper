@@ -4020,7 +4020,13 @@ processo: o eSAJ responde do mesmo jeito para um número que não existe e
 para um processo em segredo de justiça.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code> quando nenhum documento acessível corresponde à decisão da
 linha; a mensagem no log diz por quê e conta os
-documentos que pediram a senha do processo.</p></li>
+documentos que pediram a senha do processo. No TJSP e no TJAM, a decisão
+pode ter saído em outro sistema, para onde o tribunal levou o processo: um
+<code class="docutils literal notranslate"><span class="pre">ProcessoEmOutroSistemaWarning</span></code> por chamada diz quais processos e quando
+(<a class="reference internal" href="condutas-dos-sistemas.html#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado"><span class="std std-ref">Condutas dos sistemas</span></a>).
+A falta do aviso não prova que o processo ficou no eSAJ: no TJSP, as
+movimentações vêm em páginas, e o registro da mudança pode estar numa que
+não é lida. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, ele traz só os processos consultados na chamada.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code> quando o endereço do PDF responde com outra coisa
 (nada é gravado).</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code> quando uma página não está no formato
