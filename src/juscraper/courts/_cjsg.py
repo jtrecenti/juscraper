@@ -6,11 +6,11 @@ import functools
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, NoReturn, TypeVar
 
+from juscraper.common.lacunas import LacunaDaBusca, avisar_lacunas
 from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import HTTPScraper
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination._chamada import PastaDeRetomada
 
 if TYPE_CHECKING:
@@ -64,7 +64,7 @@ class ConstrutorMixin(HTTPScraper):
 
         Args:
             sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
+                primeira e entre uma busca e a seguinte. Default 1.
             politica: Ajustes por campo dos perfis HTTP do raspador, os de
                 ``perfis_http`` (ver :class:`~juscraper.core.http.RequestPolicy`),
                 por exemplo ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
@@ -88,7 +88,8 @@ class ConstrutorComPastaMixin(PastaDeDownloadMixin, HTTPScraper):
 
         Args:
             sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira e entre dois inteiros teores. Default 1.
+                primeira, entre uma busca e a seguinte e entre dois inteiros
+                teores. Default 1.
             download_path: Pasta de ``baixar_acordaos``. ``None`` usa um
                 diretório temporário.
             politica: Ajustes por campo dos perfis HTTP do raspador, os de
@@ -131,9 +132,11 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
     mudar, a pasta de ``retomada`` antiga é recusada.
     ``_tipos_da_pasta_antiga`` diz o ``tipo_decisao`` de cada rótulo que a pasta da 0.7.0 guardou na coluna
     (:func:`com_tipo_da_decisao`).
+    ``LACUNAS_CJSG`` diz os períodos em que a busca do portal tem poucas decisões: a que alcança um deles avisa.
     """
 
     INPUT_CJSG: type[_Entrada]
+    LACUNAS_CJSG: ClassVar[tuple[LacunaDaBusca, ...]] = ()
     _opcoes_da_pasta: ClassVar[OpcoesDaPasta | None] = None
     _tipos_da_pasta_antiga: ClassVar[Mapping[str, str | None]] = {}
     _cjsg_download: Callable[..., list]
@@ -176,6 +179,7 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
             kwargs=kwargs,
             conferir_pesquisa=True,
         )
+        avisar_lacunas(self.tribunal_name, self.LACUNAS_CJSG, inp)
         baixar_com_retomada = globals().get("baixar_com_retomada") or _pagination.baixar_com_retomada
         try:
             return baixar_com_retomada(
@@ -195,8 +199,13 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
     def _com_pedidos(
         self, baixar: Callable[..., list], *args: Any, **kwargs: Any
     ) -> Callable[[Retomada | None], list]:
-        """``baixar`` com ``args``, ``kwargs``, o pedido HTTP e a pausa do raspador; falta só a ``retomada``."""
-        pedidos: dict[str, Any] = {"request_fn": self._request_with_retry, "sleep_time": self.sleep_time, **kwargs}
+        """``baixar`` com ``args``, ``kwargs``, o pedido HTTP e a pausa do raspador; falta só a ``retomada``.
+
+        A função HTTP já espera o ``sleep_time`` em cada pedido, pelo intervalo da instância: a busca de uma página é
+        um pedido só, e o intervalo do laço das páginas, novo a cada chamada, não a separa da busca anterior.
+        """
+        com_pausa = self.intervalo_entre_pedidos.em_cada(self.sleep_time, self._request_with_retry)
+        pedidos: dict[str, Any] = {"request_fn": com_pausa, "sleep_time": self.sleep_time, **kwargs}
         return lambda retomada: baixar(*args, retomada=retomada, **pedidos)
 
     def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:
@@ -206,8 +215,8 @@ class CjsgDownloadScraper(HTTPScraper, Generic[_Entrada]):
 class CjsgComCatalogos(CjsgDownloadScraper[_Entrada]):
     """Busca que confere filtros nas listas de opções do portal, guardadas nesta instância (``CatalogosLidos``).
 
-    As listas só chegam ao download por :meth:`_com_catalogos`, junto com a função HTTP que já espera o ``sleep_time``
-    em cada pedido: o da lista sai de dentro do pedido da página, que o laço das páginas conta como um só.
+    As listas só chegam ao download por :meth:`_com_catalogos`. O pedido da lista sai de dentro do pedido da página,
+    que o laço das páginas conta como um só: a pausa entre os dois é a da função HTTP de :meth:`_com_pedidos`.
     """
 
     @functools.cached_property
@@ -217,9 +226,8 @@ class CjsgComCatalogos(CjsgDownloadScraper[_Entrada]):
     def _com_catalogos(
         self, baixar: Callable[..., list], *args: Any, **kwargs: Any
     ) -> Callable[[Retomada | None], list]:
-        """Como :meth:`_com_pedidos`, com as listas já lidas e a pausa em cada pedido, também no da lista."""
-        com_pausa = IntervaloEntrePedidos().em_cada(self.sleep_time, self._request_with_retry)
-        return self._com_pedidos(baixar, *args, **{"request_fn": com_pausa, "catalogos": self._catalogos, **kwargs})
+        """Como :meth:`_com_pedidos`, com as listas já lidas."""
+        return self._com_pedidos(baixar, *args, catalogos=self._catalogos, **kwargs)
 
     def _baixar_cjsg(self, inp: _Entrada, retomada: Retomada | None) -> list:
         return self._com_catalogos(self._cjsg_download, inp)(retomada)

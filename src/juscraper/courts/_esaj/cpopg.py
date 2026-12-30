@@ -30,9 +30,11 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from juscraper.common.sob_demanda import modulo_sob_demanda, pd, valor_sob_demanda
 
 from .base import EsajSearchScraper
+from .outro_sistema import avisar_copias_paradas, movimentacoes_do_cpopg
 
 if TYPE_CHECKING:
     import shutil as _shutil
+    from datetime import date
 
     from ...core import download as _core_download
     from ...schemas import RetomadaMixin
@@ -165,7 +167,7 @@ def _com_documentos(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]
     return {**tabelas, "movimentacoes": movimentacoes.assign(caminho_documento=caminhos)}  # type: ignore[arg-type]
 
 
-def avisar_falhas_de_basicos(basicos: pd.DataFrame, metodo: str, onde: str) -> None:
+def avisar_falhas_de_basicos(basicos: pd.DataFrame, metodo: str, onde: str, *, sinal: str) -> None:
     """O :func:`avisar_falhas_da_pasta` de ``basicos``, pelo número em ``processo``.
 
     Na pasta de ``retomada`` gravada antes do #12, as linhas antigas têm o
@@ -174,7 +176,7 @@ def avisar_falhas_de_basicos(basicos: pd.DataFrame, metodo: str, onde: str) -> N
     numero = basicos.reindex(columns=["processo"])["processo"]
     if "id_processo" in basicos.columns:
         numero = numero.fillna(basicos["id_processo"])
-    _falhas_proc.avisar_falhas_da_pasta(basicos.assign(processo=numero), "processo", metodo, onde)
+    _falhas_proc.avisar_falhas_da_pasta(basicos.assign(processo=numero), "processo", metodo, onde, sinal=sinal)
 
 
 class EsajCpopgScraper(EsajSearchScraper):
@@ -286,7 +288,10 @@ class EsajCpopgScraper(EsajSearchScraper):
                 pode ser lido), e as falhas saem num único ``UserWarning``. O
                 processo em segredo de justiça (a página pede a senha) fica
                 fora das tabelas, num ``UserWarning`` à parte, só na chamada que fez a
-                consulta. Em ``basicos``,
+                consulta. O processo que o tribunal levou para outro sistema
+                sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
+                :class:`~juscraper.courts._esaj.exceptions.ProcessoEmOutroSistemaWarning`
+                (só com as movimentações, que trazem o registro da mudança). Em ``basicos``,
                 ``situacao`` é a do cabeçalho ("Extinto", "Suspenso" etc.), e
                 ``tipo_distribuicao``, o texto depois de " - " em "dd/mm/aaaa
                 às hh:mm - Livre" ("Livre", "Prevenção", "Dependência (<CNJ>)"
@@ -327,7 +332,10 @@ class EsajCpopgScraper(EsajSearchScraper):
             return _cpopg_parse.tabelas_vazias()
         if inp.retomada is not None:
             tabelas = self.cpopg_parse(self._cpopg_na_retomada(inp, self.download_path, inp.diretorio))
-            avisar_falhas_de_basicos(tabelas["basicos"], self._rotulo("cpopg"), "Eles saem na tabela basicos")
+            avisar_falhas_de_basicos(
+                tabelas["basicos"], self._rotulo("cpopg"), "Eles saem na tabela basicos",
+                sinal=self._sinal_nao_encontrado(),
+            )
             return tabelas
 
         # A leitura e a mudança dos PDFs para ``diretorio`` ficam dentro do
@@ -338,11 +346,14 @@ class EsajCpopgScraper(EsajSearchScraper):
             # pasta e avisa uma vez só, junto com as de leitura.
             self._baixar_cpopg(inp, str(pasta))
             result = _com_documentos(
-                _cpopg_parse.cpopg_parse_manager(str(pasta), metodo=self._rotulo("cpopg"), pedidos=ids)
+                _cpopg_parse.cpopg_parse_manager(
+                    str(pasta), metodo=self._rotulo("cpopg"), pedidos=ids, sinal=self._sinal_nao_encontrado(),
+                )
             )
             if inp.diretorio is not None:
                 result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), inp.diretorio)
         _shutil.rmtree(pasta)
+        self._avisar_copias(movimentacoes_do_cpopg(result))
         return result
 
     def cpopg_download(
@@ -407,12 +418,14 @@ class EsajCpopgScraper(EsajSearchScraper):
             )
             avisar_falhas_de_basicos(
                 basicos, self._rotulo("cpopg_download"), "Eles saem na tabela basicos de cpopg_parse",
+                sinal=self._sinal_nao_encontrado(),
             )
             return pasta
         falhas = self._baixar_cpopg(inp, str(diretorio or self.download_path))
         _falhas_proc.avisar_falhas_de_processo(
             falhas, [], self._rotulo("cpopg_download"),
             "Esses processos ficam sem arquivo; cpopg_parse os devolve na tabela basicos",
+            sinal=self._sinal_nao_encontrado(),
         )
         return falhas
 
@@ -503,8 +516,8 @@ class EsajCpopgScraper(EsajSearchScraper):
         ``basicos`` traz a coluna ``motivo_falha``, como no :meth:`cpopg`:
         o arquivo que não pode ser lido e o processo que
         :meth:`cpopg_download` não baixou nessa pasta saem numa linha com o
-        motivo, e as falhas, num ``UserWarning``. A pasta de ``retomada``
-        se lê sem aviso, que sai no download.
+        motivo, e as falhas, num ``UserWarning``. As da pasta de ``retomada``
+        saem no download, e não aqui.
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados por
@@ -535,5 +548,13 @@ class EsajCpopgScraper(EsajSearchScraper):
             tabelas = {nome: _cpopg_parse.com_identidade(gravada) for nome, gravada in gravadas.items()}
             # A junção põe as colunas na ordem em que aparecem; a ordem fixa é a de sem retomada.
             tabelas["basicos"] = _cpopg_parse.ordenar_basicos(tabelas["basicos"])
-            return tabelas
-        return _com_documentos(_cpopg_parse.cpopg_parse_manager(str(path), metodo=self._rotulo("cpopg_parse")))
+        else:
+            tabelas = _com_documentos(_cpopg_parse.cpopg_parse_manager(
+                str(path), metodo=self._rotulo("cpopg_parse"), sinal=self._sinal_nao_encontrado(),
+            ))
+        self._avisar_copias(movimentacoes_do_cpopg(tabelas))
+        return tabelas
+
+    def _avisar_copias(self, movimentacoes: Iterable[tuple[str, object, date | None]]) -> None:
+        """O aviso das cópias paradas (:func:`~.outro_sistema.avisar_copias_paradas`) deste tribunal, nos dois graus."""
+        avisar_copias_paradas(movimentacoes, self.OUTRO_SISTEMA, self.TRIBUNAL_NAME)

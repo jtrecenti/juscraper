@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 from urllib.parse import parse_qsl
 
@@ -37,7 +37,15 @@ from juscraper.courts.tjro.download import BASE_URL as URL_DO_TJRO
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from juscraper.courts.tjrs.download import BASE_URL as URL_DO_TJRS
 from juscraper.utils.catalogo import conferir_nomes, opcoes_do_portal
-from tests._helpers import corpo_form_enviado, corpo_json_enviado, load_sample, params_enviados
+from tests._eproc.trf import url_da_pagina
+from tests._helpers import (
+    corpo_enviado,
+    corpo_form_enviado,
+    corpo_json_enviado,
+    load_sample,
+    load_sample_bytes,
+    params_enviados,
+)
 from tests._listas_de_opcoes import buscas_feitas, registrar_listas
 from tests.tjes._cjsg_contract import _clausula
 from tests.tjpe._helpers import registrar_busca, sample
@@ -54,14 +62,15 @@ class Busca:
     metodo: str = "cjsg"
     verbo: str = responses.GET
     argumentos: dict[str, Any] = field(default_factory=dict)
+    codificacao: str = "utf-8"
 
     def registrar(self) -> None:
         registrar_listas(self.tribunal)
         if self.tribunal == "tjpe":  # o sample dele guarda também o cabeçalho, que traz a contagem
             registrar_busca(sample("no_results"))
             return
-        tipo = "application/json" if self.vazia.endswith("json") else "text/html; charset=utf-8"
-        responses.add(self.verbo, self.url, body=load_sample(self.tribunal, self.vazia), content_type=tipo)
+        tipo = "application/json" if self.vazia.endswith("json") else f"text/html; charset={self.codificacao}"
+        responses.add(self.verbo, self.url, body=load_sample_bytes(self.tribunal, self.vazia), content_type=tipo)
 
     def fazer(self, raspador: Any = None, **filtros: Any) -> None:
         raspador = raspador or jus.scraper(self.tribunal, sleep_time=0)
@@ -111,6 +120,11 @@ _TJRS = Busca(
     "tjrs", URL_DO_TJRS, "cjsg/no_results.json", lambda r: dict(parse_qsl(corpo_form_enviado(r)["parametros"])),
     verbo=responses.POST, argumentos={"pesquisa": "dano moral"},
 )
+_TRF2 = Busca(
+    "trf2", url_da_pagina("trf2", 1), "cjsg/no_results.html", lambda r: dict(parse_qsl(corpo_enviado(r))),
+    verbo=responses.POST, argumentos={"pesquisa": "dano moral"}, codificacao="iso-8859-1",
+)
+_TRF4 = replace(_TRF2, tribunal="trf4", url=url_da_pagina("trf4", 1))
 
 #: Busca, filtro, nome digitado em outra caixa, sem acento ou com espaço a mais, campo do pedido e o que ele leva.
 _CASOS = [
@@ -271,6 +285,8 @@ _UM_POR_TRIBUNAL = [
     (_TJPA, {"relator": "EZILDA PASTANA MUTRAN"}),
     (_TJPE, {"relator": "Eurico Brandão de Barros Correia"}),
     (_TJRS, {"relator": "Eduardo Delgado"}),
+    (_TRF2, {"classe": "Apelação Cível"}),
+    (_TRF4, {"classe": "Apelação Cível"}),
 ]
 _IDS = [_id(busca) for busca, _ in _UM_POR_TRIBUNAL]
 

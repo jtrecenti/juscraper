@@ -426,6 +426,8 @@ filterwarnings = [
     "ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning",
     # A busca vazia do cjpg do eSAJ avisa que vai ser repetida; os testes do aviso o capturam.
     "ignore::juscraper.courts._esaj.exceptions.BuscaVaziaRepetidaWarning",
+    # Os processos do TJAM nos samples foram levados ao Projudi; os testes do aviso o capturam.
+    "ignore::juscraper.courts._esaj.exceptions.ProcessoEmOutroSistemaWarning",
     # Busca do TJPR traz ementas que o portal ainda não liberou; o teste do aviso o captura.
     "ignore::juscraper.courts.tjpr.exceptions.EmentaPendenteWarning",
     # Busca do STF traz linhas que valem por várias decisões iguais; os testes do aviso o capturam.
@@ -466,6 +468,8 @@ filterwarnings = [
     "ignore::juscraper.common.exceptions.EscoposDiferentesWarning",
     # O cjsg do TJMT só de acórdãos e o do TJBA com termo avisam das monocráticas que ficam de fora; os testes o capturam.
     "ignore::juscraper.common.exceptions.MonocraticasDeForaWarning",
+    # O cjsg avisa do período em que a busca do portal tem poucas decisões (LACUNAS_CJSG); os testes o capturam.
+    "ignore::juscraper.common.exceptions.BuscaIncompletaWarning",
     # O cjsg do TJSC e do TJRN com termo na ementa avisa dos tipos sem ementa; os testes do aviso o capturam.
     "ignore::juscraper.common.exceptions.TermoSoNaEmentaWarning",
 ]

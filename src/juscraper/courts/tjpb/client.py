@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from datetime import date
 from functools import cached_property, partial
 from pathlib import Path
@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.lacunas import LacunaDaBusca
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
@@ -107,6 +108,15 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
         padrao={"decisoes": False},
     )
     _cjsg_download = staticmethod(_cjsg_download_tjpb)
+    LACUNAS_CJSG = (
+        LacunaDaBusca(
+            inicio=date(2026, 9, 1),
+            fim=date(2026, 11, 30),
+            medida_em=date(2026, 12, 29),
+            texto="havia 436 acórdãos e 716 monocráticas de setembro a novembro de 2026, contra 13.416 e "
+            "13.835 nos mesmos meses de 2025",
+        ),
+    )
 
     BASE_URL = "https://pje-jurisprudencia.tjpb.jus.br"
 
@@ -119,13 +129,6 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
     @cached_property
     def _catalogos(self) -> LidoDoPortal:
         return _download_mod.LidoDoPortal()
-
-    def _com_catalogos(
-        self, baixar: Callable[..., list], *args: Any, **kwargs: Any
-    ) -> Callable[[Retomada | None], list]:
-        """A pausa é a da instância, e não a da busca: com o token guardado, a busca de uma página é um pedido só."""
-        com_pausa = self.intervalo_entre_pedidos.em_cada(self.sleep_time, self._request_with_retry)
-        return super()._com_catalogos(baixar, *args, **{"request_fn": com_pausa, **kwargs})
 
     def _baixar_cjsg(self, inp: InputCJSGTJPB, retomada: Retomada | None) -> list:
         baixar = super()._baixar_cjsg

@@ -14,6 +14,7 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.common.exceptions import BuscaIncompletaWarning
 from tests.tjpb._cjsg_auto_chunk_contract import _data, _hits, _portal
 
 # O aviso da primeira divisão tem teste próprio; nos demais é esperado.
@@ -30,7 +31,7 @@ def test_busca_acima_do_teto_e_dividida_por_data_e_vem_inteira(portal):
         df = jus.scraper("tjpb").cjsg("dano moral")
 
     assert len(df) == total
-    assert len(avisos) == 1
+    assert sum(aviso.category is not BuscaIncompletaWarning for aviso in avisos) == 1
     # A busca original vai sem data; a divisão vai do piso até hoje, em DD/MM/AAAA.
     assert portal.pedidos[0]["jurisprudencia"]["dt_inicio"] == ""
     assert portal.pedidos[1]["jurisprudencia"]["dt_fim"] == "29/11/2026"

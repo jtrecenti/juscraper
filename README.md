@@ -91,8 +91,8 @@ Passe a sigla do tribunal a `jus.scraper()`. Por exemplo, `jus.scraper("tjms").c
 
 | Consulta | Método | Tribunais |
 | --- | --- | --- |
-| Jurisprudência de 2º grau | `cjsg` | TSE, STM, TJAC, TJAL, TJAM, TJBA, TJCE, TJDFT, TJES, TJGO, TJMG, TJMS, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJSP, TJTO, TRF3 |
-| Julgados de 1º grau | `cjpg` | TJES, TJMG, TJMS, TJSP, TJTO |
+| Jurisprudência de 2º grau | `cjsg` | TSE, STM, TJAC, TJAL, TJAM, TJBA, TJCE, TJDFT, TJES, TJGO, TJMG, TJMS, TJMT, TJPA, TJPB, TJPE, TJPI, TJPR, TJRJ, TJRN, TJRO, TJRR, TJRS, TJSC, TJSP, TJTO, TRF2, TRF3, TRF4 |
+| Julgados de 1º grau | `cjpg` | TJES, TJMG, TJMS, TJSP, TJTO, TRF4 |
 | Processos de 1º grau pelo número | `cpopg` | TJAC, TJAL, TJAM, TJCE, TJMS, TJPE, TJSP, TRF1, TRF3, TRF5, TRF6 |
 | Processos de 2º grau pelo número | `cposg` | TJAC, TJAL, TJAM, TJCE, TJMG, TJMS, TJSP, TRF1, TRF3 |
 

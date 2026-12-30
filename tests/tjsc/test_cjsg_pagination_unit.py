@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from juscraper.courts.tjsc.download import _Pagina, _total
+from juscraper.courts._eproc.busca import Pagina, total_da_busca
 from tests._helpers import load_sample
 
 
@@ -18,14 +18,14 @@ from tests._helpers import load_sample
     ],
 )
 def test_total_da_busca(sample, total):
-    assert _total(_Pagina.ler(load_sample("tjsc", f"cjsg/{sample}", encoding="latin-1"))) == total
+    assert total_da_busca(Pagina.ler(load_sample("tjsc", f"cjsg/{sample}", encoding="latin-1"))) == total
 
 
 def test_total_nao_depende_da_classe_do_h2():
-    assert _total(_Pagina.ler('<div><h2 class="qualquer-classe">75 documentos encontrados</h2></div>')) == 75
+    assert total_da_busca(Pagina.ler('<div><h2 class="qualquer-classe">75 documentos encontrados</h2></div>')) == 75
 
 
 def test_sem_contagem_nao_ha_total():
     """Markup novo não vira zero nem uma página; que a busca levanta com ele está em ``_conferencia.py``."""
     html = load_sample("tjsc", "cjsg/results_normal_page_01.html", encoding="latin-1")
-    assert _total(_Pagina.ler(html.replace("documentos encontrados", "documentos"))) is None
+    assert total_da_busca(Pagina.ler(html.replace("documentos encontrados", "documentos"))) is None

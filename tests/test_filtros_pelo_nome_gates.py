@@ -62,6 +62,9 @@ PERMITIDOS: dict[tuple[str, str], str] = {
         "a seção é Literal; a chave a leva ao valor do Literal, que recusa o resto"
     ),
     ("courts/stf/estatisticas.py", "_Tabela.titulo"): "acha a tabela pelo título, lido no arquivo do STF",
+    ("courts/_esaj/outro_sistema.py", "avisar_copias_paradas"): (
+        "reconhece a movimentação da mudança de sistema na resposta, não um nome digitado"
+    ),
     ("courts/tjpr/parse.py", "<módulo>"): "lê a ementa pendente na resposta, não um nome digitado",
     ("courts/tjpr/parse.py", "_ementa_pendente"): "lê a ementa pendente na resposta, não um nome digitado",
 }
@@ -98,6 +101,9 @@ NAO_E_NOME: dict[str, str] = {
     "numero_classe": _NUMERO,
     "id_processo": _NUMERO,
     "InputCJSGTJSC.processo": _NUMERO,
+    "InputCJSGTRF2.processo": _NUMERO,
+    "InputCJSGTRF4.processo": _NUMERO,
+    "InputCJPGTRF4.processo": _NUMERO,
     "cpf_cnpj_parte": "documento de pessoa",
     "cpf_representante": "documento de pessoa",
     "oab_representante": "número de inscrição",

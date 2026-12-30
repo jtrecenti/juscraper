@@ -307,6 +307,7 @@ def test_cjpg_leva_o_periodo_a_data_que_cada_portal_filtra(mocker):
         "tjes": "data_juntada",
         "tjto": "data_julgamento",
         "tjmg": "data_publicacao",
+        "trf4": "data_julgamento",
     }
     mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in filtros}, metodo="cjpg")
 
@@ -388,7 +389,7 @@ def test_todos_busca_em_todo_raspador_com_o_metodo_com_o_chrome_no_fim(mocker, m
 
 
 def test_todos_do_cjpg_sao_os_tribunais_com_sentencas():
-    assert _com_o_metodo("cjpg") == ["tjsp", "tjes", "tjto", "tjmg", "tjms"]
+    assert _com_o_metodo("cjpg") == ["tjsp", "tjes", "tjto", "tjmg", "trf4", "tjms"]
 
 
 def test_todos_nao_cria_o_raspador_que_nao_vai_buscar(mocker):
@@ -424,14 +425,14 @@ def test_todos_dentro_da_lista_e_recusado():
 
 
 def test_todos_deixa_de_fora_com_aviso_o_tribunal_cujo_schema_recusa(mocker):
-    """O eSAJ recusa a busca de sentenças sem termo e sem data; o TJES e o TJTO a aceitam."""
+    """O eSAJ recusa a busca de sentenças sem termo e sem data; o TJES, o TJTO e o TRF4 a aceitam."""
     mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in _com_o_metodo("cjpg")}, metodo="cjpg")
 
     aviso = r"^jus\.cjpg\('todos'\): ficam de fora os tribunais que recusam a chamada:\n- TJSP:"
     with pytest.warns(UserWarning, match=aviso):
         df = jus.cjpg("todos", "")
 
-    assert df["tribunal"].tolist() == ["TJES", "TJTO"]
+    assert df["tribunal"].tolist() == ["TJES", "TJTO", "TRF4"]
     assert not mocks["tjsp"].called
     assert not mocks["tjms"].called
 
