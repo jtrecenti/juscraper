@@ -7,6 +7,8 @@ referência são os samples de um número só.
 """
 from __future__ import annotations
 
+import re
+
 import pytest
 import responses
 
@@ -233,3 +235,51 @@ def test_captcha_recusado_no_lote_conta_uma_das_tres_falhas_seguidas():
 
     assert df["motivo_falha"].tolist() == ["captcha_esgotado"] * 4
     assert _pedidos() == [NUMEROS_401, NUMEROS_401[:1], NUMEROS_401[1:2]]
+
+
+# O trecho da página do HTTP 500 de 28/12/2026, 0h20 de Brasília.
+FORA_DO_AR = """<p id="localizacao">&raquo; Consultas &raquo; Andamento Processual &raquo; Serviço Indisponível</p>
+<p>Lembramos que nossos servidores ficam indispon&iacute;veis diariamente
+dentro do per&iacute;odo de 23:00 &agrave;s 03:00 para procedimentos internos.</p>""".encode("iso-8859-1")
+
+
+@pytest.mark.parametrize("metodo", ["cposg", "vinculos"])
+@pytest.mark.usefixtures("pausas")
+@responses.activate
+def test_portal_fora_do_ar_para_o_lote_e_o_aviso_diz(metodo):
+    """Antes, os números do pedido que falhava iam um por um, com todas as tentativas de cada um."""
+    numeros = [f"{n:07d}8920208130024" for n in range(1, 23)]
+    responses.get(RESULTADO_URL, body=FORA_DO_AR, status=500)
+
+    with pytest.warns(UserWarning, match=r"fora do ar.*23h as 3h.*2 pagina\(s\) ficaram sem consulta") as avisos:
+        df = getattr(jus.scraper("tjmg", sleep_time=0), metodo)(numeros)
+
+    assert _pedidos() == [numeros[:20]] * TENTATIVAS
+    assert len(avisos) == 1
+    assert df["motivo_falha"].tolist() == ["retry_esgotado_500"] * 22
+
+
+@pytest.mark.usefixtures("txtcaptcha_falso", "pausas")
+@responses.activate
+def test_portal_que_sai_do_ar_no_captcha_tambem_para_o_lote():
+    responses.get(RESULTADO_URL, status=401)
+    responses.get(re.compile(r".*/captcha\.svl"), body=FORA_DO_AR, status=500)
+
+    with pytest.warns(UserWarning, match="fora do ar"):
+        df = jus.scraper("tjmg", sleep_time=0).vinculos(LOTE)
+
+    assert _pedidos() == [LOTE]
+    assert df["motivo_falha"].tolist() == ["retry_esgotado_500"] * len(LOTE)
+
+
+@pytest.mark.usefixtures("pausas")
+@responses.activate
+def test_portal_que_volta_nas_tentativas_nao_para_o_lote():
+    add_cposg(RESULTADO_URL, ",".join(LOTE), status=500, corpo=FORA_DO_AR)
+    add_cposg(RESULTADO_URL, ",".join(LOTE), "resultado_lote")
+
+    with pytest.warns(UserWarning, match="nao_encontrado") as avisos:
+        jus.scraper("tjmg", sleep_time=0).vinculos(LOTE)
+
+    assert _pedidos() == [LOTE, LOTE]
+    assert not any("fora do ar" in str(aviso.message) for aviso in avisos)
