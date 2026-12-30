@@ -387,7 +387,7 @@ filtro e copie o nome da coluna correspondente.
 | `data_julgamento_fim` | Data final do filtro de julgamento |
 | `data_publicacao_inicio` | Data inicial do filtro de publicação |
 | `data_publicacao_fim` | Data final do filtro de publicação |
-| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS) |
+| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS, ComunicaCNJ e `listar_diario` do TJSC) |
 | `data_disponibilizacao_fim` | Data final do filtro de disponibilização |
 | `data_juntada_inicio` | Data inicial do filtro de juntada (TJES, menos nos cores legados, e Falcão) |
 | `data_juntada_fim` | Data final do filtro de juntada |
@@ -520,8 +520,8 @@ tentativas) e outra página pedida já foi baixada, a busca para e levanta
   página que falta.
 
 Uma falha na primeira página pedida sobe como veio. Isso vale para todo
-`cjsg` e `cjpg` paginado, para o `listar_comunicacoes` do ComunicaCNJ e para
-o `pesquisa` do PDPJ. O eSAJ, o Falcão (sem `retomada`), o STF e o DataJud
+`cjsg` e `cjpg` paginado, para o `listar_comunicacoes` do ComunicaCNJ, para o
+`listar_diario` do TJSC e para o `pesquisa` do PDPJ. O eSAJ, o Falcão (sem `retomada`), o STF e o DataJud
 mantêm laços de páginas próprios (ver [Falhas por linha](#falhas-por-linha)).
 
 ### Tamanho da página
@@ -2428,7 +2428,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
     do TJRJ, do TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
-  - `listar_pecas` e `baixar_pecas` do STF;
+  - `consultar_processos`, `listar_pecas`, `baixar_pecas` e
+    `baixar_documentos_audiencias` do STF;
   - `pautas` do STM;
   - e o `download_documents` do JusBR e do PDPJ.
 
@@ -2958,16 +2959,20 @@ erro, qualquer que seja o método:
   - um login que falhou;
   - qualquer `ImportError` (um extra opcional ausente ou uma instalação
     quebrada);
+  - o Chromium do Playwright, ou uma biblioteca do sistema de que ele precisa,
+    por instalar (`NavegadorIndisponivelError`, no STF e no TJPE);
   - uma pasta de `retomada=` recusada.
 
   O 401 e o login que falhou carregam as falhas dos itens anteriores numa
-  nota ("Antes do 401, ..."); o `ImportError`, não. Essa falha nunca vem
+  nota ("Antes do 401, ..."); o `ImportError` e o `NavegadorIndisponivelError`, não. Essa falha nunca vem
   embrulhada em `ColetaParcialError`, porque repetir a chamada falharia do
   mesmo jeito. O Ctrl-C também sobe, e uma pasta de `retomada=` mantém o que
   foi gravado. O mesmo vale para o serviço de login do PJe fora do ar
   (`SsoPdpjIndisponivelError`), que repetir a chamada pode resolver: com
   `retomada=` e algo gravado, ele vem como `ColetaParcialError`, dizendo
-  para repetir a chamada.
+  para repetir a chamada. O `NavegadorIndisponivelError` também: instalado o
+  navegador, a mesma chamada baixa o que falta. Num lote sem `retomada=`, as
+  linhas já consultadas se perdem, como no `ImportError`.
 - **HTTP 401 nos outros raspadores.** Nos outros raspadores, o HTTP 401 é a
   sessão que o próprio portal abre (o captcha do TJMG), e não uma
   credencial: é uma falha do item como qualquer outro status (`http_401`).
@@ -3091,8 +3096,8 @@ alias) levantam `juscraper.core.exceptions.ColetaParcialError` em vez de
 devolver um resultado parcial como se fosse completo. São eles: a divisão
 automática do eSAJ, o `cjpg` do TJSP e do TJMS, o `cjsg` e o `cjpg`
 paginados dos outros tribunais (ver [Paginação](#paginacao)), o
-`listar_comunicacoes` do ComunicaCNJ, o `pesquisa` do PDPJ e o
-`listar_processos` do DataJud.
+`listar_comunicacoes` do ComunicaCNJ, o `listar_diario` do TJSC, o `pesquisa`
+do PDPJ e o `listar_processos` do DataJud.
 
 - `erro.resultado` tem o que foi coletado, sempre como um DataFrame das
   páginas, linhas ou janelas lidas (também quando o erro sobe de um método
@@ -3387,7 +3392,7 @@ Os padrões:
 | Máximo de tentativas | `3` (contando a primeira) | `max_retries=` por chamada |
 | Espera entre tentativas (backoff) | `base_backoff ** attempt` → `2s` e depois `4s` (as esperas ficam entre as tentativas 1→2 e 2→3; a 3ª falha levanta `RetryExhaustedError` sem esperar, e por isso a espera padrão de `8s`, de `2 ** 3`, só aparece com `max_retries >= 4`); cada espera tem o teto de `max_backoff` (300 s) | `base_backoff` e `max_backoff` em `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
 | Conexão mantida aberta (keep-alive) fechada pelo servidor | Um `GET` ou `HEAD` que falha porque o servidor fechou a conexão reaproveitada no momento em que o pedido saía (`requests.ConnectionError` envolvendo `RemoteDisconnected`, `ConnectionResetError` ou `BrokenPipeError`) é repetido uma vez, na hora, sem espera e sem gastar uma tentativa; uma segunda falha seguida segue a linha abaixo. `POST` nunca é repetido | não configurável |
-| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca do TJSC (os dois), JusBR e PDPJ (só tempo esgotado) |
+| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca e do diário do TJSC (os dois), JusBR e PDPJ (só tempo esgotado) |
 | Prazo do pedido | `timeout` limita cada leitura do socket, como no `requests`. O pedido inteiro (conexão, cabeçalhos, corpo e redirecionamentos) também é limitado ao tempo de conexão mais quatro tempos de leitura (`timeout=30` dá 150 s), estendido enquanto a resposta continua chegando a 32 KB/s ou mais; assim, downloads grandes não são cortados. Um servidor que manda a resposta poucos bytes por vez não prende mais o pedido sem fim: passado o prazo, ele levanta `juscraper.core.exceptions.PrazoTotalEsgotadoError`, um `requests.Timeout`, tratado como qualquer tempo esgotado (`retry_on_timeout`, motivo de falha `timeout`). Perfis sem `timeout` declarado usam 60 s | `timeout` em `politica=` (o prazo o acompanha); `timeout=None` desliga os dois |
 | `Retry-After` (segundos) | Respeitado quando presente, com teto de `max_retry_after` (300 s); `inf` e `nan` voltam à espera padrão | `max_retry_after` em `politica=`, nos raspadores com perfis HTTP |
 | `Retry-After` (data HTTP) | Ignorado: volta à espera padrão (#201) | não se aplica |

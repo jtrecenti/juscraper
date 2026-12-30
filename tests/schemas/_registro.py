@@ -47,7 +47,7 @@ _CONFIGURACAO = "configura o raspador, nao consulta o portal"
 #: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
 DOCUMENTOS = (
     "baixar_acordao", "baixar_acordao_eproc", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_peca",
-    "baixar_sentenca",
+    "baixar_sentenca", "baixar_documento_audiencia",
 )
 
 #: Metodos publicos que nao pedem schema, pelo nome, com o motivo. A chave e o nome
@@ -141,6 +141,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjrs", "cjsg"): ("juscraper.courts.tjrs.schemas", "InputCJSGTJRS"),
     ("tjsc", "cjsg"): ("juscraper.courts.tjsc.schemas", "InputCJSGTJSC"),
     ("tjsc", "baixar_acordaos"): ("juscraper.courts.tjsc.schemas", "InputBaixarAcordaosTJSC"),
+    ("tjsc", "listar_diario"): ("juscraper.courts.tjsc.schemas", "InputListarDiarioTJSC"),
     ("tjto", "cjsg"): ("juscraper.courts.tjto.schemas", "InputCJSGTJTO"),
     ("tjto", "cjpg"): ("juscraper.courts.tjto.schemas", "InputCJPGTJTO"),
     ("tjto", "baixar_acordaos"): ("juscraper.courts.tjto.schemas", "InputBaixarAcordaosTJTO"),
@@ -167,7 +168,12 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "contar_decisoes"): ("juscraper.courts.stf.schemas", "InputContarDecisoesSTF"),
     ("stf", "listar_facetas"): ("juscraper.courts.stf.schemas", "InputListarFacetasSTF"),
     ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "InputListarPecasSTF"),
+    ("stf", "consultar_processos"): ("juscraper.courts.stf.processos_schemas", "InputConsultarProcessosSTF"),
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "InputBaixarPecasSTF"),
+    ("stf", "listar_audiencias"): ("juscraper.courts.stf.audiencias_schemas", "InputListarAudienciasSTF"),
+    ("stf", "baixar_documentos_audiencias"): (
+        "juscraper.courts.stf.audiencias_schemas", "InputBaixarDocumentosAudienciasSTF",
+    ),
     # Downloads em lote (``juscraper.utils.lote.baixar_em_lote``). Acordao:
     # ``baixar_acordaos`` pelo ``cd_acordao`` (``_esaj/acordao_cjsg.py``) e
     # ``baixar_acordaos_por_processo`` pela movimentacao (``_esaj/acordao.py``),
@@ -290,6 +296,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjrs", "cjsg"): ("juscraper.courts.tjrs.schemas", "OutputCJSGTJRS"),
     ("tjsc", "cjsg"): ("juscraper.courts.tjsc.schemas", "OutputCJSGTJSC"),
     ("tjsc", "baixar_acordaos"): ("juscraper.courts.tjsc.schemas", "OutputBaixarAcordaosTJSC"),
+    ("tjsc", "listar_diario"): ("juscraper.courts.tjsc.schemas", "OutputListarDiarioTJSC"),
     ("tjto", "cjsg"): ("juscraper.courts.tjto.schemas", "OutputCJSGTJTO"),
     ("tjto", "cjpg"): ("juscraper.courts.tjto.schemas", "OutputCJPGTJTO"),
     ("tjto", "baixar_acordaos"): ("juscraper.courts.tjto.schemas", "OutputBaixarAcordaosTJTO"),
@@ -306,7 +313,12 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "listar_decisoes"): ("juscraper.courts.stf.schemas", "OutputListarDecisoesSTF"),
     ("stf", "listar_facetas"): ("juscraper.courts.stf.schemas", "OutputListarFacetasSTF"),
     ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "OutputListarPecasSTF"),
+    ("stf", "consultar_processos"): ("juscraper.courts.stf.processos_schemas", "OutputConsultarProcessosSTF"),
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "OutputBaixarPecasSTF"),
+    ("stf", "listar_audiencias"): ("juscraper.courts.stf.audiencias_schemas", "OutputListarAudienciasSTF"),
+    ("stf", "baixar_documentos_audiencias"): (
+        "juscraper.courts.stf.audiencias_schemas", "OutputBaixarDocumentosAudienciasSTF",
+    ),
     # Downloads em lote: as colunas da tabela de entrada (herdadas do Output do
     # cjsg/cjpg), mais a do caminho e ``motivo_falha``.
     **dict.fromkeys(

@@ -39,6 +39,8 @@ TABELA_DA_MATRIZ: tuple[tuple[tuple[str, ...], Destino, bool], ...] = (
     # (classes, destino no laço de itens, repetir a mesma chamada pode resolver)
     # propaga: nenhum item seguinte passaria (o extra ausente, a credencial de quem usa, a pasta recusada)
     (("ImportError", "ExtraAusenteError"), Destino.PROPAGA, False),
+    # o Chromium por instalar também para o lote, mas a mesma chamada segue depois da instalação
+    (("NavegadorIndisponivelError",), Destino.PROPAGA, True),
     (("CredencialRecusadaError", "FalhaDeAutenticacaoError", "ErroSsoPdpj"), Destino.PROPAGA, False),
     # o SSO do PJe fora do ar vale para o lote inteiro, mas repetir depois resolve
     (("SsoPdpjIndisponivelError",), Destino.PROPAGA, True),

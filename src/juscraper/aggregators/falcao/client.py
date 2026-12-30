@@ -227,7 +227,13 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Args:
             pesquisa: Termo de busca livre (parâmetro ``texto``). Obrigatório.
-                Palavras soltas trazem os documentos com qualquer uma delas.
+                Palavras soltas trazem os documentos com qualquer uma delas, e
+                ``AND``, ``E``, ``+`` e aspas em cada palavra não exigem todas. A
+                frase entre aspas (``'"discriminação etária"'``) traz só os
+                documentos com ela (medido em ``acordaos``, em 29/12/2026). Para
+                exigir duas palavras soltas, busque a mais rara, com
+                ``paginas=None``, e filtre a outra em ``inteiro_teor``, que
+                ``precedentes`` não tem.
             paginas: Páginas 1-based; ``None`` baixa todas. Página além do
                 200º documento levanta ``ValueError`` antes de qualquer
                 requisição.
@@ -371,8 +377,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         )
         params = _download_mod.params_da_contagem(inp, session_id=self.session_id)
         resp = self._pedir_repetindo_a_falha_passageira(_download_mod.FILTROS_URL, params)
-        linhas = _download_mod.ler_contagem(exigir_json(resp, dict), inp.colecao)
-        return pd.DataFrame(linhas, columns=["tribunal", "n"])
+        return _download_mod.ler_contagem(exigir_json(resp, dict), inp.colecao)
 
     def listar_decisoes_download(
         self,

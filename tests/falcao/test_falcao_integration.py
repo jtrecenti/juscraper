@@ -160,6 +160,14 @@ class TestFalcaoIntegration:
         assert 0 < _total(pasta) < _total(pasta_dano_moral)
         assert set(self.scraper.listar_decisoes_parse(pasta)["turma"].str.upper().str.lstrip("0")) == {"3ª TURMA"}
 
+    def test_turma_sem_o_zero_traz_a_do_trt3(self, tmp_path):
+        """O TRT3 escreve "01ª Turma", e o TRT18, "1ª TURMA": o nome sem o zero traz as duas grafias (#1539)."""
+        pasta = self.scraper.listar_decisoes_download(
+            "dano moral", paginas=1, tamanho_pagina=10, tribunais=["TRT3", "TRT18"],
+            orgao_julgador="1ª TURMA", diretorio=str(tmp_path), **SEMANA,
+        )
+        assert set(self.scraper.listar_decisoes_parse(pasta)["turma"]) == {"01ª Turma", "1ª TURMA"}
+
     def test_filtro_prioridade(self, pasta_dano_moral, tmp_path):
         """O valor é o rótulo do site, "Acidente de Trabalho"; cada documento traz a lista de prioridades."""
         pasta = self.scraper.listar_decisoes_download(
@@ -262,6 +270,18 @@ def test_contagem_por_tribunal_soma_o_total_da_busca(scraper, tmp_path):
     busca = scraper.listar_decisoes_download("dano moral", paginas=1, diretorio=tmp_path, **dia)
     assert contagem["n"].sum() == _total(busca)
     assert scraper.contar_por_tribunal(data_juntada_fim="2020-12-31")["n"].sum() > 0
+
+
+def test_contagem_por_tribunal_filtra_a_colecao_e_o_periodo(scraper):
+    """O TST não tem sentenças, e o começo do período tira documentos da contagem."""
+    marco = scraper.contar_por_tribunal(
+        colecao="sentencas", data_juntada_inicio="2024-03-01", data_juntada_fim="2024-03-31"
+    ).set_index("tribunal")["n"]
+    fim_de_marco = scraper.contar_por_tribunal(
+        colecao="sentencas", data_juntada_inicio="2024-03-25", data_juntada_fim="2024-03-31"
+    ).set_index("tribunal")["n"]
+    assert marco["TST"] == 0
+    assert 0 < fim_de_marco.sum() < marco.sum()
 
 
 def test_nome_em_outra_caixa_e_sem_acento_traz_o_mesmo_total(scraper, tmp_path):

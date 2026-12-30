@@ -13,7 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from juscraper.common.sob_demanda import requests
+from juscraper.common.sob_demanda import pd, requests
 
 from ...common.opcoes import Opcao, Opcoes
 from ...core.corpo_json import corpo_json_objeto
@@ -216,8 +216,8 @@ def _total_da_colecao(listas: Mapping[str, list[dict[str, Any]]], colecao: str) 
     return _contagem_dos_itens(item for item in listas.get("colecao", []) if item["valor"] == colecao)
 
 
-def ler_contagem(dados: Mapping[str, Any], colecao: str) -> list[dict[str, Any]]:
-    """Linhas ``tribunal`` e ``n`` da resposta de :data:`FILTROS_URL`, com o zero de quem não tem documento.
+def ler_contagem(dados: Mapping[str, Any], colecao: str) -> pd.DataFrame:
+    """A tabela ``tribunal`` e ``n`` da resposta de :data:`FILTROS_URL`, com o zero de quem não tem documento.
 
     Raises:
         PaginaInesperadaError: A resposta não traz a lista de tribunais, ou as contagens deles não somam o total
@@ -237,7 +237,7 @@ def ler_contagem(dados: Mapping[str, Any], colecao: str) -> list[dict[str, Any]]
             "A contagem por tribunal não é confiável; o site pode ter mudado.",
             tribunal="Falcao", etapa="contagem", url=FILTROS_URL,
         )
-    return linhas
+    return pd.DataFrame(linhas, columns=["tribunal", "n"])
 
 
 def ler_listas(dados: Mapping[str, Any], colecao: str) -> dict[str, Opcoes[str]]:
