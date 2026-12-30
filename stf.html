@@ -518,6 +518,45 @@ tribunal registra 11.421. Use a contagem para dimensionar a coleta, e a estatís
 do STF para dizer quantos acórdãos o tribunal publicou num ano.</p></li>
 </ul>
 </section>
+<section id="uma-linha-pode-valer-por-varias-decisoes">
+<h2>Uma linha pode valer por várias decisões<a class="headerlink" href="#uma-linha-pode-valer-por-varias-decisoes" title="Link para este cabeçalho">¶</a></h2>
+<p>O STF junta decisões iguais numa linha só. A linha é a de um dos processos, e as
+decisões dos outros ficam numa lista dentro dela, “no mesmo sentido”. Duas colunas
+mostram a lista:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">n_decisoes</span></code>: quantas decisões a linha reúne, contando a dela. É <code class="docutils literal notranslate"><span class="pre">1</span></code> na linha sem
+lista.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">processos_mesmo_sentido</span></code>: os outros processos, como <code class="docutils literal notranslate"><span class="pre">[&quot;ARE</span> <span class="pre">1439105</span> <span class="pre">AgR&quot;]</span></code>.</p></li>
+</ul>
+<p>O texto do portal, com a data, o relator e a publicação de cada decisão, continua em
+<code class="docutils literal notranslate"><span class="pre">documental_acordao_mesmo_sentido_lista_texto</span></code> e, nas monocráticas, em
+<code class="docutils literal notranslate"><span class="pre">documental_decisao_mesmo_sentido_lista_texto</span></code>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s1">'"ARE 1439105"'</span><span class="p">)</span>
+
+<span class="n">df</span><span class="p">[</span><span class="s2">"n_decisoes"</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>     <span class="c1"># as decisões; len(df) conta as linhas</span>
+
+<span class="c1"># As linhas de um processo, também quando ele só está na lista de outro.</span>
+<span class="n">numero</span> <span class="o">=</span> <span class="s2">"ARE 1439105"</span>
+<span class="n">na_linha</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"processo"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">numero</span><span class="p">)</span>
+<span class="n">na_lista</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"processos_mesmo_sentido"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">lista</span><span class="p">:</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="n">numero</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">lista</span><span class="p">))</span>
+<span class="n">df</span><span class="p">[</span><span class="n">na_linha</span> <span class="o">|</span> <span class="n">na_lista</span><span class="p">]</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>O aviso.</strong> Quando a busca traz linhas assim, sai um
+<code class="docutils literal notranslate"><span class="pre">LinhaComVariasDecisoesWarning</span></code>, com o número de linhas e de decisões. Para
+silenciá-lo, use <code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=...)</span></code>, com a classe
+importada de <code class="docutils literal notranslate"><span class="pre">juscraper.courts.stf.exceptions</span></code>.</p></li>
+<li><p><strong>Somar não conta em dobro, no que medimos.</strong> Em 28/12/2026, das 781 decisões
+que estavam nas listas de 8 buscas por número de processo, nenhuma tinha linha
+própria nem se repetia em outra lista.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code> e <code class="docutils literal notranslate"><span class="pre">listar_facetas</span></code> contam linhas.</strong> O portal não dá o total com
+as listas. Para tê-lo, é preciso coletar e somar <code class="docutils literal notranslate"><span class="pre">n_decisoes</span></code>.</p></li>
+<li><p><strong>A soma pode não chegar à estatística do STF.</strong> No 1º semestre de 2025, a busca
+tinha 5.191 linhas de acórdãos, e o tribunal informa 11.353 decisões colegiadas.
+Não medimos quanto dessa diferença vem das listas.</p></li>
+</ul>
+</section>
 <section id="operadores-da-busca">
 <h2>Operadores da busca<a class="headerlink" href="#operadores-da-busca" title="Link para este cabeçalho">¶</a></h2>
 <p>O juscraper traduz os operadores que o portal traduz: <code class="docutils literal notranslate"><span class="pre">e</span></code>, <code class="docutils literal notranslate"><span class="pre">ou</span></code> e <code class="docutils literal notranslate"><span class="pre">não</span></code> entre as
@@ -1070,6 +1109,7 @@ O arquivo do movimento não traz total.</p></li>
             <ul>
 <li><a class="reference internal" href="#">Coleta no STF e retomada</a><ul>
 <li><a class="reference internal" href="#contar-antes-de-coletar">Contar antes de coletar</a></li>
+<li><a class="reference internal" href="#uma-linha-pode-valer-por-varias-decisoes">Uma linha pode valer por várias decisões</a></li>
 <li><a class="reference internal" href="#operadores-da-busca">Operadores da busca</a></li>
 <li><a class="reference internal" href="#coletar-e-retomar">Coletar e retomar</a></li>
 <li><a class="reference internal" href="#o-texto-inteiro-das-decisoes">O texto inteiro das decisões</a></li>

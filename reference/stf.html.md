@@ -339,6 +339,12 @@ Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`
 Cada chamada traz uma das duas bases. Para saber quantos documentos há em
 cada uma, use [`contar_decisoes()`](#juscraper.courts.stf.client.STFScraper.contar_decisoes).
 
+Uma linha pode valer por várias decisões: o portal junta as iguais na linha
+de um dos processos e lista as outras “no mesmo sentido”. `n_decisoes` diz
+quantas são, e `processos_mesmo_sentido`, os outros processos, que não têm
+linha própria; um `LinhaComVariasDecisoesWarning` (subclasse de
+`UserWarning`) avisa quando há linhas assim.
+
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termos na sintaxe do portal: `$` como curinga
     (`terceiriz$`), `ou` como disjunção, `AND`/`NOT` e aspas do
@@ -388,7 +394,10 @@ se a contagem mudou, recomeça na página 1 com `UserWarning`.
     `inteiro_teor`, salvo com `incluir_inteiro_teor=False`; é
     `None` em quase todos os julgados até 2011, de que o índice do
     STF não tem o texto; [`baixar_acordaos()`](#juscraper.courts.stf.client.STFScraper.baixar_acordaos) baixa o PDF deles.
-    O restante do `_source` da API sai com o nome dela.
+    `n_decisoes` conta a decisão da linha e as da lista “no mesmo
+    sentido”, e `processos_mesmo_sentido` traz a classe, o número e
+    o incidente de cada uma da lista. O restante do `_source` da
+    API sai com o nome dela.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -437,6 +446,9 @@ Conta os resultados de uma busca, separados por tipo de documento, numa requisi�
     nomes são os valores de `base` em [`listar_decisoes()`](#juscraper.courts.stf.client.STFScraper.listar_decisoes), que
     não lista súmulas nem informativos. As súmulas não têm classe, nem
     os informativos, data de publicação: com esses filtros, saem `0`.
+    Documento não é decisão: o portal junta decisões iguais num só, e
+    a contagem fica abaixo do número de decisões. Para somá-las, use
+    `n_decisoes` de [`listar_decisoes()`](#juscraper.courts.stf.client.STFScraper.listar_decisoes).
 * **Tipo de retorno:**
   [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [int](https://docs.python.org/3/builtins/functions.html#int)]
 

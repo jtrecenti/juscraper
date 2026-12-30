@@ -356,7 +356,7 @@ De 160 números de processo sorteados em 28/12/2026 (reclamações, *habeas corp
 
 As listas explicam uma parte da diferença, que não medimos. O resto não está explicado.
 
-*Fonte:* medições de 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). No juscraper, o `listar_decisoes` traz a lista nas colunas `documental_acordao_mesmo_sentido_lista_texto` e `documental_decisao_mesmo_sentido_lista_texto`, e o `contar_decisoes` conta linhas.
+*Fonte:* medições de 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). Das 781 decisões que estavam nas listas, nenhuma tinha linha própria nem se repetia em outra lista. No juscraper, o `listar_decisoes` conta as decisões de cada linha em `n_decisoes`, traz os outros processos em `processos_mesmo_sentido` e avisa quando há linhas assim ([como usar](stf.html.md#uma-linha-pode-valer-por-varias-decisoes)). O `contar_decisoes` conta linhas, porque o portal não dá o outro total.
 
 ### Um “saldo” de consultas que não avisa do bloqueio
 

@@ -1456,6 +1456,45 @@ facetas[facetas["faceta"] == "ministro_facet"]
   tribunal registra 11.421. Use a contagem para dimensionar a coleta, e a estatística
   do STF para dizer quantos acórdãos o tribunal publicou num ano.
 
+## Uma linha pode valer por várias decisões
+
+O STF junta decisões iguais numa linha só. A linha é a de um dos processos, e as
+decisões dos outros ficam numa lista dentro dela, “no mesmo sentido”. Duas colunas
+mostram a lista:
+
+- `n_decisoes`: quantas decisões a linha reúne, contando a dela. É `1` na linha sem
+  lista.
+- `processos_mesmo_sentido`: os outros processos, como `["ARE 1439105 AgR"]`.
+
+O texto do portal, com a data, o relator e a publicação de cada decisão, continua em
+`documental_acordao_mesmo_sentido_lista_texto` e, nas monocráticas, em
+`documental_decisao_mesmo_sentido_lista_texto`.
+
+```python
+df = stf.listar_decisoes('"ARE 1439105"')
+
+df["n_decisoes"].sum()     # as decisões; len(df) conta as linhas
+
+# As linhas de um processo, também quando ele só está na lista de outro.
+numero = "ARE 1439105"
+na_linha = df["processo"].str.startswith(numero)
+na_lista = df["processos_mesmo_sentido"].map(lambda lista: any(p.startswith(numero) for p in lista))
+df[na_linha | na_lista]
+```
+
+- **O aviso.** Quando a busca traz linhas assim, sai um
+  `LinhaComVariasDecisoesWarning`, com o número de linhas e de decisões. Para
+  silenciá-lo, use `warnings.filterwarnings("ignore", category=...)`, com a classe
+  importada de `juscraper.courts.stf.exceptions`.
+- **Somar não conta em dobro, no que medimos.** Em 28/12/2026, das 781 decisões
+  que estavam nas listas de 8 buscas por número de processo, nenhuma tinha linha
+  própria nem se repetia em outra lista.
+- **`contar_decisoes` e `listar_facetas` contam linhas.** O portal não dá o total com
+  as listas. Para tê-lo, é preciso coletar e somar `n_decisoes`.
+- **A soma pode não chegar à estatística do STF.** No 1º semestre de 2025, a busca
+  tinha 5.191 linhas de acórdãos, e o tribunal informa 11.353 decisões colegiadas.
+  Não medimos quanto dessa diferença vem das listas.
+
 ## Operadores da busca
 
 O juscraper traduz os operadores que o portal traduz: `e`, `ou` e `não` entre as
@@ -13925,7 +13964,7 @@ De 160 números de processo sorteados em 28/12/2026 (reclamações, *habeas corp
 
 As listas explicam uma parte da diferença, que não medimos. O resto não está explicado.
 
-*Fonte:* medições de 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). No juscraper, o `listar_decisoes` traz a lista nas colunas `documental_acordao_mesmo_sentido_lista_texto` e `documental_decisao_mesmo_sentido_lista_texto`, e o `contar_decisoes` conta linhas.
+*Fonte:* medições de 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). Das 781 decisões que estavam nas listas, nenhuma tinha linha própria nem se repetia em outra lista. No juscraper, o `listar_decisoes` conta as decisões de cada linha em `n_decisoes`, traz os outros processos em `processos_mesmo_sentido` e avisa quando há linhas assim ([como usar](stf.html.md#uma-linha-pode-valer-por-varias-decisoes)). O `contar_decisoes` conta linhas, porque o portal não dá o outro total.
 
 ### Um “saldo” de consultas que não avisa do bloqueio
 
@@ -16003,6 +16042,12 @@ Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`
 Cada chamada traz uma das duas bases. Para saber quantos documentos há em
 cada uma, use [`contar_decisoes()`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.contar_decisoes).
 
+Uma linha pode valer por várias decisões: o portal junta as iguais na linha
+de um dos processos e lista as outras “no mesmo sentido”. `n_decisoes` diz
+quantas são, e `processos_mesmo_sentido`, os outros processos, que não têm
+linha própria; um `LinhaComVariasDecisoesWarning` (subclasse de
+`UserWarning`) avisa quando há linhas assim.
+
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termos na sintaxe do portal: `$` como curinga
     (`terceiriz$`), `ou` como disjunção, `AND`/`NOT` e aspas do
@@ -16052,7 +16097,10 @@ se a contagem mudou, recomeça na página 1 com `UserWarning`.
     `inteiro_teor`, salvo com `incluir_inteiro_teor=False`; é
     `None` em quase todos os julgados até 2011, de que o índice do
     STF não tem o texto; [`baixar_acordaos()`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_acordaos) baixa o PDF deles.
-    O restante do `_source` da API sai com o nome dela.
+    `n_decisoes` conta a decisão da linha e as da lista “no mesmo
+    sentido”, e `processos_mesmo_sentido` traz a classe, o número e
+    o incidente de cada uma da lista. O restante do `_source` da
+    API sai com o nome dela.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -16101,6 +16149,9 @@ Conta os resultados de uma busca, separados por tipo de documento, numa requisi�
     nomes são os valores de `base` em [`listar_decisoes()`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes), que
     não lista súmulas nem informativos. As súmulas não têm classe, nem
     os informativos, data de publicação: com esses filtros, saem `0`.
+    Documento não é decisão: o portal junta decisões iguais num só, e
+    a contagem fica abaixo do número de decisões. Para somá-las, use
+    `n_decisoes` de [`listar_decisoes()`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes).
 * **Tipo de retorno:**
   [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [int](https://docs.python.org/3/builtins/functions.html#int)]
 
