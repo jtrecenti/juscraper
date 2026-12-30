@@ -33,8 +33,8 @@ Cria o raspador.
 * **Parâmetros:**
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos arquivos baixados; com `None`, uma pasta
     temporária é criada no primeiro uso.
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 0,5. No eproc, o mínimo é de 3 s, um
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa mínima, em segundos, entre dois pedidos, também
+    os de um mesmo processo. Default 0,5. No eproc, o mínimo é de 3 s, um
     piso, e não um ritmo seguro: o portal bloqueia o IP por horas
     (ver “Coletas grandes no eproc do TJSP” na documentação).
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Demais opções de `HTTPScraper`,

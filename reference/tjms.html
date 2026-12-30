@@ -493,8 +493,8 @@ O PDF da sentença sai de <code class="docutils literal notranslate"><span class
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>download_path</strong> – Pasta dos arquivos baixados; com <code class="docutils literal notranslate"><span class="pre">None</span></code>, uma pasta
 temporária é criada no primeiro uso.</p></li>
-<li><p><strong>sleep_time</strong> – Pausa, em segundos, antes de cada página depois da
-primeira. Default 1,0.</p></li>
+<li><p><strong>sleep_time</strong> – Pausa mínima, em segundos, entre dois pedidos, também
+os de um mesmo processo. Default 1,0.</p></li>
 <li><p><strong>navegador</strong> – Executável do Chrome, Chromium ou Edge que o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>
 abre; <code class="docutils literal notranslate"><span class="pre">None</span></code> procura um instalado.</p></li>
 <li><p><strong>**kwargs</strong> – Demais opções de <code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPScraper</span></code>,

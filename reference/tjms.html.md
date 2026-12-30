@@ -24,8 +24,8 @@ O PDF da sentença sai de `baixar_sentenca`.
 * **Parâmetros:**
   * **download_path** – Pasta dos arquivos baixados; com `None`, uma pasta
     temporária é criada no primeiro uso.
-  * **sleep_time** – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1,0.
+  * **sleep_time** – Pausa mínima, em segundos, entre dois pedidos, também
+    os de um mesmo processo. Default 1,0.
   * **navegador** – Executável do Chrome, Chromium ou Edge que o `cpopg`
     abre; `None` procura um instalado.
   * **\*\*kwargs** – Demais opções de `HTTPScraper`,
