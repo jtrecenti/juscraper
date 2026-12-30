@@ -18,6 +18,7 @@ Tabelas geradas em 2026-12-29.
 | STF | `listar_decisoes` | Funcionando | 2026-12-27 | 2027-01-26 |
 | STF | `contar_decisoes` | Funcionando | 2026-12-27 | 2027-01-26 |
 | STF | `listar_facetas` | Funcionando | 2026-12-27 | 2027-01-26 |
+| STF | `baixar_acordaos` | Não verificado | - | - |
 | STF | `consultar_processos` | Não verificado | - | - |
 | STF | `listar_pecas` | Funcionando | 2026-12-27 | 2027-01-26 |
 | STF | `baixar_peca` | Funcionando | 2026-12-27 | 2027-01-26 |

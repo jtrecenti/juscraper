@@ -187,7 +187,7 @@ def test_json(capsys):
     assert saida == tabela_cobertura.em_exibicao(tabela_cobertura.cobertura())
     # Na ordem e com os nomes das tabelas: STF primeiro, TRFs no fim, agregadores com o nome exibido.
     metodos_stf = [
-        "baixar_documento_audiencia", "baixar_documentos_audiencias", "baixar_peca", "baixar_pecas",
+        "baixar_acordaos", "baixar_documento_audiencia", "baixar_documentos_audiencias", "baixar_peca", "baixar_pecas",
         "consultar_processos", "contar_decisoes", "listar_audiencias", "listar_decisoes", "listar_estatisticas",
         "listar_facetas", "listar_informativos", "listar_noticias", "listar_pecas",
     ]
