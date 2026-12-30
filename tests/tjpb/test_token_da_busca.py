@@ -202,14 +202,12 @@ def test_lista_de_classes_ilegivel_e_pedida_de_novo_na_busca_seguinte():
 
 
 @responses.activate
-def test_buscas_seguidas_esperam_o_sleep_time(mocker):
+def test_buscas_seguidas_esperam_o_sleep_time(pausas):
     _lista("um")
     _busca()
-    dormir = mocker.patch("juscraper.core.intervalo.time.sleep")
-    mocker.patch("juscraper.core.intervalo.monotonic", return_value=0.0)
     tjpb = jus.scraper("tjpb", sleep_time=2)
 
     tjpb.cjsg("dano moral", paginas=1)
     tjpb.cjsg("dano material", paginas=1)
 
-    assert [chamada.args for chamada in dormir.call_args_list] == [(2,), (2,)]  # lista e busca; busca e busca
+    assert pausas == [2, 2]  # lista e busca; busca e busca
