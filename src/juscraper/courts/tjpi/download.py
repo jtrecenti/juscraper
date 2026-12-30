@@ -14,11 +14,10 @@ from juscraper.utils.pagination import (
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
     extract_count_with_cascade,
-    menor_pagina,
     parse_page_number,
 )
 
-from ...utils.pagination.laco import OpcoesDoLaco
+from ...utils.pagination.laco import OpcoesDoLaco, contagem_com_releitura
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJPI
 
@@ -159,9 +158,7 @@ def _contagem(html: str) -> Contagem:
     O total sai da contagem "de um total de N jurisprudência(s)" dividida por
     ``RESULTS_PER_PAGE``, e os links ``»`` da página são conferidos contra ele
     por :func:`~juscraper.utils.pagination.resolve_total_pages`. Toda página de
-    resultados traz a contagem, e a busca vazia traz o aviso, que conta ``0``;
-    ``cjsg_download_manager`` a lê na menor página pedida e, se ela vier com o
-    aviso, na página 1.
+    resultados traz a contagem, e a busca vazia traz o aviso, que conta ``0``.
 
     Raises:
         ValueError: Nos casos de :func:`~juscraper.utils.pagination.resolve_total_pages`
@@ -231,19 +228,11 @@ def cjsg_download_manager(
         return resp.text
 
     paginas = inp.paginas_normalizadas
-    primeira = menor_pagina(paginas)
-
-    def _contagem_da_busca(html: str) -> Contagem:
-        lida = _contagem(html)
-        if primeira == 1 or lida.n_resultados:
-            return lida
-        # A página além do total traz o aviso de busca vazia, que conta 0; o total da busca sai da página 1.
-        return _contagem(_get_page(1))
 
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
-        _contagem_da_busca,
+        contagem_com_releitura(_contagem, _get_page, paginas),
         OpcoesDoLaco(
             tribunal="TJPI",
             ler_parcial=cjsg_parse_manager,

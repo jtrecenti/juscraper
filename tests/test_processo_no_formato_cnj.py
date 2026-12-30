@@ -43,6 +43,7 @@ COM_PROCESSO = frozenset({
 #: (tribunal, endpoint) -> por que a coluna ``processo`` dele não é conferida.
 FORA_DO_GATE: dict[tuple[str, str], str] = {
     ("falcao", "listar_decisoes"): "na coleção precedentes, ``processo`` é a chave do precedente (TST-SUM-392)",
+    ("stf", "baixar_acordaos"): "o STF numera pela classe (ACO 312 AgR), sem CNJ",
     ("stf", "baixar_pecas"): "o STF numera pela classe (ADI 3220), sem CNJ",
     ("stf", "listar_decisoes"): "o STF numera pela classe (Rcl 53688 AgR), sem CNJ",
     ("stf", "listar_pecas"): "o STF numera pela classe (ADI 3220), sem CNJ",

@@ -42,6 +42,7 @@ _LOOKUP = (
 )
 _DOCUMENTO = "baixa o documento de uma linha ja coletada; os argumentos sao os codigos dessa linha, sem filtros"
 _CONFIGURACAO = "configura o raspador, nao consulta o portal"
+_SOBRE_A_TABELA = "reorganiza uma tabela ja baixada; o argumento e ela, sem filtros"
 
 #: Downloads do documento de uma linha ja coletada: os unicos nomes de
 #: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
@@ -60,6 +61,7 @@ DOCUMENTOS = (
 FORA_DO_REGISTRO: dict[str, str] = {
     **dict.fromkeys(_TABELA_COBERTURA.LISTAS_DE_VALORES, _LOOKUP),
     **dict.fromkeys(_TABELA_COBERTURA.CONFIGURACAO, _CONFIGURACAO),
+    **dict.fromkeys(_TABELA_COBERTURA.SOBRE_A_TABELA, _SOBRE_A_TABELA),
     **dict.fromkeys(DOCUMENTOS, _DOCUMENTO),
 }
 
@@ -170,6 +172,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "InputListarPecasSTF"),
     ("stf", "consultar_processos"): ("juscraper.courts.stf.processos_schemas", "InputConsultarProcessosSTF"),
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "InputBaixarPecasSTF"),
+    ("stf", "baixar_acordaos"): ("juscraper.courts.stf.schemas", "InputBaixarAcordaosSTF"),
     ("stf", "listar_audiencias"): ("juscraper.courts.stf.audiencias_schemas", "InputListarAudienciasSTF"),
     ("stf", "baixar_documentos_audiencias"): (
         "juscraper.courts.stf.audiencias_schemas", "InputBaixarDocumentosAudienciasSTF",
@@ -314,6 +317,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "listar_pecas"): ("juscraper.courts.stf.schemas", "OutputListarPecasSTF"),
     ("stf", "consultar_processos"): ("juscraper.courts.stf.processos_schemas", "OutputConsultarProcessosSTF"),
     ("stf", "baixar_pecas"): ("juscraper.courts.stf.schemas", "OutputBaixarPecasSTF"),
+    ("stf", "baixar_acordaos"): ("juscraper.courts.stf.schemas", "OutputBaixarAcordaosSTF"),
     ("stf", "listar_audiencias"): ("juscraper.courts.stf.audiencias_schemas", "OutputListarAudienciasSTF"),
     ("stf", "baixar_documentos_audiencias"): (
         "juscraper.courts.stf.audiencias_schemas", "OutputBaixarDocumentosAudienciasSTF",
