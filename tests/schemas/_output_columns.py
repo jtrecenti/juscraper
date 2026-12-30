@@ -37,6 +37,7 @@ from juscraper.aggregators.pdpj.parse import (
 )
 from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
+from juscraper.courts.stf.audiencias import parse_audiencias, tabela_de_audiencias
 from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
 from juscraper.courts.stf.processos import ler_processo, parse_cabecalho, tabelas_dos_processos
@@ -550,6 +551,9 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "nao_localizado.html": f"incidente que não existe, {PARSER_LEVANTA}",
             "busca_nao_encontrado.html": "busca do portal por classe e número, lida antes do visualizador",
         },
+    ),
+    ("stf", "listar_audiencias"): Leitura(
+        lambda arquivo: (_texto(arquivo),), lambda html: tabela_de_audiencias(parse_audiencias(html))
     ),
     ("stf", "consultar_processos"): Leitura(
         _pagina_stf,

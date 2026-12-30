@@ -55,6 +55,7 @@ EXCECOES: dict[str, tuple[int, str]] = {
 SEM_RETOMADA: dict[tuple[str, str], str] = {
     ("stf", "contar_decisoes"): _UMA_REQUISICAO,
     ("stf", "listar_facetas"): _UMA_REQUISICAO,
+    ("stf", "listar_audiencias"): "a lista inteira são três requisições (27/12/2026): repetir custa pouco",
     ("tjto", "cjsg_ementa"): _UMA_REQUISICAO,
     ("pdpj", "contar"): _UMA_REQUISICAO,
     ("datajud", "contar_processos"): _CONTAGEM,
