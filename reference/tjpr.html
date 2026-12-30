@@ -687,6 +687,11 @@ elas; aspas buscam a frase exata.</p></li>
 fora as monocráticas que o portal publica sem ementa e os acórdãos que
 só trazem o termo no voto. <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code> procura no
 texto e na ementa. A busca sem termo traz todas.</p>
+<p>O número do processo vai em <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, com <code class="docutils literal notranslate"><span class="pre">pesquisa=&quot;&quot;</span></code>. No termo,
+ele é procurado no texto, e parte das decisões não cita o próprio número: a
+busca volta vazia com o processo na base. Os processos do sistema novo do
+tribunal, com número iniciado em 6, não estão na busca (12 de 12 conferidos em
+27/12/2026).</p>
 <p>O portal mistura à tabela até 10 precedentes da Corte IDH por página.
 Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
 contagem do portal soma as duas fontes. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a pasta só
@@ -723,6 +728,8 @@ muitas páginas, use <code class="docutils literal notranslate"><span class="pre
 </dd>
 <dt class="field-even">Avisos<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
+<li><p><strong>``UserWarning`` quando o ``numero_processo`` CNJ começa em 6 e nada vem</strong> – a</p></li>
+<li><p><strong>falta não prova que o processo não foi julgado.</strong></p></li>
 <li><p><strong>``EmentaPendenteWarning``</strong> – Decisões cuja ementa o portal ainda não</p></li>
 <li><p><strong>liberou (“Conteúdo pendente de análise e liberação para consulta</strong></p></li>
 <li><p><strong>pública.”), com a contagem; é comum (79 das 100 primeiras linhas de</strong></p></li>
@@ -758,6 +765,7 @@ Tribunal de Alçada, extinto (<code class="docutils literal notranslate"><span c
 <span class="gp">&gt;&gt;&gt; </span><span class="n">corte_idh</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="n">df</span><span class="p">[</span><span class="s2">"fonte"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Corte IDH"</span><span class="p">]</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpr</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">incluir_inteiro_teor</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpr</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">buscar_em</span><span class="o">=</span><span class="s2">"inteiro_teor"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpr</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">numero_processo</span><span class="o">=</span><span class="s2">"0002216-78.2021.8.16.0000"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -876,6 +884,12 @@ com ele, sem pedido.</p>
 <dt class="sig sig-object py" id="juscraper.courts.tjpr.schemas.InputCJSGTJPR.buscar_em">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">buscar_em</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NoneUsaOPadrao</span><span class="p"><span class="pre">[</span></span><span class="pre">BuscarEm</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'ementa'</span></span><a class="headerlink" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.buscar_em" title="Link para esta definição">¶</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> procura no texto da decisão e na ementa, e é o que acha as monocráticas sem ementa; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa o padrão.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjpr.schemas.InputCJSGTJPR.numero_processo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_processo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.numero_processo" title="Link para esta definição">¶</a></dt>
+<dd><p>Número CNJ, com ou sem a máscara, ou o antigo, como na coluna <code class="docutils literal notranslate"><span class="pre">processo</span></code> (<code class="docutils literal notranslate"><span class="pre">138114-2</span></code>). Vale junto com os outros filtros; só por ele, passe <code class="docutils literal notranslate"><span class="pre">pesquisa=&quot;&quot;</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -1042,6 +1056,7 @@ com ele, sem pedido.</p>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.buscar_em"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR.buscar_em</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR.numero_processo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.incluir_corte_idh"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR.incluir_corte_idh</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.incluir_inteiro_teor"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR.incluir_inteiro_teor</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpr.schemas.InputCJSGTJPR.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPR.retomada</span></code></a></li>

@@ -292,6 +292,7 @@ Filtros de `InputCJSGTJMG`, passados por `**kwargs`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `base` (`Literal["acordaos", "monocraticas", "vice_presidencia", "turmas_recursais", "turmas_recursais_pje"]`, padrão `'acordaos'`). Qual busca do portal: os acórdãos do 2º grau, as decisões monocráticas, as decisões da Vice-Presidência, as das turmas recursais (quase nada desde 2023) ou as das turmas recursais no PJe. Cada uma tem os seus filtros; o que ela não tem é recusado.
 * `modo_busca` (`Literal["todas", "qualquer", "frase"]`, padrão `'todas'`). Fora dos acórdãos: `todas` as palavras, `qualquer` uma delas (não no PJe) ou a `frase` exata.
+* `numero_processo` (`str | None`, padrão `None`). Número CNJ, com ou sem a máscara: traz todos os acórdãos do processo. É outra pesquisa do portal, que não aceita termo nem outro filtro; passe `pesquisa=""`. `tamanho_pagina` e `auto_chunk` não têm efeito nela.
 * `comarca` (`str | None`, padrão `None`). Só nas turmas recursais: nome, [pelo nome da opção](api-conventions.html.md#id1), como `Uberlândia`.
 * `pesquisar_por` (`Literal["ementa", "acordao"]`, padrão `'ementa'`). `acordao` busca no inteiro teor.
 * `order_by` (`Literal[0, 1, 2, "0", "1", "2"]`, padrão `2`). `2` data de julgamento, `1` data de publicação, `0` precisão.
@@ -433,6 +434,7 @@ Filtros de `InputCJSGTJPR`, passados por `**kwargs`.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` procura no texto da decisão e na ementa, e é o que acha as monocráticas sem ementa; `None` usa o padrão.
+* `numero_processo` (`str | None`, padrão `None`). Número CNJ, com ou sem a máscara, ou o antigo, como na coluna `processo` (`138114-2`). Vale junto com os outros filtros; só por ele, passe `pesquisa=""`.
 * `incluir_corte_idh` (`bool`, padrão `False`). Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os filtros de data não valem. Só no `cjsg`.
 * `incluir_inteiro_teor` (`bool`, padrão `False`). Traz o texto inteiro de cada decisão na coluna `inteiro_teor`, que vem no mesmo pedido das ementas completas.
 

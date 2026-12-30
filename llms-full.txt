@@ -9522,6 +9522,7 @@ Filtros de `InputCJSGTJMG`, passados por `**kwargs`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `base` (`Literal["acordaos", "monocraticas", "vice_presidencia", "turmas_recursais", "turmas_recursais_pje"]`, padrão `'acordaos'`). Qual busca do portal: os acórdãos do 2º grau, as decisões monocráticas, as decisões da Vice-Presidência, as das turmas recursais (quase nada desde 2023) ou as das turmas recursais no PJe. Cada uma tem os seus filtros; o que ela não tem é recusado.
 * `modo_busca` (`Literal["todas", "qualquer", "frase"]`, padrão `'todas'`). Fora dos acórdãos: `todas` as palavras, `qualquer` uma delas (não no PJe) ou a `frase` exata.
+* `numero_processo` (`str | None`, padrão `None`). Número CNJ, com ou sem a máscara: traz todos os acórdãos do processo. É outra pesquisa do portal, que não aceita termo nem outro filtro; passe `pesquisa=""`. `tamanho_pagina` e `auto_chunk` não têm efeito nela.
 * `comarca` (`str | None`, padrão `None`). Só nas turmas recursais: nome, [pelo nome da opção](api-conventions.html.md#id1), como `Uberlândia`.
 * `pesquisar_por` (`Literal["ementa", "acordao"]`, padrão `'ementa'`). `acordao` busca no inteiro teor.
 * `order_by` (`Literal[0, 1, 2, "0", "1", "2"]`, padrão `2`). `2` data de julgamento, `1` data de publicação, `0` precisão.
@@ -9663,6 +9664,7 @@ Filtros de `InputCJSGTJPR`, passados por `**kwargs`.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` procura no texto da decisão e na ementa, e é o que acha as monocráticas sem ementa; `None` usa o padrão.
+* `numero_processo` (`str | None`, padrão `None`). Número CNJ, com ou sem a máscara, ou o antigo, como na coluna `processo` (`138114-2`). Vale junto com os outros filtros; só por ele, passe `pesquisa=""`.
 * `incluir_corte_idh` (`bool`, padrão `False`). Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os filtros de data não valem. Só no `cjsg`.
 * `incluir_inteiro_teor` (`bool`, padrão `False`). Traz o texto inteiro de cada decisão na coluna `inteiro_teor`, que vem no mesmo pedido das ementas completas.
 
@@ -14833,6 +14835,16 @@ No TJPR, a busca também começa na ementa, e o formulário oferece “INTEIRO T
 Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a lista da busca no inteiro teor mostra ainda o começo da decisão no lugar da ementa que não existe, sem dizer que não é uma ementa; o juscraper deixa a coluna `ementa` vazia nessas linhas.
 
 *Fontes:* [#1461](https://github.com/jtrecenti/juscraper/issues/1461) (TJPR; o `cjsg` procura na ementa, e nas duas com `buscar_em="inteiro_teor"`) e [#1332](https://github.com/jtrecenti/juscraper/issues/1332) (TJSC). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela. O `cjsg` do TJSC e o do TJRN, onde só os acórdãos e umas poucas monocráticas têm ementa, emitem um `TermoSoNaEmentaWarning` na busca que alcança os tipos sem ementa ([#1462](https://github.com/jtrecenti/juscraper/issues/1462)).
+
+### Número do processo que não acha o próprio processo
+
+**O que o sistema faz.** Os formulários de jurisprudência do TJPR e do TJMG têm um campo para as palavras e outro para o número do processo. O número escrito no campo das palavras é procurado no texto da decisão, que muitas vezes não cita o próprio número. No TJPR, em 27/12/2026, 5 de 12 processos julgados em março de 2021 não apareceram assim; o que foi procurado depois no campo do número estava na busca. No TJMG, o processo `0214365-85.2013.8.13.0518` não apareceu pelas palavras em 27/12/2026, e apareceu em 29/12/2026 pela “Pesquisa por Número”, com o acórdão de 14/10/2026.
+
+**Por que passa despercebido.** O portal responde com sucesso e zero resultados, como faz com o processo que de fato não está na base. No TJPR, o total ainda sai como 1, porque ele soma a toda busca um precedente da Corte Interamericana.
+
+**O efeito na pesquisa.** Quem confere uma lista de processos pelo número conclui que parte deles não foi julgada, ou que a base do tribunal está incompleta. Use sempre o campo do número. No TJMG, essa pesquisa só alcança os acórdãos: a decisão monocrática do mesmo processo fica em outra base, e não aparece.
+
+*Fonte:* sondagens de 27 e 29/12/2026. No juscraper, o `cjsg` dos dois tribunais tem o filtro `numero_processo`, e avisa quando o termo da busca é só um número CNJ.
 
 ### Resposta que pesa mais que o conteúdo
 
@@ -23237,6 +23249,11 @@ não mais processos. Nenhuma delas tem o teto de 5.000 dos acórdãos, e
 `auto_chunk=False` é recusado. A busca das turmas no PJe diferencia o
 acento do termo, ao contrário das outras.
 
+O número do processo vai em `numero_processo`, com `pesquisa=""`, e não
+no termo, que não o acha. Vêm todos os acórdãos do processo, num pedido. As
+decisões das outras bases ficam de fora: a tabela vazia não quer dizer que o
+processo não foi decidido, por exemplo, por monocrática.
+
 `orgao_julgador`, `relator`, `classe` e `assunto` seguem a regra
 dos [filtros pelo nome da opção](../api-conventions.html#filtros-pelo-nome-da-opcao),
 conferida antes do captcha; o último nível de assunto que se repete na
@@ -23254,7 +23271,7 @@ a sessão do captcha e pede a página 1.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido, ou `pesquisa` vazia sem
-        `orgao_julgador` nem `relator`.
+        `orgao_julgador`, `relator` nem `numero_processo`.
   * [**BuscaRecusadaError**](reference/excecoes.html.md#juscraper.core.exceptions.BuscaRecusadaError) – O formulário volta com a recusa do portal
         (“Informe o(a) …”).
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – “Muitos resultados” com `paginas` explícito ou
@@ -23298,6 +23315,7 @@ a sessão do captcha e pede a página 1.
 ...                data_julgamento_inicio="2024-01-01")
 >>> mono = tjmg.cjsg("dano moral", paginas=1, base="monocraticas",
 ...                  data_publicacao_inicio="2024-06-01", data_publicacao_fim="2024-06-30")
+>>> processo = tjmg.cjsg("", numero_processo="0002215-93.2017.8.13.0331")
 ```
 
 #### baixar_acordao(id_acordao, diretorio=None)
@@ -23685,6 +23703,10 @@ Qual busca do portal: os acórdãos do 2º grau, as decisões monocráticas, as 
 #### *field* modo_busca *: ModoBusca* *= 'todas'*
 
 Fora dos acórdãos: `todas` as palavras, `qualquer` uma delas (não no PJe) ou a `frase` exata.
+
+#### *field* numero_processo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None), NumeroDeProcessoConferido(), AfterValidator(cnj_formatado)]* *= None*
+
+Número CNJ, com ou sem a máscara: traz todos os acórdãos do processo. É outra pesquisa do portal, que não aceita termo nem outro filtro; passe `pesquisa=""`. `tamanho_pagina` e `auto_chunk` não têm efeito nela.
 
 #### *field* comarca *: UmNome* *= None*
 
@@ -26880,6 +26902,12 @@ fora as monocráticas que o portal publica sem ementa e os acórdãos que
 só trazem o termo no voto. `buscar_em="inteiro_teor"` procura no
 texto e na ementa. A busca sem termo traz todas.
 
+O número do processo vai em `numero_processo`, com `pesquisa=""`. No termo,
+ele é procurado no texto, e parte das decisões não cita o próprio número: a
+busca volta vazia com o processo na base. Os processos do sistema novo do
+tribunal, com número iniciado em 6, não estão na busca (12 de 12 conferidos em
+27/12/2026).
+
 O portal mistura à tabela até 10 precedentes da Corte IDH por página.
 Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
 contagem do portal soma as duas fontes. Com `retomada`, a pasta só
@@ -26914,6 +26942,8 @@ muitas páginas, use `retomada`, que não guarda as páginas na memória.
         e a mensagem diz as que faltam. Com `retomada`, repetir a
         chamada continua de onde parou.
 * **Avisos:**
+  * **\`\`UserWarning\`\` quando o \`\`numero_processo\`\` CNJ começa em 6 e nada vem** – a
+  * **falta não prova que o processo não foi julgado.**
   * **\`\`EmentaPendenteWarning\`\`** – Decisões cuja ementa o portal ainda não
   * **liberou (“Conteúdo pendente de análise e liberação para consulta**
   * **pública.”), com a contagem; é comum (79 das 100 primeiras linhas de**
@@ -26945,6 +26975,7 @@ muitas páginas, use `retomada`, que não guarda as páginas na memória.
 >>> corte_idh = df[df["fonte"] == "Corte IDH"]
 >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_inteiro_teor=True)
 >>> df = tjpr.cjsg("dano moral", paginas=1, buscar_em="inteiro_teor")
+>>> df = tjpr.cjsg("", numero_processo="0002216-78.2021.8.16.0000")
 ```
 
 #### baixar_acordao(id_documento, diretorio=None)
@@ -27042,6 +27073,10 @@ Filtros de `TJPRScraper.cjsg()`.
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
 
 `inteiro_teor` procura no texto da decisão e na ementa, e é o que acha as monocráticas sem ementa; `None` usa o padrão.
+
+#### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Número CNJ, com ou sem a máscara, ou o antigo, como na coluna `processo` (`138114-2`). Vale junto com os outros filtros; só por ele, passe `pesquisa=""`.
 
 #### *field* incluir_corte_idh *: StrictBool* *= False*
 

@@ -160,6 +160,11 @@ não mais processos. Nenhuma delas tem o teto de 5.000 dos acórdãos, e
 `auto_chunk=False` é recusado. A busca das turmas no PJe diferencia o
 acento do termo, ao contrário das outras.
 
+O número do processo vai em `numero_processo`, com `pesquisa=""`, e não
+no termo, que não o acha. Vêm todos os acórdãos do processo, num pedido. As
+decisões das outras bases ficam de fora: a tabela vazia não quer dizer que o
+processo não foi decidido, por exemplo, por monocrática.
+
 `orgao_julgador`, `relator`, `classe` e `assunto` seguem a regra
 dos [filtros pelo nome da opção](../api-conventions.html#filtros-pelo-nome-da-opcao),
 conferida antes do captcha; o último nível de assunto que se repete na
@@ -177,7 +182,7 @@ a sessão do captcha e pede a página 1.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido, ou `pesquisa` vazia sem
-        `orgao_julgador` nem `relator`.
+        `orgao_julgador`, `relator` nem `numero_processo`.
   * [**BuscaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.BuscaRecusadaError) – O formulário volta com a recusa do portal
         (“Informe o(a) …”).
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – “Muitos resultados” com `paginas` explícito ou
@@ -221,6 +226,7 @@ a sessão do captcha e pede a página 1.
 ...                data_julgamento_inicio="2024-01-01")
 >>> mono = tjmg.cjsg("dano moral", paginas=1, base="monocraticas",
 ...                  data_publicacao_inicio="2024-06-01", data_publicacao_fim="2024-06-30")
+>>> processo = tjmg.cjsg("", numero_processo="0002215-93.2017.8.13.0331")
 ```
 
 #### baixar_acordao(id_acordao, diretorio=None)
@@ -608,6 +614,10 @@ Qual busca do portal: os acórdãos do 2º grau, as decisões monocráticas, as 
 #### *field* modo_busca *: ModoBusca* *= 'todas'*
 
 Fora dos acórdãos: `todas` as palavras, `qualquer` uma delas (não no PJe) ou a `frase` exata.
+
+#### *field* numero_processo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None), NumeroDeProcessoConferido(), AfterValidator(cnj_formatado)]* *= None*
+
+Número CNJ, com ou sem a máscara: traz todos os acórdãos do processo. É outra pesquisa do portal, que não aceita termo nem outro filtro; passe `pesquisa=""`. `tamanho_pagina` e `auto_chunk` não têm efeito nela.
 
 #### *field* comarca *: UmNome* *= None*
 

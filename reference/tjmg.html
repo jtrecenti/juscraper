@@ -678,6 +678,10 @@ o texto que já está no acórdão; a página menor traz mais desses arquivos, e
 não mais processos. Nenhuma delas tem o teto de 5.000 dos acórdãos, e
 <code class="docutils literal notranslate"><span class="pre">auto_chunk=False</span></code> é recusado. A busca das turmas no PJe diferencia o
 acento do termo, ao contrário das outras.</p>
+<p>O número do processo vai em <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, com <code class="docutils literal notranslate"><span class="pre">pesquisa=&quot;&quot;</span></code>, e não
+no termo, que não o acha. Vêm todos os acórdãos do processo, num pedido. As
+decisões das outras bases ficam de fora: a tabela vazia não quer dizer que o
+processo não foi decidido, por exemplo, por monocrática.</p>
 <p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> seguem a regra
 dos <a class="reference external" href="../api-conventions.html#filtros-pelo-nome-da-opcao">filtros pelo nome da opção</a>,
 conferida antes do captcha; o último nível de assunto que se repete na
@@ -695,7 +699,7 @@ a sessão do captcha e pede a página 1.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido.</p></li>
 <li><p><strong>ValidationError</strong> – Filtro inválido, ou <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> vazia sem
-    <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> nem <code class="docutils literal notranslate"><span class="pre">relator</span></code>.</p></li>
+    <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code> nem <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BuscaRecusadaError" title="juscraper.core.exceptions.BuscaRecusadaError"><strong>BuscaRecusadaError</strong></a> – O formulário volta com a recusa do portal
     (“Informe o(a) …”).</p></li>
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – “Muitos resultados” com <code class="docutils literal notranslate"><span class="pre">paginas</span></code> explícito ou
@@ -743,6 +747,7 @@ parte dos processos tem o voto e a ata em arquivos separados
 <span class="gp">... </span>               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"2024-01-01"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">mono</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">base</span><span class="o">=</span><span class="s2">"monocraticas"</span><span class="p">,</span>
 <span class="gp">... </span>                 <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"2024-06-01"</span><span class="p">,</span> <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"2024-06-30"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">processo</span> <span class="o">=</span> <span class="n">tjmg</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">numero_processo</span><span class="o">=</span><span class="s2">"0002215-93.2017.8.13.0331"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -1239,6 +1244,12 @@ saem também num <code class="docutils literal notranslate"><span class="pre">Us
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjmg.schemas.InputCJSGTJMG.numero_processo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_processo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">NumeroDeProcessoConferido</span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">AfterValidator</span><span class="p"><span class="pre">(</span></span><span class="pre">cnj_formatado</span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.numero_processo" title="Link para esta definição">¶</a></dt>
+<dd><p>Número CNJ, com ou sem a máscara: traz todos os acórdãos do processo. É outra pesquisa do portal, que não aceita termo nem outro filtro; passe <code class="docutils literal notranslate"><span class="pre">pesquisa=&quot;&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code> e <code class="docutils literal notranslate"><span class="pre">auto_chunk</span></code> não têm efeito nela.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.schemas.InputCJSGTJMG.comarca">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">comarca</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">UmNome</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.comarca" title="Link para esta definição">¶</a></dt>
 <dd><p>Só nas turmas recursais: nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao), como <code class="docutils literal notranslate"><span class="pre">Uberlândia</span></code>.</p>
@@ -1585,6 +1596,7 @@ saem também num <code class="docutils literal notranslate"><span class="pre">Us
 <li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMG</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.base"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMG.base</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.modo_busca"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMG.modo_busca</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMG.numero_processo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.comarca"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMG.comarca</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.pesquisar_por"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMG.pesquisar_por</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.schemas.InputCJSGTJMG.order_by"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMG.order_by</span></code></a></li>

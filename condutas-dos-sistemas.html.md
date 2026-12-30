@@ -1226,6 +1226,16 @@ Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a l
 
 *Fontes:* [#1461](https://github.com/jtrecenti/juscraper/issues/1461) (TJPR; o `cjsg` procura na ementa, e nas duas com `buscar_em="inteiro_teor"`) e [#1332](https://github.com/jtrecenti/juscraper/issues/1332) (TJSC). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela. O `cjsg` do TJSC e o do TJRN, onde só os acórdãos e umas poucas monocráticas têm ementa, emitem um `TermoSoNaEmentaWarning` na busca que alcança os tipos sem ementa ([#1462](https://github.com/jtrecenti/juscraper/issues/1462)).
 
+### Número do processo que não acha o próprio processo
+
+**O que o sistema faz.** Os formulários de jurisprudência do TJPR e do TJMG têm um campo para as palavras e outro para o número do processo. O número escrito no campo das palavras é procurado no texto da decisão, que muitas vezes não cita o próprio número. No TJPR, em 27/12/2026, 5 de 12 processos julgados em março de 2021 não apareceram assim; o que foi procurado depois no campo do número estava na busca. No TJMG, o processo `0214365-85.2013.8.13.0518` não apareceu pelas palavras em 27/12/2026, e apareceu em 29/12/2026 pela “Pesquisa por Número”, com o acórdão de 14/10/2026.
+
+**Por que passa despercebido.** O portal responde com sucesso e zero resultados, como faz com o processo que de fato não está na base. No TJPR, o total ainda sai como 1, porque ele soma a toda busca um precedente da Corte Interamericana.
+
+**O efeito na pesquisa.** Quem confere uma lista de processos pelo número conclui que parte deles não foi julgada, ou que a base do tribunal está incompleta. Use sempre o campo do número. No TJMG, essa pesquisa só alcança os acórdãos: a decisão monocrática do mesmo processo fica em outra base, e não aparece.
+
+*Fonte:* sondagens de 27 e 29/12/2026. No juscraper, o `cjsg` dos dois tribunais tem o filtro `numero_processo`, e avisa quando o termo da busca é só um número CNJ.
+
 ### Resposta que pesa mais que o conteúdo
 
 **O que os sistemas fazem.** O TJRS manda o inteiro teor de cada decisão duas vezes na mesma resposta, em dois campos, além de 1,7 MB de contagens auxiliares por página. Uma página de 10 decisões chega a 13,9 MB. No TJSC, uma página de 100 decisões, na busca pelo inteiro teor, tem 5,5 MB (26/12/2026).
