@@ -201,7 +201,7 @@ Há ainda um terceiro formato, mais raro: um número que conta os milissegundos 
 
 **O efeito na pesquisa.** No TJAC, em 26/12/2026, a classe 1107 dava 0 registros, e a 7, abaixo dela, 66.446. O assunto 6220 dava 762, e o 7779, abaixo dele, 15.371, sem nenhum registro com os dois. No TRF6, 15 números de processo correspondiam a 23 registros.
 
-Contar um registro por grau também não basta, porque o mesmo processo pode ter vários no mesmo grau. No TJAL, isso acontecia com 51 de 262 processos (19%; IC 95%: 15% a 25%), alguns com cinco registros. Em 27/12/2026, a repetição aparecia ainda no TJRJ (12 de 351), no TRF5 (10 de 383), no TRT11 (4 de 254) e no TJMG (6 de 343). A base usa dois tipos de identificador: um junta o tribunal, o grau e o número; o outro inclui a classe e o órgão, e por isso admite mais de um registro do processo no mesmo grau.
+Contar um registro por grau também não basta, porque o mesmo processo pode ter vários no mesmo grau. No TJAL, isso acontecia com 51 de 262 processos (19%; IC 95%: 15% a 25%), alguns com cinco registros. Em 27/12/2026, a repetição aparecia ainda no TJRJ (12 de 351), no TRF5 (10 de 383), no TRT11 (4 de 254) e no TJMG (6 de 343). Isso é possível porque parte dos registros tem a classe e o órgão no identificador, além do grau e do número.
 
 *Fonte:* medições de 26/12/2026 ([#1470](https://github.com/jtrecenti/juscraper/issues/1470)) e, para a repetição no mesmo grau, de 27/12/2026, em processos com comunicação publicada ([#1598](https://github.com/jtrecenti/juscraper/pull/1598)). O juscraper não abre a árvore: liste os códigos específicos, uma busca por classe ou vários em `assunto`. Para contar processos, conte os números distintos de `listar_processos`; para contar por grau, os pares distintos de número e grau.
 
@@ -240,7 +240,7 @@ O atraso também pode ser só de uma parte. No TJPR, o DataJud mostrava 127 proc
 | TJCE | 57 de 67 | 23 de 200 |
 | TJPE | 28 de 34 | 14 de 235 |
 
-- **Justiça Militar.** Dos processos com comunicação em setembro de 2026, faltavam no DataJud 137 de 277 no STM (IC 95%: 44% a 55%), 124 de 282 no TJMMG (38% a 50%) e 107 de 261 no TJMRS (35% a 47%). Predominam os inquéritos: 48 de 52 no STM, 42 de 43 no TJMMG e 74 de 77 no TJMRS.
+- **Justiça Militar.** Dos processos com comunicação em setembro de 2026, faltavam no DataJud 137 de 277 no STM (IC 95%: 44% a 55%), 124 de 282 no TJMMG (38% a 50%) e 107 de 261 no TJMRS (35% a 47%). Dos inquéritos policiais militares, faltavam quase todos: 48 de 52 no STM, 42 de 43 no TJMMG e 74 de 77 no TJMRS.
 - **Precatórios, em alguns tribunais.** Faltavam 50 de 50 no TJRR, 11 de 11 no TJAL, 5 de 5 no TJRN e 7 de 11 no TJAM. No TRT22, faltava 1 de 28. Não sabemos se os tribunais deixam de enviá-los.
 - **TRE-DF.** O índice tem 5.546 registros, e faltavam 24 dos 25 processos com comunicação no ComunicaCNJ, 16 deles prestações de contas anuais. Não sabemos por quê.
 - **O passado do TJDFT.** O índice do tribunal tem 870.679 registros. De 40 processos com decisão publicada em novembro de cada ano na busca do próprio TJDFT, não tinham registro nenhum no DataJud 35 em 2023, 32 em 2024, 30 em 2025 e 9 em 2026. Os 40 são os primeiros da lista, e não um sorteio.
@@ -273,7 +273,7 @@ O campo que diz em que sistema o processo corre também erra. No TRF6, 3.829.380
 
 **O que o sistema faz.** O DataJud registra os andamentos com os códigos do CNJ. O código 92, "Publicação", nem sempre quer dizer que o ato saiu no diário eletrônico; para isso há outro, o 1061, "Disponibilização no Diário da Justiça Eletrônico". Procuramos no ComunicaCNJ seis processos por tribunal com um dos dois códigos entre 03 e 27/11/2026:
 
-- **TJGO.** Nenhum dos seis tinha comunicação a até cinco dias da data. Todos traziam só o código 92, em vários casos no mesmo dia de uma audiência ou de uma decisão. A explicação provável é o ato publicado na própria audiência.
+- **TJGO.** Nenhum dos seis tinha comunicação a até cinco dias da data. Todos traziam só o código 92, em vários casos no dia de uma audiência ou decisão. A explicação provável é o ato publicado na própria audiência.
 - **TJBA.** Também nenhum dos seis, embora trouxessem os dois códigos, todos com a data de 03/11/2026. Não sabemos por quê.
 - **TJTO, TJES e sete tribunais do trabalho (TRTs 4, 9, 15, 17, 20, 23 e 24).** Faltava a comunicação próxima em 3 de 6 no TJTO, 2 de 6 no TJES e 8 de 42 nos do trabalho. No TJES e nos do trabalho, eram todos de 2º grau. Podem ser pautas de julgamento, o que não conferimos.
 
@@ -299,7 +299,7 @@ Há mais cinco limites:
 - **O texto pode ser só um aviso.** Em 18/11/2026, dos 679 processos de 2º grau e de turmas do TJPE com comunicação que fala em acórdão, 13 traziam o texto dele. Os outros diziam só que as partes foram intimadas. No TJRS e no TJSC, as comunicações do dia conferido em novembro de 2026 eram avisos do eproc.
 - **Há dias quase vazios em um só tribunal.** O TJPR teve 8.707 comunicações em 16/09/2026, uma quarta-feira, contra 64.385 no dia seguinte, 87.463 em 19/08 e 88.863 em 14/10. O TJSE teve 6 em 18/03/2026 e 26.037 no dia seguinte; o TRT19, nenhuma em 16/09/2026 e 3.568 no dia seguinte; o TRT6, 33 em 16/12/2026 e 2.703 na véspera; o TRT22, nenhuma em 13 e 14/05/2026. Não sabemos por quê. Antes de ler uma queda, olhe os dias vizinhos.
 - **Há dias de pico que não são de mais trabalho.** Em 21/01/2026, primeiro dia útil depois da suspensão de prazos do começo do ano, o TJGO teve 562.822 comunicações, contra 50.407 em 11/02. O TJRS teve 533.951, contra 61.311, e o TJRJ, 508.403, contra 54.877.
-- **O total muda com o jeito de perguntar.** O ComunicaCNJ tem uma busca e um arquivo com as comunicações de cada dia, o caderno. Nos dias comparados, o caderno trazia de 0% a 4% menos: no TJPR, em 16/09/2026, 8.707, contra 9.021 na busca. O caderno de 13/09/2023 não existe para nenhum dos 27 tribunais em que o pedimos, mas a busca desse dia tem comunicações (926 no TRF1). E, na busca só por tribunal e data, sem termo, a página pedida direto, sem passar pela primeira, costuma dar como total o número de itens da própria página: foi assim em 226 de 282 respostas. No TJPR, a página 38 daquele dia dava 100, e a primeira, 9.021. Com um termo na busca, o total veio certo.
+- **O total muda com o jeito de perguntar.** O ComunicaCNJ tem uma busca e um arquivo com as comunicações de cada dia, o caderno. Nos dias comparados, o caderno trazia de 0% a 4% menos: no TJPR, em 16/09/2026, 8.707, contra 9.021 na busca. O caderno de 13/09/2023 não existe para nenhum dos 27 tribunais em que o pedimos, mas a busca desse dia tem comunicações (926 no TRF1). E, na busca sem termo, só por tribunal e data, a página pedida sem passar pela primeira costuma dar como total o número de itens dela mesma (226 de 282 respostas): no TJPR, a página 38 daquele dia dava 100. Com um termo, o total veio certo.
 
 **Por que passa despercebido.** A busca num período sem envio responde zero, como a de um termo que não existe, e a data da primeira comunicação sugere que tudo dali em diante está na base.
 
