@@ -55,11 +55,11 @@ def _trf3(**construtor: Any) -> None:
 
 # Busca de duas páginas no ``cjsg`` de cada portal, e quantas pausas ela faz.
 # No TJMT, uma antes do GET da página 2 (a API responde a página 1 sem token
-# nem visita prévia); no TJRR, uma antes de cada POST AJAX da página 2, o de
-# acórdãos e o de monocráticas (#319); no TRF3, uma antes da página 2.
+# nem visita prévia); no TJRR, uma antes da busca, depois do formulário, e
+# uma antes de cada POST AJAX da página 2, o de acórdãos e o de monocráticas (#319); no TRF3, uma antes da página 2.
 BUSCAS = {sigla: (partial(rodar, sigla, "paginado"), portal.pausas) for sigla, portal in PORTAIS.items()} | {
     "tjmt": (_tjmt, 1),
-    "tjrr": (_tjrr, 2),
+    "tjrr": (_tjrr, 3),
     "trf3": (_trf3, 1),
 }
 
