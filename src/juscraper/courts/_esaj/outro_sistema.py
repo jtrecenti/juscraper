@@ -72,13 +72,13 @@ def marcar_copias(
         A posição de cada linha marcada e a data da mudança.
     """
     levados: dict[int, date | None] = {}
+    marcas: list[str | None] = [None] * len(tabela)
     if outro is not None and outro.movimentacao:
         marca = chave_de_comparacao(outro.movimentacao)
         for linha, titulo, data in movimentacoes:
             if isinstance(titulo, str) and chave_de_comparacao(titulo).startswith(marca):
                 levados.setdefault(linha, data)
-    nome = None if outro is None else outro.nome
-    marcas = [nome if linha in levados else None for linha in range(len(tabela))]
+                marcas[linha] = outro.nome
     tabela[COLUNA_OUTRO_SISTEMA] = pd.Series(marcas, index=tabela.index, dtype=object)
     return levados
 

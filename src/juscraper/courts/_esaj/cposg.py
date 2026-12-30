@@ -127,7 +127,8 @@ class EsajCposgScraper(EsajCpopgScraper):
                 mostra o número. As falhas saem num único ``UserWarning``. O
                 processo levado para outro sistema vem na cópia que ficou no
                 eSAJ, com o aviso do :meth:`cpopg` e o nome do sistema novo em
-                ``outro_sistema``, vazia nas demais linhas. Com
+                ``outro_sistema``; vazia, ela não diz que o processo segue no
+                eSAJ, como no :meth:`cpopg`, e no TJAC é sempre vazia. Com
                 ``retomada``, a tabela da pasta, na ordem de ``id_cnj``.
 
         Examples: Exemplo

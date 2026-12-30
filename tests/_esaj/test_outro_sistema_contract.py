@@ -126,12 +126,8 @@ def _tabela(*autos: tuple[str | None, str | None, list[tuple[str | None, Any]] |
 def _marcar(tabela: pd.DataFrame, sigla: str) -> list[str]:
     """Preenche ``outro_sistema`` na ``tabela`` e devolve os avisos."""
     outro = classe_da_sigla(sigla).OUTRO_SISTEMA
-
-    def chamada() -> None:
-        levados = marcar_copias(tabela, movimentacoes_do_cposg(tabela), outro)
-        avisar_copias_paradas(tabela, levados, outro, sigla.upper())
-
-    return _avisos(chamada)
+    levados = marcar_copias(tabela, movimentacoes_do_cposg(tabela), outro)
+    return _avisos(lambda: avisar_copias_paradas(tabela, levados, outro, sigla.upper()))
 
 
 LEVADO_DO_TJAM = ("Processo transferido para o PROJUDI", date(2025, 1, 1))
@@ -204,10 +200,11 @@ def test_processo_que_ficou_no_esaj_nao_avisa(sigla, metodo, tmp_path):
     cnj = _registrar(sigla, metodo)
     raspador = jus.scraper(sigla, download_path=str(tmp_path))
 
-    saidas: list[Any] = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", ProcessoEmOutroSistemaWarning)
+        saida = getattr(raspador, metodo)(cnj)
 
-    assert _avisos(lambda: saidas.append(getattr(raspador, metodo)(cnj))) == []
-    tabela = saidas[0]["basicos"] if metodo == "cpopg" else saidas[0]
+    tabela = saida["basicos"] if metodo == "cpopg" else saida
     assert tabela["outro_sistema"].isna().all()
 
 
