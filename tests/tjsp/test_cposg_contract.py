@@ -451,16 +451,17 @@ def test_cposg_pagina_que_nao_e_de_processo_sai_como_falha(tmp_path, mocker):
 
 
 @responses.activate
-def test_cposg_pausa_entre_os_pedidos_do_mesmo_processo(tmp_path, pausas):
-    """A busca e cada página de movimentações saem a ``sleep_time`` uma da outra."""
+@pytest.mark.parametrize(("sleep_time", "pausa"), [(0.5, 0.5), (300, 60)])
+def test_cposg_pausa_entre_os_pedidos_do_mesmo_processo(tmp_path, pausas, sleep_time, pausa):
+    """A busca e cada página de movimentações saem a ``sleep_time`` uma da outra, até 60 s, que a sessão aguenta."""
     _registrar_busca()
     _registrar_movimentacoes()
 
-    assert jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0.5).cposg_download(CNJ) == {}
+    assert jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=sleep_time).cposg_download(CNJ) == {}
 
     pedidos = rotas_enviadas()
     assert pedidos[-5:] == ["carregarMovimentacoesAjax.do"] * 5
-    assert pausas == [0.5] * (len(pedidos) - 1)
+    assert pausas == [pausa] * (len(pedidos) - 1)
 
 
 @responses.activate

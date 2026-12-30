@@ -286,18 +286,19 @@ def test_cpopg_html_carrega_todas_as_paginas_de_movimentacoes(tmp_path, mocker):
 
 
 @responses.activate
-def test_cpopg_pausa_entre_os_pedidos_do_mesmo_processo(tmp_path, pausas):
-    """A busca, a página do processo e cada página de movimentações saem a ``sleep_time`` uma da outra."""
+@pytest.mark.parametrize(("sleep_time", "pausa"), [(0.5, 0.5), (300, 60)])
+def test_cpopg_pausa_entre_os_pedidos_do_mesmo_processo(tmp_path, pausas, sleep_time, pausa):
+    """Todos os pedidos saem a ``sleep_time`` um do outro, com o teto de 60 s, que a sessão aguenta."""
     _registrar_busca_incidente()
     _registrar_pagina_movimentacoes(1)
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
 
-    assert jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0.5).cpopg_download(CNJ_INCIDENTE) == {}
+    assert jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=sleep_time).cpopg_download(CNJ_INCIDENTE) == {}
 
     pedidos = rotas_enviadas()
     assert pedidos[-3:] == ["carregarMovimentacoesAjax.do"] * 3
-    assert pausas == [0.5] * (len(pedidos) - 1)
+    assert pausas == [pausa] * (len(pedidos) - 1)
 
 
 @responses.activate

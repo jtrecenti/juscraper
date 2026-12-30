@@ -54,8 +54,8 @@ from .processo import (
     partir_no_container,
     problema_da_busca,
 )
+from .tentativas import PAUSA_NO_PROCESSO, com_novas_tentativas, verificar_bloqueio
 from .tentativas import TIMEOUT as _TIMEOUT
-from .tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
     from .recaptcha import RecaptchaDoCpopg
@@ -112,7 +112,8 @@ class _Portal:
 
     ``pausa`` é o intervalo do raspador, e :meth:`get`, o GET que a cumpre: um
     processo custa vários pedidos (a busca, cada ``show.do`` e uma página a
-    cada cinco movimentações), e ``sleep_time`` separa pedidos, não processos.
+    cada cinco movimentações), e ``sleep_time`` separa pedidos, não processos, até o teto de
+    :data:`~.tentativas.PAUSA_NO_PROCESSO`.
 
     O ``PaginaInesperadaError`` das conferências é falha passageira
     (:func:`~.tentativas.falha_passageira`): :func:`baixar_um_cpopg`
@@ -182,7 +183,7 @@ class DownloadDoCpopg:
     @cached_property
     def portal(self) -> _Portal:
         raspador = self.raspador
-        pausa = partial(raspador.intervalo_entre_pedidos.pedido, raspador.sleep_time)
+        pausa = partial(raspador.intervalo_entre_pedidos.pedido, min(raspador.sleep_time, PAUSA_NO_PROCESSO))
         return _Portal(raspador.session, pausa, raspador.BASE_URL, raspador.TRIBUNAL_NAME, raspador.CPOPG_PATH)
 
 

@@ -90,9 +90,9 @@ def test_a_pausa_vem_antes_do_token(tmp_path, mocker, pausas):
     registrar_recusa()
 
     with pytest.warns(UserWarning, match="captcha_esgotado"):
-        jus.scraper("tjms", sleep_time=180, download_path=str(tmp_path)).cpopg_download(CPOPG_CNJ)
+        jus.scraper("tjms", sleep_time=50, download_path=str(tmp_path)).cpopg_download(CPOPG_CNJ)
 
-    assert esperas_no_token == [180 * n for n in range(TOKENS_POR_RECUSA)]
+    assert esperas_no_token == [50 * n for n in range(TOKENS_POR_RECUSA)]
     assert sum(pausas) == esperas_no_token[-1]
 
 

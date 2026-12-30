@@ -25,8 +25,8 @@ from .processo import (
     paginas_movimentacoes,
     partir_no_container,
 )
+from .tentativas import PAUSA_NO_PROCESSO, com_novas_tentativas, verificar_bloqueio
 from .tentativas import TIMEOUT as _TIMEOUT
-from .tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
     from ...core.intervalo import IntervaloEntrePedidos
@@ -146,7 +146,8 @@ def _completar_documentos(
     (:func:`~juscraper.courts._esaj.processo.conferir_busca_refeita`).
     """
     # Um processo custa vários pedidos (uma página a cada cinco movimentações): a pausa separa pedidos, não processos.
-    get = raspador.intervalo_entre_pedidos.em_cada(raspador.sleep_time, partial(_get, raspador.session))
+    pausa = min(raspador.sleep_time, PAUSA_NO_PROCESSO)
+    get = raspador.intervalo_entre_pedidos.em_cada(pausa, partial(_get, raspador.session))
     tribunal = raspador.TRIBUNAL_NAME
     processos = buscar_processos(
         get, raspador.url_cposg, format_cnj(id_clean), tribunal, verificar_bloqueio,

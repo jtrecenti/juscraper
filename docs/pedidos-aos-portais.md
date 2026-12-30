@@ -80,9 +80,9 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de 
 
 No TJSP, a página do processo não traz as movimentações, e no TJAL e no TJMS isso acontece no 2º grau. O `cpopg` e o `cposg` as pedem à parte, de cinco em cinco, como faz o botão "Mais" do site: um processo com 145 movimentações custa 29 pedidos. O pedido leva só o código do processo e a posição na lista, sem um campo para o tamanho da página, e por isso não há como pedir menos vezes (29/12/2026).
 
-Cada pedido espera o `sleep_time` do raspador (0,5 segundo no TJSP) desde o fim do anterior, também dentro do mesmo processo. Antes, a pausa separava só os processos, e as 29 páginas saíam em cerca de 2 segundos. Com o valor padrão, elas somam uns 15 segundos de espera no TJSP e uns 30 no TJAL e no TJMS, onde o padrão é 1 segundo. A posição na lista continuou valendo depois de 60 segundos parada.
+Cada pedido espera o `sleep_time` do raspador (0,5 segundo no TJSP) desde o fim do anterior, também dentro do mesmo processo. Antes, a pausa separava só os processos, e as 29 páginas saíam em cerca de 2 segundos. Com o valor padrão, elas somam uns 15 segundos de espera no TJSP e uns 30 no TJAL e no TJMS, onde o padrão é 1 segundo. A posição na lista continuou valendo depois de 60 segundos parada, e mais que isso não medimos: por isso, dentro de um processo, a pausa para em 60 segundos, mesmo com um `sleep_time` maior. No TJMS, o pedido do código do reCAPTCHA e a busca que o usa saem seguidos, como no site.
 
-Quem não precisa das movimentações as dispensa no `cpopg_download` com `baixar_movimentacoes=False`.
+Quem não precisa das movimentações as dispensa no `cpopg` e no `cpopg_download` com `baixar_movimentacoes=False`. O `cposg` não tem essa opção.
 
 ## A base do Justiça em Números guardada no computador
 
