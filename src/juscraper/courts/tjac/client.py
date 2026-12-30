@@ -33,7 +33,8 @@ class TJACScraper(EsajCposgScraper, EsajAcordaoScraper):
             medida_em=date(2026, 12, 29),
             texto="a busca só tinha as decisões do eSAJ, e o tribunal passava ao eproc: faltavam 94 de 97 acórdãos da "
             "1ª Turma Recursal de novembro de 2026. O eproc aparece nas turmas recursais em abril de 2026 e nas "
-            "câmaras cíveis em junho; em outubro, era metade das publicações de acórdão",
+            "câmaras cíveis em junho; em outubro, era metade das publicações de acórdão. O total da busca quase não "
+            "mostrava a falta",
             data="publicacao",
             conferir=CONFERIR_A_TROCA,
         ),

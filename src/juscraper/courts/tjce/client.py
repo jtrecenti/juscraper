@@ -51,9 +51,10 @@ class TJCEScraper(EsajCposgScraper, EsajAcordaoCjsgScraper):
             inicio=date(2024, 1, 1),
             fim=None,
             medida_em=date(2026, 12, 27),
-            texto="a busca só tinha as decisões do eSAJ, e o tribunal passou ao PJe, que no DataJud recebia 20% dos "
-            "processos novos do 2º grau em janeiro de 2024 (o primeiro mês medido) e mais da metade em outubro. Os "
-            "acórdãos de novembro eram 5.073 em 2024, 1.762 em 2025 e 227 em 2026, estes quase todos criminais",
+            texto="a busca só tinha as decisões do eSAJ, e o tribunal passou ao PJe: os acórdãos de novembro "
+            "eram 5.073 em 2024, 1.762 em 2025 e 227 em 2026, estes quase todos criminais. No DataJud, consultado em "
+            "29/12/2026, o PJe recebia 20% dos processos novos do 2º grau em janeiro de 2024, o primeiro mês medido, "
+            "e mais da metade em outubro",
             conferir=CONFERIR_A_TROCA,
         ),
     )

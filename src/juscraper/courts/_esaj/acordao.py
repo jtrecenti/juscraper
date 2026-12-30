@@ -633,9 +633,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         if paginas is None:
             raise ProcessoNaoEncontradoError(
                 cnj,
-                "a consulta de 2º grau não o encontra. O número pode não existir no "
-                "tribunal, ou o processo está em segredo de justiça, que o eSAJ não "
-                "mostra na consulta pública.",
+                f"a consulta de 2º grau não o encontra: {self._sinal_nao_encontrado()}.",
             )
         return paginas
 

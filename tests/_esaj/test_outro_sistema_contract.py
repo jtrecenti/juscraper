@@ -55,8 +55,9 @@ def test_copia_parada_do_tjam_avisa_uma_vez(metodo, com_retomada, tmp_path):
     avisos = _avisos(lambda: getattr(raspador, metodo)(cnj, retomada=retomada))
 
     assert len(avisos) == 1
-    assert avisos[0].startswith("TJAM: 1 processo(s)")
-    assert f"(Projudi): {cnj} (em " in avisos[0]
+    # O número do 2º grau tem três autos, todos levados.
+    assert avisos[0].startswith(f"TJAM: {3 if metodo == 'cposg' else 1} processo(s)")
+    assert re.search(rf"\(Projudi\): {re.escape(cnj)} \(cd_processo \w+\) em \d", avisos[0])
 
 
 @pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
@@ -104,7 +105,8 @@ def test_linha_da_mudanca_na_pagina_do_tribunal_avisa(sigla, titulo, descricao, 
 
     assert len(avisos) == 1
     assert f"{sigla.upper()}: {copias} processo(s)" in avisos[0]
-    assert f"{cnj_ficticio(1, 2020, cnj[18:20], '0001')} (em 13/11/2023)" in avisos[0]
+    assert cnj_ficticio(1, 2020, cnj[18:20], '0001') in avisos[0]
+    assert "em 13/11/2023" in avisos[0]
 
 
 def test_numero_que_falta_em_algumas_linhas_sai_do_processo():
@@ -112,7 +114,23 @@ def test_numero_que_falta_em_algumas_linhas_sai_do_processo():
     movimentacao = {"movimento": "Processo transferido para o PROJUDI", "data": date(2025, 1, 1)}
     tabela = pd.DataFrame({"id_cnj": ["1", None], "processo": ["1", "2"], "movimentacoes": [[movimentacao]] * 2})
 
-    assert [numero for numero, _, _ in movimentacoes_do_cposg(tabela)] == ["1", "2"]
+    assert [autos for autos, _, _ in movimentacoes_do_cposg(tabela)] == ["1", "2"]
+
+
+def test_so_os_autos_que_mudaram_saem_no_aviso():
+    """Um número com dois recursos: um foi para o outro sistema, e o outro segue no eSAJ."""
+    levado = {"movimento": "Processo transferido para o PROJUDI", "data": date(2025, 1, 1)}
+    parado = {"movimento": "Conclusos ao Relator", "data": date(2026, 1, 1)}
+    tabela = pd.DataFrame({
+        "id_cnj": [CNJ, CNJ], "cd_processo": ["LEVADO", "ATIVO"], "movimentacoes": [[levado], [parado]],
+    })
+    outro = classe_da_sigla("tjam").OUTRO_SISTEMA
+
+    [aviso] = _avisos(lambda: avisar_copias_paradas(movimentacoes_do_cposg(tabela), outro, "TJAM"))
+
+    assert aviso.startswith("TJAM: 1 processo(s)")
+    assert f"{CNJ} (cd_processo LEVADO) em 01/01/2025." in aviso
+    assert "ATIVO" not in aviso
 
 
 @pytest.mark.parametrize("sigla", ["tjac", "tjal", "tjce"])
@@ -145,7 +163,7 @@ def test_mudanca_que_nao_e_a_ultima_movimentacao_avisa(sigla, movimento):
     )
 
     assert len(avisos) == 1
-    assert f"{CNJ} (em 07/04/2026)" in avisos[0]
+    assert f"{CNJ} em 07/04/2026" in avisos[0]
 
 
 @pytest.mark.parametrize("sigla", [*SISTEMAS, "tjal", "tjms"])

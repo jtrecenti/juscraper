@@ -27,8 +27,8 @@ if TYPE_CHECKING:
 
 _CONDUTAS = "https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html"
 _NUMEROS_NO_AVISO = 5
-CONFERIR_A_TROCA = "conte por órgão julgador e compare com o ComunicaCNJ ou o DataJud, porque o total pode não cair"
-"""O que fazer na lacuna da troca (``LacunaDaBusca.conferir``): o que sobra no eSAJ esconde a falta na conta por mês."""
+CONFERIR_A_TROCA = "compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal"
+"""O que fazer na lacuna da troca (``LacunaDaBusca.conferir``): contar por mês pode não mostrar a falta."""
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ def avisar_copias_paradas(
     depois dela.
 
     Args:
-        movimentacoes: O número do processo, o título e a data de cada movimentação.
+        movimentacoes: Os autos, como saem no aviso (:func:`_autos`), o título e a data de cada movimentação.
         outro: O do tribunal; ``None``, ou sem ``movimentacao``, não avisa.
         tribunal: Sigla que abre a mensagem.
     """
@@ -72,14 +72,14 @@ def avisar_copias_paradas(
         return
     marca = chave_de_comparacao(outro.movimentacao)
     levados: dict[str, date | None] = {}
-    for numero, titulo, data in movimentacoes:
+    for autos, titulo, data in movimentacoes:
         if isinstance(titulo, str) and chave_de_comparacao(titulo).startswith(marca):
-            levados.setdefault(numero, data)
+            levados.setdefault(autos, data)
     if not levados:
         return
     exemplos = [
-        f"{numero} (em {data:%d/%m/%Y})" if isinstance(data, date) and not celula_vazia(data) else numero
-        for numero, data in list(levados.items())[:_NUMEROS_NO_AVISO]
+        f"{autos} em {data:%d/%m/%Y}" if isinstance(data, date) and not celula_vazia(data) else autos
+        for autos, data in list(levados.items())[:_NUMEROS_NO_AVISO]
     ]
     avisar(
         f"{tribunal}: {len(levados)} processo(s) da consulta foram levados do eSAJ para outro sistema ({outro.nome}): "
@@ -97,19 +97,23 @@ def movimentacoes_do_cpopg(tabelas: dict[str, pd.DataFrame]) -> Iterable[tuple[s
     """
     basicos = tabelas["basicos"].reindex(columns=["file_path", "processo"])
     da_pagina = dict(basicos.itertuples(index=False, name=None))
-    colunas = tabelas["movimentacoes"].reindex(columns=["file_path", "id_cnj", "movimento", "data"])
-    for arquivo, id_cnj, movimento, data in colunas.itertuples(index=False, name=None):
-        yield _primeiro_texto(id_cnj, da_pagina.get(arquivo), arquivo), movimento, data
+    colunas = tabelas["movimentacoes"].reindex(columns=["file_path", "id_cnj", "cd_processo", "movimento", "data"])
+    for arquivo, id_cnj, codigo, movimento, data in colunas.itertuples(index=False, name=None):
+        yield _autos(codigo, id_cnj, da_pagina.get(arquivo), arquivo), movimento, data
 
 
 def movimentacoes_do_cposg(tabela: pd.DataFrame) -> Iterable[tuple[str, object, date | None]]:
     """As movimentações da tabela do ``cposg``, para :func:`avisar_copias_paradas`."""
-    colunas = tabela.reindex(columns=["id_cnj", "processo", "movimentacoes"])
-    for id_cnj, processo, lista in colunas.itertuples(index=False, name=None):
+    colunas = tabela.reindex(columns=["cd_processo", "id_cnj", "processo", "movimentacoes"])
+    for linha, (codigo, id_cnj, processo, lista) in enumerate(colunas.itertuples(index=False, name=None)):
         # A linha de falha não tem a lista.
         for movimentacao in lista if isinstance(lista, list) else ():
-            yield _primeiro_texto(id_cnj, processo), movimentacao["movimento"], movimentacao["data"]
+            autos = _autos(codigo, id_cnj, processo, f"linha {linha} da tabela")
+            yield autos, movimentacao["movimento"], movimentacao["data"]
 
 
-def _primeiro_texto(*celulas: object) -> str:
-    return next((texto for celula in celulas if (texto := texto_da_celula(celula))), "número não lido")
+def _autos(codigo: object, *numeros: object) -> str:
+    """O primeiro número preenchido, com o ``cd_processo``: um número pode ter vários autos, e só um deles mudar."""
+    numero = next(texto for celula in numeros if (texto := texto_da_celula(celula)))
+    codigo = texto_da_celula(codigo)
+    return f"{numero} (cd_processo {codigo})" if codigo else numero
