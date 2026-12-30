@@ -9,7 +9,7 @@ O TJAM não aceitou conexão na rodada de 27/12/2026, em duas tentativas. Os mé
 <!-- status:inicio -->
 Cada resultado vale para a consulta e a data indicadas. Após 30 dias, a próxima atualização marca a consulta como não verificada e preserva o resultado anterior entre parênteses. Um traço na coluna de verificação indica que ainda não há teste registrado.
 
-Tabelas geradas em 2026-12-29.
+Tabelas geradas em 2026-12-30.
 
 ## Tribunais
 
