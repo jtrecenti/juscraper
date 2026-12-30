@@ -9,6 +9,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- STF `listar_decisoes`: as colunas `n_decisoes` e `processos_mesmo_sentido`, para a linha que vale por várias decisões. O portal junta decisões iguais na linha de um dos processos e põe as outras numa lista: quem contava linhas contava a menos, e o processo que só está na lista parecia não julgado. Quando há linhas assim, sai um `LinhaComVariasDecisoesWarning`, subclasse de `UserWarning`. O número de linhas e o de pedidos não mudam.
 - STF `listar_informativos`: os julgados de todos os Informativos do STF desde 1995, com processo, data, relator, ramo do direito, matéria, tese e notícia, a partir da planilha oficial, num pedido só. O `contar_decisoes` só os contava (#1581).
 - STF `listar_noticias`: as notícias do portal do STF desde 2001, com o texto inteiro, por termo e por período. `"ADI 3510"` acha também `(ADI) 3510` e `ADI 3.510`, que a busca do portal com aspas perde (#1583).
 - STF `listar_estatisticas`: as estatísticas oficiais por ano, em três séries: o movimento do tribunal desde 1940, os processos por classe de 1990 a 2020 e o controle concentrado desde 1988, com o resultado das decisões finais. O ano incompleto sai marcado em `ano_em_curso`; os limites de cada série estão na [página do STF](https://jtrecenti.github.io/juscraper/stf.html) (#1581).
