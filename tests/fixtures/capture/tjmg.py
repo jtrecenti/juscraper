@@ -7,6 +7,7 @@ Run from repo root::
     python -m tests.fixtures.capture.tjmg teto   # only the two cap samples
     python -m tests.fixtures.capture.tjmg sem_palavras   # only the form's refusal
     python -m tests.fixtures.capture.tjmg inteiro_teor   # only the full-text samples
+    python -m tests.fixtures.capture.tjmg numero   # only the search by case number
 
 Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
 
@@ -48,6 +49,11 @@ Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
   search form with "Acórdão não encontrado.", saved without the ``<option>``
   lists of the form, which take 800 KB.
 
+- ``numero_varios.html``, ``numero_um.html`` and ``numero_inexistente.html`` —
+  the three answers of the search by case number: the list, the ruling's own
+  page (saved without the full text) and the form with "Acórdão não
+  encontrado." (saved without the ``<option>`` lists).
+
 The PNG sample stored is the *real* captcha bytes captured live (per the
 project rule "samples sempre do backend real"). Decoding inside pytest
 is mocked out — the pytest contracts use the ``txtcaptcha_falso`` fixture.
@@ -59,6 +65,7 @@ from __future__ import annotations
 import logging
 import re
 import sys
+import time
 from collections.abc import Callable
 from html import unescape
 from pathlib import Path
@@ -71,6 +78,7 @@ from juscraper.core.download import tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.tjmg import download as tjmg_download
 from juscraper.courts.tjmg.acordao import INTEIRO_TEOR_URL, parametros_do_pdf
+from juscraper.courts.tjmg.numero import NUMERO_URL
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests.tjmg._helpers import TAMANHO_DOS_SAMPLES
@@ -160,6 +168,7 @@ def main() -> None:
     if not sys.argv[1:]:
         capture_sem_palavras()
         capture_inteiro_teor()
+        capture_numero()
 
 
 def capture_sem_palavras() -> None:
@@ -230,6 +239,33 @@ def capture_inteiro_teor() -> None:
     dump(samples_dir_for("tjmg", "inteiro_teor") / "acordao.pdf", pdf)
     dump(samples_dir_for("tjmg", "cjsg") / "acordao_nao_encontrado.html", _OPCOES.sub(b"", pagina_de_aviso))
     logger.info("[tjmg/inteiro_teor] %s (%s bytes) e %s", id_acordao, len(pdf), desconhecido)
+
+
+#: O número de cada resposta da pesquisa por número (29/12/2026): três acórdãos, um e nenhum.
+NUMEROS = {
+    "varios": "0002215-93.2017.8.13.0331",
+    "um": "0214365-85.2013.8.13.0518",
+    "inexistente": "0000001-00.2024.8.13.0000",
+}
+_INTEIRO_TEOR_DO_ESPELHO = re.compile(rb'(<div style="text-align: justify;">)\s*<br/><br/>.*?(</div>)', re.DOTALL)
+
+
+def capture_numero() -> None:
+    """Grava as três respostas da pesquisa por número, uma por número de ``NUMEROS``; um captcha serve às três."""
+    dest = samples_dir_for("tjmg", "cjsg")
+    session = jus.scraper("tjmg").session
+    request_fn = request_fn_da_sessao(session)
+    tjmg_download.validar_captcha(request_fn, session)
+    for nome, numero in NUMEROS.items():
+        params = {
+            "numeroRegistro": "1", "totalLinhas": "1", "linhasPorPagina": "50",
+            "numeroUnico": numero, "pesquisaNumeroCNJ": "Pesquisar",
+        }
+        time.sleep(2)
+        conteudo = request_fn("GET", NUMERO_URL, params=params).content
+        conteudo = _INTEIRO_TEOR_DO_ESPELHO.sub(rb"\1\2", _OPCOES.sub(b"", conteudo))
+        dump(dest / f"numero_{nome}.html", conteudo)
+        logger.info("[tjmg/numero] %s -> numero_%s.html", numero, nome)
 
 
 def _pedir_pdf(id_acordao: str) -> bytes:
@@ -354,5 +390,7 @@ if __name__ == "__main__":
         capture_sem_palavras()
     elif sys.argv[1:] == ["inteiro_teor"]:
         capture_inteiro_teor()
+    elif sys.argv[1:] == ["numero"]:
+        capture_numero()
     else:
         main()

@@ -124,9 +124,9 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # O ``diretorio`` dos PDFs das monocráticas do TJRR, que entrou depois da 0.7.0.
     ("TJRR", "cjsg"): {"diretorio": None},
     # O texto das decisões do TJPR e a busca nele, que entraram depois da 0.7.0: só se procurava na ementa.
-    ("TJPR", "cjsg"): {"incluir_inteiro_teor": False, "buscar_em": "ementa"},
+    ("TJPR", "cjsg"): {"incluir_inteiro_teor": False, "buscar_em": "ementa", "numero_processo": None},
     # As outras buscas do TJMG, que só tinha a de acórdãos na 0.7.0.
-    ("TJMG", "cjsg"): {"base": "acordaos", "modo_busca": "todas", "comarca": None},
+    ("TJMG", "cjsg"): {"base": "acordaos", "modo_busca": "todas", "comarca": None, "numero_processo": None},
     # O texto dos acórdãos do STF, que entrou depois da 0.7.0 e vem por padrão.
     ("STF", "listar_decisoes"): {"incluir_inteiro_teor": False},
 }
