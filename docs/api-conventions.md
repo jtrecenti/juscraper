@@ -2959,12 +2959,10 @@ erro, qualquer que seja o método:
   - um login que falhou;
   - qualquer `ImportError` (um extra opcional ausente ou uma instalação
     quebrada);
-  - o Chromium do Playwright, ou uma biblioteca do sistema de que ele precisa,
-    por instalar (`NavegadorIndisponivelError`, no STF e no TJPE);
-  - o Chrome, o Chromium ou o Edge que gera o token do CAPTCHA, ausente do
-    computador, ou o `navegador=` informado que não existe (o mesmo erro, no
-    `cjsg` do TSE e do TJGO, no `baixar_acordao` e no `baixar_acordaos` do
-    TJGO e no `cpopg` e no `vinculos` do TJMS);
+  - o navegador de que a coleta precisa, por instalar, ou o `navegador=`
+    informado que não existe (`NavegadorIndisponivelError`): no STF e no TJPE,
+    o Chromium do Playwright ou uma biblioteca do sistema de que ele precisa;
+    no TSE, no TJGO e no TJMS, o Chrome, o Chromium ou o Edge da máquina;
   - uma pasta de `retomada=` recusada.
 
   O 401 e o login que falhou carregam as falhas dos itens anteriores numa
@@ -2976,10 +2974,8 @@ erro, qualquer que seja o método:
   `retomada=` e algo gravado, ele vem como `ColetaParcialError`, dizendo
   para repetir a chamada. O `NavegadorIndisponivelError` também: instalado o
   navegador, a mesma chamada baixa o que falta. Num lote sem `retomada=`, as
-  linhas já consultadas se perdem, como no `ImportError`. No TSE e no TJMS, o
-  token é pedido já no primeiro item, e não há linha anterior a perder; no
-  `baixar_acordaos` do TJGO, que só pede token para o arquivo que a sessão não
-  listou, perde-se a tabela, mas os PDFs baixados ficam na pasta de destino e
+  linhas já consultadas se perdem, como no `ImportError`. No
+  `baixar_acordaos` do TJGO, os PDFs já baixados ficam na pasta de destino e
   não são pedidos de novo.
 - **HTTP 401 nos outros raspadores.** Nos outros raspadores, o HTTP 401 é a
   sessão que o próprio portal abre (o captcha do TJMG), e não uma
@@ -3005,7 +3001,7 @@ erro, qualquer que seja o método:
 | `conexao` | A conexão falhou ou caiu, também no meio da resposta. |
 | `json_invalido` | A resposta não é o JSON esperado. |
 | `compressao_nao_suportada` | A resposta veio comprimida numa codificação que o `urllib3` instalado não consegue descomprimir (`br` sem o pacote `brotli`, `zstd` sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (`pip install 'urllib3[brotli]'` para `br`) e peça de novo as linhas que falharam. |
-| `resposta_inesperada` | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. |
+| `resposta_inesperada` | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. No `.resultado` de `jus.cpopg`, `jus.cposg` e `jus.vinculos`, também os números do tribunal que parou por falta de um extra ou do navegador; a mensagem do `ColetaParcialError` diz o que instalar. |
 | `nao_pdf` | O endereço do arquivo respondeu com outra coisa; nada foi gravado. |
 | `sem_acordao` | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). No `baixar_acordaos` do TJMG, a linha das monocráticas e da Vice-Presidência, cujo texto já veio na busca. |
 | `bloqueio_anti_bot` | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido. |

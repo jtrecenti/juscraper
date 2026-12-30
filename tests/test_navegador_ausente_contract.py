@@ -13,10 +13,12 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper import _SCRAPERS
 from juscraper.core.exceptions import ColetaParcialError, NavegadorIndisponivelError
+from juscraper.core.token_no_navegador import TokenNoNavegadorMixin
 from tests._esaj._cpopg_familia_contract import registrar_uuid
 from tests._esaj._cposg_familia_contract import registrar_sem_cposg
-from tests._helpers import tirar_os_navegadores, trocar_o_chrome_dos_tokens
+from tests._helpers import classe_da_sigla, tirar_os_navegadores, trocar_o_chrome_dos_tokens
 from tests.fixtures.capture._esaj_cpopg import cnj_ficticio
 from tests.tjgo._acordao_contract import IDS, RECUSADO, pedidos, registrar, tabela
 
@@ -29,6 +31,10 @@ COLETAS: dict[str, Callable[[Any], object]] = {
     "tjgo": lambda tjgo: tjgo.cjsg("dano moral", paginas=1),
     "tjms": lambda tjms: tjms.cpopg(CNJS),
 }
+
+
+def test_todo_raspador_que_gera_token_no_navegador_esta_no_contrato():
+    assert set(COLETAS) == {s for s in _SCRAPERS if issubclass(classe_da_sigla(s), TokenNoNavegadorMixin)}
 
 
 @responses.activate

@@ -307,8 +307,8 @@ class _Chrome:
                 self._pagina = self._abrir()
             return self._gerar_token(self._pagina)
         except Exception as exc:
-            # Pela matriz de falhas, o navegador ausente propaga, e o bloqueio do portal já encerra o
-            # lote: sobem como vieram. Só a falha que viraria a linha de um item vira bloqueio.
+            # O que a matriz de falhas manda propagar (como o navegador ausente) e o bloqueio do portal,
+            # que já encerra o lote, sobem como vieram. Só a falha que viraria a linha de um item vira bloqueio.
             if not falha_vira_linha(exc):
                 raise
             raise TokenDoCaptchaError(self._captcha, str(exc)) from exc

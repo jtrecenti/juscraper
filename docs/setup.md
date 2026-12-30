@@ -243,9 +243,8 @@ Antes de contar com ele, considere que:
   Google Colab nem em CI.
 - **Sem navegador, o erro diz o que instalar.** Quando não há Chrome, Chromium
   nem Edge no computador, ou o `navegador=` informado não existe, a coleta
-  levanta `NavegadorIndisponivelError`, e não um bloqueio: o portal não
-  bloqueou nada. Instalado o navegador, repita a chamada. Vale também para o
-  `auth_govbr()`.
+  levanta `NavegadorIndisponivelError`: o portal não bloqueou nada. Instalado o
+  navegador, repita a chamada.
 - **O CAPTCHA decide a cada vez.** O resultado depende do navegador, do
   endereço IP e do volume de pedidos, e pode mudar sem aviso. O teste foi feito
   numa conexão residencial no Brasil.
