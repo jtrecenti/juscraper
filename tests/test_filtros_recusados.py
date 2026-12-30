@@ -31,7 +31,10 @@ _ALIASES_POR_BUSCA = {
     ("tjto", "cjsg"): [],
     ("tjto", "cjpg"): [],
     ("tjmg", "cjpg"): ["base"],
+    ("trf2", "cjsg"): [],
     ("trf3", "cjsg"): [],
+    ("trf4", "cjsg"): [],
+    ("trf4", "cjpg"): [],
 }
 
 

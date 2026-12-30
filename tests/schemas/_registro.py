@@ -156,6 +156,11 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # TRF1 e TRF3: consulta pública do PJe pela API JSON (família ``_pje_api``).
     ("trf1", "cpopg"): ("juscraper.courts.trf1.schemas", "InputCpopgTRF1"),
     ("trf1", "cposg"): ("juscraper.courts.trf1.schemas", "InputCposgTRF1"),
+    ("trf2", "cjsg"): ("juscraper.courts.trf2.schemas", "InputCJSGTRF2"),
+    ("trf2", "baixar_acordaos"): ("juscraper.courts._eproc.trf_schemas", "InputBaixarAcordaosEprocTRF"),
+    ("trf4", "cjsg"): ("juscraper.courts.trf4.schemas", "InputCJSGTRF4"),
+    ("trf4", "cjpg"): ("juscraper.courts.trf4.schemas", "InputCJPGTRF4"),
+    ("trf4", "baixar_acordaos"): ("juscraper.courts._eproc.trf_schemas", "InputBaixarAcordaosEprocTRF"),
     ("trf3", "cpopg"): ("juscraper.courts.trf3.schemas", "InputCpopgTRF3"),
     ("trf3", "cposg"): ("juscraper.courts.trf3.schemas", "InputCposgTRF3"),
     # Busca de jurisprudência do TRF3 (portal próprio, fora do PJe).
@@ -308,6 +313,11 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjto", "baixar_acordaos"): ("juscraper.courts.tjto.schemas", "OutputBaixarAcordaosTJTO"),
     ("trf1", "cpopg"): ("juscraper.courts.trf1.schemas", "OutputCpopgTRF1"),
     ("trf1", "cposg"): ("juscraper.courts.trf1.schemas", "OutputCposgTRF1"),
+    ("trf2", "cjsg"): ("juscraper.courts.trf2.schemas", "OutputCJSGTRF2"),
+    ("trf2", "baixar_acordaos"): ("juscraper.courts._eproc.trf_schemas", "OutputBaixarAcordaosEprocTRF"),
+    ("trf4", "cjsg"): ("juscraper.courts.trf4.schemas", "OutputCJSGTRF4"),
+    ("trf4", "cjpg"): ("juscraper.courts.trf4.schemas", "OutputCJPGTRF4"),
+    ("trf4", "baixar_acordaos"): ("juscraper.courts._eproc.trf_schemas", "OutputBaixarAcordaosEprocTRF"),
     ("trf3", "cpopg"): ("juscraper.courts.trf3.schemas", "OutputCpopgTRF3"),
     ("trf3", "cposg"): ("juscraper.courts.trf3.schemas", "OutputCposgTRF3"),
     ("trf3", "cjsg"): ("juscraper.courts.trf3.cjsg_schemas", "OutputCJSGTRF3"),

@@ -13,11 +13,12 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL, build_cjsg_form_body, cjsg_url_for_page
+from juscraper.courts._eproc.enderecos import endereco_da_pagina
+from juscraper.courts.tjsc.download import CONTROLADOR_URL, build_cjsg_form_body
 from juscraper.courts.tjsc.parse import cjsg_parse_manager
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from tests._helpers import load_sample, trocar
-from tests.tjsc._cjsg_contract import _add_page
+from tests.tjsc._cjsg_contract import AJAX_URL, SEARCH_URL, _add_page
 
 COLUNAS = [
     "processo", "classe", "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa", "uf",
@@ -143,7 +144,7 @@ def test_corpo_da_busca_literal():
 def test_cjsg_redirecionamento_300_tambem_falha_e_diz_o_destino(mocker):
     mocker.patch("time.sleep")
     responses.add(
-        responses.POST, cjsg_url_for_page(1), status=300, headers={"Location": "https://outro.tjsc.jus.br/busca"}
+        responses.POST, endereco_da_pagina(CONTROLADOR_URL, 1), status=300, headers={"Location": "https://outro.tjsc.jus.br/busca"}
     )
 
     with pytest.raises(RuntimeError) as info:

@@ -24,12 +24,13 @@ from juscraper.courts.tjes.download import BASE_URL as TJES_BASE
 from juscraper.courts.tjgo.download import build_cjsg_payload as build_payload_tjgo
 from juscraper.courts.tjgo.schemas import InputCJSGTJGO
 from juscraper.courts.tjro.download import BASE_URL as TJRO_URL
-from juscraper.courts.tjsc.download import SEARCH_URL as TJSC_URL
 from juscraper.courts.tjto.download import BASE_URL as TJTO_URL
 from juscraper.courts.trf3.cjsg_download import build_cjsg_payload
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from juscraper.utils.pagination.retomada import Retomada
+from tests._eproc.trf import url_da_pagina
 from tests._helpers import load_sample, meta_da_retomada
+from tests.tjsc._cjsg_contract import SEARCH_URL as TJSC_URL
 
 TJES_URL = f"{TJES_BASE}/search"
 
@@ -83,6 +84,9 @@ def test_tamanho_e_inicio_da_pagina_3(tribunal, metodo, url, campos, tamanho):
         ("tjes", "cjpg", TJES_URL, "per_page", 250),
         ("tjes", "cjsg", TJES_URL, "per_page", 250),
         ("tjsc", "cjsg", TJSC_URL, "selTamanhoPagina", 100),
+        ("trf2", "cjsg", url_da_pagina("trf2", 1), "selTamanhoPagina", 500),
+        ("trf4", "cjpg", url_da_pagina("trf4", 1), "selTamanhoPagina", 500),
+        ("trf4", "cjsg", url_da_pagina("trf4", 1), "selTamanhoPagina", 500),
     ],
 )
 @responses.activate

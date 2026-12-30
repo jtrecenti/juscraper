@@ -29,7 +29,7 @@ from tests._helpers import classe_da_sigla
 GRAVAM_EM_DOWNLOAD_PATH = frozenset({
     "tjac", "tjal", "tjam", "tjce", "tjms", "tjsp", "tjpe",
     "trf1", "trf3", "trf5", "stf", "tse", "stm",
-    "tjba", "tjgo", "tjmg", "tjpb", "tjpi", "tjpr", "tjrj", "tjsc", "tjto", "falcao",
+    "tjba", "tjgo", "tjmg", "tjpb", "tjpi", "tjpr", "tjrj", "tjsc", "tjto", "trf2", "trf4", "falcao",
 })
 
 

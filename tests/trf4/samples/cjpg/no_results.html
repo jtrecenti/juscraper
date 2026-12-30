@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="pt-br" >
+<head >
+<link rel="shortcut icon" href="/eproc2trf4/imagens/icons/favicons/favicon_trf4.ico" /><meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no"><input id="url_log_erro_javascript" name="url_log_erro_javascript" type="hidden" value="controlador_ajax.php?acao_ajax=log_erro_javascript&acao_origem=jurisprudencia%40jurisprudencia%2Flistar_resultados" />
+<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1"/>
+<meta name="robots" content="noindex"/>
+<title>:: eproc - Jurisprudência ::</title>
+<link rel="stylesheet" href="css/dist/bundle-bs4.98eadd765a2c45c4.css">
+<link rel="stylesheet" href="css/dist/bundle-bs4-contrast.8d48516f0a23dc41.css">
+<link rel="stylesheet" href="css/dist/bundle-global.b2da91f9a97c86b5.css">
+<link rel="stylesheet" href="css/dist/bundle-infra.17cf3676df1752da.css">
+<link rel="stylesheet" href="css/dist/bundle-infra-contrast.e683f7ced054fdb1.css">
+<link href="infra_js/multiple-select/multiple-select.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all" />
+<link href="modulos/jurisprudencia/css/jurisprudencia.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all"/>
+<link href="?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all"/>
+<script>var INFRA_PATH_CSS = "infra_css",
+    INFRA_PATH_IMAGENS = "infra_css\/imagens",
+    INFRA_PATH_JS = "infra_js",
+    INFRA_PATH_SVG = "infra_css\/svg",
+    INFRA_LUPA_TIPO_JANELA = 1,
+    INFRA_BARRA_TIPO_JANELA = 1,
+    INFRA_TIPO_ALERTA = 1,
+    ENV = "prod",
+    LOGAR_ERROS_JS = false;</script>				<!-- src file: web/js/src/shared--><script type="text/javascript" charset="utf-8" src="js/dist/runtime.3a058a1015cc859a.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.jquery-ui.991072b27130d0e8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.jquery.3c85fad1473d6c34.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.js-cookie.88ec4cf49862c928.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.jquery-contextmenu.1e42b213ac91b3a0.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.expose-loader.8f47314a28c829a1.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/shared.af0803e4818f0c12.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6627.0b47543301cd062b.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/websocket.9cade40fe37494a1.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.lodash.9008180eda6752a2.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.sse.js.97dea7c9866b6903.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.hotwired.e047e9a4f60c3b62.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.trf4.f44a58d67e4d7372.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.unorm.85eb96a644b37fa8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.imask.9b13a1b6b8585974.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.lodash.debounce.ae3f868f76600115.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.style-loader.10649209aba96a1c.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.css-loader.2e59b234c0873632.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.core-js.f560ddec4120bff7.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.flatpickr.9ff0366fed3d9782.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.bootstrap-fileinput.a78c4aa19a335dfa.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.local-storage-fallback.cbd1ff7294a606ec.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.yaireo.41731fc5ff83b87a.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.moment.abe05900db5b15c3.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.bootstrap-select.2cc20dc601ad1c9d.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.axios.90e685ac4849ec9f.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.tempusdominus-bootstrap-4.5df3ea378ca31d89.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.regenerator-runtime.b33acc3619ff0862.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.popper.js.4e1b7856216b5158.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.lodash.throttle.181da99a6d29d397.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.jstree.bd8c5e1f6382f075.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.cookie.cfe3279a75295bbb.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.bs-custom-file-input.e5b1203dcf00f797.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.bootstrap.b92ce0fbf45b9be9.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.abortcontroller-polyfill.50239eff54000064.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/3447.36fe8592bccded6b.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/4725.554a947a8d5b15b8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/3948.22224840aa298da4.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8973.ed4805b1bf4879fa.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8128.747aa22e282f4e75.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/3423.9f5d6cf500f37481.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9179.ad60a48c39da3dd8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/5390.f987131eb3413f8a.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/70.229cdcdfb39d41b8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6198.6a057ef5428f56f1.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/600.e911df049a85cbdf.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9330.3b3b57059ebba82c.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/5051.94a432e24a003781.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6306.8cd2c0bd98d25ab3.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/2857.e57cfb8382471be4.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/2132.4c21f219e6f0c0d6.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9205.926038501471eaea.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9576.5fb7e273182131a6.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8846.a3d8d44a808a4495.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6901.596054a173b6e15b.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/868.54e9a88a0ceea35a.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/7794.479d7879c72365f6.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8229.9400e38e02fad48f.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6410.ff28cb9fdc2553e6.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8205.c0840bd788561160.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9012.cb9f1e4ee846e864.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/6763.b78ed430b0b50f2b.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/1784.6f3e43e360185f1c.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8013.fcee7705721cb2c7.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/main.aa5613cb6a417098.js"></script>
+
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraUtil.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraCookie.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraUpload.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraMenu.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraBotaoMenu.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraAcaoMenu.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraTabelaDinamica.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraLupas.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraSelectEditavel.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraAjax.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraTooltip.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/InfraPagina.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/calendario/v1/InfraCalendario.js?9.24.11-3.6.5"></script>
+				<script type="text/javascript" charset="iso-8859-1" src="infra_js/arvore/InfraArvore.js?9.24.11-3.6.5"></script>
+                <script type="text/javascript" charset="utf-8" src="js/exibir-aviso.js?9.24.11-3.6.5"></script><script type="text/javascript" charset="iso-8859-1" src="infra_js/infra_pagina_renderer/bs4/main.js?9.24.11-3.6.5"></script><script type="text/javascript" charset="iso-8859-1" src="modulos/jurisprudencia/js/jurisprudencia.js?9.24.11-3.6.5" ></script>
+</head>
+<body class="bootstrap-styles instancia-2g" onload="infraProcessarMouseDown();" class=&quot;bg-light&quot;>
+
+    
+
+    <div id="divInfraAreaGlobal">
+        
+        
+                    <div>
+        
+                            <div id='page-content-wrapper' role="main" class="p-3 bootstrap-styles">
+                <div id='divInfraAreaTela' class='infraAreaTela mt-2'>
+                    <div id='divInfraAreaTelaD' class="container-fluid">
+                                                    <div class='bootstrap-styles' id='divInfraBarraLocalizacao'>
+				<div class='pl-0 pr-0 pt-1 col-md-12 justify-content-between d-flex'>
+					<h1>Jurisprudência</h1>
+				</div>
+			</div>
+                                                                        <script>
+                            $(document).ready(function () {
+                                $('#menu-btn').on('click', function () {
+                                    var isExpanded = $(this).attr('aria-expanded') === 'true';
+                                    $(this).attr('aria-expanded', !isExpanded);
+
+                                    $('#sidebar-wrapper').attr('aria-expanded', !isExpanded);
+                                });
+                            });
+                        </script>
+                        
+
+<nav class="fixed-nav-bar">
+    <div>
+                    <img class="logoJurisprudencia"
+                 src="modulos/jurisprudencia/imagens/brasao_jf4r.png"
+                 alt="">
+                <span class="mb-0 tituloOrgao">Justiça Federal da 4ª Região</span>
+    </div>
+    <div>
+                    <a href="modulos/jurisprudencia/ajuda/doc/Manual_Jurisprudência_TRF4.pdf" download="tutorial_jurisprudencia.pdf"  class="text-dark" title="Baixar tutorial em PDF">
+                <i class="material-icons pr-0 icon-aligned-sm" style="font-size: 1.3rem">help_outline</i>
+                <span style="font-size: 1rem">Ajuda</span>
+            </a>
+            </div>
+</nav>
+<form id="frmJurisprudenciaResultado" class="mt-5 pt-2" method="post" action="externo_controlador.php?acao=jurisprudencia@jurisprudencia/listar_resultados">
+        <div class="img-logo-sm mb-2">
+        <img title="Página inicial" style="cursor: pointer" onclick="location.href='externo_controlador.php?acao=jurisprudencia@jurisprudencia/pesquisar'" src="modulos/jurisprudencia/imagens/jurisprudencia.png" alt="" class="img-fluid">
+    </div>
+    <div id="wrapper-jurisprudencia" class="d-flex" style="height: calc(100vh - 134px)">
+        <div class="filtros-backdrop"></div>
+        <div class="pr-2 bg-light" id="divBarraLateral" style="height: 100%">
+            <div class="text-right">
+                <a href="#/" id="btn-fechar-modal-filtros" class="d-none"><i class="material-icons">close</i></a>
+            </div>
+            <div id="divPesquisa" class="card px-3 py-2 mt-2 mb-3">
+                <h3 class="text-primary mt-2">Termo de busca</h3>
+                <div class="">
+                    
+
+
+
+
+    <div id="divFiltros" class="mt-2">
+        <div class="pl-2">
+            <div class="">
+                <div class="d-flex align-items-start pb-1"
+                     style="min-height: 35px;">
+                    <button class="btn btn-link "
+                            id="btnOperadores" type="button"
+                            style=""
+                            title="Visualizar operadores que podem ser usados no texto informado para melhorar o resultado da pesquisa"
+                            data-toggle="tooltip"
+                            data-placement="bottom"
+                    >
+                        <small class="font-italic">Operadores
+                            <i id="iconOperadoresMaximizado" class="material-icons justify-content-between iconeComTexto" style="display:none;">arrow_left</i>
+                            <i id="iconOperadoresMinimizado" class="material-icons justify-content-between iconeComTexto">arrow_right</i>
+                        </small>
+                    </button>
+                    <div id="divOperadores" class="ml-2 "
+                         style="display: none;">
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' &quot; &quot;');" title="Pesquisa documentos que contenham a expressão informada.<br>Ex.: &quot;faixa de fronteira&quot;" type="button">"..."</button>
+
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' e ');" title="Pesquisa documentos que contenham todas as palavras ou expressões informadas.<br>Ex.: crime e &quot;faixa de fronteira&quot;" type="button">e</button>
+
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' ou ');" title="Pesquisa documentos que contenham pelo menos uma das palavras ou expressões informadas.<br>Ex.: drogas ou entorpecentes" type="button">ou</button>
+
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' não ');" title="Pesquisa documentos que contenham a primeira palavra ou expressão informada mas que não contenham a segunda palavra ou expressão informada.<br>Ex.: crime não &quot;sonegação fiscal&quot;" type="button">não</button>
+
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' prox ');" title="Pesquisa documentos onde as palavras ou expressões informadas encontram-se próximas no texto.<br>Ex.: aposentadoria prox contribuição" type="button">prox</button>
+
+                        <button class="px-2 btn btn-sm btn-secondary" data-html="true" data-placement="bottom" data-toggle="tooltip" data-trigger="hover" onclick="adicionarOperador(' &quot; *&quot;');" title="Pesquisa documentos que contenham o início da palavra ou expressão informada.<br>Ex.: &quot;embarg*&quot; (retornará registros com as palavras embargo, embargou, embargante)" type="button">*</button>
+
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex "
+                 style="">
+                <input type="text"
+                       id="txtPesquisa" name="txtPesquisa"
+                       class="form-control campoPesquisa"
+                       value="juscraper_probe_zero_hits_xyzqwe"
+                       placeholder="Informe o texto para pesquisa"
+                       aria-label="Texto para pesquisa"
+                       aria-describedby="btnConsultar"
+                       style="">
+                            </div>
+        </div>
+        <div class="d-flex justify-content-center mt-2">
+            <a href="#/" id="btnPesquisaAvancada"
+               class="collapsed "
+               data-toggle="collapse" data-target="#divPesquisaAvancada"
+               title="Visualizar outros filtros que podem ser usados para melhorar o resultado da pesquisa"
+               style="">
+                Pesquisa avançada
+                <i id="iconPesquisaAvancadaMinimizado" class="material-icons justify-content-between iconeComTexto">arrow_drop_down</i>
+            </a>
+            <input id="hdnExibirPesquisaAvancada" name="hdnExibirPesquisaAvancada" type="hidden" />
+
+            <input id="hdnUrlCarregarListasCombobox" name="hdnUrlCarregarListasCombobox" type="hidden" value="externo_controlador.php?acao=jurisprudencia@jurisprudencia/ajax_carregar_listas_pesquisa" />
+
+        </div>
+        <div id="divPesquisaAvancada" class="collapse">
+            <div class="">
+                <h3 class="text-primary">Base</h3>
+                <div id="filtroBase" class="pl-2">
+                    <div class="row mt-2">
+                        <div class="col-6">
+                                                        <div class="form-group"><label class="d-flex" for="selOrigem">Origem</label>
+<span class="uic-input-wrapper"><select class="w-100" data-actions-box="true" data-selected-text-format="values" id="selOrigem" multiple="true" name="selOrigem[]"><option value="1">TRF4</option>
+<option value="2">TRU4</option>
+<option value="3">Turmas Recursais</option>
+<option selected="selected" value="4">Varas Federais</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selOrigem', "");</script>
+                        </div>
+                        <div class="col-6">
+                            <div class="form-group"><label class="d-flex" for="selTipoDocumento">                <span class="d-flex">Tipo Documento</span>
+                <span id='selTipoDocumento-spinner' style="display:none;">
+                    <div class="d-flex text-primary ml-2 badge badge-light align-content-center badge-pill">
+                        <span class="mr-2">Carregando...</span>
+                        <div class="spinner-border spinner-border-sm" role="status">
+                            <span class="sr-only">Loading...</span>
+                        </div>
+                    </div>
+                </span></label>
+<span class="uic-input-wrapper"><select class="w-100" data-actions-box="true" data-selected-text-format="values" id="selTipoDocumento" multiple="true" name="selTipoDocumento[]"><option value="5">Sentença</option>
+</select>
+</span>
+<div class="dependency-feedback-message danger" id="selTipoDocumento-feedbackMessage"></div>
+</div>
+            <script>
+
+            (function(){
+                var origem = document.getElementById("selOrigem");
+
+                UI.PHPHelper.select.addDependency(
+                    'origem',
+                    "selOrigem",
+                    "selTipoDocumento-spinner",
+                    "selTipoDocumento",
+                    {
+    "method": "post",
+    "url": "externo_controlador.php?acao=jurisprudencia@jurisprudencia\/ajax_listar_tipo_documento",
+    "paramsFn": function() {
+        return {
+            "origem": getOrigemSelecionada()
+        };
+    },
+    "labelFormatFn": function(k, v) {
+        return v.descricao;
+    },
+    "valueFormatFn": function(k, v) {
+        return v.id;
+    },
+    "dataAttributesMap": {}
+},
+                    null,
+                    "Selecione uma Origem",
+                    false
+                );
+            })();
+            </script><script>UI.PHPHelper.select.init('selTipoDocumento', "");</script>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="custom-control custom-checkbox mb-0 form-group"><input class="custom-control-input" id="chkPrecedenteRelevante" name="chkPrecedenteRelevante" type="checkbox" />
+<label class="custom-control-label" for="chkPrecedenteRelevante">Somente jurisprudência selecionada (Precedentes relevantes)</label>
+</div>
+
+                        </div>
+                        <div class="col-12">
+                            <div class="custom-control custom-checkbox  form-group"><input class="custom-control-input" id="chkAgruparResultados" name="chkAgruparResultados" type="checkbox" />
+<label class="custom-control-label" for="chkAgruparResultados">Agrupar Resultados</label>
+</div>
+
+                        </div>
+                    </div>
+                    <div class="row mt-2 col-12">
+                        <div class="d-flex align-items-center">
+                            <div class="form-group"><span class="d-flex">Pesquisar em</span>
+<span class="uic-input-wrapper"><div class="d-xl-inline custom-control custom-radio"><input checked="checked" class="custom-control-input" id="optInteiroTeor" name="rdoCampo" type="radio" value="I" />
+<label class="custom-control-label" for="optInteiroTeor">Inteiro teor</label>
+</div>
+<div class="d-xl-inline custom-control custom-radio"><input class="custom-control-input" id="optEmenta" name="rdoCampo" type="radio" value="E" />
+<label class="custom-control-label" for="optEmenta">Ementa</label>
+</div>
+</span>
+</div>
+
+                            <div class="custom-control custom-checkbox d-none chkCaput d-xl-inline mt-4 form-group"><input class="custom-control-input" id="chkCaput" name="chkCaput" type="checkbox" />
+<label class="custom-control-label" for="chkCaput">Somente Caput da Ementa</label>
+</div>
+
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="mt-2">
+                <h3 class="text-primary">Campos específicos</h3>
+                <div id="filtroEspecifica" class="mt-2 pl-2">
+                    <div class="row mt-2">
+                        <div class="col-12">
+                            <div class="form-group mb-2"><label class="d-flex" for="txtProcesso">Processo</label>
+<span class="uic-input-wrapper"><input class="w-100 campoPesquisa form-control form-control-sm" id="txtProcesso" name="txtProcesso" placeholder="Número do processo" type="text" />
+</span>
+</div>
+
+                        </div>
+                        <div class="col-12">
+                            <div class="form-group"><label class="d-flex" for="selClasse">Classe processual</label>
+<span class="uic-input-wrapper"><select class="menu-adjust w-100" data-actions-box="true" data-live-search="true" data-live-search-normalize="true" data-selected-text-format="count > 3" data-size="5" id="selClasse" multiple="true" name="selClasse[]"><option value="Acordo de Não Persecução Cível">ACORDO DE NÃO PERSECUÇÃO CÍVEL</option>
+<option value="AÇÃO CIVIL COLETIVA">AÇÃO CIVIL COLETIVA</option>
+<option value="AÇÃO CIVIL PÚBLICA">AÇÃO CIVIL PÚBLICA</option>
+<option value="AÇÃO PENAL">AÇÃO PENAL</option>
+<option value="AÇÃO POPULAR">AÇÃO POPULAR</option>
+<option value="CUMPRIMENTO DE SENTENÇA">CUMPRIMENTO DE SENTENÇA</option>
+<option value="Cumprimento Individual de Sentença de Ações Coletivas">CUMPRIMENTO INDIVIDUAL DE SENTENÇA DE AÇÕES COLETIVAS</option>
+<option value="Cumprimento de Sentença contra Fazenda Pública (JEF)">CUMPRIMENTO DE SENTENÇA CONTRA FAZENDA PÚBLICA (JEF)</option>
+<option value="Cumprimento de Sentença contra a Fazenda Pública">CUMPRIMENTO DE SENTENÇA CONTRA A FAZENDA PÚBLICA</option>
+<option value="DESPEJO P/FALTA DE PAGAMENTO CUMULADO C/COBRANÇA">DESPEJO P/FALTA DE PAGAMENTO CUMULADO C/COBRANÇA</option>
+<option value="EMBARGOS DE TERCEIRO">EMBARGOS DE TERCEIRO</option>
+<option value="EMBARGOS À EXECUÇÃO">EMBARGOS À EXECUÇÃO</option>
+<option value="EXECUÇÃO DE TÍTULO EXTRAJUDICIAL">EXECUÇÃO DE TÍTULO EXTRAJUDICIAL</option>
+<option value="HABEAS DATA">HABEAS DATA</option>
+<option value="MANDADO DE SEGURANÇA">MANDADO DE SEGURANÇA</option>
+<option value="MANDADO DE SEGURANÇA COLETIVO">MANDADO DE SEGURANÇA COLETIVO</option>
+<option value="MONITÓRIA">MONITÓRIA</option>
+<option value="NATURALIZAÇÃO">NATURALIZAÇÃO</option>
+<option value="OPÇÃO DE NACIONALIDADE">OPÇÃO DE NACIONALIDADE</option>
+<option value="PROCEDIMENTO COMUM">PROCEDIMENTO COMUM</option>
+<option value="PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL">PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL</option>
+<option value="PROCEDIMENTO ESPECIAL DA LEI ANTITÓXICOS">PROCEDIMENTO ESPECIAL DA LEI ANTITÓXICOS</option>
+<option value="RECURSO CÍVEL">RECURSO CÍVEL</option>
+<option value="REINTEGRAÇÃO / MANUTENÇÃO DE POSSE">REINTEGRAÇÃO / MANUTENÇÃO DE POSSE</option>
+<option value="Tutela Antecipada Antecedente">TUTELA ANTECIPADA ANTECEDENTE</option>
+<option value="USUCAPIÃO">USUCAPIÃO</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selClasse', "");</script>
+                        </div>
+                    </div>
+                    <div class="row mt-2">
+                        <div class="col-12">
+                            <div class="form-group w-100 uic-date"><label class="d-flex" for="dtDecisaoInicio">Data da decisão / julgamento</label>
+<span class="uic-input-wrapper"><div aria-label="Data da decisão / julgamento" class="d-flex" role="group">            <div class='input-group input-group-sm datepicker'>
+                <input aria-label="Data Inicial" class="form-control datetimepicker-input" data-target="#dtDecisaoInicio" id="dtDecisaoInicio" name="dtDecisaoInicio" placeholder="__/__/____" type="text" />
+
+                <div class="input-group-append" data-target="#dtDecisaoInicio" data-toggle="datetimepicker">
+                
+                    <span class="input-group-text" id="inputGroup-sizing-sm">
+                        <i aria-hidden="true" class="material-icons m-0">date_range</i>
+                    </span>
+                </div>
+                
+            </div>            <div class='input-group input-group-sm datepicker'>
+                <input aria-label="Data Final" class="form-control datetimepicker-input" data-target="#dtDecisaoFim" id="dtDecisaoFim" name="dtDecisaoFim" placeholder="__/__/____" type="text" />
+
+                <div class="input-group-append" data-target="#dtDecisaoFim" data-toggle="datetimepicker">
+                
+                    <span class="input-group-text" id="inputGroup-sizing-sm">
+                        <i aria-hidden="true" class="material-icons m-0">date_range</i>
+                    </span>
+                </div>
+                
+            </div></div>
+</span>
+</div>
+
+<script>
+    UI.PHPHelper.dateInterval.init('dtDecisaoInicio', 'dtDecisaoFim', false, []);
+</script>
+                            <input id="hdnDecisaoInicio" name="hdnDecisaoInicio" type="hidden" />
+
+                            <input id="hdnDecisaoFim" name="hdnDecisaoFim" type="hidden" />
+
+                        </div>
+                        <div class="col-12">
+                            <div class="form-group w-100 uic-date"><label class="d-flex" for="dtPublicacaoInicio">Data da disponibilização / publicação</label>
+<span class="uic-input-wrapper"><div aria-label="Data da disponibilização / publicação" class="d-flex" role="group">            <div class='input-group input-group-sm datepicker'>
+                <input aria-label="Data Inicial" class="form-control datetimepicker-input" data-target="#dtPublicacaoInicio" id="dtPublicacaoInicio" name="dtPublicacaoInicio" placeholder="__/__/____" type="text" />
+
+                <div class="input-group-append" data-target="#dtPublicacaoInicio" data-toggle="datetimepicker">
+                
+                    <span class="input-group-text" id="inputGroup-sizing-sm">
+                        <i aria-hidden="true" class="material-icons m-0">date_range</i>
+                    </span>
+                </div>
+                
+            </div>            <div class='input-group input-group-sm datepicker'>
+                <input aria-label="Data Final" class="form-control datetimepicker-input" data-target="#dtPublicacaoFim" id="dtPublicacaoFim" name="dtPublicacaoFim" placeholder="__/__/____" type="text" />
+
+                <div class="input-group-append" data-target="#dtPublicacaoFim" data-toggle="datetimepicker">
+                
+                    <span class="input-group-text" id="inputGroup-sizing-sm">
+                        <i aria-hidden="true" class="material-icons m-0">date_range</i>
+                    </span>
+                </div>
+                
+            </div></div>
+</span>
+</div>
+
+<script>
+    UI.PHPHelper.dateInterval.init('dtPublicacaoInicio', 'dtPublicacaoFim', false, []);
+</script>
+                            <input id="hdnPublicacaoInicio" name="hdnPublicacaoInicio" type="hidden" />
+
+                            <input id="hdnPublicacaoFim" name="hdnPublicacaoFim" type="hidden" />
+
+                        </div>
+                    </div>
+                    <div class="row mt-1">
+                        <div class="col-12">
+                            <div class="form-group"><label class="d-flex" for="selRelator">Relator / Relatora</label>
+<span class="uic-input-wrapper"><select class="menu-adjust w-100" data-actions-box="true" data-live-search="true" data-live-search-normalize="true" data-selected-text-format="count > 3" data-size="5" id="selRelator" multiple="true" name="selRelator[]"><option value="ADEILSON LUZ DE OLIVEIRA">ADEILSON LUZ DE OLIVEIRA</option>
+<option value="ALESSANDRO RAFAEL BERTOLLO DE ALEXANDRE">ALESSANDRO RAFAEL BERTOLLO DE ALEXANDRE</option>
+<option value="ANA CRISTINA KRAMER">ANA CRISTINA KRAMER</option>
+<option value="CARLA EVELISE JUSTINO HENDGES">CARLA EVELISE JUSTINO HENDGES</option>
+<option value="DIÓGENES TARCÍSIO MARCELINO TEIXEIRA">DIÓGENES TARCÍSIO MARCELINO TEIXEIRA</option>
+<option value="FLÁVIO ANTÔNIO DA CRUZ">FLÁVIO ANTÔNIO DA CRUZ</option>
+<option value="GEORGIA ZIMMERMANN SPERB">GEORGIA ZIMMERMANN SPERB</option>
+<option value="GIOVANNA MAYER">GIOVANNA MAYER</option>
+<option value="GUILHERME JANTSCH">GUILHERME JANTSCH</option>
+<option value="JOAO BATISTA BRITO OSORIO">JOAO BATISTA BRITO OSORIO</option>
+<option value="MARCELO ADRIANO MICHELOTI">MARCELO ADRIANO MICHELOTI</option>
+<option value="MARCELO CARDOZO DA SILVA">MARCELO CARDOZO DA SILVA</option>
+<option value="MELINA FAUCZ KLETEMBERG">MELINA FAUCZ KLETEMBERG</option>
+<option value="MOSER VHOSS">MOSER VHOSS</option>
+<option value="Melina Faucz Kletemberg">MELINA FAUCZ KLETEMBERG</option>
+<option value="OTHON RAPHAEL SACKS BURAK">OTHON RAPHAEL SACKS BURAK</option>
+<option value="PAULA WEBER ROSITO">PAULA WEBER ROSITO</option>
+<option value="PAULO CRISTOVAO DE ARAUJO SILVA FILHO">PAULO CRISTOVAO DE ARAUJO SILVA FILHO</option>
+<option value="PEDRO PIMENTA BOSSI">PEDRO PIMENTA BOSSI</option>
+<option value="PHILIPPE JEUNON GOMES DA CUNHA">PHILIPPE JEUNON GOMES DA CUNHA</option>
+<option value="RICARDO SORIANO FAY">RICARDO SORIANO FAY</option>
+<option value="ROGER RASADOR OLIVEIRA">ROGER RASADOR OLIVEIRA</option>
+<option value="SERGIO LUIS RUIVO MARQUES">SERGIO LUIS RUIVO MARQUES</option>
+<option value="THAIS SAMPAIO DA SILVA MACHADO">THAIS SAMPAIO DA SILVA MACHADO</option>
+<option value="TIAGO FONTOURA DE SOUZA">TIAGO FONTOURA DE SOUZA</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selRelator', "");</script>
+                        </div>
+                                                    <div class="col-12">
+                                <div class="form-group"><label class="d-flex" for="selOrgao">Órgão julgador</label>
+<span class="uic-input-wrapper"><select class="menu-adjust w-100" data-actions-box="true" data-live-search="true" data-live-search-normalize="true" data-selected-text-format="count > 3" data-size="5" id="selOrgao" multiple="true" name="selOrgao[]"><option value="10ª Vara Federal de Porto Alegre">10ª VARA FEDERAL DE PORTO ALEGRE</option>
+<option value="11ª Vara Federal de Curitiba">11ª VARA FEDERAL DE CURITIBA</option>
+<option value="14ª Vara Federal de Curitiba">14ª VARA FEDERAL DE CURITIBA</option>
+<option value="1ª Vara Federal de Caçador">1ª VARA FEDERAL DE CAÇADOR</option>
+<option value="1ª Vara Federal de Cruz Alta">1ª VARA FEDERAL DE CRUZ ALTA</option>
+<option value="1ª Vara Federal de Curitiba">1ª VARA FEDERAL DE CURITIBA</option>
+<option value="1ª Vara Federal de Foz do Iguaçu">1ª VARA FEDERAL DE FOZ DO IGUAÇU</option>
+<option value="1ª Vara Federal de Itajaí">1ª VARA FEDERAL DE ITAJAÍ</option>
+<option value="1ª Vara Federal de Paranaguá">1ª VARA FEDERAL DE PARANAGUÁ</option>
+<option value="1ª Vara Federal de Passo Fundo">1ª VARA FEDERAL DE PASSO FUNDO</option>
+<option value="1ª Vara Federal de Telêmaco Borba">1ª VARA FEDERAL DE TELÊMACO BORBA</option>
+<option value="2ª Vara Federal de Itajaí">2ª VARA FEDERAL DE ITAJAÍ</option>
+<option value="2ª Vara Federal de Joinville">2ª VARA FEDERAL DE JOINVILLE</option>
+<option value="3ª Vara Federal de Florianópolis">3ª VARA FEDERAL DE FLORIANÓPOLIS</option>
+<option value="3ª Vara Federal de Gravataí">3ª VARA FEDERAL DE GRAVATAÍ</option>
+<option value="3ª Vara Federal de Umuarama">3ª VARA FEDERAL DE UMUARAMA</option>
+<option value="3° Núcleo de Justiça 4.0 - PR">3° NÚCLEO DE JUSTIÇA 4.0 - PR</option>
+<option value="3° Núcleo de Justiça 4.0 - RS">3° NÚCLEO DE JUSTIÇA 4.0 - RS</option>
+<option value="4ª Vara Federal de Curitiba">4ª VARA FEDERAL DE CURITIBA</option>
+<option value="4ª Vara Federal de Florianópolis">4ª VARA FEDERAL DE FLORIANÓPOLIS</option>
+<option value="5ª Vara Federal de Curitiba">5ª VARA FEDERAL DE CURITIBA</option>
+<option value="5ª Vara Federal de Florianópolis">5ª VARA FEDERAL DE FLORIANÓPOLIS</option>
+<option value="8ª Vara Federal de Porto Alegre">8ª VARA FEDERAL DE PORTO ALEGRE</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selOrgao', "");</script>
+                            </div>
+                                            </div>
+                </div>
+            </div>
+
+                    </div>
+
+                                <hr class="my-2">
+    
+    <div class="d-flex justify-content-between mt-2">
+                    
+    <button class="btn btn-link" type="button" id="btnLimparFiltros"
+            title="Limpa os filtros de pesquisa">
+        <small class="">
+            <i class="material-icons icon-aligned-sm" style="font-size:1.3rem">refresh</i>
+            Limpar filtros
+        </small>
+    </button>
+
+        <button style="height: 37px"
+                class="btn btn-sm btn-primary pr-3 pl-2 btnConsultar d-flex align-items-center ml-2"
+                type="submit" title="Consultar" id="btnConsultar">
+            <i class="material-icons icon-aligned">search</i>
+            <span class="d-none d-lg-block">Pesquisar</span>
+        </button>
+    </div>
+
+            </div>
+                </div>
+            </div>
+            <div id="divFiltros" class="mb-3">
+                <div class="">
+                    <h2 class="mb-0">
+                        <i class="material-icons" style="vertical-align: bottom">tune</i>
+                        Filtros
+                    </h2>
+                </div>
+
+                <div id="filtrosConteudo" class="py-2">
+                    
+
+                                                                                                                                                                    
+    <div id="divOrdenacao" class="mt-3">
+        <div class="form-group"><label class="mb-0 d-flex" for="selOrdenacao"><h2 class='mb-3'><i class='bi bi-sort-down mr-2'></i>Critério de ordenação</h2></label>
+<span class="uic-input-wrapper"><select class="w-100 form-control" id="selOrdenacao" name="selOrdenacao"><option selected="selected" value="1">mais recentes</option>
+<option value="2">mais antigos</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selOrdenacao', "");</script>
+    </div>
+
+
+                </div>
+            </div>
+        </div>
+        <input id="hdnUrlPaginar" name="hdnUrlPaginar" type="hidden" value="externo_controlador.php?acao=jurisprudencia@jurisprudencia/ajax_paginar_resultado" />
+
+        <div class="" id="divResultados">
+            <div class="resultadosAguarde text-center mt-2 mb-2" style="display: none;">
+                <span class="spinner-border text-primary-new" role="status" style="width: 20px;height: 20px;"></span>
+                <div><label class="text-primary-new">Pesquisando</label></div>
+            </div>
+            <div class="resultadosConteudo">
+                
+<div class="" style="height: calc(100vh - 158px)">
+    <div class="" id="headerResultados">
+        
+
+    <div>
+                <div class="row">
+            <div class="col-auto">
+                <div class="d-flex align-items-center">
+                    <a id="btn-sidebar-filtros" class="btnExibirMenu mr-2"
+                       title="Visualizar ou ocultar critérios de pesquisa">
+                        <i class="material-icons icon-aligned iconeComTexto" style="font-size: 2rem;">manage_search</i>
+                    </a>
+                    <a id="btn-modal-filtros" class="btn-modal-filtros mr-2"
+                       title="Visualizar ou ocultar critérios de pesquisa">
+                        <i class="material-icons icon-aligned iconeComTexto" style="font-size: 2rem;">manage_search</i>
+                    </a>
+                    <h2 class="mb-0 mr-3">0 documentos encontrados</h2>
+                                            <div id="filtroSelecionados" class="mr-2" style="display: none;">
+                            <a href="#/" class="btnFiltrarSelecionados"
+                               title="Filtrar pelos resultados selecionados">
+                                <i class="material-icons iconeComTexto">filter_alt</i>
+                                <span class="d-none d-lg-inline-flex">Filtrar selecionados</span>
+                            </a>
+                        </div>
+                                            <div id="visualizarSelecionados" style="display: none;">
+                            <a href="#/" class="btnVisualizarSelecionados" onclick="visualizarSelecionados(); return false;"
+                               title="Visualizar resultados selecionados">
+                                <i class="material-icons iconeComTexto">picture_as_pdf</i>
+                                <span class="d-none d-lg-inline-flex">Visualizar selecionados</span>
+                            </a>
+                        </div>
+                </div>
+            </div>
+                            <div class="col d-flex justify-content-start justify-content-md-end align-items-center text-nowrap">
+                    <div class="mr-3">
+                                                                        
+                        <i class="material-icons iconeComTexto paginaPrimeira iconeNavegacao iconeDesativado"
+                           title="Ir para primeira página">first_page</i>
+                        <i class="material-icons iconeComTexto paginaAnterior iconeNavegacao iconeDesativado"
+                           title="Ir para página anterior">navigate_before</i>
+                        <i class="material-icons iconeComTexto paginaProxima iconeNavegacao iconeDesativado"
+                           title="Ir para próxima página">navigate_next</i>
+                        <i class="material-icons iconeComTexto paginaUltima iconeNavegacao iconeDesativado"
+                           title="Ir para última página">last_page</i>
+                    </div>
+                    <div class="d-flex align-items-center">
+                                                <div class="d-inline-flex selTamanhoPagina form-group"><label class="d-flex" for="selTamanhoPagina"></label>
+<span class="uic-input-wrapper"><select id="selTamanhoPagina" name="selTamanhoPagina"><option selected="selected" value="10">10</option>
+<option value="25">25</option>
+<option value="50">50</option>
+<option value="100">100</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selTamanhoPagina', "");</script>
+                        <span for="selTamanhoPagina" class="ml-1">resultados por página</span>
+                    </div>
+                </div>
+                <input id="hdnTotalPaginas" name="hdnTotalPaginas" type="hidden" />
+
+                <input id="hdnPaginaAtual" name="hdnPaginaAtual" type="hidden" value="1" />
+
+                <input id="hdnTotalResultado" name="hdnTotalResultado" type="hidden" />
+
+                                        <input id="hdnDocsSelecionados" name="hdnDocsSelecionados" type="hidden" />
+
+                    </div>
+    </div>
+    </div>
+
+    <div class="mt-1" id="bodyResultados" style="overflow-y: auto;height: 100%">
+        
+    <input id="hdnLinkGerarPDF" name="hdnLinkGerarPDF" type="hidden" value="externo_controlador.php?acao=jurisprudencia@jurisprudencia/ajax_gerar_pdf_documento" />
+
+        
+    
+    <div class="modal mt-3" id="modalCitacao" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title">
+                        Citação
+                    </h2>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="citacao" id="divConteudoCitacao">
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <a id="iconCopiarCitacao" href="#/" class="eproc-button text-success m-1" title="">
+                        <i class="material-icons icon-aligned-sm iconeComTexto" style="font-size: 1.2rem">content_paste</i>
+                        Copiar
+                    </a>
+                    <button class="btn btn-sm btn-secondary" data-dismiss="modal">Fechar</button>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    </div>
+</div>
+            </div>
+        </div>
+
+    </div>
+
+    </form>
+                <link rel="stylesheet" href="css/dist/bundle-jquery-ui.b84e613d579b13a6.css">
+
+                <!-- src file: web/js/src/main-pos--><script type="text/javascript" charset="utf-8" src="js/dist/npm.lodash.9008180eda6752a2.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.marked.8dcad89831443347.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.unorm.85eb96a644b37fa8.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.lodash.debounce.ae3f868f76600115.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-buttons.63a639d1b4fe1c0d.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.pdfmake.e5c6dd1ef9fe38ee.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net.e933b73fd5abf4de.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-select.243ced0cf48da3bc.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-select-bs4.4d9cb64460ca1f64.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-rowgroup.9e5ec4624e894275.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-rowgroup-bs4.6123d5d65d0ea15f.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-responsive.0238034e5997a8d6.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-responsive-bs4.f88802b526590da2.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-buttons-bs4.817a43f21ebc27bf.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.datatables.net-bs4.209b781a7dd969cd.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.plupload.05bf8bb97cd81689.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.jszip.f67a37b31c5fa940.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/npm.focus-within-polyfill.8019a4a58193245e.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/3447.36fe8592bccded6b.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/3948.22224840aa298da4.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/8128.747aa22e282f4e75.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/9286.251e0698bc8aa393.js"></script>
+<script type="text/javascript" charset="utf-8" src="js/dist/main-pos.4d098769a4a46829.js"></script>
+                
+			<link href="infra_css/infra-barra-progresso.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all" /><link href="infra_css/infra-impressao-global.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="print" />
+	<link href="infra_css/infra-ajax.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all" />
+				<link href="infra_js/calendario/v1/infra-calendario.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all" />
+				<link href="infra_js/mapa/infra-mapa.css?9.24.11-3.6.5" rel="stylesheet" type="text/css" media="all" />
+		                        <div class="bootstrap-styles">
+                            
+                        </div>
+                    </div>
+                </div>
+                            </div>
+        </div>
+    </div>
+
+    
+    <input type="hidden" id="hdnInfraPrefixoCookie" name="hdnInfraPrefixoCookie" value="TRF4_Eproc_"/>
+
+            <script>
+            $(function() {
+                if(window.ClienteWebsocket) {
+                    delete window.ClienteWebsocket;
+                }
+                var currentScript;
+                currentScript = document.currentScript || document.scripts[document.scripts.length - 1];
+                currentScript.parentNode.removeChild(currentScript);
+            })
+        </script>
+    
+    <div id="infraDivImpressao" class="infraImpressao"></div>
+    
+
+    <div class='bootstrap-styles' aria-live="polite">
+        <div id="toasts-container" class="d-block flex-column-reverse w-100 p-2 align-content-end h-100 w-100 fixed-bottom pe-none" style="pointer-events: none"></div>
+    </div>
+
+    <script src="js/siscom_desktop_icone.js"></script>
+</body>
+
+
+
+</html>

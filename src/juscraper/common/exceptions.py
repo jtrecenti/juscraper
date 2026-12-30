@@ -39,6 +39,6 @@ class MonocraticasDeForaWarning(UserWarning):
 class TermoSoNaEmentaWarning(UserWarning):
     """Aviso de que o termo é procurado na ementa, que monocráticas e sentenças quase nunca têm.
 
-    Sai no ``cjsg`` do TJSC e do TJRN. Subclasse de ``UserWarning``, para silenciar só este aviso:
+    Sai no ``cjsg`` do TJSC, do TJRN, do TRF2 e do TRF4. Subclasse de ``UserWarning``, para silenciar só este aviso:
     ``warnings.filterwarnings("ignore", category=TermoSoNaEmentaWarning)``.
     """
