@@ -37,8 +37,10 @@ from juscraper.aggregators.pdpj.parse import (
 )
 from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
+from juscraper.courts.stf.audiencias import parse_audiencias, tabela_de_audiencias
 from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
+from juscraper.courts.stf.processos import ler_processo, parse_cabecalho, tabelas_dos_processos
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
 from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
@@ -183,6 +185,19 @@ def _linhas_pesquisa_pdpj(resposta: dict[str, Any]) -> list[dict[str, Any]]:
 def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
     """As linhas como o ``listar_decisoes`` as junta."""
     return tabela_de_decisoes(parse_decisoes([resposta]))
+
+
+def _pagina_stf(arquivo: Path) -> tuple:
+    """A página do processo e o nome dela, do fim do nome do sample (``adi_4_partes.html``)."""
+    return (_texto(arquivo), arquivo.stem.rpartition("_")[2])
+
+
+def _processo_stf(html: str, nome: str) -> dict[str, pd.DataFrame]:
+    """As tabelas do ``consultar_processos`` com só essa página; a aba vai com um cabeçalho qualquer."""
+    if nome == "cabecalho":
+        return tabelas_dos_processos([ler_processo(parse_cabecalho(html, "1480210"), {})], [])
+    cabecalho = {"processo": "ADI 4", "incidente": "1480210"}
+    return tabelas_dos_processos([ler_processo(cabecalho, {nome: html})], [nome])
 
 
 def _modal_stm(arquivo: Path) -> tuple:
@@ -537,6 +552,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "busca_nao_encontrado.html": "busca do portal por classe e número, lida antes do visualizador",
         },
     ),
+    ("stf", "listar_audiencias"): Leitura(
+        lambda arquivo: (_texto(arquivo),), lambda html: tabela_de_audiencias(parse_audiencias(html))
+    ),
+    ("stf", "consultar_processos"): Leitura(
+        _pagina_stf,
+        _processo_stf,
+        ignorar={"inexistente_cabecalho.html": f"incidente que não existe, {PARSER_LEVANTA}"},
+    ),
     ("datajud", "listar_processos"): Leitura(
         _json_solto,
         parse_datajud_api_response,
@@ -652,6 +675,7 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ),
     ("trf5", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("tjpe", "cpopg"): _MOTIVO_PJE_PIVOT,
+    ("stf", "consultar_processos"): "devolve uma tabela por aba; o Output cobre só a de processos",
     ("trf6", "cpopg"): "o Output cobre só o pivot (id_cnj); o detalhe do eproc vem descrito no Returns: do cpopg",
 }
 

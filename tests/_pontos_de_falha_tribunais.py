@@ -274,6 +274,27 @@ def _lista_de_pecas_do_stf(
     return subiu or (LINHA if pedidos == incidentes else ENCERRA)
 
 
+def _consulta_de_processos_do_stf(
+    exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """Dois incidentes; o cabeçalho do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
+    pedidos: list[str] = []
+    incidentes = ["1", "2"]
+
+    def pedir(_url: str, incidente: str) -> str:
+        pedidos.append(incidente)
+        if len(pedidos) == 1:
+            raise exc
+        return ""
+
+    stf = jus.scraper("stf", sleep_time=0)
+    monkeypatch.setattr(stf, "_pagina_do_processo", pedir)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # o aviso das falhas tem teste em tests/stf
+        subiu = sobe_ou(exc, lambda: stf.consultar_processos(incidentes))
+    return subiu or (LINHA if pedidos == incidentes else ENCERRA)
+
+
 def _parse_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Duas páginas sem as ementas anexadas: a 1ª se completa, e o pedido da 2ª levanta ``exc``."""
     html = load_sample("tjpr", "cjsg/single_page.html")
@@ -416,6 +437,9 @@ def _ambos_no_tjsp(exc: BaseException, request: pytest.FixtureRequest, monkeypat
 
 PONTOS: dict[str, Ponto] = {
     "courts/stf/client.py:STFScraper._pecas_do_processo": Ponto(esperado_no_lote, _lista_de_pecas_do_stf),
+    "courts/stf/acompanhamento.py:AcompanhamentoSTFMixin._consultar_processo": Ponto(
+        esperado_no_lote, _consulta_de_processos_do_stf
+    ),
     "courts/_esaj/acordao.py:EsajAcordaoScraper._conferir_empate_depois_de_gravar": Ponto(
         esperado_so_propaga, _acordao_por_processo
     ),
