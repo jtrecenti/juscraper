@@ -75,7 +75,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | CNJ         | detalhar_atos, listar_atos, listar_indicadores, listar_justica_em_numeros |
 | ComunicaCNJ | listar_comunicacoes |
 | Datajud     | contar_processos, listar_processos |
-| Falcao      | listar_decisoes |
+| Falcao      | contar_por_tribunal, listar_decisoes |
 | JusBR       | cpopg, download_documents |
 | PDPJ        | cpopg, contar, documentos, download_documents, existe, movimentos, partes, pesquisa |
 

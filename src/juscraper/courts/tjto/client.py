@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only, ressalvar
 from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.lacunas import LacunaDaBusca, avisar_lacunas
 from juscraper.common.sob_demanda import (
     atributo_sob_demanda,
     modulo_sob_demanda,
@@ -100,6 +101,35 @@ class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
         padrao={"tipo_documento": "acordaos"},
     )
     _cjsg_parse = staticmethod(_cjsg_parse_tjto)
+    LACUNAS_CJSG = (
+        LacunaDaBusca(
+            inicio=date(2025, 10, 1),
+            fim=date(2025, 10, 31),
+            medida_em=date(2026, 12, 27),
+            texto="havia 166 acórdãos julgados em outubro de 2025, contra 2.433 em novembro, e menos da "
+            "metade das monocráticas e das sentenças",
+        ),
+        LacunaDaBusca(
+            inicio=date(2026, 10, 16),
+            fim=None,
+            medida_em=date(2026, 12, 27),
+            texto="não havia acórdão julgado depois de 15/10/2026 nem, em novembro, monocrática ou sentença",
+        ),
+    )
+    LACUNAS_CJPG = (
+        LacunaDaBusca(
+            inicio=date(2025, 10, 1),
+            fim=date(2025, 10, 31),
+            medida_em=date(2026, 12, 27),
+            texto="havia 3.657 sentenças julgadas em outubro de 2025, contra 8.423 em novembro",
+        ),
+        LacunaDaBusca(
+            inicio=date(2026, 10, 16),
+            fim=None,
+            medida_em=date(2026, 12, 27),
+            texto="não havia sentença julgada em novembro de 2026, contra 8.423 no mesmo mês de 2025",
+        ),
+    )
 
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
 
@@ -265,6 +295,7 @@ class TJTOScraper(ConstrutorComPastaMixin, _BaseTJTO):
             numero_processo=numero_processo,
             soementa=soementa,
         )
+        avisar_lacunas("TJTO", self.LACUNAS_CJPG, inp)
         ressalvar("maximo", "O TJTO conta com o 1º grau as decisões das turmas recursais, que o cjpg tira da tabela.")
         baixar_com_retomada = _pagination.baixar_com_retomada
         return baixar_com_retomada(

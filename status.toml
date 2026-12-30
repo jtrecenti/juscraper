@@ -47,7 +47,7 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('datajud').contar_proce
 sigla = "falcao"
 nome = "Falcão"
 tipo = "agregador"
-endpoints = ["listar_decisoes"]
+endpoints = ["listar_decisoes", "contar_por_tribunal"]
 
 [fontes.observacoes.listar_decisoes]
 estado = "funcionando"
