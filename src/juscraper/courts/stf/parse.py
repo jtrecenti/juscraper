@@ -45,8 +45,8 @@ TIPOS = ("acordaos", "decisoes", "sumulas", "informativos")
 
 #: Colunas da busca sem resultado. Com resultados, as colunas são as chaves do
 #: ``_source`` de cada documento; sem resultado, não há de onde lê-las, e saem
-#: só as canônicas de :data:`_RENOMEAR`.
-COLUNAS_BUSCA_VAZIA = list(_RENOMEAR.values())
+#: só as canônicas de :data:`_RENOMEAR` e a que o ``baixar_acordaos`` lê.
+COLUNAS_BUSCA_VAZIA = [*_RENOMEAR.values(), "inteiro_teor_url"]
 
 
 def _inteiro_teor(documento: dict) -> str | None:

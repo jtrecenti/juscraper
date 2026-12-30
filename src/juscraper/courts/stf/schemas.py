@@ -1,4 +1,4 @@
-"""Schemas da busca de decisões e das peças do STF."""
+"""Schemas da busca de decisões, do PDF dos acórdãos e das peças do STF."""
 from __future__ import annotations
 
 from typing import Annotated, Any, ClassVar, Literal, Self
@@ -21,7 +21,7 @@ from ...schemas import (
     TabelaDeEntrada,
     TamanhoPagina,
 )
-from ...schemas.lote import IdsDoLote, Recusa
+from ...schemas.lote import IdsDoLote, OutputBaixarAcordaosBase, Recusa
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 
 MAX_TAMANHO_PAGINA = 250
@@ -116,6 +116,16 @@ class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPu
     # A decisão da linha e as da lista "no mesmo sentido", que o portal não mostra em linha própria.
     n_decisoes: int
     processos_mesmo_sentido: list[str]
+
+
+class InputBaixarAcordaosSTF(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`STFScraper.baixar_acordaos`."""
+
+    decisoes: TabelaDeEntrada
+
+
+class OutputBaixarAcordaosSTF(OutputBaixarAcordaosBase, OutputListarDecisoesSTF):
+    """Colunas de :meth:`STFScraper.baixar_acordaos`: as do :class:`OutputListarDecisoesSTF`, o PDF e a falha."""
 
 
 class OutputListarFacetasSTF(SaidaAberta):

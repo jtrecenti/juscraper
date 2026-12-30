@@ -215,11 +215,44 @@ df = stf.listar_decisoes("pejotização", retomada="stf-acordaos")
   faltando.
 - **O texto é o do PDF.** Cada página repete o cabeçalho, com o número da página,
   e o rodapé da assinatura digital, e as linhas quebram onde quebram no PDF.
-- **O PDF.** A coluna `inteiro_teor_url` leva ao arquivo. Nos acórdãos, o endereço
-  passa pelo AWS WAF, e o juscraper não o baixa.
+- **O PDF.** A coluna `inteiro_teor_url` leva ao arquivo, que `baixar_acordaos` baixa
+  (veja [O PDF dos acórdãos](#o-pdf-dos-acordaos)).
 - **Com `retomada`,** a pasta de uma busca sem o texto, como as de acórdãos começadas
   até a versão 0.7.0, não serve à busca com ele: use uma pasta nova ou, para
   continuar aquela, passe `incluir_inteiro_teor=False`.
+
+## O PDF dos acórdãos
+
+`baixar_acordaos` baixa o PDF de cada linha da tabela que recebe, um por vez. Serve
+sobretudo aos julgados até 2011, em que `inteiro_teor` quase sempre sai `None`.
+Filtre a tabela antes, porque cada linha é um download:
+
+```python
+antigos = stf.listar_decisoes("aborto", data_julgamento_fim="31/12/2011")
+# acórdãos diferentes com o mesmo endereço, que recebem o mesmo PDF
+url = antigos["inteiro_teor_url"]
+antigos["pdf_repetido"] = url.notna() & url.duplicated(keep=False)
+sem_texto = antigos[antigos["inteiro_teor"].isna()]
+pdfs = stf.baixar_acordaos(sem_texto, diretorio="stf", retomada="stf-pdfs")
+```
+
+A tabela volta com `caminho_acordao` e `motivo_falha`. Para um acórdão só,
+passe uma linha: `stf.baixar_acordaos(df.head(1))`. O servidor dos PDFs fica atrás do AWS WAF, como o das
+peças: instale `juscraper[navegador]` e o Chromium.
+
+- **O PDF antigo é imagem.** Em 27/12/2026, baixamos 11 acórdãos julgados entre 1947
+  e 2009. As páginas eram legíveis, mas todas eram imagem: não há texto para copiar
+  nem para buscar. Um acórdão de 2025, para comparar, tinha texto. Não testamos
+  julgados de 2010 e 2011. Para analisar os antigos por programa, é preciso
+  reconhecer o texto das imagens (OCR), que o juscraper não faz.
+- **O tamanho.** Os 11 tinham de 5 a 40 páginas e de 128 KB a 1,2 MB, e cada um levou
+  de 2 a 3 segundos, fora o primeiro, que abre o navegador.
+- **Dois acórdãos, um PDF.** Nos antigos, o endereço só diz a classe e o número do
+  processo. Quando o mesmo processo tem dois acórdãos da mesma classe, o STF responde
+  o mesmo PDF para os dois. O ACO 312 AgR tem acórdãos de 1983, 2003 e 2007, e vem
+  sempre o de 2003. Um aviso os aponta quando a tabela recebida traz os dois. Por
+  isso, marque os repetidos antes de filtrar, como no exemplo. Se a busca trouxe só um
+  deles, nada avisa: confira a data do julgamento na primeira página.
 
 ## Buscas acima do limite da API
 

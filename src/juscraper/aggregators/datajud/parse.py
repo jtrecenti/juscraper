@@ -145,6 +145,8 @@ def parse_datajud_api_response(
     tabela = pd.DataFrame(list(fontes)).rename(columns={"numeroProcesso": "processo"})
     if "processo" in tabela.columns:
         tabela["processo"] = tabela["processo"].map(cnj_formatado)
+    if mostrar_movs and "movimentos" not in tabela.columns:
+        tabela["movimentos"] = None  # pedidos, e nenhum registro da resposta os tem
     for chave_api, colunas in _DICIONARIOS.items():
         _abrir_dicionario(tabela, chave_api, colunas)
     return tabela
