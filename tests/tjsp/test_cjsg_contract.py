@@ -200,7 +200,7 @@ def test_cjsg_count_only_ignora_paginas_com_warning(tmp_path, mocker):
     add_get("tjsp", 1, "cjsg/results_normal_page_01.html")
 
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with pytest.warns(UserWarning, match="paginas e ignorado"):
+    with pytest.warns(UserWarning, match="paginas é ignorado"):
         n = scraper.cjsg("dano moral", paginas=range(1, 5), count_only=True)
 
     assert isinstance(n, int)

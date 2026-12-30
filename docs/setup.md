@@ -67,13 +67,16 @@ uv add 'juscraper[navegador,captcha]'
 
 | Extra | O que instala | Quem precisa |
 |-------|---------------|--------------|
-| `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](#tse), [TJGO](#tjgo) e [TJMS](#tjms)). |
+| `navegador` | Playwright | STF (`baixar_acordaos`, `listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](#tse), [TJGO](#tjgo) e [TJMS](#tjms)). |
 | `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
 | `captcha` | txtcaptcha | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico), `cpopg` e `vinculos` do TRF6, e `cpopg` e `vinculos` do TRF5 para os processos que só o PJe 1.x tem. |
 
 Quando um método precisa de um extra que não está instalado, ele levanta
 `ExtraAusenteError` (uma subclasse de `ImportError`) com o nome do extra que
-falta instalar. A versão 0.7.0 trocou o nome de alguns extras; veja o
+falta instalar. Com o Playwright instalado, mas sem o Chromium dele, o STF e o
+TJPE levantam `NavegadorIndisponivelError`, que manda rodar `playwright install
+chromium` (ou, no Linux sem as bibliotecas do sistema, `playwright install
+--with-deps chromium`); o portal não bloqueou nada. A versão 0.7.0 trocou o nome de alguns extras; veja o
 [guia de migração](api-conventions.md#extras-opcionais-renomeados-na-0-7-0).
 
 ### Extra `captcha` sem os pacotes de placa de vídeo
@@ -120,8 +123,8 @@ jusbr = jus.scraper("jusbr")
 jusbr.auth_govbr()
 ```
 
-Se nenhum navegador for encontrado, informe o caminho do programa em
-`auth_govbr(navegador=...)`. O token fica guardado em
+Se nenhum navegador for encontrado (`NavegadorIndisponivelError`), instale um
+deles ou informe o caminho do programa em `auth_govbr(navegador=...)`. O token fica guardado em
 `~/.config/juscraper/pdpj_token.json` (ou em `$XDG_CONFIG_HOME/juscraper/`),
 num arquivo que só o seu usuário pode ler. Depois disso, novas instâncias do
 JusBR e do PDPJ carregam o token sem pedir outro login. Quando o portal fornece
@@ -238,6 +241,10 @@ Antes de contar com ele, considere que:
 - **Precisa de janela.** Como o `auth_govbr()`, só funciona num computador
   com o Chrome (ou o Chromium, ou o Edge) instalado e uma tela. Não roda no
   Google Colab nem em CI.
+- **Sem navegador, o erro diz o que instalar.** Quando não há Chrome, Chromium
+  nem Edge no computador, ou o `navegador=` informado não existe, a coleta
+  levanta `NavegadorIndisponivelError`: o portal não bloqueou nada. Instalado o
+  navegador, repita a chamada.
 - **O CAPTCHA decide a cada vez.** O resultado depende do navegador, do
   endereço IP e do volume de pedidos, e pode mudar sem aviso. O teste foi feito
   numa conexão residencial no Brasil.

@@ -2,6 +2,7 @@
 import pytest
 
 import juscraper as jus
+from juscraper.courts.stf._tipos import ABAS
 from juscraper.courts.stf.schemas import CLASSES
 
 pytestmark = pytest.mark.integration
@@ -83,6 +84,19 @@ def test_sem_o_inteiro_teor_ao_vivo(stf):
     assert set(com_texto.columns) - set(sem_texto.columns) == {"inteiro_teor"}
 
 
+def test_baixar_acordaos_ao_vivo(stf, tmp_path):
+    """Um acórdão antigo, sem o texto na busca: o PDF vem com o cookie das peças."""
+    pytest.importorskip("playwright")
+    df = stf.listar_decisoes(classe="HC", data_julgamento_fim="31/12/1950", paginas=1, tamanho_pagina=1)
+
+    baixados = stf.baixar_acordaos(df, tmp_path)
+
+    assert len(baixados) == 1
+    assert baixados["motivo_falha"].isna().all()
+    # O PDF já gravado volta sem pedido.
+    assert stf.baixar_acordaos(df, tmp_path)["caminho_acordao"].tolist() == baixados["caminho_acordao"].tolist()
+
+
 def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):
     """A ADI 3220 pela classe e número e a ADPF 623 pelo incidente: a lista e um PDF de cada."""
     pytest.importorskip("playwright")
@@ -98,3 +112,58 @@ def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):
     assert baixadas["motivo_falha"].isna().all()
     # O PDF já gravado volta sem pedido.
     assert stf.baixar_peca(baixadas["url_peca"].iloc[0], tmp_path) == baixadas["caminho_peca"].iloc[0]
+
+
+def test_listar_informativos_ao_vivo(stf):
+    """Em 27/12/2026, a planilha tinha 11.674 julgados, do nº 1 ao nº 1.241."""
+    df = stf.listar_informativos()
+
+    assert len(df) >= 11_674
+    assert df["informativo"].min() == 1
+    assert df["informativo"].max() >= 1_241
+    assert df["data_julgamento"].isna().sum() <= 5
+
+
+@pytest.mark.parametrize(("serie", "indicador", "ano", "total"), [
+    ("movimento", "distribuidos", 2007, 112_938),
+    ("classes", "protocolados", 2007, 108_038),
+    ("controle_concentrado", "decisoes_finais", 2020, 732),
+])
+def test_listar_estatisticas_ao_vivo(stf, serie, indicador, ano, total):
+    """Os números de anos encerrados, lidos nos arquivos em 27/12/2026; o STF pode corrigi-los."""
+    df = stf.listar_estatisticas(serie)
+    assert df.loc[(df["indicador"] == indicador) & (df["ano"] == ano), "n"].sum() == pytest.approx(total, rel=0.02)
+
+
+def test_listar_noticias_ao_vivo(stf):
+    """O julgamento da ADI 3510 (células-tronco) acabou em 29/05/2008; o termo é procurado na semana inteira."""
+    df = stf.listar_noticias("ADI 3510", data_publicacao_inicio="26/05/2008", data_publicacao_fim="30/05/2008")
+
+    assert len(df) >= 3
+    assert df["texto"].str.contains("3510").any()
+    assert df["data_publicacao"].astype(str).between("2008-05-26", "2008-05-30").all()
+
+
+def test_consultar_processos_ao_vivo(stf):
+    """A ADI 4, encerrada: as cinco abas batem com o sample, e o incidente que não existe sai numa linha."""
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        tabelas = stf.consultar_processos(["ADI 4", "999999999"], abas=list(ABAS))
+
+    assert {nome: len(tabela) for nome, tabela in tabelas.items()} == {
+        "processos": 2, "partes": 3, "andamentos": 34, "decisoes": 2, "deslocamentos": 13,
+    }
+    assert tabelas["processos"]["id_cnj"].iloc[0] == "0004038-46.1988.0.01.0000"
+    assert tabelas["andamentos"]["data"].notna().all()
+
+
+def test_audiencias_ao_vivo(stf, tmp_path):
+    """As 51 audiências numeradas até 27/12/2026 seguem na lista, sem buraco, e um documento se baixa."""
+    audiencias = stf.listar_audiencias()
+
+    assert set(range(1, 52)) <= set(audiencias["numero"].dropna())
+    assert audiencias[["data_inicio", "data_fim"]].notna().all(axis=None)
+    da_primeira = audiencias[audiencias["numero"] == 1]
+    caminho = stf.baixar_documento_audiencia(da_primeira["url_documento"].iloc[0], tmp_path)
+    baixado = stf.baixar_documentos_audiencias(da_primeira, tmp_path)
+    assert baixado["motivo_falha"].isna().all()
+    assert baixado["caminho_documento"].iloc[0] == caminho

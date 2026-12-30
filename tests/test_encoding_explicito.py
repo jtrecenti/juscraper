@@ -39,6 +39,7 @@ MODULOS_SEM_ENCODING: dict[str, str] = {
     "bz2": "bz2.open abre em bytes por padrão (mode='rb')",
     "lzma": "lzma.open abre em bytes por padrão (mode='rb')",
     "zipfile": "ZipFile.open devolve bytes e não aceita encoding",
+    "zipfile.ZipFile": "o mesmo ZipFile.open, com o zip já aberto passado como argumento",
     "tarfile": "tarfile.open abre o pacote, não um arquivo de texto",
     "webbrowser": "webbrowser.open abre uma URL no navegador, não lê arquivo",
 }

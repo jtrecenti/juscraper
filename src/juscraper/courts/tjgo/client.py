@@ -4,8 +4,9 @@ from __future__ import annotations
 import logging
 from collections.abc import Mapping
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.escopo import EscopoDoCjsg
 from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 from juscraper.core.base import PastaDeDownloadMixin
@@ -125,6 +126,25 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
             gerar_token = self._gerador_de_token(_turnstile.TURNSTILE_DO_TJGO)
             return self._com_pedidos(_download_mod.cjsg_download, inp, gerar_token=gerar_token)(retomada)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -183,8 +203,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
                 do formulário não oferecem para a instância, ``id_area`` e
                 ``id_serventia_subtipo``, ou combinação deles que o formulário não monta.
             TokenDoCaptchaError: O Chrome não deu o token (pediu o clique de
-                uma pessoa, a janela foi fechada, ou não há navegador
-                instalado); fica em :mod:`juscraper.core.token_no_navegador`.
+                uma pessoa ou a janela foi fechada); fica em
+                :mod:`juscraper.core.token_no_navegador`.
+            NavegadorIndisponivelError: Não há Chrome, Chromium ou Edge instalado, ou o
+                ``navegador`` informado não existe; o portal não bloqueou nada.
             TurnstileRecusadoError: O Projudi recusou o token em todas as
                 tentativas de uma página; fica em :mod:`juscraper.courts.tjgo.download`.
             PaginaInesperadaError: A página 1 traz resultados sem o total, uma
@@ -241,6 +263,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
                 diz que o arquivo não está disponível ou está bloqueado, como
                 ao id que não conhece.
             TokenDoCaptchaError: O arquivo pede token, e o Chrome não o deu.
+            NavegadorIndisponivelError: O arquivo pede token, e não há Chrome, Chromium ou
+                Edge instalado, ou o ``navegador`` informado não existe.
             TurnstileRecusadoError: O Projudi recusou todos os tokens.
 
         Returns:
@@ -293,6 +317,10 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, _BaseTJGO):
             pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
                 ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
             PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+            NavegadorIndisponivelError: Um arquivo pede token, e não há Chrome, Chromium ou
+                Edge instalado, ou o ``navegador`` informado não existe. Sem
+                ``retomada``, a tabela se perde, mas os PDFs já baixados ficam no
+                destino, e a nova chamada não os pede de novo.
 
         Returns:
             As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e

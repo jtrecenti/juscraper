@@ -10,13 +10,13 @@ from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.cjsg import Instancia, TipoDaDecisao, exigir_algum_criterio
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
-from ...schemas.mixins import DataPublicacaoMixin, OutputDataPublicacaoMixin, RetomadaMixin
+from ...schemas.mixins import CountOnlyMixin, DataPublicacaoMixin, OutputDataPublicacaoMixin, RetomadaMixin
 
 TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"]
 """Opções do filtro ``tipo`` no formulário do portal; vazio (ou ``None``) busca todos os tipos."""
 
 
-class InputCJSGTJPI(SearchBase, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTJPI(SearchBase, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJPIScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

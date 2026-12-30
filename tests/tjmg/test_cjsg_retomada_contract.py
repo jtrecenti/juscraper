@@ -41,7 +41,8 @@ def _categorizada(tjmg: TJMGScraper, **kwargs: Any) -> pd.DataFrame:
         "data_julgamento_fim": "2025-02-28",
         "tamanho_pagina": TAMANHO_DOS_SAMPLES,
     }
-    return tjmg.cjsg("dano moral", **(filtros | kwargs))
+    df: pd.DataFrame = tjmg.cjsg("dano moral", **(filtros | kwargs))
+    return df
 
 
 def _pedido(consulta: dict) -> tuple:

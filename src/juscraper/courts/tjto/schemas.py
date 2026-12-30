@@ -7,6 +7,7 @@ from typing import ClassVar, Literal
 from pydantic import Field, field_validator
 
 from ...schemas import (
+    CountOnlyMixin,
     DataJulgamentoMixin,
     EntradaEstrita,
     OutputCJPGBase,
@@ -19,7 +20,7 @@ from ...schemas.cjsg import Instancia, InstanciasMixin, TipoDaDecisao
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 
-class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin, RetomadaMixin):
+class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJTO, que diferem na instância e no tipo de documento."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"

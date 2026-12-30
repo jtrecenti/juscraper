@@ -9,6 +9,7 @@ from pydantic import Field, model_validator
 from ...common.avisos import avisar
 from ...schemas import (
     BuscarEm,
+    CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     NoneUsaOPadrao,
@@ -27,7 +28,7 @@ from .exceptions import MonocraticasSemDataDeJulgamentoWarning
 MAX_TAMANHO_PAGINA = 40
 
 
-class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJDFTScraper.cjsg`; as datas viram ``termosAcessorios`` no corpo enviado à API."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

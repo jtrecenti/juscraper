@@ -30,6 +30,7 @@ from juscraper.common.sob_demanda import (
 
 from ...common.avisos import avisar
 from ...common.celula import texto_da_celula
+from ...common.contagem_previa import TotalDeResultados, avisar_se_inexato
 from ...common.escopo import EscopoDoCjsg
 from ...core.base import PastaDeDownloadMixin
 from ...core.failures import EntradaInvalidaError
@@ -244,7 +245,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         pesquisa: str,
         paginas: object,
         kwargs: dict,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Template Method que orquestra um endpoint de busca eSAJ (refs #205).
 
         Compartilhado por :meth:`cjsg` e :meth:`EsajCjpgScraper.cjpg`: valida a
@@ -272,7 +273,10 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         inp, janelas = _janelas.dividir_em_janelas(
             busca, classe=type(self).__name__, pesquisa=pesquisa, paginas=paginas, kwargs=kwargs,
         )
-        return self._executar_busca(busca, inp, janelas, intervalo=intervalo)
+        resultado = self._executar_busca(busca, inp, janelas, intervalo=intervalo)
+        if isinstance(resultado, TotalDeResultados):
+            return avisar_se_inexato(f"{type(self).__name__}.{busca.endpoint}(count_only=True)", resultado)
+        return resultado
 
     def _executar_busca(
         self,
@@ -281,7 +285,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         janelas: list[Janela],
         *,
         intervalo: tuple[date | None, date | None] | None = None,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Executa ``busca`` a partir da entrada ``inp`` já validada, sem passar de novo pelo pipeline.
 
         Usado por :meth:`_run_search` e pela parte do eSAJ de ``fonte="ambos"``
@@ -330,7 +334,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         *,
         count_only: Literal[True],
         **kwargs: Any,
-    ) -> int: ...
+    ) -> TotalDeResultados: ...
 
     @overload
     def cjsg(
@@ -350,7 +354,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         *,
         count_only: bool,
         **kwargs: Any,
-    ) -> pd.DataFrame | int: ...
+    ) -> pd.DataFrame | TotalDeResultados: ...
 
     @overload
     def cjsg(
@@ -365,7 +369,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         pesquisa: str,
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com ``tipo_decisao``.
 
         Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
@@ -402,7 +406,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
                 ``ementa``. Palavras soltas trazem as decisões com todas elas;
                 aspas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` baixa todas. Ignorado com
-                ``count_only=True``, com ``UserWarning``.
+                ``count_only=True``, com ``UserWarning``, como ``retomada``.
             **kwargs: [Filtros](../filtros.md#InputCJSGEsajPuro) de :class:`InputCJSGEsajPuro`.
 
         Raises:

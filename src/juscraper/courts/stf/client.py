@@ -1,4 +1,4 @@
-"""Raspador da busca de jurisprudência e das peças dos autos do Supremo Tribunal Federal (STF)."""
+"""Raspador da busca de jurisprudência, dos PDFs dos acórdãos, dos processos e das peças do STF."""
 from __future__ import annotations
 
 import logging
@@ -9,9 +9,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, TypeVar
 
 from juscraper.common.sob_demanda import modulo_sob_demanda, np, pd, requests
-from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.exceptions import BuscaRecusadaError
-from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.http import RequestPolicy
 from juscraper.utils.lote import (
     ColetaPorItem,
     DownloadEmLote,
@@ -21,6 +20,11 @@ from juscraper.utils.lote import (
     rotulo_da_linha,
 )
 from juscraper.utils.pagination._chamada import Chamada
+
+from .acompanhamento import AcompanhamentoSTFMixin
+from .listar_audiencias import AudienciasSTFMixin
+from .portal import HEADERS_DE_PAGINA
+from .publicacoes import PublicacoesMixin
 
 if TYPE_CHECKING:
     from juscraper.common import celula as _celula
@@ -35,12 +39,12 @@ if TYPE_CHECKING:
     from juscraper.utils import params as _params
 
     from . import _coleta as _coleta_mod
+    from . import acordaos as _acordaos_mod
     from . import download as _download_mod
     from . import parse as _parse_mod
     from . import pecas as _pecas_mod
     from . import schemas as _schemas
     from ._coleta import LimitesDatas
-    from .pecas import Pedido
     from .schemas import _InputFiltrosSTF
 else:
     _celula = modulo_sob_demanda("juscraper.common.celula")
@@ -54,6 +58,7 @@ else:
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
     _params = modulo_sob_demanda("juscraper.utils.params")
     _coleta_mod = modulo_sob_demanda("juscraper.courts.stf._coleta")
+    _acordaos_mod = modulo_sob_demanda("juscraper.courts.stf.acordaos")
     _download_mod = modulo_sob_demanda("juscraper.courts.stf.download")
     _parse_mod = modulo_sob_demanda("juscraper.courts.stf.parse")
     _pecas_mod = modulo_sob_demanda("juscraper.courts.stf.pecas")
@@ -83,6 +88,8 @@ _LOTE_PECAS = DownloadEmLote(
     logger=logger,
     rotulo=lambda linha: rotulo_da_linha(linha, "url_peca", "titulo", "processo"),
 )
+
+_LOTE_ACORDAOS = DownloadEmLote(origem="listar_decisoes", colunas=("inteiro_teor_url",), logger=logger)
 
 _Input = TypeVar("_Input", bound="_InputFiltrosSTF")
 
@@ -128,10 +135,6 @@ def search_input(
     return entrada, limites
 
 
-# Tira os cabeçalhos da API de jurisprudência, que a sessão manda por padrão.
-_HEADERS_DE_PAGINA = {"Accept": "text/html,application/pdf,*/*;q=0.8", "Origin": None, "Referer": None}
-
-
 def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
     """A linha do processo sem peças a listar, com o texto da entrada em ``processo``."""
     return LinhasDoItem(
@@ -139,15 +142,16 @@ def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
     )
 
 
-class STFScraper(PastaDeDownloadMixin, HTTPScraper):
-    """Raspador do STF: a busca de jurisprudência (acórdãos e monocráticas) e as peças dos autos eletrônicos."""
+class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin, PublicacoesMixin):
+    """Raspador do STF: jurisprudência, PDFs dos acórdãos, acompanhamento, peças, audiências e publicações."""
 
     BASE_URL = BASE_URL
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
         "pecas": RequestPolicy(timeout=60),
-        # O volume digitalizado passa de 6 MB.
+        "noticias": RequestPolicy(timeout=60, expect_json=True),
+        # O volume digitalizado passa de 6 MB, e a planilha dos informativos, de 9 MB.
         "documento": RequestPolicy(timeout=(30, 180)),
     }
 
@@ -163,12 +167,12 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Args:
             waf_token: Cookie ``aws-waf-token`` da busca de jurisprudência, já obtido (as
-                peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
+                peças e os PDFs dos acórdãos ficam noutro endereço e não o usam). Sem ele, as buscas vão
                 sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
                 (extra ``juscraper[navegador]``) e o renova a cada novo desafio.
             sleep_time: Intervalo mínimo, em segundos, entre o fim de um pedido
                 e o começo do seguinte.
-            download_path: Pasta das peças baixadas; ``None`` usa uma temporária.
+            download_path: Pasta dos acórdãos e das peças baixados; ``None`` usa uma temporária.
             **kwargs: Repassados a :class:`~juscraper.core.http.HTTPScraper`
                 (``politica``); nome desconhecido levanta ``TypeError``.
         """
@@ -234,7 +238,8 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         Args:
             pesquisa: Termos na sintaxe do portal: ``$`` como curinga
                 (``terceiriz$``), ``ou`` como disjunção, ``AND``/``NOT`` e aspas do
-                Elasticsearch. ``None`` busca tudo o que os filtros selecionam.
+                Elasticsearch. A distância entre palavras vai como ``"direito saúde"~3``;
+                ``adj3`` e ``prox1``, da pesquisa antiga, dão zero. ``None`` busca tudo o que os filtros selecionam.
             paginas: Páginas 1-based; ``None`` baixa todas. A página repetida
                 sai uma vez só, e a além do total vai para o log, sem requisição.
             **kwargs: [Filtros](../filtros.md#InputListarDecisoesSTF) de :class:`InputListarDecisoesSTF`.
@@ -269,6 +274,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             Uma linha por documento. A ``ementa`` só vem nos acórdãos; o texto
@@ -276,8 +282,8 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
                 (ementa, relatório, votos e extrato de ata) sai em
                 ``inteiro_teor``, salvo com ``incluir_inteiro_teor=False``; é
                 ``None`` em quase todos os julgados até 2011, de que o índice do
-                STF não tem o texto. O restante do ``_source`` da API sai com o
-                nome dela.
+                STF não tem o texto; :meth:`baixar_acordaos` baixa o PDF deles.
+                O restante do ``_source`` da API sai com o nome dela.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -315,6 +321,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             Quantos documentos há de cada tipo: ``acordaos``, ``decisoes`` (as
@@ -358,6 +365,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             Colunas ``faceta``, ``valor`` e ``n``. A primeira linha é
@@ -380,8 +388,78 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         resposta = self._buscar(_download_mod.build_payload(inp, tamanho_pagina=0))
         return pd.DataFrame(_parse_mod.parse_facetas(resposta), columns=["faceta", "valor", "n"])
 
+    def baixar_acordaos(
+        self, decisoes: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o PDF do inteiro teor de cada linha do :meth:`listar_decisoes`.
+
+        Serve sobretudo aos julgados até 2011, em geral sem a coluna
+        ``inteiro_teor``. O PDF deles costuma ser a imagem das páginas, sem
+        texto que se copie: lê-lo por programa pede OCR, que o juscraper não
+        faz.
+
+        Baixa todas as linhas que recebe, um download por acórdão: filtre antes a
+        tabela (para um acórdão só, passe uma linha: ``df.head(1)``). A linha
+        cujo PDF já está em ``diretorio`` não faz pedido, e a falha de uma linha
+        não interrompe o lote.
+
+        Nos acórdãos antigos, o endereço só diz a classe e o número: dois
+        acórdãos de mesma classe no mesmo processo (dois ``ACO 312 AgR``)
+        recebem o mesmo PDF, que é de um deles. Um ``UserWarning`` diz quais
+        são, quando a tabela traz os dois e a coluna ``id``.
+
+        Args:
+            decisoes: Saída de :meth:`listar_decisoes`, inteira ou filtrada, ou
+                tabela com a coluna ``inteiro_teor_url``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/acordaos/<classe>_<numero>.pdf`` ou,
+                nos endereços com o id do documento, ``<id>.pdf``.
+            retomada: Pasta da coleta retomável: repetir a chamada pede só as
+                linhas que faltam, que falharam por motivo passageiro ou cujo
+                PDF não está mais no caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``decisoes`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+            ColetaParcialError: Com ``retomada``, o bloqueio do WAF com linhas por pedir.
+            ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
+            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
+
+        Returns:
+            As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida`` (linha sem ``inteiro_teor_url`` ou de
+                monocrática), ``nao_pdf`` ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num ``UserWarning`` ao fim. O
+                primeiro ``bloqueio_anti_bot`` ou ``erro_de_gravacao`` encerra o lote, e as linhas
+                seguintes saem com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stf = jus.scraper("stf")
+            >>> df = stf.listar_decisoes("aborto", data_julgamento_fim="31/12/2011", paginas=1)
+            >>> df = stf.baixar_acordaos(df[df["inteiro_teor"].isna()].head(5), diretorio="stf")
+        """
+        inp = _schemas.InputBaixarAcordaosSTF(decisoes=decisoes, diretorio=diretorio, retomada=retomada)
+        _acordaos_mod.avisar_enderecos_repetidos(inp.decisoes)
+        return baixar_em_lote(
+            inp.decisoes,
+            lambda linha: self._baixar_acordao(linha.inteiro_teor_url, inp.diretorio),
+            _LOTE_ACORDAOS,
+            Chamada("STF", "STFScraper.baixar_acordaos"),
+            inp=inp,
+        )
+
+    def _baixar_acordao(self, inteiro_teor_url: object, diretorio: str | Path | None) -> str:
+        """Baixa o PDF de um acórdão e devolve o caminho; o que já está no destino volta sem pedido."""
+        url, nome = _acordaos_mod.endereco_e_nome(inteiro_teor_url)
+        destino = Path(diretorio or self.download_path) / "acordaos" / nome
+        return _core_download.baixar_arquivo(
+            destino, lambda: _acordaos_mod.pdf_da_resposta(self._pedir_dos_autos(url, "documento"), url)
+        )
+
     def _pedir_dos_autos(self, url: str, perfil: str, **kwargs: Any) -> requests.Response:
-        """GET no visualizador ou no servidor dos PDFs, com o cookie do WAF renovado quando ele desafia."""
+        """GET no visualizador ou no servidor dos PDFs, direto ou pelo portal, e o cookie renovado se o WAF desafiar."""
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return _waf.requisitar_com_renovacao(
                 self._request_with_retry,
@@ -389,23 +467,9 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
                 url,
                 _waf.WafDoPortal(self._renovar_token_dos_autos, "STF"),
                 perfil=perfil,
-                headers=_HEADERS_DE_PAGINA,
+                headers=HEADERS_DE_PAGINA,
                 **kwargs,
             )
-
-    def _incidente(self, pedido: Pedido) -> str:
-        if pedido.incidente is not None:
-            return pedido.incidente
-        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            resposta = self._request_with_retry(
-                "GET",
-                _pecas_mod.BUSCA_POR_NUMERO_URL,
-                params={"classe": pedido.classe, "numeroProcesso": pedido.numero},
-                allow_redirects=False,
-                perfil="pecas",
-                headers=_HEADERS_DE_PAGINA,
-            )
-        return _pecas_mod.incidente_da_resposta(resposta, f"{pedido.classe} {pedido.numero}")
 
     def _pecas_do_processo(self, entrada: object) -> LinhasDoItem:
         """As peças de um processo, ou a linha com o motivo da falha."""
@@ -440,6 +504,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             ColetaParcialError: Com ``retomada``, o bloqueio do WAF com processos por pedir.
             ExtraAusenteError: O Playwright, que obtém o cookie do WAF, não está
                 instalado (extra ``juscraper[navegador]``).
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             Uma linha por peça, na ordem dos autos: ``processo``, ``incidente``,
@@ -503,6 +568,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
             WafChallengeError: O WAF desafia de novo logo depois da renovação do
                 cookie, ou o cookie não pôde ser obtido.
             ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             Caminho do PDF gravado.
@@ -540,6 +606,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
                 ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
             PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
             ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Returns:
             As linhas da entrada com ``caminho_peca`` (``None`` na falha) e

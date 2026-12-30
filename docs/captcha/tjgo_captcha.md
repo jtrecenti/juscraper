@@ -41,7 +41,7 @@ guarda o Chrome para as chamadas seguintes e só o fecha com `tjgo.close()`, na
 saída do `with`, ou quando um token falha: 14 aberturas em 7 minutos deixaram o
 IP sem resposta do Projudi (ver "Sondagem (2026-12-23)", abaixo). Se o
 Turnstile voltar a pedir o clique de uma pessoa nesse Chrome, a coleta para com
-`TokenDoCaptchaError`.
+`TokenDoCaptchaError`; sem navegador na máquina, com `NavegadorIndisponivelError`.
 
 Um raspador que usa o cookie de uma sessão que uma pessoa autorizou no
 próprio navegador foi esboçado (PR #1032) e abandonado: a biblioteca

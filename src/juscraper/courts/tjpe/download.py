@@ -47,6 +47,7 @@ from datetime import date
 from typing import TYPE_CHECKING
 
 from juscraper.common.avisos import avisar
+from juscraper.common.contagem_previa import contando
 from juscraper.common.datas import data_usuario_iso
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.corpo_json import exigir_json
@@ -232,6 +233,19 @@ def remontar_pagina(
     return remontada
 
 
+def pagina_so_da_contagem(pedir_decisao: Callable[[int], dict]) -> dict:
+    """A página de uma decisão que dá o total ao ``count_only``: a 1ª, ou a 2ª se a API não serve a 1ª.
+
+    A página de uma decisão evita o HTTP 500 da que tem a decisão que a API não serve (:func:`remontar_pagina`).
+    """
+    try:
+        return pedir_decisao(1)
+    except RetryExhaustedError as falha:
+        if falha.status_code != 500:
+            raise
+        return pedir_decisao(2)
+
+
 class _BuscaTJPE(BuscaComTeto[dict]):
     """A busca do TJPE: a decisão pulada na página remontada conta como decisão da página.
 
@@ -325,6 +339,8 @@ def cjsg_download(
             params = build_cjsg_params(janela, pagina=numero, tamanho=tamanho)
             return pagina_da_resposta(request_fn("GET", SEARCH_URL, params=params, perfil="cjsg"))
 
+        if contando():
+            return pagina_so_da_contagem(lambda posicao: pedir(posicao, 1))
         try:
             return pedir(pagina, RESULTS_PER_PAGE)
         except RetryExhaustedError as falha:

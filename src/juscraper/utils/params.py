@@ -32,7 +32,7 @@ from ..common.datas import (
 )
 from ..common.identidade import CAMPOS_RENOMEADOS, CORES_SEM_RENOMEAR
 from ..common.sob_demanda import pydantic
-from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
+from ..core.base import chamou_o_download, mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from .janelas import juntar_janelas
 
 if TYPE_CHECKING:
@@ -303,6 +303,11 @@ def fins_da_retomada_ou_da_pasta(fins: Mapping[str, str] | None, kwargs: dict) -
     return fins_pasta
 
 
+def _recusar_contagem_no_download(modelo: BaseModel, method_name: str) -> None:
+    if getattr(modelo, "count_only", False) and chamou_o_download():
+        raise TypeError(f"{method_name} não aceita count_only=True: quem conta é o método sem _download.")
+
+
 def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais da API e opções do tribunal
     schema_cls: type[_Modelo],
     method_name: str,
@@ -417,7 +422,8 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
 
     Raises:
         TypeError: When ``kwargs`` contains keys not declared in the schema,
-            or when ``pesquisa`` is missing without ``nullable_pesquisa``.
+            when ``pesquisa`` is missing without ``nullable_pesquisa``, or when a
+            ``*_download`` method receives ``count_only=True``.
         ValidationError: For other validation failures (bad type, format,
             literal mismatch).
         ValueError: When :func:`validate_intervalo_datas` rejects an interval,
@@ -477,6 +483,7 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     except pydantic.ValidationError as exc:
         raise_on_extra_kwargs(exc, rotulo_do_metodo_chamado(method_name), schema_cls=schema_cls)
         raise
+    _recusar_contagem_no_download(modelo, method_name)
     if fins_abertos and callable(registrar := getattr(modelo, "registrar_fins_abertos", None)):
         registrar(fins_abertos)  # o RetomadaMixin leva os fins preenchidos ao manifesto da pasta
     return modelo
