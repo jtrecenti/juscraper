@@ -22,6 +22,7 @@ from ...core.tabelas import (
     colunas_na_ordem,
     esvaziar_data_ausente,
 )
+from .escolha_da_decisao import SINAL_NAO_ENCONTRADO
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
@@ -120,7 +121,7 @@ def _normalize_field_name(label: str) -> str:
 
 
 def cpopg_parse_manager(
-    path: str, metodo: str, pedidos: list | None = None,
+    path: str, metodo: str, pedidos: list | None = None, *, sinal: str = SINAL_NAO_ENCONTRADO,
 ) -> dict[str, pd.DataFrame]:
     """Lê os arquivos baixados da consulta processual de primeiro grau e devolve um dicionário de DataFrames.
 
@@ -130,6 +131,7 @@ def cpopg_parse_manager(
         pedidos: CNJs do lote: com eles, só os arquivos e as falhas desses
             números entram no resultado, e o que um download anterior deixou na
             pasta fica de fora. ``None`` lê a pasta inteira.
+        sinal: O de :func:`~juscraper.courts._esaj.falhas_processo.avisar_falhas_de_processo`.
 
     Returns:
         Dicionário cujas chaves são os nomes das tabelas e cujos valores são
@@ -151,7 +153,7 @@ def cpopg_parse_manager(
             ``basicos``.
         FileNotFoundError: Quando ``path`` não existe.
     """
-    return ler_arquivo_ou_pasta(path, _ler_um_arquivo, lambda pasta: _ler_pasta(pasta, metodo, pedidos))
+    return ler_arquivo_ou_pasta(path, _ler_um_arquivo, lambda pasta: _ler_pasta(pasta, metodo, pedidos, sinal))
 
 
 def _ler_um_arquivo(arquivo: Path) -> dict[str, pd.DataFrame]:
@@ -160,7 +162,7 @@ def _ler_um_arquivo(arquivo: Path) -> dict[str, pd.DataFrame]:
     return {**unico, 'basicos': ordenar_basicos(unico['basicos'])}
 
 
-def _ler_pasta(root: Path, metodo: str, pedidos: list | None) -> dict[str, pd.DataFrame]:
+def _ler_pasta(root: Path, metodo: str, pedidos: list | None, sinal: str) -> dict[str, pd.DataFrame]:
     """As tabelas da pasta passada ao :func:`cpopg_parse_manager`, com as linhas de falha e o aviso delas."""
     root = pasta_do_grau(root, 'cpopg')
     files, sem_arquivo = arquivos_e_falhas(root, arquivos_candidatos(root), pedidos)
@@ -174,6 +176,7 @@ def _ler_pasta(root: Path, metodo: str, pedidos: list | None) -> dict[str, pd.Da
         [f"{file}: {MOTIVO_RESPOSTA_INESPERADA} ({descrever_erro(error)})" for file, error in falhas],
         metodo,
         "Eles saem na tabela basicos",
+        sinal=sinal,
     )
     return result
 

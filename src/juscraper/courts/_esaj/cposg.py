@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from juscraper.common.sob_demanda import modulo_sob_demanda, pd, valor_sob_demanda
 
 from .cpopg import EsajCpopgScraper
+from .outro_sistema import movimentacoes_do_cposg
 
 if TYPE_CHECKING:
     import shutil as _shutil
@@ -123,7 +124,9 @@ class EsajCposgScraper(EsajCpopgScraper):
                 ``decisoes``) e ``motivo_falha``: ``None`` no processo
                 lido; no que falhou, os motivos do :meth:`cpopg`, em que
                 ``nao_encontrado`` quer dizer que a consulta de 2º grau não
-                mostra o número. As falhas saem num único ``UserWarning``. Com
+                mostra o número. As falhas saem num único ``UserWarning``. O
+                processo levado para outro sistema vem na cópia que ficou no
+                eSAJ, com o aviso do :meth:`cpopg`. Com
                 ``retomada``, a tabela da pasta, na ordem de ``id_cnj``.
 
         Examples: Exemplo
@@ -135,7 +138,9 @@ class EsajCposgScraper(EsajCpopgScraper):
         ids = inp.id_cnj
         if inp.retomada is not None:
             tabela = self.cposg_parse(self._cposg_na_retomada(inp))
-            _falhas_proc.avisar_falhas_da_pasta(tabela, "processo", self._rotulo("cposg"), "Eles saem no DataFrame")
+            _falhas_proc.avisar_falhas_da_pasta(
+                tabela, "processo", self._rotulo("cposg"), "Eles saem no DataFrame", sinal=self._sinal_nao_encontrado(),
+            )
             return tabela
         # Lote vazio: nada foi pedido, e o parse da pasta sem processo levantaria.
         if not ids:
@@ -143,8 +148,11 @@ class EsajCposgScraper(EsajCpopgScraper):
         with _esaj_dl.pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
             # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
             self._baixar_cposg(ids, str(pasta))
-            result = _cposg_parse.cposg_parse_manager(str(pasta), metodo=self._rotulo("cposg"), pedidos=ids)
+            result = _cposg_parse.cposg_parse_manager(
+                str(pasta), metodo=self._rotulo("cposg"), pedidos=ids, sinal=self._sinal_nao_encontrado(),
+            )
         _shutil.rmtree(pasta)
+        self._avisar_copias(movimentacoes_do_cposg(result))
         return result
 
     def cposg_download(
@@ -185,12 +193,14 @@ class EsajCposgScraper(EsajCpopgScraper):
             pasta = self._cposg_na_retomada(inp, motivos)
             _falhas_proc.avisar_falhas_de_processo(
                 motivos, [], self._rotulo("cposg_download"), "Eles saem no DataFrame de cposg_parse",
+                sinal=self._sinal_nao_encontrado(),
             )
             return pasta
         falhas = self._baixar_cposg(inp.id_cnj, str(diretorio or self.download_path))
         _falhas_proc.avisar_falhas_de_processo(
             falhas, [], self._rotulo("cposg_download"),
             "Esses processos ficam sem arquivo; cposg_parse os devolve no DataFrame",
+            sinal=self._sinal_nao_encontrado(),
         )
         return falhas
 
@@ -228,7 +238,7 @@ class EsajCposgScraper(EsajCpopgScraper):
         Com a coluna ``motivo_falha``, como no :meth:`cposg`: o arquivo que não
         pode ser lido e o processo que :meth:`cposg_download` não baixou nessa
         pasta saem numa linha com o motivo, e as falhas, num ``UserWarning``.
-        A pasta de ``retomada`` se lê sem aviso, que sai no download.
+        As falhas da pasta de ``retomada`` saem no download, e não aqui.
 
         Args:
             path: Arquivo HTML de um processo, pasta do download (ou a
@@ -247,15 +257,19 @@ class EsajCposgScraper(EsajCpopgScraper):
             ValueError: Quando a pasta não tem arquivo de processo nem falha
                 de download registrada, como no :meth:`cpopg_parse`.
         """
-        return _esaj_retomada.ler_pasta_do_esaj(
+        tabela = _esaj_retomada.ler_pasta_do_esaj(
             path,
             lambda _: _cposg_parse.tabela_vazia(),
-            lambda pasta: _cposg_parse.cposg_parse_manager(str(pasta), metodo=self._rotulo("cposg_parse")),
+            lambda pasta: _cposg_parse.cposg_parse_manager(
+                str(pasta), metodo=self._rotulo("cposg_parse"), sinal=self._sinal_nao_encontrado(),
+            ),
             tribunal=self.TRIBUNAL_NAME,
             metodo="cposg",
         ).reindex(
             columns=_cposg_parse.tabela_vazia().columns
         )  # a pasta gravada antes de uma coluna existir a traz vazia
+        self._avisar_copias(movimentacoes_do_cposg(tabela))
+        return tabela
 
     def vinculos(
         self,
@@ -328,7 +342,9 @@ class EsajCposgScraper(EsajCpopgScraper):
         """
         inp = _root_schemas.InputVinculos.model_validate({"processos": processos, "retomada": retomada})
         tabela = _utils_vinculos.coletar_nos_graus(inp, self._vinculos_da_consulta)
-        _utils_vinculos.avisar_falhas_dos_vinculos(tabela, self._rotulo("vinculos"))
+        _utils_vinculos.avisar_falhas_dos_vinculos(
+            tabela, self._rotulo("vinculos"), sinal_nao_encontrado=self._sinal_nao_encontrado()
+        )
         return tabela
 
     def _vinculos_da_consulta(self, inp: InputVinculos, grau: str) -> pd.DataFrame:

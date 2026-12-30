@@ -89,7 +89,7 @@ def test_um_aviso_so_com_as_lacunas_alcancadas():
 
 
 def test_os_tribunais_com_lacuna():
-    assert _COM_LACUNA == ["tjal", "tjba", "tjpb", "tjpi", "tjro", "tjrs", "tjto"]
+    assert _COM_LACUNA == ["tjac", "tjal", "tjam", "tjba", "tjce", "tjpb", "tjpi", "tjro", "tjrs", "tjto"]
 
 
 @pytest.mark.parametrize("sigla", _COM_LACUNA)
