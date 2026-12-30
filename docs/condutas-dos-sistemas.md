@@ -1096,8 +1096,8 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 | Busca | O que falta | Contagem no portal |
 | --- | --- | --- |
 | TJAL | Tudo desde outubro de 2026; a última publicação é de 29/09 | Julgados em novembro: 9.031 em 2025, 0 em 2026 |
-| TJBA | Quase tudo depois de 08/10/2026 | Publicadas em outubro: 23.992 em 2025, 2.987 em 2026; em novembro: 21.618 e 0 |
-| TJPB | Quase tudo de setembro a novembro de 2026; dezembro voltou a ter decisões | De setembro a novembro, 13.416 acórdãos e 13.835 monocráticas em 2025; 436 e 716 em 2026. Em dezembro, até o dia 29, 2.623 acórdãos |
+| TJBA | Acórdãos das turmas recursais 1 a 5 desde 19/05/2026; quase todo o resto desde 07/10 | Publicadas em outubro: 23.992 em 2025, 2.987 em 2026; em novembro: 21.618 e 0 |
+| TJPB | Quase tudo de 26/08 a 14/12/2026 | De setembro a novembro, 13.416 acórdãos e 13.835 monocráticas em 2025; 436 e 716 em 2026. Acórdãos de 1º a 14/12: 0; no dia 15: 371 |
 | TJPI | Quase tudo desde julho de 2026 | "Recurso", publicadas em novembro: 3.684 em 2024, 1.715 em 2025, 91 em 2026 |
 | TJRO | De 24/10 a 04/11/2026 | Julgadas nesses 12 dias: 2.393 em 2025, 3 em 2026 |
 | TJRS | A maior parte desde 02/10/2026 | Publicadas em outubro: 70.471 em 2025, 27.456 em 2026; em novembro: 62.369 e 8.986 |
@@ -1107,13 +1107,40 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 | Falcão, TRT14 | Acórdãos, sentenças e monocráticas desde o fim de outubro de 2026 | Últimos acórdãos juntados em 23/10, sentenças e monocráticas em 28/10. Acórdãos juntados em novembro: 1.058 em 2025, 0 em 2026 |
 | Falcão, TRT16 | Quase todos os acórdãos desde abril de 2026 | Juntados em fevereiro de 2026: 612; em abril: 176; de maio a agosto: 9; de setembro em diante: 0 |
 
-Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 continuava vazio mais de um ano depois. No TJRS, nove dos 15 processos ausentes eram da mesma câmara, mas a contagem cai no tribunal inteiro.
+**A causa: a carga para, e a busca não.** A busca lê uma cópia das decisões, que uma rotina abastece. Quando a rotina para, a busca responde com o que já tinha. Em dois tribunais, a data em que cada registro entrou na base mostra isso:
+
+| Busca | Última carga vista antes da parada | Primeira carga vista depois | O período parado, em 30/12/2026 |
+| --- | --- | --- | --- |
+| TJRO | 23/10/2026, às 21h27 | 03/11/2026, às 11h09 | Continua com 3 decisões |
+| TJPB | 25/08/2026, às 20h03 | 15/12/2026, às 12h09 | Continua quase vazio |
+
+Nos dois, a carga voltou só com as decisões novas e não repôs as do período parado. O intervalo do TJTO em outubro de 2025 também continuava quase vazio mais de um ano depois. O TJRS é o contraexemplo: um acórdão de setembro de 2025 entrou em março de 2026, e um lote grande, com decisões desde junho, no fim de agosto. No TJAL, no TJBA, no TJPI, no TJRS e no TJTO, a carga parada é a explicação mais provável para a falta de 2026, mas não sabemos por que parou nem se o período será reposto.
+
+No TJBA, cada sistema de origem parou num dia: o Projudi (turmas recursais 1 a 5) em 18/05/2026, os acórdãos das câmaras em 06/10, os da 6ª Turma Recursal em 08/10 e as monocráticas do 2º grau em 30/10. O tribunal já registrou problema parecido: a [ata de uma reunião de 02/10/2025](https://www.tjba.jus.br/portal/wp-content/uploads/2025/10/ATA-DA-REUNIAO-2025.pdf) diz que a consulta não era atualizada desde fevereiro daquele ano, por uma limitação do sistema depois da entrada das decisões do Projudi. A ata não explica a parada de 2026.
+
+No TJRS, nove dos 15 processos ausentes eram da mesma câmara, mas a contagem cai no tribunal inteiro.
 
 **Por que passa despercebido.** A busca responde "nenhum resultado", ou traz só o que tem, sem aviso. O intervalo curto se dilui no mês: no TJRO, outubro de 2026 parece só 30% menor que o do ano anterior. E o total do ano pode parecer normal: o do TJPI em 2026 é o dobro do de 2025, quase todo do primeiro semestre.
 
-**O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado.
+**O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado. O que continuar faltando dificilmente entrará, e é preciso buscá-lo em outra fonte, como o `listar_comunicacoes` do ComunicaCNJ ou, no TJAL, a [consulta de 2º grau](cobertura-por-tribunal.md#baixar-acordaos-do-tjal-que-a-busca-nao-tem).
 
 *Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588), [#1603](https://github.com/jtrecenti/juscraper/pull/1603) (TJPB e a repetição das contagens em 29/12) e [#1613](https://github.com/jtrecenti/juscraper/pull/1613) (Falcão, em 30/12). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS, no TJTO e no Falcão, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, o `contar_por_tribunal` conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero ([exemplo](cobertura-por-tribunal.md#conferir-os-tribunais-do-trabalho-antes-de-coletar)).
+
+### Base que troca de composição sem que o total mostre
+
+**O que o sistema faz.** Na busca do TJBA, as turmas recursais 1 a 5 eram a maior parte das decisões até 2024 e viraram uma fração pequena em 2025, enquanto o 2º grau cresceu. Decisões por mês de publicação, em 30/12/2026:
+
+| Mês | Total da busca | Turmas recursais 1 a 5 | 2º grau |
+| --- | ---: | ---: | ---: |
+| Novembro de 2023 | 17.881 | 15.184 | 2.262 |
+| Novembro de 2024 | 17.503 | 13.916 | 3.034 |
+| Novembro de 2025 | 21.618 | 2.572 | 17.609 |
+
+**Por que passa despercebido.** O total do mês sobe um pouco de 2024 para 2025 e parece normal. A falta de um lado é coberta pelo que entrou do outro.
+
+**O efeito na pesquisa.** Uma série de todas as decisões compara juizados, até 2024, com câmaras, em 2025. Mudam os temas, os valores e as taxas de provimento, sem que os julgadores tenham mudado. Conte e analise o 2º grau e as turmas recursais em separado.
+
+*Fonte:* contagens de 30/12/2026. No juscraper, os filtros são `segundo_grau`, `turmas_recursais` e `orgaos`.
 
 ### O primeiro grau que entra na busca de um mês para o outro
 
@@ -1127,6 +1154,8 @@ Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 conti
 | Novembro de 2026 | 96.153 | 54.642 |
 
 Separamos o primeiro grau pelo nome do órgão, e alguns órgãos podem ter ficado de fora dessa conta. As sentenças eram 9 em outubro e 19.076 em novembro.
+
+A mudança foi do tribunal. Segundo o [comunicado do TJSC](https://www.tjsc.jus.br/web/processo-eletronico-eproc/comunicados-eproc/-/asset_publisher/IVOd1XEqYaAc/content/id/30708506), as sentenças, decisões, despachos e termos de audiência do primeiro grau, sem sigilo, passaram a ser consultáveis em 25/11/2026, e só os emitidos dessa data em diante. O primeiro grau anterior a essa data continua quase todo fora da busca.
 
 **Por que passa despercebido.** A busca é a mesma, com o mesmo nome e o mesmo formulário, e nada avisa que ela passou a cobrir outra instância.
 
