@@ -1220,6 +1220,16 @@ Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a l
 
 *Fonte:* [#481](https://github.com/jtrecenti/juscraper/issues/481) (aberta, novembro de 2026).
 
+### Busca com aspas que perde a sigla entre parênteses
+
+**O que o sistema faz.** O portal de notícias do STF aceita aspas para procurar uma expressão exata. Só que as notícias costumam escrever a sigla do processo entre parênteses, "(ADI) 3510", e às vezes o número com ponto, "RE 349.703". Para o portal, nada disso é igual a "ADI 3510".
+
+**Por que passa despercebido.** A busca com aspas parece a mais precisa, e traz notícias que são mesmo do processo. Nada indica que outras ficaram de fora.
+
+**O efeito na pesquisa.** Em 27/12/2026, a busca por "ADI 3510" entre aspas, o caso das células-tronco, achou 66 notícias. Sem as aspas, e descartadas as que só têm as duas palavras em lugares diferentes do texto, são 130. Quem mede a atenção dada a um caso pela busca com aspas conta a metade.
+
+*Fonte:* [#1583](https://github.com/jtrecenti/juscraper/pull/1583) (medições de 27/12/2026). O `listar_noticias` manda as palavras soltas ao portal e confere aqui se elas estão seguidas, sem contar parênteses nem pontos.
+
 ### Processo que aparece na busca e só abre com senha
 
 **O que o sistema faz.** No primeiro grau do eSAJ do TJCE, a busca pelo número de um processo restrito devolve a lista com o processo, como se ele fosse público. Ao abrir o processo, o portal mostra, com sinal de sucesso, um formulário que pede a senha, sem número, partes nem movimentações. O TJSP, no mesmo caso, responde que não há informações sobre o processo.

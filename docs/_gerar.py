@@ -105,6 +105,7 @@ METODOS: dict[str, tuple[str, str]] = {
     "cjsg_ementa": ("Ementas de acórdãos", "busca"),
     "cjpg": ("Sentenças de 1ª instância", "busca"),
     "listar_decisoes": ("Decisões", "busca"),
+    "listar_noticias": ("Notícias do tribunal", "busca"),
     "listar_informativos": ("Julgados dos Informativos", "dados"),
     "listar_processos": ("Processos", "busca"),
     "listar_comunicacoes": ("Comunicações processuais", "busca"),
