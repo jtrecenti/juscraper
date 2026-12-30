@@ -35,7 +35,6 @@ from ...core.failures import (
     motivo_do_item,
 )
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, seguidos
-from .escolha_da_decisao import SINAL_NAO_ENCONTRADO
 from .tentativas import TentativasEsgotadasError
 
 if TYPE_CHECKING:
@@ -279,12 +278,13 @@ def _baixar_um(id_cnj: str, baixar: Callable[[str], bool], logger: logging.Logge
     return falha.motivo
 
 
-def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: str, onde: str) -> None:
+def avisar_falhas_de_processo(
+    sem_arquivo: dict, ilegiveis: list[str], metodo: str, onde: str, *, sinal: str
+) -> None:
     """Um único ``UserWarning`` com os processos sem arquivo e os arquivos ilegíveis, se houver.
 
     É o :func:`juscraper.core.failures.avisar_falhas`, com a descrição das
-    duas fontes de falha e o sinal do ``nao_encontrado`` do eSAJ
-    (:data:`~juscraper.courts._esaj.processo.SINAL_NAO_ENCONTRADO`).
+    duas fontes de falha e o sinal do ``nao_encontrado`` do eSAJ.
 
     Args:
         sem_arquivo: ``{CNJ formatado: motivo}``, como devolvem os downloads.
@@ -292,6 +292,8 @@ def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: s
         metodo: Método público que abre a mensagem.
         onde: Onde as falhas saem com ``motivo_falha``, como
             ``"Eles saem na tabela basicos"``.
+        sinal: O que ``nao_encontrado`` quer dizer no tribunal
+            (:func:`~juscraper.courts._esaj.outro_sistema.sinal_nao_encontrado`).
     """
     descricao = " ou ".join(
         nome for nome, itens in (("consulta(s) de processo", sem_arquivo), ("leitura(s) de arquivo", ilegiveis))
@@ -302,11 +304,13 @@ def avisar_falhas_de_processo(sem_arquivo: dict, ilegiveis: list[str], metodo: s
         metodo,
         descricao,
         f"{onde}, com o motivo em {COLUNA_MOTIVO_FALHA}.",
-        sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
+        sinal_nao_encontrado=sinal,
     )
 
 
-def avisar_falhas_da_pasta(tabela: pd.DataFrame, coluna: str, metodo: str, onde: str) -> None:
+def avisar_falhas_da_pasta(
+    tabela: pd.DataFrame, coluna: str, metodo: str, onde: str, *, sinal: str
+) -> None:
     """O aviso de :func:`avisar_falhas_de_processo` com as falhas lidas da pasta da retomada.
 
     Cada linha com ``motivo_falha`` é um processo, pelo número em ``coluna``:
@@ -315,7 +319,7 @@ def avisar_falhas_da_pasta(tabela: pd.DataFrame, coluna: str, metodo: str, onde:
     com_motivo = tabela[tabela[COLUNA_MOTIVO_FALHA].notna()]
     avisar_falhas_de_processo(
         dict(zip(com_motivo[coluna], com_motivo[COLUNA_MOTIVO_FALHA].astype(str), strict=True)),
-        [], metodo, onde,
+        [], metodo, onde, sinal=sinal,
     )
 
 

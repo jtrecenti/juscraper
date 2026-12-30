@@ -3047,7 +3047,11 @@ avisa quantas linhas da tabela do `cpopg` pulou por não terem o que baixar.
 
 No `cpopg` e no `cposg` do eSAJ, `nao_encontrado` é também o
 processo que a consulta pública não mostra (em segredo de justiça, ou que
-pede a senha), e `cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
+pede a senha) e, no TJAC, no TJAM, no TJCE e no TJSP, o que corre no outro
+sistema do tribunal, como diz o aviso. O que foi levado do eSAJ e deixou lá
+uma cópia parada sai com os dados dela e um `ProcessoEmOutroSistemaWarning`
+([Condutas dos sistemas](condutas-dos-sistemas.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado)).
+`cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
 `falhas_download.json`, na pasta `cpopg/` ou `cposg/`; assim,
 `cpopg_parse` e `cposg_parse` devolvem as mesmas linhas de falha da chamada
 em uma etapa. O `*_parse` lê a pasta inteira, e a chamada em uma etapa

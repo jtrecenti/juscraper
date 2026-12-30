@@ -38,6 +38,7 @@ from ...core.failures import EntradaInvalidaError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...utils.lote import DownloadEmLote, baixar_em_lote
 from ...utils.pagination._chamada import Chamada
+from .outro_sistema import OutroSistema, sinal_nao_encontrado
 from .pessoas import ListasDosPopupsMixin
 
 if TYPE_CHECKING:
@@ -138,6 +139,10 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         TURMAS_RECURSAIS_NO_CPOSG: Se a consulta de 2º grau traz os processos
             das turmas recursais. Onde não traz (TJSP), o
             ``baixar_acordaos_por_processo`` recusa a linha delas sem pedido.
+        OUTRO_SISTEMA: O sistema para onde o tribunal leva os processos
+            (:class:`~juscraper.courts._esaj.outro_sistema.OutroSistema`), que entra
+            no aviso do ``nao_encontrado`` e no da cópia que ficou no eSAJ;
+            ``None`` onde não há troca conhecida.
 
     A sessão vem de :class:`HTTPScraper`, que chama :meth:`_configure_session`
     (o TJCE o sobrepõe para o TLS).
@@ -183,6 +188,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
     FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset()
     CPOSG_PATH: ClassVar[str]
     TURMAS_RECURSAIS_NO_CPOSG: ClassVar[bool] = True
+    OUTRO_SISTEMA: ClassVar[OutroSistema | None] = None
 
     # Arvores de selecao do eSAJ (classes/assuntos/orgaos), uma por chave
     # ``<arvore>_<grau>``, relativas a BASE_URL. O sufixo de grau permite a
@@ -228,6 +234,10 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             **kwargs,
         )
         self.set_download_path(download_path)
+
+    def _sinal_nao_encontrado(self) -> str:
+        """O que ``nao_encontrado`` quer dizer neste tribunal, com o sistema de :attr:`OUTRO_SISTEMA`."""
+        return sinal_nao_encontrado(self.OUTRO_SISTEMA)
 
     def _get_espacado(self, url: str, **kwargs: Any) -> requests.Response:
         """GET com retry que guarda ``sleep_time`` desde o pedido anterior.

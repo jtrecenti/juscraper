@@ -32,6 +32,8 @@ class LacunaDaBusca:
         medida_em: Dia da medição.
         texto: O que faltava, com os números, no passado e sem ponto final: o portal pode preencher o período depois.
         data: A data em que o período foi medido, a de julgamento ou a de publicação.
+        conferir: O que fazer antes de usar o resultado. O tribunal que troca de sistema tem outro conselho, porque o
+            que sobra na busca antiga pode esconder a falta na conta por mês.
     """
 
     inicio: date
@@ -39,6 +41,7 @@ class LacunaDaBusca:
     medida_em: date
     texto: str
     data: Literal["julgamento", "publicacao"] = "julgamento"
+    conferir: str = "conte as decisões mês a mês"
 
     def alcancada(self, entrada: object) -> bool:
         """Se a busca toca a lacuna: o período pedido em cada data, a de julgamento e a de publicação, tem de tocá-la.
@@ -71,9 +74,10 @@ def avisar_lacunas(tribunal: str, lacunas: Sequence[LacunaDaBusca], entrada: obj
     if not alcancadas:
         return
     medicoes = " ".join(f"Em {lacuna.medida_em:%d/%m/%Y}, {lacuna.texto}." for lacuna in alcancadas)
+    conferir = "; ".join(dict.fromkeys(lacuna.conferir for lacuna in alcancadas))
     avisar(
-        f"{tribunal}: a busca alcança um período em que o portal tinha poucas decisões ou nenhuma. {medicoes} O portal "
+        f"{tribunal}: a busca alcança um período em que faltavam decisões no portal. {medicoes} O portal "
         "pode ter mudado desde então. Nesse período, tabela vazia ou pequena não quer dizer que o tribunal julgou "
-        f"menos: conte as decisões mês a mês antes de usar. Medições em {_ONDE}.",
+        f"menos: antes de usar, {conferir}. Medições em {_ONDE}.",
         BuscaIncompletaWarning,
     )

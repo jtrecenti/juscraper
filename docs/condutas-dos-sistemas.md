@@ -951,7 +951,9 @@ Em 27 e 28/12/2026, achamos o mesmo em outros quatro tribunais. Em todos, procur
 | TJCE | eSAJ para PJe | 9 de 9 processos do PJe julgados em agosto de 2026 (IC 95%: 70% a 100%) | 5.073 acórdãos julgados em novembro de 2024, 1.762 em 2025 e 227 em 2026 |
 | TJPR | Sistema antigo para um novo, com números iniciados em 6 | 12 de 12 processos julgados de 03 a 20/11/2026 (IC 95%: 76% a 100%) | Ainda não cai: 83.413 decisões em outubro e novembro de 2025 e 93.750 nos mesmos meses de 2026 |
 
-O que sobra na busca antiga não é uma amostra do tribunal. No TJCE, 19 dos 20 acórdãos mais recentes de novembro de 2026 eram criminais: comparar o cível com o criminal nesses meses mede a troca de sistema. Não achamos busca pública de jurisprudência do eproc do TJAC, e não procuramos a do Projudi do TJAM nem a do PJe do TJCE. Nesses três tribunais, o `cjsg` do juscraper lê só o eSAJ e ainda não avisa da troca (medições no [#1588](https://github.com/jtrecenti/juscraper/pull/1588)).
+O que sobra na busca antiga não é uma amostra do tribunal. No TJCE, 19 dos 20 acórdãos mais recentes de novembro de 2026 eram criminais: comparar o cível com o criminal nesses meses mede a troca de sistema. Não achamos busca pública de jurisprudência do eproc do TJAC, e não procuramos a do Projudi do TJAM nem a do PJe do TJCE. Nesses três tribunais, o `cjsg` do juscraper lê só o eSAJ, e a busca que alcança o período da troca emite um `BuscaIncompletaWarning`: desde abril de 2026 no TJAC, setembro de 2024 no TJAM e janeiro de 2024 no TJCE (medições no [#1588](https://github.com/jtrecenti/juscraper/pull/1588) e, das datas, em 29/12/2026).
+
+Como achamos as datas: no TJAC, pelos números do eproc entre as publicações de acórdão do ComunicaCNJ, uma página por mês; no TJAM, contando os acórdãos da busca mês a mês; no TJCE, pelos processos novos do 2º grau que o DataJud registra em cada sistema. No TJCE, a troca pode ter começado antes de 2024, que não medimos. No TJAC, o total da busca não mostra a troca: eram 1.152 acórdãos em abril de 2026, 1.338 em junho e 839 em outubro.
 
 ### Processo que mudou de tribunal, com uma cópia parada no antigo
 
@@ -1051,9 +1053,9 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 
 **Por que passa despercebido.** A página abre sem erro, com partes, classe e movimentações. O aviso da mudança é só mais uma linha entre as movimentações.
 
-**O efeito na pesquisa.** A duração do processo sai menor, e a transferência conta como encerramento. Um processo do TJAM terminava em 30/01/2025 no eSAJ e foi julgado em 19/11/2026. Um do TJCE terminava em 13/11/2023 e seguia em andamento em novembro de 2026. Antes de medir duração ou arquivamento, procure "migração", "transferido" e "remetido" na última movimentação.
+**O efeito na pesquisa.** A duração do processo sai menor, e a transferência conta como encerramento. Um processo do TJAM terminava em 30/01/2025 no eSAJ e foi julgado em 19/11/2026. Um do TJCE terminava em 13/11/2023 e seguia em andamento em novembro de 2026. Antes de medir duração ou arquivamento, procure "migração", "transferido" e "remetido" nas movimentações, e não só na última: no TJSP, a publicação da remessa no diário vem depois dela.
 
-*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra: `nao_encontrado`, nesses tribunais, quer dizer "não está no eSAJ".
+*Fonte:* consultas de 27/12/2026, comparadas com o DataJud ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). O `cpopg` e o `cposg` do juscraper entregam o que o eSAJ mostra e avisam nos dois casos. O aviso de `nao_encontrado`, nesses tribunais, diz que o processo pode correr no outro sistema. A cópia parada do TJAM, do TJCE e do TJSP emite um `ProcessoEmOutroSistemaWarning`, com o número e a data da mudança; no TJAC, não vimos nenhuma cópia, e por isso não sabemos reconhecê-la. A frase da mudança no TJCE e no TJSP foi lida na consulta de 1º grau; no 2º, o juscraper procura a mesma, e não a conferimos. O aviso diz também o `cd_processo`, porque um número pode ter vários autos, e só um deles ter mudado.
 
 ### Decisões monocráticas que param numa data
 

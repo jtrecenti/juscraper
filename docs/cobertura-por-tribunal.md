@@ -8,7 +8,7 @@ O que cada busca alcança, o que falta nela e com que perfil, segundo medições
 As bases mudam toda semana: o que faltava pode ter entrado, e outra parte pode ter parado. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior.
 :::
 
-O `cjsg` do TJAL, do TJBA, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o `cjpg` do TJTO, emitem um `BuscaIncompletaWarning` quando a busca alcança o período com falta, inclusive a busca sem data final. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: `warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)`, com a classe importada de `juscraper.common.exceptions`.
+O `cjsg` do TJAC, do TJAL, do TJAM, do TJBA, do TJCE, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o `cjpg` do TJTO, emitem um `BuscaIncompletaWarning` quando a busca alcança o período com falta, inclusive a busca sem data final. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: `warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)`, com a classe importada de `juscraper.common.exceptions`.
 
 ## Como medimos
 
@@ -24,11 +24,11 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 
 | Busca | O que alcança | O que falta, e com que perfil | No passado |
 | --- | --- | --- | --- |
-| TJAC | Só o eSAJ | As decisões do eproc: 94 de 97 acórdãos da 1ª Turma Recursal de novembro de 2026 (91% a 99%). Início da troca não medido | Não medido |
+| TJAC | Só o eSAJ | As decisões do eproc: 94 de 97 acórdãos da 1ª Turma Recursal de novembro de 2026 (91% a 99%). A troca começa em abril de 2026 pelas turmas recursais e chega às câmaras cíveis em junho; em outubro, 491 de 935 publicações de acórdão no ComunicaCNJ eram do eproc (29/12/2026) | Não medido |
 | TJAL | Até setembro de 2026 | Tudo desde outubro de 2026: 11 de 11 (74% a 100%) | Março de 2022: 0 de 11 faltam |
-| TJAM | Só o eSAJ, até 2024 | As decisões do Projudi, que são quase todas desde 2025: 12 de 12 em novembro de 2026 (76% a 100%). O ano de 2024 já pode estar incompleto | Março de 2022: 0 de 8 faltam |
+| TJAM | Só o eSAJ, até agosto de 2024 | As decisões do Projudi, que são quase todas desde 2025: 12 de 12 em novembro de 2026 (76% a 100%). A queda começa em setembro de 2024: 4.927 acórdãos, contra 11.131 em agosto (29/12/2026) | Março de 2022: 0 de 8 faltam |
 | TJBA | Até o começo de outubro de 2026 | Quase tudo depois de 08/10/2026: 12 de 12 (76% a 100%). Setembro de 2026 já pode estar incompleto | Março de 2021: 4 de 12 faltam (14% a 61%), sem explicação. No 2º grau, nada com "apelação" publicado de 2008 a 2010 |
-| TJCE | Só o eSAJ, hoje quase só o criminal | As decisões do PJe, sobretudo cíveis e de direito público: 9 de 9 em agosto de 2026 (70% a 100%) | Março de 2022: 0 de 12 faltam |
+| TJCE | Só o eSAJ, hoje quase só o criminal | As decisões do PJe, sobretudo cíveis e de direito público: 9 de 9 em agosto de 2026 (70% a 100%). No DataJud, o PJe já recebia 20% dos processos novos do 2º grau em janeiro de 2024, o primeiro mês medido, e mais da metade em outubro (29/12/2026) | Março de 2022: 0 de 12 faltam |
 | TJGO | Uma fração das decisões | A maioria, em todos os anos medidos: 7 de 7 em junho de 2024 (65% a 100%) e 6 de 6 em novembro de 2026 (61% a 100%) | Não achamos nada antes de junho de 2019 |
 | TJPB | Até agosto de 2026, e de novo em dezembro | Quase tudo de setembro a novembro de 2026: 436 acórdãos e 716 monocráticas, contra 13.416 e 13.835 nos mesmos meses de 2025 (29/12/2026). Dos 5 processos sorteados em novembro, faltam os 5 (57% a 100%) | Março de 2021: 0 de 3 faltam no 2º grau e 2 de 2 nas turmas recursais |
 | TJPI | Até junho de 2026 | Quase tudo desde julho de 2026: 8 de 8 em novembro (68% a 100%). A queda começa em 2025 | Não medido |
@@ -91,7 +91,7 @@ Em novembro de 2025, o TRT16 e o TRT19 não tinham nenhuma monocrática. Contage
 
 | Consulta | O que alcança | O que falta |
 | --- | --- | --- |
-| TJAC, TJAL, TJAM, TJCE, TJMS e TJSP | Só o eSAJ | Os processos do sistema novo no TJAC, no TJAM, no TJCE e no TJSP saem `nao_encontrado`, ou aparecem com a história cortada e "arquivados". Ver [a cópia parada](condutas-dos-sistemas.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado) |
+| TJAC, TJAL, TJAM, TJCE, TJMS e TJSP | Só o eSAJ | Os processos do sistema novo no TJAC, no TJAM, no TJCE e no TJSP saem `nao_encontrado`, ou aparecem com a história cortada e "arquivados". Um aviso diz isso, menos na cópia do TJAC. Ver [a cópia parada](condutas-dos-sistemas.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado) |
 | TRF1 | 1º grau: 0 de 18 processos faltam (até 18%) | Os de Minas Gerais passaram ao TRF6. No 2º grau, só conferimos 2: o filtro de acesso do portal (Cloudflare) recusou a segunda busca, 3 segundos depois da primeira |
 | TRF5 | PJe 2.x e, com o extra `captcha`, PJe 1.x: 0 de 5 faltam | Pode faltar o que nunca chegou ao PJe. No DataJud, 263 de 1.000 registros sorteados do TRF5 têm o sistema "Inválido", quase todos de juizado. Procuramos dois: um não está em nenhum dos dois sistemas, e o outro não está no 2.x (o 1.x não foi consultado) |
 | TRF6 | 1º grau: 0 de 12 faltam (até 24%) | O 2º grau não é coberto |
