@@ -100,6 +100,7 @@ def test_cjsg_avisa_uma_vez_antes_do_primeiro_pedido(sigla, mocker):
 
     assert mensagem.startswith(f"{sigla.upper()}: ")
     assert len(_avisos(lambda: raspador.cjsg_download("dano moral", paginas=1))) == 1
+    assert len(_avisos(lambda: raspador.cjsg("dano moral", count_only=True))) == 1
 
 
 @pytest.mark.parametrize("sigla", _COM_LACUNA)

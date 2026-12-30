@@ -22,7 +22,7 @@ import responses
 import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.common.contagem_previa import TotalDeResultados, contar_antes, somar_totais
-from juscraper.common.exceptions import ContagemInexataWarning, EscoposDiferentesWarning
+from juscraper.common.exceptions import BuscaIncompletaWarning, ContagemInexataWarning, EscoposDiferentesWarning
 from juscraper.common.identidade import identidade_da_busca
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
@@ -491,7 +491,8 @@ def test_jus_cjsg_poe_as_contagens_lado_a_lado_com_a_ressalva():
     assert "para de contar em 10000" in tabela["ressalva"][0]
     assert tabela["ressalva"][1] is None
     # As contagens não são comparáveis (#1464); a ressalva de cada uma já está na tabela, e não sai em aviso.
-    assert [aviso.category for aviso in avisos] == [EscoposDiferentesWarning]
+    # O TJPI avisa do período em que a busca dele parou.
+    assert [aviso.category for aviso in avisos] == [EscoposDiferentesWarning, BuscaIncompletaWarning]
     assert "não são comparáveis" in str(avisos[0].message)
 
 
