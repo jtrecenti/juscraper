@@ -920,6 +920,34 @@ os textos que chegam a esse tamanho vêm cortados pelo STF.</p></li>
 O mesmo processo pode aparecer em vários informativos.</p></li>
 </ul>
 </section>
+<section id="noticias">
+<h2>Notícias<a class="headerlink" href="#noticias" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">listar_noticias</span></code> traz as notícias do portal do STF, com o texto inteiro, da mais nova
+para a mais antiga. A primeira é de 22/01/2001; em 27/12/2026, eram 65.550.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sobre_a_adi</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_noticias</span><span class="p">(</span><span class="s2">"ADI 3510"</span><span class="p">)</span>
+
+<span class="n">de_maio</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_noticias</span><span class="p">(</span><span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"01/05/2008"</span><span class="p">,</span> <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"31/05/2008"</span><span class="p">)</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Como o termo é procurado.</strong> As palavras têm de aparecer inteiras e seguidas, no título,
+no resumo ou no texto, sem diferença de acento, caixa nem pontuação: <code class="docutils literal notranslate"><span class="pre">&quot;ADI</span> <span class="pre">3510&quot;</span></code> acha
+<code class="docutils literal notranslate"><span class="pre">(ADI)</span> <span class="pre">3510</span></code> e <code class="docutils literal notranslate"><span class="pre">ADI</span> <span class="pre">3.510</span></code>. O portal só sabe procurar as palavras soltas; o raspador baixa
+o que ele acha e tira o que sobra. Por isso, vêm mais notícias do que saem na tabela.</p></li>
+<li><p><strong>Ordinal pede período.</strong> Para o portal, “1ª Turma” e “1a Turma” são buscas diferentes, e
+as notícias usam as duas grafias. O raspador pede só o número e confere aqui, sem perder
+nenhuma, mas baixa muito mais: 9.215 notícias para <code class="docutils literal notranslate"><span class="pre">&quot;1ª</span> <span class="pre">Turma&quot;</span></code> no portal inteiro (93
+pedidos, em 29/12/2026). Com o período, são poucos.</p></li>
+<li><p><strong>Vários processos numa frase.</strong> <code class="docutils literal notranslate"><span class="pre">&quot;ADPF</span> <span class="pre">931&quot;</span></code> não acha <code class="docutils literal notranslate"><span class="pre">(ADPFs)</span> <span class="pre">930</span> <span class="pre">e</span> <span class="pre">931</span></code>. Para não
+perder esses casos, procure só o número (<code class="docutils literal notranslate"><span class="pre">&quot;931&quot;</span></code>) e confira o que veio.</p></li>
+<li><p><strong>Sem termo, informe o período.</strong> Vêm 100 notícias por pedido. Um trimestre de 2021 levou
+10 segundos (573 notícias, 6 pedidos); o portal inteiro são mais de 650 pedidos, cerca de
+20 minutos no intervalo padrão.</p></li>
+<li><p><strong>A agenda do presidente vem junto.</strong> O portal a publicava como notícia, desde 2001. Em
+2021, cada compromisso é um item, muitos só com o título “Despachos.” e sem texto: 147
+das 573 do último trimestre. Tire essas linhas antes de contar notícias.</p></li>
+</ul>
+</section>
 <section id="estatisticas-oficiais">
 <h2>Estatísticas oficiais<a class="headerlink" href="#estatisticas-oficiais" title="Link para este cabeçalho">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">listar_estatisticas</span></code> traz os números que o STF publica por ano, uma série por
@@ -1052,6 +1080,7 @@ O arquivo do movimento não traz total.</p></li>
 <li><a class="reference internal" href="#audiencias-publicas">Audiências públicas</a></li>
 <li><a class="reference internal" href="#pecas-dos-autos-eletronicos">Peças dos autos eletrônicos</a></li>
 <li><a class="reference internal" href="#informativos">Informativos</a></li>
+<li><a class="reference internal" href="#noticias">Notícias</a></li>
 <li><a class="reference internal" href="#estatisticas-oficiais">Estatísticas oficiais</a></li>
 </ul>
 </li>

@@ -66,6 +66,15 @@ Filtros de `InputListarFacetasSTF`, passados por `**kwargs`.
 * `buscar_em` (`Literal["ementa", "inteiro_teor"]`, padrão `'ementa'`). `ementa` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; `inteiro_teor` soma o inteiro teor, que o STF só tem, em regra, dos acórdãos julgados de 2012 em diante.
 * `base` (`Literal["acordaos", "decisoes"]`, padrão `'acordaos'`). `decisoes` são as monocráticas.
 
+<a id="inputlistarnoticiasstf"></a>
+
+### STF: `listar_noticias`
+
+Filtros de `InputListarNoticiasSTF`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
 <a id="inputcjsgtse"></a>
 
 ### TSE: `cjsg`

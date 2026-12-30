@@ -799,6 +799,59 @@ informativo. <code class="docutils literal notranslate"><span class="pre">resumo
 </div>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.listar_noticias">
+<span class="sig-name descname"><span class="pre">listar_noticias</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.listar_noticias" title="Link para esta definição">¶</a></dt>
+<dd><p>Lista as notícias do portal do STF, com o texto inteiro, da mais nova para a mais antiga.</p>
+<p>O portal tem notícias desde 22/01/2001: eram 65.550 em 27/12/2026, em páginas
+de 100. Sem termo nem período, são mais de 650 pedidos.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Palavras seguidas a procurar no título, no resumo e no texto
+(<code class="docutils literal notranslate"><span class="pre">&quot;ADI</span> <span class="pre">3510&quot;</span></code> acha <code class="docutils literal notranslate"><span class="pre">&quot;(ADI)</span> <span class="pre">3510&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;ADI</span> <span class="pre">3.510&quot;</span></code>). O portal
+acha as notícias com as palavras em qualquer lugar, e o método tira
+as que não as têm seguidas. <code class="docutils literal notranslate"><span class="pre">None</span></code> traz todas.</p></li>
+<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based da busca do portal; com <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, cada
+uma pode dar menos de 100 linhas. <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputlistarnoticiasstf"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputListarNoticiasSTF</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido.</p></li>
+<li><p><strong>ValidationError</strong> – Filtro inválido.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Data ilegível ou início depois do fim.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.InvalidJSONResponseError" title="juscraper.core.exceptions.InvalidJSONResponseError"><strong>InvalidJSONResponseError</strong></a> – Resposta sem a lista de notícias.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – Resposta sem a contagem, ou página dentro do
+    total vazia ou repetida.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página lida; <code class="docutils literal notranslate"><span class="pre">.resultado</span></code>
+    traz as notícias baixadas, com as que <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> tiraria.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><p><em>Uma linha por notícia</em> –</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">id_noticia</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code>, <code class="docutils literal notranslate"><span class="pre">titulo</span></code>, <code class="docutils literal notranslate"><span class="pre">resumo</span></code> (vazio em boa parte
+delas), <code class="docutils literal notranslate"><span class="pre">texto</span></code> (um parágrafo por linha) e <code class="docutils literal notranslate"><span class="pre">url</span></code>. A agenda do
+presidente saía como notícia e vem junto.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_noticias</span><span class="p">(</span><span class="s2">"ADI 3510"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">maio</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_noticias</span><span class="p">(</span><span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"01/05/2008"</span><span class="p">,</span> <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"31/05/2008"</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.session">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">session</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Session" title="(em Requests v2.34.2)"><span class="pre">Session</span></a></span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.session" title="Link para esta definição">¶</a></dt>
@@ -1538,6 +1591,42 @@ com ele, sem pedido.</p>
 </dd></dl>
 
 <dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputListarNoticiasSTF">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stf.schemas.</span></span><span class="sig-name descname"><span class="pre">InputListarNoticiasSTF</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PaginasMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">STFScraper.listar_noticias()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputListarNoticiasSTF.pesquisa">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">pesquisa</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NoneUsaOPadrao</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">''</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF.pesquisa" title="Link para esta definição">¶</a></dt>
+<dd><p>Palavras inteiras e seguidas, no título, no resumo ou no texto, sem diferença de acento, caixa nem pontuação.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputListarNoticiasSTF.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputListarNoticiasSTF.data_publicacao_inicio">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF.data_publicacao_inicio" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputListarNoticiasSTF.data_publicacao_fim">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_publicacao_fim</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF.data_publicacao_fim" title="Link para esta definição">¶</a></dt>
+<dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputListarNoticiasSTF.paginas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">paginas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">InteiroSemBool</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">InteiroSemBool</span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF.paginas" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.stf.audiencias_schemas.InputListarAudienciasSTF">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stf.audiencias_schemas.</span></span><span class="sig-name descname"><span class="pre">InputListarAudienciasSTF</span></span><a class="headerlink" href="#juscraper.courts.stf.audiencias_schemas.InputListarAudienciasSTF" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <a class="reference external" href="https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel" title="(em Pydantic v0.0.0)"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseModel</span></code></a></p>
@@ -1639,6 +1728,7 @@ com ele, sem pedido.</p>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_audiencias"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_audiencias()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_estatisticas"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_estatisticas()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_informativos"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_informativos()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_noticias"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_noticias()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.session"><code class="docutils literal notranslate"><span class="pre">STFScraper.session</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">STFScraper.set_download_path()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_decisoes"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_decisoes()</span></code></a></li>
@@ -1715,6 +1805,14 @@ com ele, sem pedido.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarInformativosSTF"><code class="docutils literal notranslate"><span class="pre">InputListarInformativosSTF</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF"><code class="docutils literal notranslate"><span class="pre">InputListarNoticiasSTF</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputListarNoticiasSTF.pesquisa</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF.retomada"><code class="docutils literal notranslate"><span class="pre">InputListarNoticiasSTF.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF.data_publicacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputListarNoticiasSTF.data_publicacao_inicio</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF.data_publicacao_fim"><code class="docutils literal notranslate"><span class="pre">InputListarNoticiasSTF.data_publicacao_fim</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarNoticiasSTF.paginas"><code class="docutils literal notranslate"><span class="pre">InputListarNoticiasSTF.paginas</span></code></a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#juscraper.courts.stf.audiencias_schemas.InputListarAudienciasSTF"><code class="docutils literal notranslate"><span class="pre">InputListarAudienciasSTF</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.audiencias_schemas.InputBaixarDocumentosAudienciasSTF"><code class="docutils literal notranslate"><span class="pre">InputBaixarDocumentosAudienciasSTF</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.stf.audiencias_schemas.InputBaixarDocumentosAudienciasSTF.audiencias"><code class="docutils literal notranslate"><span class="pre">InputBaixarDocumentosAudienciasSTF.audiencias</span></code></a></li>

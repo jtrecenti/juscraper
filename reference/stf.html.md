@@ -267,6 +267,49 @@ crie outro. Os filtros ficam por conta do pandas, como no exemplo.
 >>> penais = informativos[informativos["ramo_direito"].str.contains("Direito Penal", na=False)]
 ```
 
+#### listar_noticias(pesquisa=None, paginas=None, \*\*kwargs)
+
+Lista as notícias do portal do STF, com o texto inteiro, da mais nova para a mais antiga.
+
+O portal tem notícias desde 22/01/2001: eram 65.550 em 27/12/2026, em páginas
+de 100. Sem termo nem período, são mais de 650 pedidos.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Palavras seguidas a procurar no título, no resumo e no texto
+    (`"ADI 3510"` acha `"(ADI) 3510"` e `"ADI 3.510"`). O portal
+    acha as notícias com as palavras em qualquer lugar, e o método tira
+    as que não as têm seguidas. `None` traz todas.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based da busca do portal; com `pesquisa`, cada
+    uma pode dar menos de 100 linhas. `None` baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputlistarnoticiasstf) de `InputListarNoticiasSTF`.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
+  * **ValidationError** – Filtro inválido.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data ilegível ou início depois do fim.
+  * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta sem a lista de notícias.
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a contagem, ou página dentro do
+        total vazia ou repetida.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página lida; `.resultado`
+        traz as notícias baixadas, com as que `pesquisa` tiraria.
+* **Retorna:**
+  *Uma linha por notícia* –
+
+  `id_noticia`, `data_publicacao`,
+  : `data_hora_publicacao`, `titulo`, `resumo` (vazio em boa parte
+    delas), `texto` (um parágrafo por linha) e `url`. A agenda do
+    presidente saía como notícia e vem junto.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> df = stf.listar_noticias("ADI 3510")
+>>> maio = stf.listar_noticias(data_publicacao_inicio="01/05/2008", data_publicacao_fim="31/05/2008")
+```
+
 #### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
 
 Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
@@ -822,6 +865,30 @@ Filtros de `STFScraper.listar_estatisticas()`.
 Base: `EntradaEstrita`
 
 Filtros de `STFScraper.listar_informativos()`: nenhum, porque a planilha vem inteira.
+
+### *pydantic model* juscraper.courts.stf.schemas.InputListarNoticiasSTF
+
+Base: `PaginasMixin`, `DataPublicacaoMixin`, `RetomadaMixin`
+
+Filtros de `STFScraper.listar_noticias()`.
+
+#### *field* pesquisa *: NoneUsaOPadrao[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= ''*
+
+Palavras inteiras e seguidas, no título, no resumo ou no texto, sem diferença de acento, caixa nem pontuação.
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 ### *pydantic model* juscraper.courts.stf.audiencias_schemas.InputListarAudienciasSTF
 

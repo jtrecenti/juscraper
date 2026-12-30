@@ -1176,39 +1176,39 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 ### Tribunais Disponíveis
 
-| Tribunal   | Funcionalidades Disponíveis                                                                                                                                                                                                                            |
-|------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| STF        | baixar_acordaos, baixar_documento_audiencia, baixar_documentos_audiencias, baixar_peca, baixar_pecas, consultar_processos, contar_decisoes, listar_audiencias, listar_decisoes, listar_estatisticas, listar_facetas, listar_informativos, listar_pecas |
-| TSE        | cjsg, baixar_inteiro_teor, baixar_inteiros_teores                                                                                                                                                                                                      |
-| STM        | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas                                                                                                                              |
-| TJAC       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                                                                                |
-| TJAL       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                                                                                |
-| TJAM       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                                                                                |
-| TJBA       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                  |
-| TJCE       | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos                                                                                                                                                                                          |
-| TJDFT      | cjsg                                                                                                                                                                                                                                                   |
-| TJES       | cjsg, cjpg                                                                                                                                                                                                                                             |
-| TJGO       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                  |
-| TJMG       | cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos                                                                                                                                                        |
-| TJMS       | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos                                                                                                                                                 |
-| TJMT       | cjsg                                                                                                                                                                                                                                                   |
-| TJPA       | cjsg                                                                                                                                                                                                                                                   |
-| TJPB       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                  |
-| TJPE       | cpopg, cjsg, vinculos                                                                                                                                                                                                                                  |
-| TJPI       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                  |
-| TJPR       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                  |
-| TJRJ       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                  |
-| TJRN       | cjsg                                                                                                                                                                                                                                                   |
-| TJRO       | cjsg                                                                                                                                                                                                                                                   |
-| TJRR       | cjsg                                                                                                                                                                                                                                                   |
-| TJRS       | cjsg                                                                                                                                                                                                                                                   |
-| TJSC       | cjsg, baixar_acordao, baixar_acordaos, listar_diario                                                                                                                                                                                                   |
-| TJSP       | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_eproc, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas, vinculos                                                                |
-| TJTO       | cjsg, cjpg, baixar_acordao, baixar_acordaos, cjsg_ementa                                                                                                                                                                                               |
-| TRF1       | cpopg, cposg, vinculos                                                                                                                                                                                                                                 |
-| TRF3       | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos                                                                                                                                                                                          |
-| TRF5       | cpopg, vinculos                                                                                                                                                                                                                                        |
-| TRF6       | cpopg, vinculos                                                                                                                                                                                                                                        |
+| Tribunal   | Funcionalidades Disponíveis                                                                                                                                                                                                                                             |
+|------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| STF        | baixar_acordaos, baixar_documento_audiencia, baixar_documentos_audiencias, baixar_peca, baixar_pecas, consultar_processos, contar_decisoes, listar_audiencias, listar_decisoes, listar_estatisticas, listar_facetas, listar_informativos, listar_noticias, listar_pecas |
+| TSE        | cjsg, baixar_inteiro_teor, baixar_inteiros_teores                                                                                                                                                                                                                       |
+| STM        | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas                                                                                                                                               |
+| TJAC       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                                                                                                 |
+| TJAL       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                                                                                                 |
+| TJAM       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                                                                                                 |
+| TJBA       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                                   |
+| TJCE       | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos                                                                                                                                                                                                           |
+| TJDFT      | cjsg                                                                                                                                                                                                                                                                    |
+| TJES       | cjsg, cjpg                                                                                                                                                                                                                                                              |
+| TJGO       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                                   |
+| TJMG       | cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos                                                                                                                                                                         |
+| TJMS       | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos                                                                                                                                                                  |
+| TJMT       | cjsg                                                                                                                                                                                                                                                                    |
+| TJPA       | cjsg                                                                                                                                                                                                                                                                    |
+| TJPB       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                                   |
+| TJPE       | cpopg, cjsg, vinculos                                                                                                                                                                                                                                                   |
+| TJPI       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                                   |
+| TJPR       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                                   |
+| TJRJ       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                                                                                   |
+| TJRN       | cjsg                                                                                                                                                                                                                                                                    |
+| TJRO       | cjsg                                                                                                                                                                                                                                                                    |
+| TJRR       | cjsg                                                                                                                                                                                                                                                                    |
+| TJRS       | cjsg                                                                                                                                                                                                                                                                    |
+| TJSC       | cjsg, baixar_acordao, baixar_acordaos, listar_diario                                                                                                                                                                                                                    |
+| TJSP       | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_eproc, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas, vinculos                                                                                 |
+| TJTO       | cjsg, cjpg, baixar_acordao, baixar_acordaos, cjsg_ementa                                                                                                                                                                                                                |
+| TRF1       | cpopg, cposg, vinculos                                                                                                                                                                                                                                                  |
+| TRF3       | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos                                                                                                                                                                                                           |
+| TRF5       | cpopg, vinculos                                                                                                                                                                                                                                                         |
+| TRF6       | cpopg, vinculos                                                                                                                                                                                                                                                         |
 
 ### Agregadores Disponíveis
 
@@ -1311,7 +1311,7 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 # STF: Supremo Tribunal Federal
 
-O que o juscraper coleta do STF: PDFs de acórdãos, um documento de audiência pública, documentos de audiências públicas, PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, audiências públicas, decisões, estatísticas oficiais, quantas por classe, ministro e UF, julgados dos Informativos e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do STF: PDFs de acórdãos, um documento de audiência pública, documentos de audiências públicas, PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, audiências públicas, decisões, estatísticas oficiais, quantas por classe, ministro e UF, julgados dos Informativos, notícias do tribunal e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -1339,6 +1339,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | [`listar_estatisticas`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_estatisticas)                   | Lista as estatísticas oficiais do STF por ano, uma série por chamada, num pedido só.                     |
 | [`listar_facetas`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_facetas)                             | Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.  |
 | [`listar_informativos`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_informativos)                   | Lista os julgados de todos os Informativos do STF, desde o nº 1, de agosto de 1995.                      |
+| [`listar_noticias`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_noticias)                           | Lista as notícias do portal do STF, com o texto inteiro, da mais nova para a mais antiga.                |
 | [`listar_pecas`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_pecas)                                 | Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.                 |
 
 ## O site que o juscraper consulta
@@ -1850,6 +1851,34 @@ informativos[recente & tributario & (informativos["repercussao_geral"] == "Sim")
 - **O que falta na fonte.** Onze números não estão na planilha (124, 139, 154, 169,
   184, 199, 420, 447, 653, 683 e 685), e um julgado está sem data (RE 1.417.155).
   O mesmo processo pode aparecer em vários informativos.
+
+## Notícias
+
+`listar_noticias` traz as notícias do portal do STF, com o texto inteiro, da mais nova
+para a mais antiga. A primeira é de 22/01/2001; em 27/12/2026, eram 65.550.
+
+```python
+sobre_a_adi = stf.listar_noticias("ADI 3510")
+
+de_maio = stf.listar_noticias(data_publicacao_inicio="01/05/2008", data_publicacao_fim="31/05/2008")
+```
+
+- **Como o termo é procurado.** As palavras têm de aparecer inteiras e seguidas, no título,
+  no resumo ou no texto, sem diferença de acento, caixa nem pontuação: `"ADI 3510"` acha
+  `(ADI) 3510` e `ADI 3.510`. O portal só sabe procurar as palavras soltas; o raspador baixa
+  o que ele acha e tira o que sobra. Por isso, vêm mais notícias do que saem na tabela.
+- **Ordinal pede período.** Para o portal, “1ª Turma” e “1a Turma” são buscas diferentes, e
+  as notícias usam as duas grafias. O raspador pede só o número e confere aqui, sem perder
+  nenhuma, mas baixa muito mais: 9.215 notícias para `"1ª Turma"` no portal inteiro (93
+  pedidos, em 29/12/2026). Com o período, são poucos.
+- **Vários processos numa frase.** `"ADPF 931"` não acha `(ADPFs) 930 e 931`. Para não
+  perder esses casos, procure só o número (`"931"`) e confira o que veio.
+- **Sem termo, informe o período.** Vêm 100 notícias por pedido. Um trimestre de 2021 levou
+  10 segundos (573 notícias, 6 pedidos); o portal inteiro são mais de 650 pedidos, cerca de
+  20 minutos no intervalo padrão.
+- **A agenda do presidente vem junto.** O portal a publicava como notícia, desde 2001. Em
+  2021, cada compromisso é um item, muitos só com o título “Despachos.” e sem texto: 147
+  das 573 do último trimestre. Tire essas linhas antes de contar notícias.
 
 ## Estatísticas oficiais
 
@@ -9228,6 +9257,15 @@ Filtros de `InputListarFacetasSTF`, passados por `**kwargs`.
 * `buscar_em` (`Literal["ementa", "inteiro_teor"]`, padrão `'ementa'`). `ementa` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; `inteiro_teor` soma o inteiro teor, que o STF só tem, em regra, dos acórdãos julgados de 2012 em diante.
 * `base` (`Literal["acordaos", "decisoes"]`, padrão `'acordaos'`). `decisoes` são as monocráticas.
 
+<a id="inputlistarnoticiasstf"></a>
+
+### STF: `listar_noticias`
+
+Filtros de `InputListarNoticiasSTF`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
 <a id="inputcjsgtse"></a>
 
 ### TSE: `cjsg`
@@ -14750,6 +14788,16 @@ Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a l
 
 *Fonte:* [#481](https://github.com/jtrecenti/juscraper/issues/481) (aberta, novembro de 2026).
 
+### Busca com aspas que perde a sigla entre parênteses
+
+**O que o sistema faz.** O portal de notícias do STF aceita aspas para procurar uma expressão exata. Só que as notícias costumam escrever a sigla do processo entre parênteses, “(ADI) 3510”, e às vezes o número com ponto, “RE 349.703”. Para o portal, nada disso é igual a “ADI 3510”.
+
+**Por que passa despercebido.** A busca com aspas parece a mais precisa, e traz notícias que são mesmo do processo. Nada indica que outras ficaram de fora.
+
+**O efeito na pesquisa.** Em 27/12/2026, a busca por “ADI 3510” entre aspas, o caso das células-tronco, achou 66 notícias. Sem as aspas, e descartadas as que só têm as duas palavras em lugares diferentes do texto, são 130. Quem mede a atenção dada a um caso pela busca com aspas conta a metade.
+
+*Fonte:* [#1583](https://github.com/jtrecenti/juscraper/pull/1583) (medições de 27/12/2026). O `listar_noticias` manda as palavras soltas ao portal e confere aqui se elas estão seguidas, sem contar parênteses nem pontos.
+
 ### Processo que aparece na busca e só abre com senha
 
 **O que o sistema faz.** No primeiro grau do eSAJ do TJCE, a busca pelo número de um processo restrito devolve a lista com o processo, como se ele fosse público. Ao abrir o processo, o portal mostra, com sinal de sucesso, um formulário que pede a senha, sem número, partes nem movimentações. O TJSP, no mesmo caso, responde que não há informações sobre o processo.
@@ -15849,6 +15897,49 @@ crie outro. Os filtros ficam por conta do pandas, como no exemplo.
 >>> penais = informativos[informativos["ramo_direito"].str.contains("Direito Penal", na=False)]
 ```
 
+#### listar_noticias(pesquisa=None, paginas=None, \*\*kwargs)
+
+Lista as notícias do portal do STF, com o texto inteiro, da mais nova para a mais antiga.
+
+O portal tem notícias desde 22/01/2001: eram 65.550 em 27/12/2026, em páginas
+de 100. Sem termo nem período, são mais de 650 pedidos.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Palavras seguidas a procurar no título, no resumo e no texto
+    (`"ADI 3510"` acha `"(ADI) 3510"` e `"ADI 3.510"`). O portal
+    acha as notícias com as palavras em qualquer lugar, e o método tira
+    as que não as têm seguidas. `None` traz todas.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based da busca do portal; com `pesquisa`, cada
+    uma pode dar menos de 100 linhas. `None` baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](filtros.html.md#inputlistarnoticiasstf) de `InputListarNoticiasSTF`.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
+  * **ValidationError** – Filtro inválido.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data ilegível ou início depois do fim.
+  * [**InvalidJSONResponseError**](reference/excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta sem a lista de notícias.
+  * [**PaginaInesperadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a contagem, ou página dentro do
+        total vazia ou repetida.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página lida; `.resultado`
+        traz as notícias baixadas, com as que `pesquisa` tiraria.
+* **Retorna:**
+  *Uma linha por notícia* –
+
+  `id_noticia`, `data_publicacao`,
+  : `data_hora_publicacao`, `titulo`, `resumo` (vazio em boa parte
+    delas), `texto` (um parágrafo por linha) e `url`. A agenda do
+    presidente saía como notícia e vem junto.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> df = stf.listar_noticias("ADI 3510")
+>>> maio = stf.listar_noticias(data_publicacao_inicio="01/05/2008", data_publicacao_fim="31/05/2008")
+```
+
 #### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
 
 Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
@@ -16404,6 +16495,30 @@ Filtros de `STFScraper.listar_estatisticas()`.
 Base: `EntradaEstrita`
 
 Filtros de `STFScraper.listar_informativos()`: nenhum, porque a planilha vem inteira.
+
+### *pydantic model* juscraper.courts.stf.schemas.InputListarNoticiasSTF
+
+Base: `PaginasMixin`, `DataPublicacaoMixin`, `RetomadaMixin`
+
+Filtros de `STFScraper.listar_noticias()`.
+
+#### *field* pesquisa *: NoneUsaOPadrao[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= ''*
+
+Palavras inteiras e seguidas, no título, no resumo ou no texto, sem diferença de acento, caixa nem pontuação.
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* data_publicacao_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+#### *field* data_publicacao_fim *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+#### *field* paginas *: InteiroSemBool | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[InteiroSemBool] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 ### *pydantic model* juscraper.courts.stf.audiencias_schemas.InputListarAudienciasSTF
 
