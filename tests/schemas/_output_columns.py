@@ -630,7 +630,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     def baixar(*entrada: Any) -> pd.DataFrame:
         raspador = jus.scraper(tribunal)
         tabela = pd.DataFrame(_parser(tribunal, origem, leitura)(*entrada))
-        for nome in DOCUMENTOS:
+        for nome in (*DOCUMENTOS, "_baixar_acordao"):  # o STF não tem o singular público
             setattr(raspador, nome, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote
@@ -660,6 +660,7 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("tjdft", "cjsg"): "repassa cada registro do JSON da API com 5 chaves renomeadas; extra='allow' é o contrato",
     ("tse", "cjsg"): "repassa cada registro do JSON da API com 7 chaves renomeadas; extra='allow' é o contrato",
     ("stf", "listar_decisoes"): "repassa o _source da API com 6 chaves renomeadas; extra='allow' é o contrato",
+    ("stf", "baixar_acordaos"): "repassa a tabela do listar_decisoes, com o _source da API; extra='allow' é o contrato",
     ("datajud", "listar_processos"): "repassa o _source do Elasticsearch; extra='allow' é o contrato",
     ("comunica_cnj", "listar_comunicacoes"): "repassa os itens do JSON da API; extra='allow' é o contrato",
     ("cnj", "listar_justica_em_numeros"): "uma coluna por indicador da base, mais de 1.300; extra='allow' é o contrato",

@@ -1133,6 +1133,16 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 *Fonte:* conferência de 27/12/2026, só do ano de 2006. O juscraper devolve o total da busca em `contar_decisoes`, e a página do STF traz o aviso.
 
+### Acórdãos do STF que recebem o PDF de outro
+
+**O que o sistema faz.** Nos acórdãos antigos, o endereço do PDF que a busca do STF informa leva só a classe e o número do processo. Quando o mesmo processo tem mais de um acórdão da mesma classe, o endereço é igual para todos, e o portal responde sempre o mesmo PDF. O ACO 312 AgR tem acórdãos de 1983, 2003 e 2007, e vem sempre o de 20/02/2003. A AP 252 tem um de 1978 e outro de 1979, e vem o de 31/10/1979.
+
+**Por que passa despercebido.** O PDF vem inteiro, da classe e do número pedidos. Só a data do julgamento, na primeira página, mostra que é outro.
+
+**O efeito na pesquisa.** O voto lido ou classificado pode ser de outro julgamento. Em 1.198 acórdãos de ACO, Inq e AP julgados até 2011, 11 dividiam o endereço com outro.
+
+*Fonte:* sondagem de 27/12/2026. O `baixar_acordaos` do juscraper avisa quando a tabela traz os acórdãos que dividem o endereço; quando ela traz só um deles, não há como saber.
+
 ### Operadores antigos que a busca do STF lê como palavras
 
 **O que o sistema faz.** Artigos e manuais trazem buscas com `adj3` e `prox1`, operadores que limitam a distância entre as palavras. A busca atual do STF não os conhece e procura "adj3" no texto da decisão. Hoje, a distância se escreve depois das aspas: `"direito saúde"~3`.
