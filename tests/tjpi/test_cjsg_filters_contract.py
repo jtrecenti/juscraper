@@ -122,6 +122,7 @@ def _registrar_junho() -> None:
 
 
 @responses.activate
+@pytest.mark.usefixtures("pausas")
 def test_nome_antigo_faz_a_mesma_busca_com_aviso():
     """``data_julgamento_*`` filtrava a publicação (#1454): o nome antigo dá o mesmo pedido e a mesma tabela."""
     _registrar_junho()
