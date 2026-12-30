@@ -52,6 +52,7 @@ ACEITA_SEM_CRITERIO: dict[tuple[str, str], str] = dict.fromkeys(
         ("tjsc", "cjsg"),
         ("tjsp", "cjsg"),
         ("tjto", "cjsg"),
+        ("falcao", "contar_por_tribunal"),
         ("falcao", "listar_decisoes"),
     ),
     _SONDAGEM,

@@ -49,6 +49,11 @@ Cenarios capturados (busca ``"dano moral"``, 5 documentos por pagina):
                               ``acordaos`` (relatores e prioridades cortados)
                               e em ``recursorevista`` (só relatores cortados).
                               Gravadas como vieram.
+    acordaos_nov_2026.json  — a mesma resposta com o período de 01 a
+                              30/11/2026, para ``contar_por_tribunal`` (em
+                              ``samples/contar_por_tribunal/``): o TRT14 e o
+                              TRT16 vêm com zero. Ficam só as listas
+                              ``colecao`` e ``tribunal``.
 
 A querystring vem de
 ``juscraper.aggregators.falcao.download.build_pesquisa_params``, a mesma
@@ -76,10 +81,11 @@ from juscraper.aggregators.falcao.download import (
     SEARCH_URL,
     FalhaPassageiraDoBackendError,
     build_pesquisa_params,
+    params_da_contagem,
     params_das_listas,
     verificar_resposta,
 )
-from juscraper.aggregators.falcao.schemas import COLECOES, InputListarDecisoesFalcao
+from juscraper.aggregators.falcao.schemas import COLECOES, InputContarPorTribunalFalcao, InputListarDecisoesFalcao
 from juscraper.core.exceptions import BuscaRecusadaError
 from tests.fixtures.capture._util import dump, samples_dir_for
 
@@ -92,6 +98,7 @@ PAUSA = 3.0
 TENTATIVAS = 10
 COLECOES_DAS_LISTAS = ("acordaos", "recursorevista")
 ARQUIVO_400 = "erro_400_passageiro.json"
+ARQUIVO_CONTAGEM = "acordaos_nov_2026.json"
 
 # Os campos de inteiro teor (``textoAcordao``, ``textoSentenca``,
 # ``conteudoDecisao``, ``highlight*``) tem dezenas de kB por documento, com
@@ -215,6 +222,17 @@ def _capture(session: requests.Session, session_id: str, dest: Path, cenario: Ce
     logger.info("[falcao] wrote %s (%s docs, quantidadeTotal=%s)", cenario.arquivo, len(body['documentos']), total)
 
 
+def _capture_contagem(session: requests.Session, session_id: str, dest: Path) -> None:
+    inp = InputContarPorTribunalFalcao(data_juntada_inicio="2026-11-01", data_juntada_fim="2026-11-30")
+    body = _pedir(session, params_da_contagem(inp, session_id=session_id), dest, url=FILTROS_URL).json()
+    body["filtrosDisponiveis"] = [
+        lista for lista in body["filtrosDisponiveis"] if lista["nomeDoFiltro"] in {"colecao", "tribunal"}
+    ]
+    destino = samples_dir_for("falcao", endpoint="contar_por_tribunal")
+    dump(destino / ARQUIVO_CONTAGEM, json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8"))
+    logger.info("[falcao] wrote %s", ARQUIVO_CONTAGEM)
+
+
 def main() -> None:
     """Capture os cenários pedidos na linha de comando (pelo nome do arquivo), ou todos."""
     dest = samples_dir_for("falcao", endpoint="pesquisa")
@@ -232,7 +250,7 @@ def main() -> None:
     cenarios.extend(_TEXTOS_INTEIROS)
     pedidos = set(sys.argv[1:])
     listas = {f"opcoes_{colecao}.json": colecao for colecao in COLECOES_DAS_LISTAS}
-    if desconhecidos := pedidos - {cenario.arquivo for cenario in cenarios} - set(listas):
+    if desconhecidos := pedidos - {cenario.arquivo for cenario in cenarios} - set(listas) - {ARQUIVO_CONTAGEM}:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")
     cenarios = [cenario for cenario in cenarios if not pedidos or cenario.arquivo in pedidos]
     for i, cenario in enumerate(cenarios):
@@ -245,6 +263,9 @@ def main() -> None:
             resp = _pedir(session, params_das_listas(colecao, session_id=session_id), dest, url=FILTROS_URL)
             dump(dest / arquivo, resp.content)
             logger.info("[falcao] wrote %s", arquivo)
+    if not pedidos or ARQUIVO_CONTAGEM in pedidos:
+        time.sleep(PAUSA)
+        _capture_contagem(session, session_id, dest)
 
     logger.info("[falcao] all samples written to %s", dest)
 

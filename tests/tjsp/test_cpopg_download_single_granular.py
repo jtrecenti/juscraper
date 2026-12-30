@@ -23,7 +23,7 @@ from juscraper.courts._esaj.processo import MarcacaoInesperadaError
 from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
 from juscraper.courts._esaj.tentativas import TIMEOUT as _TIMEOUT
 from juscraper.utils import consulta_em_lote as _laco_de_itens
-from tests._helpers import load_sample
+from tests._helpers import load_sample, relogio_do_intervalo
 
 CNJ = "1000000-00.2024.8.26.0001"
 CNJ_LIMPO = "10000000020248260001"
@@ -79,19 +79,19 @@ def _sopa_recebida(extrair: Mock) -> str:
 
 @pytest.fixture
 def contexto(tmp_path, mocker):
-    # As esperas entre tentativas (``_tentativas``); sozinho, sem o intervalo do lote, o processo não espera antes.
-    pausa = mocker.patch("time.sleep")
+    # As esperas entre tentativas (``_tentativas``) e entre pedidos, com o relógio parado; a primeira busca não espera.
+    pausas = relogio_do_intervalo(mocker)
     sessao = Mock()
     resposta = _documento("Busca com acentuação")
     sessao.get.return_value = resposta
     extrair = Mock(return_value=LINKS[:1])
     diretorio = tmp_path / "cpopg" / CNJ_LIMPO
-    return sessao, resposta, extrair, pausa, diretorio
+    return sessao, resposta, extrair, pausas, diretorio
 
 
 def test_link_unico_salva_busca_sem_requisicao_adicional(tmp_path, contexto):
-    sessao, resposta, extrair, pausa, diretorio = contexto
-    resultado = _baixar_um(sessao, tmp_path, 0.2, extrair)
+    sessao, resposta, extrair, pausas, diretorio = contexto
+    resultado = _baixar_um(sessao, tmp_path, 0.25, extrair)
     assert resultado == str(diretorio)
     assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == resposta.text
     sessao.get.assert_called_once_with(BASE + "cpopg/search.do", params={
@@ -104,26 +104,26 @@ def test_link_unico_salva_busca_sem_requisicao_adicional(tmp_path, contexto):
         "dadosConsulta.tipoNuProcesso": "UNIFICADO",
     }, timeout=_TIMEOUT)
     assert _sopa_recebida(extrair) == resposta.text
-    pausa.assert_not_called()
+    assert pausas == []
 
 
 def test_status_da_busca_nao_e_verificado(tmp_path, contexto):
-    sessao, resposta, extrair, pausa, diretorio = contexto
+    sessao, resposta, extrair, pausas, diretorio = contexto
     resposta.status_code = 503
-    _baixar_um(sessao, tmp_path, 0.2, extrair)
+    _baixar_um(sessao, tmp_path, 0.25, extrair)
     assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == resposta.text
     assert sessao.get.call_count == 1
-    pausa.assert_not_called()
+    assert pausas == []
 
 
 def test_cache_html_e_respeitado_antes_da_busca(tmp_path, contexto):
-    sessao, _, extrair, pausa, diretorio = contexto
+    sessao, _, extrair, pausas, diretorio = contexto
     diretorio.mkdir(parents=True)
     (diretorio / "existente.html").write_text("cache", encoding="utf-8")
-    assert _baixar_um(sessao, tmp_path, 0.2, extrair) == str(diretorio)
+    assert _baixar_um(sessao, tmp_path, 0.25, extrair) == str(diretorio)
     sessao.get.assert_not_called()
     extrair.assert_not_called()
-    pausa.assert_not_called()
+    assert pausas == []
 
 
 def test_varios_links_baixam_html_individual_em_ordem(tmp_path, contexto):
@@ -138,21 +138,21 @@ def test_varios_links_baixam_html_individual_em_ordem(tmp_path, contexto):
 
 def test_busca_sem_links_nao_repete_busca(tmp_path, contexto):
     """A página do processo sem link é marcação que o código não lê: nova busca daria o mesmo."""
-    sessao, _, extrair, pausa, diretorio = contexto
+    sessao, _, extrair, pausas, diretorio = contexto
     extrair.return_value = []
     with pytest.raises(MarcacaoInesperadaError, match="nenhum link de processo"):
-        _baixar_um(sessao, tmp_path, 0.2, extrair)
+        _baixar_um(sessao, tmp_path, 0.25, extrair)
     assert sessao.get.call_count == 1
     assert list(diretorio.iterdir()) == []
-    pausa.assert_not_called()
+    assert pausas == []
 
 
 def test_link_sem_codigo_para_sem_repetir_a_busca(tmp_path, contexto):
     """O link sem ``processo.codigo`` sai como no cposg (``PaginaInesperadaError``) e não muda com nova busca."""
-    sessao, _, extrair, pausa, diretorio = contexto
+    sessao, _, extrair, pausas, diretorio = contexto
     extrair.return_value = ["/cpopg/show.do?processo.foro=346"]
     with pytest.raises(MarcacaoInesperadaError, match="sem o código") as excinfo:
-        _baixar_um(sessao, tmp_path, 0.2, extrair)
+        _baixar_um(sessao, tmp_path, 0.25, extrair)
     erro = excinfo.value
     assert (erro.tribunal, erro.etapa) == ("TJSP", "cpopg search.do")
     assert f"busca de {CNJ_LIMPO} listou processos" in str(erro)
@@ -160,7 +160,7 @@ def test_link_sem_codigo_para_sem_repetir_a_busca(tmp_path, contexto):
     assert motivo_do_processo(erro) == "resposta_inesperada"
     assert sessao.get.call_count == 1
     assert list(diretorio.iterdir()) == []
-    pausa.assert_not_called()
+    assert pausas == []
 
 
 def test_callback_ausente_usa_os_links_da_busca(tmp_path, contexto):
@@ -173,24 +173,24 @@ def test_callback_ausente_usa_os_links_da_busca(tmp_path, contexto):
 
 
 def test_bloqueio_por_consultas_simultaneas_espera_e_repete_busca(tmp_path, contexto):
-    sessao, resposta, extrair, pausa, diretorio = contexto
+    sessao, resposta, extrair, pausas, diretorio = contexto
     bloqueio = Mock(text=load_sample("tjsp", "cpopg/search_consultas_simultaneas.html"), status_code=200)
     sessao.get.side_effect = [bloqueio, bloqueio, resposta]
-    _baixar_um(sessao, tmp_path, 0.2, extrair)
+    _baixar_um(sessao, tmp_path, 0.25, extrair)
     # Recuo progressivo com piso de 1 segundo; o callback só vê a busca boa.
-    assert pausa.call_args_list == [call(1), call(2)]
+    assert pausas == [1, 2]
     assert _sopa_recebida(extrair) == resposta.text
     assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == resposta.text
 
 
 def test_bloqueio_persistente_levanta_erro(tmp_path, contexto):
-    sessao, _, extrair, pausa, diretorio = contexto
+    sessao, _, extrair, pausas, diretorio = contexto
     sessao.get.return_value = Mock(text="Foram identificadas multiplas consultas simultâneas.", status_code=200)
     with pytest.raises(RuntimeError, match="consultas simultâneas"):
-        _baixar_um(sessao, tmp_path, 0.2, extrair)
+        _baixar_um(sessao, tmp_path, 0.25, extrair)
     assert sessao.get.call_count == 5
     # Sem espera depois da última tentativa: nada viria depois dela.
-    assert pausa.call_args_list == [call(1), call(2), call(4), call(8)]
+    assert pausas == [1, 2, 4, 8]
     extrair.assert_not_called()
     assert list(diretorio.iterdir()) == []
 
@@ -200,7 +200,7 @@ def test_excecao_depois_de_bloqueio_prevalece_no_erro_final(tmp_path, contexto):
     bloqueio = Mock(text="Foram identificadas multiplas consultas simultâneas.", status_code=200)
     sessao.get.side_effect = [bloqueio] * 4 + [requests.ConnectionError("rede")]
     with pytest.raises(RuntimeError, match="último erro: rede") as erro:
-        _baixar_um(sessao, tmp_path, 0.2, extrair)
+        _baixar_um(sessao, tmp_path, 0.25, extrair)
     assert isinstance(erro.value.__cause__, requests.ConnectionError)
 
 
@@ -216,14 +216,14 @@ def test_lista_com_um_processo_baixa_o_show_do(tmp_path, contexto):
 
 @pytest.mark.parametrize("erro", [requests.ConnectionError("rede"), requests.ReadTimeout("prazo")])
 def test_cinco_falhas_de_rede_levantam_erro_com_diretorio_vazio(tmp_path, contexto, erro):
-    sessao, _, extrair, pausa, diretorio = contexto
+    sessao, _, extrair, pausas, diretorio = contexto
     sessao.get.side_effect = erro
     with pytest.raises(RuntimeError, match="5 tentativas") as excinfo:
-        _baixar_um(sessao, tmp_path, 0.2, extrair)
+        _baixar_um(sessao, tmp_path, 0.25, extrair)
     assert excinfo.value.__cause__ is erro
     assert sessao.get.call_count == 5
     # Uma entre cada par de tentativas; nenhuma depois da última.
-    assert pausa.call_args_list == [call(0.2)] * 4
+    assert pausas == [0.25] * 4
     assert list(diretorio.iterdir()) == []
     extrair.assert_not_called()
 
@@ -240,29 +240,29 @@ def test_cinco_falhas_de_rede_levantam_erro_com_diretorio_vazio(tmp_path, contex
 ])
 def test_erro_que_nao_e_passageiro_nao_repete_a_busca(tmp_path, contexto, erro, motivo):
     """Fora a falha passageira (rede, status retentável, bloqueio, página de outro tipo), nova busca dá o mesmo."""
-    sessao, _, extrair, pausa, diretorio = contexto
+    sessao, _, extrair, pausas, diretorio = contexto
     sessao.get.side_effect = erro
     with pytest.raises(type(erro)) as excinfo:
-        _baixar_um(sessao, tmp_path, 0.2, extrair)
+        _baixar_um(sessao, tmp_path, 0.25, extrair)
     assert excinfo.value is erro
     assert motivo_do_processo(excinfo.value) == motivo
     assert sessao.get.call_count == 1
-    pausa.assert_not_called()
+    assert pausas == []
     assert list(diretorio.iterdir()) == []
     extrair.assert_not_called()
 
 
 def test_show_do_fora_do_formato_repete_a_busca(tmp_path, contexto):
     """A página de erro do eSAJ com HTTP 200 no ``show.do`` costuma passar ao refazer a busca."""
-    sessao, resposta, extrair, pausa, diretorio = contexto
+    sessao, resposta, extrair, pausas, diretorio = contexto
     extrair.return_value = LINKS
     erro = Mock(text="<html>Não foi possível executar esta operação</html>", status_code=200)
     sessao.get.side_effect = [resposta, erro, resposta, _documento("Decisão"), _documento("Petição")]
-    _baixar_um(sessao, tmp_path, 0.2, extrair)
+    _baixar_um(sessao, tmp_path, 0.25, extrair)
     assert [chamada.args[0] for chamada in sessao.get.call_args_list] == [
         BASE + "cpopg/search.do", URLS_DOCUMENTOS[0], BASE + "cpopg/search.do", *URLS_DOCUMENTOS,
     ]
-    assert pausa.call_args_list == [call(0.2)]
+    assert pausas == [0.25] * 4  # entre os cinco pedidos; a da nova tentativa já é a do intervalo
     assert sorted(f.name for f in diretorio.iterdir()) == [f"{CNJ_LIMPO}_PRIMEIRO.html", f"{CNJ_LIMPO}_SEGUNDO.html"]
 
 
@@ -281,19 +281,19 @@ def test_busca_parseada_uma_vez(tmp_path, contexto, mocker):
 
 def test_falha_parcial_repete_busca_sem_refazer_o_documento_completo(tmp_path, contexto):
     """A nova tentativa refaz a busca, que reabre o processo na sessão, e só o documento que faltou."""
-    sessao, resposta, extrair, pausa, diretorio = contexto
+    sessao, resposta, extrair, pausas, diretorio = contexto
     extrair.return_value = LINKS
     sessao.get.side_effect = [
         resposta, _documento("Decisão"), Mock(status_code=500),
         resposta, _documento("Petição"),
     ]
-    _baixar_um(sessao, tmp_path, 0.2, extrair)
+    _baixar_um(sessao, tmp_path, 0.25, extrair)
     assert [chamada.args[0] for chamada in sessao.get.call_args_list] == [
         BASE + "cpopg/search.do", *URLS_DOCUMENTOS, BASE + "cpopg/search.do", URLS_DOCUMENTOS[1],
     ]
     assert (diretorio / f"{CNJ_LIMPO}_PRIMEIRO.html").read_text(encoding="utf-8") == _processo("Decisão")
     assert (diretorio / f"{CNJ_LIMPO}_SEGUNDO.html").read_text(encoding="utf-8") == _processo("Petição")
-    assert pausa.call_args_list == [call(0.2)]
+    assert pausas == [0.25] * 4  # entre os cinco pedidos; a da nova tentativa já é a do intervalo
 
 
 @pytest.mark.parametrize("nova_busca", ["sem_informacoes", "sem_o_primeiro"])
