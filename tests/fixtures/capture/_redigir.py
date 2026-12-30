@@ -21,7 +21,10 @@ _OAB = re.compile(rb"(\bOAB[\s:/\-]*(?:(?:" + _UF + rb")[\s:/\-]*)?(?:n[^\d\s]{0
 # O traço em ASCII, em UTF-8 (en e em dash) e em entidade HTML.
 _TRACO = rb"(?:-|\xe2\x80[\x93\x94]|&[nm]dash;|&#821[12];)"
 _OAB_ENTRE_PARENTESES = re.compile(rb"(\(\s*(?:" + _UF + rb")\s*" + _TRACO + rb"\s*)(\d[\d.]{2,})(?=-?[A-Z]?\s*\))")
-_OAB_NUMERO_E_UF = re.compile(rb"(\()(\d{3,6})(?=/(?:" + _UF + rb")\))")
+# O STF junta as inscrições do mesmo advogado e varia o formato: "FULANO (40645/BA, 01503/A/DF, DF024774/)".
+_OAB_NUMERO_E_UF = re.compile(
+    rb"([(,]\s*(?:" + _UF + rb"|[A-Z])?)(\d[\d.]{2,})(?=[- ]?[A-Z]?/(?:[A-Z]/)?(?:" + _UF + rb")?/?\s*[,)])"
+)
 _EMAIL = re.compile(rb"(?<![\w.+-])[\w.+-]+@[\w-]+\.[\w.-]*\w")
 # PDFs de peça, de sentença e de inteiro teor, que viram o fictício. O do TSE vem num envelope multipart, que fica.
 PDFS_DE_PROCESSO = (

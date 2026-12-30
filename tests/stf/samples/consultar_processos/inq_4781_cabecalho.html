@@ -1,0 +1,274 @@
+
+<!DOCTYPE html>
+<html lang="pt-br">
+<head><script src="/common.js?single"></script>
+    <meta http-equiv="X-UA-Compatible" content="IE=EmulateIE10">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supremo Tribunal Federal</title>
+    <link href="/assets/styles/custom.css" rel="stylesheet">
+    <link href="/assets/styles/bootstrap.css" rel="stylesheet">
+    <link href="/assets/styles/bundle.css" rel="stylesheet">
+    <link href="/assets/styles/processo/processo.css" rel="stylesheet">
+    <link href="/assets/styles/processo/processo-impressao.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.0.13/css/all.css">
+</head>
+<body>
+	<div id="main" class="container-fluid p-0">
+        <section id="conteudo" class="container-fluid m-0 p-0 m-r-8 m-l-8">
+            <div class="container center-block p-0" id="dados-processo">
+                
+<div id="texto-pagina-interna-wrapper" class="col-12 m-0 p-xs-0 p-sm-8">
+    <div id="texto-pagina-interna" class="p-l-xs-0 p-r-xs-0">
+        <div class="texto m-0">
+            <div class="col-md-12 p-0 p-l-xs-16 p-r-xs-16 m-t-16">
+                <div class="card m-b-48 card-lista-processo">
+                    
+                    <div class="titulo-processo m-0">
+                    
+                        <div class="col-md-4">
+                            <div class="processo-titulo m-b-8">
+                                Inq&nbsp;4781
+                                <div>
+                                    <span class="badge bg-primary">Processo Eletrônico</span>
+                                    <span class="badge bg-danger">Sigiloso</span>
+                                    
+                                </div>
+                                <input type="hidden" id="incidente" value="5651823">
+                                <input type="hidden" id="classe-numero-processo" value="Inq 4781">
+                                <input type="hidden" id="peca" value="P">
+                                <input type="hidden" id="meio" value="E">
+                            </div>
+                            <div class="processo-rotulo">Número Único: 0019074-87.2019.1.00.0000</div>
+                        </div>
+                        <div class="col-md-8 btn-group__wrapper">
+                            <div class="btn-group">
+                                
+                                <button type="button" class="btn btn-default btn-primary-spacing" aria-label="dje" id="btn-dje">
+                                    <span aria-hidden="true">Dje</span>
+                                </button>
+                                <button type="button" class="btn btn-default btn-primary-spacing" aria-label="jurisprudencia" id="btn-jurisprudencia">
+                                    <span aria-hidden="true">Jurisprudência</span>
+                                </button>
+                                <button type="button" class="btn btn-default btn-primary-spacing" aria-label="pecas" id="btn-pecas">
+                                    <span aria-hidden="true"> Peças</span>
+                                </button>
+                                <button type="button" class="btn btn-default btn-primary-spacing" aria-label="push" id="btn-push">
+                                    <span aria-hidden="true"> Push</span>
+                                </button>
+                                <a href="verImpressao.asp?imprimir=true&incidente=5651823" target="_blank" type="button" class="btn btn-default btn-primary-spacing" aria-label="Imprimir" id="btn-imprimir">
+                                    <span class="fas fa-print" style="font-size: 1rem;" aria-hidden="true"></span>
+                                </a>
+                                
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-conteudo m-0 p-0">
+                        <div class="card-processo">
+                            <div class="col-xs-12 col-md-12 m-b-8 p-l-0">
+                                <div class="processo-classe p-t-8 p-l-16">INQUÉRITO</div>
+                                
+                                <div class="processo-dados p-l-16"><a href="#" data-toggle="tooltip" title="Corresponde ao Estado da federação de onde provém o processo.">Origem:</a>&nbsp;<span id="descricao-procedencia"></span></div>
+                                <div class="processo-dados p-l-16">Relator(a): MINISTRO PRESIDENTE</div>
+                                
+                                <hr style="margin-left: 16px;">
+                                <div id="resumo-partes" class="resumo-partes">
+                                    <div class="clearfix"></div>
+                                </div>
+                                <!-- TEMPORÁRIO  -->
+                                <!-- A TABELA DE PREFERÊNCIAS NÃO DEVE SER UTILIZADA PARA A AGENDA DA ONU
+                                     FUTURAMENTE SERÁ CRIADA UMA TABELA COM UM CODIGO PARA DEFINIR OS ITENS DA AGENDA
+                                -->
+                                
+                                <!-- TEMPORÁRIO  -->
+                            </div>
+                        </div>
+
+                        
+                            <div class="menu-abas">
+                                <ul id="abas_processo" class="nav nav-tabs col-12 menu-processo" role="tablist">
+                                    <li role="presentation" class="li-info">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#informacoes">
+                                          <i class="fas fa-info-circle"></i><span> Informações</span>
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-partes">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#partes">
+                                            <i class="fas fa-users"></i><span>Partes</span>
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-andamentos">
+                                        <a data-bs-toggle="tab" class="nav-link active" role="tab" href="#andamentos">
+                                            <i class="fas fa-history"></i><span>Andamentos</span>
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-decisoes">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#decisoes">
+                                           <i class="fas fa-gavel"></i><span>Decisões</span>
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-decisoes">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#sessao-virtual">
+                                            <i class="fas fa-desktop"></i><span>Sessão virtual</span>
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-deslocamento">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#deslocamentos">
+                                            <i class="fas fa-map-marker-alt"></i><span>Deslocamentos</span>
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-peticoes">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#peticoes">
+                                            <i class="fas fa-file-pdf"></i><span>Petições</span>
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-recursos">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#recursos">
+                                            <i class="far fa-file-alt"></i><span>Recursos</span>
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-recursos">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#pautas">
+                                           <i class="far fa-calendar-alt"></i><span>Pautas</span>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                            <div class="menu-abas-mobile">
+                              <nav role="navigation">
+                                <div id="menuToggle" class="menuToggle">
+                                  <!-- check receiver -->
+                                  <input id="menuToggleCheckbox" type="checkbox" />
+                                  <span></span>
+                                  <span></span>
+                                  <span></span>
+                                  <ul id="abas_processo_mobile" class="nav nav-tabs">
+                                    <li role="presentation" class="li-info">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#informacoes">
+                                          <i class="fas fa-info-circle"></i> Informações
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-partes">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#partes">
+                                            <i class="fas fa-users"></i> Partes
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-andamentos">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#andamentos">
+                                            <i class="fas fa-history"></i> Andamentos
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-decisoes">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#decisoes">
+                                           <i class="fas fa-gavel"></i> Decisões
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-decisoes">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#sessao-virtual">
+                                            <i class="fas fa-desktop"></i> Sessão virtual
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-deslocamento">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#deslocamentos">
+                                            <i class="fas fa-map-marker-alt"></i> Deslocamentos
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-peticoes">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#peticoes">
+                                            <i class="fas fa-file-pdf"></i> Petições
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-recursos">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#recursos">
+                                            <i class="far fa-file-alt"></i> Recursos
+                                        </a>
+                                    </li>
+                                    <li role="presentation" class="li-recursos">
+                                        <a data-bs-toggle="tab" class="nav-link" role="tab" href="#pautas">
+                                           <i class="far fa-calendar-alt"></i> Pautas
+                                        </a>
+                                    </li>
+                                  </ul>
+                                </div>
+                              </nav>
+                            </div>
+                        
+                            <div class="tab-content col-md-12">
+                                <div id="informacoes" class="tab-pane"></div>
+                                <div id="partes" class="tab-pane"></div>
+                                <div id="andamentos" class="tab-pane active"></div>
+                                <div id="decisoes" class="tab-pane"></div>
+                                <div id="sessao-virtual" class="tab-pane"></div>
+                                <div id="deslocamentos" class="tab-pane"></div>
+                                <div id="peticoes" class="tab-pane"></div>
+                                <div id="recursos" class="tab-pane"></div>
+                                <div id="pautas" class="tab-pane"></div>
+                            </div>
+                        
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/javascript" src="/scripts/jquery-3.2.1.min.js"></script>
+<script>
+  $("#btn-leading-case").click(function(){
+    num_tema = '';
+    incidente_leading_case =  '';
+    window.location.href = '/jurisprudenciaRepercussao/verAndamentoProcesso.asp?incidente='+ incidente_leading_case +'&numeroTema='+num_tema;
+  });
+  </script>
+
+<script>
+    $.get('abaPartes.asp?incidente=5651823', function(resposta) {
+        $('#partes').html($(resposta)[0]);
+        $('#resumo-partes').prepend($(resposta)[2]);
+    });
+    $('#andamentos').load('abaAndamentos.asp?incidente=5651823&imprimir=false');
+
+    $.get('abaInformacoes.asp?incidente=5651823', function(resposta) {
+       $('#informacoes').html($(resposta)[0]);       
+       $('#orgao-procedencia').html($(resposta)[2]); 
+       $('#descricao-procedencia').html($(resposta)[4]);       
+    });
+
+    num_tema = '';
+    $('#decisoes').load('abaDecisoes.asp?incidente=5651823');
+    $('#sessao-virtual').load('abaSessao.asp?incidente=5651823&tema=' + num_tema);
+    $('#deslocamentos').load('abaDeslocamentos.asp?incidente=5651823');
+    $('#peticoes').load('abaPeticoes.asp?incidente=5651823');
+    $('#recursos').load('abaRecursos.asp?incidente=5651823');
+    $('#pautas').load('abaPautas.asp?incidente=5651823');
+
+	$('#btn-dje').click(function(){
+        if ('Sigiloso' == "Sigiloso") {
+            var url = 'https://digital.stf.jus.br/publico/publicacoes'
+            window.open(url, '_blank');
+        }
+		var url = '/servicos/dje/listarDiarioJustica.asp?tipoPesquisaDJ=AP&classe='+ 'Inq' + '&numero=' + 4781
+		window.open(url, '_blank');
+	});
+</script>
+
+            </div>
+        </section>
+    </div>
+  
+    <script type="text/javascript" src="/scripts/processo-0084b2a7f379994ea50d.js"></script>
+    <!-- <script type="text/javascript" src="/scripts/jquery-3.2.1.min.js"></script> -->
+    <script type="text/javascript" src="/scripts/mensagens.js"></script>
+    <script src="processo.js"></script>
+      
+    <!-- Global site tag (gtag.js) - Google Analytics -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-FEYXNRM48W"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+
+        gtag('config', 'G-FEYXNRM48W');
+    </script>
+</body>
+</html>

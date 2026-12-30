@@ -120,6 +120,7 @@ TABELAS = [
         "cd_processo": ["abc", None], "cd_foro": [None, None], "nm_alias": [None, None], "cd_documento": [None, None],
     }),
     LinhaDeTabela("stf", "baixar_pecas", {"url_peca": ["abc", None]}),
+    LinhaDeTabela("stf", "baixar_documentos_audiencias", {"url_documento": ["abc", None]}),
     LinhaDeTabela("stm", "baixar_inteiros_teores", {"url_inteiro_teor": ["abc", None]}),
 ]
 

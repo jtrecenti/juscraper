@@ -156,6 +156,7 @@ class TJPEScraper(PastaDeDownloadMixin, _CatalogosTJPE):
             TypeError: Argumento desconhecido, ``download_pecas=True`` ou ``diretorio``.
             ValidationError: CNJ em formato inválido.
             ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
         """
         return self._consulta_publica.cpopg_download(id_cnj, **kwargs)
 
@@ -220,6 +221,7 @@ class TJPEScraper(PastaDeDownloadMixin, _CatalogosTJPE):
         Raises:
             TypeError: Argumento desconhecido.
             ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Avisos:
             ``UserWarning``: ``diretorio`` sem ``download_pecas=True``; a consulta
@@ -263,6 +265,7 @@ class TJPEScraper(PastaDeDownloadMixin, _CatalogosTJPE):
             ColetaParcialError: Com ``retomada``, quando a coleta para com
                 números sem consulta; ``.resultado`` traz a tabela da pasta.
             ExtraAusenteError: O WAF desafiou e o Playwright não está instalado.
+            NavegadorIndisponivelError: Falta o Chromium ou uma biblioteca dele; a mensagem traz o comando que instala.
 
         Avisos:
             ``UserWarning``: a busca não mostrou todos os derivados, nem

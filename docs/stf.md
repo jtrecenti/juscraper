@@ -43,6 +43,11 @@ facetas = stf.listar_facetas("pejotização")
 facetas[facetas["faceta"] == "ministro_facet"]
 ```
 
+- **Por ano, não é a série oficial.** A busca não reúne todos os acórdãos que o STF
+  publicou. Em 27/12/2026, tinha 4.068 publicados em 2006; a estatística oficial do
+  tribunal registra 11.421. Use a contagem para dimensionar a coleta, e a estatística
+  do STF para dizer quantos acórdãos o tribunal publicou num ano.
+
 ## Uma linha pode valer por várias decisões
 
 O STF junta decisões iguais numa linha só. A linha é a de um dos processos, e as
@@ -81,6 +86,33 @@ df[na_linha | na_lista]
 - **A soma pode não chegar à estatística do STF.** No 1º semestre de 2025, a busca
   tinha 5.191 linhas de acórdãos, e o tribunal informa 11.353 decisões colegiadas.
   Não medimos quanto dessa diferença vem das listas.
+
+## Operadores da busca
+
+O juscraper traduz os operadores que o portal traduz: `e`, `ou` e `não` entre as
+palavras, e `$` no fim da palavra (`terceiriz$`). Sem operador, a busca exige todas
+as palavras. Entre aspas, procura a expressão (`"repercussão geral"`).
+
+Os operadores de distância da pesquisa antiga do STF, `adj` e `prox`, que aparecem
+em artigos e manuais, não existem mais. A busca procura `adj3` como uma palavra do
+texto e quase sempre responde zero, sem erro. Hoje, a distância vai depois das aspas,
+com `~` e um número:
+
+| Busca | Acórdãos em 27/12/2026 |
+|---|---:|
+| `direito saúde` | 4.069 |
+| `direito adj3 saúde` | 0 |
+| `direito prox1 saúde` | 0 |
+| `"direito saúde"` | 9 |
+| `"direito saúde"~1` | 1.317 |
+| `"direito saúde"~3` | 1.467 |
+| `"saúde direito"~3` | 1.392 |
+
+O número é quantas posições as palavras podem se afastar da expressão escrita:
+`"direito saúde"~1` acha "direito à saúde". A busca com `~` aceita também a ordem
+inversa, que gasta duas posições, e por isso não equivale exatamente ao `adj`: no
+manual do STJ, que usa os mesmos operadores, ele exige a ordem das palavras. Ao refazer uma busca antiga, diga no trabalho qual forma usou e
+confira uma amostra dos resultados.
 
 ## Coletar e retomar
 
@@ -238,6 +270,98 @@ diferentes, e uma janela interrompida com a mesma contagem pode juntar páginas
 lidas antes e depois da interrupção. A pasta registra essas observações; ela
 não certifica que o índice ficou igual. O raspador não conta com o PIT nem com
 o `search_after` (recursos de busca que mantêm a paginação estável).
+
+## Acompanhamento processual
+
+`consultar_processos` traz o que a página do processo mostra no
+[portal do STF](https://portal.stf.jus.br/processos/): relator, partes,
+andamentos, decisões e deslocamentos. Não pede login, navegador nem extra.
+
+```python
+import juscraper as jus
+
+stf = jus.scraper("stf")
+tabelas = stf.consultar_processos(["ADI 4277", "Rcl 11000", "11872"])
+
+tabelas["processos"][["processo", "relator", "relator_acordao", "motivo_falha"]]
+partes = tabelas["partes"]
+partes[partes["tipo"].str.startswith("AM. CURIAE")]
+
+# Só as decisões, com os assuntos e a origem do processo
+stf.consultar_processos(["ADI 4277"], abas=["informacoes", "decisoes"])
+```
+
+- **O resultado é um dicionário de tabelas**, ligadas por `processo` e
+  `incidente`. `processos` tem uma linha por processo pedido, e cada aba, uma
+  tabela. A aba que não foi pedida não entra no dicionário.
+- **As abas.** O portal carrega cada aba com um pedido próprio. O padrão traz
+  `partes` e `andamentos`; as outras são `informacoes` (assuntos, protocolo,
+  origem, volumes), que acrescenta colunas a `processos`, `decisoes`, que são os
+  andamentos com decisão, e `deslocamentos`. As abas de petições, recursos,
+  pautas e sessão virtual não são lidas.
+- **Quantos pedidos.** No padrão, quatro por processo passado por classe e número, e três por
+  incidente. Com `sleep_time` de 1 segundo, conte uns 5 segundos por processo.
+- **O processo.** Classe e número (`"ADI 4277"`) ou incidente, como no
+  `listar_pecas`. O número único do CNJ não é aceito; ele sai em `id_cnj`.
+- **Relatores.** `relator` é o do processo. `relator_acordao` é o que o portal
+  chama de "Redator do acórdão", e `relator_ultimo_incidente`, o do recurso ou
+  incidente mais novo, cuja sigla está em `ultimo_incidente` (`ADO-ED`).
+- **Andamentos anulados.** O portal risca o andamento lançado por engano e o
+  mantém na lista. Aqui ele sai com `invalido=True`: tire-o antes de contar.
+- **Julgamentos com o texto cortado.** Em alguns, até 2022, o portal corta a
+  `observacao` em cerca de 1.000 caracteres, no meio da frase (15 dos 4.033
+  andamentos de 20 processos, em 27/12/2026). O texto inteiro está no arquivo
+  "Decisão de Julgamento", cujo endereço sai em `documentos`.
+- **Advogados.** O portal repete o último advogado de um grupo; a repetição
+  não entra em `partes`.
+- **O que falta no portal sai vazio.** O processo sigiloso traz andamentos, mas não as
+  partes. Os antigos podem vir sem assunto ou com "PROCESSO ANTIGO" no lugar dele.
+- **Falhas.** O processo que falha, mesmo que numa aba só, sai apenas em
+  `processos`, com `motivo_falha`: assim, a falta de linhas em `partes` não se
+  confunde com um processo sem partes. O processo repetido na lista repete as linhas.
+- **Coletas longas.** Use `retomada`, com uma pasta. Conferimos 20 processos em
+  27/12/2026, sem bloqueio; o ritmo que o portal aceita em milhares deles não foi
+  medido. Se ele recusar um pedido, a coleta para.
+
+## Audiências públicas
+
+`listar_audiencias` traz todas as audiências públicas do STF, desde a de 2007
+sobre células-tronco, com os arquivos de cada uma: despacho de convocação,
+edital, cronograma, lista de expositores, transcrição.
+`baixar_documentos_audiencias` baixa as linhas que você escolher. Nenhum dos
+dois pede login, navegador nem extra.
+
+```python
+import juscraper as jus
+
+stf = jus.scraper("stf")
+audiencias = stf.listar_audiencias()
+
+# Uma linha por audiência
+audiencias.drop_duplicates("titulo")[["numero", "data_inicio", "ministro", "processos"]]
+
+# As transcrições, que nas mais antigas se chamam "Notas Taquigráficas"
+nomes = audiencias["documento"].str.contains("transcri|taquigr|degrava", case=False, na=False)
+transcricoes = stf.baixar_documentos_audiencias(audiencias[nomes], diretorio="stf")
+```
+
+- **Uma linha por documento.** Os dados da audiência se repetem em cada uma.
+  Conte audiências por `titulo`, porque a mais nova pode não ter `numero`.
+- **As datas** são o período que o portal informa. Nas mais novas, ele começa
+  na convocação, e não no dia da audiência; o dia está em `descricao`.
+- **O ministro e os processos saem do texto da página**, que é livre. Em 5 das
+  52 audiências (as de nº 21 a 25), o texto não diz quem convocou, e `ministro`
+  fica vazio. `processos` traz primeiro os que têm link e depois os que o texto
+  só cita, como a ADPF 324 na nº 47.
+- **Confira o processo pelo incidente.** Na audiência nº 48, sobre o ARE 1542420,
+  o portal escreveu "ADI 7788", que é o processo da nº 46, e os dois saem em
+  `processos`. `incidentes` traz o número dos links, que `consultar_processos` aceita.
+- **O que não entra.** Vídeos, notícias, os textos publicados como página do
+  portal, e não como arquivo (as notas taquigráficas da audiência nº 4, por
+  exemplo), e as peças que o portal liga ao visualizador de autos, que são do
+  `listar_pecas`.
+- **Onde ficam os arquivos.** Em `<diretorio>/audiencias/`, em PDF ou, em alguns
+  dos antigos, em DOCX. O arquivo que já está lá não é pedido de novo.
 
 ## Peças dos autos eletrônicos
 
