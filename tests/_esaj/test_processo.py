@@ -12,6 +12,7 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.processo import (
     MarcacaoInesperadaError,
     codigos_dos_links,
+    conferir_busca_refeita,
     pagina_de_movimentacoes,
     pagina_do_processo,
     processos_da_busca,
@@ -240,3 +241,13 @@ def test_rota_das_movimentacoes_prefere_o_ajax_quando_a_pagina_traz_os_dois():
         '<div id="containerMovimentacoesAjax"></div></body></html>'
     )
     assert rota_das_movimentacoes(pagina) == "ajax"
+
+
+def test_busca_refeita_recusada_tambem_anota_os_processos_que_so_ela_listou():
+    """A terceira busca não perde em silêncio o processo que só a segunda, recusada, trouxe."""
+    listados: set[str] = set()
+    conferir_busca_refeita(listados, ["A", "B"], CNJ, "TJSP", "cposg search.do")
+    for codigos, falta in ((["A", "C"], "B"), (["A", "B"], "C")):
+        with pytest.raises(PaginaInesperadaError, match=f"não trouxe {falta}, "):
+            conferir_busca_refeita(listados, codigos, CNJ, "TJSP", "cposg search.do")
+    conferir_busca_refeita(listados, ["A", "B", "C"], CNJ, "TJSP", "cposg search.do")

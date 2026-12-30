@@ -42,6 +42,9 @@ def _itens(paginas: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return itens
 
 
+itens_das_paginas = _itens
+
+
 def _parse_partes(paginas: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
     if paginas is None:
         return None

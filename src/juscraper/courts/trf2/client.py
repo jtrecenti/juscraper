@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import functools
 from datetime import date
-from typing import Any
+from typing import Any, Literal, overload
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.sob_demanda import np, pd
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin
 from juscraper.courts._eproc.trf import EprocTRFMixin
@@ -51,6 +52,25 @@ class TRF2Scraper(  # pylint: disable=abstract-method,too-many-ancestors
     _cjsg_parse = staticmethod(functools.partial(ler_cjsg, tribunal=TRIBUNAL_NAME))
     _cjsg_download = staticmethod(PortalDoTRF(TRIBUNAL_NAME, CONTROLADOR, PISO_DATA_JULGAMENTO, _cjsg_parse).baixar)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -102,14 +122,15 @@ class TRF2Scraper(  # pylint: disable=abstract-method,too-many-ancestors
         Returns:
             Uma linha por documento. ``tipo_documento`` traz o tipo como o
                 portal o escreve; ``tipo_decisao``, tirada dele, é
-                ``"acordao"``, ``"monocratica"``, ``"sentenca"`` ou, nas decisões da
-                Vice-Presidência, vazia; ``instancia``, do nome do órgão, é
+                ``"acordao"``, ``"monocratica"``, ``"sentenca"`` ou,
+                nas decisões e nos despachos da Vice-Presidência,
+                ``"decisao_presidencia"``; ``instancia``, do nome do órgão, é
                 ``"segundo_grau"`` ou ``"turma_recursal"`` e, nas
                 sentenças, vazia. Nos acórdãos,
                 ``decisao`` é o parágrafo do resultado, e o texto inteiro vem
                 por :meth:`baixar_acordaos`; nos outros tipos, é o texto da
                 decisão. ``ementa`` sai vazia onde o portal não a mostra: nas
-                monocráticas, nas decisões da Vice-Presidência e, como em parte dos
+                monocráticas, nas decisões da Vice-Presidência e em parte dos
                 acórdãos das turmas recursais. ``id_jurisprudencia``
                 é o código que :meth:`baixar_acordaos` recebe.
 

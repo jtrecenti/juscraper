@@ -6,7 +6,7 @@ from juscraper.common.cnj import format_cnj
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_columns
-from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, instancia_do_orgao
+from juscraper.schemas.cjsg import Instancia, TipoDaDecisao, decisao_do_grau, instancia_do_orgao
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
@@ -31,22 +31,19 @@ def _instancia(source: dict) -> Instancia | None:
     return instancia if instancia == "turma_recursal" or str(source.get("grau_jurisdicao")) == "2" else None
 
 
-def _tipo_da_decisao(source: dict) -> TipoDaDecisao | None:
-    """O tipo pelo ``tipo`` do documento; a decisão do 1º grau, que não é monocrática, sai ``None``.
+#: ``tipo`` -> ``tipo_decisao``. A ementa, o voto e o relatório são partes do julgamento, em linhas à parte.
+_TIPO_DO_ROTULO: dict[object, TipoDaDecisao] = {
+    "ACÓRDÃO": "acordao", "SENTENÇA": "sentenca", "EMENTA": "ementa", "RELATÓRIO": "relatorio",
+    "VOTO": "voto", "VOTO VENCEDOR": "voto",
+}
 
-    Também a ementa, o voto e o relatório: são partes do julgamento, e com o tipo neles o mesmo acórdão contaria
-    mais de uma vez.
-    """
+
+def _tipo_da_decisao(source: dict) -> TipoDaDecisao | None:
+    """O tipo pelo ``tipo`` do documento; a "DECISÃO" é monocrática no 2º grau, e do juiz no 1º."""
+    if source.get("tipo") != "DECISÃO":
+        return _TIPO_DO_ROTULO.get(source.get("tipo"))
     # O grau vale para a decisão sem o órgão, que ``_instancia`` não situa.
-    match source.get("tipo"):
-        case "ACÓRDÃO":
-            return "acordao"
-        case "SENTENÇA":
-            return "sentenca"
-        case "DECISÃO" if str(source.get("grau_jurisdicao")) == "2" or _instancia(source):
-            return "monocratica"
-        case _:
-            return None
+    return "monocratica" if _instancia(source) else decisao_do_grau(source.get("grau_jurisdicao"))
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:

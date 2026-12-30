@@ -15,9 +15,8 @@ import re
 from typing import Any, NamedTuple
 from urllib.parse import parse_qs, urlsplit
 
-import requests
-
 from juscraper.common.celula import texto_da_celula
+from juscraper.common.sob_demanda import requests
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo, linha_com_colunas
@@ -142,7 +141,7 @@ def parse_pecas(html: str, incidente: str) -> list[dict[str, Any]]:
             tribunal="STF", etapa="lista de peças", url=f"{VISUALIZADOR_URL}?seqobjetoincidente={incidente}",
         )
     raiz, *filhos = nos
-    titulo_da_raiz = _titulo(nos[raiz])
+    titulo_da_raiz = texto_do_elemento(nos[raiz])
     if _NAO_ENCONTRADO_NO_VISUALIZADOR in titulo_da_raiz:
         raise ProcessoNaoEncontradoError(f"de incidente {incidente}")
     processo = _RAIZ.fullmatch(titulo_da_raiz)
@@ -167,19 +166,20 @@ def _nos_da_arvore(arvore: HtmlElement) -> dict[tuple[str, ...], HtmlElement]:
     return nos
 
 
-def _titulo(elemento: HtmlElement) -> str:
+def texto_do_elemento(elemento: HtmlElement | None) -> str:
+    """O texto do elemento numa linha só; vazio quando ele não existe."""
     return " ".join(element_text(elemento).split())
 
 
 def _grupo(no: tuple[str, ...], nos: dict[tuple[str, ...], HtmlElement]) -> str | None:
     """Os títulos dos nós acima da peça, sem a raiz; ``None`` na peça direto nos autos."""
-    acima = [_titulo(nos[no[:fim]]) for fim in range(2, len(no)) if no[:fim] in nos]
+    acima = [texto_do_elemento(nos[no[:fim]]) for fim in range(2, len(no)) if no[:fim] in nos]
     return " / ".join(acima) or None
 
 
 def _peca(elemento: HtmlElement) -> dict[str, str | None]:
     """A peça do nó; o link fora do formato do PDF sai ``indisponivel``, sem derrubar as outras do processo."""
-    titulo = _titulo(elemento)
+    titulo = texto_do_elemento(elemento)
     url = str(elemento.get("href", "")).removesuffix("#").strip()
     if ids := _ids_da_peca(url):
         return {"titulo": titulo, "situacao": "disponivel", "id_peca": ids[1], "url_peca": url}

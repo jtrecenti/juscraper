@@ -12,6 +12,7 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
+from juscraper.common.contagem_previa import TotalDeResultados
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.exceptions import DecisoesNoEprocWarning
 from tests._helpers import datas_da_fonte
@@ -64,7 +65,7 @@ def test_avisa_uma_vez_a_busca_que_chega_ao_primeiro_dia_de_eproc(tjsp, metodo, 
 def test_busca_que_vai_ao_eproc_nao_avisa(tjsp, mocker, metodo, fonte, count_only):
     """Com ``fonte="eproc"`` ou ``"ambos"``, as decisões do eproc estão no resultado, e o aviso não sai."""
     mocker.patch.object(TJSPScraper, "_buscar_no_eproc", return_value=pd.DataFrame({"id_jurisprudencia": ["y"]}))
-    mocker.patch.object(TJSPScraper, "_contar_no_eproc", return_value=3)
+    mocker.patch.object(TJSPScraper, "_contar_no_eproc", return_value=TotalDeResultados(3))
     datas = datas_da_fonte(
         metodo, fonte, {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "30/11/2026"}
     )

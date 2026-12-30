@@ -12,16 +12,25 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
+from typing import TYPE_CHECKING
 from urllib.parse import urlencode
 
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd
 
-from ...core.download import COLUNA_CAMINHO_SENTENCA, baixar_arquivo
+from ...core.download import COLUNA_CAMINHO_SENTENCA
 from ...utils.lote import DownloadEmLote, rotulo_da_linha
-from .acordao import codigo_da_linha
 from .base import EsajSearchScraper
-from .pasta import pdf_pela_pasta
-from .schemas import InputBaixarSentencasEsaj
+
+if TYPE_CHECKING:
+    from ...core import download as _core_download
+    from . import acordao as _acordao
+    from . import pasta as _pasta
+    from . import schemas as _schemas
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _acordao = modulo_sob_demanda("juscraper.courts._esaj.acordao")
+    _pasta = modulo_sob_demanda("juscraper.courts._esaj.pasta")
+    _schemas = modulo_sob_demanda("juscraper.courts._esaj.schemas")
 
 logger = logging.getLogger("juscraper._esaj.sentenca")
 
@@ -99,7 +108,7 @@ class EsajSentencaScraper(EsajSearchScraper):
             >>> caminho = tjsp.baixar_sentenca(linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias)
         """
         codigos = {
-            campo: codigo_da_linha(campo, valor, _FORMATOS[campo], "cjpg")
+            campo: _acordao.codigo_da_linha(campo, valor, _FORMATOS[campo], "cjpg")
             for campo, valor in zip(
                 COLUNAS_CODIGOS_SENTENCA, (cd_processo, cd_foro, nm_alias, cd_documento), strict=True
             )
@@ -120,9 +129,9 @@ class EsajSentencaScraper(EsajSearchScraper):
 
         def pedir() -> bytes:
             url = f"{self.BASE_URL}cjpg/obterArquivo.do?{consulta}"
-            return pdf_pela_pasta(self._get_espacado, url, self.BASE_URL, codigos["cd_documento"])
+            return _pasta.pdf_pela_pasta(self._get_espacado, url, self.BASE_URL, codigos["cd_documento"])
 
-        return baixar_arquivo(destino, pedir)
+        return _core_download.baixar_arquivo(destino, pedir)
 
     def baixar_sentencas(
         self, cjpg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -166,7 +175,7 @@ class EsajSentencaScraper(EsajSearchScraper):
             >>> cjpg = tjsp.cjpg("dano moral", paginas=1)
             >>> cjpg = tjsp.baixar_sentencas(cjpg, diretorio="sentencas")
         """
-        inp = InputBaixarSentencasEsaj(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
+        inp = _schemas.InputBaixarSentencasEsaj(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
         return self._baixar_lote(
             inp.cjpg,
             lambda linha: self.baixar_sentenca(

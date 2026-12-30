@@ -46,7 +46,7 @@ from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_tra
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
 from juscraper.courts.tjmg import decisoes as tjmg_decisoes
-from juscraper.courts.tjpb.download import avisar_de_id_fora_da_lista
+from juscraper.courts.tjpb.download import conferir_opcoes as conferir_opcoes_do_tjpb
 from juscraper.courts.tjpb.schemas import InputCJSGTJPB
 from juscraper.courts.tjpr import client as tjpr_client
 from juscraper.courts.tjrr import download as tjrr_download
@@ -274,6 +274,27 @@ def _lista_de_pecas_do_stf(
     return subiu or (LINHA if pedidos == incidentes else ENCERRA)
 
 
+def _consulta_de_processos_do_stf(
+    exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """Dois incidentes; o cabeçalho do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
+    pedidos: list[str] = []
+    incidentes = ["1", "2"]
+
+    def pedir(_url: str, incidente: str) -> str:
+        pedidos.append(incidente)
+        if len(pedidos) == 1:
+            raise exc
+        return ""
+
+    stf = jus.scraper("stf", sleep_time=0)
+    monkeypatch.setattr(stf, "_pagina_do_processo", pedir)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # o aviso das falhas tem teste em tests/stf
+        subiu = sobe_ou(exc, lambda: stf.consultar_processos(incidentes))
+    return subiu or (LINHA if pedidos == incidentes else ENCERRA)
+
+
 def _parse_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Duas páginas sem as ementas anexadas: a 1ª se completa, e o pedido da 2ª levanta ``exc``."""
     html = load_sample("tjpr", "cjsg/single_page.html")
@@ -370,7 +391,7 @@ def _lista_de_ids_do_tjpb(
     inp = InputCJSGTJPB(pesquisa="dano moral", id_relator="18")
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
-        subiu = sobe_ou(exc, lambda: avisar_de_id_fora_da_lista(inp, levantar(exc), CatalogosLidos()))
+        subiu = sobe_ou(exc, lambda: conferir_opcoes_do_tjpb(inp, levantar(exc), CatalogosLidos()))
     return subiu or (LINHA if len(avisos) == 1 else "sem aviso")
 
 
@@ -416,6 +437,9 @@ def _ambos_no_tjsp(exc: BaseException, request: pytest.FixtureRequest, monkeypat
 
 PONTOS: dict[str, Ponto] = {
     "courts/stf/client.py:STFScraper._pecas_do_processo": Ponto(esperado_no_lote, _lista_de_pecas_do_stf),
+    "courts/stf/acompanhamento.py:AcompanhamentoSTFMixin._consultar_processo": Ponto(
+        esperado_no_lote, _consulta_de_processos_do_stf
+    ),
     "courts/_esaj/acordao.py:EsajAcordaoScraper._conferir_empate_depois_de_gravar": Ponto(
         esperado_so_propaga, _acordao_por_processo
     ),
@@ -428,7 +452,7 @@ PONTOS: dict[str, Ponto] = {
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
     "courts/tjmg/decisoes.py:_baixar_ate_a_vazia": Ponto(esperado_na_pagina, _turmas_do_tjmg),
-    "courts/tjpb/download.py:avisar_de_id_fora_da_lista": Ponto(esperado_sem_encerramento, _lista_de_ids_do_tjpb),
+    "courts/tjpb/download.py:conferir_opcoes": Ponto(esperado_sem_encerramento, _lista_de_ids_do_tjpb),
     "courts/tjpr/client.py:TJPRScraper._completar_paginas": Ponto(esperado_na_pagina, _parse_do_tjpr),
     "courts/_esaj/falhas_processo.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
     "courts/_esaj/tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),

@@ -4,25 +4,31 @@ from __future__ import annotations
 
 import datetime
 import functools
-import inspect
 import logging
 import sys
-import tempfile
 import threading
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from numbers import Integral
-from pathlib import Path
+from types import FunctionType
 from typing import TYPE_CHECKING, Any, ParamSpec, TypeVar, cast
 
-from pydantic import BaseModel
-
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.tabelas import limpar_textos
 
 if TYPE_CHECKING:
+    import pathlib as _pathlib
+    import tempfile as _tempfile
+    from pathlib import Path
+
     import numpy as np
+    from pydantic import BaseModel
+
+    from juscraper.core import tabelas as _tabelas
+else:
+    _pathlib = modulo_sob_demanda("pathlib")
+    _tempfile = modulo_sob_demanda("tempfile")
+    _tabelas = modulo_sob_demanda("juscraper.core.tabelas")
 
 logger = logging.getLogger("juscraper.core.base")
 
@@ -106,7 +112,7 @@ _MARCA_SAIDA_NORMALIZADA = "_normaliza_saida"
 
 def _tabela_normalizada(tabela: pd.DataFrame) -> pd.DataFrame:
     """A tabela como o usuário a recebe: o texto limpo e um só marcador do ausente."""
-    return _texto_ausente_como_none(limpar_textos(tabela))
+    return _texto_ausente_como_none(_tabelas.limpar_textos(tabela))
 
 
 def _normalizar_saida(resultado: object) -> object:
@@ -141,6 +147,11 @@ def rotulo_do_metodo_chamado(rotulo: str) -> str:
     return rotulo
 
 
+def chamou_o_download() -> bool:
+    """Se o método público que o usuário chamou é um ``*_download``."""
+    return (_METODO_CHAMADO.get() or "").endswith("_download")
+
+
 def _com_saida_normalizada(metodo: Callable[_P, _R]) -> Callable[_P, _R]:
     @functools.wraps(metodo)
     def embrulhado(*args: _P.args, **kwargs: _P.kwargs) -> _R:
@@ -167,10 +178,10 @@ def _embrulhar_atributo(atributo: object) -> object | None:
     """Devolve o atributo embrulhado, ou ``None`` se não for método a embrulhar."""
     if isinstance(atributo, (staticmethod, classmethod)):
         funcao = atributo.__func__
-        if inspect.isfunction(funcao) and not getattr(funcao, _MARCA_SAIDA_NORMALIZADA, False):
+        if isinstance(funcao, FunctionType) and not getattr(funcao, _MARCA_SAIDA_NORMALIZADA, False):
             return type(atributo)(_com_saida_normalizada(funcao))
         return None
-    if inspect.isfunction(atributo) and not getattr(atributo, _MARCA_SAIDA_NORMALIZADA, False):
+    if isinstance(atributo, FunctionType) and not getattr(atributo, _MARCA_SAIDA_NORMALIZADA, False):
         return _com_saida_normalizada(atributo)
     return None
 
@@ -270,7 +281,7 @@ class PastaDeDownloadMixin:
                 # Segunda checagem: outra thread pode ter criado o diretório
                 # enquanto esta esperava a trava.
                 if self._download_path is None:
-                    self._download_path = tempfile.mkdtemp()
+                    self._download_path = _tempfile.mkdtemp()
                     logger.info("Caminho de download definido como '%s'.", self._download_path)
         return self._download_path
 
@@ -289,7 +300,7 @@ class PastaDeDownloadMixin:
         """
         if not download_pecas:
             return None
-        pasta = Path(diretorio if diretorio is not None else self.download_path)
+        pasta = _pathlib.Path(diretorio if diretorio is not None else self.download_path)
         if com_retomada:
             pasta = pasta.absolute()
         pasta.mkdir(parents=True, exist_ok=True)
@@ -310,8 +321,9 @@ class PastaDeDownloadMixin:
         if path is None:
             self._download_path = None
             return
-        if not Path(path).is_dir():
+        caminho = _pathlib.Path(path)
+        if not caminho.is_dir():
             logger.info("O caminho de download '%s' não é um diretório. Criando esse diretório...", path)
-            Path(path).mkdir(parents=True, exist_ok=True)
+            caminho.mkdir(parents=True, exist_ok=True)
         self._download_path = path
         logger.info("Caminho de download definido como '%s'.", path)

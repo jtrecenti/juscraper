@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any, Protocol
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj
@@ -13,6 +13,7 @@ from ...common.logging_cfg import redact_headers
 from ...core.corpo_json import exigir_json
 from ...core.failures import e_status
 from ...core.http import RaspadorHTTP, requisitar_pelo_raspador
+from .mappings import lista_de_numeros
 from .movimentos import TIPOS_MOVIMENTACAO
 
 if TYPE_CHECKING:
@@ -38,13 +39,6 @@ logger = logging.getLogger(__name__)
 FALLBACK_DIVISOR = 4
 FALLBACK_MIN_SIZE = 100
 FALLBACK_RETRY_STATUS = {504}
-
-# Status que o perfil ``"busca"`` do ``DatajudScraper`` repete com espera, antes
-# de qualquer fallback: o servidor pediu para tentar de novo mais tarde. O 429
-# vem com ``es_rejected_execution_exception`` quando a fila de busca do cluster
-# enche, sinal de sobrecarga e não da consulta. O 500 fica de fora, porque costuma ser erro da
-# consulta, e o 504 tem o fallback de ``size`` acima.
-STATUS_REPETIVEIS = frozenset({429, 502, 503})
 
 
 def build_listar_processos_payload(
@@ -160,8 +154,7 @@ def _build_query_amigavel(
     """Monta ``query.bool.must`` a partir dos filtros amigáveis; ``numero_processo`` traz os CNJs do alias."""
     must_conditions: list[dict[str, Any]] = []
     if numero_processo:
-        nproc = [numero_processo] if isinstance(numero_processo, str) else list(numero_processo)
-        nproc = [clean_cnj(n) for n in nproc]
+        nproc = [clean_cnj(n) for n in lista_de_numeros(numero_processo)]
         must_conditions.append({"terms": {"numeroProcesso": nproc}})
     if condicao_data := _condicao_data_ajuizamento(inp):
         must_conditions.append(condicao_data)

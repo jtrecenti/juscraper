@@ -18,9 +18,11 @@ from __future__ import annotations
 
 import contextlib
 import functools
+import io
 import json
 import re
 import unicodedata
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -29,6 +31,7 @@ import pytest
 
 from juscraper.core.base import _normalizar_saida
 from juscraper.core.html import decodificar_html
+from juscraper.core.planilha import INICIO_DO_ZIP
 from juscraper.core.tabelas import _e_crua
 from tests.schemas._output_columns import CASOS, TESTS, celulas, resultados_lidos, tabelas_do_resultado
 
@@ -37,6 +40,14 @@ _ENTRE_PALAVRAS = re.compile(r"(?<=[a-zà-ú]{3}) (?=[a-zà-ú]{3})")
 #: O texto entre tags, menos o da contagem ("nenhum resultado", "N documentos encontrados"): trocado, o parser
 #: não reconheceria a página.
 _TEXTO_DO_HTML = re.compile(r">(?![^<>{}]*(?i:resultado|encontrados))[^<>{}]*<")
+
+_SEM_TROCA = {
+    # O sample é um ZIP, que a troca no arquivo estragaria; o travessão dele já vem em C1, e a guarda acima o cobre.
+    ("cnj", "listar_justica_em_numeros"),
+    ("cnj", "listar_indicadores"),
+    # Sem texto livre: o parser só tira do arquivo números, siglas e rótulos fixos, que acha pelo texto.
+    ("stf", "listar_estatisticas"),
+}
 
 
 def _saida(resultado: Any) -> dict[str, pd.DataFrame]:
@@ -86,10 +97,25 @@ def _arquivo_com_troca(arquivo: Path, troca: str, pasta: Path) -> Path:
     return copia
 
 
+def _planilha_com_troca(conteudo: bytes, troca: str) -> bytes:
+    """O ``.xlsx`` com a troca no texto das células, menos na primeira linha, a dos nomes das colunas."""
+    saida = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(conteudo)) as origem, zipfile.ZipFile(saida, "w") as copia:
+        for nome in origem.namelist():
+            xml = origem.read(nome)
+            if nome.startswith("xl/worksheets/sheet"):
+                cabecalho, fim, linhas = xml.decode("utf-8").partition("</row>")
+                xml = f"{cabecalho}{fim}{_texto_com_troca(linhas, troca)}".encode()
+            copia.writestr(nome, xml)
+    return saida.getvalue()
+
+
 def _com_troca(entrada: Any, troca: str, pasta: Path) -> Any:
     """A entrada do parser com cada texto por :func:`_texto_com_troca`; o arquivo vai trocado para a ``pasta``."""
     if isinstance(entrada, (str, Path)) and str(entrada).startswith(str(TESTS)):
         return type(entrada)(_arquivo_com_troca(Path(entrada), troca, pasta))
+    if isinstance(entrada, bytes) and entrada.startswith(INICIO_DO_ZIP):
+        return _planilha_com_troca(entrada, troca)
     if isinstance(entrada, (str, bytes)):
         return _texto_com_troca(decodificar_html(entrada), troca)
     if isinstance(entrada, dict):
@@ -100,7 +126,7 @@ def _com_troca(entrada: Any, troca: str, pasta: Path) -> Any:
     return entrada
 
 
-@pytest.mark.parametrize(("tribunal", "endpoint"), CASOS)
+@pytest.mark.parametrize(("tribunal", "endpoint"), [caso for caso in CASOS if caso.values not in _SEM_TROCA])
 def test_controle_c1_sai_como_o_caractere_do_windows_1252(tribunal, endpoint, tmp_path):
     com_c1, com_caractere = (
         resultados_lidos(tribunal, endpoint, trocar=functools.partial(_com_troca, troca=troca, pasta=tmp_path / nome))

@@ -8,14 +8,12 @@ from __future__ import annotations
 
 import json
 import logging
-import secrets
-import string
 from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.opcoes import Opcao, Opcoes
 from ...core.corpo_json import corpo_json_objeto
@@ -95,12 +93,6 @@ class FalhaPassageiraDoBackendError(requests.HTTPError):
 
     O cliente repete o pedido; a exceção só chega a quem chama quando a falha persiste em todas as tentativas.
     """
-
-
-def gerar_session_id() -> str:
-    """Gera um ``sessionId`` no formato do frontend (``_`` + 7 caracteres base36), que é o que o backend confere."""
-    alfabeto = string.ascii_lowercase + string.digits
-    return "_" + "".join(secrets.choice(alfabeto) for _ in range(7))
 
 
 def verificar_resposta(resp: requests.Response, *, pagina: int | None = None) -> None:

@@ -14,10 +14,8 @@ from collections.abc import Callable, Hashable, Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
-import lxml.html
-
 from ...core.exceptions import PaginaInesperadaError
-from ...core.html import HtmlElement, css_select, element_text, parse_html
+from ...core.html import HtmlElement, css_select, element_text, html_para_str, parse_html
 
 _NUMERO_PAGINA_RE = re.compile(r"[0-9]+")
 
@@ -136,7 +134,7 @@ def extract_count_with_cascade(
         doc = parse_html(html)  # só com regex no HTML bruto, parsear a página (de até 5 MB no TJSC) não serve a nada
     textos = [] if doc is None else [texto for texto in _textos_dos_seletores(doc, css_selectors) if texto]
     if not textos and fallback_html:
-        textos = [html if isinstance(html, str) else lxml.html.tostring(html, encoding="unicode")]
+        textos = [html if isinstance(html, str) else html_para_str(html)]
     numero = _primeiro_numero(textos, regex_patterns)
     if numero is None and doc is not None and aviso_vazio is not None and aviso_vazio.presente(doc):
         return 0

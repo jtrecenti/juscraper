@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from juscraper.common.contagem_previa import tamanho_da_pagina
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
@@ -46,7 +47,7 @@ def build_cjsg_payload(inp: InputCJSGTJDFT, pagina: int) -> dict:
         "query": inp.pesquisa,
         "termosAcessorios": _termos_acessorios(inp),
         "pagina": pagina,
-        "tamanho": inp.tamanho_pagina,
+        "tamanho": tamanho_da_pagina(inp.tamanho_pagina),
         "sinonimos": inp.sinonimos,
         "espelho": inp.espelho,
         "inteiroTeor": inp.buscar_em == "inteiro_teor",

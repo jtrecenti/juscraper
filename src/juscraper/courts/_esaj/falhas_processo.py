@@ -35,7 +35,7 @@ from ...core.failures import (
     motivo_do_item,
 )
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, seguidos
-from .processo import SINAL_NAO_ENCONTRADO
+from .escolha_da_decisao import SINAL_NAO_ENCONTRADO
 from .tentativas import TentativasEsgotadasError
 
 if TYPE_CHECKING:

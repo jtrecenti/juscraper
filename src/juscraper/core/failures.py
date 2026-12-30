@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import contextlib
 import enum
+import sys
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, ClassVar, Self, cast
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -31,6 +32,7 @@ from juscraper.core.exceptions import (
     ColetaParcialError,
     FalhaDeAutenticacaoError,
     InvalidJSONResponseError,
+    NavegadorIndisponivelError,
     PaginaInesperadaError,
     PastaRecusadaError,
     RetryExhaustedError,
@@ -76,7 +78,7 @@ nada foi pedido."""
 MOTIVO_BLOQUEIO_ANTI_BOT = "bloqueio_anti_bot"
 """Um bot manager desafiou ou bloqueou (:class:`BotChallengeBlockedError`).
 
-Encerra o lote (:data:`MOTIVOS_QUE_ENCERRAM`). Aguardar alguns minutos ou
+Encerra o lote (:data:`MOTIVOS_QUE_ENCERRAM`, com a exceção de lá). Aguardar alguns minutos ou
 trocar de IP antes de pedir de novo só as linhas que falharam.
 """
 
@@ -221,7 +223,8 @@ def destino_da_falha(exc: BaseException) -> Destino:
     bloqueio anti-bot e :class:`ErroQueEncerra` encerram o laço; as demais viram linha.
     """
     if not isinstance(exc, Exception) or isinstance(
-        exc, (ImportError, FalhaDeAutenticacaoError, PastaRecusadaError, ColetaParcialError)
+        exc,
+        (ImportError, NavegadorIndisponivelError, FalhaDeAutenticacaoError, PastaRecusadaError, ColetaParcialError),
     ):
         return Destino.PROPAGA
     if isinstance(exc, (BotChallengeBlockedError, ErroQueEncerra)):
@@ -242,8 +245,9 @@ def falha_vira_linha(exc: BaseException) -> bool:
 def repetir_resolve(exc: BaseException) -> bool:
     """Diz se repetir a chamada pode dar outro resultado para a falha ``exc``: o eixo (b) da matriz de falhas.
 
-    Não resolve a falha que propaga, salvo a interrupção manual e a falha de
-    autenticação ``passageira`` (o SSO do PJe fora do ar), nem a de motivo
+    Não resolve a falha que propaga, salvo a interrupção manual, a falha de
+    autenticação ``passageira`` (o SSO do PJe fora do ar) e o navegador por
+    instalar (instalado, a mesma chamada segue de onde parou), nem a de motivo
     em :data:`MOTIVOS_DEFINITIVOS`. Decide a coleta parcial da retomada e o
     ``ColetaParcialError`` do laço de páginas.
     """
@@ -251,7 +255,9 @@ def repetir_resolve(exc: BaseException) -> bool:
         return True
     destino = destino_da_falha(exc)
     if destino is Destino.PROPAGA:
-        return isinstance(exc, FalhaDeAutenticacaoError) and exc.passageira
+        return isinstance(exc, NavegadorIndisponivelError) or (
+            isinstance(exc, FalhaDeAutenticacaoError) and exc.passageira
+        )
     return destino is Destino.ENCERRA or motivo_falha_ou_inesperada(exc) not in MOTIVOS_DEFINITIVOS
 
 
@@ -260,7 +266,9 @@ MOTIVOS_QUE_ENCERRAM: frozenset[str] = frozenset({MOTIVO_BLOQUEIO_ANTI_BOT, MOTI
 
 São os das exceções de :data:`Destino.ENCERRA` (bloqueio anti-bot e cada
 :class:`ErroQueEncerra` com ``encerra_o_lote``). Encerra também o item que chega
-ao lote só com o motivo, porque a falha virou linha mais dentro.
+ao lote só com o motivo, porque a falha virou linha mais dentro. A exceção é o
+``segue`` do laço: a falha de um só dos servidores da consulta (o PJe 1.x de uma
+seção judiciária, no TRF5).
 """
 
 
@@ -285,17 +293,30 @@ def motivo_de_varios_pedidos(*motivos: str | None) -> str | None:
     return motivo_que_encerra(falhas) or next(passageiros, None) or next(iter(falhas), None)
 
 
-_MOTIVO_POR_TIPO: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
-    ((InvalidJSONResponseError, requests.JSONDecodeError), "json_invalido"),
-    # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
-    ((requests.ConnectionError, requests.exceptions.ChunkedEncodingError), "conexao"),
-    ((requests.Timeout,), "timeout"),
-    ((BotChallengeBlockedError,), MOTIVO_BLOQUEIO_ANTI_BOT),
-    # Corpo comprimido que não descomprime: a conexão entregou tudo (a queda
-    # no meio do gzip sai ChunkedEncodingError), mas a resposta é inválida.
-    ((requests.exceptions.ContentDecodingError, PaginaInesperadaError), MOTIVO_RESPOSTA_INESPERADA),
+_MOTIVO_POR_TIPO_LOCAL: tuple[tuple[type[BaseException], str], ...] = (
+    (InvalidJSONResponseError, "json_invalido"),
+    (BotChallengeBlockedError, MOTIVO_BLOQUEIO_ANTI_BOT),
 )
-"""Motivo das exceções sem status, na ordem em que :func:`motivo_falha` testa."""
+
+
+def _motivo_do_requests(exc: BaseException) -> str | None:
+    """Motivo de falha das exceções do ``requests``, consultado só quando o pacote já está carregado."""
+    if "requests" not in sys.modules:
+        return None
+    if isinstance(exc, requests.HTTPError):
+        if exc.response is None:
+            raise TypeError("HTTPError sem resposta não tem motivo de falha.") from exc
+        return f"http_{exc.response.status_code}"
+    regras: tuple[tuple[tuple[type[BaseException], ...], str], ...] = (
+        ((requests.JSONDecodeError,), "json_invalido"),
+        # A conexão que cai no meio do corpo é a mesma falha da que não se abre.
+        ((requests.ConnectionError, requests.exceptions.ChunkedEncodingError), "conexao"),
+        ((requests.Timeout,), "timeout"),
+        # Corpo comprimido que não descomprime: a conexão entregou tudo (a queda
+        # no meio do gzip sai ChunkedEncodingError), mas a resposta é inválida.
+        ((requests.exceptions.ContentDecodingError,), MOTIVO_RESPOSTA_INESPERADA),
+    )
+    return next((motivo for tipos, motivo in regras if isinstance(exc, tipos)), None)
 
 
 def motivo_falha(exc: BaseException) -> str:
@@ -310,13 +331,13 @@ def motivo_falha(exc: BaseException) -> str:
         if exc.status_code is None:
             raise TypeError("RetryExhaustedError sem status não tem motivo de falha.") from exc
         return f"retry_esgotado_{exc.status_code}"
-    if isinstance(exc, requests.HTTPError):
-        if exc.response is None:
-            raise TypeError("HTTPError sem resposta não tem motivo de falha.") from exc
-        return f"http_{exc.response.status_code}"
-    for tipos, motivo in _MOTIVO_POR_TIPO:
-        if isinstance(exc, tipos):
+    for tipo, motivo in _MOTIVO_POR_TIPO_LOCAL:
+        if isinstance(exc, tipo):
             return motivo
+    if (motivo_req := _motivo_do_requests(exc)) is not None:
+        return motivo_req
+    if isinstance(exc, PaginaInesperadaError):
+        return MOTIVO_RESPOSTA_INESPERADA
     raise TypeError(f"Exceção sem motivo de falha no vocabulário: {type(exc).__name__}.") from exc
 
 
@@ -400,7 +421,7 @@ def capturar_falha_do_item(motivo_de: Callable[[BaseException], str] | None = No
 
 def status_http(exc: BaseException) -> int | None:
     """O status da resposta de ``exc`` quando ele é ``HTTPError``; ``None`` para outra exceção e sem resposta."""
-    if isinstance(exc, requests.HTTPError) and exc.response is not None:
+    if "requests" in sys.modules and isinstance(exc, requests.HTTPError) and exc.response is not None:
         return exc.response.status_code
     return None
 

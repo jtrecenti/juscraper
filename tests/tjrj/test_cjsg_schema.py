@@ -49,10 +49,8 @@ def test_tjrj_exige_pesquisa_livre(pesquisa, filtros):
 
 @pytest.mark.parametrize("campo", ["magistrado_codigo", "orgao_codigo"])
 def test_tjrj_recusa_codigos_separados_por_virgula(campo):
-    """O portal separa os códigos com ";"; com vírgula ou com o nome, responde HTTP 500 em toda tentativa (12/2026)."""
-    with pytest.raises(ValidationError, match='separe os codigos com ";"'):
+    """O portal separa os códigos com ";"; com vírgula, responde HTTP 500 em toda tentativa (12/2026)."""
+    with pytest.raises(ValidationError, match='separe os codigos ou os nomes com ";"'):
         InputCJSGTJRJ.model_validate({"pesquisa": "dano moral", campo: "13772,16602"})
-    with pytest.raises(ValidationError, match="pelo codigo, e nao pelo nome"):
-        InputCJSGTJRJ.model_validate({"pesquisa": "dano moral", campo: "13772;PRIMEIRA CÂMARA CÍVEL"})
     aceito = InputCJSGTJRJ.model_validate({"pesquisa": "dano moral", campo: "13772;16602"})
     assert getattr(aceito, campo) == "13772;16602"

@@ -12,18 +12,16 @@ Recursal (sondas de 25/12/2026). O formato da resposta está em
 from __future__ import annotations
 
 import logging
-
-import requests
+from typing import TYPE_CHECKING
 
 from ....utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
-from ..._eproc.inteiro_teor import (
-    e_documento_do_eproc,
-    e_id_do_eproc,
-    erro_de_id,
-    erro_sem_documento,
-    url_do_inteiro_teor,
-)
-from .parse import TRIBUNAL
+from ..._eproc.enderecos import url_do_inteiro_teor
+from ..._eproc.inteiro_teor import e_documento_do_eproc, e_id_do_eproc, erro_de_id, erro_sem_documento
+
+if TYPE_CHECKING:
+    import requests
+
+_TRIBUNAL = "TJSP"
 
 URL_DO_DOCUMENTO = url_do_inteiro_teor("https://eproc2g.tjsp.jus.br/eproc/externo_controlador.php", "")
 
@@ -35,7 +33,7 @@ def id_da_linha(valor: object) -> str:
         EntradaInvalidaError: Célula vazia ou fora da forma do portal, como o
             id que virou número ao voltar de um CSV.
     """
-    return codigo_da_celula(valor, e_id_do_eproc, erro_de_id(TRIBUNAL, valor, "30 dígitos"))
+    return codigo_da_celula(valor, e_id_do_eproc, erro_de_id(_TRIBUNAL, valor, "30 dígitos"))
 
 
 def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -> bytes:
@@ -47,7 +45,7 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
     """
     if e_documento_do_eproc(resposta.content):
         return resposta.content
-    raise erro_sem_documento(TRIBUNAL, "baixar_acordao_eproc", resposta, id_jurisprudencia)
+    raise erro_sem_documento(_TRIBUNAL, "baixar_acordao_eproc", resposta, id_jurisprudencia)
 
 
 LOTE_COM_EPROC = DownloadEmLote(

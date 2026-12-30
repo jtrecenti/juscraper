@@ -11,9 +11,12 @@ chamada pelo juscraper ou por quem monta o schema.
 """
 from __future__ import annotations
 
-import inspect
 import warnings
 from collections.abc import Callable, Sequence
+
+from juscraper.common.sob_demanda import modulo_sob_demanda
+
+_inspect = modulo_sob_demanda("inspect")
 
 
 def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:
@@ -26,7 +29,7 @@ def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:
     # Nível 2 é quem chamou esta função; cada quadro do pacote acima dele
     # empurra a atribuição um nível para cima.
     nivel = 2
-    atual = inspect.currentframe()
+    atual = _inspect.currentframe()
     quadro = atual.f_back if atual is not None else None
     while quadro is not None:
         pacote = quadro.f_globals.get("__name__", "").partition(".")[0]

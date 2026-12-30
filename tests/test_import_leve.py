@@ -8,8 +8,13 @@ Cada teste roda um subprocesso Python limpo e confere ``sys.modules`` depois do
 - ``import juscraper.schemas`` segue uma catraca explícita de dependências
   pesadas (apenas ``pydantic``); qualquer nova dependência pesada reprova,
   assim como manter uma já eliminada.
-- ``juscraper.scraper(sigla)`` não carrega o ``pandas`` nem o ``numpy``, que
-  ``juscraper.common.sob_demanda`` traz no primeiro uso.
+- ``juscraper.scraper(sigla)`` não carrega o ``pandas``, o ``numpy``, o ``lxml``,
+  o ``cssselect`` nem o ``tqdm``; nos raspadores já migrados (``comunica_cnj``,
+  ``datajud``, ``falcao``, ``stf``, ``stm``, ``tjba``, ``tjdft``, ``tjes``,
+  ``tjgo``, ``tjmg``, ``tjpb``, ``tjpe``, ``tjpi``, ``tjpr``, ``tjrj``, ``tjrn``,
+  ``tjro``, ``tjrr``, ``tjrs``, ``tjto``, ``trf1``, ``trf3``, ``trf5``, ``trf6``,
+  ``tse`` e toda a família eSAJ), a criação também não carrega ``requests``,
+  ``urllib3``, ``pydantic``, ``jwt``, ``websockets`` nem ``importlib.metadata``.
 - Todos os módulos L0 (``src/juscraper/common/``) têm orçamento vazio: zero
   dependências pesadas no import.
 """
@@ -133,18 +138,74 @@ def test_import_schemas() -> None:
     _conferir_orcamento("juscraper.schemas", frozenset(ORCAMENTO_SCHEMAS))
 
 
-def _criar(siglas: Iterable[str]) -> set[str]:
-    """O ``pandas`` e o ``numpy`` que a criação dos raspadores ``siglas``, num processo novo, carregou."""
+_RASPADORES_SEM_PESADAS: tuple[str, ...] = (
+    "cnj",
+    "comunica_cnj",
+    "datajud",
+    "falcao",
+    "stf",
+    "stm",
+    "tjac",
+    "tjal",
+    "tjam",
+    "tjba",
+    "tjce",
+    "tjdft",
+    "tjes",
+    "tjgo",
+    "tjmg",
+    "tjms",
+    "tjpb",
+    "tjpe",
+    "tjpi",
+    "tjpr",
+    "tjrj",
+    "tjrn",
+    "tjro",
+    "tjrr",
+    "tjrs",
+    "tjsp",
+    "tjto",
+    "trf1",
+    "trf3",
+    "trf5",
+    "trf6",
+    "tse",
+)
+_PESADAS_SEMPRE_ADIADAS: frozenset[str] = frozenset({"pandas", "numpy", "lxml", "cssselect", "tqdm"})
+
+
+def _pesadas_na_criacao(siglas: Iterable[str]) -> set[str]:
+    """Dependências pesadas (e ``importlib.metadata``) carregadas ao criar ``siglas`` num processo novo."""
     criacoes = "; ".join(f"juscraper.scraper({sigla!r})" for sigla in siglas)
-    return _clientes_e_pesadas(_importar(f"import juscraper; {criacoes}"))[1] & {"pandas", "numpy"}
+    carregados = _importar(f"import juscraper; {criacoes}")
+    pesadas = _clientes_e_pesadas(carregados)[1]
+    return pesadas | ({"importlib.metadata"} if "importlib.metadata" in carregados else set())
 
 
 def test_criar_raspador_nao_carrega_o_pandas() -> None:
     siglas = sorted(juscraper._SCRAPERS)  # noqa: SLF001 - não há lista pública das siglas
     # Com a união das criações limpa, cada uma é limpa; o processo por sigla só roda para nomear a culpada.
-    if _criar(siglas):
-        culpadas = [sigla for sigla in siglas if _criar([sigla])]
-        pytest.fail(f"a criação carrega o pandas ou o numpy: {culpadas}; importe-os de juscraper.common.sob_demanda")
+    if _pesadas_na_criacao(siglas) & _PESADAS_SEMPRE_ADIADAS:
+        culpadas = {
+            sigla: sorted(pesadas)
+            for sigla in siglas
+            if (pesadas := _pesadas_na_criacao([sigla]) & _PESADAS_SEMPRE_ADIADAS)
+        }
+        pytest.fail(
+            f"a criação carrega dependência adiada ({sorted(_PESADAS_SEMPRE_ADIADAS)}): {culpadas}; "
+            "importe-as de juscraper.common.sob_demanda"
+        )
+
+
+def test_criar_raspador_migrado_nao_carrega_pesadas() -> None:
+    if _pesadas_na_criacao(_RASPADORES_SEM_PESADAS):
+        culpadas = {
+            sigla: sorted(pesadas)
+            for sigla in _RASPADORES_SEM_PESADAS
+            if (pesadas := _pesadas_na_criacao([sigla]))
+        }
+        pytest.fail(f"a criação do raspador migrado carregou dependência pesada ou importlib.metadata: {culpadas}")
 
 
 def test_validar_a_busca_nao_carrega_o_pandas() -> None:
@@ -170,6 +231,39 @@ def test_pandas_sob_demanda_e_o_proprio_pandas() -> None:
     nome = "atributo_inexistente"
     with pytest.raises(AttributeError, match=nome):
         getattr(sob_demanda.pd, nome)
+
+
+def test_barra_desligada_nao_carrega_tqdm() -> None:
+    carregados = _importar(
+        "from juscraper.common.sob_demanda import tqdm, tqdm_auto; "
+        "assert list(tqdm([1, 2], disable=True)) == [1, 2]; "
+        "bar = tqdm_auto(total=2, disable=True); "
+        "bar.update(1); bar.set_description('x'); bar.set_postfix(a=1); bar.close(); "
+        "assert list(bar) == []"
+    )
+    assert "tqdm" not in {m.partition(".")[0] for m in carregados}
+
+
+def test_descritores_sob_demanda_fixam_na_classe_declarante() -> None:
+    chamadas = 0
+
+    def fabricar() -> dict[str, int]:
+        nonlocal chamadas
+        chamadas += 1
+        return {"n": chamadas}
+
+    class Base:
+        valor = sob_demanda.valor_sob_demanda(fabricar)
+        escopo = sob_demanda.atributo_sob_demanda("juscraper.common.escopo:EscopoDoCjsg")
+
+    class Filha(Base):
+        pass
+
+    assert Filha().valor == {"n": 1}
+    assert Base.valor == {"n": 1}
+    assert chamadas == 1
+    assert Filha.escopo.__name__ == "EscopoDoCjsg"
+    assert Base.escopo is Filha.escopo
 
 
 @pytest.mark.parametrize("rel", MODULOS_L0)

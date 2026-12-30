@@ -3,19 +3,37 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
 
-from .download import cjsg_download_manager
-from .parse import TIPOS_DA_PASTA_ANTIGA, cjsg_parse_manager
-from .schemas import InputCJSGTJRN
+if TYPE_CHECKING:
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from .schemas import InputCJSGTJRN
+
+    _CatalogosTJRN = CjsgComCatalogos[InputCJSGTJRN]
+    _BaseTJRN = CjsgScraper[InputCJSGTJRN]
+else:
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjrn.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjrn.parse")
+    _CatalogosTJRN = CjsgComCatalogos
+    _BaseTJRN = CjsgScraper
 
 
-class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[InputCJSGTJRN]):
+def _cjsg_download_tjrn(*args: Any, **kwargs: Any) -> list:
+    return _download_mod.cjsg_download_manager(*args, **kwargs)
+
+
+def _cjsg_parse_tjrn(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_parse_manager(raw_pages)
+
+
+class TJRNScraper(ConstrutorMixin, _CatalogosTJRN, _BaseTJRN):
     """Raspador do Tribunal de Justiça do Rio Grande do Norte (TJRN).
 
     Usa a API JSON do TJRN, sobre Elasticsearch, em ``jurisprudencia.tjrn.jus.br``.
@@ -24,7 +42,12 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRN"
-    INPUT_CJSG = InputCJSGTJRN
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJRN]
+        _tipos_da_pasta_antiga: ClassVar[Mapping[str, str | None]]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjrn.schemas:InputCJSGTJRN")
+        _tipos_da_pasta_antiga = atributo_sob_demanda("juscraper.courts.tjrn.parse:TIPOS_DA_PASTA_ANTIGA")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos "
         "(`buscar_em`)",
@@ -36,7 +59,7 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
         procura="ementa",
         padrao={"buscar_em": "ementa"},
     )
-    _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _cjsg_parse = staticmethod(_cjsg_parse_tjrn)
 
     BASE_URL = "https://jurisprudencia.tjrn.jus.br"
 
@@ -44,9 +67,27 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
 
-    _cjsg_download = staticmethod(cjsg_download_manager)
-    _tipos_da_pasta_antiga = TIPOS_DA_PASTA_ANTIGA
+    _cjsg_download = staticmethod(_cjsg_download_tjrn)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -108,8 +149,8 @@ class TJRNScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRN], CjsgScraper[
                 relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
                 como o texto o traz (``Des. Joao Reboucas``,
                 ``Desembargador João Rebouças``), ou ``None`` sem ele. ``tipo_decisao``
-                é ``"acordao"``, ``"monocratica"`` ou ``"sentenca"``, vazia na
-                decisão do 1º grau que não é sentença, e ``tipo_decisao_portal``
+                é ``"acordao"``, ``"monocratica"``, ``"sentenca"`` ou, na
+                decisão do 1º grau que não é sentença, ``"decisao_primeiro_grau"``, e ``tipo_decisao_portal``
                 traz o rótulo do portal (``"Acórdão"``, ``"Decisão"`` ou
                 ``"Sentença"``). O texto completo sai em
                 ``inteiro_teor``, com um parágrafo por linha: nas monocráticas e

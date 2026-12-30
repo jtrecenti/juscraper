@@ -79,7 +79,9 @@ LISTAS_DE_VALORES = frozenset(
         "listar_varas",
     }
 )
-AUXILIARES = CONFIGURACAO | AUTENTICACAO | LISTAS_DE_VALORES
+# Reorganizam uma tabela já baixada, sem consultar a fonte.
+SOBRE_A_TABELA = frozenset({"tabela_movimentos", "tabela_resultados"})
+AUXILIARES = CONFIGURACAO | AUTENTICACAO | LISTAS_DE_VALORES | SOBRE_A_TABELA
 # ``*_download`` e ``*_parse`` são as etapas separadas de um endpoint que já aparece na linha.
 SUFIXOS_DE_ETAPA = ("_download", "_parse")
 
@@ -88,6 +90,7 @@ REGISTRO: dict[str, str] = juscraper._SCRAPERS  # noqa: SLF001  # pylint: disabl
 
 # Nome exibido dos agregadores; os tribunais usam a sigla em maiúsculas.
 NOMES_AGREGADORES = {
+    "cnj": "CNJ",
     "comunica_cnj": "ComunicaCNJ",
     "datajud": "Datajud",
     "falcao": "Falcao",

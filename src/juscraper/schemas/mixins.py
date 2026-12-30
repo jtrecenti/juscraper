@@ -276,41 +276,17 @@ class DownloadPecasMixin(DiretorioMixin):
 class CountOnlyMixin(BaseModel):
     """Filtro ``count_only``, que conta os resultados antes de baixar (issue #92)."""
 
-    # Com ``True``, o método público (``cjsg``/``cjpg``):
+    # Todo ``cjsg`` e ``cjpg`` o tem (refs #92). Com ``True``, o método público devolve o total que o portal informa na
+    # página 1, um ``int`` (:class:`~juscraper.common.contagem_previa.TotalDeResultados`), e não baixa as páginas. No
+    # eSAJ, o período de mais de um ano é contado por janela, e a soma não tira o documento repetido entre elas. A
+    # contagem para na primeira falha, porque a parcial não tem uso.
     #
-    # - faz uma chamada de rede só por janela (o POST inicial e um GET no
-    #   ``cjsg`` do eSAJ; um GET no ``cjpg``);
-    # - lê ``n_results`` do HTML com ``cjsg_n_results``/``cjpg_n_results``;
-    # - devolve ``int`` em vez de ``pd.DataFrame``;
-    # - não grava HTML em disco nem lê o conteúdo.
-    #
-    # Várias janelas: com ``auto_chunk=True`` e o intervalo ``data_julgamento_*``
-    # acima do teto do tribunal (eSAJ: 1 ano), o método percorre as janelas
-    # disjuntas (:func:`juscraper.common.datas.iter_date_windows`) e soma as
-    # contagens, sem deduplicar por ``cd_acordao``/``cd_documento``. Serve para
-    # estimar o tempo da coleta; pode divergir de ``len(cjsg(...))`` no caminho
-    # normal quando há documentos republicados (a mesma chave em janelas
-    # distintas).
-    #
-    # Para na primeira falha, de propósito, ao contrário do caminho normal
-    # (:func:`juscraper.courts._esaj.janelas.baixar_janelas`), que tenta todas
-    # as janelas e levanta ``ColetaParcialError`` com o parcial: ``count_only``
-    # propaga o erro com uma nota que diz qual janela foi, porque a contagem
-    # parcial não tem uso.
-    #
-    # O tribunal que ainda não implementa ``count_only`` não herda este mixin: o
-    # ``extra='forbid'`` da classe concreta recusa o filtro com
-    # :class:`TypeError`, e quem usa entende que o endpoint ainda não o tem.
-    # Hoje (refs #92): ``cjsg`` da família eSAJ (TJAC, TJAL, TJAM, TJCE, TJMS e
-    # TJSP) e ``cjpg`` do TJSP.
-    #
-    # Como em :class:`AutoChunkMixin`, o método público consome ``count_only``
-    # antes da validação completa do schema: o caminho de contagem chama a
-    # sondagem direto, sem passar por ``cjsg_download``/``cjpg_download``. O
-    # mixin documenta a API pública e serve de rede de segurança pela paridade
-    # de assinatura e docstring.
+    # O ``*_download`` recusa a opção (``apply_input_pipeline_search``), e ela fica fora da identidade da pasta de
+    # ``retomada`` (``identidade_da_busca``): não muda a coleta. ``strict``: o método decide antes do schema, e o texto
+    # ``"false"``, que o pydantic leria como ``False``, contaria ou perderia ``paginas`` e ``retomada``.
     count_only: bool = Field(
-        default=False, description="Devolve só o total de resultados (``int``), sem baixar as páginas."
+        default=False, strict=True, description="Devolve só o total de resultados (``int``), sem baixar as páginas; o "
+        "total que não é exato sai com ``ContagemInexataWarning``."
     )
 
 

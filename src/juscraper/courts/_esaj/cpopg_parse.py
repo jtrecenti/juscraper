@@ -8,9 +8,7 @@ from pathlib import Path
 from typing import TypeVar
 from urllib.parse import parse_qs, urlparse
 
-from tqdm import tqdm
-
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import pd, tqdm
 
 from ...common.avisos import avisar
 from ...common.caminhos import ler_arquivo_ou_pasta
@@ -34,6 +32,7 @@ from .falhas_processo import (
 )
 from .parse import DATA_AUSENTE
 from .pasta import documento_vinculado
+from .processo import LISTA_DO_CPOPG, lista_da_pagina
 from .secoes import (
     cabecalho_da_tabela,
     linhas_da_tabela,
@@ -505,13 +504,13 @@ def _movement_rows(doc: HtmlElement, path: str) -> list[HtmlElement]:
 
     Older pages carry the whole list in ``#tabelaTodasMovimentacoes``. Current
     pages leave ``#containerMovimentacoes`` empty until "Exibir movimentações";
-    ``cpopg_download`` fills it with every page of the list. A page that still
-    has the button was saved without the list, and an empty table there would
-    read as a process without movements.
+    ``cpopg_download`` fills it with every page of the list. A page without
+    the list that still has the button was saved before that, and an empty table
+    there would read as a process without movements.
     """
-    table = css_first(doc, 'tbody#tabelaTodasMovimentacoes')
-    if table is not None:
-        return css_select(table, 'tr.containerMovimentacao')
+    lista = lista_da_pagina(doc, LISTA_DO_CPOPG)
+    if lista is not None:
+        return css_select(lista, LISTA_DO_CPOPG.linha)
     if css_first(doc, '#btnExibirMovimentacoes') is not None:
         avisar(
             f"{path}: a página do processo não traz as movimentações, que o eSAJ "
@@ -519,11 +518,7 @@ def _movement_rows(doc: HtmlElement, path: str) -> list[HtmlElement]:
             "Baixe o processo de novo com cpopg_download, que substitui o HTML "
             "salvo sem as movimentações."
         )
-        return []
-    container = css_first(doc, 'div#containerMovimentacoes')
-    if container is None:
-        return []
-    return css_select(container, 'tr.containerMovimentacao')
+    return []
 
 
 def _movement_description(cell: HtmlElement) -> str:

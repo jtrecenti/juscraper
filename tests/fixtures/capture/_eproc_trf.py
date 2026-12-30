@@ -7,7 +7,7 @@ from typing import Any
 
 import requests
 
-from juscraper.courts._eproc.busca import endereco, endereco_da_pagina
+from juscraper.courts._eproc.enderecos import endereco, endereco_da_pagina
 from juscraper.courts._eproc.trf_download import montar_corpo
 from juscraper.courts._eproc.trf_schemas import InputEprocTRFBase
 from juscraper.courts.trf2.client import TRF2Scraper

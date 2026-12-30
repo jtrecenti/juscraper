@@ -28,7 +28,7 @@ from collections.abc import Callable
 from urllib.parse import urljoin
 from weakref import WeakKeyDictionary
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...core.corpo_json import corpo_json_objeto
 from ...core.exceptions import PaginaInesperadaError
@@ -100,8 +100,10 @@ class RecaptchaDoCpopg:
 
         Raises:
             TokenDoCaptchaError: O Chrome não deu o token (desafio, janela
-                fechada, navegador ausente ou que não abriu); é bloqueio
-                anti-bot e encerra o lote.
+                fechada, navegador que não abriu); é bloqueio anti-bot e
+                encerra o lote.
+            NavegadorIndisponivelError: Não há navegador na máquina, ou o
+                informado não existe; propaga.
             BotChallengeBlockedError: O portal bloqueou o IP na página do formulário.
             requests.RequestException: O pedido do ``uuidCaptcha`` falhou.
             PaginaInesperadaError: A resposta não trouxe o ``uuidCaptcha``.

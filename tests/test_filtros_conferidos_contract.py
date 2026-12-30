@@ -18,6 +18,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper import _SCRAPERS
+from juscraper.aggregators.cnj.atos_parse import ATOS_URL as URL_DOS_ATOS_DO_CNJ
 from juscraper.aggregators.comunica_cnj.download import BASE_URL as URL_DO_COMUNICA
 from juscraper.aggregators.falcao.download import SEARCH_URL as URL_DO_FALCAO
 from juscraper.common.identidade import identidade_da_busca
@@ -97,6 +98,7 @@ _FALCAO = Busca(
     "falcao", URL_DO_FALCAO, "pesquisa/acordaos_vazio.json", params_enviados, "listar_decisoes",
     argumentos={"pesquisa": "dano moral"},
 )
+_CNJ = Busca("cnj", URL_DOS_ATOS_DO_CNJ, "listar_atos/no_results.html", params_enviados, "listar_atos")
 _COMUNICA = Busca(
     "comunica_cnj", URL_DO_COMUNICA, "listar_comunicacoes/no_results.json", params_enviados, "listar_comunicacoes",
     argumentos={"pesquisa": "liminar"},
@@ -177,6 +179,8 @@ _CASOS = [
     (_TJPA, "relator", "ezilda pastana mutran", "relator", "EZILDA PASTANA MUTRAN"),
     (_TJPE, "relator", "EURICO  BRANDAO DE BARROS CORREIA", "relator.equals", "Eurico Brandão de Barros Correia"),
     (_TJRS, "relator", "eduardo delgado", "filtroRelator", "510"),
+    (_TJPB, "id_orgao_julgador", "1ª CAMARA  CIVEL", "id_orgao_julgador", "6"),
+    (_TJPB, "id_relator", "joas de brito pereira filho", "id_relator", "9"),
 ]
 
 
@@ -275,6 +279,7 @@ _UM_POR_TRIBUNAL = [
     (_STM, {"classe": "APELAÇÃO"}),
     (_STM_PROCESSOS, {"classe": "ACORDO DE NÃO PERSECUÇÃO PENAL"}),
     (_FALCAO, {"classe": "ROT"}),
+    (_CNJ, {"tipo": "Resolução"}),
     (_COMUNICA, {"sigla_tribunal": "TJSP"}),
     (_TJBA, {"relatores": "VERA LUCIA FREIRE DE CARVALHO"}),
     (_TJPA, {"relator": "EZILDA PASTANA MUTRAN"}),
@@ -528,8 +533,9 @@ def test_a_lista_e_a_busca_respeitam_a_pausa(busca, filtros, pausas):
 def test_todo_raspador_que_guarda_listas_tem_a_pausa_conferida():
     com_listas = {sigla for sigla in _SCRAPERS if hasattr(jus.scraper(sigla), "_catalogos")}
 
-    # O TSE tem pausa própria na busca e precisa do Chrome falso: ``tests/tse/test_cjsg_contract.py``.
-    assert com_listas == {busca.tribunal for busca, _ in _COM_PAUSA} | {"tse"}
+    # O TSE tem pausa própria na busca e precisa do Chrome falso: ``tests/tse/test_cjsg_contract.py``. No TJRJ, a lista
+    # sai do formulário, que toda busca abre: ``tests/tjrj/test_cjsg_filters_contract.py``.
+    assert com_listas == {busca.tribunal for busca, _ in _COM_PAUSA} | {"tse", "tjrj"}
 
 
 @responses.activate

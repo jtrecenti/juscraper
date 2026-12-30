@@ -6,14 +6,14 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from functools import cached_property, partial
+from importlib import import_module
 from typing import TYPE_CHECKING, ClassVar, cast
-
-import requests
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
     import pandas as pd
+    import requests
 
 
 class _RecriaSemInit(Exception):
@@ -276,6 +276,26 @@ class TxtcaptchaAusenteError(ExtraAusenteError, RuntimeError):
         super().__init__("txtcaptcha", "captcha", uso="a leitura do captcha de imagem", tribunal=tribunal)
 
 
+class NavegadorIndisponivelError(_RecriaSemInit, RuntimeError):
+    """Falta na máquina o navegador de que a coleta precisa, ou uma biblioteca dele; a mensagem diz o que instalar.
+
+    É o Chromium do Playwright, que obtém o cookie do AWS WAF (o extra
+    ``juscraper[navegador]`` traz só o pacote), ou o Chrome, Chromium ou Edge
+    da máquina, que gera os tokens de CAPTCHA e faz o login pelo gov.br. O
+    portal não bloqueou nada; como o :class:`ExtraAusenteError`, propaga,
+    porque nenhuma consulta seguinte passaria.
+
+    Attributes:
+        tribunal: Sigla do tribunal que precisou do navegador, ou ``None``
+            quando o uso não é de um tribunal só (o login pelo gov.br).
+    """
+
+    def __init__(self, mensagem: str, *, tribunal: str | None = None) -> None:
+        """Guarda o ``tribunal``; a ``mensagem`` diz o que falta e como instalar."""
+        self.tribunal = tribunal
+        super().__init__(mensagem)
+
+
 class BotChallengeBlockedError(_RecriaSemInit):
     """Levantada quando um portal bloqueia o request via bot manager (ex.: Akamai, CloudFront).
 
@@ -393,21 +413,28 @@ class FalhaDeAutenticacaoError(Exception):
     interrupcao: ClassVar[str] = "da falha de autenticação"
 
 
-class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
-    """HTTP 401 da credencial de quem usa a biblioteca: a chave do DataJud, o token da PDPJ e do JusBR.
+if TYPE_CHECKING:
 
-    É ``requests.HTTPError``, com a mesma resposta, e propaga em todo laço. O
-    401 dos demais raspadores (sessão aberta pelo portal) vira falha da linha.
-    """
+    class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
+        """HTTP 401 da credencial de quem usa a biblioteca."""
 
-    interrupcao = "do 401"
+        interrupcao: ClassVar[str]
 
+    class PrazoTotalEsgotadoError(requests.Timeout):
+        """O pedido HTTP passou do prazo total."""
+else:
+    _EXCECOES_HTTP = frozenset({"CredencialRecusadaError", "PrazoTotalEsgotadoError"})
 
-class PrazoTotalEsgotadoError(requests.Timeout):
-    """O pedido HTTP passou do prazo total (``juscraper.core.sessao.prazo_total``), embora cada leitura viesse a tempo.
+    def __getattr__(nome: str) -> object:
+        """Carrega as exceções que herdam de ``requests`` só quando referenciadas."""
+        if nome not in _EXCECOES_HTTP:
+            raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+        valor = getattr(import_module("juscraper.core._excecoes_http"), nome)
+        globals()[nome] = valor
+        return valor
 
-    É ``requests.Timeout`` e é tratado como qualquer timeout.
-    """
+    def __dir__() -> list[str]:
+        return sorted({*globals(), *_EXCECOES_HTTP})
 
 
 class PastaRecusadaError(ValueError):

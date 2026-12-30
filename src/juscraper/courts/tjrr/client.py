@@ -3,22 +3,38 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from importlib import import_module
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
-from requests.cookies import remove_cookie_by_name
-
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.pagination.retomada import Retomada
 
-from .download import cjsg_download_manager
-from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJRR
+if TYPE_CHECKING:
+    from juscraper.utils.pagination.retomada import Retomada
+
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from .schemas import InputCJSGTJRR
+
+    _BaseTJRR = CjsgScraper[InputCJSGTJRR]
+else:
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjrr.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjrr.parse")
+    _BaseTJRR = CjsgScraper
 
 
-class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
+def _cjsg_download_tjrr(*args: Any, **kwargs: Any) -> list:
+    return _download_mod.cjsg_download_manager(*args, **kwargs)
+
+
+def _cjsg_parse_tjrr(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_parse_manager(raw_pages)
+
+
+class TJRRScraper(ConstrutorMixin, _BaseTJRR):
     """Raspador do Tribunal de Justiça de Roraima (TJRR).
 
     Usa a busca de jurisprudência em JSF/PrimeFaces de ``jurisprudencia.tjrr.jus.br``.
@@ -28,7 +44,10 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRR"
-    INPUT_CJSG = InputCJSGTJRR
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJRR]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjrr.schemas:InputCJSGTJRR")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Acórdãos e monocráticas, também da Turma Recursal",
         por_pagina="até 20",
@@ -36,8 +55,8 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
         monocraticas=True,
         procura="ementa",
     )
-    _cjsg_download = staticmethod(cjsg_download_manager)
-    _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _cjsg_download = staticmethod(_cjsg_download_tjrr)
+    _cjsg_parse = staticmethod(_cjsg_parse_tjrr)
 
     BASE_URL = "https://jurisprudencia.tjrr.jus.br"
 
@@ -46,6 +65,25 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
         "cjsg": RequestPolicy(timeout=60),
     }
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -126,4 +164,4 @@ class TJRRScraper(ConstrutorMixin, CjsgScraper[InputCJSGTJRR]):
         GET inicial devolve os resultados no lugar do formulário, e o POST da
         busca nova traz, em silêncio, os resultados da anterior.
         """
-        remove_cookie_by_name(self.session.cookies, "JSESSIONID")
+        import_module("requests.cookies").remove_cookie_by_name(self.session.cookies, "JSESSIONID")

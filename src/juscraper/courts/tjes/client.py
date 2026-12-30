@@ -3,28 +3,62 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only, ressalvar
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
-from juscraper.utils.params import apply_input_pipeline_search, trocar_datas_renomeadas
+from juscraper.utils.pagination._chamada import PastaDeRetomada
 
-from . import parse
-from .download import cjsg_download_manager
-from .parse import conferir_copias
-from .schemas import TAMANHO_PAGINA_PADRAO, InputCJPGTJES, InputCJSGTJES
+if TYPE_CHECKING:
+    from juscraper.utils import pagination as _pagination
+    from juscraper.utils import params as _params
+    from juscraper.utils.pagination import Retomada
+
+    from . import download as _download_mod
+    from . import parse
+    from .schemas import InputCJPGTJES, InputCJSGTJES
+
+    _CatalogosTJES = CjsgComCatalogos[InputCJSGTJES]
+    _BaseTJES = CjsgScraper[InputCJSGTJES]
+else:
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjes.download")
+    parse = modulo_sob_demanda("juscraper.courts.tjes.parse")
+    _CatalogosTJES = CjsgComCatalogos
+    _BaseTJES = CjsgScraper
+
+_TAMANHO_PAGINA_PADRAO = 250
 
 
-class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[InputCJSGTJES]):
+def _ressalvar_copias() -> None:
+    """O ``count_only`` dos cores em que o portal guarda decisões em dobro (:func:`~.parse.conferir_copias`)."""
+    ressalvar("maximo", "O TJES guarda em dobro parte destas decisões e conta as duas; a coleta completa tira a cópia.")
+
+
+def _cjsg_download_tjes(*args: Any, **kwargs: Any) -> list:
+    return _download_mod.cjsg_download_manager(*args, **kwargs)
+
+
+def _cjsg_parse_tjes(raw_pages: list) -> pd.DataFrame:
+    return parse.cjsg_parse(raw_pages)
+
+
+class TJESScraper(ConstrutorMixin, _CatalogosTJES, _BaseTJES):
     """Raspador do Tribunal de Justiça do Espírito Santo."""
 
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJES"
-    INPUT_CJSG = InputCJSGTJES
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJES]
+        INPUT_CJPG: type[InputCJPGTJES]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjes.schemas:InputCJSGTJES")
+        INPUT_CJPG = atributo_sob_demanda("juscraper.courts.tjes.schemas:InputCJPGTJES")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Só acórdãos do PJe, do 2º grau e das turmas recursais (`core`, `segundo_grau`, `turmas_recursais`)",
         por_pagina="250",
@@ -34,8 +68,7 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
         palavras="qualquer",
         padrao={"core": "pje2g"},
     )
-    INPUT_CJPG = InputCJPGTJES
-    _cjsg_parse = staticmethod(parse.cjsg_parse)
+    _cjsg_parse = staticmethod(_cjsg_parse_tjes)
 
     BASE_URL = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api"
 
@@ -43,7 +76,7 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    _cjsg_download = staticmethod(cjsg_download_manager)
+    _cjsg_download = staticmethod(_cjsg_download_tjes)
 
     def cjsg_download(
         self,
@@ -57,11 +90,16 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
             Respostas JSON brutas, uma por página; com ``retomada``, a pasta,
                 que :meth:`cjsg_parse` lê.
         """
-        trocar_datas_renomeadas(
+        _params.trocar_datas_renomeadas(
             kwargs, "TJES", "cjsg",
             "Nos cores do PJe, o portal só filtra a data da juntada; a do julgamento, só nos legados.",
         )
         return super().cjsg_download(pesquisa, paginas, **kwargs)
+
+    def _baixar_cjsg(self, inp: InputCJSGTJES, retomada: Retomada | None) -> list:
+        if inp.core == "pje2g_mono":
+            _ressalvar_copias()
+        return super()._baixar_cjsg(inp, retomada)
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados de :meth:`cjsg_download` em tabela e avisa das cópias da mesma decisão.
@@ -75,8 +113,27 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
         Returns:
             Uma linha por resultado do portal, com as colunas descritas em :meth:`cjsg`.
         """
-        return conferir_copias(super().cjsg_parse(resultados_brutos), "cjsg", tirar=False)
+        return parse.conferir_copias(super().cjsg_parse(resultados_brutos), "cjsg", tirar=False)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -151,7 +208,7 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
             ...                data_juntada_inicio="2024-01-01")
         """
         brutos = self.cjsg_download(pesquisa, paginas, **kwargs)
-        return conferir_copias(super().cjsg_parse(brutos), "cjsg", tirar=paginas is None)
+        return parse.conferir_copias(super().cjsg_parse(brutos), "cjsg", tirar=paginas is None)
 
     # --- cjpg (1º grau) ---
 
@@ -159,7 +216,7 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        tamanho_pagina: int = TAMANHO_PAGINA_PADRAO,
+        tamanho_pagina: int = _TAMANHO_PAGINA_PADRAO,
         **kwargs: Any,
     ) -> list | str:
         """Baixa as respostas JSON de :meth:`cjpg`, sem montar a tabela.
@@ -168,8 +225,8 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
             Respostas JSON brutas, uma por página; com ``retomada``, a pasta,
                 que :meth:`cjpg_parse` lê.
         """
-        trocar_datas_renomeadas(kwargs, "TJES", "cjpg", "O portal só filtra as sentenças pela data da juntada.")
-        inp = apply_input_pipeline_search(
+        _params.trocar_datas_renomeadas(kwargs, "TJES", "cjpg", "O portal só filtra as sentenças pela data da juntada.")
+        inp = _params.apply_input_pipeline_search(
             self.INPUT_CJPG,
             "TJESScraper.cjpg_download()",
             pesquisa=pesquisa,
@@ -178,11 +235,13 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
             conferir_pesquisa=True,
             tamanho_pagina=tamanho_pagina,
         )
+        _ressalvar_copias()
+        baixar_com_retomada = _pagination.baixar_com_retomada
         return baixar_com_retomada(
             inp,
             tribunal="TJES",
             metodo="cjpg",
-            baixar=self._com_catalogos(cjsg_download_manager, inp),
+            baixar=self._com_catalogos(_download_mod.cjsg_download_manager, inp),
         )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
@@ -199,14 +258,36 @@ class TJESScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJES], CjsgScraper[
 
     @staticmethod
     def _ler_cjpg(resultados_brutos: list | PastaDeRetomada, *, tirar_copias: bool) -> pd.DataFrame:
+        tabela_da_retomada = _pagination.tabela_da_retomada
         tabela = tabela_da_retomada(resultados_brutos, parse.cjpg_parse, tribunal="TJES", metodo="cjpg")
-        return conferir_copias(tabela, "cjpg", tirar=tirar_copias)
+        return parse.conferir_copias(tabela, "cjpg", tirar=tirar_copias)
 
+    @overload
     def cjpg(
         self,
         pesquisa: str | None = None,
         paginas: int | np.integer | list | range | None = None,
-        tamanho_pagina: int = TAMANHO_PAGINA_PADRAO,
+        tamanho_pagina: int = _TAMANHO_PAGINA_PADRAO,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        tamanho_pagina: int = _TAMANHO_PAGINA_PADRAO,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
+    def cjpg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        tamanho_pagina: int = _TAMANHO_PAGINA_PADRAO,
         **kwargs: Any,
     ) -> pd.DataFrame:
         """Busca sentenças de 1º grau do TJES, no core ``pje1g``.

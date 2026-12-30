@@ -5,30 +5,67 @@ import functools
 import logging
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
-import requests
-
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only, ressalvar
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 from juscraper.core.base import PastaDeDownloadMixin
-from juscraper.core.download import baixar_arquivo
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.lote import baixar_do_cjsg
-from juscraper.utils.pagination import Chamada, PastaDeRetomada, Retomada, baixar_em_sequencia, tabela_da_retomada
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.courts._cjsg import CjsgComCatalogos, sem_cpopg, sem_cposg
+from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg, rotulo_da_linha
+from juscraper.utils.pagination._chamada import Chamada, PastaDeRetomada
 
-from .acordao import INTEIRO_TEOR_URL, LOTE_ACORDAOS, arq_ged_da_linha, conteudo_do_pdf
-from .download import ColetaDoCjsg, abrir_formulario, avisar_de_codigo_sem_decisao
-from .parse import cjsg_parse as _cjsg_parse
-from .parse import sem_processos_repetidos
-from .schemas import InputBaixarAcordaosTJRJ, InputCJSGTJRJ
+if TYPE_CHECKING:
+    from juscraper.core import download as _core_download
+    from juscraper.utils import pagination as _pagination
+    from juscraper.utils.pagination import Retomada
+
+    from . import acordao as _acordao
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from . import schemas as _schemas
+    from .download import ColetaDoCjsg
+    from .schemas import InputCJSGTJRJ
+
+    _BaseTJRJ = CjsgComCatalogos[InputCJSGTJRJ]
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _acordao = modulo_sob_demanda("juscraper.courts.tjrj.acordao")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjrj.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjrj.parse")
+    _schemas = modulo_sob_demanda("juscraper.courts.tjrj.schemas")
+    _BaseTJRJ = CjsgComCatalogos
+
+    def __getattr__(nome: str) -> object:
+        """Mantém ``abrir_formulario`` acessível para patches em testes sem carregar ``download`` no import."""
+        if nome == "abrir_formulario":
+            valor = _download_mod.abrir_formulario
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 logger = logging.getLogger("juscraper.tjrj")
 
+_LOTE_ACORDAOS = DownloadEmLote(
+    origem="cjsg",
+    colunas=("arq_ged",),
+    coluna_caminho="caminho_acordao",
+    descricao="download(s) de inteiro teor",
+    logger=logger,
+    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "cod_documento", "arq_ged"),
+    sinal_nao_encontrado="o gedcacheweb respondeu Documento inexistente",
+)
 
-class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
+
+def _cjsg_parse(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_parse(raw_pages)
+
+
+class TJRJScraper(PastaDeDownloadMixin, _BaseTJRJ):
     """Raspador do Tribunal de Justiça do Rio de Janeiro.
 
     O formulário de busca do TJRJ mostra um reCAPTCHA, mas o backend não o
@@ -37,7 +74,10 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
 
     cpopg = sem_cpopg
     cposg = sem_cposg
-    INPUT_CJSG = InputCJSGTJRJ
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJRJ]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjrj.schemas:InputCJSGTJRJ")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Acórdãos e monocráticas, da 2ª instância e das turmas recursais (`segundo_grau`, "
         "`turmas_recursais`), de todas as competências (`competencia`) e de todos os anos (`ano_inicio`, "
@@ -84,28 +124,36 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         session.headers["User-Agent"] = self.USER_AGENT
 
     def _baixar_cjsg(self, inp: InputCJSGTJRJ, retomada: Retomada | None) -> list:
-        formulario = functools.cache(lambda: abrir_formulario(self._request_with_retry))
+        ressalvar(
+            "maximo",
+            "O TJRJ conta processos, e não decisões, e a tabela traz uma linha por processo; o que está em mais de uma "
+            "competência ou instância conta em cada uma e sai uma vez só na tabela.",
+        )
+        abrir = globals().get("abrir_formulario") or _download_mod.abrir_formulario
+        formulario = functools.cache(lambda: abrir(self._request_with_retry))
 
-        coletas: list[ColetaDoCjsg] = []
+        # O formulário é adiado: a coleta que a pasta já tem inteira não o abre.
+        coletas: dict[str, ColetaDoCjsg] = {}
+        entre_pedidos = IntervaloEntrePedidos()
+        for origem in inp.origens.values():
+            coletas[origem] = _download_mod.ColetaDoCjsg(
+                inp, origem, formulario, self._request_with_retry, self.sleep_time,
+                da_pesquisa=coletas, catalogos=self._catalogos, entre_pedidos=entre_pedidos,
+            )
 
         def buscar(origem: str, da_busca: Retomada | None) -> list:
             # A busca inteira conta como um pedido no intervalo que espaça os inteiros teores.
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                # O formulário é adiado: a coleta que a pasta já tem inteira não o abre.
-                coleta = ColetaDoCjsg(inp, origem, formulario, self._request_with_retry, self.sleep_time)
-                if inp.magistrado_codigo or inp.orgao_codigo:  # cada uma prende o HTML do formulário
-                    coletas.append(coleta)
-                return coleta.baixar(da_busca)
+                return coletas[origem].baixar(da_busca)
 
         try:
-            paginas = baixar_em_sequencia(
+            paginas = _pagination.baixar_em_sequencia(
                 inp.origens, buscar, _cjsg_parse, tribunal=self.tribunal_name, retomada=retomada
             )
         except ColetaParcialError as erro:
-            erro.ajustar_resultado(sem_processos_repetidos)  # a pasta guarda cada página como veio
+            erro.ajustar_resultado(_parse_mod.sem_processos_repetidos)  # a pasta guarda cada página como veio
             raise
-        if len(coletas) == len(inp.origens):  # a origem que a pasta já tem inteira não passa por ``buscar``
-            avisar_de_codigo_sem_decisao(coletas)
+        _download_mod.avisar_de_codigo_sem_decisao(list(coletas.values()))
         return paginas
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
@@ -117,8 +165,29 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         Returns:
             Uma linha por processo, como em :meth:`cjsg`.
         """
-        return sem_processos_repetidos(tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJRJ", metodo="cjsg"))
+        return _parse_mod.sem_processos_repetidos(
+            _pagination.tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJRJ", metodo="cjsg")
+        )
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -155,13 +224,16 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_julgamento_*`` e
                 ``data_publicacao_*``.
-            ValidationError: Filtro inválido, o nome no lugar do código em
+            ValidationError: Filtro inválido, vírgula em
                 ``magistrado_codigo`` ou ``orgao_codigo``, ``ano_inicio`` depois de
                 ``ano_fim`` (o portal devolveria zero documentos), ou
                 ``pesquisa`` vazia, que o formulário não deixa buscar.
             ValueError: ``ano_inicio``, ``ano_fim`` ou ``competencia`` que o
                 formulário da origem não oferece (como ``ano_inicio=2020``
-                com ``origem="2"``), que o portal responderia com HTTP 500.
+                com ``origem="2"``), que o portal responderia com HTTP 500; ou nome
+                de magistrado ou de órgão fora do formulário, com os mais parecidos
+                (o órgão é procurado nas competências e nas instâncias da busca).
+                Sai antes da busca.
             PaginaInesperadaError: Formulário sem ``__VIEWSTATE``, página sem
                 ``DocumentosConsulta`` ou ``ResultConsulta``, primeira sem
                 ``TotalDocs``, ou página dentro do total vazia, incompleta ou
@@ -238,17 +310,17 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
             >>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
             >>> caminho = tjrj.baixar_acordao(df["arq_ged"].iloc[0])
         """
-        chave = arq_ged_da_linha(arq_ged)
+        chave = _acordao.arq_ged_da_linha(arq_ged)
         destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{chave}.pdf"
 
         def pedir() -> bytes:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 resposta = self._request_with_retry(
-                    "GET", INTEIRO_TEOR_URL, params={"UZIP": "1", "GEDID": chave}, perfil="acordao"
+                    "GET", _acordao.INTEIRO_TEOR_URL, params={"UZIP": "1", "GEDID": chave}, perfil="acordao"
                 )
-            return conteudo_do_pdf(resposta, chave)
+            return _acordao.conteudo_do_pdf(resposta, chave)
 
-        return baixar_arquivo(destino, pedir)
+        return _core_download.baixar_arquivo(destino, pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -288,5 +360,5 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
             >>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
             >>> df = tjrj.baixar_acordaos(df, diretorio="tjrj")
         """
-        inp = InputBaixarAcordaosTJRJ(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJRJ", "TJRJScraper.baixar_acordaos"))
+        inp = _schemas.InputBaixarAcordaosTJRJ(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_do_cjsg(self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJRJ", "TJRJScraper.baixar_acordaos"))

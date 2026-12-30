@@ -8,68 +8,55 @@ import contextlib
 import json
 import logging
 import math
+import secrets
 import shutil
+import string
 import tempfile
 from collections.abc import Callable, Iterable, Mapping
-from functools import cache, partial
+from functools import cache, cached_property, partial
 from pathlib import Path
-from typing import Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
-import requests
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 
-from juscraper.common.sob_demanda import np, pd
-
-from ...common.datas import converter_intervalo_usuario
-from ...common.opcoes import CatalogosLidos, Opcoes
 from ...core.base import PastaDeDownloadMixin, mensagem_de_kwargs_inesperados
 from ...core.corpo_json import corpo_json, exigir_json
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
-from ...utils.catalogo import NomesConferidos, conferir_nomes, ler_lista
-from ...utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
-from ...utils.pagination import (
-    ConferenciaDePaginas,
-    Contagem,
-    PaginaEsperada,
-    Retomada,
-    baixar_com_retomada,
-    baixar_paginas_pedidas,
-    e_pasta_de_retomada,
-    exigir_pagina,
-    menor_pagina,
-    paginas_no_intervalo,
-    paginas_restantes,
-    recusar_alem_do_teto,
-    recusar_diretorio_com_retomada,
-    tabela_da_retomada,
-)
-from ...utils.pagination.laco import OpcoesDoLaco
-from ...utils.pagination.retomada import OpcoesDaPasta
-from ...utils.params import normalize_paginas, validar_entrada
-from ._avisos import SEM_DATA_DE_JUNTADA, Limites, avisar_alcance, avisar_ordem_instavel
-from .download import (
-    DEFAULT_HEADERS,
-    FALHA_PASSAGEIRA,
-    FILTROS_URL,
-    LISTAS,
-    NOTA_DO_BLOQUEIO,
-    SEARCH_URL,
-    FalhaPassageiraDoBackendError,
-    apagar_paginas,
-    build_pesquisa_params,
-    filtros_ordenados,
-    gerar_session_id,
-    gravar_json,
-    janela_da_busca,
-    ler_listas,
-    params_das_listas,
-    verificar_resposta,
-)
-from .parse import RESPOSTA, data_juntada, parse_documentos, tabela_de_documentos
-from .schemas import COLECOES, DATA_INICIO_PISO_DATE, InputListarDecisoesFalcao, valores_do_filtro
+
+if TYPE_CHECKING:
+    from ...common import datas as _datas_mod
+    from ...common import opcoes as _opcoes_mod
+    from ...common.opcoes import CatalogosLidos, Opcoes
+    from ...utils import catalogo as _catalogo
+    from ...utils import divisao as _divisao
+    from ...utils import pagination as _pagination
+    from ...utils import params as _params
+    from ...utils.catalogo import NomesConferidos
+    from ...utils.pagination import Contagem, PaginaEsperada, Retomada
+    from ...utils.pagination import laco as _laco
+    from ...utils.pagination import retomada as _retomada_mod
+    from . import _avisos as _avisos_mod
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from . import schemas as _schemas_mod
+    from ._avisos import Limites
+    from .schemas import InputListarDecisoesFalcao
+else:
+    _datas_mod = modulo_sob_demanda("juscraper.common.datas")
+    _opcoes_mod = modulo_sob_demanda("juscraper.common.opcoes")
+    _catalogo = modulo_sob_demanda("juscraper.utils.catalogo")
+    _divisao = modulo_sob_demanda("juscraper.utils.divisao")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _laco = modulo_sob_demanda("juscraper.utils.pagination.laco")
+    _retomada_mod = modulo_sob_demanda("juscraper.utils.pagination.retomada")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _avisos_mod = modulo_sob_demanda("juscraper.aggregators.falcao._avisos")
+    _download_mod = modulo_sob_demanda("juscraper.aggregators.falcao.download")
+    _parse_mod = modulo_sob_demanda("juscraper.aggregators.falcao.parse")
+    _schemas_mod = modulo_sob_demanda("juscraper.aggregators.falcao.schemas")
 
 logger = logging.getLogger(__name__)
-
 
 # Onde a contagem do backend (``quantidadeTotal``, do Elasticsearch) para: no teto, ela não distingue
 # "exatamente 10000" de "10000 ou mais"; abaixo dele, é o total real.
@@ -95,24 +82,40 @@ _TENTATIVAS_NA_FALHA_PASSAGEIRA = 20
 # antes de levantar; cada pedido ainda passa pelo perfil ``listagem``, que repete à parte o 5xx e o 429 curto.
 _ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA = 5
 
-_PESQUISA = PaginaEsperada(
-    "Falcao",
-    "pesquisa",
-    RESPOSTA.tem_lista,
-    descricao="uma página da busca (JSON com 'documentos')",
-    motivo="o backend devolveu outro objeto, como um envelope de erro, ou um corpo que não é JSON",
-)
+_ALFABETO_SESSAO = string.ascii_lowercase + string.digits
+
+
+def gerar_session_id() -> str:
+    """Gera um ``sessionId`` no formato do frontend (``_`` + 7 caracteres base36), que é o que o backend confere."""
+    return "_" + "".join(secrets.choice(_ALFABETO_SESSAO) for _ in range(7))
+
+
+@cache
+def _pesquisa_esperada() -> PaginaEsperada:
+    return _pagination.PaginaEsperada(
+        "Falcao",
+        "pesquisa",
+        _parse_mod.RESPOSTA.tem_lista,
+        descricao="uma página da busca (JSON com 'documentos')",
+        motivo="o backend devolveu outro objeto, como um envelope de erro, ou um corpo que não é JSON",
+    )
 
 
 #: Os nomes dos filtros de uma busca, conferidos no primeiro uso: a pasta de ``retomada`` completa não pede a lista.
-_Nomes = Callable[[], NomesConferidos]
+_Nomes = Callable[[], "NomesConferidos"]
 
 
 class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
     """Raspador da Jurisprudência Nacional da Justiça do Trabalho (CSJT)."""
 
-    INPUT_LISTAR_DECISOES = InputListarDecisoesFalcao
-    COLECOES = COLECOES
+    if TYPE_CHECKING:
+        INPUT_LISTAR_DECISOES: type[InputListarDecisoesFalcao]
+        COLECOES: tuple[str, ...]
+    else:
+        INPUT_LISTAR_DECISOES = atributo_sob_demanda(
+            "juscraper.aggregators.falcao.schemas:InputListarDecisoesFalcao"
+        )
+        COLECOES = atributo_sob_demanda("juscraper.aggregators.falcao.schemas:COLECOES")
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "listagem": RequestPolicy(timeout=30.0, expect_json=True),
@@ -146,8 +149,11 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         # Um sessionId por instancia, reusado em todas as paginas — espelha o
         # cookie de 30 dias do frontend oficial.
         self.session_id = gerar_session_id()
-        self._catalogos = CatalogosLidos()
         logger.info("FalcaoScraper initialized (sessionId=%s).", self.session_id)
+
+    @cached_property
+    def _catalogos(self) -> CatalogosLidos:
+        return _opcoes_mod.CatalogosLidos()
 
     def set_verbose(self, verbose: int) -> None:
         """Liga (``1``) ou desliga (``0``) a barra de progresso das páginas.
@@ -164,7 +170,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
 
     def _configure_session(self, session: requests.Session) -> None:
         # O WAF do site checa Origin/Referer; o backend exige Accept JSON.
-        session.headers.update(DEFAULT_HEADERS)
+        session.headers.update(_download_mod.DEFAULT_HEADERS)
 
     # ------------------------------------------------------------------ #
     # Busca de jurisprudência: listar_decisoes
@@ -221,7 +227,13 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Args:
             pesquisa: Termo de busca livre (parâmetro ``texto``). Obrigatório.
-                Palavras soltas trazem os documentos com qualquer uma delas.
+                Palavras soltas trazem os documentos com qualquer uma delas, e
+                ``AND``, ``E``, ``+`` e aspas em cada palavra não exigem todas. A
+                frase entre aspas (``'"discriminação etária"'``) traz só os
+                documentos com ela (medido em ``acordaos``, em 29/12/2026). Para
+                exigir duas palavras soltas, busque a mais rara, com
+                ``paginas=None``, e filtre a outra em ``inteiro_teor``, que
+                ``precedentes`` não tem.
             paginas: Páginas 1-based; ``None`` baixa todas. Página além do
                 200º documento levanta ``ValueError`` antes de qualquer
                 requisição.
@@ -348,7 +360,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         Os avisos (``UserWarning``) e os demais erros são os de :meth:`listar_decisoes`.
         """
         inp = self._validar_input(pesquisa, paginas, kwargs, "FalcaoScraper.listar_decisoes_download()")
-        recusar_diretorio_com_retomada(diretorio, inp.retomada)
+        _pagination.recusar_diretorio_com_retomada(diretorio, inp.retomada)
         return self._baixar(inp, diretorio)
 
     def listar_decisoes_parse(self, diretorio: str | Path) -> pd.DataFrame:
@@ -364,7 +376,8 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
             As linhas de todas as páginas, com as colunas de :meth:`listar_decisoes`.
         """
         pasta = Path(diretorio)
-        if e_pasta_de_retomada(pasta):
+        if _pagination.e_pasta_de_retomada(pasta):
+            tabela_da_retomada = _pagination.tabela_da_retomada
             return tabela_da_retomada(pasta, lambda _paginas: _tabela([]), tribunal="Falcao", metodo="listar_decisoes")
         arquivos = sorted(pasta.rglob("*.json"))
         return _tabela(
@@ -378,17 +391,18 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         """Pagina a busca validada e grava cada página em ``base`` ou na pasta de ``retomada``."""
         # Como no TJBA e nos demais portais com teto: a página além dele é erro, antes de qualquer requisição.
         teto = self._total_paginas(_ALCANCE, inp.tamanho_pagina)
-        recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="Falcao")
+        _pagination.recusar_alem_do_teto(inp.paginas_normalizadas, teto, tribunal="Falcao")
         nomes = cache(partial(self._conferir_nomes, inp))
         # O nome recusado não deixa uma pasta vazia; a de ``retomada`` que já existe pode estar completa e não
         # pedir nada.
-        if inp.retomada is None or not e_pasta_de_retomada(inp.retomada):
+        if inp.retomada is None or not _pagination.e_pasta_de_retomada(inp.retomada):
             nomes()
-        dividir = inp.paginas_normalizadas is None and inp.auto_chunk and inp.colecao != SEM_DATA_DE_JUNTADA
+        dividir = inp.paginas_normalizadas is None and inp.auto_chunk and inp.colecao != _avisos_mod.SEM_DATA_DE_JUNTADA
         if inp.retomada is not None:
+            baixar_com_retomada = _pagination.baixar_com_retomada
             pasta = baixar_com_retomada(
                 inp, tribunal="Falcao", metodo="listar_decisoes",
-                opcoes=OpcoesDaPasta(identidade=filtros_ordenados(inp)),
+                opcoes=_retomada_mod.OpcoesDaPasta(identidade=_download_mod.filtros_ordenados(inp)),
                 baixar=partial(self._coletar_na_pasta, inp, nomes=nomes, dividir=dividir),
             )
             return cast(str, pasta)
@@ -402,13 +416,13 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
     def _conferir_nomes(self, inp: InputListarDecisoesFalcao) -> NomesConferidos:
         """Os filtros de :data:`LISTAS` como o site os escreve; a lista só é pedida se um deles veio."""
         def ler() -> dict[str, Opcoes[str]]:
-            params = params_das_listas(inp.colecao, session_id=self.session_id)
-            resp = self._pedir_repetindo_a_falha_passageira(FILTROS_URL, params)
-            return ler_listas(exigir_json(resp, dict), inp.colecao)
+            params = _download_mod.params_das_listas(inp.colecao, session_id=self.session_id)
+            resp = self._pedir_repetindo_a_falha_passageira(_download_mod.FILTROS_URL, params)
+            return _download_mod.ler_listas(exigir_json(resp, dict), inp.colecao)
 
-        return conferir_nomes(
-            {filtro: valores_do_filtro(getattr(inp, filtro)) for filtro in LISTAS},
-            lambda filtro: ler_lista(self._catalogos, inp.colecao, filtro, ler),
+        return _catalogo.conferir_nomes(
+            {filtro: _schemas_mod.valores_do_filtro(getattr(inp, filtro)) for filtro in _download_mod.LISTAS},
+            lambda filtro: _catalogo.ler_lista(self._catalogos, inp.colecao, filtro, ler),
             varios=True,
         )
 
@@ -416,7 +430,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         self, inp: InputListarDecisoesFalcao, retomada: Retomada | None, *, nomes: _Nomes, dividir: bool
     ) -> list:
         """Avisa só depois de abrir a pasta. A retomada completa não precisa da página inicial."""
-        avisar_ordem_instavel(inp)
+        _avisos_mod.avisar_ordem_instavel(inp)
         if dividir:
             return self._baixar_integral(inp, nomes, retomada=retomada)
         return self._baixar_paginas(inp, nomes, retomada)
@@ -432,18 +446,21 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
             total, total_paginas = self._total_da_resposta(dados, inp.tamanho_pagina)
             if not lidos:
                 lidos.append((total, total_paginas))
-            return Contagem(n_pags=total_paginas, n_resultados=total, resultados_por_pagina=inp.tamanho_pagina)
+            return _pagination.Contagem(
+                n_pags=total_paginas, n_resultados=total, resultados_por_pagina=inp.tamanho_pagina
+            )
 
+        baixar_paginas_pedidas = _pagination.baixar_paginas_pedidas
         try:
             paginas = baixar_paginas_pedidas(
                 inp.paginas_normalizadas,
                 partial(self._buscar_pagina, inp, nomes),
                 contagem,
-                OpcoesDoLaco[dict](
+                _laco.OpcoesDoLaco[dict](
                     tribunal="Falcao",
                     ler_parcial=partial(_tabela_da_colecao, inp.colecao),
                     sleep_time=0,  # a espera fica em ``_buscar_pagina``: a página lida da pasta não espera
-                    itens_da_pagina=RESPOSTA.itens_da_pagina,
+                    itens_da_pagina=_parse_mod.RESPOSTA.itens_da_pagina,
                     itens="documentos",
                     retomada=retomada,
                 ),
@@ -466,46 +483,46 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
             inp.colecao, total, _ALCANCE, total_paginas,
             inp.tamanho_pagina,
         )
-        avisar_alcance(inp, total, total_paginas, _limites())
+        _avisos_mod.avisar_alcance(inp, total, total_paginas, _limites())
         nomes().avisar_se_vazia(total)
 
     def _baixar_json(self, inp: InputListarDecisoesFalcao, destino: Path, nomes: _Nomes, *, dividir: bool) -> None:
         """Grava a menor página pedida antes de planejar a busca, para não a perder se faltar a contagem."""
         paginas = inp.paginas_normalizadas
-        primeira = menor_pagina(paginas)
+        primeira = _pagination.menor_pagina(paginas)
         dados = self._buscar_pagina(inp, nomes, primeira)
         arquivo = destino / f"{inp.colecao}_{primeira:04d}.json"
-        gravar_json(arquivo, dados)
+        _download_mod.gravar_json(arquivo, dados)
         total, n_pags = self._total_da_resposta(dados, inp.tamanho_pagina)
-        conferencia = ConferenciaDePaginas(
+        conferencia = _pagination.ConferenciaDePaginas(
             "Falcao", n_pags=n_pags, n_resultados=total, itens="documentos", resultados_por_pagina=inp.tamanho_pagina,
         )
-        validas = paginas_no_intervalo(paginas, n_pags, tribunal="Falcao")
+        validas = _pagination.paginas_no_intervalo(paginas, n_pags, tribunal="Falcao")
         if not validas:
             arquivo.unlink()
             self._registrar_total(inp, nomes, total, n_pags)
             return
         try:
-            conferencia.conferir_itens(primeira, RESPOSTA.itens_da_pagina(dados))
+            conferencia.conferir_itens(primeira, _parse_mod.RESPOSTA.itens_da_pagina(dados))
         except PaginaInesperadaError:
             arquivo.unlink()
             raise
 
         if dividir and total > _ALCANCE:
-            avisar_ordem_instavel(inp)
+            _avisos_mod.avisar_ordem_instavel(inp)
             resultado = self._baixar_integral(inp, nomes, destino=destino, primeira=dados)
             _gravar_paginas(destino, inp.colecao, resultado)
             return
 
         self._registrar_total(inp, nomes, total, n_pags)
         if len(validas) > 1:
-            avisar_ordem_instavel(inp)
+            _avisos_mod.avisar_ordem_instavel(inp)
 
         descricao = f"Falcao/{inp.colecao}" if self.verbose else None
-        for pagina in paginas_restantes(validas, primeira, descricao=descricao):
+        for pagina in _pagination.paginas_restantes(validas, primeira, descricao=descricao):
             conteudo = self._buscar_pagina(inp, nomes, pagina)
-            conferencia.conferir_itens(pagina, RESPOSTA.itens_da_pagina(conteudo))
-            gravar_json(destino / f"{inp.colecao}_{pagina:04d}.json", conteudo)
+            conferencia.conferir_itens(pagina, _parse_mod.RESPOSTA.itens_da_pagina(conteudo))
+            _download_mod.gravar_json(destino / f"{inp.colecao}_{pagina:04d}.json", conteudo)
 
     def _baixar_integral(
         self, inp: InputListarDecisoesFalcao, nomes: _Nomes, *, retomada: Retomada | None = None,
@@ -522,13 +539,13 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
 
         def buscar(inicio: str | None, fim: str | None, pagina: int) -> dict:
             nonlocal recebidas
-            dados = self._buscar_pagina(janela_da_busca(inp, inicio, fim), nomes, pagina)
+            dados = self._buscar_pagina(_download_mod.janela_da_busca(inp, inicio, fim), nomes, pagina)
             # Só na busca inteira: a janela da divisão por data pode vir vazia com o nome certo.
             if (inicio, fim) == (inp.data_juntada_inicio, inp.data_juntada_fim):
-                nomes().avisar_se_vazia(RESPOSTA.n_resultados(dados))
+                nomes().avisar_se_vazia(_parse_mod.RESPOSTA.n_resultados(dados))
             if destino is not None:
                 recebidas += 1
-                gravar_json(destino / f"{inp.colecao}_{recebidas:06d}.json", dados)
+                _download_mod.gravar_json(destino / f"{inp.colecao}_{recebidas:06d}.json", dados)
             return dados
 
         def parse(paginas: list[dict]) -> pd.DataFrame:
@@ -536,31 +553,37 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
                 _gravar_paginas(destino, inp.colecao, paginas)
             return _tabela_da_colecao(inp.colecao, paginas)
 
-        busca = BuscaComTeto(
+        busca = _divisao.BuscaComTeto(
             tribunal="Falcao",
             rotulo="data_juntada",
             teto=_ALCANCE,
             teto_da_contagem=_TETO_DA_CONTAGEM,
             por_pagina=inp.tamanho_pagina,
-            piso=DATA_INICIO_PISO_DATE,
+            piso=_schemas_mod.DATA_INICIO_PISO_DATE,
             buscar=buscar,
-            **leitores_json(RESPOSTA),
+            **_divisao.leitores_json(_parse_mod.RESPOSTA),
             parse=parse,
             sleep_time=0,  # a espera fica em ``_buscar_pagina``
-            data_do_item=data_juntada,
-            nota_da_divisao=NOTA_DO_BLOQUEIO,
+            data_do_item=_parse_mod.data_juntada,
+            nota_da_divisao=_download_mod.NOTA_DO_BLOQUEIO,
         )
+        baixar_com_teto = _divisao.baixar_com_teto
         return baixar_com_teto(
             busca, None, inp.data_juntada_inicio, inp.data_juntada_fim,
-            OpcoesDaColeta(auto_chunk=True, primeira=primeira, retomada=retomada),
+            _divisao.OpcoesDaColeta(auto_chunk=True, primeira=primeira, retomada=retomada),
         )
 
     def _buscar_pagina(self, inp: InputListarDecisoesFalcao, nomes: _Nomes, pagina: int) -> dict:
-        params = build_pesquisa_params(inp, session_id=self.session_id, pagina=pagina, nomes=nomes().nomes)
-        resp = self._pedir_repetindo_a_falha_passageira(SEARCH_URL, params, pagina)
+        params = _download_mod.build_pesquisa_params(
+            inp, session_id=self.session_id, pagina=pagina, nomes=nomes().nomes
+        )
+        resp = self._pedir_repetindo_a_falha_passageira(_download_mod.SEARCH_URL, params, pagina)
         # O perfil ``listagem`` já retenta o corpo que não é JSON (``expect_json``); ``corpo_json`` cobre a
         # política que desliga essa retentativa. A página reconhecida é um objeto JSON com a lista ``documentos``.
-        return cast(dict, exigir_pagina(corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
+        pagina_lida = _pagination.exigir_pagina(
+            corpo_json(resp), _pesquisa_esperada(), pagina=pagina, url=resp.url
+        )
+        return cast(dict, pagina_lida)
 
     def _pedir_repetindo_a_falha_passageira(
         self, url: str, params: dict, pagina: int | None = None
@@ -576,20 +599,20 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
                 with self.intervalo_entre_pedidos.pedido(intervalo):
                     return self._request_with_retry(
                         "GET", url, params=params, perfil="listagem",
-                        on_response=partial(verificar_resposta, pagina=pagina),
+                        on_response=partial(_download_mod.verificar_resposta, pagina=pagina),
                     )
-            except FalhaPassageiraDoBackendError as erro:
+            except _download_mod.FalhaPassageiraDoBackendError as erro:
                 resposta = erro.response
                 # INFO, e não WARNING: em 05/12/2026 quase metade dos pedidos passava por aqui.
                 logger.info(
                     "Falcao: HTTP 400 %r no pedido %s (%d/%d).",
-                    FALHA_PASSAGEIRA, pedido, tentativa, _TENTATIVAS_NA_FALHA_PASSAGEIRA,
+                    _download_mod.FALHA_PASSAGEIRA, pedido, tentativa, _TENTATIVAS_NA_FALHA_PASSAGEIRA,
                 )
                 intervalo = max(self.sleep_time, min(tentativa, _ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA))
-        raise FalhaPassageiraDoBackendError(
-            f"O backend do Falcao respondeu HTTP 400 {FALHA_PASSAGEIRA!r} em {_TENTATIVAS_NA_FALHA_PASSAGEIRA} "
-            f"pedidos seguidos {pedido}. A falha é do backend, não dos filtros: repita a chamada "
-            "mais tarde (com retomada=, só as páginas que faltam são pedidas).",
+        raise _download_mod.FalhaPassageiraDoBackendError(
+            f"O backend do Falcao respondeu HTTP 400 {_download_mod.FALHA_PASSAGEIRA!r} em "
+            f"{_TENTATIVAS_NA_FALHA_PASSAGEIRA} pedidos seguidos {pedido}. A falha é do backend, não dos filtros: "
+            "repita a chamada mais tarde (com retomada=, só as páginas que faltam são pedidas).",
             response=resposta,
         )
 
@@ -599,20 +622,21 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
     ) -> InputListarDecisoesFalcao:
         """Coage e valida datas e instancia o schema."""
         kwargs = dict(kwargs)
-        converter_intervalo_usuario(kwargs, "data_juntada", InputListarDecisoesFalcao.BACKEND_DATE_FORMAT)
-        inp = validar_entrada(
-            InputListarDecisoesFalcao, metodo, {"pesquisa": pesquisa, "paginas": normalize_paginas(paginas), **kwargs}
+        schema = _schemas_mod.InputListarDecisoesFalcao
+        _datas_mod.converter_intervalo_usuario(kwargs, "data_juntada", schema.BACKEND_DATE_FORMAT)
+        inp = _params.validar_entrada(
+            schema, metodo, {"pesquisa": pesquisa, "paginas": _params.normalize_paginas(paginas), **kwargs}
         )
         # A coleta integral e a retomável não usam a relevância, que varia (ver ``listar_decisoes``).
         integral_ou_retomavel = inp.paginas_normalizadas is None or inp.retomada is not None
-        if inp.ordenacao is None and inp.colecao != SEM_DATA_DE_JUNTADA and integral_ou_retomavel:
+        if inp.ordenacao is None and inp.colecao != _avisos_mod.SEM_DATA_DE_JUNTADA and integral_ou_retomavel:
             inp = inp.model_copy(update={"ordenacao": _ORDEM_DE_COLETA})
         return inp
 
     @staticmethod
     def _total_da_resposta(dados: dict, tamanho_pagina: int) -> tuple[int, int]:
         """``quantidadeTotal`` e as páginas que o backend entrega; sem a contagem, ``PaginaInesperadaError``."""
-        contagem = RESPOSTA.contagem(dados, resultados_por_pagina=tamanho_pagina, tribunal="Falcao")
+        contagem = _parse_mod.RESPOSTA.contagem(dados, resultados_por_pagina=tamanho_pagina, tribunal="Falcao")
         total = contagem.n_resultados
         # As páginas da contagem não valem: o backend só entrega os ``_ALCANCE`` primeiros documentos.
         return total, FalcaoScraper._total_paginas(total, tamanho_pagina)
@@ -625,7 +649,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
 
 def _limites() -> Limites:
     """Os limites do backend, lidos a cada chamada: os contratos os reduzem neste módulo."""
-    return Limites(_ALCANCE, _TETO_DA_CONTAGEM)
+    return _avisos_mod.Limites(_ALCANCE, _TETO_DA_CONTAGEM)
 
 
 def _tabela_da_colecao(colecao: str, paginas: list[dict]) -> pd.DataFrame:
@@ -635,13 +659,15 @@ def _tabela_da_colecao(colecao: str, paginas: list[dict]) -> pd.DataFrame:
 
 def _tabela(paginas: Iterable[tuple[dict, str]]) -> pd.DataFrame:
     """O DataFrame de pares (página, coleção), com as colunas de :meth:`FalcaoScraper.listar_decisoes_parse`."""
-    return tabela_de_documentos([linha for dados, colecao in paginas for linha in parse_documentos(dados, colecao)])
+    return _parse_mod.tabela_de_documentos(
+        [linha for dados, colecao in paginas for linha in _parse_mod.parse_documentos(dados, colecao)]
+    )
 
 
 def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:
     """Regrava as páginas em ordem, de ``{colecao}_0001.json`` em diante (com mais dígitos acima de 9999)."""
     # ``destino`` é da coleta: saem as páginas gravadas na chegada, ainda com os repetidos entre janelas.
-    apagar_paginas(destino, colecao)
+    _download_mod.apagar_paginas(destino, colecao)
     largura = max(4, len(str(len(paginas))))
     for numero, dados in enumerate(paginas, start=1):
-        gravar_json(destino / f"{colecao}_{numero:0{largura}d}.json", dados)
+        _download_mod.gravar_json(destino / f"{colecao}_{numero:0{largura}d}.json", dados)

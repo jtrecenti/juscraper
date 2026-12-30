@@ -64,7 +64,7 @@ def _buscar(portal: PortalFalso, **kwargs) -> pd.DataFrame:
         sem_formulario() as abrir,
         mock.patch("juscraper.courts.tjrj.client.TJRJScraper._request_with_retry", side_effect=portal),
     ):
-        df = jus.scraper("tjrj", sleep_time=0).cjsg("dano moral", turmas_recursais=False, **kwargs)
+        df: pd.DataFrame = jus.scraper("tjrj", sleep_time=0).cjsg("dano moral", turmas_recursais=False, **kwargs)
     # O formulário é um só para todas as buscas, e a pasta completa não o pede.
     assert abrir.call_count == bool(portal.pedidos)
     return df

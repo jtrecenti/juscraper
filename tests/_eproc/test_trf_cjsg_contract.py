@@ -247,8 +247,8 @@ def test_redirecionamento_e_pagina_sem_contagem_levantam(sigla):
         ("trf4", "turmas_recursais", {"turma_recursal"}, {"acordao"}),
         ("trf2", "sentencas", {None}, {"sentenca"}),
         ("trf4", "anteriores_ao_eproc", {"segundo_grau"}, {"acordao"}),
-        ("trf2", "vice_presidencia", {"segundo_grau"}, {None}),
-        ("trf4", "vice_presidencia", {"segundo_grau"}, {None}),
+        ("trf2", "vice_presidencia", {"segundo_grau"}, {"decisao_presidencia"}),
+        ("trf4", "vice_presidencia", {"segundo_grau"}, {"decisao_presidencia"}),
     ],
 )
 def test_instancia_e_tipo_da_decisao(sigla, sample, instancia, tipo):

@@ -4,45 +4,79 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import replace
+from importlib import import_module
 from pathlib import Path
 from types import MappingProxyType
-from typing import Any, ClassVar, Literal, cast, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast, overload
 
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, valor_sob_demanda
 
 from ...common.avisos import avisar
 from ...common.celula import texto_da_celula
-from ...common.identidade import CAMPOS_RENOMEADOS
-from ...core.http import STATUS_PASSAGEIROS, USER_AGENT_DO_JUSCRAPER, RequestPolicy
-from ...schemas.cjsg import EscopoDoCjsg
+from ...common.contagem_previa import TotalDeResultados
+from ...common.escopo import EscopoDoCjsg
+from ...core.http import STATUS_PASSAGEIROS, RequestPolicy
 from ...utils.lote import baixar_em_lote
-from ...utils.pagination import Chamada
+from ...utils.pagination._chamada import Chamada
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.base import EsajSearchScraper
 from .._esaj.cjpg import EsajCjpgScraper, trocar_data_do_cjpg
-from .._esaj.classes import avisar_classe_sem_separar
 from .._esaj.cposg import EsajCposgScraper
-from .._esaj.download import HEADERS_DO_ESAJ
-from .._esaj.forms import campos_comuns_cjsg, origens_selecionadas
-from .._esaj.schemas import InputBaixarAcordaosEsaj, InputCJSGEsajBase
-from .._esaj.vinculos_cposg import NumeroAntigo
 from .eproc.acordao import LOTE_COM_EPROC
-from .eproc.busca import INTERVALO_MINIMO_DO_EPROC
-from .eproc.parse import Endpoint
 from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
-from .schemas import InputCJPGTJSP, InputCJSGTJSP
+
+if TYPE_CHECKING:
+    from ...common import identidade as _identidade
+    from .._esaj import classes as _esaj_classes
+    from .._esaj import forms as _esaj_forms
+    from .._esaj import schemas as _esaj_schemas
+    from .._esaj.schemas import InputCJSGEsajBase
+    from .._esaj.vinculos_cposg import NumeroAntigo
+    from .eproc.parse import Endpoint
+    from .schemas import InputCJPGTJSP, InputCJSGTJSP
+else:
+    _identidade = modulo_sob_demanda("juscraper.common.identidade")
+    _esaj_classes = modulo_sob_demanda("juscraper.courts._esaj.classes")
+    _esaj_forms = modulo_sob_demanda("juscraper.courts._esaj.forms")
+    _esaj_schemas = modulo_sob_demanda("juscraper.courts._esaj.schemas")
 
 HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
-    **HEADERS_DO_ESAJ,
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
+    "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
+    "Connection": "keep-alive",
+    "Upgrade-Insecure-Requests": "1",
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
     ),
 })
 """Os headers de navegador dos pedidos do TJSP ao eSAJ (``cjsg``, documentos e árvores)."""
+
+_INTERVALO_MINIMO_DO_EPROC = 3.0
+
+
+def _numero_antigo_tjsp() -> NumeroAntigo:
+    """Formato do número anterior ao CNJ no TJSP, montado sob demanda sem carregar ``vinculos_cposg``."""
+    # O número antes do CNJ, com o foro, o ano e o sequencial (páginas de 25/12/2026): 071.01.2010.010815-1 é o
+    # 0010815-91.2010.8.26.0071; 009.09.003747-0, o 0003747-19.2009.8.26.0009; e 583.00.2009.133836-6, do Foro
+    # Central, o 0133836-51.2009.8.26.0100.
+    numero_antigo_cls = import_module("juscraper.courts._esaj.vinculos_cposg").NumeroAntigo
+    return cast(
+        "NumeroAntigo",
+        numero_antigo_cls(
+            re.compile(r"(?P<foro>\d{3}\.(?:\d{2}\.)?)(?P<ano>\d{4}|\d{2})\.(?P<num>\d{6})\b"), {"583.00.": "0100"},
+        ),
+    )
+
+
+def _headers_por_perfil_tjsp() -> Mapping[str, Mapping[str, str]]:
+    """Headers por perfil do TJSP, montados no primeiro pedido para não ler ``importlib.metadata`` no import."""
+    ua: str = import_module("juscraper.core.http").USER_AGENT_DO_JUSCRAPER
+    return dict.fromkeys(EsajSearchScraper.perfis_http, HEADERS_DE_CHROME) | {
+        "eproc": MappingProxyType({"User-Agent": ua}),
+    }
 
 
 def _trocar_datas_da_fonte(kwargs: dict[str, Any], tribunal: str) -> None:
@@ -54,7 +88,7 @@ def _trocar_datas_da_fonte(kwargs: dict[str, Any], tribunal: str) -> None:
     if fonte == "esaj":
         trocar_data_do_cjpg(kwargs, tribunal)
     elif fonte == "ambos":
-        nomes = CAMPOS_RENOMEADOS[tribunal, "cjpg"]
+        nomes = _identidade.CAMPOS_RENOMEADOS[tribunal, "cjpg"]
         do_esaj = {novo: kwargs[antigo] for antigo, novo in nomes.items() if kwargs.get(antigo) is not None}
         if do_esaj and all(kwargs.get(novo) is None for novo in nomes.values()):
             kwargs.update(do_esaj)
@@ -90,13 +124,14 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
     # Em 26/12/2026, oito decisões de quatro turmas, de três foros, de 2012 e 2025: nenhuma na consulta de 2º grau.
     TURMAS_RECURSAIS_NO_CPOSG = False
-    # O número antes do CNJ, com o foro, o ano e o sequencial (páginas de 25/12/2026): 071.01.2010.010815-1 é o
-    # 0010815-91.2010.8.26.0071; 009.09.003747-0, o 0003747-19.2009.8.26.0009; e 583.00.2009.133836-6, do Foro
-    # Central, o 0133836-51.2009.8.26.0100.
-    NUMERO_ANTIGO = NumeroAntigo(
-        re.compile(r"(?P<foro>\d{3}\.(?:\d{2}\.)?)(?P<ano>\d{4}|\d{2})\.(?P<num>\d{6})\b"), {"583.00.": "0100"},
-    )
-    INPUT_CJSG = InputCJSGTJSP
+    if TYPE_CHECKING:
+        NUMERO_ANTIGO: ClassVar[NumeroAntigo | None]
+        INPUT_CJSG: type[InputCJSGTJSP]
+        INPUT_CJPG: type[InputCJPGTJSP]
+    else:
+        NUMERO_ANTIGO = valor_sob_demanda(_numero_antigo_tjsp)
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjsp.schemas:InputCJSGTJSP")
+        INPUT_CJPG = atributo_sob_demanda("juscraper.courts.tjsp.schemas:InputCJPGTJSP")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Só acórdãos, do 2º grau e do Colégio Recursal, só do eSAJ (`tipo_decisao`, `segundo_grau`, "
         "`turmas_recursais`, `fonte`)",
@@ -106,21 +141,21 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         procura="inteiro teor",
         padrao={"tipo_decisao": "acordao", "fonte": "esaj"},
     )
-    INPUT_CJPG = InputCJPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
     # O 403 dele é a recusa do firewall, que não passa em segundos: ``_resposta_do_eproc`` a repete minutos depois.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,
         "eproc": RequestPolicy(
-            timeout=(15, 180), base_backoff=INTERVALO_MINIMO_DO_EPROC, retryable_statuses=STATUS_PASSAGEIROS,
+            timeout=(15, 180), base_backoff=_INTERVALO_MINIMO_DO_EPROC, retryable_statuses=STATUS_PASSAGEIROS,
             retry_on_timeout=True, retry_on_connection_error=True,
         ),
     }
     # O eSAJ do TJSP responde diferente a quem não se apresenta como navegador; o eproc fecha a conexão
     # do User-Agent de navegador sem responder, e por isso leva o do juscraper, qualquer que seja o da sessão.
-    headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = dict.fromkeys(
-        EsajSearchScraper.headers_por_perfil, HEADERS_DE_CHROME,
-    ) | {"eproc": MappingProxyType({"User-Agent": USER_AGENT_DO_JUSCRAPER})}
+    if TYPE_CHECKING:
+        headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]]
+    else:
+        headers_por_perfil = valor_sob_demanda(_headers_por_perfil_tjsp)
 
     def __init__(
         self,
@@ -178,7 +213,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         *,
         count_only: Literal[True],
         **kwargs: Any,
-    ) -> int: ...
+    ) -> TotalDeResultados: ...
 
     @overload
     def cjsg(
@@ -198,7 +233,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         *,
         count_only: bool,
         **kwargs: Any,
-    ) -> pd.DataFrame | int: ...
+    ) -> pd.DataFrame | TotalDeResultados: ...
 
     @overload
     def cjsg(
@@ -213,7 +248,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         pesquisa: str = "",
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Busca acórdãos no eSAJ do TJSP (CJSG); monocráticas, só com ``tipo_decisao``; as do eproc, só com ``fonte``.
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
@@ -372,7 +407,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             ...                data_julgamento_fim="01/12/2026")
             >>> df = tjsp.baixar_acordaos(df, diretorio="acordaos")
         """
-        inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        inp = _esaj_schemas.InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         colunas = set(inp.cjsg.columns)
 
         def do_eproc(fonte: object) -> bool:
@@ -447,7 +482,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Uma linha por decisão, com ``fonte``.
         """
         tabela = self._ler_por_fonte("cjsg", path, self._cjsg_parse)
-        avisar_classe_sem_separar(tabela, self.tribunal_name)
+        _esaj_classes.avisar_classe_sem_separar(tabela, self.tribunal_name)
         return tabela
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
@@ -466,11 +501,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``tests/fixtures/capture/_util.py::make_tjsp_cjsg_body`` espelha esta
         saída para os contratos offline conferirem o payload.
         """
-        tjsp = cast(InputCJSGTJSP, inp)
+        tjsp = cast("InputCJSGTJSP", inp)
         return {
-            **campos_comuns_cjsg(tjsp),
+            **_esaj_forms.campos_comuns_cjsg(tjsp),
             "dados.ordenacao": "dtPublicacao",
-            "dados.origensSelecionadas": origens_selecionadas(tjsp),
+            "dados.origensSelecionadas": _esaj_forms.origens_selecionadas(tjsp),
             "tipoDecisaoSelecionados": "A" if tjsp.tipo_decisao == "acordao" else "D",
         }
 
@@ -484,7 +519,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         *,
         count_only: Literal[True],
         **kwargs: Any,
-    ) -> int: ...
+    ) -> TotalDeResultados: ...
 
     @overload
     def cjpg(
@@ -504,7 +539,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         *,
         count_only: bool,
         **kwargs: Any,
-    ) -> pd.DataFrame | int: ...
+    ) -> pd.DataFrame | TotalDeResultados: ...
 
     @overload
     def cjpg(
@@ -519,7 +554,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         pesquisa: str = "",
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
 
         Cada fonte filtra a sua data. No eSAJ, ``data_disponibilizacao_*`` vai
@@ -571,7 +606,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 pelos filtros. Até 120 caracteres.
             paginas: Páginas 1-based; ``None`` baixa todas. Com ``"ambos"``,
                 vale para cada fonte; ignorado com ``count_only=True``, com
-                ``UserWarning``.
+                ``UserWarning``, como ``retomada``.
             **kwargs: [Filtros](../filtros.md#InputCJPGTJSP) de :class:`InputCJPGTJSP`.
                 ``max_passadas`` e ``tentativas_no_zero`` só valem no eSAJ.
                 Com ``"ambos"``, ``count_only`` soma as duas fontes, e

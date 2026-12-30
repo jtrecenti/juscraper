@@ -10,7 +10,7 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.common.exceptions import TermoSoNaEmentaWarning
-from juscraper.courts._eproc.busca import endereco_da_pagina
+from juscraper.courts._eproc.enderecos import endereco_da_pagina
 from juscraper.courts.tjsc.download import CONTROLADOR_URL, build_cjsg_form_body
 from juscraper.courts.tjsc.parse import cjsg_parse_manager
 from juscraper.courts.tjsc.schemas import TIPOS_DOCUMENTO, InputCJSGTJSC

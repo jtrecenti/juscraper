@@ -9,14 +9,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
-
-from pydantic import BaseModel
+from typing import TYPE_CHECKING, Any
 
 from juscraper.common.sob_demanda import pd
 
 from ...utils.pagination import Retomada, baixar_com_retomada, e_pasta_de_retomada, tabela_da_retomada
 from ...utils.pagination.laco import coleta_completa
+
+if TYPE_CHECKING:
+    from pydantic import BaseModel
 
 
 def baixar_no_esaj(

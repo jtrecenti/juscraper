@@ -5,34 +5,38 @@ import functools
 import logging
 from collections.abc import Mapping
 from datetime import date
-from typing import Any, ClassVar
+from functools import cached_property
+from typing import TYPE_CHECKING, Any, ClassVar
 
-import requests
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd, requests
 
-from juscraper.common.sob_demanda import np, pd
-
-from ...common.datas import converter_intervalo_usuario, ler_data_iso
-from ...common.opcoes import CatalogosLidos, Opcoes
 from ...core.corpo_json import exigir_json
 from ...core.http import HTTPScraper, RequestPolicy
-from ...utils.catalogo import ler_lista
-from ...utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
-from ...utils.pagination import (
-    Contagem,
-    PaginaEsperada,
-    Retomada,
-    baixar_com_retomada,
-    baixar_paginas_pedidas,
-    e_pasta_de_retomada,
-    exigir_pagina,
-    menor_pagina,
-    tabela_da_retomada,
-)
-from ...utils.pagination.laco import OpcoesDoLaco
-from ...utils.params import normalize_paginas, validar_entrada
-from .download import BASE_URL, DEFAULT_HEADERS, TRIBUNAIS_URL, build_listar_comunicacoes_params, ler_siglas
-from .parse import RESPOSTA, ler_resposta, tabela_de_comunicacoes
-from .schemas import InputListarComunicacoesComunicaCNJ
+
+if TYPE_CHECKING:
+    from ...common import datas as _datas_mod
+    from ...common import opcoes as _opcoes_mod
+    from ...common.opcoes import CatalogosLidos, Opcoes
+    from ...utils import catalogo as _catalogo
+    from ...utils import divisao as _divisao
+    from ...utils import pagination as _pagination
+    from ...utils import params as _params
+    from ...utils.divisao import BuscaComTeto
+    from ...utils.pagination import Contagem, PaginaEsperada, Retomada
+    from ...utils.pagination import laco as _laco
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from .schemas import InputListarComunicacoesComunicaCNJ
+else:
+    _datas_mod = modulo_sob_demanda("juscraper.common.datas")
+    _opcoes_mod = modulo_sob_demanda("juscraper.common.opcoes")
+    _catalogo = modulo_sob_demanda("juscraper.utils.catalogo")
+    _divisao = modulo_sob_demanda("juscraper.utils.divisao")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _laco = modulo_sob_demanda("juscraper.utils.pagination.laco")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _download_mod = modulo_sob_demanda("juscraper.aggregators.comunica_cnj.download")
+    _parse_mod = modulo_sob_demanda("juscraper.aggregators.comunica_cnj.parse")
 
 logger = logging.getLogger(__name__)
 
@@ -47,19 +51,27 @@ _TETO = 10000
 # folga: as janelas vazias antes de 2020 custam umas três requisições.
 PISO_DATA_DISPONIBILIZACAO = date(2000, 1, 1)
 
-_LISTA = PaginaEsperada(
-    "ComunicaCNJ",
-    "listar_comunicacoes",
-    RESPOSTA.tem_lista,
-    descricao="a lista de comunicações (JSON com 'items')",
-    motivo="a API devolveu a resposta de erro ou um corpo que não é JSON",
-)
+
+@functools.cache
+def _lista_esperada() -> PaginaEsperada:
+    return _pagination.PaginaEsperada(
+        "ComunicaCNJ",
+        "listar_comunicacoes",
+        _parse_mod.RESPOSTA.tem_lista,
+        descricao="a lista de comunicações (JSON com 'items')",
+        motivo="a API devolveu a resposta de erro ou um corpo que não é JSON",
+    )
 
 
 class ComunicaCNJScraper(HTTPScraper):
     """Raspador da API pública de Comunicações Processuais do CNJ."""
 
-    INPUT_LISTAR_COMUNICACOES = InputListarComunicacoesComunicaCNJ
+    if TYPE_CHECKING:
+        INPUT_LISTAR_COMUNICACOES: type[InputListarComunicacoesComunicaCNJ]
+    else:
+        INPUT_LISTAR_COMUNICACOES = atributo_sob_demanda(
+            "juscraper.aggregators.comunica_cnj.schemas:InputListarComunicacoesComunicaCNJ"
+        )
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "listagem": RequestPolicy(timeout=60.0),
@@ -81,13 +93,16 @@ class ComunicaCNJScraper(HTTPScraper):
                 ``{"listagem": {"timeout": 90, "max_retries": 5}}``.
         """
         super().__init__("ComunicaCNJ", sleep_time=sleep_time, politica=politica)
-        self._catalogos = CatalogosLidos()
         logger.info("ComunicaCNJScraper initialized.")
+
+    @cached_property
+    def _catalogos(self) -> CatalogosLidos:
+        return _opcoes_mod.CatalogosLidos()
 
     def _configure_session(self, session: requests.Session) -> None:
         # API publica do CNJ espera User-Agent firefox-like e os
         # Origin/Referer do frontend oficial em comunica.pje.jus.br.
-        session.headers.update(DEFAULT_HEADERS)
+        session.headers.update(_download_mod.DEFAULT_HEADERS)
 
     def listar_comunicacoes(
         self,
@@ -153,18 +168,17 @@ class ComunicaCNJScraper(HTTPScraper):
         """
         # Aceita ``DD/MM/YYYY`` na entrada por conveniencia, mas a API
         # espera o ``BACKEND_DATE_FORMAT`` do schema (ISO ``YYYY-MM-DD``).
-        converter_intervalo_usuario(
-            kwargs, "data_disponibilizacao", InputListarComunicacoesComunicaCNJ.BACKEND_DATE_FORMAT
-        )
+        schema = self.INPUT_LISTAR_COMUNICACOES
+        _datas_mod.converter_intervalo_usuario(kwargs, "data_disponibilizacao", schema.BACKEND_DATE_FORMAT)
 
-        inp = validar_entrada(
-            InputListarComunicacoesComunicaCNJ,
+        inp = _params.validar_entrada(
+            schema,
             "ComunicaCNJScraper.listar_comunicacoes()",
-            {"pesquisa": pesquisa or "", "paginas": normalize_paginas(paginas), **kwargs},
+            {"pesquisa": pesquisa or "", "paginas": _params.normalize_paginas(paginas), **kwargs},
         )
 
         # A sigla recusada não deixa pasta; a de ``retomada`` que já existe pode estar completa e não pedir nada.
-        if inp.sigla_tribunal and not (inp.retomada and e_pasta_de_retomada(inp.retomada)):
+        if inp.sigla_tribunal and not (inp.retomada and _pagination.e_pasta_de_retomada(inp.retomada)):
             self._siglas().valor(inp.sigla_tribunal)
 
         def baixar(retomada: Retomada | None) -> list:
@@ -172,43 +186,48 @@ class ComunicaCNJScraper(HTTPScraper):
             # seleção explícita fica no laço próprio, que não recusa a página além do teto (ver ``_baixar_paginas``).
             if inp.paginas_normalizadas is None:
                 busca = self._busca_com_teto(inp)
+                baixar_com_teto = _divisao.baixar_com_teto
                 return baixar_com_teto(
-                    busca, None, *_datas(inp), OpcoesDaColeta(auto_chunk=inp.auto_chunk, retomada=retomada)
+                    busca, None, *_datas(inp), _divisao.OpcoesDaColeta(auto_chunk=inp.auto_chunk, retomada=retomada)
                 )
             return self._baixar_paginas(inp, retomada)
 
+        baixar_com_retomada = _pagination.baixar_com_retomada
+        tabela_da_retomada = _pagination.tabela_da_retomada
         brutos = baixar_com_retomada(inp, tribunal="ComunicaCNJ", metodo="listar_comunicacoes", baixar=baixar)
-        return tabela_da_retomada(brutos, tabela_de_comunicacoes, tribunal="ComunicaCNJ", metodo="listar_comunicacoes")
+        return tabela_da_retomada(
+            brutos, _parse_mod.tabela_de_comunicacoes, tribunal="ComunicaCNJ", metodo="listar_comunicacoes"
+        )
 
     def _buscar(self, inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> object:
         """A página 1-based da busca de ``inp``, conferida antes da leitura."""
         if inp.sigla_tribunal is not None:
             inp = inp.model_copy(update={"sigla_tribunal": self._siglas().valor(inp.sigla_tribunal)})
-        params = build_listar_comunicacoes_params(inp, pagina)
+        params = _download_mod.build_listar_comunicacoes_params(inp, pagina)
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            resp = self._request_with_retry("GET", BASE_URL, params=params, perfil="listagem")
-        return exigir_pagina(ler_resposta(resp), _LISTA, pagina=pagina, url=resp.url)
+            resp = self._request_with_retry("GET", _download_mod.BASE_URL, params=params, perfil="listagem")
+        return _pagination.exigir_pagina(_parse_mod.ler_resposta(resp), _lista_esperada(), pagina=pagina, url=resp.url)
 
     def _siglas(self) -> Opcoes[str]:
         """As siglas do site, pedidas só na primeira página da primeira busca com ``sigla_tribunal``."""
         def ler() -> dict[str, Opcoes[str]]:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-                resp = self._request_with_retry("GET", TRIBUNAIS_URL, perfil="listagem")
-            return ler_siglas(exigir_json(resp, list))
+                resp = self._request_with_retry("GET", _download_mod.TRIBUNAIS_URL, perfil="listagem")
+            return _download_mod.ler_siglas(exigir_json(resp, list))
 
-        return ler_lista(self._catalogos, "tribunais", "sigla_tribunal", ler)
+        return _catalogo.ler_lista(self._catalogos, "tribunais", "sigla_tribunal", ler)
 
     def _busca_com_teto(self, inp: InputListarComunicacoesComunicaCNJ) -> BuscaComTeto[object]:
         """A busca de ``inp`` com o teto e a divisão por data de disponibilização (``auto_chunk``)."""
-        return BuscaComTeto(
-            **leitores_json(RESPOSTA),
+        return _divisao.BuscaComTeto(
+            **_divisao.leitores_json(_parse_mod.RESPOSTA),
             tribunal="ComunicaCNJ",
             rotulo="data_disponibilizacao",
             teto=_TETO,
             por_pagina=inp.itens_por_pagina,
             piso=PISO_DATA_DISPONIBILIZACAO,
             buscar=lambda inicio, fim, pagina: self._buscar(_janela(inp, inicio, fim), pagina),
-            parse=tabela_de_comunicacoes,
+            parse=_parse_mod.tabela_de_comunicacoes,
             sleep_time=self.sleep_time,
             teto_da_contagem=_TETO,
             data_do_item=_data_disponibilizacao,
@@ -226,7 +245,9 @@ class ComunicaCNJScraper(HTTPScraper):
         busca = self._busca_com_teto(inp)  # o teto e o aviso da contagem parada, como na divisão
 
         def _contagem(dados: object) -> Contagem[int]:
-            contagem = RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
+            contagem = _parse_mod.RESPOSTA.contagem(
+                dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ"
+            )
             logger.info("ComunicaCNJ: %d resultados em %d paginas.", contagem.n_resultados, contagem.n_pags)
             busca.avisar_contagem_no_teto(inp.paginas_normalizadas, contagem.n_resultados, contagem.n_pags)
             return contagem
@@ -234,17 +255,18 @@ class ComunicaCNJScraper(HTTPScraper):
         # O total vem em toda página: a menor pedida sai primeiro e o informa.
         # Se ela passa do teto (ver ``_TETO``), o total é lido na 1, que não entra no resultado: ela
         # só separa a contagem no teto, que avisa, da busca menor, cujas pedidas só vão para o log.
-        alem_do_teto = menor_pagina(inp.paginas_normalizadas) > busca.ultima_pagina
+        alem_do_teto = _pagination.menor_pagina(inp.paginas_normalizadas) > busca.ultima_pagina
+        baixar_paginas_pedidas = _pagination.baixar_paginas_pedidas
         return baixar_paginas_pedidas(
             inp.paginas_normalizadas,
             _buscar,
             _contagem,
-            OpcoesDoLaco(
+            _laco.OpcoesDoLaco(
                 pagina_1=_buscar(1) if alem_do_teto else None,
                 tribunal="ComunicaCNJ",
-                ler_parcial=tabela_de_comunicacoes,
+                ler_parcial=_parse_mod.tabela_de_comunicacoes,
                 sleep_time=self.sleep_time,
-                itens_da_pagina=RESPOSTA.itens_da_pagina,
+                itens_da_pagina=_parse_mod.RESPOSTA.itens_da_pagina,
                 itens="comunicações",
                 retomada=retomada,
             ),
@@ -253,7 +275,7 @@ class ComunicaCNJScraper(HTTPScraper):
 
 def _data_disponibilizacao(item: dict) -> date | None:
     """O ``data_disponibilizacao`` (ISO) de uma comunicação; ``None`` sem ele ou em outro formato."""
-    return ler_data_iso(item.get("data_disponibilizacao"))
+    return _datas_mod.ler_data_iso(item.get("data_disponibilizacao"))
 
 
 def _datas(inp: InputListarComunicacoesComunicaCNJ) -> tuple[str | None, str | None]:

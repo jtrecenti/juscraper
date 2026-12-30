@@ -444,6 +444,86 @@ def test_cpopg_html_sem_movimentacoes_nao_chama_o_ajax(tmp_path, mocker):
     assert result["basicos"].iloc[0]["situacao"] == "Extinto"
 
 
+_CONTAINER = '<div id="containerMovimentacoes"></div>'
+
+
+def _registrar_incidente_com(container):
+    """A busca do incidente com ``container`` no lugar do container vazio das movimentações, e as três páginas delas."""
+    pagina = trocar(load_sample("tjsp", "cpopg/show_incidente.html"), _CONTAINER, container)
+    # O bloco do botão "Exibir movimentações" também sai com outro atributo antes do id.
+    botao = 'id="containerExibirMovimentacoes"'
+    pagina = trocar(pagina, f"<div {botao}", f'<div class="x" {botao}')
+    _registrar_busca_por_cnj(CNJ_INCIDENTE, body=pagina, content_type="text/html;charset=UTF-8")
+    _registrar_pagina_movimentacoes(1)
+    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
+    _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
+
+
+OUTRAS_MARCACOES = pytest.mark.parametrize(
+    "container",
+    [
+        '<div class="x" id="containerMovimentacoes"></div>',
+        "<div id='containerMovimentacoes' class='x'></div>",
+        '<div id="containerMovimentacoes">Carregando...</div>',
+        f'<!-- {_CONTAINER} --><div class="x" id="containerMovimentacoes"></div>',
+        '<div id="containerMovimentacoes"><table><tbody id="tabelaPrimeiraPaginaMovimentacoes"></tbody></table></div>',
+        '<div id="containerMovimentacoes"><table><tr class="movimentacaoProcesso"><td>x</td></tr></table></div>',
+    ],
+    ids=["outro_atributo_antes", "aspas_simples", "texto_de_carregamento", "comentario_antes",
+         "tabela_sem_linhas_dentro", "linha_do_outro_grau"],
+)
+
+
+@OUTRAS_MARCACOES
+@responses.activate
+def test_cpopg_container_com_outra_marcacao_recebe_as_movimentacoes(tmp_path, mocker, container):
+    """Antes, o processo saía sem movimentações e sem ``motivo_falha``; o salvo sem elas também é baixado de novo."""
+    mocker.patch("time.sleep")
+    _registrar_incidente_com(container)
+    scraper = jus.scraper("tjsp", download_path=str(tmp_path))
+
+    # Sem as movimentações, nenhum pedido delas nem aviso.
+    scraper.cpopg_download(CNJ_INCIDENTE, baixar_movimentacoes=False)
+    assert not chamadas_para("carregarMovimentacoesAjax.do")
+    assert scraper.cpopg_parse(str(tmp_path / "cpopg"))["movimentacoes"].empty
+
+    # O segundo download completa o arquivo, e o terceiro não pede mais nada.
+    for _ in range(2):
+        scraper.cpopg_download(CNJ_INCIDENTE)
+    assert len(chamadas_para("search.do")) == 2
+    assert len(chamadas_para("carregarMovimentacoesAjax.do")) == 3
+    assert len(scraper.cpopg_parse(str(tmp_path / "cpopg"))["movimentacoes"]) == 14
+
+
+@pytest.mark.parametrize("com_botao", [True, False])
+@responses.activate
+def test_cpopg_container_que_ja_traz_linhas_fica_como_veio(tmp_path, mocker, com_botao):
+    """As linhas da página não se repetem nem somem, mesmo sem o id da tabela e com o botão que as pediria."""
+    mocker.patch("time.sleep")
+    linha = '<tr class="containerMovimentacao"><td>01/02/2024</td><td></td><td>Baixa</td></tr>'
+    cheio = f'<div id="containerMovimentacoes"><table>{linha}</table></div>'
+    _registrar_incidente_com(cheio + ('<button id="btnExibirMovimentacoes"></button>' if com_botao else ""))
+
+    tabelas = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE)
+
+    assert tabelas["movimentacoes"]["movimento"].tolist() == ["Baixa"]
+    assert not chamadas_para("carregarMovimentacoesAjax.do")
+
+
+@responses.activate
+def test_cpopg_container_que_nao_se_acha_no_html_sai_resposta_inesperada(tmp_path, mocker):
+    """Uma busca só, nenhum pedido da lista, e nada na pasta."""
+    mocker.patch("time.sleep")
+    _registrar_incidente_com('<div title="a > b" id="containerMovimentacoes"></div>')
+
+    with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
+        falhas = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg_download(CNJ_INCIDENTE)
+
+    assert falhas == {CNJ_INCIDENTE: "resposta_inesperada"}
+    assert len(responses.calls) == 1
+    assert not list(tmp_path.rglob("*.html"))
+
+
 @responses.activate
 @pytest.mark.parametrize("anterior", ["sem_movimentacoes", "versao_antiga"])
 def test_cpopg_download_com_movimentacoes_baixa_de_novo_o_salvo_sem_elas(tmp_path, mocker, anterior):

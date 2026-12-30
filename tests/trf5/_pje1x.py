@@ -15,6 +15,13 @@ CNJ_AUSENTE = "00000000020994058000"
 ID_DA_PECA = "31d9ef1f959fc25e38bdeef60154a8e1"
 CODIGO = "123456"
 
+# A resposta do ``pje.jfal.jus.br`` de 26/12/2026 (HTTP 200), sem as imagens e o endereço de contato. Não é sample
+# porque capturá-la de novo exigiria provocar o bloqueio.
+REQUISICAO_REJEITADA = """<html><head><title>Requisição - Rejeitada</title></head>
+<table><tr><td> Por motivos de segurança, seu acesso ao serviço foi bloqueado.</td></tr></table>
+<table><tr><td><br> Seu support ID é: 12312373896182551509 <br> Seu IP é: <%IP::client_addr%></td></tr></table>
+</html>""".encode()
+
 
 def base(uf: str = "al") -> str:
     return f"https://pje.jf{uf}.jus.br/pjeconsulta/"
@@ -41,12 +48,17 @@ def formulario(uf: str = "al") -> None:
     responses.add(responses.GET, _url("captcha", uf), body=sample("captcha.jpg"), content_type="image/jpeg")
 
 
-def buscas(*nomes: str) -> None:
+def buscas(*nomes: str, uf: str = "al") -> None:
     """As buscas, na ordem, cada uma com o sample ``<nome>.html``; a última se repete."""
     for nome in nomes:
         responses.add(
-            responses.POST, _url("busca", "al"), body=sample(f"{nome}.html"), content_type="text/xml;charset=UTF-8"
+            responses.POST, _url("busca", uf), body=sample(f"{nome}.html"), content_type="text/xml;charset=UTF-8"
         )
+
+
+def secao_bloqueada(uf: str) -> None:
+    """A página de bloqueio do firewall no lugar do formulário da seção."""
+    responses.add(responses.GET, _url("busca", uf), body=REQUISICAO_REJEITADA, content_type=HTML_LATIN1)
 
 
 def detalhe() -> None:

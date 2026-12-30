@@ -17,13 +17,19 @@ from __future__ import annotations
 
 import logging
 import re
+from typing import TYPE_CHECKING
 
-import requests
-
-from juscraper.core.download import tem_cabecalho_pdf
+from juscraper.common.sob_demanda import modulo_sob_demanda, requests
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
+
+if TYPE_CHECKING:
+    from juscraper.common import celula as _celula
+    from juscraper.core import download as _core_download
+else:
+    _celula = modulo_sob_demanda("juscraper.common.celula")
+    _core_download = modulo_sob_demanda("juscraper.core.download")
 
 logger = logging.getLogger("juscraper.tjba")
 
@@ -87,7 +93,7 @@ def extensao_do_arquivo(resposta: requests.Response, hash_: str) -> str:
         PaginaInesperadaError: Corpo vazio, de outro tipo ou com um HTML que não é o documento.
     """
     conteudo = resposta.content
-    if tem_cabecalho_pdf(conteudo):
+    if _core_download.tem_cabecalho_pdf(conteudo):
         return ".pdf"
     if conteudo.startswith(_INICIO_DO_DOC):
         return ".doc"

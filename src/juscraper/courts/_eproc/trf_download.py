@@ -26,7 +26,8 @@ from juscraper.core.http import RequestFn
 from juscraper.utils.catalogo import conferir_nomes, ler_lista, opcoes_do_portal
 from juscraper.utils.pagination import Retomada
 
-from .busca import PERFIL_BUSCA, PortalDoEproc, campos_comuns, endereco
+from .busca import PERFIL_BUSCA, PortalDoEproc, campos_comuns
+from .enderecos import endereco
 from .trf_schemas import InputEprocTRFBase
 
 # O formulário oferece até 100 por página, e o servidor aceita mais. Medido em 26/12/2026: 500 documentos do inteiro

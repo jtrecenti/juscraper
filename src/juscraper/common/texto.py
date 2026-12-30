@@ -227,6 +227,41 @@ def chave_de_comparacao(texto: str) -> str:
     return " ".join(para_ascii(texto).split()).casefold()
 
 
+def palavras(texto: str) -> str:
+    """As palavras e os números do texto, sem acento, caixa nem pontuação; o grau (``5°``) vale como ordinal (``5º``).
+
+    Examples: Exemplo
+        >>> palavras("Habeas Corpus (HC) 97.935")
+        'habeas corpus hc 97935'
+    """
+    chave = re.sub(r"(?<=\d)\.(?=\d{3}(?!\d))", "", chave_de_comparacao(texto.replace("°", "º")))
+    return " ".join(re.findall("[a-z0-9]+", chave))
+
+
+# Na chave de comparação, em que "Desª." já é "desa." e "Des.ª", "des.a": "Des.", "Des(a).", "Des.(a)",
+# "Desembargadora", "Juíza", "Juiz(a) de Direito", "JDS. DES.".
+_TITULOS_RE = re.compile(
+    r"^(?:(?:jds\.?|des(?:a|\.a)?\.?|des\.?\(a\)\.?|desembargador(?:a|\(a\))?|juiz(?:a|\(a\))?(?: de direito)?) )+"
+)
+
+
+def chave_do_magistrado(nome: str) -> str:
+    """A :func:`chave_de_comparacao` do nome de um magistrado, sem o título que o portal ou o usuário põe antes dele.
+
+    Args:
+        nome: Nome digitado ou lido do portal.
+
+    Examples: Exemplo
+        >>> chave_do_magistrado("JDS. DES. DANIEL VIANNA VARGAS")
+        'daniel vianna vargas'
+        >>> chave_do_magistrado("Desª. Túlia Neves") == chave_do_magistrado("Des(a). TULIA NEVES")
+        True
+        >>> {chave_do_magistrado(f"{t} Fulano") for t in ("Des", "Des.ª", "Desembargadora", "Juiz de Direito")}
+        {'fulano'}
+    """
+    return _TITULOS_RE.sub("", chave_de_comparacao(nome))
+
+
 # O que some em :func:`normalizar_texto`, que troca o ``\f`` e o ``\x0b`` por ``\n``. Os controles C0 e o DEL: lixo
 # binário de documento antigo e marcas do Word (``"\x13 PAGE \x144\x15"`` no TJES), com que o ``DataFrame.to_excel``
 # recusa a célula. E os invisíveis que separam letras de uma mesma palavra (``"MANDADO\u200c \u200cDE"`` no TJES,

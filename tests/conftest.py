@@ -57,6 +57,11 @@ if any(nome.startswith("GIT_") for nome in os.environ):
     ).stdout.split():
         os.environ.pop(_variavel, None)
 
+# O commit solta um ``git maintenance`` em segundo plano, que cria e apaga arquivos em
+# ``.git`` enquanto o teste copia ou apaga o repositório temporário. Vem depois da limpeza
+# acima, que tira do ambiente o ``GIT_CONFIG_COUNT``.
+os.environ.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="maintenance.auto", GIT_CONFIG_VALUE_0="false")
+
 # O Python que um teste abre num subprocesso escreve em UTF-8, como o teste o lê
 # (``encoding="utf-8"``); no Windows, o padrão do pipe é a página de código.
 os.environ["PYTHONIOENCODING"] = "utf-8"

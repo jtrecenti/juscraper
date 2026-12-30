@@ -10,37 +10,66 @@ e o laço do lote, com as linhas de falha, em :mod:`.falhas_processo`.
 """
 from __future__ import annotations
 
-import shutil
 from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd, valor_sob_demanda
 
-from ...core.tabelas import juntar_tabelas
-from ...schemas import InputVinculos
-from ...utils.consulta_padrao import Padronizar
-from ...utils.pagination import Retomada, recusar_diretorio_com_retomada, tabela_da_retomada
-from ...utils.vinculos import avisar_falhas_dos_vinculos, coletar_nos_graus, tabela_de_vinculos
 from .cpopg import EsajCpopgScraper
-from .cposg_download import baixar_cposg
-from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
-from .download import pasta_da_chamada
-from .falhas_processo import (
-    NaRetomada,
-    arquivos_do_processo,
-    avisar_falhas_da_pasta,
-    avisar_falhas_de_processo,
-    chave_do_registro,
-    cnjs_unicos,
-    motivos_da_pasta,
-)
-from .padrao import padronizar_cposg
-from .retomada import ler_pasta_do_esaj
-from .schemas import InputCPOPGDownloadEsaj, InputCPOSGEsaj
-from .vinculos_cposg import NumeroAntigo, linhas_das_paginas_do_cposg
-from .vinculos_parse import linhas_das_paginas_do_cpopg, vinculos_do_processo
+
+if TYPE_CHECKING:
+    import shutil as _shutil
+
+    from ... import schemas as _root_schemas
+    from ...core import tabelas as _core_tabelas
+    from ...schemas import InputVinculos
+    from ...utils import pagination as _pagination
+    from ...utils import vinculos as _utils_vinculos
+    from ...utils.consulta_padrao import Padronizar
+    from ...utils.pagination import Retomada
+    from . import cposg_download as _cposg_dl
+    from . import cposg_parse as _cposg_parse
+    from . import download as _esaj_dl
+    from . import falhas_processo as _falhas_proc
+    from . import padrao as _padrao
+    from . import retomada as _esaj_retomada
+    from . import schemas as _schemas
+    from . import vinculos_cposg as _vinculos_cposg
+    from . import vinculos_parse as _vinculos_parse
+    from .cposg_parse import linhas_do_processo
+    from .falhas_processo import NaRetomada
+    from .schemas import InputCPOSGEsaj
+    from .vinculos_cposg import NumeroAntigo
+else:
+    _shutil = modulo_sob_demanda("shutil")
+    _core_tabelas = modulo_sob_demanda("juscraper.core.tabelas")
+    _root_schemas = modulo_sob_demanda("juscraper.schemas")
+    _pagination = modulo_sob_demanda("juscraper.utils.pagination")
+    _utils_vinculos = modulo_sob_demanda("juscraper.utils.vinculos")
+    _cposg_dl = modulo_sob_demanda("juscraper.courts._esaj.cposg_download")
+    _cposg_parse = modulo_sob_demanda("juscraper.courts._esaj.cposg_parse")
+    _esaj_dl = modulo_sob_demanda("juscraper.courts._esaj.download")
+    _falhas_proc = modulo_sob_demanda("juscraper.courts._esaj.falhas_processo")
+    _padrao = modulo_sob_demanda("juscraper.courts._esaj.padrao")
+    _esaj_retomada = modulo_sob_demanda("juscraper.courts._esaj.retomada")
+    _schemas = modulo_sob_demanda("juscraper.courts._esaj.schemas")
+    _vinculos_cposg = modulo_sob_demanda("juscraper.courts._esaj.vinculos_cposg")
+    _vinculos_parse = modulo_sob_demanda("juscraper.courts._esaj.vinculos_parse")
+
+    def __getattr__(nome: str) -> object:
+        """Mantém ``linhas_do_processo`` acessível para patches em testes sem carregar ``cposg_parse`` no import."""
+        if nome == "linhas_do_processo":
+            valor = _cposg_parse.linhas_do_processo
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+
+
+def _padrao_da_consulta_cposg() -> Mapping[str, Padronizar]:
+    """Mapa de padronização do ``cpopg`` e do ``cposg``, montado sob demanda."""
+    return {**EsajCpopgScraper.PADRAO_DA_CONSULTA, "cposg": _padrao.padronizar_cposg}
 
 
 class EsajCposgScraper(EsajCpopgScraper):
@@ -53,9 +82,10 @@ class EsajCposgScraper(EsajCpopgScraper):
 
     NUMERO_ANTIGO: ClassVar[NumeroAntigo | None] = None
     #: Leva a saída do ``cpopg`` e do ``cposg`` ao formato comum de ``jus.cpopg`` e ``jus.cposg``.
-    PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]] = {
-        **EsajCpopgScraper.PADRAO_DA_CONSULTA, "cposg": padronizar_cposg,
-    }
+    if TYPE_CHECKING:
+        PADRAO_DA_CONSULTA: ClassVar[Mapping[str, Padronizar]]
+    else:
+        PADRAO_DA_CONSULTA = valor_sob_demanda(_padrao_da_consulta_cposg)
 
     def cposg(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
         """Consulta processos de segundo grau pelo número CNJ.
@@ -101,20 +131,20 @@ class EsajCposgScraper(EsajCpopgScraper):
             >>> tjal = jus.scraper("tjal")  # ou outro tribunal eSAJ, como o TJSP
             >>> df = tjal.cposg("0000000-00.0000.8.02.0001")
         """
-        inp = InputCPOSGEsaj.model_validate({"id_cnj": id_cnj, "retomada": retomada})
+        inp = _schemas.InputCPOSGEsaj.model_validate({"id_cnj": id_cnj, "retomada": retomada})
         ids = inp.id_cnj
         if inp.retomada is not None:
             tabela = self.cposg_parse(self._cposg_na_retomada(inp))
-            avisar_falhas_da_pasta(tabela, "processo", self._rotulo("cposg"), "Eles saem no DataFrame")
+            _falhas_proc.avisar_falhas_da_pasta(tabela, "processo", self._rotulo("cposg"), "Eles saem no DataFrame")
             return tabela
         # Lote vazio: nada foi pedido, e o parse da pasta sem processo levantaria.
         if not ids:
-            return tabela_vazia()
-        with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
+            return _cposg_parse.tabela_vazia()
+        with _esaj_dl.pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
             # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
             self._baixar_cposg(ids, str(pasta))
-            result = cposg_parse_manager(str(pasta), metodo=self._rotulo("cposg"), pedidos=ids)
-        shutil.rmtree(pasta)
+            result = _cposg_parse.cposg_parse_manager(str(pasta), metodo=self._rotulo("cposg"), pedidos=ids)
+        _shutil.rmtree(pasta)
         return result
 
     def cposg_download(
@@ -147,18 +177,18 @@ class EsajCposgScraper(EsajCpopgScraper):
             ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
                 qualquer pedido.
         """
-        inp = InputCPOSGEsaj.model_validate({"id_cnj": id_cnj, "retomada": retomada})
+        inp = _schemas.InputCPOSGEsaj.model_validate({"id_cnj": id_cnj, "retomada": retomada})
         if inp.retomada is not None:
-            recusar_diretorio_com_retomada(diretorio, inp.retomada)
+            _pagination.recusar_diretorio_com_retomada(diretorio, inp.retomada)
             # Os motivos saem do índice, sem ler a tabela: no cposg, são os das linhas dela.
             motivos: dict[str, str] = {}
             pasta = self._cposg_na_retomada(inp, motivos)
-            avisar_falhas_de_processo(
+            _falhas_proc.avisar_falhas_de_processo(
                 motivos, [], self._rotulo("cposg_download"), "Eles saem no DataFrame de cposg_parse",
             )
             return pasta
         falhas = self._baixar_cposg(inp.id_cnj, str(diretorio or self.download_path))
-        avisar_falhas_de_processo(
+        _falhas_proc.avisar_falhas_de_processo(
             falhas, [], self._rotulo("cposg_download"),
             "Esses processos ficam sem arquivo; cposg_parse os devolve no DataFrame",
         )
@@ -168,7 +198,9 @@ class EsajCposgScraper(EsajCpopgScraper):
         self, ids: list, pasta: str, *, na_retomada: NaRetomada | None = None, baixar_movimentacoes: bool = True,
     ) -> dict[str, str]:
         """Download do cposg sem o aviso, que fica com quem chama: ``cposg_download`` ou o parse do ``cposg``."""
-        return baixar_cposg(self, ids, pasta, na_retomada=na_retomada, baixar_movimentacoes=baixar_movimentacoes)
+        return _cposg_dl.baixar_cposg(
+            self, ids, pasta, na_retomada=na_retomada, baixar_movimentacoes=baixar_movimentacoes
+        )
 
     def _cposg_na_retomada(self, inp: InputCPOSGEsaj, motivos: dict[str, str] | None = None) -> str:
         """O lote do cposg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): a linha de cada processo.
@@ -178,10 +210,15 @@ class EsajCposgScraper(EsajCpopgScraper):
         """
 
         def baixar(raiz: str, retomada: Retomada | None) -> None:
-            na_retomada = None if retomada is None else NaRetomada(retomada, linhas_do_processo)
+            ler_proc = (
+                linhas_do_processo
+                if TYPE_CHECKING
+                else (globals().get("linhas_do_processo") or _cposg_parse.linhas_do_processo)
+            )
+            na_retomada = None if retomada is None else _falhas_proc.NaRetomada(retomada, ler_proc)
             self._baixar_cposg(inp.id_cnj, raiz, na_retomada=na_retomada)
             if motivos is not None and retomada is not None:
-                motivos.update(motivos_da_pasta(retomada, inp.id_cnj))
+                motivos.update(_falhas_proc.motivos_da_pasta(retomada, inp.id_cnj))
 
         return self._na_retomada(inp, self.download_path, "cposg", baixar)
 
@@ -210,13 +247,15 @@ class EsajCposgScraper(EsajCpopgScraper):
             ValueError: Quando a pasta não tem arquivo de processo nem falha
                 de download registrada, como no :meth:`cpopg_parse`.
         """
-        return ler_pasta_do_esaj(
+        return _esaj_retomada.ler_pasta_do_esaj(
             path,
-            lambda _: tabela_vazia(),
-            lambda pasta: cposg_parse_manager(str(pasta), metodo=self._rotulo("cposg_parse")),
+            lambda _: _cposg_parse.tabela_vazia(),
+            lambda pasta: _cposg_parse.cposg_parse_manager(str(pasta), metodo=self._rotulo("cposg_parse")),
             tribunal=self.TRIBUNAL_NAME,
             metodo="cposg",
-        ).reindex(columns=tabela_vazia().columns)  # a pasta gravada antes de uma coluna existir a traz vazia
+        ).reindex(
+            columns=_cposg_parse.tabela_vazia().columns
+        )  # a pasta gravada antes de uma coluna existir a traz vazia
 
     def vinculos(
         self,
@@ -287,9 +326,9 @@ class EsajCposgScraper(EsajCpopgScraper):
             >>> df = tjsp.vinculos("0016674-44.2023.8.26.0100")
             >>> df[["fonte", "situacao", "processo_vinculado", "classe"]]
         """
-        inp = InputVinculos.model_validate({"processos": processos, "retomada": retomada})
-        tabela = coletar_nos_graus(inp, self._vinculos_da_consulta)
-        avisar_falhas_dos_vinculos(tabela, self._rotulo("vinculos"))
+        inp = _root_schemas.InputVinculos.model_validate({"processos": processos, "retomada": retomada})
+        tabela = _utils_vinculos.coletar_nos_graus(inp, self._vinculos_da_consulta)
+        _utils_vinculos.avisar_falhas_dos_vinculos(tabela, self._rotulo("vinculos"))
         return tabela
 
     def _vinculos_da_consulta(self, inp: InputVinculos, grau: str) -> pd.DataFrame:
@@ -299,9 +338,9 @@ class EsajCposgScraper(EsajCpopgScraper):
     def _vinculos_do_cpopg(self, inp: InputVinculos) -> pd.DataFrame:
         """A tabela do :meth:`vinculos` com o que as páginas de 1º grau apontam, sem o aviso das falhas."""
         # Os vínculos estão na página do processo; as movimentações custariam pedidos a mais.
-        consulta = InputCPOPGDownloadEsaj(id_cnj=inp.processos, baixar_movimentacoes=False)
+        consulta = _schemas.InputCPOPGDownloadEsaj(id_cnj=inp.processos, baixar_movimentacoes=False)
         return self._vinculos_do_grau(
-            inp, "cpopg", linhas_das_paginas_do_cpopg,
+            inp, "cpopg", _vinculos_parse.linhas_das_paginas_do_cpopg,
             lambda pasta, na_retomada: self._baixar_cpopg(consulta, pasta, na_retomada=na_retomada),
         )
 
@@ -319,31 +358,38 @@ class EsajCposgScraper(EsajCpopgScraper):
         número. Com ``inp.retomada``, a tabela é a da pasta dela.
         """
         ler = partial(
-            vinculos_do_processo, tribunal=self.TRIBUNAL_NAME, fonte=grau, linhas_das_paginas=linhas_das_paginas,
+            _vinculos_parse.vinculos_do_processo,
+            tribunal=self.TRIBUNAL_NAME,
+            fonte=grau,
+            linhas_das_paginas=linhas_das_paginas,
         )
         if inp.retomada is not None:
             def baixar_na_pasta(raiz: str, retomada: Retomada | None) -> object:
-                return baixar(raiz, None if retomada is None else NaRetomada(retomada, ler))
+                return baixar(raiz, None if retomada is None else _falhas_proc.NaRetomada(retomada, ler))
 
-            return tabela_da_retomada(
+            return _pagination.tabela_da_retomada(
                 self._na_retomada(inp, self.download_path, "vinculos", baixar_na_pasta),
-                lambda _: tabela_de_vinculos([]), tribunal=self.TRIBUNAL_NAME, metodo="vinculos",
+                lambda _: _utils_vinculos.tabela_de_vinculos([]), tribunal=self.TRIBUNAL_NAME, metodo="vinculos",
             )
         if not inp.processos:
-            return tabela_de_vinculos([])
-        with pasta_da_chamada(self.download_path, "vinculos_composto") as pasta:
+            return _utils_vinculos.tabela_de_vinculos([])
+        with _esaj_dl.pasta_da_chamada(self.download_path, "vinculos_composto") as pasta:
             falhas = baixar(str(pasta), None)
             tabelas = [
-                ler(*arquivos_do_processo(pasta / grau, numero, falhas.get(chave_do_registro(numero))))
-                for numero in cnjs_unicos(inp.processos)
+                ler(
+                    *_falhas_proc.arquivos_do_processo(
+                        pasta / grau, numero, falhas.get(_falhas_proc.chave_do_registro(numero))
+                    )
+                )
+                for numero in _falhas_proc.cnjs_unicos(inp.processos)
             ]
-        shutil.rmtree(pasta)
-        return juntar_tabelas(tabelas, tabela_de_vinculos([]))
+        _shutil.rmtree(pasta)
+        return _core_tabelas.juntar_tabelas(tabelas, _utils_vinculos.tabela_de_vinculos([]))
 
     def _vinculos_do_cposg(self, inp: InputVinculos) -> pd.DataFrame:
         """A tabela do :meth:`vinculos` com o que a consulta de 2º grau traz."""
         return self._vinculos_do_grau(
-            inp, "cposg", partial(linhas_das_paginas_do_cposg, antigo=self.NUMERO_ANTIGO),
+            inp, "cposg", partial(_vinculos_cposg.linhas_das_paginas_do_cposg, antigo=self.NUMERO_ANTIGO),
             lambda pasta, na_retomada: self._baixar_cposg(
                 inp.processos, pasta, na_retomada=na_retomada, baixar_movimentacoes=False,
             ),

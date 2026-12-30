@@ -4,13 +4,19 @@ from __future__ import annotations
 
 import re
 
-import lxml.html
-
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
 from juscraper.common.sob_demanda import pd
 from juscraper.common.texto import html_para_texto, normalizar_texto
-from juscraper.core.html import HtmlElement, css_first, css_select, element_text, ler_json_anexado, parse_html
+from juscraper.core.html import (
+    HtmlElement,
+    css_first,
+    css_select,
+    element_text,
+    html_para_str,
+    ler_json_anexado,
+    parse_html,
+)
 from juscraper.core.tabelas import coerce_br_date_columns, colunas_na_ordem
 from juscraper.schemas.cjsg import instancia_do_orgao
 
@@ -98,7 +104,7 @@ def _inteiro_teor(div: HtmlElement) -> str | None:
         return None
     # Serializada inteira, e não por ``inner_html``, que devolve o texto do nó
     # sem escapar: o ``&lt;`` do portal viraria uma tag para o ``html_para_texto``.
-    return html_para_texto(lxml.html.tostring(oculta, encoding="unicode", with_tail=False)) or None
+    return html_para_texto(html_para_str(oculta, with_tail=False)) or None
 
 
 def _parse_result_div(div: HtmlElement) -> dict:

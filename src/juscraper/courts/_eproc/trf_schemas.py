@@ -8,6 +8,7 @@ from pydantic import Field, field_validator
 
 from juscraper.common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from juscraper.schemas import (
+    CountOnlyMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
     NomeOuLista,
@@ -34,7 +35,9 @@ _MESMO_NOME = (
 )
 
 
-class InputEprocTRFBase(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputEprocTRFBase(
+    SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin
+):
     """Filtros do formulário que servem a toda busca, do ``cjsg`` e do ``cjpg``."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
@@ -57,7 +60,7 @@ class InputEprocTRFBase(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Re
         return True
 
 
-class InputCJSGEprocTRF(InputEprocTRFBase, InstanciasMixin):
+class InputCJSGEprocTRF(InputEprocTRFBase, InstanciasMixin):  # pylint: disable=too-many-ancestors  # mixins
     """Filtros do ``cjsg``; o tribunal declara ``tipo_documento``, com os nomes de :attr:`TIPOS_DOCUMENTO`."""
 
     #: Os tipos do formulário e o valor de cada um em ``selTipoDocumento[]``.

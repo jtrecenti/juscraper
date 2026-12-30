@@ -43,17 +43,11 @@ from dataclasses import dataclass
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, cast
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
-import requests
+from juscraper.common.sob_demanda import modulo_sob_demanda, pd, requests
 
-from juscraper.common.sob_demanda import pd
-
-from ...common.caminhos import safe_path_component
-from ...common.celula import celula_vazia, texto_da_celula
-from ...common.cnj import clean_cnj, format_cnj
-from ...common.datas import ler_data_br, ler_data_usuario
-from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
+from ...core.download import COLUNA_CAMINHO_ACORDAO, RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
     MOTIVO_NAO_ENCONTRADO,
@@ -63,20 +57,35 @@ from ...core.failures import (
     falha_propaga,
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
-from ...core.html import HtmlElement, css_first, element_text
 from ...utils.lote import DownloadEmLote, codigo_da_celula
 from .base import EsajSearchScraper
-from .escolha_da_decisao import TIPOS_DECISAO, DecisaoDaLinha, por_que_nao_e_o_acordao
-from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento
-from .processo import (
+from .escolha_da_decisao import (
     SINAL_NAO_ENCONTRADO,
-    datas_dos_julgamentos,
-    linhas_movimentacao,
-    paginas_movimentacoes,
-    processos_da_busca,
-    rota_das_movimentacoes,
+    TIPOS_DECISAO,
+    DecisaoDaLinha,
+    TipoDecisao,
+    por_que_nao_e_o_acordao,
 )
-from .schemas import InputBaixarAcordaosEsaj, TipoDecisao
+
+if TYPE_CHECKING:
+    from ...common import caminhos as _caminhos
+    from ...common import celula as _celula
+    from ...common import cnj as _cnj
+    from ...common import datas as _datas
+    from ...core import html as _core_html
+    from ...core.html import HtmlElement
+    from . import pasta as _pasta
+    from . import processo as _processo
+    from . import schemas as _schemas
+else:
+    _caminhos = modulo_sob_demanda("juscraper.common.caminhos")
+    _celula = modulo_sob_demanda("juscraper.common.celula")
+    _cnj = modulo_sob_demanda("juscraper.common.cnj")
+    _datas = modulo_sob_demanda("juscraper.common.datas")
+    _core_html = modulo_sob_demanda("juscraper.core.html")
+    _pasta = modulo_sob_demanda("juscraper.courts._esaj.pasta")
+    _processo = modulo_sob_demanda("juscraper.courts._esaj.processo")
+    _schemas = modulo_sob_demanda("juscraper.courts._esaj.schemas")
 
 logger = logging.getLogger("juscraper._esaj.acordao")
 
@@ -173,11 +182,11 @@ def _inesperada(tribunal: str, etapa: str, problema: str) -> PaginaInesperadaErr
 
 def _data_da_linha(linha: HtmlElement, tribunal: str, etapa: str) -> date:
     """Data de ``td.dataMovimentacaoProcesso``; célula ausente ou sem data ``DD/MM/AAAA`` válida é página inesperada."""
-    celula = css_first(linha, "td.dataMovimentacaoProcesso")
+    celula = _core_html.css_first(linha, "td.dataMovimentacaoProcesso")
     if celula is None:
         raise _inesperada(tribunal, etapa, "linha de movimentação sem célula de data")
-    texto = element_text(celula, strip=True)
-    data = ler_data_br(texto)
+    texto = _core_html.element_text(celula, strip=True)
+    data = _datas.ler_data_br(texto)
     if data is None:
         raise _inesperada(tribunal, etapa, f"linha de movimentação com data fora de DD/MM/AAAA ({texto!r})")
     return data
@@ -199,11 +208,11 @@ def parse_movimentacoes(
     etapa = f"movimentações do cdProcesso {cd_processo}"
     movimentacoes: list[Movimentacao] = []
     datas: list[date] = []
-    for ordem, linha in enumerate(linhas_movimentacao(html), start=inicio):
+    for ordem, linha in enumerate(_processo.linhas_movimentacao(html), start=inicio):
         data = _data_da_linha(linha, tribunal, etapa)
         datas.append(data)
         # O TJSP põe o mesmo link no ícone e na descrição; a descrição basta.
-        link = css_first(linha, "td.descricaoMovimentacaoProcesso a.linkMovVincProc")
+        link = _core_html.css_first(linha, "td.descricaoMovimentacaoProcesso a.linkMovVincProc")
         if link is None:
             continue
         cd_documento = link.get("cddocumento")
@@ -213,8 +222,8 @@ def parse_movimentacoes(
             Movimentacao(
                 cd_processo=cd_processo,
                 data=data,
-                cd_documento=safe_path_component(cd_documento, field="cdDocumento"),
-                descricao=element_text(link, " ", strip=True),
+                cd_documento=_caminhos.safe_path_component(cd_documento, field="cdDocumento"),
+                descricao=_core_html.element_text(link, " ", strip=True),
                 ordem=ordem,
             )
         )
@@ -252,7 +261,7 @@ def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem:
 
 def _como_data(valor: object, campo: str) -> date:
     """A data ``campo`` do usuário nos formatos de :func:`ler_data_usuario`."""
-    data = ler_data_usuario(valor)
+    data = _datas.ler_data_usuario(valor)
     if data is None:
         raise EntradaInvalidaError(f"{campo} inválida: {valor!r}. Use DD/MM/AAAA ou date.")
     return data
@@ -260,7 +269,7 @@ def _como_data(valor: object, campo: str) -> date:
 
 def _como_tipo(valor: object) -> TipoDecisao | None:
     """``tipo_decisao`` da linha; a célula vazia é ``None``."""
-    if celula_vazia(valor):
+    if _celula.celula_vazia(valor):
         return None
     if valor not in TIPOS_DECISAO:
         raise EntradaInvalidaError(f'tipo_decisao inválido: {valor!r}. Use "acordao" ou "monocratica".')
@@ -269,9 +278,9 @@ def _como_tipo(valor: object) -> TipoDecisao | None:
 
 def _como_cnj(valor: object) -> str:
     """Número CNJ formatado; ``str`` ou ``int``, com ou sem máscara."""
-    if celula_vazia(valor) or len(clean_cnj(str(valor))) != 20:
+    if _celula.celula_vazia(valor) or len(_cnj.clean_cnj(str(valor))) != 20:
         raise EntradaInvalidaError(f"processo inválido: {valor!r}. Use o número CNJ de 20 dígitos.")
-    return format_cnj(str(valor))
+    return _cnj.format_cnj(str(valor))
 
 
 def _sem_turma_recursal(baixar: Callable[[Any], str], *, na_consulta: bool) -> Callable[[Any], str]:
@@ -282,7 +291,7 @@ def _sem_turma_recursal(baixar: Callable[[Any], str], *, na_consulta: bool) -> C
     """
 
     def baixar_do_tribunal(linha: object) -> str:
-        if not na_consulta and texto_da_celula(getattr(linha, "instancia", None)) == "turma_recursal":
+        if not na_consulta and _celula.texto_da_celula(getattr(linha, "instancia", None)) == "turma_recursal":
             raise EntradaInvalidaError("decisão de turma recursal, que não está na consulta de 2º grau.")
         return baixar(linha)
 
@@ -293,6 +302,7 @@ def _sem_turma_recursal(baixar: Callable[[Any], str], *, na_consulta: bool) -> C
 _LOTE_ACORDAO = DownloadEmLote(
     colunas=("processo", "data_julgamento"),
     opcionais=("data_publicacao", "tipo_decisao"),
+    coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     logger=logger,
     descricao="download(s) de acórdão",
     sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
@@ -318,7 +328,7 @@ class _Documentos:
 
     def destino(self, mov: Movimentacao) -> Path:
         """``<pasta do tipo>/<cnj>_<cdProcesso>_<cdDocumento>.pdf``, que só se conhece com o documento."""
-        return self._pasta / f"{clean_cnj(self._linha.cnj)}_{mov.cd_processo}_{mov.cd_documento}.pdf"
+        return self._pasta / f"{_cnj.clean_cnj(self._linha.cnj)}_{mov.cd_processo}_{mov.cd_documento}.pdf"
 
     def parametros(self, mov: Movimentacao) -> str | None:
         """``parametros`` da pasta digital do documento; ``None`` se ele pede senha."""
@@ -374,7 +384,7 @@ class _Documentos:
     def _e_do_tipo(self, parametros: str | None) -> bool:
         if self._linha.monocratica:
             return _e_monocratica(parametros)
-        return parametros is not None and tipo_documento(parametros) in self._tipos_de_acordao
+        return parametros is not None and _pasta.tipo_documento(parametros) in self._tipos_de_acordao
 
     def _nao_encontrado(self, problema: str) -> AcordaoNaoEncontradoError:
         linha = self._linha
@@ -401,7 +411,7 @@ def _e_monocratica(parametros: str | None) -> bool:
     Terminativa" no TJAM e no TJSP, com "Com Resolução de Mérito" ou "Sem
     Resolução de Mérito" no TJAC (sonda de 24/12/2026).
     """
-    return parametros is not None and tipo_documento(parametros).startswith("Decisão")
+    return parametros is not None and _pasta.tipo_documento(parametros).startswith("Decisão")
 
 
 class EsajAcordaoScraper(EsajSearchScraper):
@@ -485,7 +495,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
             >>> caminho = tjsp.baixar_acordao_por_processo("1001667-32.2025.8.26.0356", "13/10/2026")
         """
         julgamento = _como_data(data_julgamento, "data_julgamento")
-        publicacao = None if celula_vazia(data_publicacao) else _como_data(data_publicacao, "data_publicacao")
+        publicacao = None if _celula.celula_vazia(data_publicacao) else _como_data(data_publicacao, "data_publicacao")
         linha = DecisaoDaLinha(_como_cnj(processo), julgamento, publicacao, _como_tipo(tipo_decisao))
         candidatas, julgados = self._documentos_do_processo(linha)
         documentos = _Documentos(
@@ -523,7 +533,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
             (m for m in movimentacoes if m.data >= desde),
             key=lambda m: (m.data, incidente[m.cd_processo], -m.ordem),
         )
-        return candidatas, [data for _, html in paginas for data in datas_dos_julgamentos(html)]
+        return candidatas, [data for _, html in paginas for data in _processo.datas_dos_julgamentos(html)]
 
     def _conferir_empate_depois_de_gravar(
         self, cnj: str, escolhido: Movimentacao, seguintes: list[Movimentacao]
@@ -594,7 +604,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
             >>> cjsg = tjac.cjsg("dano moral", paginas=1)
             >>> cjsg = tjac.baixar_acordaos_por_processo(cjsg, diretorio="acordaos")
         """
-        inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        inp = _schemas.InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return self._baixar_lote(
             inp.cjsg,
             _sem_turma_recursal(
@@ -621,7 +631,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
             PaginaInesperadaError: Busca ou ``show.do`` fora do formato
                 (:func:`~juscraper.courts._esaj.processo.processos_da_busca`).
         """
-        paginas = processos_da_busca(self._get_espacado, self.url_cposg, cnj, self.tribunal_name)
+        paginas = _processo.processos_da_busca(self._get_espacado, self.url_cposg, cnj, self.tribunal_name)
         if paginas is None:
             raise ProcessoNaoEncontradoError(
                 cnj,
@@ -644,7 +654,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         movimentação sem data legível também, com ou sem documento.
         """
         tribunal = self.tribunal_name
-        rota = rota_das_movimentacoes(html_processo)
+        rota = _processo.rota_das_movimentacoes(html_processo)
         if rota is None:
             raise _inesperada(
                 tribunal,
@@ -657,7 +667,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         movimentacoes: list[Movimentacao] = []
         linhas = 0
         url = f"{self.url_cposg}carregarMovimentacoesAjax.do"
-        for html in paginas_movimentacoes(self._get_espacado, url, cd_processo, tribunal):
+        for html in _processo.paginas_movimentacoes(self._get_espacado, url, cd_processo, tribunal):
             pagina, datas = parse_movimentacoes(html, cd_processo, tribunal, inicio=linhas)
             movimentacoes += pagina
             linhas += len(datas)
@@ -670,7 +680,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         url_pasta = self._url_da_pasta(cnj, mov)
         if url_pasta is None:
             return None
-        parametros = parse_parametros_pasta(self._get_espacado(url_pasta).text)
+        parametros = _pasta.parse_parametros_pasta(self._get_espacado(url_pasta).text)
         if parametros is None:
             raise RespostaInesperadaError(
                 cnj, f"a pasta digital do documento {mov.cd_documento} não traz 'parametros'."
@@ -692,7 +702,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
             parametros = self._parametros_da_pasta(cnj, mov)
             if parametros is None:
                 achado = "tem documento com senha em %s (documento %s), que pode ser outro acórdão do dia"
-            elif tipo_documento(parametros) in self.TIPOS_DOCUMENTO_ACORDAO:
+            elif _pasta.tipo_documento(parametros) in self.TIPOS_DOCUMENTO_ACORDAO:
                 achado = "também tem acórdão em %s (documento %s)"
             else:
                 continue
@@ -741,7 +751,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
 
     def _gravar_pdf(self, cnj: str, mov: Movimentacao, parametros: str, destino: Path) -> str:
         resposta = self._get_espacado(f"{self.BASE_URL}pastadigital/getPDF.do?{parametros}")
-        conteudo = conteudo_pdf(
+        conteudo = _pasta.conteudo_pdf(
             resposta, f"getPDF.do do documento {mov.cd_documento}", partial(RespostaNaoPdfError, cnj)
         )
         return str(gravar_arquivo(conteudo, destino))

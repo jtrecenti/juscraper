@@ -3,22 +3,48 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
-import requests
-
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import (
+    atributo_sob_demanda,
+    modulo_sob_demanda,
+    np,
+    pd,
+    requests,
+    valor_sob_demanda,
+)
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
-from .download import CJSG_HEADERS, RESULTS_PER_PAGE, SITE_URL, cjsg_download_manager
-from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJRO
+if TYPE_CHECKING:
+    from juscraper.utils.pagination import retomada as _retomada_mod
+    from juscraper.utils.pagination.retomada import OpcoesDaPasta
+
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from .schemas import InputCJSGTJRO
+
+    _CatalogosTJRO = CjsgComCatalogos[InputCJSGTJRO]
+    _BaseTJRO = CjsgScraper[InputCJSGTJRO]
+else:
+    _retomada_mod = modulo_sob_demanda("juscraper.utils.pagination.retomada")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjro.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjro.parse")
+    _CatalogosTJRO = CjsgComCatalogos
+    _BaseTJRO = CjsgScraper
 
 
-class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[InputCJSGTJRO]):
+def _cjsg_download_tjro(*args: Any, **kwargs: Any) -> list:
+    return _download_mod.cjsg_download_manager(*args, **kwargs)
+
+
+def _cjsg_parse_tjro(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_parse_manager(raw_pages)
+
+
+class TJROScraper(ConstrutorMixin, _CatalogosTJRO, _BaseTJRO):
     """Raspador do Tribunal de Justiça de Rondônia (TJRO).
 
     Usa o backend do JURIS, sobre Elasticsearch, em ``juris-back.tjro.jus.br``.
@@ -27,7 +53,14 @@ class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJRO"
-    INPUT_CJSG = InputCJSGTJRO
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJRO]
+        _opcoes_da_pasta: ClassVar[OpcoesDaPasta]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjro.schemas:InputCJSGTJRO")
+        _opcoes_da_pasta = valor_sob_demanda(
+            lambda: _retomada_mod.OpcoesDaPasta(identidade={"tamanho_pagina": _download_mod.RESULTS_PER_PAGE})
+        )
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Ementas e acórdãos de 2º grau e das turmas recursais (`tipo`), cada um numa linha: o acórdão "
         "inteiro sai em `inteiro_teor`, com `ementa` vazia",
@@ -39,21 +72,39 @@ class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[
         palavras="qualquer",
         padrao={"tipo": ['EMENTA', 'ACÓRDÃO']},
     )
-    _cjsg_parse = staticmethod(cjsg_parse_manager)
-    _opcoes_da_pasta = OpcoesDaPasta(identidade={"tamanho_pagina": RESULTS_PER_PAGE})
+    _cjsg_parse = staticmethod(_cjsg_parse_tjro)
 
-    BASE_URL = SITE_URL  # a página do JURIS; a busca vai a ``download.BASE_URL``, no backend
+    BASE_URL = "https://juris.tjro.jus.br"  # a página do JURIS; a busca vai a ``download.BASE_URL``, no backend
 
     def _configure_session(self, session: requests.Session) -> None:
         """Os cabeçalhos da página do JURIS, sem os quais o WAF bloqueia a busca (ver ``CJSG_HEADERS``)."""
-        session.headers.update(CJSG_HEADERS)
+        session.headers.update(_download_mod.CJSG_HEADERS)
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
     }
 
-    _cjsg_download = staticmethod(cjsg_download_manager)
+    _cjsg_download = staticmethod(_cjsg_download_tjro)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -131,8 +182,9 @@ class TJROScraper(ConstrutorMixin, CjsgComCatalogos[InputCJSGTJRO], CjsgScraper[
                 outra coisa, o ``grau_jurisdicao``, que vale 2 também nas
                 turmas recursais.
                 ``tipo_decisao``, tirada de ``tipo``, é ``"acordao"``,
-                ``"monocratica"`` ou ``"sentenca"``. Sai vazia na ementa, no voto e
-                no relatório, que são partes do julgamento: filtrar por
+                ``"monocratica"``, ``"sentenca"`` ou ``"decisao_primeiro_grau"``. As
+                partes do julgamento, que o portal publica à parte, saem com
+                ``"ementa"``, ``"voto"`` ou ``"relatorio"``: filtrar por
                 ``"acordao"`` deixa uma linha por acórdão, sem a da ementa.
 
         Examples: Exemplo

@@ -7,7 +7,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 from juscraper import _classe
-from juscraper.courts._eproc.busca import endereco, endereco_da_pagina
+from juscraper.courts._eproc.enderecos import endereco, endereco_da_pagina
 from tests._helpers import corpo_form_parcial_matcher, load_sample_bytes
 
 SIGLAS = ("trf2", "trf4")

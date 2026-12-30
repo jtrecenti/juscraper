@@ -16,21 +16,17 @@ ac처rd찾o, os votos vencidos) de 2018 em diante; as de 1998, 2004 e 2008 n찾o t�
 from __future__ import annotations
 
 import html as html_lib
-import logging
 import re
 from collections.abc import Collection
 from urllib.parse import urljoin
 
-import requests
-
+from juscraper.common.sob_demanda import requests
 from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.core.http import RequestFn
-from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
-
-logger = logging.getLogger("juscraper.tjpr")
+from juscraper.utils.lote import codigo_da_celula
 
 DECISAO_URL = "https://portal.tjpr.jus.br/jurisprudencia/j/"
 SELECIONADAS_URL = "https://portal.tjpr.jus.br/jurisprudencia/publico/visualizarDecisao.do?actionType=visualizar"
@@ -204,11 +200,3 @@ def extensao_do_arquivo(resp: requests.Response) -> str:
     if resp.content.startswith(b"PK\x03\x04"):
         return ".zip"
     raise ArquivoInesperadoError(mensagem_sem_pdf("O TJPR", resp))
-
-
-LOTE_ACORDAOS = DownloadEmLote(
-    colunas=("id_documento",),
-    descricao="download(s) de ac처rd찾o",
-    logger=logger,
-    sinal_nao_encontrado=_SEM_ARQUIVO,
-)

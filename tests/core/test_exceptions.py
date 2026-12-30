@@ -17,6 +17,7 @@ from juscraper.core.exceptions import (
     ExtraAusenteError,
     HtmlForaDosLimitesError,
     InvalidJSONResponseError,
+    NavegadorIndisponivelError,
     PaginaInesperadaError,
     RetryExhaustedError,
     TxtcaptchaAusenteError,
@@ -55,11 +56,11 @@ def test_mensagem_substitui_o_texto_padrao():
 
 def test_waf_challenge_passa_a_propria_mensagem():
     renovado = WafChallengeError("TJPE", URL)
-    sem_cookie = WafChallengeError("TJPE", URL, motivo="navegador ausente")
+    sem_cookie = WafChallengeError("TJPE", URL, motivo="cookie nao emitido")
     (mensagem_renovado,) = renovado.args
     (mensagem_sem_cookie,) = sem_cookie.args
     assert "renovacao do cookie" in mensagem_renovado
-    assert mensagem_sem_cookie.endswith("nao foi obtido: navegador ausente")
+    assert mensagem_sem_cookie.endswith("nao foi obtido: cookie nao emitido")
     assert "403" not in mensagem_renovado + mensagem_sem_cookie
     assert (renovado.tribunal, renovado.url) == ("TJPE", URL)
     assert renovado.bot_manager == sem_cookie.bot_manager == "AWS WAF"
@@ -80,7 +81,7 @@ def test_desafio_f5_passa_a_propria_mensagem():
     [
         BotChallengeBlockedError("TRF3", URL, reference="18.abc", bot_manager="Akamai"),
         BotChallengeBlockedError("Falcao", URL, bot_manager="CloudFront", mensagem="bloqueio"),
-        WafChallengeError("TJPE", URL, motivo="navegador ausente"),
+        WafChallengeError("TJPE", URL, motivo="cookie nao emitido"),
         DesafioF5Error("TRF6", URL, "dica"),
         InvalidJSONResponseError(URL, 200, 3, content_type="text/html", snippet="<html>"),
         TJMTJSONInvalidoError(URL, 200, 3, content_type="text/html", snippet="<html>"),
@@ -98,10 +99,12 @@ def test_desafio_f5_passa_a_propria_mensagem():
         TxtcaptchaAusenteError("TJMG"),
         ExtraAusenteError("playwright", "navegador", uso="o login pelo gov.br", complemento="Ou passe um token."),
         CompressaoNaoSuportadaError(URL, "gzip, br", ("br",)),
+        NavegadorIndisponivelError("falta o Chromium", tribunal="STF"),
     ],
     ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "json-forma", "tjmt-json-forma", "retry",
          "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjrs", "pagina-inesperada",
-         "busca-recusada", "html-fora-dos-limites", "txtcaptcha-ausente", "extra-ausente", "compressao"],
+         "busca-recusada", "html-fora-dos-limites", "txtcaptcha-ausente", "extra-ausente", "compressao",
+         "navegador-indisponivel"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):

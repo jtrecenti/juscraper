@@ -16,10 +16,9 @@ from dataclasses import KW_ONLY, dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar
 
-from tqdm import tqdm
-
 from juscraper.common.avisos import avisar
 from juscraper.common.celula import rotulo_da_celula
+from juscraper.common.sob_demanda import tqdm
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_ENTRADA_INVALIDA,
@@ -96,6 +95,10 @@ class LoteDeItens(Generic[_Item, _Consulta]):
             recusa e o que o encerramento deixou para trás.
         sleep_time: Intervalo mínimo, em segundos, do fim de uma consulta ao começo da seguinte.
         encerrar: Recebe as consultas feitas até aqui e diz se o lote acaba.
+        segue: Chamado depois da consulta com motivo de
+            :data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`: verdadeiro,
+            a falha só vale para parte dos itens (um dos servidores que a
+            consulta usa), e o motivo não encerra o lote.
         valido: Diz se o item pode ser consultado; sem ele, todos podem.
         tabela_do_item: A tabela do item, ou as tabelas por nome (o motivo sai
             da primeira); obrigatória com ``retomada``.
@@ -117,6 +120,7 @@ class LoteDeItens(Generic[_Item, _Consulta]):
     _: KW_ONLY
     sleep_time: float
     encerrar: Callable[[list[_Consulta]], bool] | None = None
+    segue: Callable[[], bool] | None = None
     valido: Callable[[_Item], bool] | None = None
     tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None
     motivo_na_pasta: Callable[[_Consulta], str | None] | None = None
@@ -133,8 +137,8 @@ def consultar_em_lote(
 ) -> list[_Consulta]:
     """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
-    A consulta com motivo de :data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`, ou ``lote.encerrar``
-    verdadeiro, encerra o lote: cada item seguinte recebe ``lote.falha(item, motivo)``
+    A consulta com motivo de :data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM` (salvo ``lote.segue``
+    verdadeiro), ou ``lote.encerrar`` verdadeiro, encerra o lote: cada item seguinte recebe ``lote.falha(item, motivo)``
     com o motivo da última consulta, sem pedido. O item que ``lote.valido``
     recusa sai ``lote.falha(item, MOTIVO_ENTRADA_INVALIDA)``, sem consulta nem
     espera. ``falha`` é chamada na ordem da entrada, no lugar do item.
@@ -176,7 +180,8 @@ def consultar_em_lote(
         for posicao, cnj in pendentes:
             consulta = _consulta_sem_repetir(cnj, lote, espera, feitas)
             consultas.append(consulta)
-            parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (lote.encerrar is not None and lote.encerrar(consultas))
+            pelo_motivo = consulta.motivo in MOTIVOS_QUE_ENCERRAM and not (lote.segue is not None and lote.segue())
+            parar = pelo_motivo or (lote.encerrar is not None and lote.encerrar(consultas))
             if pasta is not None:
                 pasta.gravar(lote, posicao, cnj, consulta)
             if parar:

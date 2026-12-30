@@ -18,6 +18,8 @@ import time
 from collections.abc import Mapping
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+from .exceptions import NavegadorIndisponivelError
+
 # Prazo para o navegador recem-aberto publicar a porta de depuracao.
 ESPERA_PELA_PORTA = 30.0
 # Intervalo entre as leituras do arquivo da porta, no disco local; não é requisição ao portal.
@@ -85,21 +87,27 @@ def _raizes_windows(ambiente: Mapping[str, str]) -> list[str]:
     return raizes
 
 
-def localizar_navegador(navegador: str | None, *, uso: str, parametro: str) -> str:
+def localizar_navegador(navegador: str | None, *, uso: str, parametro: str, tribunal: str | None = None) -> str:
     """Devolve o executável do navegador: o informado ou o primeiro instalado.
 
     Args:
         navegador: Executável informado por quem chama; ``None`` procura um instalado.
         uso: O que precisa do navegador, para a mensagem de erro.
         parametro: Onde informar o executável, para a mensagem de erro.
+        tribunal: Sigla do tribunal que precisa do navegador, para o erro.
 
     Raises:
-        RuntimeError: Quando nenhum Chrome, Chromium ou Edge é encontrado.
+        NavegadorIndisponivelError: Quando o executável informado não existe ou
+            nenhum Chrome, Chromium ou Edge é encontrado.
     """
     if navegador is not None:
         encontrado = shutil.which(navegador) or (navegador if Path(navegador).is_file() else None)
         if encontrado is None:
-            raise RuntimeError(f"Navegador nao encontrado: {navegador}")
+            raise NavegadorIndisponivelError(
+                f"Navegador nao encontrado: {navegador}. Corrija o executavel em {parametro}, ou instale o "
+                "Google Chrome, Chromium ou Microsoft Edge e chame sem ele.",
+                tribunal=tribunal,
+            )
         return encontrado
     for nome in _NOMES_NAVEGADOR:
         encontrado = shutil.which(nome)
@@ -108,9 +116,10 @@ def localizar_navegador(navegador: str | None, *, uso: str, parametro: str) -> s
     for caminho in caminhos_navegador():
         if Path(caminho).is_file():
             return caminho
-    raise RuntimeError(
+    raise NavegadorIndisponivelError(
         f"{uso[:1].upper()}{uso[1:]} precisa do Google Chrome, Chromium ou Microsoft Edge instalado. "
-        f"Instale um deles ou informe o executavel em {parametro}."
+        f"Instale um deles ou informe o executavel em {parametro}.",
+        tribunal=tribunal,
     )
 
 

@@ -20,6 +20,8 @@ chama. O Ctrl-C fecha o Chrome e devolve o controle; o token seguinte abre outro
 Toda falha do Chrome que a matriz de falhas não manda propagar sai como
 :class:`TokenDoCaptchaError`, um bloqueio anti-bot: sem token, nenhuma busca
 seguinte passaria, e o lote encerra em vez de reabrir o navegador a cada item.
+Sem navegador na máquina, o portal não bloqueou nada: sobe o
+:class:`~juscraper.core.exceptions.NavegadorIndisponivelError`.
 """
 from __future__ import annotations
 
@@ -30,14 +32,31 @@ from collections.abc import Callable
 from contextlib import ExitStack, suppress
 from dataclasses import dataclass
 from types import TracebackType
-from typing import Any, ClassVar, NamedTuple, Self
+from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Self
 
-from .cdp import ErroCDP, PaginaCDP, pagina_cdp
+from juscraper.common.sob_demanda import modulo_sob_demanda
+
 from .exceptions import BotChallengeBlockedError
 from .failures import falha_vira_linha
 from .intervalo import IntervaloEntrePedidos
-from .navegador import SessaoDoNavegador, localizar_navegador
 from .thread_interrompivel import ThreadDedicada
+
+if TYPE_CHECKING:
+    from . import cdp as _cdp
+    from . import navegador as _navegador
+    from .cdp import PaginaCDP
+    from .navegador import localizar_navegador
+else:
+    _cdp = modulo_sob_demanda("juscraper.core.cdp")
+    _navegador = modulo_sob_demanda("juscraper.core.navegador")
+
+    def __getattr__(nome: str) -> object:
+        """Mantém ``localizar_navegador`` acessível para patches sem carregar ``navegador`` no import."""
+        if nome == "localizar_navegador":
+            valor = _navegador.localizar_navegador
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 
 @dataclass(frozen=True)
@@ -91,9 +110,9 @@ _FOLGA_DO_PRAZO = 5.0
 
 
 class TokenDoCaptchaError(BotChallengeBlockedError, RuntimeError):
-    """O Chrome da máquina não deu o token do CAPTCHA: desafio, janela fechada, navegador ausente.
+    """O Chrome da máquina não deu o token do CAPTCHA: desafio, janela fechada, navegador que não abriu.
 
-    Como o navegador ausente no WAF (:class:`~juscraper.core.exceptions.WafChallengeError`),
+    Como o cookie do WAF não emitido (:class:`~juscraper.core.exceptions.WafChallengeError`),
     vale para a coleta inteira: é bloqueio anti-bot e encerra o lote
     (``bloqueio_anti_bot``), em vez de virar a linha de cada item e reabrir o
     navegador a cada um. É também ``RuntimeError``, a base do erro antes de ser bloqueio.
@@ -167,7 +186,9 @@ class ChromeDoCaptcha:
         Raises:
             BotChallengeBlockedError: O bot manager do portal bloqueou o IP.
             TokenDoCaptchaError: O CAPTCHA não entregou o token no prazo, ou o
-                navegador está ausente ou não abriu.
+                navegador não abriu.
+            NavegadorIndisponivelError: Não há Chrome, Chromium ou Edge
+                instalado, ou o executável informado não existe.
             BaseException: A interrupção (Ctrl-C) da espera, como veio.
         """
         captcha = self._captcha
@@ -276,7 +297,7 @@ class _Chrome:
     def __init__(self, captcha: CaptchaNaPagina, navegador: str | None) -> None:
         self._captcha = captcha
         self._navegador = navegador
-        self._sessao = SessaoDoNavegador()
+        self._sessao = _navegador.SessaoDoNavegador()
         self._pilha = ExitStack()
         self._pagina: PaginaCDP | None = None
 
@@ -286,8 +307,8 @@ class _Chrome:
                 self._pagina = self._abrir()
             return self._gerar_token(self._pagina)
         except Exception as exc:
-            # Pela matriz de falhas, o erro de programação propaga, e o bloqueio do portal já encerra o
-            # lote: sobem como vieram. Só a falha que viraria a linha de um item vira bloqueio.
+            # O que a matriz de falhas manda propagar (como o navegador ausente) e o bloqueio do portal,
+            # que já encerra o lote, sobem como vieram. Só a falha que viraria a linha de um item vira bloqueio.
             if not falha_vira_linha(exc):
                 raise
             raise TokenDoCaptchaError(self._captcha, str(exc)) from exc
@@ -301,11 +322,14 @@ class _Chrome:
 
     def _abrir(self) -> PaginaCDP:
         captcha = self._captcha
-        executavel = localizar_navegador(self._navegador, uso=captcha.uso, parametro=captcha.parametro)
+        localizar = localizar_navegador if TYPE_CHECKING else (
+            globals().get("localizar_navegador") or _navegador.localizar_navegador
+        )
+        executavel = localizar(self._navegador, uso=captcha.uso, parametro=captcha.parametro, tribunal=captcha.fonte)
         # O Chrome que não chega a dar a página fecha já: o próximo token abre outro, e não um segundo junto dele.
         with ExitStack() as pilha:
             pagina = pilha.enter_context(
-                pagina_cdp(executavel, prefixo=f"juscraper-{captcha.fonte.lower()}-", sessao=self._sessao)
+                _cdp.pagina_cdp(executavel, prefixo=f"juscraper-{captcha.fonte.lower()}-", sessao=self._sessao)
             )
             # Sem isto, a janela minimizada ou coberta deixa a página ``hidden``, com os timers quase parados
             # (medido no Chrome 159 em 26/12/2026), e o CAPTCHA esperaria por eles.
@@ -329,7 +353,7 @@ class _Chrome:
         prazo = captcha.espera_pelo_token
         try:
             token = pagina.avaliar(captcha.executar, prazo * 1000, timeout=prazo + _FOLGA_DO_PRAZO)
-        except ErroCDP as exc:
+        except _cdp.ErroCDP as exc:
             raise TokenDoCaptchaError(
                 captcha,
                 f"{exc}. Quando ele mostra um desafio na janela do navegador por mais de "

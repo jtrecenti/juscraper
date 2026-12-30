@@ -1,4 +1,4 @@
-"""As páginas da pesquisa de jurisprudência do eproc: o endereço, os documentos de cada uma e a coleta inteira."""
+"""A busca de jurisprudência do eproc: os campos comuns do formulário, as páginas e a coleta inteira."""
 from __future__ import annotations
 
 import re
@@ -8,6 +8,7 @@ from datetime import date
 from itertools import pairwise
 from typing import Any, Protocol, Self, TypeVar
 
+from juscraper.common.contagem_previa import tamanho_da_pagina
 from juscraper.common.datas import data_usuario_iso, to_br_date
 from juscraper.common.sob_demanda import pd
 from juscraper.core.http import RequestFn
@@ -15,21 +16,10 @@ from juscraper.schemas.types import PaginasNormalizadas
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto
 from juscraper.utils.pagination import Retomada, extract_count_with_cascade
 
-_ACAO = "jurisprudencia@jurisprudencia"
+from .enderecos import endereco_da_pagina
 
 #: Perfil HTTP da busca, declarado em ``perfis_http`` de cada raspador.
 PERFIL_BUSCA = "cjsg"
-
-
-def endereco(controlador: str, acao: str) -> str:
-    """O endereço de uma ação da pesquisa de jurisprudência, como ``listar_resultados``."""
-    return f"{controlador}?acao={_ACAO}/{acao}"
-
-
-def endereco_da_pagina(controlador: str, pagina: int) -> str:
-    """O endereço da busca para a página (1-based): a 1 abre a busca, as seguintes vão pelo AJAX."""
-    return endereco(controlador, "ajax_paginar_resultado" if pagina > 1 else "listar_resultados")
-
 
 # A contagem do ``h2`` acima dos resultados, lida no HTML bruto: o rótulo
 # "N documentos encontrados" inteiro é o que a regex exige.
@@ -117,7 +107,7 @@ def campos_comuns(inp: EntradaDaBusca, pagina: int, por_pagina: int) -> dict[str
     Args:
         inp: Entrada validada. A data de julgamento vai nos campos ``dtDecisao*``.
         pagina: Página pedida (``hdnPaginaAtual``), 1-based.
-        por_pagina: Documentos por página (``selTamanhoPagina``).
+        por_pagina: Documentos por página (``selTamanhoPagina``); o ``count_only`` pede 10, para ler só o total.
     """
     return {
         "txtPesquisa": inp.pesquisa,
@@ -127,7 +117,7 @@ def campos_comuns(inp: EntradaDaBusca, pagina: int, por_pagina: int) -> dict[str
         "dtPublicacaoInicio": inp.data_publicacao_inicio or "",
         "dtPublicacaoFim": inp.data_publicacao_fim or "",
         "hdnPaginaAtual": str(pagina),
-        "selTamanhoPagina": str(por_pagina),
+        "selTamanhoPagina": str(tamanho_da_pagina(por_pagina, menor=10)),
     }
 
 

@@ -15,56 +15,70 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Mapping
 from datetime import date
+from importlib import import_module
 from pathlib import Path
-from typing import Any, ClassVar, Literal, cast, overload
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast, overload
 
-import requests
-from pydantic import BaseModel
-
-from juscraper.common.sob_demanda import np, pd
+from juscraper.common.sob_demanda import (
+    atributo_sob_demanda,
+    modulo_sob_demanda,
+    np,
+    pd,
+    requests,
+    valor_sob_demanda,
+)
 
 from ...common.avisos import avisar
 from ...common.celula import texto_da_celula
-from ...common.datas import ler_data_usuario, to_br_date
+from ...common.contagem_previa import TotalDeResultados, avisar_se_inexato
+from ...common.escopo import EscopoDoCjsg
 from ...core.base import PastaDeDownloadMixin
 from ...core.failures import EntradaInvalidaError
 from ...core.http import HTTPScraper, RequestPolicy
-from ...schemas import RetomadaMixin
-from ...schemas.cjsg import EscopoDoCjsg
 from ...utils.lote import DownloadEmLote, baixar_em_lote
-from ...utils.pagination import Chamada
-from ...utils.pagination.retomada import Retomada
-from ...utils.params import apply_input_pipeline_search
-from .classes import avisar_classe_sem_separar, com_classe_e_assunto
-from .download import (
-    HEADERS_DO_ESAJ,
-    download_cjsg_pages,
-    fetch_cjsg_first_page,
-)
-from .forms import build_cjsg_form_body
-from .janelas import (
-    ESAJ_JANELA_ANOS,
-    BuscaDoEsaj,
-    Janela,
-    baixar_entrada,
-    baixar_janelas,
-    dividir_em_janelas,
-    ler_e_apagar_pasta,
-    somar_contagens_por_janela,
-)
-from .parse import (
-    CJSG_RESULTADOS_POR_PAGINA,
-    cjsg_ler_paginas,
-    cjsg_n_results,
-    cjsg_parse_manager,
-    com_instancia,
-    parse_arvore,
-)
+from ...utils.pagination._chamada import Chamada
 from .pessoas import ListasDosPopupsMixin
-from .retomada import ler_pasta_do_esaj
-from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
+
+if TYPE_CHECKING:
+    from pydantic import BaseModel
+
+    from ...common import datas as _datas
+    from ...schemas import RetomadaMixin
+    from ...utils import params as _params
+    from ...utils.pagination.retomada import Retomada
+    from . import classes as _classes
+    from . import download as _download
+    from . import forms as _forms
+    from . import janelas as _janelas
+    from . import parse as _parse
+    from . import retomada as _retomada
+    from .janelas import BuscaDoEsaj, Janela
+    from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
+else:
+    _datas = modulo_sob_demanda("juscraper.common.datas")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _classes = modulo_sob_demanda("juscraper.courts._esaj.classes")
+    _download = modulo_sob_demanda("juscraper.courts._esaj.download")
+    _forms = modulo_sob_demanda("juscraper.courts._esaj.forms")
+    _janelas = modulo_sob_demanda("juscraper.courts._esaj.janelas")
+    _parse = modulo_sob_demanda("juscraper.courts._esaj.parse")
+    _retomada = modulo_sob_demanda("juscraper.courts._esaj.retomada")
+
+    def __getattr__(nome: str) -> object:
+        """Mantém ``ler_pasta_do_esaj`` acessível para patches em testes sem carregar ``retomada`` no import."""
+        if nome == "ler_pasta_do_esaj":
+            valor = _retomada.ler_pasta_do_esaj
+            globals()[nome] = valor
+            return valor
+        raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
 
 logger = logging.getLogger("juscraper._esaj.base")
+
+
+def _headers_por_perfil_esaj() -> Mapping[str, Mapping[str, str]]:
+    """Headers de todo perfil do eSAJ, resolvidos no primeiro pedido (sem ler ``importlib.metadata`` no import)."""
+    headers: Mapping[str, str] = import_module("juscraper.courts._esaj.download").HEADERS_DO_ESAJ
+    return dict.fromkeys(EsajSearchScraper.perfis_http, headers)
 
 
 def _avisar_datas_fora_do_intervalo(
@@ -80,12 +94,12 @@ def _avisar_datas_fora_do_intervalo(
     if (inicio is None and fim is None) or coluna not in df.columns:
         return
     # ``date``, ``NaT`` e o texto ``DD/MM/AAAA`` das páginas gravadas com ``retomada`` antes da 0.8 (#1272)
-    datas = [data for data in map(ler_data_usuario, df[coluna]) if data is not None]
+    datas = [data for data in map(_datas.ler_data_usuario, df[coluna]) if data is not None]
     antes = sum(data < inicio for data in datas) if inicio else 0
     depois = sum(data > fim for data in datas) if fim else 0
     if not antes + depois:
         return
-    pedido = " a ".join(to_br_date(d.isoformat() if d else None) or "…" for d in (inicio, fim))
+    pedido = " a ".join(_datas.to_br_date(d.isoformat() if d else None) or "…" for d in (inicio, fim))
     avisar(
         f"{tribunal}: {antes + depois} de {len(df)} linhas têm {coluna} fora do intervalo pedido ({pedido}): "
         f"{antes} antes do início e {depois} depois do fim. O filtro de data é aplicado pelo portal, que casa "
@@ -150,8 +164,11 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
 
     BASE_URL: str = ""
     TRIBUNAL_NAME: str = ""
-    INPUT_CJSG: type[InputCJSGEsajBase] = InputCJSGEsajPuro
-    CJSG_RESULTADOS_POR_PAGINA: int = CJSG_RESULTADOS_POR_PAGINA
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGEsajBase]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts._esaj.schemas:InputCJSGEsajPuro")
+    CJSG_RESULTADOS_POR_PAGINA: int = 20
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Só acórdãos, do 2º grau e das turmas recursais (`tipo_decisao`, `segundo_grau`, `turmas_recursais`)",
         por_pagina=str(CJSG_RESULTADOS_POR_PAGINA),
@@ -181,7 +198,10 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         "arvore": RequestPolicy(timeout=60),
     }
     # Os pedidos ao eSAJ levam estes headers, por cima dos da sessão; o TJSP os troca pelos de Chrome.
-    headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = dict.fromkeys(perfis_http, HEADERS_DO_ESAJ)
+    if TYPE_CHECKING:
+        headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]]
+    else:
+        headers_por_perfil = valor_sob_demanda(_headers_por_perfil_esaj)
 
     @property
     def url_cposg(self) -> str:
@@ -225,7 +245,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         pesquisa: str,
         paginas: object,
         kwargs: dict,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Template Method que orquestra um endpoint de busca eSAJ (refs #205).
 
         Compartilhado por :meth:`cjsg` e :meth:`EsajCjpgScraper.cjpg`: valida a
@@ -250,10 +270,13 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
                 ``UserWarning``, uma vez por busca (:func:`_avisar_datas_fora_do_intervalo`).
         """
         intervalo = busca.intervalo_pedido(kwargs)  # antes de ``dividir_em_janelas``, que tira as datas de ``kwargs``
-        inp, janelas = dividir_em_janelas(
+        inp, janelas = _janelas.dividir_em_janelas(
             busca, classe=type(self).__name__, pesquisa=pesquisa, paginas=paginas, kwargs=kwargs,
         )
-        return self._executar_busca(busca, inp, janelas, intervalo=intervalo)
+        resultado = self._executar_busca(busca, inp, janelas, intervalo=intervalo)
+        if isinstance(resultado, TotalDeResultados):
+            return avisar_se_inexato(f"{type(self).__name__}.{busca.endpoint}(count_only=True)", resultado)
+        return resultado
 
     def _executar_busca(
         self,
@@ -262,7 +285,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         janelas: list[Janela],
         *,
         intervalo: tuple[date | None, date | None] | None = None,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Executa ``busca`` a partir da entrada ``inp`` já validada, sem passar de novo pelo pipeline.
 
         Usado por :meth:`_run_search` e pela parte do eSAJ de ``fonte="ambos"``
@@ -270,22 +293,22 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         As ``janelas`` vêm de :func:`~juscraper.courts._esaj.janelas.validar_intervalo_do_esaj`.
         """
         if getattr(inp, "count_only", False):
-            return somar_contagens_por_janela(busca, inp, janelas)
+            return _janelas.somar_contagens_por_janela(busca, inp, janelas)
         if len(janelas) > 1:
-            resultado = baixar_janelas(busca, inp, janelas, tribunal=self.tribunal_name)
+            resultado = _janelas.baixar_janelas(busca, inp, janelas, tribunal=self.tribunal_name)
         else:
-            path = baixar_entrada(busca, inp, tribunal=self.tribunal_name)
+            path = _janelas.baixar_entrada(busca, inp, tribunal=self.tribunal_name)
             # A pasta da retomada fica: é ela que a próxima chamada retoma.
             com_retomada = getattr(inp, "retomada", None) is not None
-            resultado = busca.parse(path) if com_retomada else ler_e_apagar_pasta(busca.parse, path)
+            resultado = busca.parse(path) if com_retomada else _janelas.ler_e_apagar_pasta(busca.parse, path)
         if busca.coluna_data and intervalo:
             _avisar_datas_fora_do_intervalo(resultado, busca.coluna_data, *intervalo, self.tribunal_name)
-        avisar_classe_sem_separar(resultado, self.tribunal_name)
+        _classes.avisar_classe_sem_separar(resultado, self.tribunal_name)
         return resultado
 
     def _busca_cjsg(self) -> BuscaDoEsaj:
         """O ``cjsg`` para o :meth:`_run_search`, pelos ganchos privados da família."""
-        return BuscaDoEsaj(
+        return _janelas.BuscaDoEsaj(
             endpoint="cjsg",
             input_cls=self.INPUT_CJSG,
             # No TJSP, cada foro numera as suas: em março de 2025, o ``cd_acordao`` estava em 19 milhões no tribunal
@@ -311,7 +334,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         *,
         count_only: Literal[True],
         **kwargs: Any,
-    ) -> int: ...
+    ) -> TotalDeResultados: ...
 
     @overload
     def cjsg(
@@ -331,7 +354,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         *,
         count_only: bool,
         **kwargs: Any,
-    ) -> pd.DataFrame | int: ...
+    ) -> pd.DataFrame | TotalDeResultados: ...
 
     @overload
     def cjsg(
@@ -346,7 +369,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         pesquisa: str,
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
-    ) -> pd.DataFrame | int:
+    ) -> pd.DataFrame | TotalDeResultados:
         """Busca acórdãos do 2º grau e das turmas recursais (CJSG); monocráticas, só com ``tipo_decisao``.
 
         Vêm as decisões do tribunal e as do Colégio Recursal (as turmas
@@ -383,7 +406,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
                 ``ementa``. Palavras soltas trazem as decisões com todas elas;
                 aspas buscam a frase exata.
             paginas: Páginas 1-based; ``None`` baixa todas. Ignorado com
-                ``count_only=True``, com ``UserWarning``.
+                ``count_only=True``, com ``UserWarning``, como ``retomada``.
             **kwargs: [Filtros](../filtros.md#InputCJSGEsajPuro) de :class:`InputCJSGEsajPuro`.
 
         Raises:
@@ -425,8 +448,8 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         :func:`~juscraper.courts._esaj.janelas.somar_contagens_por_janela`.
         """
         body = self._build_cjsg_body(inp)
-        html = fetch_cjsg_first_page(scraper=self, body=body, tipo_decisao=inp.tipo_decisao)
-        return cjsg_n_results(html, tribunal=self.tribunal_name)
+        html = _download.fetch_cjsg_first_page(scraper=self, body=body, tipo_decisao=inp.tipo_decisao)
+        return _parse.cjsg_n_results(html, tribunal=self.tribunal_name)
 
     def cjsg_download(
         self,
@@ -462,7 +485,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         self, busca: BuscaDoEsaj, pesquisa: str, paginas: object, diretorio: str | Path | None, kwargs: dict[str, Any]
     ) -> str:
         """O corpo do ``cjsg_download`` e do ``cjpg_download``: valida a entrada e baixa a janela única."""
-        inp = apply_input_pipeline_search(
+        inp = _params.apply_input_pipeline_search(
             busca.input_cls,
             f"{type(self).__name__}.{busca.endpoint}_download()",
             pesquisa=pesquisa,
@@ -470,16 +493,16 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             kwargs=kwargs,
             conferir_pesquisa=True,
             nullable_pesquisa=busca.nullable_pesquisa,
-            max_anos=ESAJ_JANELA_ANOS,
+            max_anos=_janelas.ESAJ_JANELA_ANOS,
             origem_mensagem="O eSAJ",
         )
-        return baixar_entrada(busca, inp, tribunal=self.tribunal_name, diretorio=diretorio)
+        return _janelas.baixar_entrada(busca, inp, tribunal=self.tribunal_name, diretorio=diretorio)
 
     def _cjsg_baixar(
         self, inp: InputCJSGEsajBase, retomada: Retomada | None, diretorio: str | Path | None = None
     ) -> str:
         """O download do cjsg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
-        return download_cjsg_pages(
+        return _download.download_cjsg_pages(
             scraper=self, inp=inp, body=self._build_cjsg_body(inp), diretorio=diretorio, retomada=retomada,
         )
 
@@ -504,15 +527,16 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             FileNotFoundError: Quando ``path`` não existe.
         """
         tabela = self._cjsg_parse(path)
-        avisar_classe_sem_separar(tabela, self.tribunal_name)
+        _classes.avisar_classe_sem_separar(tabela, self.tribunal_name)
         return tabela
 
     def _cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """O :meth:`cjsg_parse` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
-        tabela = ler_pasta_do_esaj(
-            path, cjsg_ler_paginas, cjsg_parse_manager, tribunal=self.tribunal_name, metodo="cjsg",
+        ler_pasta = globals().get("ler_pasta_do_esaj") or _retomada.ler_pasta_do_esaj
+        tabela = ler_pasta(
+            path, _parse.cjsg_ler_paginas, _parse.cjsg_parse_manager, tribunal=self.tribunal_name, metodo="cjsg",
         )
-        return com_classe_e_assunto(com_instancia(tabela))
+        return _classes.com_classe_e_assunto(_parse.com_instancia(tabela))
 
     # --- arvores de selecao (classes/assuntos/orgaos/varas) -------------
 
@@ -547,7 +571,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         # paginas de resultado do cjsg, que sao latin-1). Respeita o header e,
         # se faltar charset, cai no sniff do chardet. Refs #228.
         resp.encoding = resp.encoding or resp.apparent_encoding
-        return parse_arvore(resp.text)
+        return _parse.parse_arvore(resp.text)
 
     def listar_classes(self, *, grau: str = "2") -> "pd.DataFrame":
         """Lista as classes processuais disponíveis para filtrar.
@@ -651,4 +675,4 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         Default builder assumes :class:`InputCJSGEsajPuro`. TJSP overrides
         because its body drops ``conversationId``/``dtPublicacao*``.
         """
-        return build_cjsg_form_body(cast(InputCJSGEsajPuro, inp))
+        return _forms.build_cjsg_form_body(cast("InputCJSGEsajPuro", inp))

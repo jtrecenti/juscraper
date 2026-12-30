@@ -2,39 +2,67 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
-from juscraper.common.sob_demanda import np, pd
-from juscraper.core.download import baixar_arquivo
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
+from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.sob_demanda import atributo_sob_demanda, modulo_sob_demanda, np, pd
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin, sem_cpopg, sem_cposg
-from juscraper.schemas.cjsg import EscopoDoCjsg
-from juscraper.utils.lote import baixar_do_cjsg
-from juscraper.utils.pagination import Chamada
-from juscraper.utils.params import trocar_datas_renomeadas
+from juscraper.utils.lote import DownloadEmLote, baixar_do_cjsg
+from juscraper.utils.pagination._chamada import Chamada
 
-from .acordao import (
-    LOTE_ACORDAOS,
-    PERFIL_ACORDAO,
-    conferir_encontrado,
-    conteudo_do_documento,
-    id_da_linha,
-    url_do_documento,
+if TYPE_CHECKING:
+    from juscraper.core import download as _core_download
+    from juscraper.utils import params as _params
+
+    from . import acordao as _acordao
+    from . import download as _download_mod
+    from . import parse as _parse_mod
+    from . import schemas as _schemas_mod
+    from .schemas import InputCJSGTJPI
+
+    _CatalogosTJPI = CjsgComCatalogos[InputCJSGTJPI]
+    _BaseTJPI = CjsgScraper[InputCJSGTJPI]
+else:
+    _core_download = modulo_sob_demanda("juscraper.core.download")
+    _params = modulo_sob_demanda("juscraper.utils.params")
+    _acordao = modulo_sob_demanda("juscraper.courts.tjpi.acordao")
+    _download_mod = modulo_sob_demanda("juscraper.courts.tjpi.download")
+    _parse_mod = modulo_sob_demanda("juscraper.courts.tjpi.parse")
+    _schemas_mod = modulo_sob_demanda("juscraper.courts.tjpi.schemas")
+    _CatalogosTJPI = CjsgComCatalogos
+    _BaseTJPI = CjsgScraper
+
+_PERFIL_ACORDAO = "acordao"
+
+logger = logging.getLogger("juscraper.tjpi")
+
+_LOTE_ACORDAOS = DownloadEmLote(
+    colunas=("id_documento",),
+    logger=logger,
+    sinal_nao_encontrado="o portal não tem o inteiro teor do id_documento",
 )
-from .download import PORTAL, cjsg_download_manager
-from .parse import cjsg_parse_manager
-from .schemas import InputBaixarAcordaosTJPI, InputCJSGTJPI
 
 #: O nome antigo do filtro de data nunca foi o do julgamento (#1454). Fora do schema, para ``jus.cjsg`` tratar o TJPI
 #: como tribunal sem data de julgamento.
 _MOTIVO_DA_TROCA = "O portal só filtra pela data de publicação, e não tem filtro pela de julgamento."
 
 
+def _cjsg_download_tjpi(*args: Any, **kwargs: Any) -> list:
+    return _download_mod.cjsg_download_manager(*args, **kwargs)
+
+
+def _cjsg_parse_tjpi(raw_pages: list) -> pd.DataFrame:
+    return _parse_mod.cjsg_parse_manager(raw_pages)
+
+
 class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as listas do portal e o parser são mixins
-    ConstrutorComPastaMixin, CjsgComCatalogos[InputCJSGTJPI], CjsgScraper[InputCJSGTJPI]
+    ConstrutorComPastaMixin, _CatalogosTJPI, _BaseTJPI
 ):
     """Raspador do Tribunal de Justiça do Piauí (TJPI).
 
@@ -46,24 +74,46 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
     cpopg = sem_cpopg
     cposg = sem_cposg
     TRIBUNAL_NAME = "TJPI"
-    INPUT_CJSG = InputCJSGTJPI
+    if TYPE_CHECKING:
+        INPUT_CJSG: type[InputCJSGTJPI]
+    else:
+        INPUT_CJSG = atributo_sob_demanda("juscraper.courts.tjpi.schemas:InputCJSGTJPI")
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Acórdãos, decisões terminativas (monocráticas), súmulas e teses, também das turmas recursais",
         por_pagina="25",
         le_o_termo="Todas as palavras; aspas buscam a frase exata",
         monocraticas=True,
     )
-    _cjsg_parse = staticmethod(cjsg_parse_manager)
+    _cjsg_parse = staticmethod(_cjsg_parse_tjpi)
 
-    BASE_URL = PORTAL
+    BASE_URL = "https://jurisprudencia.tjpi.jus.br"
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=30),
-        PERFIL_ACORDAO: RequestPolicy(timeout=60),
+        _PERFIL_ACORDAO: RequestPolicy(timeout=60),
     }
 
-    _cjsg_download = staticmethod(cjsg_download_manager)
+    _cjsg_download = staticmethod(_cjsg_download_tjpi)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -103,8 +153,8 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
                 órgão, diz de quem é a decisão (``"segundo_grau"`` ou
                 ``"turma_recursal"``) e sai vazia sem ele.
                 ``tipo`` é a etiqueta do portal, e ``tipo_decisao``, ``"acordao"``,
-                ``"monocratica"`` (a "Decisão Terminativa") ou, nas súmulas e nas
-                teses, vazia.
+                ``"monocratica"`` (a "Decisão Terminativa"), ``"sumula"`` ou
+                ``"tese"``.
                 Fora dos acórdãos, ``ementa`` é a da própria decisão, com ou sem o
                 rótulo "Ementa", e sai ``None`` quando não há uma, como nas súmulas,
                 ou quando o texto foge das formas que o parser reconhece.
@@ -146,7 +196,7 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
             >>> tjpi = jus.scraper("tjpi")
             >>> paginas = tjpi.cjsg_download("dano moral", paginas=1)
         """
-        trocar_datas_renomeadas(kwargs, "TJPI", "cjsg", _MOTIVO_DA_TROCA)
+        _params.trocar_datas_renomeadas(kwargs, "TJPI", "cjsg", _MOTIVO_DA_TROCA)
         return super().cjsg_download(pesquisa, paginas, **kwargs)
 
     def baixar_acordao(self, id_documento: str, diretorio: str | Path | None = None) -> str:
@@ -188,20 +238,20 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
             >>> df = tjpi.cjsg("dano moral", paginas=1)
             >>> caminho = tjpi.baixar_acordao(df["id_documento"].iloc[0])
         """
-        codigo = id_da_linha(id_documento)
+        codigo = _acordao.id_da_linha(id_documento)
         pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
 
         def pedir() -> bytes:
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 resposta = self._request_with_retry(
                     "GET",
-                    url_do_documento(codigo),
-                    perfil=PERFIL_ACORDAO,
-                    on_response=partial(conferir_encontrado, id_documento=codigo),
+                    _acordao.url_do_documento(codigo),
+                    perfil=_PERFIL_ACORDAO,
+                    on_response=partial(_acordao.conferir_encontrado, id_documento=codigo),
                 )
-            return conteudo_do_documento(resposta, codigo)
+            return _acordao.conteudo_do_documento(resposta, codigo)
 
-        return baixar_arquivo(pasta / f"{codigo}.html", pedir)
+        return _core_download.baixar_arquivo(pasta / f"{codigo}.html", pedir)
 
     def baixar_acordaos(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -240,5 +290,7 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
             >>> df = tjpi.cjsg("dano moral", paginas=1, tipo="Acórdão")
             >>> df = tjpi.baixar_acordaos(df, diretorio="tjpi", retomada="tjpi_acordaos")
         """
-        inp = InputBaixarAcordaosTJPI(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return baixar_do_cjsg(self.baixar_acordao, inp, LOTE_ACORDAOS, Chamada("TJPI", "TJPIScraper.baixar_acordaos"))
+        inp = _schemas_mod.InputBaixarAcordaosTJPI(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_do_cjsg(
+            self.baixar_acordao, inp, _LOTE_ACORDAOS, Chamada("TJPI", "TJPIScraper.baixar_acordaos")
+        )

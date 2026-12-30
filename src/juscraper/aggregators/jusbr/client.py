@@ -7,9 +7,7 @@ from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any, ClassVar, Literal
 
-import requests
-
-from juscraper.common.sob_demanda import pd
+from juscraper.common.sob_demanda import pd, requests
 
 from ...common.cnj import clean_cnj, cnj_da_entrada, cnj_formatado, numero_de_processo_valido
 from ...core.auth import validar_jwt

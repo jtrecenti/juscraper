@@ -12,18 +12,19 @@ from __future__ import annotations
 
 import logging
 import re
+from functools import partial
 from typing import Any
 from urllib.parse import urlparse
 
 import requests
 
 from ...common.cnj import format_cnj
-from ...core.anti_bot import conferir_desafio_f5
 from ...core.captcha import decifrar_captcha
 from ...core.exceptions import CaptchaEsgotadoError, PaginaInesperadaError
 from ...core.html import css_first, css_select, parse_html
 from ...core.http import requisitar_pelo_raspador
 from ...core.pecas import ConsultaComPecas
+from ...utils.consulta_em_lote import consultar_processo
 from ...utils.pagination import PaginaEsperada
 from .._trf.base import TRFConsultaScraper
 from .._trf.download import (
@@ -158,18 +159,22 @@ class PJe1xDaSecao(TRFConsultaScraper):
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return self._consultar(cnj, pecas_dir)
 
+    def procurar(self, cnj: str) -> ConsultaComPecas[str]:
+        """Só a busca de um CNJ de 20 dígitos, sem o detalhe: o id do processo, com o motivo da falha."""
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            id_assinado, motivo = consultar_processo(
+                partial(self._renovando_a_sessao, self._buscar_com_captcha), format_cnj(cnj),
+                tribunal=self.TRIBUNAL_NAME, logger=logger,
+            )
+        return ConsultaComPecas(id_assinado, motivo, [], [])
+
     def _renovar_sessao(self) -> None:
         self._campos = None
 
     def _pedir(self, metodo: str, caminho: str, **kwargs: Any) -> requests.Response:
         """Um pedido do perfil ``cpopg``, que levanta no bloqueio anti-bot (o F5 está na frente do portal)."""
-
-        def conferir_resposta(resposta: requests.Response) -> None:
-            conferir_bloqueio(self)(resposta)
-            conferir_desafio_f5(resposta, self.TRIBUNAL_NAME, "Aguarde alguns minutos antes de tentar de novo.")
-
         return requisitar_pelo_raspador(self)(
-            metodo, self.BASE_URL + caminho, perfil="cpopg", on_response=conferir_resposta, **kwargs
+            metodo, self.BASE_URL + caminho, perfil="cpopg", on_response=conferir_bloqueio(self), **kwargs
         )
 
     def _fetch_one_na_sessao(self, id_cnj_clean: str) -> str | None:

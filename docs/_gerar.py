@@ -67,6 +67,7 @@ NOMES: dict[str, str] = {
     "trf4": "Tribunal Regional Federal da 4ª Região",
     "trf5": "Tribunal Regional Federal da 5ª Região",
     "trf6": "Tribunal Regional Federal da 6ª Região",
+    "cnj": "Conselho Nacional de Justiça, os dados e os atos normativos que ele publica",
     "comunica_cnj": "Comunica, as comunicações processuais publicadas pelos tribunais (CNJ)",
     "datajud": "DataJud, a base nacional de dados processuais do CNJ",
     "falcao": "Falcão, a busca de jurisprudência da Justiça do Trabalho (TST e TRTs)",
@@ -78,6 +79,8 @@ NOMES: dict[str, str] = {
 PAGINA_PROPRIA: dict[str, str] = {
     # A coleta do STF leva horas e se retoma de uma pasta; um notebook com saídas gravadas não mostra isso.
     "stf": "stf",
+    # O exemplo é uma base inteira, baixada uma vez, e não uma busca.
+    "cnj": "cnj",
 }
 
 
@@ -94,6 +97,7 @@ TIPOS: dict[str, Tipo] = {
     "busca": Tipo("Buscar", "Tabela com os resultados"),
     "processo": Tipo("Abrir pelo número", "Tabela com os dados dos processos"),
     "contagem": Tipo("Contar resultados", "Contagens, sem a lista"),
+    "dados": Tipo("Baixar dados publicados", "Tabela com os dados"),
     "arquivo": Tipo("Baixar arquivos", "Arquivos (PDF ou HTML) numa pasta"),
 }
 
@@ -103,8 +107,11 @@ METODOS: dict[str, tuple[str, str]] = {
     "cjsg_ementa": ("Ementas de acórdãos", "busca"),
     "cjpg": ("Sentenças de 1ª instância", "busca"),
     "listar_decisoes": ("Decisões", "busca"),
+    "listar_noticias": ("Notícias do tribunal", "busca"),
+    "listar_informativos": ("Julgados dos Informativos", "dados"),
     "listar_processos": ("Processos", "busca"),
     "listar_comunicacoes": ("Comunicações processuais", "busca"),
+    "listar_diario": ("Diário da Justiça eletrônico", "busca"),
     "listar_sessoes": ("Sessões de julgamento", "busca"),
     "pautas": ("Pautas de julgamento", "busca"),
     "pesquisa": ("Processos por filtros", "busca"),
@@ -116,9 +123,18 @@ METODOS: dict[str, tuple[str, str]] = {
     "movimentos": ("Movimentações", "processo"),
     "partes": ("Partes", "processo"),
     "documentos": ("Lista de documentos", "processo"),
+    "consultar_processos": ("Partes, andamentos e decisões", "processo"),
+    "listar_audiencias": ("Audiências públicas", "busca"),
+    "baixar_documento_audiencia": ("Um documento de audiência pública", "arquivo"),
+    "baixar_documentos_audiencias": ("Documentos de audiências públicas", "arquivo"),
     "listar_pecas": ("Lista de peças dos autos", "processo"),
     "contar": ("Quantos processos", "contagem"),
     "contar_decisoes": ("Quantas decisões", "contagem"),
+    "listar_estatisticas": ("Estatísticas oficiais", "dados"),
+    "listar_justica_em_numeros": ("Base do Justiça em Números", "dados"),
+    "listar_indicadores": ("Indicadores da base", "dados"),
+    "listar_atos": ("Atos normativos", "busca"),
+    "detalhar_atos": ("Texto e ficha dos atos", "dados"),
     "listar_facetas": ("Quantas por classe, ministro e UF", "contagem"),
     "contar_processos": ("Quantos processos", "contagem"),
     "baixar_acordao": ("PDF de um acórdão", "arquivo"),

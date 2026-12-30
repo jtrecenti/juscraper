@@ -46,7 +46,7 @@ def test_linha_da_turma_recursal():
     assert _linha(df, 0) == {
         "processo": "0801036-50.2025.8.22.9000",
         "tipo": "EMENTA",
-        "tipo_decisao": None,
+        "tipo_decisao": "ementa",
         "classe": "MANDADO DE SEGURANÇA CÍVEL",
         "orgao_julgador": "2ª Turma Recursal - Gabinete 01",
         "orgao_julgador_colegiado": "2ª Turma Recursal",
@@ -73,7 +73,7 @@ def test_linha_da_camara_civel_na_segunda_pagina_lida():
     assert _linha(df, 11) == {
         "processo": "7003840-67.2024.8.22.0001",
         "tipo": "EMENTA",
-        "tipo_decisao": None,
+        "tipo_decisao": "ementa",
         "classe": "APELAÇÃO CÍVEL",
         "orgao_julgador": "Gabinete Des. Torres Ferreira",
         "orgao_julgador_colegiado": "2ª Câmara Cível",

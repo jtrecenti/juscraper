@@ -19,7 +19,7 @@ from typing import Any
 
 import requests
 
-from juscraper.courts._eproc.busca import endereco_da_pagina
+from juscraper.courts._eproc.enderecos import endereco_da_pagina
 from juscraper.courts.tjsc.acordao import url_do_documento
 from juscraper.courts.tjsc.download import CONTROLADOR_URL, build_cjsg_form_body
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC

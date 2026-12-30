@@ -15,7 +15,7 @@ from juscraper.utils.pagination import Chamada
 from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
 from .busca import PERFIL_BUSCA
-from .inteiro_teor import url_do_inteiro_teor
+from .enderecos import url_do_inteiro_teor
 from .trf_acordao import PERFIL_ACORDAO, SEM_INTEIRO_TEOR, conteudo_do_documento, id_da_linha
 from .trf_download import RESULTS_PER_PAGE
 from .trf_schemas import InputBaixarAcordaosEprocTRF

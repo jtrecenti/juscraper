@@ -5,7 +5,7 @@ import logging
 from typing import Any
 
 from ...core.failures import MOTIVO_RESPOSTA_PARCIAL, ErroComMotivo
-from .paginacao import _descrever_resposta_parcial
+from .paginacao import descrever_resposta_parcial
 from .parse import contagem_da_resposta
 
 logger = logging.getLogger(__name__)
@@ -38,7 +38,7 @@ def linha_da_contagem(tribunal_sigla: str, alias: str, api_response: dict[str, A
         ContagemForaDaFormaError: O JSON sem a contagem.
     """
     # Antes do formato: resposta parcial é a causa, mesmo se ``hits.total`` vier faltando.
-    parcial = _descrever_resposta_parcial(api_response, "a contagem pode estar incompleta")
+    parcial = descrever_resposta_parcial(api_response, "a contagem pode estar incompleta")
     if parcial:
         raise RespostaParcialError(parcial)
     try:

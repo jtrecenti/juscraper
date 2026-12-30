@@ -18,11 +18,10 @@ que não serve no lugar dele.
 """
 from __future__ import annotations
 
-import logging
 import re
 from datetime import date
 
-import requests
+from juscraper.common.sob_demanda import requests
 
 from ...common.celula import texto_da_celula
 from ...common.cnj import clean_cnj, numero_de_processo_valido
@@ -32,11 +31,8 @@ from ...core.download import tem_cabecalho_pdf
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_ACORDAO, EntradaInvalidaError, ErroComMotivo
 from ...core.html import css_first, css_select, element_text, parse_html
-from ...utils.lote import DownloadEmLote
 from ...utils.pagination import AvisoVazio
 from .cjsg_download import PORTAL_URL
-
-logger = logging.getLogger("juscraper.trf3.acordao")
 
 ACORDAOS_URL = PORTAL_URL + "acordaos/"
 LISTA_URL = ACORDAOS_URL + "Acordao/PesquisarDocumento"
@@ -159,11 +155,3 @@ def extensao_do_documento(resposta: requests.Response, url: str, numero: str) ->
     if not e_o_documento:
         raise _inesperada(resposta, f"a resposta a {url} não é o acórdão do processo {numero}")
     return ".html"
-
-
-LOTE_ACORDAOS = DownloadEmLote(
-    colunas=("processo", "data_publicacao"),
-    logger=logger,
-    descricao="download(s) de acórdão",
-    sinal_nao_encontrado=_SEM_PROCESSO,
-)

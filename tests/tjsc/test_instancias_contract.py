@@ -8,7 +8,7 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
-from juscraper.courts._eproc.busca import endereco_da_pagina
+from juscraper.courts._eproc.enderecos import endereco_da_pagina
 from juscraper.courts.tjsc.download import CONTROLADOR_URL
 from juscraper.courts.tjsc.parse import cjsg_parse_manager
 from juscraper.courts.tjsc.schemas import TIPOS_DOCUMENTO, InputCJSGTJSC, instancia_do_tipo

@@ -31,6 +31,7 @@ _TEXTOS_LONGOS = frozenset({
 })
 _TIPO_DA_DECISAO: dict[str | None, TipoDaDecisao] = {
     "Acórdão": "acordao", "Decisão monocrática": "monocratica", "Sentença": "sentenca",
+    "Despacho/Decisão da Vice-Presidência": "decisao_presidencia", "Súmula": "sumula",
 }
 
 # O TRF2 abrevia a Turma Regional de Uniformização: "GABINETE PRESIDÊNCIA - TRU".

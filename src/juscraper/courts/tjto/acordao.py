@@ -12,27 +12,13 @@ vazio (mesma sonda).
 
 from __future__ import annotations
 
-import logging
 import re
 
-import requests
-
+from juscraper.common.sob_demanda import requests
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
-from juscraper.utils.lote import DownloadEmLote
-
-logger = logging.getLogger("juscraper.tjto")
 
 DOCUMENTO_URL = "https://jurisprudencia.tjto.jus.br/documento.php"
-
-PAUSA_ENTRE_DOCUMENTOS = 120.0
-"""Segundos, no mínimo, entre dois pedidos de inteiro teor.
-
-O AWS WAF do portal conta as buscas e os documentos juntos, por IP. Nas sondas
-de 24/12/2026, de IPs de datacenter, o 7º pedido recebeu o desafio com 3 s
-entre eles, e o 6º com 120 s. De IP residencial, 120 s entre as buscas deixaram
-passar sequências de 14 (``tests/fixtures/capture/tjto.py``, 27/11/2026).
-"""
 
 _UUID = re.compile(r"[0-9a-f]{32}")
 _INICIO_DO_DOCUMENTO = re.compile(rb"(?:\xef\xbb\xbf)?\s*<fieldset", re.IGNORECASE)
@@ -80,6 +66,3 @@ def conteudo_do_documento(resposta: requests.Response, uuid: str) -> bytes:
             url=resposta.url,
         )
     return conteudo
-
-
-LOTE_ACORDAOS = DownloadEmLote(colunas=("uuid",), logger=logger, sinal_nao_encontrado=_SEM_DOCUMENTO)

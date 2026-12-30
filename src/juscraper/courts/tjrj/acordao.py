@@ -12,17 +12,13 @@ O reCAPTCHA da página de resultados vale para outra rota,
 """
 from __future__ import annotations
 
-import logging
 import re
 
-import requests
-
+from juscraper.common.sob_demanda import requests
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError
-from juscraper.utils.lote import DownloadEmLote, codigo_da_celula, rotulo_da_linha
-
-logger = logging.getLogger("juscraper.tjrj")
+from juscraper.utils.lote import codigo_da_celula
 
 INTEIRO_TEOR_URL = "https://www3.tjrj.jus.br/gedcacheweb/default.aspx"
 
@@ -71,11 +67,3 @@ def conteudo_do_pdf(resposta: requests.Response, arq_ged: str) -> bytes:
     if _MARCA_SEM_DOCUMENTO in resposta.content:
         raise DocumentoInexistenteError(arq_ged, f"{_SEM_DOCUMENTO}; nada foi gravado.")
     raise InteiroTeorIndisponivelError(arq_ged, mensagem_sem_pdf("o gedcacheweb", resposta))
-
-
-LOTE_ACORDAOS = DownloadEmLote(
-    colunas=("arq_ged",),
-    logger=logger,
-    rotulo=lambda linha: rotulo_da_linha(linha, "processo", "cod_documento", "arq_ged"),
-    sinal_nao_encontrado=_SEM_DOCUMENTO,
-)

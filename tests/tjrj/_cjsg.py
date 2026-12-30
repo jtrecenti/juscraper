@@ -68,11 +68,16 @@ def add_form_get(html: str | None = None) -> None:
 
 
 def add_form_post(pesquisa: str, page_seq: int = 0, **overrides) -> None:
-    """Form POST answered like the backend: 302 to the results page with ``PageSeq``."""
+    """O ``POST`` da busca com o corpo esperado, respondido por :func:`add_redirect_da_busca`."""
+    add_redirect_da_busca(_expected_body_subset(pesquisa, **overrides), page_seq)
+
+
+def add_redirect_da_busca(corpo: dict, page_seq: int = 0) -> None:
+    """Form POST with ``corpo`` answered like the backend: 302 to the results page with ``PageSeq``."""
     responses.add(
         responses.POST, FORM_URL, status=302,
         headers={"Location": f"/EJURIS/ProcessarConsJurisES.aspx?PageSeq={page_seq}&Version=1.2.2.3"},
-        match=[urlencoded_body_subset_matcher(_expected_body_subset(pesquisa, **overrides))],
+        match=[urlencoded_body_subset_matcher(corpo)],
     )
     responses.add(responses.GET, RESULTS_PAGE_URL, body=b"", status=200)
 

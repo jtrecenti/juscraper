@@ -48,6 +48,11 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("tjpe", "cpopg"): _DETALHE,
     ("trf6", "cpopg"): _DETALHE,
     **dict.fromkeys([("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg")], _DETALHE),
+    **dict.fromkeys(
+        [("cnj", "listar_justica_em_numeros"), ("cnj", "listar_indicadores")],
+        "a base inteira num arquivo: não há resposta sem resultado, e o filtro fora dela levanta",
+    ),
+    ("cnj", "detalhar_atos"): "pedido por id de ato, não busca: o que falha sai numa linha com motivo_falha",
     ("jusbr", "cpopg"): _DETALHE,
     ("pdpj", "cpopg"): _DETALHE,
     ("pdpj", "documentos"): _PDPJ_DETALHE,
@@ -64,6 +69,17 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     **dict.fromkeys([("stf", "listar_pecas"), ("stf", "baixar_pecas")], (
         "pedido por processo ou por peça, não busca: o que falha sai numa linha com motivo_falha "
         "(tests/stf/test_pecas_contract.py)"
+    )),
+    **dict.fromkeys([("stf", "listar_estatisticas"), ("stf", "listar_informativos")], (
+        "arquivo inteiro que o STF publica, não busca; o que vem sem linhas levanta "
+        "(tests/stf/test_publicacoes_contract.py)"
+    )),
+    ("stf", "consultar_processos"): (
+        "pedido por processo, não busca: o que falha sai numa linha com motivo_falha "
+        "(tests/stf/test_processos_contract.py)"
+    ),
+    **dict.fromkeys([("stf", "listar_audiencias"), ("stf", "baixar_documentos_audiencias")], (
+        "a lista inteira, sem filtro: a página sem audiência levanta (tests/stf/test_audiencias_contract.py)"
     )),
     ("stf", "listar_facetas"): "contagem por faceta: a busca vazia traz a linha do total, com zero",
     ("pdpj", "pesquisa"): (
@@ -144,7 +160,7 @@ def test_lista_sem_paginas_traz_as_colunas_da_pagina_vazia(tribunal, endpoint):
 def _sem_linhas(resultado: object) -> bool:
     """Tabela vazia, lista de registros vazia ou, no dict de tabelas (``cpopg`` do eSAJ), a tabela pivô vazia."""
     if isinstance(resultado, dict):
-        resultado = resultado.get("basicos", pd.DataFrame())
+        resultado = resultado.get("basicos", resultado.get("processos", pd.DataFrame()))
     if isinstance(resultado, pd.DataFrame):
         return resultado.empty
     return isinstance(resultado, list) and not resultado

@@ -21,16 +21,15 @@ from __future__ import annotations
 import logging
 import re
 
-import requests
-
+from juscraper.common.sob_demanda import requests
 from juscraper.core.exceptions import BotChallengeBlockedError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
+from juscraper.courts._eproc.enderecos import url_do_inteiro_teor
 from juscraper.courts._eproc.inteiro_teor import (
     e_documento_do_eproc,
     e_id_do_eproc,
     erro_de_id,
     erro_sem_documento,
-    url_do_inteiro_teor,
 )
 from juscraper.utils.lote import DownloadEmLote, codigo_da_celula
 

@@ -12,24 +12,29 @@ import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, NamedTuple, NoReturn, cast
 
-import requests
+from juscraper.common.sob_demanda import pd, requests
 
-from juscraper.common.sob_demanda import pd
-
-from ...common.avisos import avisar
+from ...common.avisos import avisar, listar_com_resto
+from ...common.cnj import clean_cnj, cnj_formatado, tribunais_do_cnj
 from ...core.exceptions import ColetaParcialError, PaginaInesperadaError, RetryExhaustedError
 from ...core.failures import descrever_erro, exemplos_do_aviso, status_http
 from ...utils.divisao.avisos import REQUISICOES_SEM_AVISO
 from ...utils.pagination import exigir_avanco_do_cursor
+from .exceptions import NumerosNaoEncontradosWarning
+from .mappings import lista_de_numeros
 from .parse import TotalDaConsulta, contagem_da_resposta, tabela_vazia
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
+    from .schemas import InputListarProcessosDataJud
 
 logger = logging.getLogger(__name__)
 
+#: Quantos números o aviso dos que não vieram lista; os demais, só a contagem.
+NUMEROS_NO_AVISO = 10
 
-class _FimPagina(NamedTuple):
+
+class FimPagina(NamedTuple):
     """Contexto mínimo para diagnosticar o término de uma página."""
 
     alias: str
@@ -51,8 +56,8 @@ def _ultimo_sort(hits: list[dict[str, Any]]) -> list[Any] | None:
     return ultimo if isinstance(ultimo, list) else None
 
 
-def _next_search_after(hits: list[dict[str, Any]], *, alias: str, effective_size: int) -> list[Any] | None:
-    """Cursor da busca seguinte; ``None`` no fim. ``hits`` já passou por :func:`_hits_da_pagina`."""
+def next_search_after(hits: list[dict[str, Any]], *, alias: str, effective_size: int) -> list[Any] | None:
+    """Cursor da busca seguinte; ``None`` no fim. ``hits`` já passou por :func:`hits_da_pagina`."""
     if not hits or len(hits) < effective_size:
         logger.info(
             "Last page reached for alias %s (less than %d results or no hits).",
@@ -70,7 +75,7 @@ def _next_search_after(hits: list[dict[str, Any]], *, alias: str, effective_size
     return search_after
 
 
-def _size_do_pedaco(teto: int, restante: int) -> int:
+def size_do_pedaco(teto: int, restante: int) -> int:
     """``size`` da próxima busca: o que falta da página, dividido em pedaços iguais de até ``teto``.
 
     Sem fallback, ``teto`` é ``tamanho_pagina`` e a página vem numa busca só.
@@ -81,7 +86,7 @@ def _size_do_pedaco(teto: int, restante: int) -> int:
     return math.ceil(restante / pedacos)
 
 
-def _teto_apos_busca(teto: int, pedido: int, efetivo: int) -> int:
+def teto_apos_busca(teto: int, pedido: int, efetivo: int) -> int:
     """Teto de ``size`` das buscas seguintes.
 
     ``call_datajud_api`` reduz ``size`` no payload quando faz o fallback de
@@ -96,7 +101,7 @@ def _total_em_texto(total: TotalDaConsulta) -> str:
     return str(total.value) if total.relation == "eq" else f"pelo menos {total.value}"
 
 
-def _mensagem_falha_parcial(
+def mensagem_falha_parcial(
     alias: str,
     pagina: int,
     recebidos: int,
@@ -114,7 +119,7 @@ def _mensagem_falha_parcial(
     return f"{recebidos_txt} de {_total_em_texto(total_info)} encontrado(s) pela consulta."
 
 
-def _falha_pagina(mensagem: str, causa: Exception) -> NoReturn:
+def falha_pagina(mensagem: str, causa: Exception) -> NoReturn:
     """Propaga falha de página com a causa original preservada."""
     raise ColetaParcialError(
         mensagem,
@@ -123,22 +128,22 @@ def _falha_pagina(mensagem: str, causa: Exception) -> NoReturn:
     ) from causa
 
 
-def _total_primeira_pagina(api_response: dict[str, Any], alias: str, pagina: int) -> TotalDaConsulta:
+def total_primeira_pagina(api_response: dict[str, Any], alias: str, pagina: int) -> TotalDaConsulta:
     """Valida o total da primeira página com a mesma regra de ``contar_processos``."""
     try:
         total = contagem_da_resposta(api_response)
     except TypeError as causa:
         partes = (
-            _mensagem_falha_parcial(alias, pagina, 0, None),
-            _descrever_resposta_parcial(api_response),
+            mensagem_falha_parcial(alias, pagina, 0, None),
+            descrever_resposta_parcial(api_response),
             f"Resposta inválida: {descrever_erro(causa)}.",
         )
-        _falha_pagina(" ".join(filter(None, partes)), causa)
+        falha_pagina(" ".join(filter(None, partes)), causa)
     logger.info("Total de processos encontrados para %s: %s (%s)", alias, total.value, total.relation)
     return total
 
 
-def _avisar_coleta_grande(
+def avisar_coleta_grande(
     api_response: dict[str, Any], alias: str, total: TotalDaConsulta, pedidos: int, last_page: int | None
 ) -> None:
     """Avisa, na primeira busca sem ``paginas``, que a coleta passa de :data:`REQUISICOES_SEM_AVISO` pedidos.
@@ -146,7 +151,7 @@ def _avisar_coleta_grande(
     ``pedidos`` já desconta o que a pasta da retomada tem e conta pelo ``size`` efetivo, que o fallback de 504
     reduz. A resposta parcial não avisa: o total dela não vale, e a coleta para nela.
     """
-    if last_page is not None or pedidos <= REQUISICOES_SEM_AVISO or _descrever_resposta_parcial(api_response):
+    if last_page is not None or pedidos <= REQUISICOES_SEM_AVISO or descrever_resposta_parcial(api_response):
         return
     avisar(
         f"DataJud: a consulta em {alias} achou {_total_em_texto(total)} processos, e esta coleta faz {pedidos} "
@@ -155,7 +160,37 @@ def _avisar_coleta_grande(
     )
 
 
-def _hits_da_pagina(
+def avisar_numeros_nao_encontrados(inp: InputListarProcessosDataJud, resultado: pd.DataFrame) -> None:
+    """Avisa quais números de ``numero_processo`` não estão em ``resultado``, a coleta completa.
+
+    O número procurado em dois índices (o da Justiça Federal de Minas) só falta se nenhum o trouxe. Com
+    ``paginas``, a tabela pode estar incompleta por escolha de quem pediu, e não há aviso.
+    """
+    if not inp.numero_processo or inp.paginas_normalizadas is not None:
+        return
+    pedidos = dict.fromkeys(map(clean_cnj, lista_de_numeros(inp.numero_processo)))
+    # O aviso não pode custar a tabela: o registro da API pode vir sem o número ou com ele fora do formato.
+    vieram = set(resultado["processo"].dropna().astype(str).map(clean_cnj)) if "processo" in resultado else set()
+    faltam = [cnj_formatado(numero) for numero in pedidos if numero not in vieram]
+    if not faltam:
+        return
+    # Com ``tribunal``, todos os números vão ao índice dele, também os que estão no de outro.
+    sigla = (inp.tribunal or "").upper()
+    onde = (
+        f" Só o índice do {sigla} foi consultado, e há número de outro tribunal: sem 'tribunal', cada um vai ao seu."
+        if sigla and any(set(tribunais_do_cnj(numero)) - {sigla} for numero in faltam)
+        else ""
+    )
+    avisar(
+        f"DataJud: {len(faltam)} de {len(pedidos)} número(s) de processo não vieram: "
+        f"{listar_com_resto(faltam[:NUMEROS_NO_AVISO], len(faltam))}. Ou o DataJud não os tem, o que é comum em "
+        "processos antigos de alguns tribunais, ou eles não atendem aos outros filtros da busca. A falta aqui não "
+        "prova que o processo não existe: confira no portal do tribunal." + onde,
+        NumerosNaoEncontradosWarning,
+    )
+
+
+def hits_da_pagina(
     api_response: object,
     alias: str,
     pagina: int,
@@ -163,25 +198,25 @@ def _hits_da_pagina(
     total_info: TotalDaConsulta | None,
 ) -> list[dict[str, Any]]:
     """Valida a estrutura dos resultados antes do uso do cursor."""
-    diagnostico = _mensagem_falha_parcial(alias, pagina, recebidos, total_info)
+    diagnostico = mensagem_falha_parcial(alias, pagina, recebidos, total_info)
     hits_obj = api_response.get("hits") if isinstance(api_response, dict) else None
     if not isinstance(hits_obj, dict):
         causa: Exception = TypeError("Campo 'hits' da resposta DataJud deve ser um objeto.")
-        _falha_pagina(f"{diagnostico} Resposta inválida: campo 'hits' deve ser um objeto.", causa)
+        falha_pagina(f"{diagnostico} Resposta inválida: campo 'hits' deve ser um objeto.", causa)
     if "hits" not in hits_obj:
         causa = ValueError("Campo obrigatório 'hits.hits' ausente na resposta DataJud.")
-        _falha_pagina(f"{diagnostico} Resposta inválida: campo 'hits.hits' ausente.", causa)
+        falha_pagina(f"{diagnostico} Resposta inválida: campo 'hits.hits' ausente.", causa)
     hits = hits_obj["hits"]
     if not isinstance(hits, list):
         causa = ValueError("Campo 'hits.hits' da resposta DataJud deve ser uma lista.")
-        _falha_pagina(f"{diagnostico} Resposta inválida: campo 'hits.hits' deve ser uma lista.", causa)
+        falha_pagina(f"{diagnostico} Resposta inválida: campo 'hits.hits' deve ser uma lista.", causa)
     if any(not isinstance(hit, dict) for hit in hits):
         causa = TypeError("Cada elemento de 'hits.hits' da resposta DataJud deve ser um objeto.")
-        _falha_pagina(f"{diagnostico} Resposta inválida: cada hit deve ser um objeto.", causa)
+        falha_pagina(f"{diagnostico} Resposta inválida: cada hit deve ser um objeto.", causa)
     return hits
 
 
-def _verificar_avanco(
+def verificar_avanco(
     search_after: list[Any] | None,
     hits: list[dict[str, Any]],
     pagina: int,
@@ -195,7 +230,7 @@ def _verificar_avanco(
     try:
         exigir_avanco_do_cursor(search_after, _ultimo_sort(hits), tribunal="DataJud", pagina=pagina, crescente=True)
     except PaginaInesperadaError as causa:
-        _falha_pagina(f"{diagnostico()} {descrever_erro(causa)}.", causa)
+        falha_pagina(f"{diagnostico()} {descrever_erro(causa)}.", causa)
 
 
 def _verificar_termino_prematuro(
@@ -203,7 +238,7 @@ def _verificar_termino_prematuro(
     effective_size: int,
     total_info: TotalDaConsulta | None,
     percorridos: int,
-    contexto: _FimPagina,
+    contexto: FimPagina,
 ) -> None:
     """Sinaliza página vazia ou curta antes do total exato.
 
@@ -211,7 +246,7 @@ def _verificar_termino_prematuro(
     percorridas pelo cursor, inclusive as que ``paginas`` descarta, então
     uma página curta antes do total é falha mesmo quando a última página
     pedida ainda não chegou. Na retomada, falta no percorrido até
-    ``contexto.folga`` sem falha (ver :class:`_FimPagina`); sem ela, a
+    ``contexto.folga`` sem falha (ver :class:`FimPagina`); sem ela, a
     retomada cujo total cresceu pararia ali em toda sessão.
     """
     total_exato = _total_exato(total_info)
@@ -223,8 +258,8 @@ def _verificar_termino_prematuro(
         causa = RuntimeError("Página curta antes de alcançar o total exato da consulta.")
     else:
         return
-    diagnostico = _mensagem_falha_parcial(contexto.alias, contexto.pagina, contexto.recebidos, total_info)
-    _falha_pagina(f"{diagnostico} Paginação encerrada prematuramente: {descrever_erro(causa)}.", causa)
+    diagnostico = mensagem_falha_parcial(contexto.alias, contexto.pagina, contexto.recebidos, total_info)
+    falha_pagina(f"{diagnostico} Paginação encerrada prematuramente: {descrever_erro(causa)}.", causa)
 
 
 def _total_exato(total_info: TotalDaConsulta | None) -> int | None:
@@ -237,7 +272,7 @@ def _verificar_fim_pagina(
     effective_size: int,
     total_info: TotalDaConsulta | None,
     percorridos: int,
-    contexto: _FimPagina,
+    contexto: FimPagina,
 ) -> None:
     """Verifica cursor pendente e término prematuro após consumir a página."""
     total_exato = _total_exato(total_info)
@@ -249,7 +284,7 @@ def _verificar_fim_pagina(
             f"DataJud: cursor search_after ausente no alias {contexto.alias!r} "
             f"após a página {contexto.pagina}; não foi possível consultar a próxima página."
         )
-        _falha_pagina(mensagem, RuntimeError(mensagem))
+        falha_pagina(mensagem, RuntimeError(mensagem))
     _verificar_termino_prematuro(hits, effective_size, total_info, percorridos, contexto)
 
 
@@ -302,7 +337,7 @@ def _descrever_shards_falhos(shards: object) -> str:
     return f"{falhos}{de_total} shard(s) falharam{_motivos_dos_shards(shards)}"
 
 
-def _descrever_resposta_parcial(
+def descrever_resposta_parcial(
     api_response: object,
     consequencia: str = "a página e o total podem estar incompletos",
 ) -> str:
@@ -329,32 +364,32 @@ def _descrever_resposta_parcial(
 def _verificar_resposta_parcial(
     api_response: dict[str, Any],
     total_info: TotalDaConsulta | None,
-    contexto: _FimPagina,
+    contexto: FimPagina,
 ) -> None:
     """Sinaliza resposta parcial do Elasticsearch (shards falhos ou ``timed_out``), mesmo com HTTP 200.
 
     Com resposta parcial, a página pode vir incompleta ou vazia, e o cursor
     dela pularia os registros perdidos; por isso a coleta do alias para aqui.
     """
-    falha = _descrever_resposta_parcial(api_response)
+    falha = descrever_resposta_parcial(api_response)
     if not falha:
         return
-    diagnostico = _mensagem_falha_parcial(contexto.alias, contexto.pagina, contexto.recebidos, total_info)
-    _falha_pagina(f"{diagnostico} {falha}", RuntimeError(falha))
+    diagnostico = mensagem_falha_parcial(contexto.alias, contexto.pagina, contexto.recebidos, total_info)
+    falha_pagina(f"{diagnostico} {falha}", RuntimeError(falha))
 
 
-def _verificar_pagina_vazia(
+def verificar_pagina_vazia(
     api_response: dict[str, Any],
     effective_size: int,
     total_info: TotalDaConsulta | None,
     percorridos: int,
-    contexto: _FimPagina,
+    contexto: FimPagina,
 ) -> None:
     """Detecta página vazia inconsistente antes de entregá-la ao consumidor.
 
     A resposta parcial vem primeiro: sem hits, não há o que preservar da
     página, e ela passaria por fim legítimo ou por término prematuro.
-    ``hits.hits`` já passou por :func:`_hits_da_pagina`.
+    ``hits.hits`` já passou por :func:`hits_da_pagina`.
     """
     hits = api_response["hits"]["hits"]
     if not hits:
@@ -362,7 +397,7 @@ def _verificar_pagina_vazia(
         _verificar_termino_prematuro(hits, effective_size, total_info, percorridos, contexto)
 
 
-def _verificar_data_frame_vazio(
+def verificar_data_frame_vazio(
     api_response: dict[str, Any],
     alias: str,
     pagina: int,
@@ -374,10 +409,10 @@ def _verificar_data_frame_vazio(
         return
     causa = ValueError("A página contém hits, mas não produziu dados utilizáveis no DataFrame.")
     mensagem = (
-        f"{_mensagem_falha_parcial(alias, pagina, recebidos, total_info)} "
+        f"{mensagem_falha_parcial(alias, pagina, recebidos, total_info)} "
         "A resposta continha hits, mas o parsing não produziu dados utilizáveis."
     )
-    _falha_pagina(mensagem, causa)
+    falha_pagina(mensagem, causa)
 
 
 DICA_TIMEOUT = (
@@ -402,13 +437,13 @@ def _descrever_causa(exc: Exception) -> str:
     return descrever_erro(exc)
 
 
-def _sufixo_causa(exc: Exception) -> str:
+def sufixo_causa(exc: Exception) -> str:
     """Fecha a mensagem da falha de transporte com a causa e, no timeout, o que ajustar."""
     dica = DICA_TIMEOUT if _e_timeout_de_leitura(exc) else ""
     return f" Causa: {_descrever_causa(exc)}.{dica}"
 
 
-def _estado_inicial(cursor: object) -> tuple[list[Any] | None, int, int, int | None]:
+def estado_inicial(cursor: object) -> tuple[list[Any] | None, int, int, int | None]:
     """``(search_after, recebidos, percorridos, total)`` de onde o cursor do alias continua.
 
     ``total`` é o da sessão que começou a percorrer o cursor; ``(None, 0, 0, None)`` no começo.
@@ -420,13 +455,13 @@ def _estado_inicial(cursor: object) -> tuple[list[Any] | None, int, int, int | N
     )
 
 
-def _estado_do_cursor(
+def estado_do_cursor(
     search_after: list[Any] | None, percorridos: int, recebidos: int, total: int | None
 ) -> dict[str, Any] | None:
     """O cursor gravado com a busca, de onde a sessão seguinte continua; ``None`` no fim do cursor.
 
     Guarda também o ``total`` da sessão que começou a percorrer o cursor, de
-    onde sai a folga do término prematuro (``_FimPagina.folga``). No fim, a retomada que
+    onde sai a folga do término prematuro (``FimPagina.folga``). No fim, a retomada que
     encontra a última busca gravada sem o :meth:`Retomada.concluir` (a sessão
     caiu entre os dois) conclui a parte, em vez de recomeçar o cursor do início.
     """
@@ -435,22 +470,22 @@ def _estado_do_cursor(
     return {"search_after": search_after, "percorridos": percorridos, "recebidos": recebidos, "total": total}
 
 
-def _base_e_folga(total_base: int | None, total: int) -> tuple[int, int]:
+def base_e_folga(total_base: int | None, total: int) -> tuple[int, int]:
     """O total da sessão que começou o cursor (``total`` no começo) e o quanto o de agora cresceu desde ela.
 
-    O crescimento é a folga do término prematuro (``_FimPagina.folga``): o processo que entrou antes do cursor
+    O crescimento é a folga do término prematuro (``FimPagina.folga``): o processo que entrou antes do cursor
     não aparece no percorrido; o que saiu não deixa falta.
     """
     base = total if total_base is None else total_base
     return base, max(0, total - base)
 
 
-def _conferir_busca(
+def conferir_busca(
     api_response: dict[str, Any],
     hits: list[dict[str, Any]],
     effective_size: int,
     total_info: TotalDaConsulta | None,
-    contexto: tuple[_FimPagina, int, bool],
+    contexto: tuple[FimPagina, int, bool],
 ) -> None:
     """Conferências da busca entregue: resposta parcial e, no fim do cursor, término prematuro.
 
@@ -462,7 +497,7 @@ def _conferir_busca(
         _verificar_fim_pagina(hits, effective_size, total_info, percorridos, fim_pagina)
 
 
-def _levantar_coleta_parcial(
+def levantar_coleta_parcial(
     diagnosticos: list[str],
     falhas: list[tuple[str | None, str | None, Exception]],
     primeiro: ColetaParcialError,

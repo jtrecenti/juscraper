@@ -11,6 +11,7 @@ import requests
 import responses
 from responses.matchers import json_params_matcher, query_param_matcher
 
+from juscraper.aggregators.cnj.atos_parse import ATOS_URL as URL_DOS_ATOS_DO_CNJ
 from juscraper.aggregators.comunica_cnj.download import TRIBUNAIS_URL as URL_DO_COMUNICA
 from juscraper.aggregators.falcao.download import FILTROS_URL as URL_DO_FALCAO
 from juscraper.courts.stm.download import BASE_URL as URL_DO_STM
@@ -31,6 +32,7 @@ from juscraper.courts.tjro.download import AGREGACOES_URL as URL_DO_TJRO
 from juscraper.courts.tjrs.download import BASE_URL as URL_DO_TJRS
 from tests._eproc.trf import adicionar_listas, url_das_listas
 from tests._helpers import corpo_enviado, load_sample
+from tests.cnj._atos import servir_formulario
 from tests.tjpb._helpers import add_get_classes, add_get_lista
 from tests.tjpe._helpers import registrar_catalogo
 from tests.tjrs._cjsg_contract import _add_listas as _tjrs
@@ -114,14 +116,14 @@ def _tjpe() -> None:
 
 
 _REGISTRAR: dict[str, Callable[[], object]] = {
-    "falcao": _falcao, "comunica_cnj": _comunica_cnj,
+    "falcao": _falcao, "cnj": servir_formulario, "comunica_cnj": _comunica_cnj,
     "tjrn": _tjrn, "tjes": _tjes, "tjro": _tjro, "tjpi": _tjpi, "stm": _stm,
     "tjba": _tjba, "tjpa": _tjpa, "tjpb": _tjpb, "tjpe": _tjpe, "tjrs": _tjrs,
     "trf2": partial(adicionar_listas, "trf2"), "trf4": partial(adicionar_listas, "trf4"),
 }
 
 _URLS = {
-    *URLS_DO_TJRN.values(), URL_DO_TJRO, URL_DO_TJPA, URL_DO_COMUNICA,
+    *URLS_DO_TJRN.values(), URL_DO_TJRO, URL_DO_TJPA, URL_DO_COMUNICA, URL_DOS_ATOS_DO_CNJ,
     *(url_das_listas(sigla) for sigla in ("trf2", "trf4")),
     *(url for url, *_ in LISTAS_DO_TJPE.values()), *(url for url, _ in LISTAS_DO_TJPB.values()),
 }

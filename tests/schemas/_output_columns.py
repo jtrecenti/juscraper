@@ -21,6 +21,9 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.aggregators.cnj.atos_parse import ler_ato, tabela_de_atos, tabela_dos_detalhes
+from juscraper.aggregators.cnj.justica_em_numeros import ler_base, ler_indicadores
+from juscraper.aggregators.cnj.schemas import InputListarJusticaEmNumerosCNJ
 from juscraper.aggregators.comunica_cnj.parse import tabela_de_comunicacoes
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
 from juscraper.aggregators.falcao.parse import parse_documentos, tabela_de_documentos
@@ -34,13 +37,19 @@ from juscraper.aggregators.pdpj.parse import (
 )
 from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
+from juscraper.courts.stf.audiencias import parse_audiencias, tabela_de_audiencias
+from juscraper.courts.stf.estatisticas import COLUNAS_ESTATISTICAS, parse_estatisticas
+from juscraper.courts.stf.informativos import parse_informativos
+from juscraper.courts.stf.noticias import tabela_de_noticias
 from juscraper.courts.stf.parse import parse_decisoes, parse_facetas, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
+from juscraper.courts.stf.processos import ler_processo, parse_cabecalho, tabelas_dos_processos
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
 from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
+from juscraper.courts.tjsc.diario import tabela_do_diario
 from tests import _pje_api
 from tests._saidas_guardadas import saida_guardada
 from tests.schemas._registro import DOCUMENTOS, OUTPUT_SCHEMAS, lote_do_endpoint, raspadores
@@ -181,6 +190,19 @@ def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
     return tabela_de_decisoes(parse_decisoes([resposta]))
 
 
+def _pagina_stf(arquivo: Path) -> tuple:
+    """A página do processo e o nome dela, do fim do nome do sample (``adi_4_partes.html``)."""
+    return (_texto(arquivo), arquivo.stem.rpartition("_")[2])
+
+
+def _processo_stf(html: str, nome: str) -> dict[str, pd.DataFrame]:
+    """As tabelas do ``consultar_processos`` com só essa página; a aba vai com um cabeçalho qualquer."""
+    if nome == "cabecalho":
+        return tabelas_dos_processos([ler_processo(parse_cabecalho(html, "1480210"), {})], [])
+    cabecalho = {"processo": "ADI 4", "incidente": "1480210"}
+    return tabelas_dos_processos([ler_processo(cabecalho, {nome: html})], [nome])
+
+
 def _modal_stm(arquivo: Path) -> tuple:
     """O tipo do modal do STM sai do começo do nome do sample (``notas_vazio.html``); o corpo é o fragmento."""
     tipo = next(t for t in TIPOS_MODAL if arquivo.stem.startswith(t))
@@ -288,6 +310,8 @@ def _leitura_pje_api(ignorar: Mapping[str, str] | None = None) -> Leitura:
     """O ``cpopg``/``cposg`` da API do PJe, com os arquivos do bruto e ``ignorar`` de fora."""
     return Leitura(_processo_pje_api, ignorar={**_PJE_API_BRUTO, **(ignorar or {})})
 
+
+_PAGINA_DA_BASE = {"pagina.html": "a página que liga o ZIP, lida antes dele"}
 
 LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjac", "cjsg"): _ESAJ_CJSG,
@@ -479,6 +503,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         ignorar={"erro_solr.json": f"erro do Solr, {PARSER_LEVANTA}", "lista_*.json": _LISTA_DE_OPCOES},
     ),
     ("tjsc", "cjsg"): _PAGINAS,
+    ("tjsc", "listar_diario"): Leitura(_pagina_json, tabela_do_diario),
     ("tjto", "cjsg"): Leitura(ignorar={"ementa_*.json": "resposta do cjsg_ementa, outro endpoint"}),
     ("tjto", "cjpg"): _PAGINAS,
     ("trf5", "cpopg"): Leitura(_detalhe_com_cnj, ignorar={**_PJE_CPOPG.ignorar, **_PJE_ACESSO_NEGADO}),
@@ -532,6 +557,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("stf", "listar_facetas"): Leitura(_json_solto, parse_facetas),
+    ("stf", "listar_estatisticas"): Leitura(
+        lambda arquivo: (arquivo.read_bytes(), arquivo.stem),
+        lambda conteudo, serie: tabela(parse_estatisticas(conteudo, serie), COLUNAS_ESTATISTICAS),
+    ),
+    ("stf", "listar_informativos"): Leitura(lambda arquivo: (arquivo.read_bytes(),), parse_informativos),
+    ("stf", "listar_noticias"): Leitura(
+        _json_solto, lambda lista: tabela_de_noticias([{"noticias": lista}]),
+    ),
     ("stf", "listar_pecas"): Leitura(
         lambda arquivo: (_texto(arquivo), "2224694"),
         lambda html, incidente: tabela(parse_pecas(html, incidente), COLUNAS_PECAS),
@@ -540,6 +573,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "busca_nao_encontrado.html": "busca do portal por classe e número, lida antes do visualizador",
         },
     ),
+    ("stf", "listar_audiencias"): Leitura(
+        lambda arquivo: (_texto(arquivo),), lambda html: tabela_de_audiencias(parse_audiencias(html))
+    ),
+    ("stf", "consultar_processos"): Leitura(
+        _pagina_stf,
+        _processo_stf,
+        ignorar={"inexistente_cabecalho.html": f"incidente que não existe, {PARSER_LEVANTA}"},
+    ),
     ("datajud", "listar_processos"): Leitura(
         _json_solto,
         parse_datajud_api_response,
@@ -547,6 +588,19 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "chave_invalidada_401.json": "corpo do HTTP 401 da chave que o CNJ invalidou; levanta "
             "HTTPError no download e não chega ao parser"
         },
+    ),
+    ("cnj", "listar_justica_em_numeros"): Leitura(
+        lambda arquivo: (arquivo,),
+        lambda arquivo: ler_base(arquivo, InputListarJusticaEmNumerosCNJ(totais=True)),
+        ignorar=_PAGINA_DA_BASE,
+    ),
+    ("cnj", "listar_indicadores"): Leitura(
+        lambda arquivo: (arquivo,), ler_indicadores, pasta="listar_justica_em_numeros", ignorar=_PAGINA_DA_BASE,
+    ),
+    ("cnj", "listar_atos"): Leitura(parser=tabela_de_atos),
+    ("cnj", "detalhar_atos"): Leitura(
+        lambda arquivo: (_texto(arquivo), arquivo.stem),
+        lambda pagina, id_ato: tabela_dos_detalhes([ler_ato(pagina, id_ato)]),
     ),
     ("comunica_cnj", "listar_comunicacoes"): Leitura(_resposta_comunica_cnj, _comunicacoes_da_resposta),
     ("jusbr", "cpopg"): Leitura(
@@ -597,7 +651,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
     def baixar(*entrada: Any) -> pd.DataFrame:
         raspador = jus.scraper(tribunal)
         tabela = pd.DataFrame(_parser(tribunal, origem, leitura)(*entrada))
-        for nome in DOCUMENTOS:
+        for nome in (*DOCUMENTOS, "_baixar_acordao"):  # o STF não tem o singular público
             setattr(raspador, nome, lambda *_args, **_kwargs: "documento.pdf")
         lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
         return lote
@@ -627,8 +681,10 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("tjdft", "cjsg"): "repassa cada registro do JSON da API com 5 chaves renomeadas; extra='allow' é o contrato",
     ("tse", "cjsg"): "repassa cada registro do JSON da API com 7 chaves renomeadas; extra='allow' é o contrato",
     ("stf", "listar_decisoes"): "repassa o _source da API com 6 chaves renomeadas; extra='allow' é o contrato",
+    ("stf", "baixar_acordaos"): "repassa a tabela do listar_decisoes, com o _source da API; extra='allow' é o contrato",
     ("datajud", "listar_processos"): "repassa o _source do Elasticsearch; extra='allow' é o contrato",
     ("comunica_cnj", "listar_comunicacoes"): "repassa os itens do JSON da API; extra='allow' é o contrato",
+    ("cnj", "listar_justica_em_numeros"): "uma coluna por indicador da base, mais de 1.300; extra='allow' é o contrato",
     ("jusbr", "cpopg"): "repassa os detalhes do PDPJ-CNJ; extra='allow' é o contrato",
     ("falcao", "listar_decisoes"): "garante as colunas canônicas e repassa os campos brutos de cada coleção",
     **dict.fromkeys(
@@ -641,6 +697,7 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ),
     ("trf5", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("tjpe", "cpopg"): _MOTIVO_PJE_PIVOT,
+    ("stf", "consultar_processos"): "devolve uma tabela por aba; o Output cobre só a de processos",
     ("trf6", "cpopg"): "o Output cobre só o pivot (id_cnj); o detalhe do eproc vem descrito no Returns: do cpopg",
 }
 

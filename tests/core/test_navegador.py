@@ -6,8 +6,9 @@ from typing import Any, cast
 import pytest
 
 from juscraper.core import navegador
+from juscraper.core.exceptions import NavegadorIndisponivelError
 from juscraper.core.navegador import SessaoDoNavegador, encerrar_navegador
-from tests._helpers import ProcessoDoNavegadorFalso
+from tests._helpers import ProcessoDoNavegadorFalso, tirar_os_navegadores
 
 USO = {"uso": "a busca de teste", "parametro": "teste(navegador=...)"}
 
@@ -21,10 +22,12 @@ def test_localizar_navegador_usa_o_primeiro_instalado(mocker):
 
 
 def test_localizar_navegador_sem_nenhum_instalado_levanta(mocker):
-    mocker.patch.object(navegador.shutil, "which", return_value=None)
-    mocker.patch.object(navegador, "caminhos_navegador", return_value=[])
-    with pytest.raises(RuntimeError, match=r"A busca de teste precisa .* em teste\(navegador=\.\.\.\)"):
-        navegador.localizar_navegador(None, **USO)
+    tirar_os_navegadores(mocker)
+    with pytest.raises(
+        NavegadorIndisponivelError, match=r"A busca de teste precisa .* em teste\(navegador=\.\.\.\)"
+    ) as erro:
+        navegador.localizar_navegador(None, **USO, tribunal="TJXX")
+    assert erro.value.tribunal == "TJXX"
 
 
 def test_localizar_navegador_fora_do_path_usa_o_primeiro_caminho_que_existe(mocker, tmp_path):
@@ -89,9 +92,10 @@ def test_caminhos_no_linux_ficam_so_no_path():
 
 
 def test_localizar_navegador_informado_inexistente_levanta(mocker):
-    mocker.patch.object(navegador.shutil, "which", return_value=None)
-    with pytest.raises(RuntimeError, match="nao encontrado"):
+    tirar_os_navegadores(mocker)
+    with pytest.raises(NavegadorIndisponivelError, match=r"nao encontrado: /nao/existe/chrome.*Google Chrome") as erro:
         navegador.localizar_navegador("/nao/existe/chrome", **USO)
+    assert erro.value.tribunal is None
 
 
 def test_abrir_navegador_le_a_porta_e_nao_liga_automacao(mocker, tmp_path):

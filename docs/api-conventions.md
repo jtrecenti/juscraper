@@ -42,13 +42,13 @@ métodos principais e quais deles cada tribunal e cada agregador tem.
 - `jus.cjsg(tribunais, pesquisa)` faz a mesma busca no `.cjsg()` de vários
   tribunais, ou de todos com `"todos"`, e junta as tabelas, com a coluna
   `tribunal` e as colunas comuns na frente. Aceita só `pesquisa`, `paginas`,
-  as datas e `retomada`, e recusa, antes de qualquer pedido, o filtro que
+  as datas, `retomada` e `count_only`, e recusa, antes de qualquer pedido, o filtro que
   algum tribunal da lista não tem (ver [Buscar em vários tribunais](varios-tribunais.md)).
   `jus.cjpg(tribunais, pesquisa)` faz o mesmo com o `.cjpg()`.
 
 Com o padrão `paginas=None`, `.cjsg()` e `.cjpg()` baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o
-tamanho da busca com `count_only`, onde o tribunal aceita (ver
+tamanho da busca com `count_only=True` (ver
 [Contagem antes da coleta](#contagem-antes-da-coleta-count-only)), ou
 escolha as páginas com `paginas`. Alguns portais só entregam os primeiros
 resultados de uma busca. Neles, o raspador levanta `ValueError` ou emite um
@@ -247,8 +247,7 @@ Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, o órgão julgador do TJRR, os `relatores`, os `orgaos` e a
 `classe` do TJBA, a classe, o órgão, o relator e o `tipo_processo` do TJRS, a classe do TJPE, o `tipo`, o `relator`, o órgão e a classe do TJPA, a sigla
 da `classe` do STF, as categorias de `tipos_movimentacao` do DataJud, o relator, a classe e o órgão do
-TJES, do TJPI, do TJRN e do TJRO, os filtros da coluna "Filtrar por" do STM, a classe do TSE, a classe, o relator, o órgão e o `tipo_documento`
-do TRF2 e do TRF4. Todos seguem uma regra só:
+TJES, do TJPI, do TJRN e do TJRO, o órgão e o relator do TJPB, o magistrado e o órgão do TJRJ, os filtros da coluna "Filtrar por" do STM, a classe do TSE, a classe, o relator, o órgão e o `tipo_documento` do TRF2 e do TRF4. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -262,6 +261,13 @@ do TRF2 e do TRF4. Todos seguem uma regra só:
   (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
   o sufixo do juiz de direito leva também a opção com ele (`"X"` traz `"X"`
   e `"X (JD Convocado)"`).
+- No TJPB, o relator vale com ou sem o gabinete e o título que a lista do portal põe antes do nome
+  (`"Gabinete 06 - Des. Fulano"`, `"Des. Fulano"` ou `"Fulano"`). O portal aceita um id só, e alguns relatores têm
+  mais de um: o nome deles levanta `ValueError` com as opções, e o id ou o nome inteiro escolhe uma.
+- No TJRJ, vários nomes e códigos vão num texto só, separados por `;`, e o título (`Des(a).`, `JDS. DES.`) não conta. O
+  órgão é procurado nas competências e nas instâncias da busca. O nome das câmaras criminais e das turmas recursais
+  criminais e fazendárias, que o formulário só mostra com a competência escolhida, custa de um a três pedidos a mais, uma
+  vez por raspador, assim como o nome que não existe; o código não custa nenhum.
 - Na `classe` do TSE, valem o nome e a sigla, e os dois levam a todas as siglas
   da classe: `"Consulta"`, `"CTA"` e `"CtaEl"` trazem as mesmas decisões, das
   siglas `CTA`, `CTA_` e `CtaEl`. Para ficar com uma só, filtre a coluna `siglaClasse`.
@@ -299,20 +305,21 @@ do TRF2 e do TRF4. Todos seguem uma regra só:
   para trazê-los, repita a busca com cada um, com o espaço.
 - A lista de opções que o portal publica à parte (as listas do TJBA e do TJRS, as
   listas do formulário do TJPE, do TJES, do TJPI, do TJRN e do TJRO, o catálogo de filtros do
-  TJPA, o menu "Filtrar por" do STM, as classes do TSE, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
+  TJPA, as listas do TJPB, o menu "Filtrar por" do STM, as classes do TSE, as listas do Falcão e as siglas do ComunicaCNJ) é lida na
   primeira busca que a usa e fica guardada no raspador, sem prazo de
   validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
   ler lista nenhuma.
 
 O código ou id da opção vale no lugar do nome em `orgaos` e `classe` do TJBA e em `classe`, `orgao_julgador` e
-`relator` do TJRS. Outros filtros recebem só o id, e o nome neles levanta `ValidationError` antes da busca:
+`relator` do TJRS, em `id_orgao_julgador` e `id_relator` do TJPB e em `magistrado_codigo` e `orgao_codigo` do TJRJ. No TJPB e
+no TJRJ, o id que não está na lista do portal dá aviso: no TJPB, antes da busca, que segue; no TJRJ, quando a busca inteira
+vem vazia. Outros filtros recebem só o id, e o nome neles levanta `ValidationError` antes da busca:
 
 | Filtro | Onde achar o id | Id que não existe |
 | --- | --- | --- |
 | eSAJ: `classe`, `assunto`, `relator`, `orgao_julgador`, `comarca`, `juiz_prolator` e `vara` | coluna `id` de `listar_classes()`, `listar_assuntos()` e das outras listas | zero decisões, sem erro |
-| TJPB: `id_classe`, `id_orgao_julgador` e `id_relator` | listas do portal, com o endereço na mensagem de erro e na [página de filtros](filtros.md) | aviso antes da busca, que segue |
-| TJRJ: `magistrado_codigo` e `orgao_codigo` | `value` da opção no combo do formulário de busca | aviso, quando a busca inteira vem vazia |
+| TJPB: `id_classe` | lista do portal, com o endereço na mensagem de erro e na [página de filtros](filtros.md) | aviso antes da busca, que segue |
 | TJRS: `assunto` | coluna `cod_assunto_cnj` do `cjsg` | zero decisões, sem erro |
 
 No TJPB, no TJRJ e no TJRS, o id fora da lista não é recusado, porque as listas dos portais deixam de fora opções que
@@ -382,7 +389,7 @@ filtro e copie o nome da coluna correspondente.
 | `data_julgamento_fim` | Data final do filtro de julgamento |
 | `data_publicacao_inicio` | Data inicial do filtro de publicação |
 | `data_publicacao_fim` | Data final do filtro de publicação |
-| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS) |
+| `data_disponibilizacao_inicio` | Data inicial do filtro de disponibilização (`cjpg` do eSAJ, no TJSP e no TJMS, ComunicaCNJ e `listar_diario` do TJSC) |
 | `data_disponibilizacao_fim` | Data final do filtro de disponibilização |
 | `data_juntada_inicio` | Data inicial do filtro de juntada (TJES, menos nos cores legados, e Falcão) |
 | `data_juntada_fim` | Data final do filtro de juntada |
@@ -515,8 +522,8 @@ tentativas) e outra página pedida já foi baixada, a busca para e levanta
   página que falta.
 
 Uma falha na primeira página pedida sobe como veio. Isso vale para todo
-`cjsg` e `cjpg` paginado, para o `listar_comunicacoes` do ComunicaCNJ e para
-o `pesquisa` do PDPJ. O eSAJ, o Falcão (sem `retomada`), o STF e o DataJud
+`cjsg` e `cjpg` paginado, para o `listar_comunicacoes` do ComunicaCNJ, para o
+`listar_diario` do TJSC e para o `pesquisa` do PDPJ. O eSAJ, o Falcão (sem `retomada`), o STF e o DataJud
 mantêm laços de páginas próprios (ver [Falhas por linha](#falhas-por-linha)).
 
 ### Tamanho da página
@@ -557,9 +564,10 @@ usava os nomes ou os comportamentos antigos.
 
 ### `cjsg`: a coluna `tipo_decisao` com os mesmos valores em todos os tribunais (depois da 0.7.0)
 
-`tipo_decisao` diz o que é cada decisão com três valores, os mesmos em todo
-`cjsg`: `"acordao"`, `"monocratica"` e `"sentenca"`. Sai vazia quando o portal
-não diz o tipo ou quando o documento não é nenhum dos três. Em dois tribunais,
+`tipo_decisao` diz o que é cada decisão com os mesmos valores em todo `cjsg`:
+`"acordao"`, `"monocratica"`, `"sentenca"` e, para os outros documentos que
+alguns portais publicam, os da [lista de tipos](varios-tribunais.md#tipos-de-decisao).
+Sai vazia quando o portal não diz o tipo ou o rótulo dele não basta. Em dois tribunais,
 a coluna já existia com o rótulo do portal, que passa para
 `tipo_decisao_portal`, sem mudança:
 
@@ -568,7 +576,7 @@ a coluna já existia com o rótulo do portal, que passa para
 | TJBA | `"ACORDAO"` | `"acordao"` |
 | TJBA | `"DECISAO_MONOCRATICA"` | `"monocratica"`, ou vazia nas que vieram do SAJ, que na conferência eram todas acórdãos |
 | TJRN | `"Acórdão"` | `"acordao"` |
-| TJRN | `"Decisão"` | `"monocratica"`, ou vazia nas do 1º grau |
+| TJRN | `"Decisão"` | `"monocratica"`, ou `"decisao_primeiro_grau"` nas do 1º grau |
 | TJRN | `"Sentença"` | `"sentenca"` |
 
 ```python
@@ -2420,9 +2428,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `baixar_sentencas` (TJSP, TJMS);
   - `baixar_sentencas` do TJMG;
   - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
-    do TJRJ, do TJSC, do TJTO, do TRF2, do TRF3 e do TRF4;
+    do TJRJ, do TJSC, do TJTO, do TRF2, do TRF3, do TRF4 e do STF;
   - `baixar_inteiros_teores` do TSE e do STM;
-  - `listar_pecas` e `baixar_pecas` do STF;
+  - `consultar_processos`, `listar_pecas`, `baixar_pecas` e
+    `baixar_documentos_audiencias` do STF;
   - `pautas` do STM;
   - e o `download_documents` do JusBR e do PDPJ.
 
@@ -2454,7 +2463,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
     e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
-    do TJPR, do TJRJ, do TJSC, do TJTO, do TRF2, do TRF3 e do TRF4,
+    do TJPR, do TJRJ, do TJSC, do TJTO, do TRF2, do TRF3, do TRF4 e do STF,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -2549,52 +2558,86 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
 ## Contagem antes da coleta (`count_only`)
 
 Na pesquisa empírica em direito, muitas vezes vale saber quantos resultados
-uma busca vai trazer antes de se comprometer com uma coleta longa. Uma
-referência: cerca de 2 s por resultado no `cjsg`/`cjpg` com
-`sleep_time=0.5`; assim, 5.000 resultados levam cerca de 3 h.
-
-A opção `count_only: bool = False` é aceita pelo `cjsg` do TJAC, TJAL,
-TJAM, TJCE, TJMS e TJSP e pelo `cjpg` do TJMS e do TJSP. Com ela, o método
-público faz um único acesso à rede por janela, lê a contagem total de
-resultados no HTML da primeira página e devolve um `int` (um número
-inteiro) em vez de um `pd.DataFrame`:
+uma busca vai trazer antes de se comprometer com uma coleta longa. Com
+`count_only=True`, todo `cjsg` e todo `cjpg` leem o total que o portal
+informa na primeira página e param ali: devolvem o número, e não a tabela.
 
 ```python
 import juscraper as jus
 
 tjsp = jus.scraper("tjsp")
 
-# Um POST e um GET. Devolve um int.
 n = tjsp.cjpg(
     pesquisa="dano moral",
     data_disponibilizacao_inicio="01/01/2024",
     data_disponibilizacao_fim="31/12/2024",
     count_only=True,
 )
-print(f"Tempo estimado da coleta completa: {n * 2 / 3600:.1f}h")
+print(n, n.limite)
 ```
 
-**Com `auto_chunk`.** Quando o intervalo passa de um ano e
-`auto_chunk=True` (padrão), `count_only` percorre as janelas sem
-sobreposição produzidas por `iter_date_windows` e **soma** as contagens de
-cada janela. A soma é bruta: a etapa que tira as repetições pela chave
-`cd_acordao` / `cd_documento` no caminho normal não se aplica aqui. Por isso,
-o número devolvido pode ser um pouco maior que `len(cjsg(...))` quando um
-documento é publicado de novo em outra janela (o mesmo `cd_acordao` em duas
-janelas). Para a maioria dos usos de estimativa, é isso o que se quer: a
-contagem mostra o que o servidor vai entregar, e não o tamanho final sem
-repetições.
+Em vários tribunais de uma vez, `jus.cjsg` e `jus.cjpg` devolvem uma tabela
+com a contagem de cada um (ver
+[Contar antes de baixar](varios-tribunais.md#contar-antes-de-baixar)).
+
+**Nem todo total é o número de linhas da coleta.** Alguns portais param de
+contar num teto, contam cópias ou contam processos. O número devolvido é
+sempre o do portal, sem correção, e diz o quanto vale. Ele é um `int` comum,
+com dois atributos a mais: `limite` e `ressalva`, o motivo por escrito.
+
+| `limite` | O que quer dizer |
+| --- | --- |
+| `"exato"` | A coleta completa traz esse número de linhas, salvo o que o portal publicar no meio dela |
+| `"minimo"` | Traz ao menos isso |
+| `"maximo"` | Traz isso ou menos |
+| `"aproximado"` | Traz um número próximo, para mais ou para menos |
+
+Quando o total não é exato, sai também um `ContagemInexataWarning` (subclasse
+de `UserWarning`, em `juscraper.common.exceptions`), com o motivo. O zero é
+sempre exato.
+
+| Tribunal | `limite` | Por quê |
+| --- | --- | --- |
+| TJPA e TJPE | `"minimo"`, com 10.000 ou mais | O portal para de contar em 10.000. A coleta completa divide a busca por data e pode passar disso |
+| TJBA | `"maximo"` | O portal conta em dobro muitas decisões de 2015 a 2023 e conta algumas que não lista |
+| TJES, no `cjpg` e no `core` `pje2g_mono` | `"maximo"` | O portal guarda em dobro parte das decisões, e a coleta tira a cópia |
+| TJGO | `"maximo"` | O portal conta decisões que não lista |
+| TJPR | `"maximo"` | O portal conta os precedentes da Corte IDH, que a coleta tira. Com `incluir_corte_idh=True`, é exato |
+| TJRJ | `"maximo"` | O portal conta processos, e o que está em mais de uma competência ou instância conta em cada uma |
+| TJTO, no `cjpg` | `"maximo"` | O portal conta com o 1º grau as decisões das turmas recursais, que a coleta tira |
+| TJMG, nas turmas recursais | `"aproximado"` | O portal repete documentos e muda o total entre as páginas |
+| TSE e TJGO, na busca maior do que o portal entrega | `"maximo"` | O portal só entrega as primeiras páginas, e a coleta não divide a busca por data. Vale também para os outros portais com teto, com `auto_chunk=False` |
+| eSAJ, com período de mais de 1 ano | `"maximo"` | A contagem soma as janelas de um ano, e a decisão publicada de novo em outra janela conta nas duas |
+
+**Quantos pedidos custa.** Um só, na maioria dos tribunais. Onde a página
+cheia é pesada (até 18 MB no TJES), a contagem pede a menor que o portal
+aceita. Custam mais de um pedido:
+
+| Tribunal | Pedidos | Por quê |
+| --- | --- | --- |
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | 2 por janela de um ano | O eSAJ recebe a busca num pedido e mostra o resultado em outro |
+| TJPB e TJPR | 2 | O portal pede antes a página do formulário |
+| TJGO e TSE | 2, com o Chrome aberto | A página do formulário e a busca, com o token do captcha |
+| TJMG | 3 | O formulário, o captcha e a busca |
+| TRF3 | 3 por instância, 6 no padrão | O formulário, a busca e a lista de resultados |
+| TJRR | Até 4 no padrão | O portal só diz o número de páginas. A última página de cada tabela diz quantas decisões ela tem |
+| TJRJ | 17 no padrão | O portal faz uma busca por origem e por competência. Com uma origem ou competência só, custa menos |
+
+O filtro pelo nome pode somar o pedido da lista de opções do portal, como na
+busca comum.
 
 Outros casos:
 
-- `paginas` é ignorado quando `count_only=True` (a consulta sempre olha a
-  página 1). Um `UserWarning` é emitido se os dois forem passados.
-- `auto_chunk=False` com um intervalo maior que um ano continua levantando
-  `ValueError`, como no caminho normal.
-- Falhas de captcha ou de mudança no layout da página 1 sobem como
-  `ValueError`, com a mesma mensagem do caminho normal.
-- Os tribunais que ainda não têm a opção recusam `count_only` por
-  `extra="forbid"` (`TypeError`).
+- `paginas` e `retomada` são ignorados com `count_only=True`, com um
+  `UserWarning`: a contagem só olha a página 1 e não grava nada.
+- O período maior que o portal aceita segue a regra da busca comum: no eSAJ,
+  `auto_chunk=False` com mais de um ano continua a levantar `ValueError`.
+- Falhas de captcha ou de mudança no layout da página 1 sobem com o mesmo erro
+  do caminho normal.
+- `cjsg_download` e `cjpg_download` recusam `count_only=True` com
+  `TypeError`: a contagem é do método público.
+- O Falcão e o Comunica CNJ buscam por `listar_decisoes` e
+  `listar_comunicacoes`, que não têm a opção.
 
 As funções auxiliares `cjsg_n_results(html)` e `cjpg_n_results(html)`
 ficam expostas em `juscraper.courts._esaj.parse` e
@@ -2919,7 +2962,7 @@ No `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE e no `cposg` do TRF1 e do TRF3,
 `nao_encontrado` é o processo que a consulta pública não devolve: o que não
 existe, o que está sob sigilo e, no `cposg`, o que não tem recurso naquele
 grau. O portal não diz qual dos casos é. No TRF5, o `cpopg`
-procura também no PJe antigo (1.x), onde ficaram os baixados que não foram
+(e o `vinculos`) procura também no PJe antigo (1.x), onde ficaram os baixados que não foram
 migrados em 2025 ([Condutas dos sistemas](condutas-dos-sistemas.md)). Sem o
 extra `captcha`, ele não consegue: o aviso diz isso, e a `retomada` feita depois
 com o extra procura de novo os que ficaram `nao_encontrado`.
@@ -2952,23 +2995,32 @@ erro, qualquer que seja o método:
   - um login que falhou;
   - qualquer `ImportError` (um extra opcional ausente ou uma instalação
     quebrada);
+  - o navegador de que a coleta precisa, por instalar, ou o `navegador=`
+    informado que não existe (`NavegadorIndisponivelError`): no STF e no TJPE,
+    o Chromium do Playwright ou uma biblioteca do sistema de que ele precisa;
+    no TSE, no TJGO e no TJMS, o Chrome, o Chromium ou o Edge da máquina;
   - uma pasta de `retomada=` recusada.
 
   O 401 e o login que falhou carregam as falhas dos itens anteriores numa
-  nota ("Antes do 401, ..."); o `ImportError`, não. Essa falha nunca vem
+  nota ("Antes do 401, ..."); o `ImportError` e o `NavegadorIndisponivelError`, não. Essa falha nunca vem
   embrulhada em `ColetaParcialError`, porque repetir a chamada falharia do
   mesmo jeito. O Ctrl-C também sobe, e uma pasta de `retomada=` mantém o que
   foi gravado. O mesmo vale para o serviço de login do PJe fora do ar
   (`SsoPdpjIndisponivelError`), que repetir a chamada pode resolver: com
   `retomada=` e algo gravado, ele vem como `ColetaParcialError`, dizendo
-  para repetir a chamada.
+  para repetir a chamada. O `NavegadorIndisponivelError` também: instalado o
+  navegador, a mesma chamada baixa o que falta. Num lote sem `retomada=`, as
+  linhas já consultadas se perdem, como no `ImportError`. No
+  `baixar_acordaos` do TJGO, os PDFs já baixados ficam na pasta de destino e
+  não são pedidos de novo.
 - **HTTP 401 nos outros raspadores.** Nos outros raspadores, o HTTP 401 é a
   sessão que o próprio portal abre (o captcha do TJMG), e não uma
   credencial: é uma falha do item como qualquer outro status (`http_401`).
 - **Falhas que encerram o lote.** Um bloqueio anti-robô
   (`bloqueio_anti_bot`) e um erro de disco (`erro_de_gravacao`) encerram o
   lote: o item recebe o motivo, e os itens seguintes recebem o mesmo motivo
-  sem pedido.
+  sem pedido. A exceção é o bloqueio do PJe 1.x de uma seção judiciária, no
+  TRF5 (abaixo).
 - **Os demais erros.** Qualquer outro erro vira a linha do item, com o
   motivo da tabela abaixo. Um erro no próprio código do raspador (um
   `KeyError` ao ler uma página) vira `resposta_inesperada`, e o lote
@@ -2985,7 +3037,7 @@ erro, qualquer que seja o método:
 | `conexao` | A conexão falhou ou caiu, também no meio da resposta. |
 | `json_invalido` | A resposta não é o JSON esperado. |
 | `compressao_nao_suportada` | A resposta veio comprimida numa codificação que o `urllib3` instalado não consegue descomprimir (`br` sem o pacote `brotli`, `zstd` sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (`pip install 'urllib3[brotli]'` para `br`) e peça de novo as linhas que falharam. |
-| `resposta_inesperada` | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. |
+| `resposta_inesperada` | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio. No `.resultado` de `jus.cpopg`, `jus.cposg` e `jus.vinculos`, também os números do tribunal que parou por falta de um extra ou do navegador; a mensagem do `ColetaParcialError` diz o que instalar. |
 | `nao_pdf` | O endereço do arquivo respondeu com outra coisa; nada foi gravado. |
 | `sem_acordao` | O processo foi achado, mas sem documento acessível que corresponda à decisão da linha (acórdão ou monocrática). No `baixar_acordaos` do TJMG, a linha das monocráticas e da Vice-Presidência, cujo texto já veio na busca. |
 | `bloqueio_anti_bot` | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido. |
@@ -2995,7 +3047,8 @@ erro, qualquer que seja o método:
 | `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
 
 **Bloqueio e erro de disco.** Um bloqueio anti-robô vale para a sessão
-inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
+inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE, salvo o
+PJe 1.x do TRF5, abaixo) e em
 `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` do
 eSAJ, o primeiro `bloqueio_anti_bot` encerra o lote: as linhas seguintes
 recebem o mesmo motivo sem pedido, e as linhas já lidas ficam no
@@ -3012,6 +3065,12 @@ Sempre que uma linha tem `bloqueio_anti_bot`, o aviso vem como
 `UserWarning`. Espere alguns minutos ou troque de rede, e peça de novo só
 as linhas que falharam. Os valores ficam em
 `juscraper.core.failures.MOTIVOS_FALHA`.
+
+No `cpopg` e no `vinculos` do TRF5, o PJe 1.x de cada seção judiciária é um
+servidor à parte. O bloqueio de uma seção não encerra o lote: ela não recebe
+mais pedidos, os números que só ela teria saem com `bloqueio_anti_bot`, e o
+PJe 2.x e as outras seções continuam a ser consultados. A `retomada` pede
+esses números de novo. O bloqueio do PJe 2.x encerra o lote.
 
 **Captcha que falha seguidamente.** Um captcha que falha seguidas vezes
 também encerra o lote:
@@ -3077,8 +3136,8 @@ alias) levantam `juscraper.core.exceptions.ColetaParcialError` em vez de
 devolver um resultado parcial como se fosse completo. São eles: a divisão
 automática do eSAJ, o `cjpg` do TJSP e do TJMS, o `cjsg` e o `cjpg`
 paginados dos outros tribunais (ver [Paginação](#paginacao)), o
-`listar_comunicacoes` do ComunicaCNJ, o `pesquisa` do PDPJ e o
-`listar_processos` do DataJud.
+`listar_comunicacoes` do ComunicaCNJ, o `listar_diario` do TJSC, o `pesquisa`
+do PDPJ e o `listar_processos` do DataJud.
 
 - `erro.resultado` tem o que foi coletado, sempre como um DataFrame das
   páginas, linhas ou janelas lidas (também quando o erro sobe de um método
@@ -3373,7 +3432,7 @@ Os padrões:
 | Máximo de tentativas | `3` (contando a primeira) | `max_retries=` por chamada |
 | Espera entre tentativas (backoff) | `base_backoff ** attempt` → `2s` e depois `4s` (as esperas ficam entre as tentativas 1→2 e 2→3; a 3ª falha levanta `RetryExhaustedError` sem esperar, e por isso a espera padrão de `8s`, de `2 ** 3`, só aparece com `max_retries >= 4`); cada espera tem o teto de `max_backoff` (300 s) | `base_backoff` e `max_backoff` em `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
 | Conexão mantida aberta (keep-alive) fechada pelo servidor | Um `GET` ou `HEAD` que falha porque o servidor fechou a conexão reaproveitada no momento em que o pedido saía (`requests.ConnectionError` envolvendo `RemoteDisconnected`, `ConnectionResetError` ou `BrokenPipeError`) é repetido uma vez, na hora, sem espera e sem gastar uma tentativa; uma segunda falha seguida segue a linha abaixo. `POST` nunca é repetido | não configurável |
-| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 e da busca do TJSC, do TRF2 e do TRF4 (os dois), JusBR e PDPJ (só tempo esgotado) |
+| Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS, TRF3 da busca e do diário do TJSC e da busca do TRF2 e do TRF4 (os dois), JusBR e PDPJ (só tempo esgotado) |
 | Prazo do pedido | `timeout` limita cada leitura do socket, como no `requests`. O pedido inteiro (conexão, cabeçalhos, corpo e redirecionamentos) também é limitado ao tempo de conexão mais quatro tempos de leitura (`timeout=30` dá 150 s), estendido enquanto a resposta continua chegando a 32 KB/s ou mais; assim, downloads grandes não são cortados. Um servidor que manda a resposta poucos bytes por vez não prende mais o pedido sem fim: passado o prazo, ele levanta `juscraper.core.exceptions.PrazoTotalEsgotadoError`, um `requests.Timeout`, tratado como qualquer tempo esgotado (`retry_on_timeout`, motivo de falha `timeout`). Perfis sem `timeout` declarado usam 60 s | `timeout` em `politica=` (o prazo o acompanha); `timeout=None` desliga os dois |
 | `Retry-After` (segundos) | Respeitado quando presente, com teto de `max_retry_after` (300 s); `inf` e `nan` voltam à espera padrão | `max_retry_after` em `politica=`, nos raspadores com perfis HTTP |
 | `Retry-After` (data HTTP) | Ignorado: volta à espera padrão (#201) | não se aplica |
@@ -3402,7 +3461,10 @@ usam `HTTPScraper`, e os dois seguem a mesma regra:
   tentativa.
 - No `cpopg`, um documento já baixado numa tentativa (a sua página, as
   movimentações e, com `download_pecas=True`, os seus PDFs) não é pedido de
-  novo na tentativa seguinte; no `cposg`, só as movimentações são mantidas.
+  novo na tentativa seguinte; no `cposg`, também não. No
+  TJSP, no TJAL e no TJMS, onde as movimentações do `cposg` vêm à parte e só
+  depois de todos os processos do número abertos, o que ainda estava sem elas
+  é aberto de novo.
 
 O `cjpg` do eSAJ (TJSP e TJMS) aplica a mesma regra de transporte às
 páginas da 2 em diante, com até cinco pedidos por página.

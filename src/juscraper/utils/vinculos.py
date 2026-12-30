@@ -168,12 +168,14 @@ class VinculosLidos(NamedTuple):
     """O que uma fonte disse de um número, com um item por processo ligado.
 
     ``incompletos`` quando ela mostrou só parte deles; ``motivo`` quando uma parte da consulta falhou
-    ou a fonte não tem o número (``nao_encontrado``).
+    ou a fonte não tem o número (``nao_encontrado``). ``passageira`` é o motivo que a pasta de ``retomada``
+    guarda no lugar dele, para pedir o número de novo: o ``nao_encontrado`` de quem só consultou parte da fonte.
     """
 
     vinculos: list[dict[str, Any]]
     incompletos: bool = False
     motivo: str | None = None
+    passageira: str | None = None
 
 
 class FonteDeVinculos(NamedTuple):
@@ -198,11 +200,12 @@ def coletar_vinculos(
     *,
     sleep_time: float,
     encerrar: Callable[[list[LinhasDoItem]], bool] | None = None,
+    segue: Callable[[], bool] | None = None,
 ) -> pd.DataFrame:
     """A tabela dos vínculos de cada número de ``inp`` numa fonte, com a pasta de ``inp.retomada``, se houver.
 
     O número repetido na entrada é consultado uma vez. A falha de um número vira a linha ``nao_informado``
-    com o motivo, sem aviso (:func:`avisar_falhas_dos_vinculos`). ``sleep_time`` e ``encerrar`` são os de
+    com o motivo, sem aviso (:func:`avisar_falhas_dos_vinculos`). ``sleep_time``, ``encerrar`` e ``segue`` são os de
     :class:`~juscraper.utils.consulta_em_lote.LoteDeItens`.
 
     Raises:
@@ -223,7 +226,7 @@ def coletar_vinculos(
         linhas = [_linha_do_vinculo(consulta(numero), vinculo) for vinculo in lidos.vinculos]
         if not linhas or lidos.incompletos or lidos.motivo:
             linhas.append(linha_sem_informacao(consulta(numero), lidos.motivo))
-        return LinhasDoItem(linhas, lidos.motivo)
+        return LinhasDoItem(linhas, lidos.passageira or lidos.motivo)
 
     return coletar_linhas_por_item(
         list(dict.fromkeys(cnj_formatado(numero) for numero in inp.processos)),
@@ -233,6 +236,7 @@ def coletar_vinculos(
                 sem_consulta,
                 sleep_time=sleep_time,
                 encerrar=encerrar,
+                segue=segue,
                 valido=numero_de_processo_valido,
             ),
             tabela_de_vinculos,

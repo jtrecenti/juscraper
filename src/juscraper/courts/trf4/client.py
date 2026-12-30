@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import functools
 from datetime import date
-from typing import Any
+from typing import Any, Literal, overload
 
+from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.sob_demanda import np, pd
 from juscraper.courts._cjsg import CjsgComCatalogos, CjsgScraper, ConstrutorComPastaMixin
 from juscraper.courts._eproc.trf import EprocTRFMixin
@@ -56,6 +57,25 @@ class TRF4Scraper(  # pylint: disable=abstract-method,too-many-ancestors
     _cjpg_parse = staticmethod(functools.partial(ler_cjpg, tribunal=TRIBUNAL_NAME))
     _cjpg_download = staticmethod(PortalDoTRF(TRIBUNAL_NAME, CONTROLADOR, PISO_DATA_JULGAMENTO, _cjpg_parse).baixar)
 
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjsg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjsg(
         self,
         pesquisa: str | None = None,
@@ -108,8 +128,8 @@ class TRF4Scraper(  # pylint: disable=abstract-method,too-many-ancestors
         Returns:
             Uma linha por documento. ``tipo_documento`` traz o tipo como o
                 portal o escreve; ``tipo_decisao``, tirada dele, é
-                ``"acordao"``, ``"monocratica"`` ou, nas decisões da
-                Vice-Presidência, vazia; ``instancia``, do nome do órgão, é
+                ``"acordao"``, ``"monocratica"`` ou, nas decisões e nos
+                despachos da Vice-Presidência, ``"decisao_presidencia"``; ``instancia``, do nome do órgão, é
                 ``"segundo_grau"`` ou ``"turma_recursal"``. Nos acórdãos,
                 ``decisao`` é o parágrafo do resultado, e o texto inteiro vem
                 por :meth:`baixar_acordaos`; nos outros tipos, é o texto da
@@ -175,6 +195,25 @@ class TRF4Scraper(  # pylint: disable=abstract-method,too-many-ancestors
         """
         return tabela_da_retomada(resultados_brutos, self._cjpg_parse, tribunal=self.TRIBUNAL_NAME, metodo="cjpg")
 
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        *,
+        count_only: Literal[True],
+        **kwargs: Any,
+    ) -> TotalDeResultados: ...
+
+    @overload
+    def cjpg(
+        self,
+        pesquisa: str | None = None,
+        paginas: int | np.integer | list | range | None = None,
+        **kwargs: Any,
+    ) -> pd.DataFrame: ...
+
+    @com_count_only
     def cjpg(
         self,
         pesquisa: str | None = None,

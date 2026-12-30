@@ -61,12 +61,14 @@ PERMITIDOS: dict[tuple[str, str], str] = {
     ("courts/tjrs/schemas.py", "InputCJSGTJRS._normalizar_secao"): (
         "a seção é Literal; a chave a leva ao valor do Literal, que recusa o resto"
     ),
+    ("courts/stf/estatisticas.py", "_Tabela.titulo"): "acha a tabela pelo título, lido no arquivo do STF",
     ("courts/tjpr/parse.py", "<módulo>"): "lê a ementa pendente na resposta, não um nome digitado",
     ("courts/tjpr/parse.py", "_ementa_pendente"): "lê a ementa pendente na resposta, não um nome digitado",
 }
 
 #: Campos de lista sem texto solto: ``"Classe.campo" -> motivo``.
 SO_LISTA: dict[str, str] = {
+    "InputListarJusticaEmNumerosCNJ.ano": "anos (int), e o ano solto também vale",
     "InputCJSGTJRO.instancia": "1 ou 2, que o schema confere (int ou str)",
     "InputListarProcessosDataJud.assunto": "códigos TPU (int ou str)",
     "InputContarProcessosDataJud.assunto": "códigos TPU (int ou str)",
@@ -108,10 +110,8 @@ NAO_E_NOME: dict[str, str] = {
     "id_fonte_dados_codex": _ID_DO_PORTAL,
     "id_assunto_judicial": _ID_DO_PORTAL,
     "id_classe": _ID_DO_PORTAL,
-    "id_orgao_julgador": _ID_DO_PORTAL,
-    "id_relator": _ID_DO_PORTAL,
-    "InputCJSGTJRJ.magistrado_codigo": _ID_DO_PORTAL,
-    "InputCJSGTJRJ.orgao_codigo": _ID_DO_PORTAL,
+    "InputPesquisaPdpj.id_orgao_julgador": _ID_DO_PORTAL,
+    "InputContarPdpj.id_orgao_julgador": _ID_DO_PORTAL,
     "InputCJSGTJRS.assunto": _ID_DO_PORTAL,
     "InputCJSGTJPE.classe": "código do CNJ, conferido na lista do formulário",
     "InputCJSGTJPE.assunto": "código do CNJ, conferido na lista do formulário",

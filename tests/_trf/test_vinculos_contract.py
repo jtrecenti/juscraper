@@ -12,6 +12,7 @@ from juscraper.courts._trf.vinculos_parse import LIMITE_DA_BUSCA, derivados_da_b
 from juscraper.schemas import OutputVinculos
 from tests._helpers import linhas_com_none, trocar, urls_enviadas, valores_das_linhas
 from tests._trf._vinculos import DERIVADO, PRINCIPAL, URLS, campos_da_busca, pagina, registrar_portal
+from tests.trf5 import _pje1x as pje1x
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -19,6 +20,13 @@ SIGLAS = ("trf5", "tjpe")
 OUTRO = "0058457-31.2025.4.05.8000"
 CLASSES = {"trf5": "EMBARGOS À EXECUÇÃO FISCAL", "tjpe": "EMBARGOS À EXECUÇÃO"}
 CONTAGEM = "1 resultados encontrados"
+
+
+def _ausente_no_1x(captcha, uf: str) -> None:
+    """O PJe 1.x da seção ``uf``, onde o TRF5 procura o número que o 2.x não acha, também não o tem."""
+    captcha.resposta = [pje1x.CODIGO]
+    pje1x.formulario(uf)
+    pje1x.buscas("busca_vazia", uf=uf)
 
 
 @pytest.mark.parametrize("sigla", SIGLAS)
@@ -77,7 +85,8 @@ def test_referencia_ao_proprio_numero_nao_e_vinculo():
 
 
 @responses.activate
-def test_numero_que_a_busca_nao_acha_ainda_mostra_os_derivados():
+def test_numero_que_a_busca_nao_acha_ainda_mostra_os_derivados(txtcaptcha_falso):
+    _ausente_no_1x(txtcaptcha_falso, "ce")
     registrar_portal("trf5", ausentes=frozenset({PRINCIPAL["trf5"]}))
 
     with pytest.warns(UserWarning, match=rf"{PRINCIPAL['trf5']}: nao_encontrado"):
@@ -89,9 +98,26 @@ def test_numero_que_a_busca_nao_acha_ainda_mostra_os_derivados():
     assert URLS["trf5"][1] not in [url.split("?")[0] for url in urls_enviadas()]
 
 
+@responses.activate
+def test_numero_que_so_o_1x_tem_mostra_so_os_derivados_do_2x(txtcaptcha_falso):
+    txtcaptcha_falso.resposta = [pje1x.CODIGO]
+    pje1x.formulario()
+    pje1x.buscas("busca")
+    registrar_portal(
+        "trf5", ausentes=frozenset({pje1x.PROCESSO}), com_derivados=frozenset({pje1x.PROCESSO})
+    )
+
+    df = jus.scraper("trf5").vinculos(pje1x.PROCESSO)
+
+    assert valores_das_linhas(df, ["situacao", "processo_vinculado", "motivo_falha"]) == [
+        ["vinculado", DERIVADO["trf5"], None]
+    ]
+
+
 @pytest.mark.parametrize("sigla", SIGLAS)
 @responses.activate
-def test_numero_que_a_consulta_nao_tem_sai_nao_encontrado(sigla):
+def test_numero_que_a_consulta_nao_tem_sai_nao_encontrado(sigla, txtcaptcha_falso):
+    _ausente_no_1x(txtcaptcha_falso, "al")
     registrar_portal(sigla, ausentes=frozenset({OUTRO}))
 
     with pytest.warns(UserWarning, match=rf"^{sigla.upper()}Scraper\.vinculos: .*{OUTRO}: nao_encontrado.*segredo"):
