@@ -11,6 +11,7 @@ from datetime import date
 import pytest
 
 import juscraper as jus
+from juscraper.common.exceptions import BuscaIncompletaWarning
 from tests.tjba._cjsg_auto_chunk_contract import HOJE, POR_PAGINA, TETO, _decisoes, _portal
 
 # O aviso da primeira divisão tem teste próprio; nos demais é esperado.
@@ -24,7 +25,8 @@ def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao(portal):
     with pytest.warns(UserWarning, match=r"em 1 dia, .*passam dos 15 primeiros.*: 2025-12-29 \(19\)") as avisos:
         df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=POR_PAGINA)
 
-    assert len(avisos) == 3  # o das monocráticas do PJe, o da primeira divisão e o do dia acima do teto
+    # O das monocráticas do PJe, o da primeira divisão e o do dia acima do teto.
+    assert sum(aviso.category is not BuscaIncompletaWarning for aviso in avisos) == 3
     # O dia 30 inteiro (1 decisão) e as 15 primeiras do dia 29, da janela mais recente para a mais antiga.
     assert len(df) == 16
     assert df["data_publicacao"].is_monotonic_decreasing

@@ -460,6 +460,8 @@ filterwarnings = [
     "ignore::juscraper.common.exceptions.EscoposDiferentesWarning",
     # O cjsg do TJMT só de acórdãos e o do TJBA com termo avisam das monocráticas que ficam de fora; os testes o capturam.
     "ignore::juscraper.common.exceptions.MonocraticasDeForaWarning",
+    # O cjsg avisa do período em que a busca do portal tem poucas decisões (LACUNAS_CJSG); os testes o capturam.
+    "ignore::juscraper.common.exceptions.BuscaIncompletaWarning",
     # O cjsg do TJSC e do TJRN com termo na ementa avisa dos tipos sem ementa; os testes do aviso o capturam.
     "ignore::juscraper.common.exceptions.TermoSoNaEmentaWarning",
 ]

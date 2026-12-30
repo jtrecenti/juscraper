@@ -32,6 +32,7 @@ from ...common.avisos import avisar
 from ...common.celula import texto_da_celula
 from ...common.contagem_previa import TotalDeResultados, avisar_se_inexato
 from ...common.escopo import EscopoDoCjsg
+from ...common.lacunas import LacunaDaBusca, avisar_lacunas
 from ...core.base import PastaDeDownloadMixin
 from ...core.failures import EntradaInvalidaError
 from ...core.http import HTTPScraper, RequestPolicy
@@ -177,6 +178,8 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         procura="inteiro teor",
         padrao={"tipo_decisao": "acordao"},
     )
+    #: Os períodos em que o ``cjsg`` do portal tem poucas decisões: a busca que alcança um deles avisa.
+    LACUNAS_CJSG: ClassVar[tuple[LacunaDaBusca, ...]] = ()
     FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset()
     CPOSG_PATH: ClassVar[str]
     TURMAS_RECURSAIS_NO_CPOSG: ClassVar[bool] = True
@@ -273,6 +276,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         inp, janelas = _janelas.dividir_em_janelas(
             busca, classe=type(self).__name__, pesquisa=pesquisa, paginas=paginas, kwargs=kwargs,
         )
+        self._avisar_lacunas(busca, inp)
         resultado = self._executar_busca(busca, inp, janelas, intervalo=intervalo)
         if isinstance(resultado, TotalDeResultados):
             return avisar_se_inexato(f"{type(self).__name__}.{busca.endpoint}(count_only=True)", resultado)
@@ -496,7 +500,13 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
             max_anos=_janelas.ESAJ_JANELA_ANOS,
             origem_mensagem="O eSAJ",
         )
+        self._avisar_lacunas(busca, inp)
         return _janelas.baixar_entrada(busca, inp, tribunal=self.tribunal_name, diretorio=diretorio)
+
+    def _avisar_lacunas(self, busca: BuscaDoEsaj, inp: BaseModel) -> None:
+        """Avisa do período com poucas decisões, também na contagem; as ``LACUNAS_CJSG`` não valem para o ``cjpg``."""
+        if busca.endpoint == "cjsg":
+            avisar_lacunas(self.tribunal_name, self.LACUNAS_CJSG, inp)
 
     def _cjsg_baixar(
         self, inp: InputCJSGEsajBase, retomada: Retomada | None, diretorio: str | Path | None = None

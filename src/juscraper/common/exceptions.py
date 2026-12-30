@@ -10,6 +10,15 @@ class ContagemInexataWarning(UserWarning):
     """
 
 
+class BuscaIncompletaWarning(UserWarning):
+    """Aviso de que a busca alcança um período em que a busca do portal tinha poucas decisões ou nenhuma.
+
+    Sai no ``cjsg`` dos tribunais com ``LACUNAS_CJSG`` e do STM, no ``cjpg`` do TJTO e no ``listar_decisoes`` do
+    Falcão, com a data da medição, uma vez por chamada. Subclasse de ``UserWarning``, para silenciar só este aviso:
+    ``warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)``.
+    """
+
+
 class EscoposDiferentesWarning(UserWarning):
     """Aviso de que ``jus.cjsg`` junta tribunais que buscam conjuntos diferentes de decisões.
 
