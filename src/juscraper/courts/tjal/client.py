@@ -25,9 +25,9 @@ class TJALScraper(EsajCposgScraper, EsajAcordaoScraper):
         LacunaDaBusca(
             inicio=date(2026, 9, 30),
             fim=None,
-            medida_em=date(2026, 12, 29),
-            texto="não havia acórdão com a palavra 'recurso' julgado de outubro de 2026 em diante; em novembro de "
-            "2025, eram 9.031 acórdãos ao todo. A última publicação era de 29/09/2026",
+            medida_em=date(2026, 12, 27),
+            texto="a última publicação era de 29/09/2026, e não havia acórdão julgado em novembro; no mesmo mês de "
+            "2025, eram 9.031",
             data="publicacao",
         ),
     )

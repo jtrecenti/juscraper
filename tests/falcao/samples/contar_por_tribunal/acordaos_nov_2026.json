@@ -1,0 +1,206 @@
+{
+ "filtrosDisponiveis": [
+  {
+   "colecao": null,
+   "nomeDoFiltro": "colecao",
+   "nomeWeb": "Coleção",
+   "ordem": 1,
+   "valoresFiltro": [
+    {
+     "valor": "acordaos",
+     "valorWeb": "Acórdãos",
+     "quantidade": 153073,
+     "valorBalao": "Acórdãos"
+    },
+    {
+     "valor": "recursorevista",
+     "valorWeb": "Admissibilidade de Recurso de Revista",
+     "quantidade": 35721,
+     "valorBalao": "Admissibilidade de Recurso de Revista"
+    },
+    {
+     "valor": "decisoesmonocraticas",
+     "valorWeb": "Decisões Monocráticas",
+     "quantidade": 128428,
+     "valorBalao": "Decisões Monocráticas"
+    },
+    {
+     "valor": "precedentes",
+     "valorWeb": "Precedentes",
+     "quantidade": 24,
+     "valorBalao": "Precedentes"
+    },
+    {
+     "valor": "sentencas",
+     "valorWeb": "Sentenças",
+     "quantidade": 338943,
+     "valorBalao": "Sentenças"
+    }
+   ]
+  },
+  {
+   "colecao": "acordaos",
+   "nomeDoFiltro": "tribunal",
+   "nomeWeb": "Tribunal",
+   "ordem": 20,
+   "valoresFiltro": [
+    {
+     "valor": "TST",
+     "valorWeb": "TST",
+     "quantidade": 20001,
+     "valorBalao": "Tribunal Superior do Trabalho"
+    },
+    {
+     "valor": "TRT1",
+     "valorWeb": "TRT1",
+     "quantidade": 19184,
+     "valorBalao": "Tribunal Regional do Trabalho da 1ª Região"
+    },
+    {
+     "valor": "TRT2",
+     "valorWeb": "TRT2",
+     "quantidade": 30654,
+     "valorBalao": "Tribunal Regional do Trabalho da 2ª Região"
+    },
+    {
+     "valor": "TRT3",
+     "valorWeb": "TRT3",
+     "quantidade": 11358,
+     "valorBalao": "Tribunal Regional do Trabalho da 3ª Região"
+    },
+    {
+     "valor": "TRT4",
+     "valorWeb": "TRT4",
+     "quantidade": 10709,
+     "valorBalao": "Tribunal Regional do Trabalho da 4ª Região"
+    },
+    {
+     "valor": "TRT5",
+     "valorWeb": "TRT5",
+     "quantidade": 6557,
+     "valorBalao": "Tribunal Regional do Trabalho da 5ª Região"
+    },
+    {
+     "valor": "TRT6",
+     "valorWeb": "TRT6",
+     "quantidade": 4639,
+     "valorBalao": "Tribunal Regional do Trabalho da 6ª Região"
+    },
+    {
+     "valor": "TRT7",
+     "valorWeb": "TRT7",
+     "quantidade": 3211,
+     "valorBalao": "Tribunal Regional do Trabalho da 7ª Região"
+    },
+    {
+     "valor": "TRT8",
+     "valorWeb": "TRT8",
+     "quantidade": 2325,
+     "valorBalao": "Tribunal Regional do Trabalho da 8ª Região"
+    },
+    {
+     "valor": "TRT9",
+     "valorWeb": "TRT9",
+     "quantidade": 7198,
+     "valorBalao": "Tribunal Regional do Trabalho da 9ª Região"
+    },
+    {
+     "valor": "TRT10",
+     "valorWeb": "TRT10",
+     "quantidade": 2295,
+     "valorBalao": "Tribunal Regional do Trabalho da 10ª Região"
+    },
+    {
+     "valor": "TRT11",
+     "valorWeb": "TRT11",
+     "quantidade": 1956,
+     "valorBalao": "Tribunal Regional do Trabalho da 11ª Região"
+    },
+    {
+     "valor": "TRT12",
+     "valorWeb": "TRT12",
+     "quantidade": 3549,
+     "valorBalao": "Tribunal Regional do Trabalho da 12ª Região"
+    },
+    {
+     "valor": "TRT13",
+     "valorWeb": "TRT13",
+     "quantidade": 1937,
+     "valorBalao": "Tribunal Regional do Trabalho da 13ª Região"
+    },
+    {
+     "valor": "TRT14",
+     "valorWeb": "TRT14",
+     "quantidade": 0,
+     "valorBalao": "Tribunal Regional do Trabalho da 14ª Região"
+    },
+    {
+     "valor": "TRT15",
+     "valorWeb": "TRT15",
+     "quantidade": 15054,
+     "valorBalao": "Tribunal Regional do Trabalho da 15ª Região"
+    },
+    {
+     "valor": "TRT16",
+     "valorWeb": "TRT16",
+     "quantidade": 0,
+     "valorBalao": "Tribunal Regional do Trabalho da 16ª Região"
+    },
+    {
+     "valor": "TRT17",
+     "valorWeb": "TRT17",
+     "quantidade": 2488,
+     "valorBalao": "Tribunal Regional do Trabalho da 17ª Região"
+    },
+    {
+     "valor": "TRT18",
+     "valorWeb": "TRT18",
+     "quantidade": 3586,
+     "valorBalao": "Tribunal Regional do Trabalho da 18ª Região"
+    },
+    {
+     "valor": "TRT19",
+     "valorWeb": "TRT19",
+     "quantidade": 1101,
+     "valorBalao": "Tribunal Regional do Trabalho da 19ª Região"
+    },
+    {
+     "valor": "TRT20",
+     "valorWeb": "TRT20",
+     "quantidade": 956,
+     "valorBalao": "Tribunal Regional do Trabalho da 20ª Região"
+    },
+    {
+     "valor": "TRT21",
+     "valorWeb": "TRT21",
+     "quantidade": 1434,
+     "valorBalao": "Tribunal Regional do Trabalho da 21ª Região"
+    },
+    {
+     "valor": "TRT22",
+     "valorWeb": "TRT22",
+     "quantidade": 730,
+     "valorBalao": "Tribunal Regional do Trabalho da 22ª Região"
+    },
+    {
+     "valor": "TRT23",
+     "valorWeb": "TRT23",
+     "quantidade": 1322,
+     "valorBalao": "Tribunal Regional do Trabalho da 23ª Região"
+    },
+    {
+     "valor": "TRT24",
+     "valorWeb": "TRT24",
+     "quantidade": 815,
+     "valorBalao": "Tribunal Regional do Trabalho da 24ª Região"
+    },
+    {
+     "valor": "CSJT",
+     "valorWeb": "CSJT",
+     "quantidade": 14,
+     "valorBalao": "Conselho Superior da Justiça do Trabalho"
+    }
+   ]
+  }
+ ]
+}

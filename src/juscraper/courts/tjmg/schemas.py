@@ -7,6 +7,7 @@ from typing import Annotated, Any, ClassVar, Literal
 from pydantic import AfterValidator, Field, model_validator
 
 from ...common.avisos import avisar
+from ...common.cnj import cnj_formatado
 from ...common.identidade import ImpressaoNaIdentidade
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
@@ -26,7 +27,7 @@ from ...schemas import (
     SearchBase,
     TabelaDeEntrada,
 )
-from ...schemas.cjsg import Instancia, TipoDaDecisao, exigir_algum_criterio, informado
+from ...schemas.cjsg import Instancia, TipoDaDecisao, avisar_numero_no_termo, exigir_algum_criterio, informado
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from .acervos import ACERVOS
@@ -53,6 +54,14 @@ _BASES_COM_COMARCA = frozenset(base for base, acervo in ACERVOS.items() if acerv
 _SO_DOS_ACORDAOS = ("data_julgamento_inicio", "data_julgamento_fim", "classe", "assunto")
 
 
+# O padrão, em texto, dos campos que sempre têm valor: só fora dele o filtro conta como informado.
+_PADRAO = {"modo_busca": "todas", "pesquisar_por": "ementa", "order_by": "2", "auto_chunk": "True"}
+_FILTROS_DA_BUSCA = (
+    "pesquisa", "comarca", "orgao_julgador", "relator", *_SO_DOS_ACORDAOS,
+    "data_publicacao_inicio", "data_publicacao_fim",
+)
+
+
 def _exigir_termo(rotulo: str, pesquisa: str) -> None:
     exigir_algum_criterio(rotulo, 'O portal recusa a busca sem termo ("Informe o(a) Palavra.").', pesquisa=pesquisa)
 
@@ -77,6 +86,12 @@ class InputCJSGTJMG(
         default="todas",
         description="Fora dos acórdãos: ``todas`` as palavras, ``qualquer`` uma delas (não no PJe) ou a ``frase`` "
         "exata.",
+    )
+    numero_processo: Annotated[str | None, NumeroDeProcessoConferido(), AfterValidator(cnj_formatado)] = Field(
+        default=None,
+        description="Número CNJ, com ou sem a máscara: traz todos os acórdãos do processo. É outra pesquisa do portal, "
+        "que não aceita termo nem outro filtro; passe ``pesquisa=\"\"``. ``tamanho_pagina`` e ``auto_chunk`` não têm "
+        "efeito nela.",
     )
     comarca: UmNome = Field(
         default=None, description=f"Só nas turmas recursais: nome, {PELO_NOME_DA_OPCAO}, como ``Uberlândia``."
@@ -116,11 +131,27 @@ class InputCJSGTJMG(
 
     @model_validator(mode="after")
     def _filtros_da_base(self) -> InputCJSGTJMG:
-        if self.base == "acordaos":
+        if self.numero_processo is not None:
+            self._conferir_so_o_numero()
+        elif self.base == "acordaos":
             self._conferir_acordaos()
         else:
             self._conferir_outra_base()
         return self
+
+    def _conferir_so_o_numero(self) -> None:
+        if self.base != "acordaos":
+            raise ValueError(f"numero_processo só vale na busca de acórdãos, e não em base={self.base!r}.")
+        filtros = [nome for nome in _FILTROS_DA_BUSCA if informado(getattr(self, nome))]
+        filtros += [nome for nome in ("modo_busca", "pesquisar_por", "order_by") if not self._no_padrao(nome)]
+        if filtros:
+            raise ValueError(
+                f"a pesquisa por número do TJMG não aceita {', '.join(filtros)}: use numero_processo sozinho, com "
+                'pesquisa="".'
+            )
+
+    def _no_padrao(self, nome: str) -> bool:
+        return str(getattr(self, nome)) == _PADRAO[nome]
 
     def _conferir_acordaos(self) -> None:
         # As turmas têm só a data de publicação, exigem termo, não filtram classe nem assunto e repetem documentos:
@@ -133,6 +164,9 @@ class InputCJSGTJMG(
             )
         if informado(self.comarca) or self.modo_busca != "todas":
             raise ValueError("comarca e modo_busca não existem na busca de acórdãos; veja base=.")
+        avisar_numero_no_termo(
+            "TJMG cjsg", self.pesquisa, "O portal o procura nas palavras da decisão, e a busca volta vazia."
+        )
         # Sondagem de 30/11/2026: sem palavras, o captcha valida e a busca volta
         # ao formulario com "Informe o(a) Criterio de pesquisa "palavras". ...
         # * pelo menos um dos campos e obrigatorio."; as datas nao estao no grupo.
@@ -149,11 +183,7 @@ class InputCJSGTJMG(
 
     def _filtros_que_a_base_nao_tem(self) -> list[str]:
         ausentes = _SO_DOS_ACORDAOS + (() if self.base in _BASES_COM_COMARCA else ("comarca", "orgao_julgador"))
-        fora_do_padrao = [
-            nome
-            for nome, padrao in (("pesquisar_por", "ementa"), ("order_by", "2"), ("auto_chunk", "True"))
-            if str(getattr(self, nome)) != padrao
-        ]
+        fora_do_padrao = [nome for nome in ("pesquisar_por", "order_by", "auto_chunk") if not self._no_padrao(nome)]
         return [nome for nome in ausentes if informado(getattr(self, nome))] + fora_do_padrao
 
     def _conferir_outra_base(self) -> None:

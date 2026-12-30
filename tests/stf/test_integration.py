@@ -135,6 +135,15 @@ def test_listar_estatisticas_ao_vivo(stf, serie, indicador, ano, total):
     assert df.loc[(df["indicador"] == indicador) & (df["ano"] == ano), "n"].sum() == pytest.approx(total, rel=0.02)
 
 
+def test_listar_noticias_ao_vivo(stf):
+    """O julgamento da ADI 3510 (células-tronco) acabou em 29/05/2008; o termo é procurado na semana inteira."""
+    df = stf.listar_noticias("ADI 3510", data_publicacao_inicio="26/05/2008", data_publicacao_fim="30/05/2008")
+
+    assert len(df) >= 3
+    assert df["texto"].str.contains("3510").any()
+    assert df["data_publicacao"].astype(str).between("2008-05-26", "2008-05-30").all()
+
+
 def test_consultar_processos_ao_vivo(stf):
     """A ADI 4, encerrada: as cinco abas batem com o sample, e o incidente que não existe sai numa linha."""
     with pytest.warns(UserWarning, match="nao_encontrado"):

@@ -120,6 +120,7 @@ NAO_E_NOME: dict[str, str] = {
     "InputListarProcessosDataJud.tribunal": _CONFERIDO,
     "InputContarProcessosDataJud.tribunal": _CONFERIDO,
     "InputListarDecisoesFalcao.colecao": _CONFERIDO,
+    "InputContarPorTribunalFalcao.colecao": _CONFERIDO,
     "InputListarDecisoesFalcao.ordenacao": _CONFERIDO,
     "InputCJSGTSE.tribunal": _CONFERIDO,
     "InputCJSGTJGO.id_instancia": _CONFERIDO,

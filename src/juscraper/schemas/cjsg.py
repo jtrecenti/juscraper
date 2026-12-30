@@ -8,6 +8,7 @@ from typing import ClassVar, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from ..common.avisos import avisar
+from ..common.cnj import numero_de_processo_valido
 from ..common.escopo import EscopoDoCjsg
 from ..common.texto import sem_acento
 from .mixins import OutputRelatoriaMixin, PaginasMixin
@@ -113,6 +114,21 @@ def informado(valor: object) -> bool:
     if isinstance(valor, str):
         return bool(valor.strip())
     return bool(valor)
+
+
+def avisar_numero_no_termo(rotulo: str, pesquisa: str, conduta: str) -> None:
+    """Avisa quando ``pesquisa`` é só um número CNJ, no portal que tem campo próprio para ele (``numero_processo``).
+
+    O termo é procurado no texto da decisão, que pode não citar o próprio número: a busca volta vazia, e o processo
+    passa por ausente. O número no meio de outras palavras não avisa: quem o escreve procura as decisões que o citam.
+
+    Args:
+        rotulo: Tribunal e endpoint, como ``"TJPR cjsg"``.
+        pesquisa: O termo da busca, com ou sem aspas.
+        conduta: O que o portal faz com o número no termo, para a mensagem.
+    """
+    if numero_de_processo_valido(pesquisa.strip().strip("\"“”")):
+        avisar(f"{rotulo}: o termo da busca é um número de processo. {conduta} Para achá-lo, use numero_processo.")
 
 
 def exigir_algum_criterio(rotulo: str, exigencia: str, **criterios: object) -> None:
@@ -232,6 +248,7 @@ __all__ = [
     "OutputCJSGBase",
     "SearchBase",
     "TipoDaDecisao",
+    "avisar_numero_no_termo",
     "exigir_algum_criterio",
     "exigir_alguma_ligada",
     "informado",

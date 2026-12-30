@@ -93,7 +93,7 @@ class TJPIScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
             fim=None,
             medida_em=date(2026, 12, 27),
             texto="quase não havia decisões publicadas de julho de 2026 em diante: com a palavra 'recurso', "
-            "91 em novembro, contra 1.715 no mesmo mês de 2025",
+            "91 em novembro, contra 1.715 no mesmo mês de 2025 e 3.684 no de 2024",
             data="publicacao",
         ),
     )

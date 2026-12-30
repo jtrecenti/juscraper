@@ -49,6 +49,45 @@ facetas[facetas["faceta"] == "ministro_facet"]
   tribunal registra 11.421. Use a contagem para dimensionar a coleta, e a estatística
   do STF para dizer quantos acórdãos o tribunal publicou num ano.
 
+## Uma linha pode valer por várias decisões
+
+O STF junta decisões iguais numa linha só. A linha é a de um dos processos, e as
+decisões dos outros ficam numa lista dentro dela, "no mesmo sentido". Duas colunas
+mostram a lista:
+
+- `n_decisoes`: quantas decisões a linha reúne, contando a dela. É `1` na linha sem
+  lista.
+- `processos_mesmo_sentido`: os outros processos, como `["ARE 1439105 AgR"]`.
+
+O texto do portal, com a data, o relator e a publicação de cada decisão, continua em
+`documental_acordao_mesmo_sentido_lista_texto` e, nas monocráticas, em
+`documental_decisao_mesmo_sentido_lista_texto`.
+
+```python
+df = stf.listar_decisoes('"ARE 1439105"')
+
+df["n_decisoes"].sum()     # as decisões; len(df) conta as linhas
+
+# As linhas de um processo, também quando ele só está na lista de outro.
+numero = "ARE 1439105"
+na_linha = df["processo"].str.startswith(numero)
+na_lista = df["processos_mesmo_sentido"].map(lambda lista: any(p.startswith(numero) for p in lista))
+df[na_linha | na_lista]
+```
+
+- **O aviso.** Quando a busca traz linhas assim, sai um
+  `LinhaComVariasDecisoesWarning`, com o número de linhas e de decisões. Para
+  silenciá-lo, use `warnings.filterwarnings("ignore", category=...)`, com a classe
+  importada de `juscraper.courts.stf.exceptions`.
+- **Somar não conta em dobro, no que medimos.** Em 28/12/2026, das 781 decisões
+  que estavam nas listas de 8 buscas por número de processo, nenhuma tinha linha
+  própria nem se repetia em outra lista.
+- **`contar_decisoes` e `listar_facetas` contam linhas.** O portal não dá o total com
+  as listas. Para tê-lo, é preciso coletar e somar `n_decisoes`.
+- **A soma pode não chegar à estatística do STF.** No 1º semestre de 2025, a busca
+  tinha 5.191 linhas de acórdãos, e o tribunal informa 11.353 decisões colegiadas.
+  Não medimos quanto dessa diferença vem das listas.
+
 ## Operadores da busca
 
 O juscraper traduz os operadores que o portal traduz: `e`, `ou` e `não` entre as
@@ -444,6 +483,34 @@ informativos[recente & tributario & (informativos["repercussao_geral"] == "Sim")
 - **O que falta na fonte.** Onze números não estão na planilha (124, 139, 154, 169,
   184, 199, 420, 447, 653, 683 e 685), e um julgado está sem data (RE 1.417.155).
   O mesmo processo pode aparecer em vários informativos.
+
+## Notícias
+
+`listar_noticias` traz as notícias do portal do STF, com o texto inteiro, da mais nova
+para a mais antiga. A primeira é de 22/01/2001; em 27/12/2026, eram 65.550.
+
+```python
+sobre_a_adi = stf.listar_noticias("ADI 3510")
+
+de_maio = stf.listar_noticias(data_publicacao_inicio="01/05/2008", data_publicacao_fim="31/05/2008")
+```
+
+- **Como o termo é procurado.** As palavras têm de aparecer inteiras e seguidas, no título,
+  no resumo ou no texto, sem diferença de acento, caixa nem pontuação: `"ADI 3510"` acha
+  `(ADI) 3510` e `ADI 3.510`. O portal só sabe procurar as palavras soltas; o raspador baixa
+  o que ele acha e tira o que sobra. Por isso, vêm mais notícias do que saem na tabela.
+- **Ordinal pede período.** Para o portal, "1ª Turma" e "1a Turma" são buscas diferentes, e
+  as notícias usam as duas grafias. O raspador pede só o número e confere aqui, sem perder
+  nenhuma, mas baixa muito mais: 9.215 notícias para `"1ª Turma"` no portal inteiro (93
+  pedidos, em 29/12/2026). Com o período, são poucos.
+- **Vários processos numa frase.** `"ADPF 931"` não acha `(ADPFs) 930 e 931`. Para não
+  perder esses casos, procure só o número (`"931"`) e confira o que veio.
+- **Sem termo, informe o período.** Vêm 100 notícias por pedido. Um trimestre de 2021 levou
+  10 segundos (573 notícias, 6 pedidos); o portal inteiro são mais de 650 pedidos, cerca de
+  20 minutos no intervalo padrão.
+- **A agenda do presidente vem junto.** O portal a publicava como notícia, desde 2001. Em
+  2021, cada compromisso é um item, muitos só com o título "Despachos." e sem texto: 147
+  das 573 do último trimestre. Tire essas linhas antes de contar notícias.
 
 ## Estatísticas oficiais
 

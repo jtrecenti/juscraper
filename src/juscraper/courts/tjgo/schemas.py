@@ -6,6 +6,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
+from ...common.avisos import avisar
 from ...schemas import (
     CountOnlyMixin,
     DataPublicacaoMixin,
@@ -19,6 +20,7 @@ from ...schemas import (
 from ...schemas.cjsg import Instancia, InstanciasMixin, exigir_algum_criterio
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 from ...schemas.types import _id_como_texto
+from .exceptions import AcervoIncompletoWarning
 
 # Os códigos dos seletores vão ao POST como texto; o inteiro também é aceito.
 _CODIGO = BeforeValidator(_id_como_texto, json_schema_input_type=int | str)
@@ -128,6 +130,16 @@ class InputCJSGTJGO(SearchBase, InstanciasMixin, DataPublicacaoMixin, CountOnlyM
                 f"com {' e '.join(self.instancias)} e id_area={area}. "
                 f"Use 0 (todos) ou um de: {', '.join(sorted(aceitos, key=int))}."
             )
+        return self
+
+    @model_validator(mode="after")
+    def _avisa_do_acervo_incompleto(self) -> Self:
+        avisar(
+            "TJGO: a busca do portal só tem uma parte das decisões do tribunal. Em 28/12/2026, não tinha nenhuma das "
+            "13 que procuramos pelo número do processo, julgadas em junho de 2024 e em novembro de 2026. A busca vazia "
+            "não prova que não há decisão, e a contagem por período não mede quanto o tribunal julgou.",
+            AcervoIncompletoWarning,
+        )
         return self
 
 

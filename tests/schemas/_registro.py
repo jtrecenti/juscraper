@@ -175,6 +175,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "baixar_acordaos"): ("juscraper.courts.stf.schemas", "InputBaixarAcordaosSTF"),
     ("stf", "listar_estatisticas"): ("juscraper.courts.stf.schemas", "InputListarEstatisticasSTF"),
     ("stf", "listar_informativos"): ("juscraper.courts.stf.schemas", "InputListarInformativosSTF"),
+    ("stf", "listar_noticias"): ("juscraper.courts.stf.schemas", "InputListarNoticiasSTF"),
     ("stf", "listar_audiencias"): ("juscraper.courts.stf.audiencias_schemas", "InputListarAudienciasSTF"),
     ("stf", "baixar_documentos_audiencias"): (
         "juscraper.courts.stf.audiencias_schemas", "InputBaixarDocumentosAudienciasSTF",
@@ -226,6 +227,7 @@ EXPECTED_AGGREGATOR_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         "InputListarComunicacoesComunicaCNJ",
     ),
     ("falcao", "listar_decisoes"): ("juscraper.aggregators.falcao.schemas", "InputListarDecisoesFalcao"),
+    ("falcao", "contar_por_tribunal"): ("juscraper.aggregators.falcao.schemas", "InputContarPorTribunalFalcao"),
     ("pdpj", "auth"): ("juscraper.aggregators.pdpj.schemas", "InputAuthPdpj"),
     ("pdpj", "auth_govbr"): ("juscraper.aggregators.pdpj.schemas", "InputAuthGovbrPdpj"),
     ("pdpj", "cpopg"): ("juscraper.aggregators.pdpj.schemas", "InputCnjPdpj"),
@@ -322,6 +324,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("stf", "baixar_acordaos"): ("juscraper.courts.stf.schemas", "OutputBaixarAcordaosSTF"),
     ("stf", "listar_estatisticas"): ("juscraper.courts.stf.schemas", "OutputListarEstatisticasSTF"),
     ("stf", "listar_informativos"): ("juscraper.courts.stf.schemas", "OutputListarInformativosSTF"),
+    ("stf", "listar_noticias"): ("juscraper.courts.stf.schemas", "OutputListarNoticiasSTF"),
     ("stf", "listar_audiencias"): ("juscraper.courts.stf.audiencias_schemas", "OutputListarAudienciasSTF"),
     ("stf", "baixar_documentos_audiencias"): (
         "juscraper.courts.stf.audiencias_schemas", "OutputBaixarDocumentosAudienciasSTF",
@@ -368,6 +371,7 @@ EXPECTED_AGGREGATOR_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         "OutputListarComunicacoesComunicaCNJ",
     ),
     ("falcao", "listar_decisoes"): ("juscraper.aggregators.falcao.schemas", "OutputListarDecisoesFalcao"),
+    ("falcao", "contar_por_tribunal"): ("juscraper.aggregators.falcao.schemas", "OutputContarPorTribunalFalcao"),
     ("pdpj", "cpopg"): ("juscraper.aggregators.pdpj.schemas", "OutputCpopgPdpj"),
     ("pdpj", "existe"): ("juscraper.aggregators.pdpj.schemas", "OutputExistePdpj"),
     ("pdpj", "documentos"): ("juscraper.aggregators.pdpj.schemas", "OutputDocumentosPdpj"),
@@ -591,8 +595,9 @@ def _valor_neutro(anotacao: object) -> Any:
 
 #: Campos opcionais que o payload minimo informa assim mesmo: a busca sem termo
 #: nem filtro e recusada no schema do portal que exige um criterio (cjpg do eSAJ),
-#: e o DataJud exige ``tribunal`` ou ``numero_processo`` para escolher o alias.
-_SEMPRE_INFORMADOS = frozenset({"pesquisa", "numero_processo"})
+#: e o DataJud, que não tem ``pesquisa``, exige ``tribunal`` ou ``numero_processo``
+#: para escolher o alias. Com ``pesquisa``, o número fica de fora: o TJMG recusa os dois juntos.
+_SEMPRE_INFORMADOS = ("pesquisa", "numero_processo")
 
 
 def _tipo_do_campo(info: FieldInfo) -> object:
@@ -604,8 +609,9 @@ def _tipo_do_campo(info: FieldInfo) -> object:
 
 def payload_minimo(schema: type[BaseModel]) -> dict[str, Any]:
     """Valores neutros para os campos obrigatorios de ``schema`` (Input ou Output), e o termo da busca."""
+    informado = next((nome for nome in _SEMPRE_INFORMADOS if nome in schema.model_fields), None)
     return {
         nome: _VALORES_POR_NOME[nome] if nome in _VALORES_POR_NOME else _valor_neutro(_tipo_do_campo(info))
         for nome, info in schema.model_fields.items()
-        if info.is_required() or nome in _SEMPRE_INFORMADOS
+        if info.is_required() or nome == informado
     }

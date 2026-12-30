@@ -1,13 +1,14 @@
 """Schemas da busca de decisões, do PDF dos acórdãos e das peças do STF."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, ClassVar, Literal, Self
 
 from pydantic import ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from ...common.identidade import ImpressaoNaIdentidade
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
+from ...common.texto import palavras
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
@@ -115,6 +116,9 @@ class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPu
     decisao_texto: str | None = None
     inteiro_teor: str | None = None
     inteiro_teor_url: str | None = None
+    # A decisão da linha e as da lista "no mesmo sentido", que o portal não mostra em linha própria.
+    n_decisoes: int
+    processos_mesmo_sentido: list[str]
 
 
 class InputBaixarAcordaosSTF(DiretorioMixin, RetomadaMixin):
@@ -202,6 +206,40 @@ class OutputListarEstatisticasSTF(SaidaAberta):
     resultado: str | None = None
     n: int
     ano_em_curso: bool
+
+
+class InputListarNoticiasSTF(PaginasMixin, DataPublicacaoMixin, RetomadaMixin):
+    """Filtros de :meth:`STFScraper.listar_noticias`."""
+
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
+    PISO_DA_DATA: ClassVar[date] = date(2001, 1, 22)  # a primeira notícia do portal
+
+    pesquisa: NoneUsaOPadrao[str] = Field(
+        default="",
+        description="Palavras inteiras e seguidas, no título, no resumo ou no texto, sem diferença de acento, caixa "
+        "nem pontuação.",
+    )
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("pesquisa")
+    @classmethod
+    def _com_letra_ou_numero(cls, valor: str) -> str:
+        if valor and not palavras(valor):
+            raise ValueError("pesquisa precisa de alguma letra ou número; None traz todas as notícias do período")
+        return valor
+
+
+class OutputListarNoticiasSTF(SaidaAberta):
+    """Colunas de :meth:`STFScraper.listar_noticias`."""
+
+    id_noticia: int
+    data_publicacao: date | None = None
+    data_hora_publicacao: datetime | None = None
+    titulo: str
+    resumo: str | None = None
+    texto: str | None = None
+    url: str
 
 
 class InputListarInformativosSTF(EntradaEstrita):

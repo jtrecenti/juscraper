@@ -7,7 +7,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.courts.tjgo.exceptions import DecisoesNaoListadasWarning
+from juscraper.courts.tjgo.exceptions import AcervoIncompletoWarning, DecisoesNaoListadasWarning
 from tests._helpers import load_sample_bytes, trocar
 from tests.tjgo._helpers import TAMANHO_DOS_SAMPLES, paginas_pedidas, responder
 
@@ -17,6 +17,11 @@ FALTANDO = "faltando_na_lista.html"
 PAGINA_1 = "results_normal_page_01.html"
 PAGINA_2 = "results_normal_page_02.html"
 SEM_LISTA = "total_sem_lista.html"
+
+
+def _das_nao_listadas(avisos: pytest.WarningsRecorder) -> list[str]:
+    """As mensagens de ``DecisoesNaoListadasWarning``, sem o ``AcervoIncompletoWarning`` de toda busca."""
+    return [str(aviso.message) for aviso in avisos if aviso.category is DecisoesNaoListadasWarning]
 
 
 def _com_total(sample: str, total: int) -> bytes:
@@ -38,8 +43,8 @@ def test_coleta_completa_menor_que_o_total_avisa():
         df = jus.scraper("tjgo").cjsg("divórcio")
 
     assert len(df) == 3
-    assert len(avisos) == 1
-    assert "10.000" not in str(avisos[0].message)
+    assert len(_das_nao_listadas(avisos)) == 1
+    assert "10.000" not in _das_nao_listadas(avisos)[0]
 
 
 @responses.activate
@@ -70,6 +75,7 @@ def test_sem_falta_ou_com_paginas_nao_avisa(samples, extras):
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        warnings.simplefilter("ignore", AcervoIncompletoWarning)  # sai em toda busca
         jus.scraper("tjgo").cjsg("divórcio", **extras)
 
 
@@ -122,7 +128,7 @@ def test_a_ultima_pagina_sem_lista_nao_derruba_a_coleta_completa():
         df = jus.scraper("tjgo").cjsg("dano moral", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
     assert len(df) == 20
-    assert len(avisos) == 1
+    assert len(_das_nao_listadas(avisos)) == 1
     assert paginas_pedidas() == [1, 2, 3]
 
 
@@ -151,7 +157,7 @@ def test_o_aviso_da_ultima_vazia_cita_o_periodo_que_a_busca_alcanca(inicio, cita
             data_publicacao_inicio=inicio, data_publicacao_fim="2022-12-31",
         )
 
-    assert ("a partir de 28/10/2022" in str(avisos[0].message)) is cita
+    assert ("a partir de 28/10/2022" in _das_nao_listadas(avisos)[0]) is cita
 
 
 @responses.activate
@@ -195,7 +201,7 @@ def test_a_ultima_pagina_pedida_sem_lista_avisa(paginas, n_linhas):
 
     assert len(df) == n_linhas
     assert "processo" in df.columns
-    assert len(avisos) == 1
+    assert len(_das_nao_listadas(avisos)) == 1
 
 
 @pytest.mark.parametrize(

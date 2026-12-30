@@ -176,8 +176,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Args:
             download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
                 temporária é criada no primeiro uso.
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 0,5. No eproc, o mínimo é de 3 s, um
+            sleep_time: Pausa mínima, em segundos, entre dois pedidos, também
+                os de um mesmo processo. Default 0,5. No eproc, o mínimo é de 3 s, um
                 piso, e não um ritmo seguro: o portal bloqueia o IP por horas
                 (ver "Coletas grandes no eproc do TJSP" na documentação).
             **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,

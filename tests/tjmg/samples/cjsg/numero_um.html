@@ -1,0 +1,688 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+
+ 
+ 
+ 
+ 
+ 
+
+
+<html xmlns="http://www.w3.org/1999/xhtml">
+    <head>
+        <meta http-equiv="X-UA-Compatible" content="IE=EmulateIE7; IE=9" >
+        <meta http-equiv="Pragma" content="no-cache"/>
+        <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+        <meta http-equiv="Expires" content="0" />    
+        <meta http-equiv="Content-Type" content="text/html; charset=iso-8859-1" />
+        <link href="css/sistema_antigo.css" rel="stylesheet" type="text/css" />
+        <title>TJMG - Pesquisa por Jurisprud&ecirc;ncia</title>
+        <script language="JavaScript" src="/js/tjmg_ui.js"></script>
+        <script language="JavaScript" src="/js/tjmg.js"></script>
+        <script language="JavaScript" src="js/valida_dv_nu.js"></script>
+        <script type='text/javascript' src='/jurisprudencia/js/ea_util.js'></script>
+                
+        <link title="geral" rel="stylesheet" type="text/css" href="/portaltjmg/css/screen.css" media="screen" />        
+        <link title="alternativo" rel="stylesheet" type="text/css" href="/portaltjmg/css/alternativo.css" media="screen" />   
+        
+    </head>
+    
+        <style type="text/css" media="screen">
+            a:link.linkListaEspelhoAcordaos {color: #990000;}
+            a:visited.linkListaEspelhoAcordaos {color: #2F2F0F;}
+
+            .cabecalho
+            {
+                width: 99%;                   
+                border: solid #CCCCCC 1px;
+                background-color:#DFDFDF;                
+                color: #880000;
+                height: 18px;                    
+                font-family: Verdana, Arial, Helvetica, sans-serif;
+                font-size: 9pt;
+                font-weight: bold;
+                font-style: normal;                
+            }
+
+            .caixa_processo
+            {
+                    width: 99%;                   
+                    margin-top: 20px;
+                    -webkit-border-radius: 5px;
+                    -moz-border-radius: 5px;
+                    border-radius: 5px;
+                    border: solid #CCCCCC 1px;
+                    background-color:#DFDFDF;
+                    text-indent: 5px;
+                    padding: 5px;
+            }
+
+            .corpo 
+            {
+                color: #333333;
+            }           
+            
+        </style>        
+    
+    <style type="text/css" media="print">        
+        td.leftRight
+        {
+            margin: 0;                
+        }
+
+        span#tabelaEspelho
+        {
+            width: 100%;    
+            margin-right: 0;
+        }
+
+        body
+        {
+            margin: 0;
+        }
+
+        img#logoTJ
+        {
+            visibility: visible;
+        }
+
+        img#imgBotao1
+        {
+            visibility: visible;
+        }
+
+        table#tabelaInformacoesAcordaos
+        {
+            margin-left: 0;
+        }
+
+        td.rightTop
+        {
+            visibility: hidden;
+        }
+
+        img#AWMEL3_4
+        {
+            visibility: hidden;
+        }
+
+        div#menutop
+        {
+            visibility: hidden;
+        }
+
+        img
+        {
+            visibility: hidden;
+        }
+
+        div.tabbar
+        {
+            visibility: hidden;
+        }
+
+        div#caminho
+        {
+            visibility: hidden;
+        }            
+
+        div#botaoImprimirInteiroTeor
+        {
+            visibility: hidden;
+        } 
+
+        div#panel2
+        {
+            visibility: hidden;
+        }   
+
+        div#botoesEspelho
+        {
+            visibility: hidden;
+        }        
+
+        div#cabecalhoMenu
+        {
+            visibility: hidden;
+            display: none;
+        }
+
+        td#curvaBotton
+        {
+            visibility: hidden;
+        }
+
+        div.menuPortal
+        {
+            visibility: hidden;                    
+        }        
+    </style>
+        
+    <script>
+    if (navigator.userAgent.toLowerCase().indexOf("msie 7") != -1)
+    {
+        //Comentado, pois alguns navegadores IE 8 estão emulando o IE 7
+        //alert("ATENÇÃO: A versão do seu navegador é Internet Explorer 7.\nA Consulta à Jurisprudência está homologada para Internet Explorer 8 ou versão superior. Favor atualizar a versão do seu navegador.");
+    }
+    </script>
+        
+        <body onload="if (document.getElementById('panel2').style.display == 'none' && (document.getElementById('siglaLegislativa').value != '' || document.getElementById('observacoes').value != '')) mostrarOcultarPanel(2);" onkeydown="if (capturaCtrlP(event)) { return false;}" onkeyup="if (capturaCtrlP(event)) {imprimirEspelho(); return false;}">        
+        	
+            <div id="cabecalhoMenu"><style type="text/css">
+    header .wrapper-header
+    {
+        background: #7e1819;
+        color: white;
+        padding: 0px 0 0px 0;
+    }
+</style>
+
+<header role="banner">             
+    <div class="wrapper-header">
+        <a target="_blank" title="Link para Portal TJMG" 
+        aria-label="Logo do Tribunal de Justiça do Estado de Minas Gerais" class="brand-logo logo-tjmg" 
+        href="http://www.tjmg.jus.br">
+        <img src="imagens/logo_tjmg.png"/>
+        </a>
+    </div>
+</header>  </div>
+            
+            <br />
+            
+            <div id="sistema">
+                <div class="containerSis" style="width: 1200px">
+    
+                
+                <table align="center" width="90%" border="0" cellspacing="0" cellpadding="0">                       
+                      
+                <tr>
+                    <td colspan="4" align="left" valign="top" class="leftRight" bgcolor="#FFFFFF">
+
+                        
+                        <h1>
+                            Espelho do Acórdão
+                        </h1>
+
+                        <div class="textoUmaColuna" >
+                            <div class="tabbar" align="left">
+  <a href="formEspelhoAcordao.do" class="tabact">Ac&oacute;rd&atilde;os</a>
+  <a href="decisao.do">Decis&otilde;es Monocr&aacute;ticas</a>
+  <a href="decisaoVice.do">Decis&otilde;es da 1&ordf; e 3&ordf; Vice-Presid&ecirc;ncia</a>   
+  <a href="sumulas.do">S&uacute;mulas</a>
+  <a href="decisaoTurmaRecursal.do">Decis&otilde;es de Turma Recursal</a>
+  <a href="decisaoTurmaRecursalPJe.do">Decis&otilde;es de Turma Recursal - PJe</a>
+  <a href="sentenca.do">Senten&ccedil;as</a>
+  <a href="ajuda.do">Ajuda</a>
+</div>
+
+<div class="tabbar" align="left">
+  <a class="tabact">Espelho do Ac&oacute;rd&atilde;o</a>
+</div>
+
+                        </div>
+                        <br />
+                        <div align="left"><div class="textoUmaColuna">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!-- Mensagem de erro geral do Struts (Validate por Ex) -->
+
+
+<!-- Mensagem geral do Struts  -->
+
+
+</div></div>
+
+                        
+
+
+
+
+
+ 
+	
+
+
+
+
+
+
+
+<script type='text/javascript' src='dwr/engine.js'></script>
+<script type='text/javascript' src='dwr/util.js'></script>
+<script type='text/javascript' src='dwr/interface/ValidacaoCaptchaAction.js'></script>
+
+
+<input type="hidden" id="listaSequenciais" value="">
+
+<table align="center" border="0" id="tabelaInformacoesAcordaos">
+    <tr><td class="corpo">
+                            <div>
+                                <a href="javascript: void(0);" onclick="ts('textoUmaColuna',+1);"><img src="imagens/aumentarFonte.jpg" border="0" title="Aumentar fonte"/></a>&nbsp;&nbsp;<a href="javascript: void(0);" onclick="ts('textoUmaColuna',-1);"><img src="imagens/diminuirFonte.jpg" border="0" title="Diminuir fonte"/></a>
+                            </div>
+            
+            <div class="textoUmaColuna" id="textoUmaColuna">
+
+                
+
+                <br>
+                
+
+
+                
+
+
+
+<script type='text/javascript' src='/jurisprudencia/js/ea_util.js'></script>
+
+<script>
+    function voltarParaLista()
+    {
+        if (getBrowser() == 'safari' || getBrowser() == 'opera')
+        {
+            event.initEvent('click', true, true); 
+            document.getElementById('voltarLista').dispatchEvent(event);
+        }
+        else
+        {            
+            document.getElementById('voltarLista').click();               
+        }
+    }
+</script>
+
+<table width="100%" border="0" cellspacing="0" cellpadding="0">
+    <tr>
+        <td height="25" colspan="2" align="center">Espelho 1 de 1 encontrados</td>
+    <br>
+    
+    </tr>
+    
+    <tr>
+        
+        
+        <td align="right" colspan="2">
+            <div  id="botoesEspelho">
+            
+                <a id="voltarLista" name="voltarLista" href="pesquisaNumeroCNJEspelhoAcordao.do?linhasPorPagina=10&paginaNumero=1&numeroUnico=0214365-85.2013.8.13.0518&pesquisaNumeroCNJ=Pesquisar&" onclick="return validaPesquisa();"></a>
+
+                <input type="button" class="botao_vinho" value="Imprimir" id="btImprimirEspelho" onclick="imprimirEspelho()"/>
+                
+
+                <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="ementaSemFormatacao();" />
+
+                <input type="button" value="Nova pesquisa" name="novaPesquisa" onclick="document.location.href='formEspelhoAcordao.do'" class="botao_vinho"/>
+            
+            </div>
+        </td>
+    </tr>   
+    
+    <tr>
+        <td colspan="2">&nbsp</td>        
+    </tr>
+        
+    <tr>
+        <td align="left">
+            <table border="0" cellspacing="0" cellpadding="0">
+                <tr>
+                    <td valign="top">
+                        
+                            
+                                <img src="imagens/navPrimeiroDis.gif" alt="Primeiro espelho" border="0" title="Primeiro espelho">
+                            
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td valign="top">
+                        
+                            
+                                <img src="imagens/navAnteriorDis.gif" alt="Espelho anterior" border="0" title="Espelho anterior">
+                            
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td>
+                        
+                            
+                                <img src="imagens/navProximoDis.gif" alt="Pr&oacute;ximo espelho" border="0" title="Pr&oacute;ximo espelho">
+                            
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td>
+                        
+                            
+                                <img src="imagens/navUltimoDis.gif" alt="&Uacute;ltimo espelho" border="0" title="&Uacute;ltimo espelho">
+                            
+                            
+                        
+                    </td>
+                </tr>
+            </table>
+        </td>
+
+
+    </tr>
+</table>
+
+
+                <span id="tabelaEspelho"> 
+                    
+                     
+                         
+                        <input type="hidden" name="sequencial" value=""/>
+                        <br>
+                        <div class="cabecalho">Processo</div>
+                        <div>
+                            
+                                
+                                    Apelação Cível
+                                
+                                
+                                
+
+
+                            
+                            
+                            <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000264083106001" title="Abrir Andamento Processual" class="linkListaEspelhoAcordaos" target="_blank">1.0000.26.408310-6/001</a>
+                            
+                                &nbsp;&nbsp;&nbsp;&nbsp;
+                                
+                                <a href="http://www4.tjmg.jus.br/juridico/sf/proc_resultado2.jsp?listaProcessos=10000264083106001" title="Abrir Andamento Processual" class="linkListaEspelhoAcordaos" target="_blank">0214365-85.2013.8.13.0518 (1)</a>
+                            
+                        </div>
+
+                        <br>
+                        <div class="cabecalho">Relator(a)</div>
+                        <div>Des.(a) Marcos Henrique Caldeira Brant</div>
+
+                        
+                            
+                        
+
+                        
+                            <br>
+                            <div class="cabecalho">&Oacute;rg&atilde;o Julgador / C&acirc;mara</div>
+                            <div>Câmaras Cíveis / 16ª CÂMARA CÍVEL</div>
+                        
+
+                        
+                            <br>
+
+                            <div class="cabecalho">S&uacute;mula</div>
+
+                            <div>
+                                NEGARAM PROVIMENTO AO RECURSO
+                            </div>
+                        
+
+                        
+
+                        
+                            <br>
+                            <div class="cabecalho">Data de Julgamento</div>
+                            <div>14/10/2026</div>
+                        
+
+                        
+                            <br>
+                            <div class="cabecalho">Data da publica&ccedil;&atilde;o da s&uacute;mula</div>
+                            <div>20/10/2026</div>
+                        
+
+                        
+
+
+                        
+                            <br>
+                            <div class="cabecalho">Ementa</div>
+                            <div id="ementa" style="text-align: justify;">
+                                
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CÍVEL - AÇÃO DE COBRANÇA - CHEQUE - PRESCRIÇÃO - AJUIZAMENTO DA AÇÃO DENTRO DO PRAZO PRESCRICIONAL - INTERRUPÇÃO - PRESCRIÇÃO INTERCORRENTE - INOCORRÊNCIA - AUSÊNCIA DE INÉRCIA DO CREDOR - DEMORA NA CITAÇÃO - SÚMULA 106 DO STJ - INCIDENTE DE DESCONSIDERAÇÃO DA PERSONALIDADE JURÍDICA - SUSPENSÃO DO PROCESSO POR DETERMINAÇÃO JUDICIAL - SENTENÇA MANTIDA - RECURSO NÃO PROVIDO.<br />A pretensão de cobrança de dívida líquida constante de instrumento particular submete-se ao prazo prescricional de 5 anos.<br />A regra da unicidade da interrupção da prescrição não implica o transcurso automático do prazo prescricional durante a regular tramitação da ação tempestivamente ajuizada.<br />O reconhecimento da prescrição intercorrente pressupõe paralisação do processo pelo prazo prescricional em circunstâncias imputáveis à inércia do titular da pretensão.<br />Proposta tempestivamente a ação e constatada a adoção de sucessivas providências para a citação dos devedores, não se reconhece a prescrição quando a demora decorre das circunstâncias da tramitação processual, aplicando-se a orientação da Súm.106 do STJ.<br />A suspensão do processo por determinação judicial para aguardar o julgamento de incidente de desconsideração da personalidade jurídica não caracteriza inércia do credor apta a ensejar prescrição intercorrente.
+                                
+                            </div>
+                                
+                            <div id="ementaSemFormatacao" style="display: none;">
+                                
+
+
+
+
+
+
+<br />EMENTA: APELAÇÃO CÍVEL - AÇÃO DE COBRANÇA - CHEQUE - PRESCRIÇÃO - AJUIZAMENTO DA AÇÃO DENTRO DO PRAZO PRESCRICIONAL - INTERRUPÇÃO - PRESCRIÇÃO INTERCORRENTE - INOCORRÊNCIA - AUSÊNCIA DE INÉRCIA DO CREDOR - DEMORA NA CITAÇÃO - SÚMULA 106 DO STJ - INCIDENTE DE DESCONSIDERAÇÃO DA PERSONALIDADE JURÍDICA - SUSPENSÃO DO PROCESSO POR DETERMINAÇÃO JUDICIAL - SENTENÇA MANTIDA - RECURSO NÃO PROVIDO.<br />A pretensão de cobrança de dívida líquida constante de instrumento particular submete-se ao prazo prescricional de 5 anos.<br />A regra da unicidade da interrupção da prescrição não implica o transcurso automático do prazo prescricional durante a regular tramitação da ação tempestivamente ajuizada.<br />O reconhecimento da prescrição intercorrente pressupõe paralisação do processo pelo prazo prescricional em circunstâncias imputáveis à inércia do titular da pretensão.<br />Proposta tempestivamente a ação e constatada a adoção de sucessivas providências para a citação dos devedores, não se reconhece a prescrição quando a demora decorre das circunstâncias da tramitação processual, aplicando-se a orientação da Súm.106 do STJ.<br />A suspensão do processo por determinação judicial para aguardar o julgamento de incidente de desconsideração da personalidade jurídica não caracteriza inércia do credor apta a ensejar prescrição intercorrente.
+                                
+                            </div>
+                                
+                        
+
+                        
+
+                        
+
+
+                        
+
+                        <br>
+
+                        
+                            
+                            
+                            
+                            
+                        
+
+                        
+
+                        
+
+                        
+
+                        
+
+                        
+
+
+                        
+                            <br>
+                            <div class="cabecalho">
+                                <a href="javascript:mostrarOcultarPanel(1); mostrarOcultarPanel(2);"><img id="imgBotao1" border="0" src="imagens/bot-expandir.gif" alt="expandir/retrair" /></a>
+                                <span onmouseover="mostrarOcultarPanel(1); mostrarOcultarPanel(2);">Inteiro Teor</span>
+                            </div>
+                            
+                            <div id="panel2" style="display:none;">
+                                <a href="javascript: void(0);" onclick="ts('panel1',+1);"><img src="imagens/aumentarFonte.jpg" border="0" title="Aumentar fonte"/></a>&nbsp;&nbsp;<a href="javascript: void(0);" onclick="ts('panel1',-1);"><img src="imagens/diminuirFonte.jpg" border="0" title="Diminuir fonte"/></a>
+                            </div>
+                            
+                            <div id="panel1" style="display:none; font-size: 14px;">
+                                <br/>                                
+                                <div style="text-align: right;" id="botaoImprimirInteiroTeor">
+                                    <input type="button" class="botao_vinho" value="Inteiro Teor PDF" title="Gera um arquivo PDF com o Inteiro Teor do Ac&oacute;rd&atilde;o" name="inteiroTeorPDF" onclick="document.location.href='relatorioEspelhoAcordao.do?inteiroTeor=true&ano=26&ttriCodigo=1&codigoOrigem=0&numero=408310&sequencial=1&sequencialAcordao=0'"/>
+                                </div>
+                                
+                                    
+                                        
+                                
+                                <div style="text-align: justify;"></div>
+                                
+                            </div>
+                            
+
+                    </span> 
+
+                
+
+                
+
+
+
+<script type='text/javascript' src='/jurisprudencia/js/ea_util.js'></script>
+
+<script>
+    function voltarParaLista()
+    {
+        if (getBrowser() == 'safari' || getBrowser() == 'opera')
+        {
+            event.initEvent('click', true, true); 
+            document.getElementById('voltarLista').dispatchEvent(event);
+        }
+        else
+        {            
+            document.getElementById('voltarLista').click();               
+        }
+    }
+</script>
+
+<table width="100%" border="0" cellspacing="0" cellpadding="0">
+    <tr>
+        <td height="25" colspan="2" align="center">Espelho 1 de 1 encontrados</td>
+    <br>
+    
+    </tr>
+    
+    <tr>
+        
+        
+        <td align="right" colspan="2">
+            <div  id="botoesEspelho">
+            
+                <a id="voltarLista" name="voltarLista" href="pesquisaNumeroCNJEspelhoAcordao.do?linhasPorPagina=10&paginaNumero=1&numeroUnico=0214365-85.2013.8.13.0518&pesquisaNumeroCNJ=Pesquisar&" onclick="return validaPesquisa();"></a>
+
+                <input type="button" class="botao_vinho" value="Imprimir" id="btImprimirEspelho" onclick="imprimirEspelho()"/>
+                
+
+                <input type="button" class="botao_vinho" value="Ementa sem formatação" onclick="ementaSemFormatacao();" />
+
+                <input type="button" value="Nova pesquisa" name="novaPesquisa" onclick="document.location.href='formEspelhoAcordao.do'" class="botao_vinho"/>
+            
+            </div>
+        </td>
+    </tr>   
+    
+    <tr>
+        <td colspan="2">&nbsp</td>        
+    </tr>
+        
+    <tr>
+        <td align="left">
+            <table border="0" cellspacing="0" cellpadding="0">
+                <tr>
+                    <td valign="top">
+                        
+                            
+                                <img src="imagens/navPrimeiroDis.gif" alt="Primeiro espelho" border="0" title="Primeiro espelho">
+                            
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td valign="top">
+                        
+                            
+                                <img src="imagens/navAnteriorDis.gif" alt="Espelho anterior" border="0" title="Espelho anterior">
+                            
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td>
+                        
+                            
+                                <img src="imagens/navProximoDis.gif" alt="Pr&oacute;ximo espelho" border="0" title="Pr&oacute;ximo espelho">
+                            
+                            
+                        
+                    </td>
+                    <td>&nbsp;&nbsp;</td>
+                    <td>
+                        
+                            
+                                <img src="imagens/navUltimoDis.gif" alt="&Uacute;ltimo espelho" border="0" title="&Uacute;ltimo espelho">
+                            
+                            
+                        
+                    </td>
+                </tr>
+            </table>
+        </td>
+
+
+    </tr>
+</table>
+                        
+
+            </div>
+        </td></tr>
+</table>
+
+<div id="resumoEmentaSemFormatacao" style="display: none;">
+    &nbsp;(TJMG&nbsp;-&nbsp;
+    
+        
+            Apelação Cível
+        
+        
+      
+    &nbsp;1.0000.26.408310-6/001, Relator(a): Des.(a) Marcos Henrique Caldeira Brant
+    
+
+    
+    , 16ª CÂMARA CÍVEL, julgamento em 14/10/2026, publicação da s&uacute;mula em 20/10/2026)
+</div>
+
+ 
+	<br>
+<div style="margin:0px auto" style="width:90%">
+    <p class="info">
+        Em caso de d&uacute;vidas, fale conosco: <a href="mailto:email@redigido.invalid"  class="LinkCinza">Coordena&ccedil;&atilde;o de Jurisprud&ecirc;ncia e Publica&ccedil;&otilde;es T&eacute;cnicas - email@redigido.invalid</a>
+    </p>
+ </div>
+
+
+
+                        
+
+                    </td>
+                </tr>
+
+            </table>
+            <br /><br />
+            </div>
+            </div>
+                        
+            
+
+             
+
+
+
+
+
+        
+        
+
+    </body>    
+        
+        
+</html>
+
