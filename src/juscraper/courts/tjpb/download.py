@@ -12,9 +12,10 @@ from juscraper.common.avisos import avisar
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, ler_data_usuario, to_br_date
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.common.texto import chave_do_magistrado, e_codigo
+from juscraper.core.anti_bot import conferir_desafio_cloudflare
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
-from juscraper.core.failures import descrever_erro, falha_vira_linha, status_http
+from juscraper.core.failures import descrever_erro, falha_vira_linha
 from juscraper.core.http import RequestFn
 from juscraper.utils.catalogo import ler_lista_avulsa
 from juscraper.utils.divisao import (
@@ -91,14 +92,9 @@ class LidoDoPortal(CatalogosLidos):
         super().__init__()
         self.token: str | None = None
         self.vence: float | None = None
-        #: Se o token guardado é de uma busca anterior, e o portal ainda não o aceitou nesta.
-        self.token_de_antes = False
+        #: Se o portal já aceitou o token guardado numa busca.
+        self.aceito = False
         self._classes: requests.Response | None = None
-
-    def nova_busca(self) -> None:
-        """Marca o token como de uma busca anterior e solta a resposta que o trouxe: a lista ilegível não se repete."""
-        self.token_de_antes = True  # o token novo desmarca
-        self._classes = None
 
     def _anotar_validade(self, resposta: requests.Response) -> None:
         for cookie in resposta.cookies:
@@ -108,50 +104,49 @@ class LidoDoPortal(CatalogosLidos):
     def _pedir_classes(self, request_fn: RequestFn) -> requests.Response:
         classes = pedir_lista(request_fn, CLASSES_URL)
         self.token = token_da_resposta(classes)
-        self.token_de_antes = False
+        self.aceito = False
         self._anotar_validade(classes)
-        self._classes = classes
         return classes
 
     def pedir(self, request_fn: RequestFn, url: str) -> requests.Response:
-        """A lista de ``url``; a de classes, se veio com o token desta busca, não é pedida de novo."""
+        """A lista de ``url``; a de classes que veio com o token é entregue uma vez, para a ilegível ser repetida."""
         if url != CLASSES_URL:
             return pedir_lista(request_fn, url)
-        return self._classes or self._pedir_classes(request_fn)
+        classes, self._classes = self._classes, None
+        return classes or self._pedir_classes(request_fn)
 
     def token_valido(self, request_fn: RequestFn) -> str:
         """O token guardado ou, sem ele ou vencido, um novo."""
-        vencido = self.vence is not None and time.time() > self.vence - _FOLGA_DA_VALIDADE
-        if self.token is None or vencido:
-            return token_da_resposta(self._pedir_classes(request_fn))
-        return self.token
+        token = self.token
+        if token is None or (self.vence is not None and time.time() > self.vence - _FOLGA_DA_VALIDADE):
+            self._classes = self._pedir_classes(request_fn)
+            return token_da_resposta(self._classes)
+        return token
 
     def buscar(self, request_fn: RequestFn, payload: dict) -> requests.Response:
         """O ``POST`` da busca, com o token guardado.
 
         Ao token de outra sessão o portal responde HTTP 500, com a mesma página de qualquer falha dele (medido em
-        29/12/2026). O 500 não prova a recusa: com o token de uma busca anterior, o pedido se repete uma vez com outro;
-        com o que acabou de sair do portal, ou que ele já aceitou nesta busca, o erro sobe. O token do 500 não fica
-        guardado: com o portal fora do ar, a busca seguinte pede outro e não se repete.
+        29/12/2026). O 500 não prova a recusa: a tentativa seguinte leva outro token se o guardado já tinha sido aceito,
+        e o mesmo se ele acabou de sair do portal. O token da busca que falhou não fica guardado; sem outra tentativa
+        (``politica=``), é a busca seguinte que pede o novo.
         """
-        try:
-            return self._enviar(request_fn, payload)
-        except (RetryExhaustedError, requests.HTTPError):
-            if self.token is not None or not self.token_de_antes:
-                raise
-        return self._enviar(request_fn, payload)
-
-    def _enviar(self, request_fn: RequestFn, payload: dict) -> requests.Response:
-        headers = {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": self.token_valido(request_fn)}
-        try:
-            resposta = request_fn("POST", SEARCH_URL, json=payload, headers=headers, perfil="cjsg")
-        except (RetryExhaustedError, requests.HTTPError) as erro:
-            # Com ``politica=`` que não repete o 500, o erro é o ``HTTPError``.
-            status = erro.status_code if isinstance(erro, RetryExhaustedError) else status_http(erro)
-            if status == HTTPStatus.INTERNAL_SERVER_ERROR:
+        def conferir(resposta: requests.Response) -> None:
+            conferir_desafio_cloudflare(resposta, tribunal="TJPB")
+            if resposta.status_code == HTTPStatus.INTERNAL_SERVER_ERROR and self.aceito:
                 self.token = None
+
+        def com_token(_tentativa: int) -> dict[str, dict[str, str]]:
+            return {"headers": {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": self.token_valido(request_fn)}}
+
+        try:
+            resposta = request_fn(
+                "POST", SEARCH_URL, json=payload, perfil="cjsg", on_response=conferir, kwargs_da_tentativa=com_token
+            )
+        except (RetryExhaustedError, requests.HTTPError):
+            self.token = None
             raise
-        self.token_de_antes = False
+        self.aceito = True
         self._anotar_validade(resposta)
         return resposta
 
@@ -385,7 +380,6 @@ def cjsg_download_manager(
             com as decisões de outra.
     """
     lido = catalogos or LidoDoPortal()
-    lido.nova_busca()
     pedir = functools.partial(lido.pedir, request_fn)
 
     # O token e as listas saem antes do primeiro pedido de página, e não do começo do download: a pasta completa não

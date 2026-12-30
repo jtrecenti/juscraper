@@ -2,6 +2,7 @@
 import time
 
 import pytest
+import requests
 import responses
 
 import juscraper as jus
@@ -36,7 +37,7 @@ def _ja_buscou(*listas: str, recusa: tuple[str, ...], **politica: object):
     for token in listas:
         _lista(token)
     _busca()
-    tjpb = jus.scraper("tjpb", politica={"cjsg": politica or {"max_retries": 1}})
+    tjpb = jus.scraper("tjpb", politica={"cjsg": politica})
     tjpb.cjsg("dano moral", paginas=1)
     responses.remove(responses.POST, SEARCH_URL)
     _busca(recusa=recusa)
@@ -116,8 +117,8 @@ def test_cada_resposta_da_busca_estende_a_validade():
 
 
 @responses.activate
-def test_token_recusado_na_busca_seguinte_e_trocado_uma_vez():
-    """A sessão que cai antes da validade: o portal responde 500, e a busca se repete com outro token."""
+def test_token_recusado_e_trocado_na_segunda_tentativa():
+    """A sessão que cai antes da validade: o portal responde 500, e a tentativa seguinte já leva outro token."""
     tjpb = _ja_buscou("um", "dois", recusa=("um",))
 
     df = tjpb.cjsg("dano moral", paginas=1)
@@ -128,24 +129,14 @@ def test_token_recusado_na_busca_seguinte_e_trocado_uma_vez():
 
 @responses.activate
 def test_erro_do_portal_com_token_novo_nao_pede_outra_lista():
-    """O 500 com o token que acabou de sair do portal não é recusa: sobe, sem pedido a mais."""
+    """O 500 com o token que acabou de sair do portal não é recusa: as tentativas levam o mesmo."""
     _lista("um")
     _busca(recusa=("um",))
 
     with pytest.raises(RetryExhaustedError):
-        jus.scraper("tjpb", politica={"cjsg": {"max_retries": 1}}).cjsg("dano moral", paginas=1)
+        jus.scraper("tjpb").cjsg("dano moral", paginas=1)
 
-    assert _pedidos() == ["lista", "um"]
-
-
-@responses.activate
-def test_erro_que_continua_com_o_token_novo_sobe():
-    tjpb = _ja_buscou("um", "dois", recusa=("um", "dois"))
-
-    with pytest.raises(RetryExhaustedError):
-        tjpb.cjsg("dano moral", paginas=1)
-
-    assert _pedidos() == ["lista", "um", "um", "lista", "dois"]
+    assert _pedidos() == ["lista", "um", "um", "um"]
 
 
 @responses.activate
@@ -165,24 +156,43 @@ def test_erro_no_meio_da_busca_nao_troca_o_token_que_o_portal_acabou_de_aceitar(
 
 
 @responses.activate
-def test_portal_fora_do_ar_so_repete_a_primeira_busca():
-    """O token novo que também levou 500 não fica: as buscas seguintes pedem outro e param no primeiro erro."""
+def test_portal_fora_do_ar_custa_uma_lista_por_busca():
+    """O mesmo que antes de o token ser guardado: uma lista e as três tentativas."""
     tjpb = _ja_buscou("um", "dois", "tres", recusa=("um", "dois", "tres"))
 
     for _ in range(2):
         with pytest.raises(RetryExhaustedError):
             tjpb.cjsg("dano moral", paginas=1)
 
-    assert _pedidos() == ["lista", "um", "um", "lista", "dois", "lista", "tres"]
+    assert _pedidos() == ["lista", "um", "um", "lista", "dois", "dois", "lista", "tres", "tres", "tres"]
 
 
+@pytest.mark.parametrize(
+    ("politica", "erro"),
+    [({"max_retries": 1}, RetryExhaustedError), ({"retryable_statuses": {429, 503}}, requests.HTTPError)],
+)
 @responses.activate
-def test_token_recusado_e_trocado_com_a_politica_que_nao_repete_o_500():
-    tjpb = _ja_buscou("um", "dois", recusa=("um",), retryable_statuses={429, 503})
+def test_sem_outra_tentativa_a_busca_seguinte_leva_token_novo(politica, erro):
+    tjpb = _ja_buscou("um", "dois", recusa=("um",), **politica)
+    with pytest.raises(erro):
+        tjpb.cjsg("dano moral", paginas=1)
 
     tjpb.cjsg("dano moral", paginas=1)
 
     assert _pedidos() == ["lista", "um", "um", "lista", "dois"]
+
+
+@responses.activate
+def test_a_lista_de_classes_que_veio_com_o_token_serve_a_busca_seguinte():
+    cookie = {"Set-Cookie": f"XSRF-TOKEN=um; Max-Age={_DUAS_HORAS}; path=/"}
+    responses.add(responses.GET, CLASSES_URL, json=[{"id_classe_judicial": 1, "classe": "Apelação"}], headers=cookie)
+    _busca()
+    tjpb = jus.scraper("tjpb")
+
+    for id_classe in (None, "1", "1"):
+        tjpb.cjsg("dano moral", paginas=1, id_classe=id_classe)
+
+    assert _pedidos() == ["lista", "um", "um", "um"]
 
 
 @responses.activate
