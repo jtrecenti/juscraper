@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from juscraper.common.sob_demanda import modulo_sob_demanda, pd, valor_sob_demanda
 
 from .cpopg import EsajCpopgScraper
-from .outro_sistema import movimentacoes_do_cposg
+from .outro_sistema import marcar_copias, movimentacoes_do_cposg
 
 if TYPE_CHECKING:
     import shutil as _shutil
@@ -126,7 +126,8 @@ class EsajCposgScraper(EsajCpopgScraper):
                 ``nao_encontrado`` quer dizer que a consulta de 2º grau não
                 mostra o número. As falhas saem num único ``UserWarning``. O
                 processo levado para outro sistema vem na cópia que ficou no
-                eSAJ, com o aviso do :meth:`cpopg`. Com
+                eSAJ, com o aviso do :meth:`cpopg` e o nome do sistema novo em
+                ``outro_sistema``, vazia nas demais linhas. Com
                 ``retomada``, a tabela da pasta, na ordem de ``id_cnj``.
 
         Examples: Exemplo
@@ -152,7 +153,7 @@ class EsajCposgScraper(EsajCpopgScraper):
                 str(pasta), metodo=self._rotulo("cposg"), pedidos=ids, sinal=self._sinal_nao_encontrado(),
             )
         _shutil.rmtree(pasta)
-        self._avisar_copias(movimentacoes_do_cposg(result))
+        self._marcar_e_avisar_copias(result, movimentacoes_do_cposg(result))
         return result
 
     def cposg_download(
@@ -225,7 +226,14 @@ class EsajCposgScraper(EsajCpopgScraper):
                 if TYPE_CHECKING
                 else (globals().get("linhas_do_processo") or _cposg_parse.linhas_do_processo)
             )
-            na_retomada = None if retomada is None else _falhas_proc.NaRetomada(retomada, ler_proc)
+
+            def linhas_marcadas(arquivos: list[Path], sem_arquivo: dict[str, str]) -> pd.DataFrame:
+                # Já na gravação: o ``.resultado`` da coleta que para no meio sai da pasta, sem o ``cposg_parse``.
+                linhas = ler_proc(arquivos, sem_arquivo)
+                marcar_copias(linhas, movimentacoes_do_cposg(linhas), self.OUTRO_SISTEMA)
+                return linhas
+
+            na_retomada = None if retomada is None else _falhas_proc.NaRetomada(retomada, linhas_marcadas)
             self._baixar_cposg(inp.id_cnj, raiz, na_retomada=na_retomada)
             if motivos is not None and retomada is not None:
                 motivos.update(_falhas_proc.motivos_da_pasta(retomada, inp.id_cnj))
@@ -268,7 +276,7 @@ class EsajCposgScraper(EsajCpopgScraper):
         ).reindex(
             columns=_cposg_parse.tabela_vazia().columns
         )  # a pasta gravada antes de uma coluna existir a traz vazia
-        self._avisar_copias(movimentacoes_do_cposg(tabela))
+        self._marcar_e_avisar_copias(tabela, movimentacoes_do_cposg(tabela))
         return tabela
 
     def vinculos(

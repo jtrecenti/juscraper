@@ -16,7 +16,7 @@ class ProcessoEmOutroSistemaWarning(UserWarning):
     """A consulta trouxe a cópia que ficou no eSAJ de processos que o tribunal levou para outro sistema.
 
     As movimentações param no dia da mudança, e a situação da cópia parece o fim do processo (ver
-    ``docs/condutas-dos-sistemas.md``).
+    ``docs/condutas-dos-sistemas.md``). A coluna ``outro_sistema`` marca essas linhas na tabela.
 
     Subclasse de ``UserWarning``, para quem já sabe disso silenciar só este aviso:
     ``warnings.filterwarnings("ignore", category=ProcessoEmOutroSistemaWarning)``.

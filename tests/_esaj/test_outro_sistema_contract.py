@@ -16,7 +16,8 @@ import responses
 
 import juscraper as jus
 from juscraper.courts._esaj.exceptions import ProcessoEmOutroSistemaWarning
-from juscraper.courts._esaj.outro_sistema import avisar_copias_paradas, movimentacoes_do_cposg
+from juscraper.courts._esaj.outro_sistema import avisar_copias_paradas, marcar_copias, movimentacoes_do_cposg
+from juscraper.utils.pagination import tabela_da_retomada
 from tests._esaj._cpopg_familia_contract import CNJS, registrar_busca
 from tests._esaj._cposg_familia_contract import registrar_cposg, registrar_sem_cposg
 from tests._helpers import classe_da_sigla
@@ -109,28 +110,91 @@ def test_linha_da_mudanca_na_pagina_do_tribunal_avisa(sigla, titulo, descricao, 
     assert "em 13/11/2023" in avisos[0]
 
 
+def _tabela(*autos: tuple[str | None, str | None, list[tuple[str | None, Any]] | None]) -> pd.DataFrame:
+    """A tabela do ``cposg`` com o ``id_cnj``, o ``cd_processo`` e as movimentações (título e data) de cada autos."""
+    return pd.DataFrame({
+        "id_cnj": [cnj for cnj, _, _ in autos],
+        "processo": [f"processo {n}" for n in range(len(autos))],
+        "cd_processo": [codigo for _, codigo, _ in autos],
+        "movimentacoes": [
+            None if lista is None else [{"movimento": titulo, "data": data} for titulo, data in lista]
+            for _, _, lista in autos
+        ],
+    })
+
+
+def _marcar(tabela: pd.DataFrame, sigla: str) -> list[str]:
+    """Preenche ``outro_sistema`` na ``tabela`` e devolve os avisos."""
+    outro = classe_da_sigla(sigla).OUTRO_SISTEMA
+
+    def chamada() -> None:
+        levados = marcar_copias(tabela, movimentacoes_do_cposg(tabela), outro)
+        avisar_copias_paradas(tabela, levados, outro, sigla.upper())
+
+    return _avisos(chamada)
+
+
+LEVADO_DO_TJAM = ("Processo transferido para o PROJUDI", date(2025, 1, 1))
+
+
 def test_numero_que_falta_em_algumas_linhas_sai_do_processo():
     """A coluna que mistura texto e ``None`` traz ``NaN`` no lugar do ``None``."""
-    movimentacao = {"movimento": "Processo transferido para o PROJUDI", "data": date(2025, 1, 1)}
-    tabela = pd.DataFrame({"id_cnj": ["1", None], "processo": ["1", "2"], "movimentacoes": [[movimentacao]] * 2})
+    [aviso] = _marcar(_tabela((CNJ, None, [LEVADO_DO_TJAM]), (None, None, [LEVADO_DO_TJAM])), "tjam")
 
-    assert [autos for autos, _, _ in movimentacoes_do_cposg(tabela)] == ["1", "2"]
+    assert f"{CNJ} em 01/01/2025" in aviso
+    assert "processo 1 em 01/01/2025" in aviso
 
 
-def test_so_os_autos_que_mudaram_saem_no_aviso():
-    """Um número com dois recursos: um foi para o outro sistema, e o outro segue no eSAJ."""
-    levado = {"movimento": "Processo transferido para o PROJUDI", "data": date(2025, 1, 1)}
-    parado = {"movimento": "Conclusos ao Relator", "data": date(2026, 1, 1)}
-    tabela = pd.DataFrame({
-        "id_cnj": [CNJ, CNJ], "cd_processo": ["LEVADO", "ATIVO"], "movimentacoes": [[levado], [parado]],
-    })
-    outro = classe_da_sigla("tjam").OUTRO_SISTEMA
+@pytest.mark.parametrize("codigos", [("LEVADO", "ATIVO"), (None, None)])
+def test_so_os_autos_que_mudaram_saem_marcados_e_no_aviso(codigos):
+    """Um número com dois recursos: um foi para o outro sistema, e o outro segue no eSAJ.
 
-    [aviso] = _avisos(lambda: avisar_copias_paradas(movimentacoes_do_cposg(tabela), outro, "TJAM"))
+    Vale também na pasta de ``retomada`` antiga, sem o ``cd_processo`` que distingue as linhas.
+    """
+    tabela = _tabela(
+        (CNJ, codigos[0], [LEVADO_DO_TJAM]),
+        (CNJ, codigos[1], [("Conclusos ao Relator", date(2026, 1, 1))]),
+        (CNJ, None, None),
+    )
 
+    [aviso] = _marcar(tabela, "tjam")
+
+    assert tabela["outro_sistema"].tolist() == ["Projudi", None, None]
     assert aviso.startswith("TJAM: 1 processo(s)")
-    assert f"{CNJ} (cd_processo LEVADO) em 01/01/2025." in aviso
+    if codigos[0]:
+        assert f"{CNJ} (cd_processo LEVADO) em 01/01/2025." in aviso
     assert "ATIVO" not in aviso
+
+
+@pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
+@pytest.mark.parametrize("com_retomada", [False, True])
+@responses.activate
+def test_coluna_marca_a_copia_parada_e_nao_a_linha_de_falha(metodo, com_retomada, tmp_path):
+    cnj = _registrar("tjam", metodo)
+    raspador = jus.scraper("tjam", download_path=str(tmp_path / "download"))
+    retomada = tmp_path / "pasta" if com_retomada else None
+
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        saida = getattr(raspador, metodo)([cnj, "123"], retomada=retomada)
+
+    tabela = saida["basicos"] if metodo == "cpopg" else saida
+    falhou = tabela["motivo_falha"].notna()
+    assert falhou.sum() == 1
+    assert set(tabela.loc[~falhou, "outro_sistema"]) == {"Projudi"}
+    assert tabela.loc[falhou, "outro_sistema"].isna().all()
+
+
+@pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
+@responses.activate
+def test_pasta_da_retomada_guarda_a_marca(metodo, tmp_path):
+    """O ``.resultado`` da coleta que para no meio sai da pasta como foi gravado, sem passar pelo ``*_parse``."""
+    cnj = _registrar("tjam", metodo)
+    raspador = jus.scraper("tjam", download_path=str(tmp_path / "download"))
+
+    pasta = getattr(raspador, f"{metodo}_download")(cnj, retomada=tmp_path / "pasta")
+
+    gravada = tabela_da_retomada(pasta, lambda _: pd.DataFrame(), tribunal="TJAM", metodo=metodo)
+    assert set(gravada["outro_sistema"]) == {"Projudi"}
 
 
 @pytest.mark.parametrize("sigla", ["tjac", "tjal", "tjce"])
@@ -140,7 +204,11 @@ def test_processo_que_ficou_no_esaj_nao_avisa(sigla, metodo, tmp_path):
     cnj = _registrar(sigla, metodo)
     raspador = jus.scraper(sigla, download_path=str(tmp_path))
 
-    assert _avisos(lambda: getattr(raspador, metodo)(cnj)) == []
+    saidas: list[Any] = []
+
+    assert _avisos(lambda: saidas.append(getattr(raspador, metodo)(cnj))) == []
+    tabela = saidas[0]["basicos"] if metodo == "cpopg" else saidas[0]
+    assert tabela["outro_sistema"].isna().all()
 
 
 @pytest.mark.parametrize(
@@ -152,15 +220,15 @@ def test_processo_que_ficou_no_esaj_nao_avisa(sigla, metodo, tmp_path):
 )
 def test_mudanca_que_nao_e_a_ultima_movimentacao_avisa(sigla, movimento):
     """No TJSP, a publicação da remessa no diário vem depois dela."""
-    movimentacoes = [
-        (CNJ, "Certidão de Publicação Expedida", date(2026, 4, 8)),
-        (CNJ, movimento, date(2026, 4, 7)),
-        (CNJ, "Conclusos para Decisão", date(2026, 4, 6)),
-    ]
+    tabela = _tabela((CNJ, None, [
+        ("Certidão de Publicação Expedida", date(2026, 4, 8)),
+        (movimento, date(2026, 4, 7)),
+        ("Conclusos para Decisão", date(2026, 4, 6)),
+    ]))
 
-    avisos = _avisos(
-        lambda: avisar_copias_paradas(movimentacoes, classe_da_sigla(sigla).OUTRO_SISTEMA, sigla.upper())
-    )
+    avisos = _marcar(tabela, sigla)
+
+    assert tabela["outro_sistema"].tolist() == [SISTEMAS[sigla]]
 
     assert len(avisos) == 1
     assert f"{CNJ} em 07/04/2026" in avisos[0]
@@ -171,19 +239,16 @@ def test_mudanca_que_nao_e_a_ultima_movimentacao_avisa(sigla, movimento):
     "movimento", ["Remetidos os Autos para Outro Foro", "Proferido despacho: migrem-se os autos ao PJe", None],
 )
 def test_outra_remessa_nao_e_mudanca_de_sistema(sigla, movimento):
-    movimentacoes = [(CNJ, movimento, date(2026, 4, 7))]
+    tabela = _tabela((CNJ, None, [(movimento, date(2026, 4, 7))]))
 
-    assert _avisos(
-        lambda: avisar_copias_paradas(movimentacoes, classe_da_sigla(sigla).OUTRO_SISTEMA, sigla.upper())
-    ) == []
+    assert _marcar(tabela, sigla) == []
+    assert tabela["outro_sistema"].tolist() == [None]
 
 
 def test_muitos_processos_saem_num_aviso_curto_e_data_ausente_nao_derruba():
-    movimentacoes: list[tuple[str, str, Any]] = [
-        (f"processo {n}", "Processo transferido para o PROJUDI", pd.NaT) for n in range(7)
-    ]
+    sem_data: list[tuple[str | None, Any]] = [(LEVADO_DO_TJAM[0], pd.NaT)]
 
-    avisos = _avisos(lambda: avisar_copias_paradas(movimentacoes, classe_da_sigla("tjam").OUTRO_SISTEMA, "TJAM"))
+    avisos = _marcar(_tabela(*((None, None, sem_data) for _ in range(7))), "tjam")
 
     assert len(avisos) == 1
     assert "TJAM: 7 processo(s)" in avisos[0]

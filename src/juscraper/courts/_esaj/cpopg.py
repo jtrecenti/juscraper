@@ -30,7 +30,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal
 from juscraper.common.sob_demanda import modulo_sob_demanda, pd, valor_sob_demanda
 
 from .base import EsajSearchScraper
-from .outro_sistema import avisar_copias_paradas, movimentacoes_do_cpopg
+from .outro_sistema import avisar_copias_paradas, marcar_copias, movimentacoes_do_cpopg
 
 if TYPE_CHECKING:
     import shutil as _shutil
@@ -291,7 +291,11 @@ class EsajCpopgScraper(EsajSearchScraper):
                 consulta. O processo que o tribunal levou para outro sistema
                 sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
                 :class:`~juscraper.courts._esaj.exceptions.ProcessoEmOutroSistemaWarning`
-                (só com as movimentações, que trazem o registro da mudança). Em ``basicos``,
+                (só com as movimentações, que trazem o registro da mudança).
+                Nessas linhas de ``basicos``, ``outro_sistema`` traz o nome do
+                sistema novo ("Projudi", "PJe", "eproc"); vazia, ela diz que
+                esse registro não foi visto, e não que o processo segue no
+                eSAJ. Em ``basicos``,
                 ``situacao`` é a do cabeçalho ("Extinto", "Suspenso" etc.), e
                 ``tipo_distribuicao``, o texto depois de " - " em "dd/mm/aaaa
                 às hh:mm - Livre" ("Livre", "Prevenção", "Dependência (<CNJ>)"
@@ -353,7 +357,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             if inp.diretorio is not None:
                 result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), inp.diretorio)
         _shutil.rmtree(pasta)
-        self._avisar_copias(movimentacoes_do_cpopg(result))
+        self._marcar_e_avisar_copias(result["basicos"], movimentacoes_do_cpopg(result))
         return result
 
     def cpopg_download(
@@ -499,6 +503,8 @@ class EsajCpopgScraper(EsajSearchScraper):
                 tabelas = _com_documentos(ler_proc(arquivos, sem_arquivo))
                 if destino is not None:
                     tabelas["movimentacoes"] = _apontar_documentos(tabelas["movimentacoes"], raiz, destino)
+                # Já na gravação: o ``.resultado`` da coleta que para no meio sai da pasta, sem o ``cpopg_parse``.
+                marcar_copias(tabelas["basicos"], movimentacoes_do_cpopg(tabelas), self.OUTRO_SISTEMA)
                 return tabelas
 
             # Sem peças, a pasta não guarda caminho de arquivo, e a consulta refeita é só a de motivo passageiro.
@@ -552,9 +558,12 @@ class EsajCpopgScraper(EsajSearchScraper):
             tabelas = _com_documentos(_cpopg_parse.cpopg_parse_manager(
                 str(path), metodo=self._rotulo("cpopg_parse"), sinal=self._sinal_nao_encontrado(),
             ))
-        self._avisar_copias(movimentacoes_do_cpopg(tabelas))
+        self._marcar_e_avisar_copias(tabelas["basicos"], movimentacoes_do_cpopg(tabelas))
         return tabelas
 
-    def _avisar_copias(self, movimentacoes: Iterable[tuple[str, object, date | None]]) -> None:
-        """O aviso das cópias paradas (:func:`~.outro_sistema.avisar_copias_paradas`) deste tribunal, nos dois graus."""
-        avisar_copias_paradas(movimentacoes, self.OUTRO_SISTEMA, self.TRIBUNAL_NAME)
+    def _marcar_e_avisar_copias(
+        self, tabela: pd.DataFrame, movimentacoes: Iterable[tuple[int, object, date | None]],
+    ) -> None:
+        """A coluna ``outro_sistema`` e o aviso das cópias paradas deste tribunal, nos dois graus."""
+        levados = marcar_copias(tabela, movimentacoes, self.OUTRO_SISTEMA)
+        avisar_copias_paradas(tabela, levados, self.OUTRO_SISTEMA, self.TRIBUNAL_NAME)
