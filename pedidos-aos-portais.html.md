@@ -80,6 +80,10 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc="Protesto Indevido de 
 
 A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arquivo da vez, e o arquivo, de 4 MB, com todos os anos e indicadores. Outra sessão custa um, o da página, até o CNJ publicar outro arquivo; com `atualizar=False`, nenhum ([CNJ: Justiça em Números](cnj.html.md)).
 
+## O mesmo raspador em várias buscas no TJPB
+
+O código de segurança do formulário do TJPB é pedido uma vez por raspador, e não por busca. Para procurar vários processos, crie `jus.scraper("tjpb")` uma vez e use o mesmo em todas as buscas: a partir da segunda, cada uma custa um pedido, e não dois. A pausa (`sleep_time`) vale também entre uma busca e outra.
+
 ## O que só vem se você pedir
 
 Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`. No `consultar_processos` do STF, cada aba da página do processo é um pedido: o padrão traz só as partes e os andamentos, e `abas=` escolhe outras. O cabeçalho vem da página de impressão, de uns 16 KB, em vez da página comum, de uns 70 KB (27/12/2026).
@@ -111,7 +115,7 @@ Estes foram estudados em 25 e 26/12/2026 e continuam, porque tirá-los poria o r
 - **O CAPTCHA de cada processo no TRF6.** O portal não aceita o segundo processo com o CAPTCHA do primeiro.
 - **A segunda consulta do `cpopg` e do `vinculos` do TRF5, no PJe 1.x.** Só é feita para o número que o PJe 2.x não acha. O número não diz em qual dos dois sistemas o processo está, e o 1.x pede a imagem do CAPTCHA a cada busca. O `vinculos` para na busca pelo número, sem abrir a página do processo, que não mostra vínculo. A busca do 1.x por processo associado, que traria os derivados, ficou de fora: em 26/12/2026, levou de 40 a 47 segundos em Sergipe e, em Pernambuco e em Alagoas, terminou aos 60 segundos com erro ou página de bloqueio.
 - **As datas em que a divisão de uma busca grande começa, no Falcão (1900) e no ComunicaCNJ (2000), e o limite de oito partes no corte por data das buscas do eproc do TJSP.** Em simulações, mudá-los pouparia cerca de 10% dos pedidos, ou menos.
-- **Um pedido por chamada em alguns portais:** o código da sessão do CAPTCHA no TJMS, o código de segurança do formulário no TJPB, a página inicial no TJPR e a lista de acórdãos do processo que o `baixar_acordaos` do TRF3 às vezes repete.
+- **Um pedido por chamada em alguns portais:** o código da sessão do CAPTCHA no TJMS, a página inicial no TJPR e a lista de acórdãos do processo que o `baixar_acordaos` do TRF3 às vezes repete.
 - **A segunda rodada do STM nos processos que não vieram na primeira.** Só repete o que faltou.
 - **Um pedido por recurso nas partes do `cposg` do TJMG.** A página de partes e advogados não aceita vários recursos: pedida para três, trouxe só o primeiro (26/12/2026).
 - **A página de resultados do `cjsg` do TJRJ, em cada busca.** O raspador só lê o endereço dela, porque as decisões vêm num pedido à parte. Mas é essa página que prepara a busca no portal: sem abri-la, o pedido das decisões responde com erro (HTTP 500), e, depois de aberta, o mesmo pedido funciona (29/12/2026).
