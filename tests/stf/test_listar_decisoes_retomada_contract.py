@@ -16,7 +16,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.exceptions import ColetaParcialError, NavegadorIndisponivelError, PastaRecusadaError
 from juscraper.utils.pagination import retomada as retomada_mod
 from juscraper.utils.pagination.pasta import BANCO
 from tests.stf._collection_helpers import Source, data_payloads, make_rows
@@ -146,6 +146,22 @@ def test_paginas_gravadas_que_nao_fecham_com_as_de_agora_recomecam_a_janela_uma_
     source.payloads.clear()
     pd.testing.assert_frame_equal(stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path), df)
     assert not source.payloads
+
+
+@responses.activate
+def test_sem_o_chromium_no_meio_da_busca_a_retomada_entrega_o_que_ja_veio(stf, tmp_path):
+    """O WAF pode desafiar só na página 2: a 1 vem no erro, que diz o comando."""
+    source = Source(make_rows(4)).install()
+
+    def before(body):
+        if body["from"] == 2:
+            raise NavegadorIndisponivelError("STF", "do Chromium", "playwright install chromium")
+
+    source.before = before
+    with pytest.raises(ColetaParcialError, match="playwright install chromium") as erro:
+        stf.listar_decisoes(tamanho_pagina=2, retomada=tmp_path)
+
+    assert len(erro.value.resultado) == 2
 
 
 @responses.activate

@@ -43,6 +43,38 @@ facetas = stf.listar_facetas("pejotização")
 facetas[facetas["faceta"] == "ministro_facet"]
 ```
 
+- **Por ano, não é a série oficial.** A busca não reúne todos os acórdãos que o STF
+  publicou. Em 27/12/2026, tinha 4.068 publicados em 2006; a estatística oficial do
+  tribunal registra 11.421. Use a contagem para dimensionar a coleta, e a estatística
+  do STF para dizer quantos acórdãos o tribunal publicou num ano.
+
+## Operadores da busca
+
+O juscraper traduz os operadores que o portal traduz: `e`, `ou` e `não` entre as
+palavras, e `$` no fim da palavra (`terceiriz$`). Sem operador, a busca exige todas
+as palavras. Entre aspas, procura a expressão (`"repercussão geral"`).
+
+Os operadores de distância da pesquisa antiga do STF, `adj` e `prox`, que aparecem
+em artigos e manuais, não existem mais. A busca procura `adj3` como uma palavra do
+texto e quase sempre responde zero, sem erro. Hoje, a distância vai depois das aspas,
+com `~` e um número:
+
+| Busca | Acórdãos em 27/12/2026 |
+|---|---:|
+| `direito saúde` | 4.069 |
+| `direito adj3 saúde` | 0 |
+| `direito prox1 saúde` | 0 |
+| `"direito saúde"` | 9 |
+| `"direito saúde"~1` | 1.317 |
+| `"direito saúde"~3` | 1.467 |
+| `"saúde direito"~3` | 1.392 |
+
+O número é quantas posições as palavras podem se afastar da expressão escrita:
+`"direito saúde"~1` acha "direito à saúde". A busca com `~` aceita também a ordem
+inversa, que gasta duas posições, e por isso não equivale exatamente ao `adj`: no
+manual do STJ, que usa os mesmos operadores, ele exige a ordem das palavras. Ao refazer uma busca antiga, diga no trabalho qual forma usou e
+confira uma amostra dos resultados.
+
 ## Coletar e retomar
 
 ```python

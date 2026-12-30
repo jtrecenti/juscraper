@@ -2959,16 +2959,20 @@ erro, qualquer que seja o método:
   - um login que falhou;
   - qualquer `ImportError` (um extra opcional ausente ou uma instalação
     quebrada);
+  - o Chromium do Playwright, ou uma biblioteca do sistema de que ele precisa,
+    por instalar (`NavegadorIndisponivelError`, no STF e no TJPE);
   - uma pasta de `retomada=` recusada.
 
   O 401 e o login que falhou carregam as falhas dos itens anteriores numa
-  nota ("Antes do 401, ..."); o `ImportError`, não. Essa falha nunca vem
+  nota ("Antes do 401, ..."); o `ImportError` e o `NavegadorIndisponivelError`, não. Essa falha nunca vem
   embrulhada em `ColetaParcialError`, porque repetir a chamada falharia do
   mesmo jeito. O Ctrl-C também sobe, e uma pasta de `retomada=` mantém o que
   foi gravado. O mesmo vale para o serviço de login do PJe fora do ar
   (`SsoPdpjIndisponivelError`), que repetir a chamada pode resolver: com
   `retomada=` e algo gravado, ele vem como `ColetaParcialError`, dizendo
-  para repetir a chamada.
+  para repetir a chamada. O `NavegadorIndisponivelError` também: instalado o
+  navegador, a mesma chamada baixa o que falta. Num lote sem `retomada=`, as
+  linhas já consultadas se perdem, como no `ImportError`.
 - **HTTP 401 nos outros raspadores.** Nos outros raspadores, o HTTP 401 é a
   sessão que o próprio portal abre (o captcha do TJMG), e não uma
   credencial: é uma falha do item como qualquer outro status (`http_401`).
