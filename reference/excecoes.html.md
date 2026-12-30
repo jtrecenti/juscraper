@@ -452,9 +452,29 @@ Para a forma interna conferida depois de `exigir_json` (objeto sem a chave esper
 * **Tipo de retorno:**
   [InvalidJSONResponseError](#juscraper.core.exceptions.InvalidJSONResponseError)
 
-## Avisos do escopo do `cjsg`
+## Avisos sobre o alcance da busca
 
 Classes dos avisos sobre o escopo e a contagem da busca: em `common`, porque os schemas também os emitem.
+
+### *exception* juscraper.common.exceptions.ContagemInexataWarning
+
+Base: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Aviso de que o total do `count_only=True` não é o número de linhas que a coleta completa traria.
+
+Diz se ele é um mínimo, um máximo ou uma aproximação, e por quê; o mesmo está em `limite` e `ressalva` do
+`TotalDeResultados`. Subclasse de `UserWarning`, para silenciar só
+este aviso: `warnings.filterwarnings("ignore", category=ContagemInexataWarning)`.
+
+### *exception* juscraper.common.exceptions.BuscaIncompletaWarning
+
+Base: [`UserWarning`](https://docs.python.org/3/builtins/exceptions.html#UserWarning)
+
+Aviso de que a busca alcança um período em que a busca do portal tinha poucas decisões ou nenhuma.
+
+Sai no `cjsg` dos tribunais com `LACUNAS_CJSG` e no `cjpg` do TJTO, com a data da medição, uma vez por
+chamada. Subclasse de `UserWarning`, para silenciar só este aviso:
+`warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)`.
 
 ### *exception* juscraper.common.exceptions.EscoposDiferentesWarning
 

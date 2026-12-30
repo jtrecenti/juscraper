@@ -60,6 +60,13 @@ Define a pasta base dos downloads.
 >>> tjsp.set_download_path("dados/tjsp")
 ```
 
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= ()*
+
+a busca que alcança um deles avisa.
+
+* **Type:**
+  Os períodos em que o `cjsg` do portal tem poucas decisões
+
 #### baixar_acordao(cd_acordao, cd_foro, diretorio=None)
 
 Baixa o PDF do inteiro teor da decisão de uma linha do cjsg, acórdão ou monocrática.

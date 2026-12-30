@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/cobertura-por-tribunal.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 e 28 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está ..." />
-<meta name="description" content="O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 e 28 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está ..." />
+<meta property="og:description" content="O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 29 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está ..." />
+<meta name="description" content="O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 29 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está ..." />
 
 <link rel="alternate" type="text/markdown" href="cobertura-por-tribunal.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="genindex.html"><link rel="search" title="Buscar" href="search.html"><link rel="next" title="Menos pedidos aos portais" href="pedidos-aos-portais.html"><link rel="prev" title="O que os sistemas dos tribunais fazem sem avisar" href="condutas-dos-sistemas.html">
@@ -470,11 +470,12 @@
         <article role="main" id="furo-main-content">
           <section id="cobertura-por-tribunal">
 <h1>Cobertura por tribunal<a class="headerlink" href="#cobertura-por-tribunal" title="Link para este cabeçalho">¶</a></h1>
-<p>O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 e 28 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está em <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">O que os sistemas dos tribunais fazem sem avisar</span></a>.</p>
+<p>O que cada busca alcança, o que falta nela e com que perfil, segundo medições de 27 a 29 de dezembro de 2026. Leia antes de escolher o tribunal e o período da pesquisa. O porquê de cada falha está em <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">O que os sistemas dos tribunais fazem sem avisar</span></a>.</p>
 <div class="important admonition">
 <p class="admonition-title">Estes números envelhecem</p>
 <p>As bases mudam toda semana: o que faltava pode ter entrado, e outra parte pode ter parado. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior.</p>
 </div>
+<p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJAL, do TJBA, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO, emitem um <code class="docutils literal notranslate"><span class="pre">BuscaIncompletaWarning</span></code> quando a busca alcança o período com falta, inclusive a busca sem data final. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: <code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=BuscaIncompletaWarning)</span></code>, com a classe importada de <code class="docutils literal notranslate"><span class="pre">juscraper.common.exceptions</span></code>.</p>
 <section id="como-medimos">
 <h2>Como medimos<a class="headerlink" href="#como-medimos" title="Link para este cabeçalho">¶</a></h2>
 <p>Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num período e os procuramos, pelo número, na busca do tribunal. Também comparamos o total de decisões de alguns meses com o dos mesmos meses de anos anteriores.</p>
@@ -515,7 +516,7 @@
 </tr>
 <tr class="row-odd"><td><p>TJBA</p></td>
 <td><p>Até o começo de outubro de 2026</p></td>
-<td><p>Quase tudo desde 08/10/2026: 12 de 12 (76% a 100%). Setembro de 2026 já pode estar incompleto</p></td>
+<td><p>Quase tudo depois de 08/10/2026: 12 de 12 (76% a 100%). Setembro de 2026 já pode estar incompleto</p></td>
 <td><p>Março de 2021: 4 de 12 faltam (14% a 61%), sem explicação. No 2º grau, nada com “apelação” publicado de 2008 a 2010</p></td>
 </tr>
 <tr class="row-even"><td><p>TJCE</p></td>
@@ -529,8 +530,8 @@
 <td><p>Não achamos nada antes de junho de 2019</p></td>
 </tr>
 <tr class="row-even"><td><p>TJPB</p></td>
-<td><p>Não sabemos</p></td>
-<td><p>5 de 5 processos julgados em novembro de 2026 não apareceram (57% a 100%). Sem contagem por mês, não sabemos a causa</p></td>
+<td><p>Até agosto de 2026, e de novo em dezembro</p></td>
+<td><p>Quase tudo de setembro a novembro de 2026: 436 acórdãos e 716 monocráticas, contra 13.416 e 13.835 nos mesmos meses de 2025 (29/12/2026). Dos 5 processos sorteados em novembro, faltam os 5 (57% a 100%)</p></td>
 <td><p>Março de 2021: 0 de 3 faltam no 2º grau e 2 de 2 nas turmas recursais</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJPI</p></td>

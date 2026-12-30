@@ -1061,8 +1061,28 @@ mudança de contrato da API. <a class="reference internal" href="#juscraper.core
 </dd></dl>
 
 <section id="module-juscraper.common.exceptions">
-<span id="avisos-do-escopo-do-cjsg"></span><h2>Avisos do escopo do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#module-juscraper.common.exceptions" title="Link para este cabeçalho">¶</a></h2>
+<span id="avisos-sobre-o-alcance-da-busca"></span><h2>Avisos sobre o alcance da busca<a class="headerlink" href="#module-juscraper.common.exceptions" title="Link para este cabeçalho">¶</a></h2>
 <p>Classes dos avisos sobre o escopo e a contagem da busca: em <code class="docutils literal notranslate"><span class="pre">common</span></code>, porque os schemas também os emitem.</p>
+<dl class="py exception">
+<dt class="sig sig-object py" id="juscraper.common.exceptions.ContagemInexataWarning">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.common.exceptions.</span></span><span class="sig-name descname"><span class="pre">ContagemInexataWarning</span></span><a class="headerlink" href="#juscraper.common.exceptions.ContagemInexataWarning" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
+<p>Aviso de que o total do <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code> não é o número de linhas que a coleta completa traria.</p>
+<p>Diz se ele é um mínimo, um máximo ou uma aproximação, e por quê; o mesmo está em <code class="docutils literal notranslate"><span class="pre">limite</span></code> e <code class="docutils literal notranslate"><span class="pre">ressalva</span></code> do
+<code class="xref py py-class docutils literal notranslate"><span class="pre">TotalDeResultados</span></code>. Subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, para silenciar só
+este aviso: <code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=ContagemInexataWarning)</span></code>.</p>
+</dd></dl>
+
+<dl class="py exception">
+<dt class="sig sig-object py" id="juscraper.common.exceptions.BuscaIncompletaWarning">
+<span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.common.exceptions.</span></span><span class="sig-name descname"><span class="pre">BuscaIncompletaWarning</span></span><a class="headerlink" href="#juscraper.common.exceptions.BuscaIncompletaWarning" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#UserWarning" title="(em Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">UserWarning</span></code></a></p>
+<p>Aviso de que a busca alcança um período em que a busca do portal tinha poucas decisões ou nenhuma.</p>
+<p>Sai no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dos tribunais com <code class="docutils literal notranslate"><span class="pre">LACUNAS_CJSG</span></code> e no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJTO, com a data da medição, uma vez por
+chamada. Subclasse de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, para silenciar só este aviso:
+<code class="docutils literal notranslate"><span class="pre">warnings.filterwarnings(&quot;ignore&quot;,</span> <span class="pre">category=BuscaIncompletaWarning)</span></code>.</p>
+</dd></dl>
+
 <dl class="py exception">
 <dt class="sig sig-object py" id="juscraper.common.exceptions.EscoposDiferentesWarning">
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.common.exceptions.</span></span><span class="sig-name descname"><span class="pre">EscoposDiferentesWarning</span></span><a class="headerlink" href="#juscraper.common.exceptions.EscoposDiferentesWarning" title="Link para esta definição">¶</a></dt>
@@ -1207,7 +1227,9 @@ para quem já sabe disso silenciar só este aviso:
 <li><a class="reference internal" href="#juscraper.core.exceptions.InvalidJSONResponseError.fora_da_forma"><code class="docutils literal notranslate"><span class="pre">InvalidJSONResponseError.fora_da_forma()</span></code></a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#module-juscraper.common.exceptions">Avisos do escopo do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a><ul>
+<li><a class="reference internal" href="#module-juscraper.common.exceptions">Avisos sobre o alcance da busca</a><ul>
+<li><a class="reference internal" href="#juscraper.common.exceptions.ContagemInexataWarning"><code class="docutils literal notranslate"><span class="pre">ContagemInexataWarning</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.common.exceptions.BuscaIncompletaWarning"><code class="docutils literal notranslate"><span class="pre">BuscaIncompletaWarning</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.common.exceptions.EscoposDiferentesWarning"><code class="docutils literal notranslate"><span class="pre">EscoposDiferentesWarning</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.common.exceptions.MonocraticasDeForaWarning"><code class="docutils literal notranslate"><span class="pre">MonocraticasDeForaWarning</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.common.exceptions.TermoSoNaEmentaWarning"><code class="docutils literal notranslate"><span class="pre">TermoSoNaEmentaWarning</span></code></a></li>

@@ -19,6 +19,13 @@ pede reCAPTCHA no TJAC (sonda de 2026-11-28); ver
 
 apelido de [`InputCJSGEsajPuro`](#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= ()*
+
+a busca que alcança um deles avisa.
+
+* **Type:**
+  Os períodos em que o `cjsg` do portal tem poucas decisões
+
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
 Resolve os perfis de requisição; a sessão HTTP nasce no primeiro uso.
