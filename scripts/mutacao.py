@@ -235,8 +235,10 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "src/juscraper/courts/tjrj/*",
             "src/juscraper/courts/tjrs/*",
             "src/juscraper/courts/tjsc/*",
-            # O inteiro teor do eproc, comum ao TJSC e ao TJSP.
-            "src/juscraper/courts/_eproc.py",
+            # A busca do eproc, comum ao TJSC, ao TRF2 e ao TRF4, e o inteiro teor, comum ao TJSP também.
+            "src/juscraper/courts/_eproc/*",
+            "src/juscraper/courts/trf2/*",
+            "src/juscraper/courts/trf4/*",
         ],
         testes=[
             "tests/tjes",
@@ -245,6 +247,9 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/tjrj",
             "tests/tjrs",
             "tests/tjsc",
+            "tests/_eproc",
+            "tests/trf2",
+            "tests/trf4",
             "tests/tjsp/test_eproc_acordao_contract.py",
         ],
         fora=(

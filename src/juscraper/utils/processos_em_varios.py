@@ -355,7 +355,7 @@ def _abrir_raspador(fabrica: Callable[[str], Any], metodo: Metodo, sigla: str, r
     try:
         raspador = fabrica(sigla.lower())
     except ValueError:
-        # A sigla bloqueada por captcha (TRF2, TRF4) tem o motivo em ``jus.scraper(sigla)``.
+        # A sigla bloqueada por captcha (TJAP, TJSE) tem o motivo em ``jus.scraper(sigla)``.
         roteamento.sem_consulta[sigla] = f"o juscraper não tem raspador do {sigla}"
         return
     consultar = getattr(raspador, metodo, None)

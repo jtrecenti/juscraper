@@ -9,7 +9,7 @@ O TJAM não aceitou conexão na rodada de 27/12/2026, em duas tentativas. Os mé
 <!-- status:inicio -->
 Cada resultado vale para a consulta e a data indicadas. Após 30 dias, a próxima atualização marca a consulta como não verificada e preserva o resultado anterior entre parênteses. Um traço na coluna de verificação indica que ainda não há teste registrado.
 
-Tabelas geradas em 2026-12-29.
+Tabelas geradas em 2026-12-30.
 
 ## Tribunais
 
@@ -132,12 +132,19 @@ Tabelas geradas em 2026-12-29.
 | TRF1 | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF1 | `cposg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF1 | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
+| TRF2 | `cjsg` | Não verificado | - | - |
+| TRF2 | `baixar_acordao` | Não verificado | - | - |
+| TRF2 | `baixar_acordaos` | Não verificado | - | - |
 | TRF3 | `cpopg` | Indisponível | 2026-12-27 | 2027-01-26 |
 | TRF3 | `cposg` | Não verificado | 2026-12-27 | - |
 | TRF3 | `cjsg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF3 | `baixar_acordao` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF3 | `baixar_acordaos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF3 | `vinculos` | Não verificado | 2026-12-27 | - |
+| TRF4 | `cjsg` | Não verificado | - | - |
+| TRF4 | `cjpg` | Não verificado | - | - |
+| TRF4 | `baixar_acordao` | Não verificado | - | - |
+| TRF4 | `baixar_acordaos` | Não verificado | - | - |
 | TRF5 | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF5 | `vinculos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | TRF6 | `cpopg` | Funcionando | 2026-12-27 | 2027-01-26 |

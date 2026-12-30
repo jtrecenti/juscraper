@@ -15,6 +15,7 @@ import pytest
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts._cjsg import com_tipo_da_decisao
+from juscraper.courts._eproc.trf_parse import _TIPO_DA_DECISAO as TIPO_NOS_TRFS
 from juscraper.courts.tjdft.parse import cjsg_parse as cjsg_parse_tjdft
 from juscraper.courts.tjpi.parse import _tipo_da_decisao as tipo_no_tjpi
 from juscraper.courts.tjpi.schemas import TipoTJPI
@@ -23,6 +24,8 @@ from juscraper.courts.tjro.parse import cjsg_parse_manager as cjsg_parse_tjro
 from juscraper.courts.tjro.schemas import TIPOS as TIPOS_TJRO
 from juscraper.courts.tjsc.schemas import TIPOS_DOCUMENTO
 from juscraper.courts.tjsc.schemas import tipo_da_decisao as tipo_no_tjsc
+from juscraper.courts.trf2.schemas import InputCJSGTRF2
+from juscraper.courts.trf4.schemas import InputCJSGTRF4
 from juscraper.courts.tse.parse import _TIPO_DO_ROTULO as TIPO_NO_TSE
 from juscraper.courts.tse.schemas import TIPOS_DECISAO
 from juscraper.schemas.cjsg import TipoDaDecisao
@@ -95,6 +98,8 @@ def test_tjpi_le_o_tipo_da_etiqueta_da_linha(etiqueta, esperado):
         pytest.param(tipo_no_tjpi, [rotulo for rotulo in get_args(TipoTJPI) if rotulo], id="tjpi"),
         pytest.param(lambda rotulo: tipo_no_tjro({"tipo": rotulo, "grau_jurisdicao": 2}), TIPOS_TJRO, id="tjro"),
         pytest.param(tipo_no_tjsc, TIPOS_DOCUMENTO, id="tjsc"),
+        pytest.param(TIPO_NOS_TRFS.get, InputCJSGTRF2.TIPOS_DOCUMENTO, id="trf2"),
+        pytest.param(TIPO_NOS_TRFS.get, InputCJSGTRF4.TIPOS_DOCUMENTO, id="trf4"),
         pytest.param(TIPO_NO_TSE.get, TIPOS_DECISAO, id="tse"),
     ],
 )

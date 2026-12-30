@@ -68,6 +68,11 @@ ACEITA_SEM_CRITERIO[("stm", "listar_processos")] = (
 )
 ACEITA_SEM_CRITERIO[("cnj", "listar_atos")] = "sondagem de 28/12/2026: a busca sem filtro trouxe 678 páginas de 10 atos"
 
+ACEITA_SEM_CRITERIO |= dict.fromkeys(
+    [("trf2", "cjsg"), ("trf4", "cjsg"), ("trf4", "cjpg")],
+    "sondagem de 26/12/2026: a busca sem termo nem filtro trouxe o acervo inteiro (7,6 milhões no TRF4)",
+)
+
 #: Endpoints em que a exigência de critério não pôde ser medida.
 SEM_SONDAGEM: dict[tuple[str, str], str] = {
     ("tjro", "cjsg"): "não sondado: o WAF bloqueia o IP por minutos depois de poucos pedidos seguidos (18/12/2026)",

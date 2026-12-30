@@ -16,6 +16,7 @@ import juscraper as jus
 from juscraper.courts.tse.download import INTERVALO_BUSCA
 from tests._buscas_de_uma_pagina import cjpg_do_tjto, com_o_metodo, decisoes_do_tjmg, tse
 from tests._cjsg_samples_contract import CENARIOS, PORTAIS
+from tests._eproc.trf import adicionar_pagina
 from tests._esaj._portal_cjpg import PortalFalso
 from tests._helpers import trocar_o_chrome_dos_tokens
 from tests.stf._collection_helpers import Source, make_rows
@@ -66,6 +67,10 @@ def _cjpg_do_esaj(sigla: str) -> Busca:
     return Busca(lambda: PortalFalso(sigla, [{1: list(range(10))}] * 2, total=10))
 
 
+def _eproc_dos_trfs(sigla: str, sample: str = "cjsg/results_normal_page_01.html") -> Busca:
+    return Busca(lambda: adicionar_pagina(sigla, TERMO, 1, sample))
+
+
 def _tjrr() -> None:
     tjrr.add_get_initial()
     add_post_initial("cjsg/step_02_search.html")
@@ -84,6 +89,9 @@ BUSCAS: dict[tuple[str, str], Busca] = {
     ("tjrr", "cjsg"): Busca(_tjrr),
     ("trf3", "cjsg"): Busca(lambda: add_search(_semestre(TERMO), "results_normal_page_01.html"), SEMESTRE),
     ("tse", "cjsg"): Busca(tse, pausa=INTERVALO_BUSCA),
+    ("trf2", "cjsg"): _eproc_dos_trfs("trf2"),
+    ("trf4", "cjsg"): _eproc_dos_trfs("trf4"),
+    ("trf4", "cjpg"): _eproc_dos_trfs("trf4", "cjpg/sentencas.html"),
     ("stf", "listar_decisoes"): Busca(lambda: Source(make_rows(1)).install()),
     ("tjes", "cjpg"): Busca(
         lambda: pagina_tjes(TERMO, 1, "cjpg/results_normal_page_01.json", core="pje1g"),
