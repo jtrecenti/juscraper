@@ -10,6 +10,7 @@ ao vivo em 16/11/2026) e paginados por ``from``/``size``. Só o total e o teto
 import pytest
 
 import juscraper as jus
+from juscraper.common.exceptions import BuscaIncompletaWarning
 from tests.tjro._cjsg_auto_chunk_contract import HOJE, _portal
 
 # O aviso da primeira divisão tem teste próprio; nos demais é esperado.
@@ -25,7 +26,7 @@ def test_busca_acima_do_teto_e_dividida_por_data_de_julgamento_e_vem_inteira(por
 
     assert len(df) == 20
     assert not df.duplicated(subset=["processo", "data_julgamento", "ementa"]).any()
-    assert len(avisos) == 1
+    assert sum(aviso.category is not BuscaIncompletaWarning for aviso in avisos) == 1
     # A busca original vai sem data; a divisão vai do piso até hoje, em ISO.
     assert "dtjulgamento_inicio" not in portal.pedidos[0]["fields"]
     assert portal.pedidos[1]["fields"]["dtjulgamento_fim"] == HOJE

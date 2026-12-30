@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 from juscraper.common.contagem_previa import TotalDeResultados, com_count_only
 from juscraper.common.escopo import EscopoDoCjsg
+from juscraper.common.lacunas import LacunaDaBusca
 from juscraper.common.sob_demanda import (
     atributo_sob_demanda,
     modulo_sob_demanda,
@@ -73,6 +75,15 @@ class TJROScraper(ConstrutorMixin, _CatalogosTJRO, _BaseTJRO):
         padrao={"tipo": ['EMENTA', 'ACÓRDÃO']},
     )
     _cjsg_parse = staticmethod(_cjsg_parse_tjro)
+    LACUNAS_CJSG = (
+        LacunaDaBusca(
+            inicio=date(2026, 10, 24),
+            fim=date(2026, 11, 4),
+            medida_em=date(2026, 12, 29),
+            texto="havia 3 acórdãos e decisões julgados de 24/10 a 04/11/2026, contra 2.393 nos mesmos dias "
+            "de 2025",
+        ),
+    )
 
     BASE_URL = "https://juris.tjro.jus.br"  # a página do JURIS; a busca vai a ``download.BASE_URL``, no backend
 
