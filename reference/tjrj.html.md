@@ -127,7 +127,9 @@ Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjrj.client.TJRJScraper
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
+
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Busca acórdãos e decisões monocráticas da 2ª instância e das turmas recursais no TJRJ.
 
@@ -146,15 +148,15 @@ amplo em todos os anos leva horas ou dias: restrinja os anos ou use
 `retomada`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório. Palavras soltas trazem
+  * **pesquisa** – Termo de busca livre; obrigatório. Palavras soltas trazem
     as decisões com todas elas; aspas buscam a frase exata.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based de cada busca (instância e competência),
+  * **paginas** – Páginas 1-based de cada busca (instância e competência),
     das decisões mais recentes às mais antigas; `None` baixa
     todas. A última que o portal entrega é a 1.999. Elas andam
     pelas decisões encontradas, e não pelos processos: um
     processo pode estar em mais de uma (na tabela, sai uma vez), e a busca pode ter mais
     páginas que o total dividido por 10.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjrj) de `InputCJSGTJRJ`.
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtjrj) de `InputCJSGTJRJ`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_julgamento_*` e
         `data_publicacao_*`.
@@ -194,8 +196,6 @@ amplo em todos os anos leva horas ou dias: restrinja os anos ou use
     da linha: por isso a busca de 2024 pode trazer um acórdão de
     2022, e a busca só de acórdãos, uma linha com
     `tipo_documento` de monocrática.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ### Exemplo
 
@@ -298,7 +298,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjrj.schemas.InputCJSGTJRJ
 
-Base: `SearchBase`, `InstanciasMixin`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `CountOnlyMixin`, `RetomadaMixin`
 
 Filtros de `TJRJScraper.cjsg()`.
 
@@ -337,6 +337,10 @@ Nome do órgão julgador, [pelo nome da opção](api-conventions.md#filtros-pelo
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* segundo_grau *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 

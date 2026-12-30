@@ -100,17 +100,17 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
-#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
+
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Busca acórdãos, decisões terminativas (monocráticas), súmulas e teses no TJPI, com as turmas recursais.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre; obrigatório. Palavras soltas trazem
+  * **pesquisa** – Termo de busca livre; obrigatório. Palavras soltas trazem
     as decisões com todas elas; aspas buscam a frase exata.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjpi) de `InputCJSGTJPI`.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+  * **paginas** – Páginas 1-based; `None` baixa todas.
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtjpi) de `InputCJSGTJPI`.
 
 O portal só filtra pela data de publicação. `data_julgamento_*`, o nome
 antigo do mesmo filtro, faz a mesma busca que `data_publicacao_*`, com
@@ -142,12 +142,6 @@ antigo do mesmo filtro, faz a mesma busca que `data_publicacao_*`, com
     rótulo “Ementa”, e sai `None` quando não há uma, como nas súmulas,
     ou quando o texto foge das formas que o parser reconhece.
     `resumo` é o trecho que a página mostra.
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
-  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ### Exemplo
 
@@ -273,7 +267,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjpi.schemas.InputCJSGTJPI
 
-Base: `SearchBase`, `DataPublicacaoMixin`, `RetomadaMixin`
+Base: `SearchBase`, `DataPublicacaoMixin`, `CountOnlyMixin`, `RetomadaMixin`
 
 Filtros de `TJPIScraper.cjsg()`.
 
@@ -296,6 +290,10 @@ Nome, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao) do f
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* data_publicacao_inicio *: DataConvertida* *= None*
 

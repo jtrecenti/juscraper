@@ -319,7 +319,9 @@ apelido de [`InputCposgTRF3`](#juscraper.courts.trf3.schemas.InputCposgTRF3)
 
 apelido de [`InputCJSGTRF3`](#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3)
 
-#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
+
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Busca acórdãos do TRF3 e das Turmas Recursais dos JEFs; decisões monocráticas, só com `base`.
 
@@ -336,14 +338,14 @@ sem o TLS de navegador, o Akamai do portal costuma deixar a busca sem
 resposta até o timeout.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Texto da pesquisa livre, com os operadores do portal
+  * **pesquisa** – Texto da pesquisa livre, com os operadores do portal
     (operador padrão `e`). Palavras soltas trazem as decisões com
     todas elas; aspas buscam a frase exata. Pode ficar vazio quando
     outro critério for informado.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa
+  * **paginas** – Páginas 1-based; `None` baixa
     todas. Valem para cada busca: `paginas=1` traz a primeira
     de cada instância. Páginas além do total são ignoradas sem requisição.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtrf3) de
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtrf3) de
     `InputCJSGTRF3`. Nas monocráticas, `data_julgamento_*`
     é a data da decisão.
 * **Levanta:**
@@ -376,8 +378,6 @@ resposta até o timeout.
     (nas monocráticas, a decisão inteira, com o cabeçalho). Parte dos acórdãos antigos das Turmas
     Recursais vem sem ementa, que o portal manda vazia. Busca sem
     resultados devolve DataFrame vazio.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ### Exemplo
 
@@ -558,7 +558,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 ### *pydantic model* juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3
 
-Base: `SearchBase`, `InstanciasMixin`, `UmaDataSoMixin`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `UmaDataSoMixin`, `CountOnlyMixin`, `RetomadaMixin`
 
 Filtros de `TRF3Scraper.cjsg()`.
 
@@ -607,6 +607,10 @@ Texto pesquisado nas referências legislativas (`LEI-8080`, `LEI PELÉ FED LEI 9
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* data_publicacao_inicio *: DataConvertida* *= None*
 

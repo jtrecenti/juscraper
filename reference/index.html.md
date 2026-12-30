@@ -110,7 +110,7 @@ Devolve o raspador do tribunal ou agregador indicado pela sigla.
 
 ## Busca em vários tribunais
 
-### juscraper.cjsg(tribunais, pesquisa, `*`, paginas=None, data_julgamento_inicio=None, data_julgamento_fim=None, data_publicacao_inicio=None, data_publicacao_fim=None, retomada=None)
+### juscraper.cjsg(tribunais, pesquisa, `*`, paginas=None, data_julgamento_inicio=None, data_julgamento_fim=None, data_publicacao_inicio=None, data_publicacao_fim=None, retomada=None, count_only=False)
 
 Busca jurisprudência em vários tribunais e junta os resultados numa tabela.
 
@@ -167,6 +167,8 @@ desse tribunal.
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Path* *|* *None*) – Pasta da coleta retomável. Cada tribunal grava na subpasta
     com a sigla dele (`<retomada>/tjsp`); repetida a mesma chamada
     com a mesma pasta, cada tribunal baixa só o que falta.
+  * **count_only** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Só conta os resultados de cada tribunal, sem baixar as
+    páginas. `paginas` e `retomada` são ignorados, com aviso.
 * **Retorna:**
   Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
   : ordem, `tribunal` (a sigla em maiúsculas, como `"TJSP"`),
@@ -185,6 +187,11 @@ desse tribunal.
     sem dedução pela classe nem pelo texto. Sai vazia em toda linha do
     TJGO e do STM, que não dizem o tipo, e onde o rótulo do portal não
     basta, como na “monocrática” do TJBA que veio do SAJ.
+    Com `count_only=True`, uma linha por tribunal, com `tribunal`,
+    `total`, `limite` e `ressalva`. `limite` diz o que o total
+    vale diante das linhas que a coleta completa traria: `"exato"`,
+    `"minimo"`, `"maximo"` ou `"aproximado"`; `ressalva`, por
+    quê, e sai vazia no exato.
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: sigla desconhecida, raspador sem
         `cjsg`, filtro que algum tribunal pedido não tem (a mensagem diz
@@ -203,9 +210,10 @@ desse tribunal.
 >>> import juscraper as jus
 >>> df = jus.cjsg(["tjsp", "tjrj", "tjpr"], "dano moral", paginas=1)
 >>> df = jus.cjsg("todos", "dano moral", paginas=1)
+>>> totais = jus.cjsg(["tjsp", "tjrj", "tjpr"], "dano moral", count_only=True)
 ```
 
-### juscraper.cjpg(tribunais, pesquisa, `*`, paginas=None, data_inicio=None, data_fim=None, retomada=None)
+### juscraper.cjpg(tribunais, pesquisa, `*`, paginas=None, data_inicio=None, data_fim=None, retomada=None, count_only=False)
 
 Busca sentenças de primeiro grau em vários tribunais e junta os resultados numa tabela.
 
@@ -237,6 +245,9 @@ primeiro pedido, como em [`cjsg()`](#juscraper.cjsg).
   * **data_fim** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *date* *|* *None*) – Fim do período.
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *Path* *|* *None*) – Pasta da coleta retomável. Cada tribunal grava na subpasta
     com a sigla dele (`<retomada>/tjsp`).
+  * **count_only** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Só conta os resultados de cada tribunal, como em
+    [`cjsg()`](#juscraper.cjsg). Aqui os totais também não são comparáveis: cada
+    portal filtra o período por uma data diferente.
 * **Retorna:**
   Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
   : ordem, `tribunal`, `processo`, `data_julgamento`, `classe`,
@@ -247,7 +258,8 @@ primeiro pedido, como em [`cjsg()`](#juscraper.cjsg).
     dá a data da sentença, só `data_disponibilizacao`, e o TJES, só
     `dt_juntada`, e o TJMG, só `data_publicacao`: neles,
     `data_julgamento` fica vazia. No TJMG, `inteiro_teor` também: o
-    texto sai com o `baixar_sentencas` dele.
+    texto sai com o `baixar_sentencas` dele. Com
+    `count_only=True`, a tabela de contagens de [`cjsg()`](#juscraper.cjsg).
 * **Levanta:**
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Antes de qualquer pedido: sigla desconhecida, raspador sem
         `cjpg` ou chamada que o schema de algum tribunal recusa.

@@ -116,7 +116,9 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
-#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
+
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Busca acórdãos no TJPB; monocráticas, só com `decisoes=True` ou, junto dos acórdãos, `decisoes="todas"`.
 
@@ -125,15 +127,13 @@ não diz de quem é cada uma. `tipo_decisao` diz se a linha é acórdão ou
 monocrática.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, buscado na ementa. Palavras soltas trazem as
+  * **pesquisa** – Termo livre, buscado na ementa. Palavras soltas trazem as
     decisões com todas elas, em qualquer ordem; as aspas não mudam
     isso, e o portal não busca a frase exata.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 10 resultados; `None` baixa todas. O
+  * **paginas** – Páginas 1-based, de 10 resultados; `None` baixa todas. O
     portal entrega só os 10.000 primeiros resultados. Com
     `decisoes="todas"`, valem para cada uma das duas buscas.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjpb) de `InputCJSGTJPB`.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtjpb) de `InputCJSGTJPB`.
 
 O portal aplica `data_julgamento_*` a datas diferentes. Com
 `pesquisa`, à da coluna `data_julgamento`, a da ementa, que é a do
@@ -183,12 +183,6 @@ sozinho passa do teto vem até o teto.
     nos outros tribunais diz se a decisão é do tribunal ou de uma
     turma recursal, sai sempre vazia: a busca traz as duas e não
     diz qual é qual.
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
-  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ### Exemplo
 
@@ -295,7 +289,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjpb.schemas.InputCJSGTJPB
 
-Base: `SearchBase`, `DataJulgamentoMixin`, `AutoChunkMixin`, `RetomadaMixin`
+Base: `SearchBase`, `DataJulgamentoMixin`, `AutoChunkMixin`, `CountOnlyMixin`, `RetomadaMixin`
 
 Filtros de `TJPBScraper.cjsg()`.
 
@@ -326,6 +320,10 @@ Nome do relator, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 

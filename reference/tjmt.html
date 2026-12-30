@@ -546,103 +546,6 @@ dele. Sai na 0.9.0.</p></li>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjmt.client.TJMTScraper.cjsg">
-<span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg" title="Link para esta definição">¶</a></dt>
-<dd><p>Busca acórdãos no TJMT; decisões monocráticas, só com <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code>, e sem os acórdãos.</p>
-<p>O padrão deixa as monocráticas de fora, e um
-<a class="reference internal" href="excecoes.html#juscraper.common.exceptions.MonocraticasDeForaWarning" title="juscraper.common.exceptions.MonocraticasDeForaWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">MonocraticasDeForaWarning</span></code></a> diz quantas
-a mesma busca tem, pela contagem que já vem na resposta. Para ter os dois
-tipos, busque também com <code class="docutils literal notranslate"><span class="pre">tipo_consulta=&quot;DecisaoMonocratica&quot;</span></code> e junte as
-tabelas; a coluna <code class="docutils literal notranslate"><span class="pre">tipo</span></code> diz o de cada linha. Os dois trazem as decisões
-das turmas recursais.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Termo livre buscado no documento.</p></li>
-<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. A API entrega só os
-10.000 primeiros resultados.</p></li>
-<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgtjmt"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJMT</span></code>.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
-</dd>
-</dl>
-<p>Com só um lado do intervalo de publicação, o outro vira 01/01/1990 ou
-hoje. Com <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code> e <code class="docutils literal notranslate"><span class="pre">auto_chunk</span></code>, a busca acima de 10.000 resultados é
-dividida por data de publicação, a partir de 01/01/1990 sem data; a
-ordem por relevância vale dentro de cada janela, e a decisão
-monocrática sem data de publicação fica de fora, contada num aviso ao
-fim. O dia que sozinho passa do teto vem até o teto.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Levanta<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido ou <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, que a API não filtra.</p></li>
-<li><p><strong>ValidationError</strong> – Filtro inválido; <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> ou
-    <code class="docutils literal notranslate"><span class="pre">classe</span></code> só com dígitos ou em texto com vírgula; <code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code>
-    fora de 1 a 10.000.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Data inválida ou início depois do fim; página além do teto
-    de 10.000 resultados, antes da requisição.</p></li>
-<li><p><strong>TJMTResponseError</strong> – Erro no envelope da API, ou resposta sem a lista ou a
-    contagem; a mensagem traz a URL, o status e o começo do corpo.</p></li>
-<li><p><strong>TJMTJSONInvalidoError</strong> – Corpo que não é JSON, ou JSON que não é objeto
-    (<code class="docutils literal notranslate"><span class="pre">json_invalido</span></code> em <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>).</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada;
-    <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> traz o que foi baixado, e a mensagem, o intervalo ou
-    as páginas que faltam.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Avisos<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>``UserWarning``</strong> – Busca acima de 10.000 resultados, na primeira divisão</p></li>
-<li><p><strong>por data ou, com ``auto_chunk=False``, ao parar no teto; e intervalo de</strong></p></li>
-<li><p><strong>publicação com um lado só.</strong></p></li>
-</ul>
-</dd>
-<dt class="field-odd">Retorna<span class="colon">:</span></dt>
-<dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">instancia</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>), <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> ou
-<code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">tipo</span></code> é o nome da API) e as datas em <code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>, vazias
-quando a API grava 01/01/0001 no lugar da que falta. <code class="docutils literal notranslate"><span class="pre">id</span></code> vem
-<code class="docutils literal notranslate"><span class="pre">0</span></code> nas decisões monocráticas antigas (<code class="docutils literal notranslate"><span class="pre">origem=&quot;Proteus&quot;</span></code>); para
-deduplicar, use <code class="docutils literal notranslate"><span class="pre">uuid</span></code>. <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro, sem
-HTML e com um parágrafo por linha: nos acórdãos, com o relatório e o
-voto; nas decisões monocráticas, que a API manda sem o acórdão, o
-mesmo texto de <code class="docutils literal notranslate"><span class="pre">ementa</span></code>, que nelas é a decisão inteira. Parte das
-monocráticas do PJe vem da API sem texto, e o portal não tem outra
-rota para ele: <code class="docutils literal notranslate"><span class="pre">ementa</span></code> sai vazia e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, nulo. Em
-24/12/2026, eram assim as 3.451 monocráticas com publicação em
-01/01/0001 e até 980 das 5.802 publicadas em março de 2024 (as que
-a busca por “decisão” não acha).</p>
-</dd>
-</dl>
-</p>
-</dd>
-<dt class="field-even">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>)</p></li>
-<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>)</p></li>
-<li><p><strong>kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>)</p></li>
-</ul>
-</dd>
-<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjmt</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjmt"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjmt</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
-<span class="gp">... </span>    <span class="s2">"dano moral"</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"2025-03-10"</span><span class="p">,</span>
-<span class="gp">... </span>    <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"2025-03-10"</span><span class="p">,</span>
-<span class="gp">... </span><span class="p">)</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjmt.client.TJMTScraper.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmt.client.TJMTScraper.__init__" title="Link para esta definição">¶</a></dt>
 <dd><p>Cria o raspador.</p>
@@ -716,6 +619,92 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dd><p>Sessão HTTP do raspador, criada por <code class="docutils literal notranslate"><span class="pre">nova_sessao</span></code> e configurada na primeira leitura.</p>
 </dd></dl>
 
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.tjmt.client.TJMTScraper.cjsg">
+<span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">np.integer</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">count_only</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="k"><span class="pre">True</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><span class="pre">Any</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">TotalDeResultados</span></span></span><a class="headerlink" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg" title="Link para esta definição">¶</a></dt>
+<dt class="sig sig-object py">
+<span class="sig-name descname"><span class="pre">cjsg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">pesquisa</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">paginas</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">np.integer</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><span class="pre">range</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><span class="pre">Any</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><span class="pre">DataFrame</span></a></span></span></dt>
+<dd><p>Busca acórdãos no TJMT; decisões monocráticas, só com <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code>, e sem os acórdãos.</p>
+<p>O padrão deixa as monocráticas de fora, e um
+<a class="reference internal" href="excecoes.html#juscraper.common.exceptions.MonocraticasDeForaWarning" title="juscraper.common.exceptions.MonocraticasDeForaWarning"><code class="xref py py-class docutils literal notranslate"><span class="pre">MonocraticasDeForaWarning</span></code></a> diz quantas
+a mesma busca tem, pela contagem que já vem na resposta. Para ter os dois
+tipos, busque também com <code class="docutils literal notranslate"><span class="pre">tipo_consulta=&quot;DecisaoMonocratica&quot;</span></code> e junte as
+tabelas; a coluna <code class="docutils literal notranslate"><span class="pre">tipo</span></code> diz o de cada linha. Os dois trazem as decisões
+das turmas recursais.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>pesquisa</strong> – Termo livre buscado no documento.</p></li>
+<li><p><strong>paginas</strong> – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. A API entrega só os
+10.000 primeiros resultados.</p></li>
+<li><p><strong>**kwargs</strong> – <a class="reference internal" href="../filtros.html#inputcjsgtjmt"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJMT</span></code>.</p></li>
+</ul>
+</dd>
+</dl>
+<p>Com só um lado do intervalo de publicação, o outro vira 01/01/1990 ou
+hoje. Com <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code> e <code class="docutils literal notranslate"><span class="pre">auto_chunk</span></code>, a busca acima de 10.000 resultados é
+dividida por data de publicação, a partir de 01/01/1990 sem data; a
+ordem por relevância vale dentro de cada janela, e a decisão
+monocrática sem data de publicação fica de fora, contada num aviso ao
+fim. O dia que sozinho passa do teto vem até o teto.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido ou <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>, que a API não filtra.</p></li>
+<li><p><strong>ValidationError</strong> – Filtro inválido; <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> ou
+    <code class="docutils literal notranslate"><span class="pre">classe</span></code> só com dígitos ou em texto com vírgula; <code class="docutils literal notranslate"><span class="pre">tamanho_pagina</span></code>
+    fora de 1 a 10.000.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Data inválida ou início depois do fim; página além do teto
+    de 10.000 resultados, antes da requisição.</p></li>
+<li><p><strong>TJMTResponseError</strong> – Erro no envelope da API, ou resposta sem a lista ou a
+    contagem; a mensagem traz a URL, o status e o começo do corpo.</p></li>
+<li><p><strong>TJMTJSONInvalidoError</strong> – Corpo que não é JSON, ou JSON que não é objeto
+    (<code class="docutils literal notranslate"><span class="pre">json_invalido</span></code> em <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>).</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada;
+    <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> traz o que foi baixado, e a mensagem, o intervalo ou
+    as páginas que faltam.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Avisos<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>``UserWarning``</strong> – Busca acima de 10.000 resultados, na primeira divisão</p></li>
+<li><p><strong>por data ou, com ``auto_chunk=False``, ao parar no teto; e intervalo de</strong></p></li>
+<li><p><strong>publicação com um lado só.</strong></p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">instancia</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;segundo_grau&quot;</span></code> ou</dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;turma_recursal&quot;</span></code>), <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;acordao&quot;</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">&quot;monocratica&quot;</span></code>; <code class="docutils literal notranslate"><span class="pre">tipo</span></code> é o nome da API) e as datas em <code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>, vazias
+quando a API grava 01/01/0001 no lugar da que falta. <code class="docutils literal notranslate"><span class="pre">id</span></code> vem
+<code class="docutils literal notranslate"><span class="pre">0</span></code> nas decisões monocráticas antigas (<code class="docutils literal notranslate"><span class="pre">origem=&quot;Proteus&quot;</span></code>); para
+deduplicar, use <code class="docutils literal notranslate"><span class="pre">uuid</span></code>. <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto inteiro, sem
+HTML e com um parágrafo por linha: nos acórdãos, com o relatório e o
+voto; nas decisões monocráticas, que a API manda sem o acórdão, o
+mesmo texto de <code class="docutils literal notranslate"><span class="pre">ementa</span></code>, que nelas é a decisão inteira. Parte das
+monocráticas do PJe vem da API sem texto, e o portal não tem outra
+rota para ele: <code class="docutils literal notranslate"><span class="pre">ementa</span></code> sai vazia e <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, nulo. Em
+24/12/2026, eram assim as 3.451 monocráticas com publicação em
+01/01/0001 e até 980 das 5.802 publicadas em março de 2024 (as que
+a busca por “decisão” não acha).</p>
+</dd>
+</dl>
+</p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjmt</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjmt"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjmt</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="s2">"dano moral"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">data_publicacao_inicio</span><span class="o">=</span><span class="s2">"2025-03-10"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">data_publicacao_fim</span><span class="o">=</span><span class="s2">"2025-03-10"</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
 </dd></dl>
 
 <section id="schemas-de-entrada">
@@ -724,7 +713,7 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.tjmt.schemas.InputCJSGTJMT">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjmt.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJSGTJMT</span></span><a class="headerlink" href="#juscraper.courts.tjmt.schemas.InputCJSGTJMT" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">AutoChunkMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DataPublicacaoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">AutoChunkMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">CountOnlyMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJMTScraper.cjsg()</span></code>.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjmt.schemas.InputCJSGTJMT.tipo_consulta">
@@ -778,6 +767,12 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <dt class="sig sig-object py" id="juscraper.courts.tjmt.schemas.InputCJSGTJMT.retomada">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjmt.schemas.InputCJSGTJMT.retomada" title="Link para esta definição">¶</a></dt>
 <dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjmt.schemas.InputCJSGTJMT.count_only">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">count_only</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span><a class="headerlink" href="#juscraper.courts.tjmt.schemas.InputCJSGTJMT.count_only" title="Link para esta definição">¶</a></dt>
+<dd><p>Devolve só o total de resultados (<code class="docutils literal notranslate"><span class="pre">int</span></code>), sem baixar as páginas; o total que não é exato sai com <code class="docutils literal notranslate"><span class="pre">ContagemInexataWarning</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -877,11 +872,11 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <li><a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.cposg"><code class="docutils literal notranslate"><span class="pre">TJMTScraper.cposg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJMTScraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TJMTScraper.cjsg_parse()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJMTScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJMTScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJMTScraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TJMTScraper.intervalo_entre_pedidos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.session"><code class="docutils literal notranslate"><span class="pre">TJMTScraper.session</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJMTScraper.cjsg()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
@@ -894,6 +889,7 @@ por exemplo <code class="docutils literal notranslate"><span class="pre">{&quot;
 <li><a class="reference internal" href="#juscraper.courts.tjmt.schemas.InputCJSGTJMT.thesaurus"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMT.thesaurus</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.schemas.InputCJSGTJMT.tamanho_pagina"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMT.tamanho_pagina</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.schemas.InputCJSGTJMT.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMT.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjmt.schemas.InputCJSGTJMT.count_only"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMT.count_only</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.schemas.InputCJSGTJMT.auto_chunk"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMT.auto_chunk</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.schemas.InputCJSGTJMT.data_publicacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMT.data_publicacao_inicio</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmt.schemas.InputCJSGTJMT.data_publicacao_fim"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJMT.data_publicacao_fim</span></code></a></li>

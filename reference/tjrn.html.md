@@ -103,7 +103,9 @@ Um por instância, compartilhado entre threads; usado em
 
 Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
 
-#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
+
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Busca acórdãos no TJRN, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`.
 
@@ -117,15 +119,13 @@ termo que os alcança avisa, com
 chamada escolhe `buscar_em`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo procurado no campo de `buscar_em` (por padrão, a
+  * **pesquisa** – Termo procurado no campo de `buscar_em` (por padrão, a
     ementa). Palavras soltas trazem as decisões com todas elas;
     aspas buscam a frase exata. O portal ignora as preposições e as
     conjunções `e` e `ou` em minúsculas: termo só com elas,
     como `"de"`, conta como busca vazia.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjrn) de `InputCJSGTJRN`.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+  * **paginas** – Páginas 1-based; `None` baixa todas.
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtjrn) de `InputCJSGTJRN`.
 
 As combinações a que o portal responderia zero resultados sem erro
 levantam `ValidationError`: graus diferentes entre `decisoes`,
@@ -180,12 +180,6 @@ trouxer nada.
     origem (o `id_documento_teor` do portal); o PJe e o SAJ numeram
     cada um os seus, então ele só identifica a decisão junto de
     `sistema`.
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
-  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ### Exemplo
 
@@ -201,7 +195,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjrn.schemas.InputCJSGTJRN
 
-Base: `SearchBase`, `DataJulgamentoMixin`, `RetomadaMixin`
+Base: `SearchBase`, `DataJulgamentoMixin`, `CountOnlyMixin`, `RetomadaMixin`
 
 Filtros de `TJRNScraper.cjsg()`.
 
@@ -248,6 +242,10 @@ Vazio busca os dois.
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* data_julgamento_inicio *: DataConvertida* *= None*
 

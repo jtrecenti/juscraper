@@ -118,6 +118,8 @@ Quer saber quantos resultados uma busca traz antes de baixar tudo? Passe `count_
 tjsp.cjsg("golpe do pix", count_only=True)
 ```
 
+Vale em todo `cjsg` e `cjpg`. Em alguns tribunais o número não é exato, e um aviso diz por quê ([como ler a contagem](api-conventions.html.md#contagem-antes-da-coleta-count-only)).
+
 ## 7. Consulte um processo pelo número
 
 Além de buscar decisões por tema, dá para abrir processos pelo número, como na consulta processual do site:

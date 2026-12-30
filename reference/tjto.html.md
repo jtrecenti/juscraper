@@ -132,7 +132,9 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
-#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
+
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Busca acórdãos no TJTO, com as turmas recursais; monocráticas e sentenças, só com `tipo_documento`.
 
@@ -143,15 +145,15 @@ grau: vêm primeiro as do tribunal, e depois as das turmas. As
 sentenças são só das turmas, porque o tribunal não as tem.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre. Palavras soltas trazem as decisões
+  * **pesquisa** – Termo de busca livre. Palavras soltas trazem as decisões
     com qualquer uma delas; para exigir todas, ligue-as com `E`
     ou `AND` (`"dano E moral"`); aspas buscam a frase exata.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. Nas
+  * **paginas** – Páginas 1-based, de 100 decisões; `None` baixa todas. Nas
     monocráticas, valem para cada busca: `paginas=1` traz a
     primeira de cada instância. A menor página pedida sai
     primeiro, e o total dela descarta as páginas além do fim da
     busca, sem pedi-las, com aviso no logger `juscraper.tjto`.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjto) de `InputCJSGTJTO`.
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtjto) de `InputCJSGTJTO`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido.
@@ -174,8 +176,6 @@ sentenças são só das turmas, porque o tribunal não as tem.
     `"turma_recursal"`. `tipo_decisao` é `"acordao"`,
     `"monocratica"` ou `"sentenca"`, pelo `tipo_documento` da
     busca.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ### Exemplo
 
@@ -217,7 +217,9 @@ Lê as páginas de [`cjpg_download()`](#juscraper.courts.tjto.client.TJTOScraper
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### cjpg(pesquisa=None, paginas=None, tipo_documento='sentencas', ordenacao='DESC', numero_processo=None, data_julgamento_inicio=None, data_julgamento_fim=None, `*`, soementa=False, \*\*kwargs)
+#### cjpg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, tipo_documento: Literal['sentencas', 'decisoes'] = 'sentencas', ordenacao: Literal['ASC', 'DESC', 'RELEV'] = 'DESC', numero_processo: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, data_julgamento_inicio: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | date | [None](https://docs.python.org/3/builtins/constants.html#None) = None, data_julgamento_fim: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | date | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, soementa: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
+
+#### cjpg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, tipo_documento: Literal['sentencas', 'decisoes'] = 'sentencas', ordenacao: Literal['ASC', 'DESC', 'RELEV'] = 'DESC', numero_processo: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, data_julgamento_inicio: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | date | [None](https://docs.python.org/3/builtins/constants.html#None) = None, data_julgamento_fim: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | date | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, soementa: [bool](https://docs.python.org/3/builtins/functions.html#bool) = False, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Busca sentenças e decisões de 1º grau no TJTO, com as condutas de [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg).
 
@@ -227,18 +229,18 @@ não entram na tabela, que pode ter menos linhas que o total do portal.
 Elas saem em [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg), com `segundo_grau=False`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
-  * **tipo_documento** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'sentencas'* *,*  *'decisoes'* *]*) – `"sentencas"`, ou `"decisoes"`, as do juiz fora
+  * **pesquisa** – Termo de busca livre.
+  * **paginas** – Páginas 1-based; `None` baixa todas.
+  * **tipo_documento** – `"sentencas"`, ou `"decisoes"`, as do juiz fora
     da sentença, como as liminares.
-  * **ordenacao** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'ASC'* *,*  *'DESC'* *,*  *'RELEV'* *]*) – `"DESC"` (mais recentes), `"ASC"` (mais antigos) ou
+  * **ordenacao** – `"DESC"` (mais recentes), `"ASC"` (mais antigos) ou
     `"RELEV"` (mais relevantes).
-  * **numero_processo** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Número CNJ do processo.
-  * **data_julgamento_inicio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*date*](https://docs.python.org/3/library/datetime.html#datetime.date) *|* *None*) – Data inicial de julgamento, como
+  * **numero_processo** – Número CNJ do processo.
+  * **data_julgamento_inicio** – Data inicial de julgamento, como
     `"01/03/2024"` ou `date`.
-  * **data_julgamento_fim** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*date*](https://docs.python.org/3/library/datetime.html#datetime.date) *|* *None*) – Data final de julgamento, nos mesmos formatos.
-  * **soementa** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Se `True`, busca só no texto da ementa.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjpgtjto) de `InputCJPGTJTO`.
+  * **data_julgamento_fim** – Data final de julgamento, nos mesmos formatos.
+  * **soementa** – Se `True`, busca só no texto da ementa.
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjpgtjto) de `InputCJPGTJTO`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido, como `tipo_documento="acordaos"`,
@@ -253,8 +255,6 @@ Elas saem em [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg), com `se
   Uma linha por decisão, com as colunas de [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg), menos
   : `instancia`; `relator` traz o juiz, e `inteiro_teor`, a
     decisão inteira. `ementa` vem vazia.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ### Exemplo
 
@@ -414,6 +414,10 @@ Filtros de `TJTOScraper.cjsg()`.
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
+
 #### *field* data_julgamento_inicio *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
@@ -451,6 +455,10 @@ Filtros de `TJTOScraper.cjpg()`.
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* data_julgamento_inicio *: DataConvertida* *= None*
 

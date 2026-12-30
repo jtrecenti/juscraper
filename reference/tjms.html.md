@@ -242,7 +242,7 @@ avisa no começo, e `tentativas_no_zero` muda o número de consultas.
     pelos filtros (ex.: as decisões de uma vara num intervalo de
     datas).
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Ignorado com
-    `count_only=True`, com `UserWarning`.
+    `count_only=True`, com `UserWarning`, como `retomada`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjpgesaj) de `InputCJPGEsaj`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
@@ -267,7 +267,7 @@ avisa no começo, e `tentativas_no_zero` muda o número de consultas.
     vem em `date` e sai vazia (`NaT`) quando falta a data ou o
     eSAJ grava 30/12/1899, a data que ele põe no lugar da que falta.
 * **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) | [int](https://docs.python.org/3/builtins/functions.html#int)
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) | *TotalDeResultados*
 
 ### Exemplo
 
@@ -368,7 +368,7 @@ parecem erros”, na página Convenções da API da documentação.
     `ementa`. Palavras soltas trazem as decisões com todas elas;
     aspas buscam a frase exata.
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Ignorado com
-    `count_only=True`, com `UserWarning`.
+    `count_only=True`, com `UserWarning`, como `retomada`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgesajpuro) de `InputCJSGEsajPuro`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
@@ -390,7 +390,7 @@ parecem erros”, na página Convenções da API da documentação.
     não diz onde a classe termina, os dois ficam vazios, e um
     `UserWarning` diz em quantas linhas.
 * **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) | [int](https://docs.python.org/3/builtins/functions.html#int)
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) | *TotalDeResultados*
 
 ### Exemplo
 
@@ -1074,7 +1074,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 #### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
-Devolve só o total de resultados (`int`), sem baixar as páginas.
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 
@@ -1186,7 +1186,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 #### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
 
-Devolve só o total de resultados (`int`), sem baixar as páginas.
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 

@@ -510,13 +510,13 @@ abaixo.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">jus.cjsg(tribunais,</span> <span class="pre">pesquisa)</span></code> faz a mesma busca no <code class="docutils literal notranslate"><span class="pre">.cjsg()</span></code> de vários
 tribunais, ou de todos com <code class="docutils literal notranslate"><span class="pre">&quot;todos&quot;</span></code>, e junta as tabelas, com a coluna
 <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> e as colunas comuns na frente. Aceita só <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">paginas</span></code>,
-as datas e <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, e recusa, antes de qualquer pedido, o filtro que
+as datas, <code class="docutils literal notranslate"><span class="pre">retomada</span></code> e <code class="docutils literal notranslate"><span class="pre">count_only</span></code>, e recusa, antes de qualquer pedido, o filtro que
 algum tribunal da lista não tem (ver <a class="reference internal" href="varios-tribunais.html"><span class="std std-doc">Buscar em vários tribunais</span></a>).
 <code class="docutils literal notranslate"><span class="pre">jus.cjpg(tribunais,</span> <span class="pre">pesquisa)</span></code> faz o mesmo com o <code class="docutils literal notranslate"><span class="pre">.cjpg()</span></code>.</p></li>
 </ul>
 <p>Com o padrão <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>, <code class="docutils literal notranslate"><span class="pre">.cjsg()</span></code> e <code class="docutils literal notranslate"><span class="pre">.cjpg()</span></code> baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o
-tamanho da busca com <code class="docutils literal notranslate"><span class="pre">count_only</span></code>, onde o tribunal aceita (ver
+tamanho da busca com <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code> (ver
 <a class="reference internal" href="#contagem-antes-da-coleta-count-only">Contagem antes da coleta</a>), ou
 escolha as páginas com <code class="docutils literal notranslate"><span class="pre">paginas</span></code>. Alguns portais só entregam os primeiros
 resultados de uma busca. Neles, o raspador levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> ou emite um
@@ -3547,48 +3547,164 @@ erro.</p></li>
 <section id="contagem-antes-da-coleta-count-only">
 <h2>Contagem antes da coleta (<code class="docutils literal notranslate"><span class="pre">count_only</span></code>)<a class="headerlink" href="#contagem-antes-da-coleta-count-only" title="Link para este cabeçalho">¶</a></h2>
 <p>Na pesquisa empírica em direito, muitas vezes vale saber quantos resultados
-uma busca vai trazer antes de se comprometer com uma coleta longa. Uma
-referência: cerca de 2 s por resultado no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>/<code class="docutils literal notranslate"><span class="pre">cjpg</span></code> com
-<code class="docutils literal notranslate"><span class="pre">sleep_time=0.5</span></code>; assim, 5.000 resultados levam cerca de 3 h.</p>
-<p>A opção <code class="docutils literal notranslate"><span class="pre">count_only:</span> <span class="pre">bool</span> <span class="pre">=</span> <span class="pre">False</span></code> é aceita pelo <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJAC, TJAL,
-TJAM, TJCE, TJMS e TJSP e pelo <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> do TJMS e do TJSP. Com ela, o método
-público faz um único acesso à rede por janela, lê a contagem total de
-resultados no HTML da primeira página e devolve um <code class="docutils literal notranslate"><span class="pre">int</span></code> (um número
-inteiro) em vez de um <code class="docutils literal notranslate"><span class="pre">pd.DataFrame</span></code>:</p>
+uma busca vai trazer antes de se comprometer com uma coleta longa. Com
+<code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>, todo <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e todo <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> leem o total que o portal
+informa na primeira página e param ali: devolvem o número, e não a tabela.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">tjsp</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsp"</span><span class="p">)</span>
 
-<span class="c1"># Um POST e um GET. Devolve um int.</span>
 <span class="n">n</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span>
     <span class="n">pesquisa</span><span class="o">=</span><span class="s2">"dano moral"</span><span class="p">,</span>
     <span class="n">data_disponibilizacao_inicio</span><span class="o">=</span><span class="s2">"01/01/2024"</span><span class="p">,</span>
     <span class="n">data_disponibilizacao_fim</span><span class="o">=</span><span class="s2">"31/12/2024"</span><span class="p">,</span>
     <span class="n">count_only</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Tempo estimado da coleta completa: </span><span class="si">{</span><span class="n">n</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">3600</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">h"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">n</span><span class="o">.</span><span class="n">limite</span><span class="p">)</span>
 </pre></div>
 </div>
-<p><strong>Com <code class="docutils literal notranslate"><span class="pre">auto_chunk</span></code>.</strong> Quando o intervalo passa de um ano e
-<code class="docutils literal notranslate"><span class="pre">auto_chunk=True</span></code> (padrão), <code class="docutils literal notranslate"><span class="pre">count_only</span></code> percorre as janelas sem
-sobreposição produzidas por <code class="docutils literal notranslate"><span class="pre">iter_date_windows</span></code> e <strong>soma</strong> as contagens de
-cada janela. A soma é bruta: a etapa que tira as repetições pela chave
-<code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> / <code class="docutils literal notranslate"><span class="pre">cd_documento</span></code> no caminho normal não se aplica aqui. Por isso,
-o número devolvido pode ser um pouco maior que <code class="docutils literal notranslate"><span class="pre">len(cjsg(...))</span></code> quando um
-documento é publicado de novo em outra janela (o mesmo <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> em duas
-janelas). Para a maioria dos usos de estimativa, é isso o que se quer: a
-contagem mostra o que o servidor vai entregar, e não o tamanho final sem
-repetições.</p>
+<p>Em vários tribunais de uma vez, <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.cjpg</span></code> devolvem uma tabela
+com a contagem de cada um (ver
+<a class="reference internal" href="varios-tribunais.html#id1"><span class="std std-ref">Contar antes de baixar</span></a>).</p>
+<p><strong>Nem todo total é o número de linhas da coleta.</strong> Alguns portais param de
+contar num teto, contam cópias ou contam processos. O número devolvido é
+sempre o do portal, sem correção, e diz o quanto vale. Ele é um <code class="docutils literal notranslate"><span class="pre">int</span></code> comum,
+com dois atributos a mais: <code class="docutils literal notranslate"><span class="pre">limite</span></code> e <code class="docutils literal notranslate"><span class="pre">ressalva</span></code>, o motivo por escrito.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">limite</span></code></p></th>
+<th class="head"><p>O que quer dizer</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;exato&quot;</span></code></p></td>
+<td><p>A coleta completa traz esse número de linhas, salvo o que o portal publicar no meio dela</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;minimo&quot;</span></code></p></td>
+<td><p>Traz ao menos isso</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;maximo&quot;</span></code></p></td>
+<td><p>Traz isso ou menos</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;aproximado&quot;</span></code></p></td>
+<td><p>Traz um número próximo, para mais ou para menos</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Quando o total não é exato, sai também um <code class="docutils literal notranslate"><span class="pre">ContagemInexataWarning</span></code> (subclasse
+de <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, em <code class="docutils literal notranslate"><span class="pre">juscraper.common.exceptions</span></code>), com o motivo. O zero é
+sempre exato.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tribunal</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">limite</span></code></p></th>
+<th class="head"><p>Por quê</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJPA e TJPE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;minimo&quot;</span></code>, com 10.000 ou mais</p></td>
+<td><p>O portal para de contar em 10.000. A coleta completa divide a busca por data e pode passar disso</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJBA</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;maximo&quot;</span></code></p></td>
+<td><p>O portal conta em dobro muitas decisões de 2015 a 2023 e conta algumas que não lista</p></td>
+</tr>
+<tr class="row-even"><td><p>TJES, no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> e no <code class="docutils literal notranslate"><span class="pre">core</span></code> <code class="docutils literal notranslate"><span class="pre">pje2g_mono</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;maximo&quot;</span></code></p></td>
+<td><p>O portal guarda em dobro parte das decisões, e a coleta tira a cópia</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJGO</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;maximo&quot;</span></code></p></td>
+<td><p>O portal conta decisões que não lista</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPR</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;maximo&quot;</span></code></p></td>
+<td><p>O portal conta os precedentes da Corte IDH, que a coleta tira. Com <code class="docutils literal notranslate"><span class="pre">incluir_corte_idh=True</span></code>, é exato</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;maximo&quot;</span></code></p></td>
+<td><p>O portal conta processos, e o que está em mais de uma competência ou instância conta em cada uma</p></td>
+</tr>
+<tr class="row-even"><td><p>TJTO, no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;maximo&quot;</span></code></p></td>
+<td><p>O portal conta com o 1º grau as decisões das turmas recursais, que a coleta tira</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMG, nas turmas recursais</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;aproximado&quot;</span></code></p></td>
+<td><p>O portal repete documentos e muda o total entre as páginas</p></td>
+</tr>
+<tr class="row-even"><td><p>TSE e TJGO, na busca maior do que o portal entrega</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;maximo&quot;</span></code></p></td>
+<td><p>O portal só entrega as primeiras páginas, e a coleta não divide a busca por data. Vale também para os outros portais com teto, com <code class="docutils literal notranslate"><span class="pre">auto_chunk=False</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>eSAJ, com período de mais de 1 ano</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;maximo&quot;</span></code></p></td>
+<td><p>A contagem soma as janelas de um ano, e a decisão publicada de novo em outra janela conta nas duas</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Quantos pedidos custa.</strong> Um só, na maioria dos tribunais. Onde a página
+cheia é pesada (até 18 MB no TJES), a contagem pede a menor que o portal
+aceita. Custam mais de um pedido:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tribunal</p></th>
+<th class="head"><p>Pedidos</p></th>
+<th class="head"><p>Por quê</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJSP, TJAC, TJAL, TJAM, TJCE e TJMS</p></td>
+<td><p>2 por janela de um ano</p></td>
+<td><p>O eSAJ recebe a busca num pedido e mostra o resultado em outro</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPB e TJPR</p></td>
+<td><p>2</p></td>
+<td><p>O portal pede antes a página do formulário</p></td>
+</tr>
+<tr class="row-even"><td><p>TJGO e TSE</p></td>
+<td><p>2, com o Chrome aberto</p></td>
+<td><p>A página do formulário e a busca, com o token do captcha</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMG</p></td>
+<td><p>3</p></td>
+<td><p>O formulário, o captcha e a busca</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF3</p></td>
+<td><p>3 por instância, 6 no padrão</p></td>
+<td><p>O formulário, a busca e a lista de resultados</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRR</p></td>
+<td><p>Até 4 no padrão</p></td>
+<td><p>O portal só diz o número de páginas. A última página de cada tabela diz quantas decisões ela tem</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRJ</p></td>
+<td><p>17 no padrão</p></td>
+<td><p>O portal faz uma busca por origem e por competência. Com uma origem ou competência só, custa menos</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>O filtro pelo nome pode somar o pedido da lista de opções do portal, como na
+busca comum.</p>
 <p>Outros casos:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">paginas</span></code> é ignorado quando <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code> (a consulta sempre olha a
-página 1). Um <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> é emitido se os dois forem passados.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">auto_chunk=False</span></code> com um intervalo maior que um ano continua levantando
-<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, como no caminho normal.</p></li>
-<li><p>Falhas de captcha ou de mudança no layout da página 1 sobem como
-<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>, com a mesma mensagem do caminho normal.</p></li>
-<li><p>Os tribunais que ainda não têm a opção recusam <code class="docutils literal notranslate"><span class="pre">count_only</span></code> por
-<code class="docutils literal notranslate"><span class="pre">extra=&quot;forbid&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">paginas</span></code> e <code class="docutils literal notranslate"><span class="pre">retomada</span></code> são ignorados com <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>, com um
+<code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>: a contagem só olha a página 1 e não grava nada.</p></li>
+<li><p>O período maior que o portal aceita segue a regra da busca comum: no eSAJ,
+<code class="docutils literal notranslate"><span class="pre">auto_chunk=False</span></code> com mais de um ano continua a levantar <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p></li>
+<li><p>Falhas de captcha ou de mudança no layout da página 1 sobem com o mesmo erro
+do caminho normal.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code> e <code class="docutils literal notranslate"><span class="pre">cjpg_download</span></code> recusam <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code> com
+<code class="docutils literal notranslate"><span class="pre">TypeError</span></code>: a contagem é do método público.</p></li>
+<li><p>O Falcão e o Comunica CNJ buscam por <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> e
+<code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>, que não têm a opção.</p></li>
 </ul>
 <p>As funções auxiliares <code class="docutils literal notranslate"><span class="pre">cjsg_n_results(html)</span></code> e <code class="docutils literal notranslate"><span class="pre">cjpg_n_results(html)</span></code>
 ficam expostas em <code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.parse</span></code> e

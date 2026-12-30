@@ -104,21 +104,21 @@ Um por instância, compartilhado entre threads; usado em
 
 Sessão HTTP do raspador, criada por `nova_sessao` e configurada na primeira leitura.
 
-#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
+
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Busca acórdãos e decisões monocráticas do 2º grau e da Turma Recursal no TJRR.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado na ementa. Palavras
+  * **pesquisa** – Termo de busca livre, procurado na ementa. Palavras
     soltas trazem as decisões com todas elas; aspas buscam a frase
     exata.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Acórdãos e
+  * **paginas** – Páginas 1-based; `None` baixa todas. Acórdãos e
     monocráticas têm paginação própria no portal: a página `n`
     traz a página `n` de cada tabela (até 10 + 10 linhas), e
     `None` vai até o fim da mais longa.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjrr) de `InputCJSGTJRR`.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtjrr) de `InputCJSGTJRR`.
 
 `relator`, `classe` e `orgao_julgador` seguem a regra dos
 [filtros pelo nome da opção](../api-conventions.html#filtros-pelo-nome-da-opcao),
@@ -161,12 +161,6 @@ sumiu da pasta ou que falhou é baixada de novo.
     busca e sai num `UserWarning` ao fim. `instancia`, do nome
     do órgão, diz de quem é a decisão: `"segundo_grau"` ou
     `"turma_recursal"`.
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
-  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ### Exemplo
 
@@ -183,7 +177,7 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjrr.schemas.InputCJSGTJRR
 
-Base: `SearchBase`, `UmaDataSoMixin`, `RetomadaMixin`, `DiretorioMixin`
+Base: `SearchBase`, `UmaDataSoMixin`, `CountOnlyMixin`, `RetomadaMixin`, `DiretorioMixin`
 
 Filtros de `TJRRScraper.cjsg()`; com `diretorio`, a pasta dos PDFs das decisões monocráticas.
 
@@ -208,6 +202,10 @@ CNJ (20 dígitos) ou SISCOM (13), com ou sem máscara.
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* data_publicacao_inicio *: DataConvertida* *= None*
 

@@ -453,7 +453,7 @@ Para a forma interna conferida depois de `exigir_json` (objeto sem a chave esper
 
 ## Avisos do escopo do `cjsg`
 
-Classes dos avisos sobre o escopo do `cjsg`: em `common`, porque os schemas dos raspadores também os emitem.
+Classes dos avisos sobre o escopo e a contagem da busca: em `common`, porque os schemas também os emitem.
 
 ### *exception* juscraper.common.exceptions.EscoposDiferentesWarning
 

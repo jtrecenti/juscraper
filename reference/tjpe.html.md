@@ -259,7 +259,9 @@ Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjpe.client.TJPEScraper
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
+
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Busca acórdãos no TJPE; decisões monocráticas, só com `tipo_decisao`.
 
@@ -267,16 +269,14 @@ Vêm as decisões do 2º grau e das turmas recursais, e `instancia` diz de
 quem é cada uma. `tipo_decisao="todos"` traz os dois tipos.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, até 100 caracteres, com os operadores do
+  * **pesquisa** – Termo livre, até 100 caracteres, com os operadores do
     portal (`E`, `OU`, `NAO`, `PROX`, aspas e `*`).
     Palavras soltas trazem as decisões com todas elas; aspas buscam
     a frase exata.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas. A
+  * **paginas** – Páginas 1-based, de 100 decisões; `None` baixa todas. A
     página além da 100 (o teto de 10.000 decisões) levanta
     `ValueError` antes da requisição.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjpe) de `InputCJSGTJPE`.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtjpe) de `InputCJSGTJPE`.
 
 `relator`, `classe` e `assunto` seguem a regra dos [filtros pelo
 nome da opção](../api-conventions.md#filtros-pelo-nome-da-opcao), na
@@ -320,12 +320,6 @@ Com `auto_chunk=False`, a coleta para no teto, com aviso.
     `data_hora_publicacao` (`datetime`). `instancia`, do nome
     do órgão, diz de quem é a decisão: `"segundo_grau"` ou
     `"turma_recursal"`.
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
-  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ### Exemplo
 
@@ -355,7 +349,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 
 ### *pydantic model* juscraper.courts.tjpe.schemas.InputCJSGTJPE
 
-Base: `SearchBase`, `DataJulgamentoMixin`, `AutoChunkMixin`, `RetomadaMixin`
+Base: `SearchBase`, `DataJulgamentoMixin`, `AutoChunkMixin`, `CountOnlyMixin`, `RetomadaMixin`
 
 Filtros de `TJPEScraper.cjsg()`.
 
@@ -380,6 +374,10 @@ Sem valor, busca os dois meios.
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
 

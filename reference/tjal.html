@@ -682,7 +682,7 @@ decisão, e não só na ementa; para exigir o termo na ementa, use
 <code class="docutils literal notranslate"><span class="pre">ementa</span></code>. Palavras soltas trazem as decisões com todas elas;
 aspas buscam a frase exata.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. Ignorado com
-<code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>, com <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, como <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgesajpuro"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGEsajPuro</span></code>.</p></li>
 </ul>
 </dd>
@@ -713,7 +713,7 @@ não diz onde a classe termina, os dois ficam vazios, e um
 </p>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a> | <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)">int</a></p>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a> | <em>TotalDeResultados</em></p>
 </dd>
 </dl>
 <p class="rubric">Exemplo</p>
@@ -1512,7 +1512,7 @@ vez; o citado nas duas, uma em cada. As falhas saem também num
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">count_only</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><span class="pre">bool</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">False</span></span></dt>
-<dd><p>Devolve só o total de resultados (<code class="docutils literal notranslate"><span class="pre">int</span></code>), sem baixar as páginas.</p>
+<dd><p>Devolve só o total de resultados (<code class="docutils literal notranslate"><span class="pre">int</span></code>), sem baixar as páginas; o total que não é exato sai com <code class="docutils literal notranslate"><span class="pre">ContagemInexataWarning</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">

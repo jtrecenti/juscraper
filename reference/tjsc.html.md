@@ -46,7 +46,9 @@ O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST,
 repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
 2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s.
 
-#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
+
+#### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 Busca acórdãos no TJSC, pela ementa; as monocráticas e as sentenças com o termo, só com `buscar_em`.
 
@@ -71,11 +73,11 @@ Com `paginas`, a tabela sai como o portal a entrega; para achar as
 repetidas, compare `id_jurisprudencia`.
 
 * **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre, procurado no campo de
+  * **pesquisa** – Termo de busca livre, procurado no campo de
     `buscar_em`. Palavras soltas trazem as decisões com todas
     elas; aspas buscam a frase exata.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 100 decisões; `None` baixa todas.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtjsc) de `InputCJSGTJSC`.
+  * **paginas** – Páginas 1-based, de 100 decisões; `None` baixa todas.
+  * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtjsc) de `InputCJSGTJSC`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido.
@@ -113,8 +115,6 @@ repetidas, compare `id_jurisprudencia`.
     resultado, e o texto inteiro vem por [`baixar_acordaos()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordaos);
     nas monocráticas, nas sentenças e nos despachos, é o texto da
     decisão.
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
 ### Exemplo
 
@@ -167,6 +167,21 @@ O arquivo que já está no destino volta sem pedido.
 >>> caminho = tjsc.baixar_acordao(df["id_jurisprudencia"].iloc[0])
 ```
 
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira e entre dois inteiros teores. Default 1.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de `baixar_acordaos`. `None` usa um
+    diretório temporário.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
+    `perfis_http` (ver `RequestPolicy`),
+    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
+
 #### baixar_acordaos(cjsg, diretorio=None, `*`, retomada=None)
 
 Baixa o inteiro teor de cada linha da busca, em HTML; ver [`baixar_acordao()`](#juscraper.courts.tjsc.client.TJSCScraper.baixar_acordao).
@@ -209,80 +224,6 @@ o lote.
 >>> df = tjsc.cjsg("dano moral", paginas=1)
 >>> df = tjsc.baixar_acordaos(df, diretorio="tjsc", retomada="tjsc_acordaos")
 ```
-
-#### listar_diario(pesquisa=None, paginas=None, \*\*kwargs)
-
-Busca no Diário da Justiça eletrônico do TJSC, desde 03/07/2006, com o texto de cada página.
-
-O resultado é a página do diário, e não o ato: a mesma página traz atos de
-vários processos, e um ato pode continuar na seguinte. O diário mudou de
-alcance: “intimação” achava 323.456 páginas de 2019, 29.520 de 2021 e
-6.353 de 2026 (28/12/2026), e a queda não quer dizer menos decisões. As
-comunicações recentes estão no `listar_comunicacoes` do ComunicaCNJ.
-
-O portal manda 20 páginas do diário por pedido, e não mais. Restrinja a
-busca pelo período, pela edição ou pelo caderno: sem termo nem filtro, ela
-traz o diário inteiro, em mais de 100 mil pedidos.
-
-Numa coleta grande, termine o período num dia que já passou. A edição que
-sai durante a coleta desloca os resultados: alguns se repetem, e os mais
-antigos podem faltar. Com `retomada`, as páginas gravadas são pedidas de novo.
-
-O diário traz nomes de partes. Ele é público, mas a base com os nomes pede
-cuidado: guarde só o que a pesquisa precisa e retire os nomes do que for
-divulgar.
-
-* **Parâmetros:**
-  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Palavras a procurar no texto da página, sem diferença de
-    acento: as soltas têm de estar todas nela, e aspas buscam a frase
-    exata. Serve também ao número do processo. `None` traz todas as
-    páginas dos filtros.
-  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based da busca, de 20 resultados; `None` baixa todas.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputlistardiariotjsc) de `InputListarDiarioTJSC`.
-* **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
-  * **ValidationError** – Filtro inválido, como o caderno que não existe.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data ilegível ou início depois do fim.
-  * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta que não é o JSON da busca.
-  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a contagem, ou página dentro do
-        total vazia ou repetida.
-  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página lida; `.resultado`
-        traz o que veio.
-* **Retorna:**
-  Uma linha por página do diário, da edição mais nova para a mais
-  : antiga: `id_pagina`, `edicao`, `data_disponibilizacao` (a
-    impressa na edição; a publicação é o dia útil seguinte),
-    `data_hora_disponibilizacao` (meia-noite nas edições antigas, em
-    que o portal não guarda a hora), `caderno`, `pagina`, `texto`
-    e `url`, o PDF da página. O texto vem de um PDF, e alguns títulos
-    saem com as letras separadas (“Se gun da-fe i ra”).
-* **Tipo de retorno:**
-  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjsc = jus.scraper("tjsc")
->>> df = tjsc.listar_diario('"voo cancelado"', data_disponibilizacao_inicio="01/01/2015",
-...                         data_disponibilizacao_fim="31/12/2016")
->>> edicao = tjsc.listar_diario(edicao=3074, caderno="Caderno Jurisdicional do Tribunal de Justiça")
-```
-
-#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
-
-Cria o raspador.
-
-* **Parâmetros:**
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira e entre dois inteiros teores. Default 1.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta de `baixar_acordaos`. `None` usa um
-    diretório temporário.
-  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador, os de
-    `perfis_http` (ver `RequestPolicy`),
-    por exemplo `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -358,13 +299,72 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
+#### listar_diario(pesquisa=None, paginas=None, \*\*kwargs)
+
+Busca no Diário da Justiça eletrônico do TJSC, desde 03/07/2006, com o texto de cada página.
+
+O resultado é a página do diário, e não o ato: a mesma página traz atos de
+vários processos, e um ato pode continuar na seguinte. O diário mudou de
+alcance: “intimação” achava 323.456 páginas de 2019, 29.520 de 2021 e
+6.353 de 2026 (28/12/2026), e a queda não quer dizer menos decisões. As
+comunicações recentes estão no `listar_comunicacoes` do ComunicaCNJ.
+
+O portal manda 20 páginas do diário por pedido, e não mais. Restrinja a
+busca pelo período, pela edição ou pelo caderno: sem termo nem filtro, ela
+traz o diário inteiro, em mais de 100 mil pedidos.
+
+Numa coleta grande, termine o período num dia que já passou. A edição que
+sai durante a coleta desloca os resultados: alguns se repetem, e os mais
+antigos podem faltar. Com `retomada`, as páginas gravadas são pedidas de novo.
+
+O diário traz nomes de partes. Ele é público, mas a base com os nomes pede
+cuidado: guarde só o que a pesquisa precisa e retire os nomes do que for
+divulgar.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Palavras a procurar no texto da página, sem diferença de
+    acento: as soltas têm de estar todas nela, e aspas buscam a frase
+    exata. Serve também ao número do processo. `None` traz todas as
+    páginas dos filtros.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based da busca, de 20 resultados; `None` baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputlistardiariotjsc) de `InputListarDiarioTJSC`.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
+  * **ValidationError** – Filtro inválido, como o caderno que não existe.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data ilegível ou início depois do fim.
+  * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta que não é o JSON da busca.
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a contagem, ou página dentro do
+        total vazia ou repetida.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página lida; `.resultado`
+        traz o que veio.
+* **Retorna:**
+  Uma linha por página do diário, da edição mais nova para a mais
+  : antiga: `id_pagina`, `edicao`, `data_disponibilizacao` (a
+    impressa na edição; a publicação é o dia útil seguinte),
+    `data_hora_disponibilizacao` (meia-noite nas edições antigas, em
+    que o portal não guarda a hora), `caderno`, `pagina`, `texto`
+    e `url`, o PDF da página. O texto vem de um PDF, e alguns títulos
+    saem com as letras separadas (“Se gun da-fe i ra”).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsc = jus.scraper("tjsc")
+>>> df = tjsc.listar_diario('"voo cancelado"', data_disponibilizacao_inicio="01/01/2015",
+...                         data_disponibilizacao_fim="31/12/2016")
+>>> edicao = tjsc.listar_diario(edicao=3074, caderno="Caderno Jurisdicional do Tribunal de Justiça")
+```
+
 ## Schemas de entrada
 
 Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
 
 ### *pydantic model* juscraper.courts.tjsc.schemas.InputCJSGTJSC
 
-Base: `SearchBase`, `InstanciasMixin`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `RetomadaMixin`
+Base: `SearchBase`, `InstanciasMixin`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `CountOnlyMixin`, `RetomadaMixin`
 
 Filtros de `TJSCScraper.cjsg()`.
 
@@ -381,6 +381,10 @@ Tipos de documento, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* count_only *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Devolve só o total de resultados (`int`), sem baixar as páginas; o total que não é exato sai com `ContagemInexataWarning`.
 
 #### *field* data_publicacao_inicio *: DataConvertida* *= None*
 
