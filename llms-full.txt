@@ -1171,7 +1171,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 | Tribunal   | Funcionalidades Disponíveis                                                                                                                                                             |
 |------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| STF        | baixar_peca, baixar_pecas, contar_decisoes, listar_decisoes, listar_facetas, listar_pecas                                                                                               |
+| STF        | baixar_peca, baixar_pecas, consultar_processos, contar_decisoes, listar_decisoes, listar_facetas, listar_pecas                                                                          |
 | TSE        | cjsg, baixar_inteiro_teor, baixar_inteiros_teores                                                                                                                                       |
 | STM        | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas                                                               |
 | TJAC       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                 |
@@ -1304,7 +1304,7 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 # STF: Supremo Tribunal Federal
 
-O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, quantas decisões, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -1318,14 +1318,15 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                  | O que faz                                                                                                |
-|-------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
-| [`baixar_peca`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_peca)         | Baixa o PDF de uma peça dos autos, a de uma linha do `listar_pecas`.                                     |
-| [`baixar_pecas`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_pecas)       | Baixa o PDF de cada linha do `listar_pecas`; ver `baixar_peca`.                                          |
-| [`contar_decisoes`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.contar_decisoes) | Conta os resultados de uma busca, separados por tipo de documento, numa requisição só.                   |
-| [`listar_decisoes`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes) | Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`, as decisões monocráticas. |
-| [`listar_facetas`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_facetas)   | Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.  |
-| [`listar_pecas`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_pecas)       | Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.                 |
+| Método                                                                                                                          | O que faz                                                                                                |
+|---------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`baixar_peca`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_peca)                 | Baixa o PDF de uma peça dos autos, a de uma linha do `listar_pecas`.                                     |
+| [`baixar_pecas`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_pecas)               | Baixa o PDF de cada linha do `listar_pecas`; ver `baixar_peca`.                                          |
+| [`consultar_processos`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.consultar_processos) | Consulta o acompanhamento processual de cada processo no portal do STF.                                  |
+| [`contar_decisoes`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.contar_decisoes)         | Conta os resultados de uma busca, separados por tipo de documento, numa requisição só.                   |
+| [`listar_decisoes`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes)         | Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`, as decisões monocráticas. |
+| [`listar_facetas`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_facetas)           | Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.  |
+| [`listar_pecas`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_pecas)               | Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.                 |
 
 ## O site que o juscraper consulta
 
@@ -1584,6 +1585,58 @@ diferentes, e uma janela interrompida com a mesma contagem pode juntar páginas
 lidas antes e depois da interrupção. A pasta registra essas observações; ela
 não certifica que o índice ficou igual. O raspador não conta com o PIT nem com
 o `search_after` (recursos de busca que mantêm a paginação estável).
+
+## Acompanhamento processual
+
+`consultar_processos` traz o que a página do processo mostra no
+[portal do STF](https://portal.stf.jus.br/processos/): relator, partes,
+andamentos, decisões e deslocamentos. Não pede login, navegador nem extra.
+
+```python
+import juscraper as jus
+
+stf = jus.scraper("stf")
+tabelas = stf.consultar_processos(["ADI 4277", "Rcl 11000", "11872"])
+
+tabelas["processos"][["processo", "relator", "relator_acordao", "motivo_falha"]]
+partes = tabelas["partes"]
+partes[partes["tipo"].str.startswith("AM. CURIAE")]
+
+# Só as decisões, com os assuntos e a origem do processo
+stf.consultar_processos(["ADI 4277"], abas=["informacoes", "decisoes"])
+```
+
+- **O resultado é um dicionário de tabelas**, ligadas por `processo` e
+  `incidente`. `processos` tem uma linha por processo pedido, e cada aba, uma
+  tabela. A aba que não foi pedida não entra no dicionário.
+- **As abas.** O portal carrega cada aba com um pedido próprio. O padrão traz
+  `partes` e `andamentos`; as outras são `informacoes` (assuntos, protocolo,
+  origem, volumes), que acrescenta colunas a `processos`, `decisoes`, que são os
+  andamentos com decisão, e `deslocamentos`. As abas de petições, recursos,
+  pautas e sessão virtual não são lidas.
+- **Quantos pedidos.** No padrão, quatro por processo passado por classe e número, e três por
+  incidente. Com `sleep_time` de 1 segundo, conte uns 5 segundos por processo.
+- **O processo.** Classe e número (`"ADI 4277"`) ou incidente, como no
+  `listar_pecas`. O número único do CNJ não é aceito; ele sai em `id_cnj`.
+- **Relatores.** `relator` é o do processo. `relator_acordao` é o que o portal
+  chama de “Redator do acórdão”, e `relator_ultimo_incidente`, o do recurso ou
+  incidente mais novo, cuja sigla está em `ultimo_incidente` (`ADO-ED`).
+- **Andamentos anulados.** O portal risca o andamento lançado por engano e o
+  mantém na lista. Aqui ele sai com `invalido=True`: tire-o antes de contar.
+- **Julgamentos com o texto cortado.** Em alguns, até 2022, o portal corta a
+  `observacao` em cerca de 1.000 caracteres, no meio da frase (15 dos 4.033
+  andamentos de 20 processos, em 27/12/2026). O texto inteiro está no arquivo
+  “Decisão de Julgamento”, cujo endereço sai em `documentos`.
+- **Advogados.** O portal repete o último advogado de um grupo; a repetição
+  não entra em `partes`.
+- **O que falta no portal sai vazio.** O processo sigiloso traz andamentos, mas não as
+  partes. Os antigos podem vir sem assunto ou com “PROCESSO ANTIGO” no lugar dele.
+- **Falhas.** O processo que falha, mesmo que numa aba só, sai apenas em
+  `processos`, com `motivo_falha`: assim, a falta de linhas em `partes` não se
+  confunde com um processo sem partes. O processo repetido na lista repete as linhas.
+- **Coletas longas.** Use `retomada`, com uma pasta. Conferimos 20 processos em
+  27/12/2026, sem bloqueio; o ritmo que o portal aceita em milhares deles não foi
+  medido. Se ele recusar um pedido, a coleta para.
 
 ## Peças dos autos eletrônicos
 
@@ -12179,7 +12232,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
     do TJRJ, do TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
-  - `listar_pecas` e `baixar_pecas` do STF;
+  - `consultar_processos`, `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
   - e o `download_documents` do JusBR e do PDPJ.
 
@@ -14349,6 +14402,20 @@ Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a l
 
 *Fonte:* [#486](https://github.com/jtrecenti/juscraper/issues/486) (dezembro de 2026).
 
+### Andamento anulado que continua na lista
+
+**O que o sistema faz.** No acompanhamento processual do STF, o andamento lançado por engano não sai da lista: o portal só o mostra riscado. Em 27/12/2026, 9 de 20 processos de classes e épocas variadas tinham ao menos um. No AI 791292, eram 6 dos 30 andamentos, cinco deles “Determinada a devolução, art. 543-B do CPC”.
+
+**Por que passa despercebido.** O risco é só um estilo da página. O texto copiado dela, ou lido por um raspador, é igual ao de um andamento válido.
+
+**O efeito na pesquisa.** Contagens e prazos passam a incluir atos que o tribunal anulou. O `consultar_processos` do juscraper mantém a linha e a marca com `invalido=True`.
+
+**Outras armadilhas do mesmo portal.** O texto de alguns julgamentos aparece cortado em cerca de 1.000 caracteres, no meio da frase e sem aviso: 15 dos 4.033 andamentos dos mesmos 20 processos, de 2008 a 2022. O texto inteiro está no arquivo “Decisão de Julgamento” do andamento. E, quando uma parte tem vários advogados, a lista pode repetir o último: na ADO 26, isso acontece com cinco deles; no AI 791292, um aparece quatro vezes. O juscraper tira essa repetição.
+
+**Outros vazios do mesmo portal.** O processo sigiloso mostra os andamentos, mas traz a lista de partes em branco, sem dizer que a omitiu (Inq 4781). O endereço de um processo que não existe responde como sucesso, com a página sem os dados.
+
+*Fonte:* conferência de 20 processos em 27/12/2026.
+
 ### A página que diz não haver recursos quando há
 
 **O que o sistema faz.** No e-SAJ do TJSP, a página do processo de 1º grau tem uma seção de “Incidentes, ações incidentais, recursos e execuções de sentenças”. Quando ela está vazia, a página afirma: “Não há incidentes, ações incidentais, recursos ou execuções de sentenças vinculados a este processo”. A frase vale só para o que tramita no 1º grau. O agravo de instrumento, que corre no 2º grau com número próprio, não aparece ali.
@@ -14608,7 +14675,7 @@ A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arqui
 
 ## O que só vem se você pedir
 
-Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.
+Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`. No `consultar_processos` do STF, cada aba da página do processo é um pedido: o padrão traz só as partes e os andamentos, e `abas=` escolhe outras. O cabeçalho vem da página de impressão, de uns 16 KB, em vez da página comum, de uns 70 KB (27/12/2026).
 
 O texto dos atos do CNJ também custa um pedido por ato, em `detalhar_atos`: a lista já traz a ementa, para escolher antes ([CNJ](cnj.html.md#atos-normativos)).
 
@@ -15149,26 +15216,60 @@ Referência completa do raspador do STF. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.stf.client.STFScraper
 
-Base: `PastaDeDownloadMixin`, `HTTPScraper`
+Base: `PastaDeDownloadMixin`, `AcompanhamentoSTFMixin`
 
-Raspador do STF: a busca de jurisprudência (acórdãos e monocráticas) e as peças dos autos eletrônicos.
+Raspador do STF: a busca de jurisprudência, o acompanhamento processual e as peças dos autos eletrônicos.
 
-#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, download_path=None, \*\*kwargs)
+#### consultar_processos(processos, abas=None, `*`, retomada=None)
 
-Cria o raspador.
+Consulta o acompanhamento processual de cada processo no portal do STF.
+
+Cada processo custa um pedido pelo cabeçalho, um por aba e, para quem
+vem por classe e número, mais um para achar o incidente: quatro, no
+padrão. Peça só as abas de que precisa.
 
 * **Parâmetros:**
-  * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` da busca de jurisprudência, já obtido (as
-    peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
-    sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
-    (extra `juscraper[navegador]`) e o renova a cada novo desafio.
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de um pedido
-    e o começo do seguinte.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta das peças baixadas; `None` usa uma temporária.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Repassados a `HTTPScraper`
-    (`politica`); nome desconhecido levanta `TypeError`.
+  * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *None* *]*) – Classe e número (`"ADI 4277"`) ou o incidente, o número
+    interno do STF que aparece no endereço do processo no portal
+    (`"1480210"`), ou uma coleção deles.
+  * **abas** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'informacoes'* *,*  *'partes'* *,*  *'andamentos'* *,*  *'decisoes'* *,*  *'deslocamentos'* *]*  *|* *list* *[* *~typing.Literal* *[* *'informacoes'* *,*  *'partes'* *,*  *'andamentos'* *,*  *'decisoes'* *,*  *'deslocamentos'* *]* *]*  *|* *None*) – As abas a trazer: `informacoes`, `partes`, `andamentos`,
+    `decisoes` e `deslocamentos`, uma ou várias. `None` traz
+    `partes` e `andamentos`; `[]`, só o cabeçalho.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetir a chamada pede só os
+    processos que faltam ou que falharam por motivo passageiro.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `processos` que não é texto nem coleção.
+  * **ValidationError** – Aba que não existe.
+  * [**PastaRecusadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra coleta.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, o bloqueio do portal com processos por pedir.
+* **Retorna:**
+  Um dicionário de tabelas, ligadas por `processo` e `incidente`. `processos`
+  : tem uma linha por processo pedido, com `classe`, `id_cnj` (o número único),
+    `relator`, `relator_acordao`, `relator_ultimo_incidente`, `ultimo_incidente`,
+    `meio`, `publicidade`, `marcadores` e `motivo_falha`. A aba
+    `informacoes` acrescenta a ela `assunto`, `data_protocolo`, `orgao_origem`,
+    `origem`, `numero_origem`, `volumes`, `folhas` e `apensos`. Cada outra aba
+    é uma tabela: `partes` (`tipo`, `nome` e `oab`; o advogado é uma linha, depois
+    da parte), `andamentos` e `decisoes` (`data`, `movimento`, `julgador`,
+    `observacao`, `invalido`, para o andamento que o portal risca, e `documentos`, com
+    `titulo` e `url`; o portal corta em cerca de 1.000 caracteres a `observacao` de
+    alguns julgamentos, e o texto inteiro está no documento) e `deslocamentos`
+    (`destino`, `remetente`, `data_envio`, `data_recebimento` e `guia`).
+    A aba que não foi pedida não entra no dicionário. O dado que o portal não traz sai
+    vazio. O processo que falha, mesmo que numa aba só, sai apenas em `processos`, com
+    `motivo_falha`, num `UserWarning` ao fim.
 * **Tipo de retorno:**
-  None
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)]
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> tabelas = stf.consultar_processos(["ADI 4277", "Rcl 11000"])
+>>> partes = tabelas["partes"]
+>>> amici = partes[partes["tipo"].str.startswith("AM. CURIAE")]
+```
 
 #### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -15202,6 +15303,23 @@ Define a pasta dos downloads.
 >>> tse = jus.scraper("tse")
 >>> tse.set_download_path("dados/tse")
 ```
+
+#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, download_path=None, \*\*kwargs)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` da busca de jurisprudência, já obtido (as
+    peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
+    sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
+    (extra `juscraper[navegador]`) e o renova a cada novo desafio.
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de um pedido
+    e o começo do seguinte.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta das peças baixadas; `None` usa uma temporária.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Repassados a `HTTPScraper`
+    (`politica`); nome desconhecido levanta `TypeError`.
+* **Tipo de retorno:**
+  None
 
 #### listar_decisoes(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -15615,6 +15733,22 @@ Filtros de `STFScraper.listar_pecas()`.
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+### *pydantic model* juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF
+
+Base: [`InputListarPecasSTF`](reference/stf.html.md#juscraper.courts.stf.schemas.InputListarPecasSTF)
+
+Filtros de `STFScraper.consultar_processos()`.
+
+#### *field* abas *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[Aba]* *= ['partes', 'andamentos']*
+
+As abas da página do processo a trazer, uma ou uma lista. Cada uma é um pedido a mais por processo. `None` traz `partes` e `andamentos`; `[]`, só o cabeçalho.
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* processos *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], IdsDoLote([str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None), recusa=Recusa('processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles', coluna='processo', dica=\_dica_do_incidente_solto)), ImpressaoNaIdentidade()]* *[Required]*
 
 ### *pydantic model* juscraper.courts.stf.schemas.InputBaixarPecasSTF
 

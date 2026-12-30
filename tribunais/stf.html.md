@@ -1,6 +1,6 @@
 # STF: Supremo Tribunal Federal
 
-O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, quantas decisões, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do STF: PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,14 +14,15 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                  | O que faz                                                                                                |
-|-------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
-| [`baixar_peca`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_peca)         | Baixa o PDF de uma peça dos autos, a de uma linha do `listar_pecas`.                                     |
-| [`baixar_pecas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_pecas)       | Baixa o PDF de cada linha do `listar_pecas`; ver `baixar_peca`.                                          |
-| [`contar_decisoes`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.contar_decisoes) | Conta os resultados de uma busca, separados por tipo de documento, numa requisição só.                   |
-| [`listar_decisoes`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes) | Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`, as decisões monocráticas. |
-| [`listar_facetas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_facetas)   | Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.  |
-| [`listar_pecas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_pecas)       | Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.                 |
+| Método                                                                                                                          | O que faz                                                                                                |
+|---------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`baixar_peca`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_peca)                 | Baixa o PDF de uma peça dos autos, a de uma linha do `listar_pecas`.                                     |
+| [`baixar_pecas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_pecas)               | Baixa o PDF de cada linha do `listar_pecas`; ver `baixar_peca`.                                          |
+| [`consultar_processos`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.consultar_processos) | Consulta o acompanhamento processual de cada processo no portal do STF.                                  |
+| [`contar_decisoes`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.contar_decisoes)         | Conta os resultados de uma busca, separados por tipo de documento, numa requisição só.                   |
+| [`listar_decisoes`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes)         | Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`, as decisões monocráticas. |
+| [`listar_facetas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_facetas)           | Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.  |
+| [`listar_pecas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_pecas)               | Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.                 |
 
 ## O site que o juscraper consulta
 

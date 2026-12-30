@@ -474,30 +474,68 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stf.client.</span></span><span class="sig-name descname"><span class="pre">STFScraper</span></span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPScraper</span></code></p>
-<p>Raspador do STF: a busca de jurisprudência (acórdãos e monocráticas) e as peças dos autos eletrônicos.</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">AcompanhamentoSTFMixin</span></code></p>
+<p>Raspador do STF: a busca de jurisprudência, o acompanhamento processual e as peças dos autos eletrônicos.</p>
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">waf_token</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.__init__" title="Link para esta definição">¶</a></dt>
-<dd><p>Cria o raspador.</p>
+<dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.consultar_processos">
+<span class="sig-name descname"><span class="pre">consultar_processos</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">processos</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">abas</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">retomada</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.consultar_processos" title="Link para esta definição">¶</a></dt>
+<dd><p>Consulta o acompanhamento processual de cada processo no portal do STF.</p>
+<p>Cada processo custa um pedido pelo cabeçalho, um por aba e, para quem
+vem por classe e número, mais um para achar o incidente: quatro, no
+padrão. Peça só as abas de que precisa.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>waf_token</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Cookie <code class="docutils literal notranslate"><span class="pre">aws-waf-token</span></code> da busca de jurisprudência, já obtido (as
-peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
-sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
-(extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code>) e o renova a cada novo desafio.</p></li>
-<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Intervalo mínimo, em segundos, entre o fim de um pedido
-e o começo do seguinte.</p></li>
-<li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta das peças baixadas; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa uma temporária.</p></li>
-<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Repassados a <code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPScraper</span></code>
-(<code class="docutils literal notranslate"><span class="pre">politica</span></code>); nome desconhecido levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p></li>
+<li><p><strong>processos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(em Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>None</em><em>]</em>) – Classe e número (<code class="docutils literal notranslate"><span class="pre">&quot;ADI</span> <span class="pre">4277&quot;</span></code>) ou o incidente, o número
+interno do STF que aparece no endereço do processo no portal
+(<code class="docutils literal notranslate"><span class="pre">&quot;1480210&quot;</span></code>), ou uma coleção deles.</p></li>
+<li><p><strong>abas</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(em Python v3.15)"><em>Literal</em></a><em>[</em><em>'informacoes'</em><em>, </em><em>'partes'</em><em>, </em><em>'andamentos'</em><em>, </em><em>'decisoes'</em><em>, </em><em>'deslocamentos'</em><em>] </em><em>| </em><em>list</em><em>[</em><em>~typing.Literal</em><em>[</em><em>'informacoes'</em><em>, </em><em>'partes'</em><em>, </em><em>'andamentos'</em><em>, </em><em>'decisoes'</em><em>, </em><em>'deslocamentos'</em><em>]</em><em>] </em><em>| </em><em>None</em>) – As abas a trazer: <code class="docutils literal notranslate"><span class="pre">informacoes</span></code>, <code class="docutils literal notranslate"><span class="pre">partes</span></code>, <code class="docutils literal notranslate"><span class="pre">andamentos</span></code>,
+<code class="docutils literal notranslate"><span class="pre">decisoes</span></code> e <code class="docutils literal notranslate"><span class="pre">deslocamentos</span></code>, uma ou várias. <code class="docutils literal notranslate"><span class="pre">None</span></code> traz
+<code class="docutils literal notranslate"><span class="pre">partes</span></code> e <code class="docutils literal notranslate"><span class="pre">andamentos</span></code>; <code class="docutils literal notranslate"><span class="pre">[]</span></code>, só o cabeçalho.</p></li>
+<li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: repetir a chamada pede só os
+processos que faltam ou que falharam por motivo passageiro.</p></li>
 </ul>
 </dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – <code class="docutils literal notranslate"><span class="pre">processos</span></code> que não é texto nem coleção.</p></li>
+<li><p><strong>ValidationError</strong> – Aba que não existe.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PastaRecusadaError" title="juscraper.core.exceptions.PastaRecusadaError"><strong>PastaRecusadaError</strong></a> – Pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> de outra coleta.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, o bloqueio do portal com processos por pedir.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Retorna<span class="colon">:</span></dt>
+<dd class="field-odd"><p><dl class="simple">
+<dt>Um dicionário de tabelas, ligadas por <code class="docutils literal notranslate"><span class="pre">processo</span></code> e <code class="docutils literal notranslate"><span class="pre">incidente</span></code>. <code class="docutils literal notranslate"><span class="pre">processos</span></code></dt><dd><p>tem uma linha por processo pedido, com <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> (o número único),
+<code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">relator_acordao</span></code>, <code class="docutils literal notranslate"><span class="pre">relator_ultimo_incidente</span></code>, <code class="docutils literal notranslate"><span class="pre">ultimo_incidente</span></code>,
+<code class="docutils literal notranslate"><span class="pre">meio</span></code>, <code class="docutils literal notranslate"><span class="pre">publicidade</span></code>, <code class="docutils literal notranslate"><span class="pre">marcadores</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. A aba
+<code class="docutils literal notranslate"><span class="pre">informacoes</span></code> acrescenta a ela <code class="docutils literal notranslate"><span class="pre">assunto</span></code>, <code class="docutils literal notranslate"><span class="pre">data_protocolo</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_origem</span></code>,
+<code class="docutils literal notranslate"><span class="pre">origem</span></code>, <code class="docutils literal notranslate"><span class="pre">numero_origem</span></code>, <code class="docutils literal notranslate"><span class="pre">volumes</span></code>, <code class="docutils literal notranslate"><span class="pre">folhas</span></code> e <code class="docutils literal notranslate"><span class="pre">apensos</span></code>. Cada outra aba
+é uma tabela: <code class="docutils literal notranslate"><span class="pre">partes</span></code> (<code class="docutils literal notranslate"><span class="pre">tipo</span></code>, <code class="docutils literal notranslate"><span class="pre">nome</span></code> e <code class="docutils literal notranslate"><span class="pre">oab</span></code>; o advogado é uma linha, depois
+da parte), <code class="docutils literal notranslate"><span class="pre">andamentos</span></code> e <code class="docutils literal notranslate"><span class="pre">decisoes</span></code> (<code class="docutils literal notranslate"><span class="pre">data</span></code>, <code class="docutils literal notranslate"><span class="pre">movimento</span></code>, <code class="docutils literal notranslate"><span class="pre">julgador</span></code>,
+<code class="docutils literal notranslate"><span class="pre">observacao</span></code>, <code class="docutils literal notranslate"><span class="pre">invalido</span></code>, para o andamento que o portal risca, e <code class="docutils literal notranslate"><span class="pre">documentos</span></code>, com
+<code class="docutils literal notranslate"><span class="pre">titulo</span></code> e <code class="docutils literal notranslate"><span class="pre">url</span></code>; o portal corta em cerca de 1.000 caracteres a <code class="docutils literal notranslate"><span class="pre">observacao</span></code> de
+alguns julgamentos, e o texto inteiro está no documento) e <code class="docutils literal notranslate"><span class="pre">deslocamentos</span></code>
+(<code class="docutils literal notranslate"><span class="pre">destino</span></code>, <code class="docutils literal notranslate"><span class="pre">remetente</span></code>, <code class="docutils literal notranslate"><span class="pre">data_envio</span></code>, <code class="docutils literal notranslate"><span class="pre">data_recebimento</span></code> e <code class="docutils literal notranslate"><span class="pre">guia</span></code>).
+A aba que não foi pedida não entra no dicionário. O dado que o portal não traz sai
+vazio. O processo que falha, mesmo que numa aba só, sai apenas em <code class="docutils literal notranslate"><span class="pre">processos</span></code>, com
+<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim.</p>
 </dd>
 </dl>
+</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)">dict</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a>, <a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>]</p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tabelas</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">consultar_processos</span><span class="p">([</span><span class="s2">"ADI 4277"</span><span class="p">,</span> <span class="s2">"Rcl 11000"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">partes</span> <span class="o">=</span> <span class="n">tabelas</span><span class="p">[</span><span class="s2">"partes"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">amici</span> <span class="o">=</span> <span class="n">partes</span><span class="p">[</span><span class="n">partes</span><span class="p">[</span><span class="s2">"tipo"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"AM. CURIAE"</span><span class="p">)]</span>
+</pre></div>
+</div>
 </dd></dl>
 
 <dl class="py property">
@@ -539,6 +577,30 @@ uma pasta temporária é criada no primeiro uso.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">tse</span><span class="o">.</span><span class="n">set_download_path</span><span class="p">(</span><span class="s2">"dados/tse"</span><span class="p">)</span>
 </pre></div>
 </div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">waf_token</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.__init__" title="Link para esta definição">¶</a></dt>
+<dd><p>Cria o raspador.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>waf_token</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Cookie <code class="docutils literal notranslate"><span class="pre">aws-waf-token</span></code> da busca de jurisprudência, já obtido (as
+peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
+sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
+(extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code>) e o renova a cada novo desafio.</p></li>
+<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Intervalo mínimo, em segundos, entre o fim de um pedido
+e o começo do seguinte.</p></li>
+<li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta das peças baixadas; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa uma temporária.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Repassados a <code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPScraper</span></code>
+(<code class="docutils literal notranslate"><span class="pre">politica</span></code>); nome desconhecido levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py method">
@@ -1093,6 +1155,30 @@ com ele, sem pedido.</p>
 </dd></dl>
 
 <dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stf.processos_schemas.</span></span><span class="sig-name descname"><span class="pre">InputConsultarProcessosSTF</span></span><a class="headerlink" href="#juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarPecasSTF" title="juscraper.courts.stf.schemas.InputListarPecasSTF"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputListarPecasSTF</span></code></a></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">STFScraper.consultar_processos()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF.abas">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">abas</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Aba</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">['partes',</span> <span class="pre">'andamentos']</span></span><a class="headerlink" href="#juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF.abas" title="Link para esta definição">¶</a></dt>
+<dd><p>As abas da página do processo a trazer, uma ou uma lista. Cada uma é um pedido a mais por processo. <code class="docutils literal notranslate"><span class="pre">None</span></code> traz <code class="docutils literal notranslate"><span class="pre">partes</span></code> e <code class="docutils literal notranslate"><span class="pre">andamentos</span></code>; <code class="docutils literal notranslate"><span class="pre">[]</span></code>, só o cabeçalho.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF.retomada">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">retomada</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">Path</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF.retomada" title="Link para esta definição">¶</a></dt>
+<dd><p>Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF.processos">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">processos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">Any</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">IdsDoLote</span><span class="p"><span class="pre">(</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">recusa</span></span><span class="o"><span class="pre">=</span></span><span class="pre">Recusa</span><span class="p"><span class="pre">(</span></span><span class="s"><span class="pre">'processos</span> <span class="pre">deve</span> <span class="pre">ser</span> <span class="pre">um</span> <span class="pre">processo</span> <span class="pre">(classe</span> <span class="pre">e</span> <span class="pre">número,</span> <span class="pre">ou</span> <span class="pre">o</span> <span class="pre">incidente)</span> <span class="pre">ou</span> <span class="pre">uma</span> <span class="pre">coleção</span> <span class="pre">deles'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">coluna</span></span><span class="o"><span class="pre">=</span></span><span class="s"><span class="pre">'processo'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">dica</span></span><span class="o"><span class="pre">=</span></span><span class="pre">_dica_do_incidente_solto</span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">ImpressaoNaIdentidade</span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF.processos" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputBaixarPecasSTF">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stf.schemas.</span></span><span class="sig-name descname"><span class="pre">InputBaixarPecasSTF</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputBaixarPecasSTF" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">DiretorioMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
@@ -1178,11 +1264,12 @@ com ele, sem pedido.</p>
             <ul>
 <li><a class="reference internal" href="#">STF: <code class="docutils literal notranslate"><span class="pre">STFScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper"><code class="docutils literal notranslate"><span class="pre">STFScraper</span></code></a><ul>
-<li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.__init__"><code class="docutils literal notranslate"><span class="pre">STFScraper.__init__()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.consultar_processos"><code class="docutils literal notranslate"><span class="pre">STFScraper.consultar_processos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.download_path"><code class="docutils literal notranslate"><span class="pre">STFScraper.download_path</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">STFScraper.intervalo_entre_pedidos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.session"><code class="docutils literal notranslate"><span class="pre">STFScraper.session</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">STFScraper.set_download_path()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.__init__"><code class="docutils literal notranslate"><span class="pre">STFScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_decisoes"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_decisoes()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.contar_decisoes"><code class="docutils literal notranslate"><span class="pre">STFScraper.contar_decisoes()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_facetas"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_facetas()</span></code></a></li>
@@ -1231,6 +1318,12 @@ com ele, sem pedido.</p>
 <li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarPecasSTF"><code class="docutils literal notranslate"><span class="pre">InputListarPecasSTF</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarPecasSTF.processos"><code class="docutils literal notranslate"><span class="pre">InputListarPecasSTF.processos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarPecasSTF.retomada"><code class="docutils literal notranslate"><span class="pre">InputListarPecasSTF.retomada</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF"><code class="docutils literal notranslate"><span class="pre">InputConsultarProcessosSTF</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF.abas"><code class="docutils literal notranslate"><span class="pre">InputConsultarProcessosSTF.abas</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF.retomada"><code class="docutils literal notranslate"><span class="pre">InputConsultarProcessosSTF.retomada</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF.processos"><code class="docutils literal notranslate"><span class="pre">InputConsultarProcessosSTF.processos</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputBaixarPecasSTF"><code class="docutils literal notranslate"><span class="pre">InputBaixarPecasSTF</span></code></a><ul>

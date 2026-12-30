@@ -4,26 +4,60 @@ Referência completa do raspador do STF. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.stf.client.STFScraper
 
-Base: `PastaDeDownloadMixin`, `HTTPScraper`
+Base: `PastaDeDownloadMixin`, `AcompanhamentoSTFMixin`
 
-Raspador do STF: a busca de jurisprudência (acórdãos e monocráticas) e as peças dos autos eletrônicos.
+Raspador do STF: a busca de jurisprudência, o acompanhamento processual e as peças dos autos eletrônicos.
 
-#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, download_path=None, \*\*kwargs)
+#### consultar_processos(processos, abas=None, `*`, retomada=None)
 
-Cria o raspador.
+Consulta o acompanhamento processual de cada processo no portal do STF.
+
+Cada processo custa um pedido pelo cabeçalho, um por aba e, para quem
+vem por classe e número, mais um para achar o incidente: quatro, no
+padrão. Peça só as abas de que precisa.
 
 * **Parâmetros:**
-  * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` da busca de jurisprudência, já obtido (as
-    peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
-    sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
-    (extra `juscraper[navegador]`) e o renova a cada novo desafio.
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de um pedido
-    e o começo do seguinte.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta das peças baixadas; `None` usa uma temporária.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Repassados a `HTTPScraper`
-    (`politica`); nome desconhecido levanta `TypeError`.
+  * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *None* *]*) – Classe e número (`"ADI 4277"`) ou o incidente, o número
+    interno do STF que aparece no endereço do processo no portal
+    (`"1480210"`), ou uma coleção deles.
+  * **abas** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'informacoes'* *,*  *'partes'* *,*  *'andamentos'* *,*  *'decisoes'* *,*  *'deslocamentos'* *]*  *|* *list* *[* *~typing.Literal* *[* *'informacoes'* *,*  *'partes'* *,*  *'andamentos'* *,*  *'decisoes'* *,*  *'deslocamentos'* *]* *]*  *|* *None*) – As abas a trazer: `informacoes`, `partes`, `andamentos`,
+    `decisoes` e `deslocamentos`, uma ou várias. `None` traz
+    `partes` e `andamentos`; `[]`, só o cabeçalho.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetir a chamada pede só os
+    processos que faltam ou que falharam por motivo passageiro.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `processos` que não é texto nem coleção.
+  * **ValidationError** – Aba que não existe.
+  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra coleta.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, o bloqueio do portal com processos por pedir.
+* **Retorna:**
+  Um dicionário de tabelas, ligadas por `processo` e `incidente`. `processos`
+  : tem uma linha por processo pedido, com `classe`, `id_cnj` (o número único),
+    `relator`, `relator_acordao`, `relator_ultimo_incidente`, `ultimo_incidente`,
+    `meio`, `publicidade`, `marcadores` e `motivo_falha`. A aba
+    `informacoes` acrescenta a ela `assunto`, `data_protocolo`, `orgao_origem`,
+    `origem`, `numero_origem`, `volumes`, `folhas` e `apensos`. Cada outra aba
+    é uma tabela: `partes` (`tipo`, `nome` e `oab`; o advogado é uma linha, depois
+    da parte), `andamentos` e `decisoes` (`data`, `movimento`, `julgador`,
+    `observacao`, `invalido`, para o andamento que o portal risca, e `documentos`, com
+    `titulo` e `url`; o portal corta em cerca de 1.000 caracteres a `observacao` de
+    alguns julgamentos, e o texto inteiro está no documento) e `deslocamentos`
+    (`destino`, `remetente`, `data_envio`, `data_recebimento` e `guia`).
+    A aba que não foi pedida não entra no dicionário. O dado que o portal não traz sai
+    vazio. O processo que falha, mesmo que numa aba só, sai apenas em `processos`, com
+    `motivo_falha`, num `UserWarning` ao fim.
 * **Tipo de retorno:**
-  None
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)]
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> tabelas = stf.consultar_processos(["ADI 4277", "Rcl 11000"])
+>>> partes = tabelas["partes"]
+>>> amici = partes[partes["tipo"].str.startswith("AM. CURIAE")]
+```
 
 #### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
@@ -57,6 +91,23 @@ Define a pasta dos downloads.
 >>> tse = jus.scraper("tse")
 >>> tse.set_download_path("dados/tse")
 ```
+
+#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, download_path=None, \*\*kwargs)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` da busca de jurisprudência, já obtido (as
+    peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
+    sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
+    (extra `juscraper[navegador]`) e o renova a cada novo desafio.
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de um pedido
+    e o começo do seguinte.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta das peças baixadas; `None` usa uma temporária.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Repassados a `HTTPScraper`
+    (`politica`); nome desconhecido levanta `TypeError`.
+* **Tipo de retorno:**
+  None
 
 #### listar_decisoes(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -470,6 +521,22 @@ Filtros de `STFScraper.listar_pecas()`.
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+### *pydantic model* juscraper.courts.stf.processos_schemas.InputConsultarProcessosSTF
+
+Base: [`InputListarPecasSTF`](#juscraper.courts.stf.schemas.InputListarPecasSTF)
+
+Filtros de `STFScraper.consultar_processos()`.
+
+#### *field* abas *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[Aba]* *= ['partes', 'andamentos']*
+
+As abas da página do processo a trazer, uma ou uma lista. Cada uma é um pedido a mais por processo. `None` traz `partes` e `andamentos`; `[]`, só o cabeçalho.
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* processos *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], IdsDoLote([str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None), recusa=Recusa('processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles', coluna='processo', dica=\_dica_do_incidente_solto)), ImpressaoNaIdentidade()]* *[Required]*
 
 ### *pydantic model* juscraper.courts.stf.schemas.InputBaixarPecasSTF
 

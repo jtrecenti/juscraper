@@ -2243,6 +2243,15 @@
 <p><strong>O efeito na pesquisa.</strong> O processo entra na planilha como se tivesse sido coletado, mas vazio, e se mistura aos processos com dados faltantes por outros motivos. O juscraper passa a registrar esse caso como processo não encontrado na consulta pública, o mesmo tratamento do número inexistente, e avisa que o processo existe, mas só abre com a senha.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/486">#486</a> (dezembro de 2026).</p>
 </section>
+<section id="andamento-anulado-que-continua-na-lista">
+<h3>Andamento anulado que continua na lista<a class="headerlink" href="#andamento-anulado-que-continua-na-lista" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> No acompanhamento processual do STF, o andamento lançado por engano não sai da lista: o portal só o mostra riscado. Em 27/12/2026, 9 de 20 processos de classes e épocas variadas tinham ao menos um. No AI 791292, eram 6 dos 30 andamentos, cinco deles “Determinada a devolução, art. 543-B do CPC”.</p>
+<p><strong>Por que passa despercebido.</strong> O risco é só um estilo da página. O texto copiado dela, ou lido por um raspador, é igual ao de um andamento válido.</p>
+<p><strong>O efeito na pesquisa.</strong> Contagens e prazos passam a incluir atos que o tribunal anulou. O <code class="docutils literal notranslate"><span class="pre">consultar_processos</span></code> do juscraper mantém a linha e a marca com <code class="docutils literal notranslate"><span class="pre">invalido=True</span></code>.</p>
+<p><strong>Outras armadilhas do mesmo portal.</strong> O texto de alguns julgamentos aparece cortado em cerca de 1.000 caracteres, no meio da frase e sem aviso: 15 dos 4.033 andamentos dos mesmos 20 processos, de 2008 a 2022. O texto inteiro está no arquivo “Decisão de Julgamento” do andamento. E, quando uma parte tem vários advogados, a lista pode repetir o último: na ADO 26, isso acontece com cinco deles; no AI 791292, um aparece quatro vezes. O juscraper tira essa repetição.</p>
+<p><strong>Outros vazios do mesmo portal.</strong> O processo sigiloso mostra os andamentos, mas traz a lista de partes em branco, sem dizer que a omitiu (Inq 4781). O endereço de um processo que não existe responde como sucesso, com a página sem os dados.</p>
+<p><em>Fonte:</em> conferência de 20 processos em 27/12/2026.</p>
+</section>
 <section id="a-pagina-que-diz-nao-haver-recursos-quando-ha">
 <h3>A página que diz não haver recursos quando há<a class="headerlink" href="#a-pagina-que-diz-nao-haver-recursos-quando-ha" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que o sistema faz.</strong> No e-SAJ do TJSP, a página do processo de 1º grau tem uma seção de “Incidentes, ações incidentais, recursos e execuções de sentenças”. Quando ela está vazia, a página afirma: “Não há incidentes, ações incidentais, recursos ou execuções de sentenças vinculados a este processo”. A frase vale só para o que tramita no 1º grau. O agravo de instrumento, que corre no 2º grau com número próprio, não aparece ali.</p>
@@ -2432,6 +2441,7 @@
 <li><a class="reference internal" href="#identificador-que-nao-identifica">Identificador que não identifica</a></li>
 <li><a class="reference internal" href="#o-que-e-publico-no-processo-nao-e-aleatorio">O que é público no processo não é aleatório</a></li>
 <li><a class="reference internal" href="#processo-que-aparece-na-busca-e-so-abre-com-senha">Processo que aparece na busca e só abre com senha</a></li>
+<li><a class="reference internal" href="#andamento-anulado-que-continua-na-lista">Andamento anulado que continua na lista</a></li>
 <li><a class="reference internal" href="#a-pagina-que-diz-nao-haver-recursos-quando-ha">A página que diz não haver recursos quando há</a></li>
 <li><a class="reference internal" href="#o-processo-ligado-que-nem-sempre-aparece-como-ligado">O processo ligado que nem sempre aparece como ligado</a></li>
 <li><a class="reference internal" href="#a-ligacao-que-so-um-dos-processos-mostra">A ligação que só um dos processos mostra</a></li>

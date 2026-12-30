@@ -82,7 +82,7 @@ A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arqui
 
 ## O que só vem se você pedir
 
-Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`.
+Alguns conteúdos custam um pedido a mais por item, e por isso ficam desligados no padrão. No `download_documents` do JusBR e do PDPJ, vem o texto de cada peça, e o arquivo original (em geral, o PDF) só vem com `with_binary=True`. No `consultar_processos` do STF, cada aba da página do processo é um pedido: o padrão traz só as partes e os andamentos, e `abas=` escolhe outras. O cabeçalho vem da página de impressão, de uns 16 KB, em vez da página comum, de uns 70 KB (27/12/2026).
 
 O texto dos atos do CNJ também custa um pedido por ato, em `detalhar_atos`: a lista já traz a ementa, para escolher antes ([CNJ](cnj.html.md#atos-normativos)).
 
