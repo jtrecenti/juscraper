@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime
 import json
+import warnings
 from urllib.parse import parse_qs
 
 import pytest
@@ -11,13 +12,14 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
+from juscraper.common.exceptions import TermoSoNaEmentaWarning
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
 from juscraper.courts._eproc.busca import Pagina, total_da_busca
 from juscraper.courts._eproc.parse import _numero
 from juscraper.courts._eproc.trf_parse import _instancia
 from tests._eproc.trf import SIGLAS, TIPO_HTML, adicionar_listas, adicionar_pagina, url_da_pagina, url_das_listas
-from tests._helpers import corpo_enviado, load_sample, load_sample_bytes, trocar
+from tests._helpers import classe_da_sigla, corpo_enviado, load_sample, load_sample_bytes, trocar
 
 pytestmark = pytest.mark.usefixtures("pausas")
 dos_dois = pytest.mark.parametrize("sigla", SIGLAS)
@@ -365,3 +367,22 @@ def test_numero_do_processo_sem_link(texto, numero):
     campo = css_first(parse_html(f"<div><p>AC - Apelação</p><p>{texto}</p></div>"), "div")
     assert campo is not None
     assert _numero(campo) == numero
+
+
+@dos_dois
+@pytest.mark.parametrize(
+    ("pesquisa", "filtros", "avisa"),
+    [
+        ("dano moral", {"buscar_em": "ementa", "tipo_documento": "Decisão monocrática"}, True),
+        ("dano moral", {"buscar_em": "caput", "tipo_documento": "Despacho/Decisão da Vice-Presidência"}, True),
+        ("dano moral", {"tipo_documento": "Decisão monocrática"}, False),
+        ("dano moral", {"buscar_em": "ementa", "tipo_documento": "Acórdão"}, False),
+        ("dano moral", {"buscar_em": "ementa"}, False),
+        ("", {"buscar_em": "ementa", "tipo_documento": "Decisão monocrática"}, False),
+    ],
+)
+def test_avisa_do_termo_na_ementa_de_quem_nao_a_tem(sigla, pesquisa, filtros, avisa):
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        classe_da_sigla(sigla).INPUT_CJSG(pesquisa=pesquisa, **filtros)
+    assert [aviso.category for aviso in avisos] == [TermoSoNaEmentaWarning] * avisa

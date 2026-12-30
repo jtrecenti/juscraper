@@ -96,7 +96,8 @@ class TRF4Scraper(  # pylint: disable=abstract-method,too-many-ancestors
         deixar de fora uma terceira. A busca inteira (``paginas=None``) tira as
         repetidas e, se faltam decisões para o total, pede as páginas de novo, até
         completá-lo ou até quatro vezes. A busca de mais de 500 decisões é
-        dividida por data de julgamento, e só o período com falta se repete. Com
+        dividida por data de julgamento, e só o período com falta se repete; com
+        ``agrupar_resultados``, não se divide, e a busca toda se repete. Com
         ``paginas``, a tabela sai como o portal a entrega; para achar as
         repetidas, compare ``id_jurisprudencia``.
 
@@ -124,6 +125,11 @@ class TRF4Scraper(  # pylint: disable=abstract-method,too-many-ancestors
             RuntimeError: O portal redireciona a busca (mudança de endereço).
             ColetaParcialError: A coleta para depois de alguma página baixada;
                 ``resultado`` traz as que vieram.
+
+        Avisos:
+            ``TermoSoNaEmentaWarning``: Termo procurado fora do inteiro teor em
+            monocráticas ou decisões da Vice-Presidência, que quase nunca têm
+            ementa. Subclasse de ``UserWarning``, em ``juscraper.common.exceptions``.
 
         Returns:
             Uma linha por documento. ``tipo_documento`` traz o tipo como o

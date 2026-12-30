@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 
 from juscraper.core.http import RequestFn
-from juscraper.courts._eproc.busca import PERFIL_BUSCA, PortalDoEproc, campos_comuns
+from juscraper.courts._eproc.busca import PortalDoEproc, campos_comuns
 from juscraper.utils.pagination import Retomada
 
 from .parse import cjsg_parse_manager
@@ -31,8 +31,6 @@ PISO_DATA_JULGAMENTO = date(1990, 1, 1)
 # 60 primeiras linhas; com 100 por página, em 26/12/2026, os 171. Como no TJBA e no TSE, duas passadas seguidas sem
 # documento novo encerram o repasse antes do máximo.
 REPASSADAS = 4
-#: Perfil HTTP da busca, declarado em ``TJSCScraper.perfis_http``.
-PERFIL_CJSG = PERFIL_BUSCA
 #: ``buscar_em`` -> valor de ``rdoCampo`` no formulário do portal.
 RDO_CAMPO = {"ementa": "E", "inteiro_teor": "I"}
 

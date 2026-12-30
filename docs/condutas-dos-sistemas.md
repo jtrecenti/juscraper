@@ -1239,7 +1239,7 @@ Nessa busca, a maior parte do que falta na ementa é de acórdãos. No TJPR, a l
 
 No TRF2 e no TRF4, o formulário já começa no inteiro teor, e quem muda para "Ementa" perde as decisões sem ela: "dano moral" cai de 59.788 documentos para 22.004 no TRF2 e de 200.080 para 28.820 no TRF4 (26/12/2026). As monocráticas e as decisões da Vice-Presidência não têm ementa, e no TRF4 quase nenhum acórdão recente das turmas recursais tem.
 
-*Fontes:* [#1461](https://github.com/jtrecenti/juscraper/issues/1461) (TJPR; o `cjsg` procura na ementa, e nas duas com `buscar_em="inteiro_teor"`) e [#1332](https://github.com/jtrecenti/juscraper/issues/1332) (TJSC). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela. O `cjsg` do TJSC e o do TJRN, onde só os acórdãos e umas poucas monocráticas têm ementa, emitem um `TermoSoNaEmentaWarning` na busca que alcança os tipos sem ementa ([#1462](https://github.com/jtrecenti/juscraper/issues/1462)).
+*Fontes:* [#1461](https://github.com/jtrecenti/juscraper/issues/1461) (TJPR; o `cjsg` procura na ementa, e nas duas com `buscar_em="inteiro_teor"`) e [#1332](https://github.com/jtrecenti/juscraper/issues/1332) (TJSC). O `cjsg` do TJSC procura na ementa, e no inteiro teor com `buscar_em="inteiro_teor"`; o filtro `tipo_documento` recebe os nomes da tabela. O `cjsg` do TJSC e o do TJRN, onde só os acórdãos e umas poucas monocráticas têm ementa, emitem um `TermoSoNaEmentaWarning` na busca que alcança os tipos sem ementa, e o do TRF2 e o do TRF4, na que os pede em `tipo_documento` com `buscar_em` fora do inteiro teor ([#1462](https://github.com/jtrecenti/juscraper/issues/1462)).
 
 ### Número do processo que não acha o próprio processo
 

@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
+from juscraper.common.avisos import avisar
+from juscraper.common.exceptions import TermoSoNaEmentaWarning
 from juscraper.common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from juscraper.schemas import (
     CountOnlyMixin,
@@ -27,6 +29,9 @@ ORIGENS_DA_INSTANCIA: Mapping[Instancia, tuple[str, ...]] = {"segundo_grau": ("1
 
 #: Começo da descrição de ``tipo_documento``, que cada tribunal completa com os nomes dele.
 DESCRICAO_DO_TIPO = f"Tipos de documento, {PELO_NOME_DA_OPCAO}"
+
+#: Os tipos que o portal mostra sem ementa (26/12/2026).
+_SEM_EMENTA = ("Decisão monocrática", "Despacho/Decisão da Vice-Presidência")
 
 _NA_LISTA = f"{PELO_NOME_DA_OPCAO}, conferido na lista do formulário."
 _MESMO_NOME = (
@@ -79,10 +84,10 @@ class InputCJSGEprocTRF(InputEprocTRFBase, InstanciasMixin):  # pylint: disable=
     agrupar_resultados: bool = Field(
         default=False,
         description="Junta os documentos que o portal considera repetidos, e mostra um de cada grupo. No site, a "
-        "opção vem marcada, e a contagem do navegador sai menor que a daqui.",
+        "opção vem marcada, e a contagem do navegador sai menor que a daqui. A busca agrupada não se divide por data.",
     )
 
-    @field_validator("tipo_documento", check_fields=False)
+    @field_validator("tipo_documento")
     @classmethod
     def _tipos_do_formulario(cls, valor: list[str] | None) -> list[str] | None:
         if valor is None:
@@ -94,6 +99,18 @@ class InputCJSGEprocTRF(InputEprocTRFBase, InstanciasMixin):  # pylint: disable=
             onde="no formulário",
         )
         return opcoes.valores(valor)
+
+    @model_validator(mode="after")
+    def _avisa_do_termo_na_ementa(self) -> Self:
+        sem_ementa = [tipo for tipo in self.tipo_documento or () if tipo in _SEM_EMENTA]
+        if sem_ementa and self.buscar_em != "inteiro_teor" and self.pesquisa.strip():
+            avisar(
+                f"{type(self).__name__.removeprefix('InputCJSG')}: o termo é procurado na ementa, que "
+                f"{', '.join(sem_ementa)} quase nunca têm, e a busca traz poucas ou nenhuma. Para buscar no texto da "
+                'decisão, use buscar_em="inteiro_teor".',
+                TermoSoNaEmentaWarning,
+            )
+        return self
 
     @property
     def filtros_da_busca(self) -> dict[str, str | list[str]]:
