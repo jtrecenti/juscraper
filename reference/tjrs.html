@@ -672,7 +672,11 @@ as páginas 1 a 3.</p></li>
 <dt class="field-odd">Avisos<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>``UserWarning``</strong> – Intervalo de datas só com o início ou só com o fim;</p></li>
-<li><p><strong>e ``tipo_processo`` fora da lista do portal.</strong></p></li>
+<li><p><strong>``tipo_processo`` fora da lista do portal; ``numero_processo``</strong></p></li>
+<li><p><strong>com um CNJ que não começa em 5, que pode ser de um processo do</strong></p></li>
+<li><p><strong>Themis, guardado só com o número antigo; e filtro por data de</strong></p></li>
+<li><p><strong>publicação que alcança o período anterior a março de 2005, em que</strong></p></li>
+<li><p><strong>quase nenhuma decisão tem essa data.</strong></p></li>
 <li><p><strong>``SemInteiroTeorDoEprocWarning``</strong> – Busca com</p></li>
 <li><p><strong>``buscar_em=”inteiro_teor”`` cujo período chega a março de 2019 ou</strong></p></li>
 <li><p><strong>não tem fim</strong> – o portal não procura no texto das decisões do eproc.</p></li>
@@ -725,6 +729,7 @@ extinto em 1998.
 <span class="gp">... </span>    <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2024</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/03/2024"</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjrs</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">numero_processo</span><span class="o">=</span><span class="s2">"5009294-05.2019.8.21.0021"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjrs</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
 <span class="gp">... </span>    <span class="s1">'"voto vencido"'</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
@@ -786,6 +791,12 @@ extinto em 1998.
 <dt class="sig sig-object py" id="juscraper.courts.tjrs.schemas.InputCJSGTJRS.secao">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">secao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'civel'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'crime'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.secao" title="Link para esta definição">¶</a></dt>
 <dd><p>Caixa e acento não importam (<code class="docutils literal notranslate"><span class="pre">Cível</span></code> vale); sem valor, as duas.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjrs.schemas.InputCJSGTJRS.numero_processo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_processo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.numero_processo" title="Link para esta definição">¶</a></dt>
+<dd><p>Número como o portal o guarda, com ou sem a máscara: o CNJ nas decisões do eproc e, nas do sistema anterior, o Themis, o antigo, da coluna <code class="docutils literal notranslate"><span class="pre">numero_themis</span></code> (<code class="docutils literal notranslate"><span class="pre">70068814219</span></code>). O CNJ de um processo do Themis dá zero decisões, com aviso. Vale junto com os outros filtros; só por ele, passe <code class="docutils literal notranslate"><span class="pre">pesquisa=&quot;&quot;</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -920,6 +931,7 @@ extinto em 1998.
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.relator"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.relator</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.tipo_processo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.tipo_processo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.secao"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.secao</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.numero_processo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.retomada</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.count_only"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.count_only</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.data_publicacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.data_publicacao_inicio</span></code></a></li>

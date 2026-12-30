@@ -295,7 +295,7 @@ Com `auto_chunk=False`, a coleta para no teto, com aviso.
         `assunto` fora da lista do formulário ou ambíguo nela.
   * **ValidationError** – Filtro inválido, `pesquisa` com mais de 100
         caracteres, ou busca sem `pesquisa`, `relator`, `classe`,
-        `assunto` nem data de julgamento.
+        `assunto`, `numero_processo` nem data de julgamento.
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Página sem `X-Total-Count` ou, dentro do
         total, vazia, incompleta ou repetida.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada, também na
@@ -329,6 +329,8 @@ Com `auto_chunk=False`, a coleta para no teto, com aviso.
 >>> df = tjpe.cjsg("dano moral", paginas=1,
 ...                data_julgamento_inicio="01/03/2025",
 ...                data_julgamento_fim="31/03/2025")
+>>> df = tjpe.cjsg("", numero_processo="0000051-51.2015.8.17.1290",
+...                tipo_decisao="todos")
 ```
 
 ## Schemas de entrada
@@ -370,6 +372,10 @@ Código CNJ do assunto, como na lista do formulário.
 Sem valor, busca os dois meios.
 
 #### *field* tipo_decisao *: TipoDecisao* *= 'acordaos'*
+
+#### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Número CNJ ou, nos processos físicos, o antigo, da coluna `numero_antigo` (`411707900`), com ou sem a máscara. Vale junto com os outros filtros; só por ele, passe `pesquisa=""`. As monocráticas do processo só vêm com `tipo_decisao="todos"`.
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

@@ -578,7 +578,7 @@
 <li><p><strong>Precisão.</strong> O TJMT compara o fim do dia até o milésimo de segundo. Um filtro que termina em “23:59:59” deixa de fora o que foi publicado entre 23:59:59,001 e 23:59:59,999.</p></li>
 <li><p><strong>Data do movimento gravada como texto.</strong> No DataJud do TJRN, a data de cada movimento está gravada como texto, e não como data. O filtro por período dos movimentos responde zero, sem erro, embora 473.537 registros de 2º grau e de turma recursal tenham movimento de julgamento (27/12/2026). O juscraper não oferece esse filtro: o problema é de quem escreve a própria consulta.</p></li>
 <li><p><strong>Data da decisão, posterior ao dia em que foi tomada.</strong> Em 5 de 72 decisões do TSE sorteadas no DataJud (7%; IC 95%: 3% a 15%), o movimento de julgamento está datado de 3, 18, 22, 27 e 104 dias depois da data que a busca do tribunal traz. Um acórdão de 19/12/2024 aparece em 02/04/2025, em outro ano (28/12/2026, <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1588">#1588</a>).</p></li>
-<li><p><strong>Data de publicação que falta.</strong> Na busca do TJRS, 1.572.316 das 11.621.966 decisões julgadas de 1950 a 2026 (13,5%) não têm a data de publicação, e o filtro por ela as deixa de fora, sem aviso (27/12/2026, <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1588">#1588</a>).</p></li>
+<li><p><strong>Data de publicação que falta.</strong> Na busca do TJRS, 1.572.316 das 11.621.966 decisões julgadas de 1950 a 2026 (13,5%) não têm a data de publicação, e o filtro por ela as deixa de fora, sem aviso (27/12/2026, <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1588">#1588</a>). A maior parte é antiga: a busca tinha 1.350.079 decisões julgadas até 2004 e só 2.487 publicadas até aquele ano. O volume fica normal em março de 2005. Para o período anterior, use a data de julgamento. O juscraper avisa quando o filtro por publicação o alcança.</p></li>
 <li><p><strong>Datas impossíveis.</strong></p>
 <ul>
 <li><p>O TJMT registra 2.620 decisões monocráticas antigas com data de publicação 01/01/0001, e elas ficam fora de qualquer recorte de período. O juscraper entrega essa data vazia (<a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1175">#1175</a>).</p></li>
@@ -1153,6 +1153,7 @@
 <li><p><strong>TJRR:</strong> o servidor só guarda o relator escolhido quando a escolha chega pela chamada que o formulário faz a cada clique na caixa do relator, antes da busca. O relator enviado só com a busca é ignorado: em 17/12/2026, “dano moral” no 1º semestre de 2025 trazia as mesmas 54 páginas de acórdãos com e sem o relator, 3 de 20 linhas dele na primeira página; com a chamada antes, 7 páginas, 20 de 20 linhas dele. O juscraper faz essa chamada antes da busca. O formulário tem três caixas de relatores (2º grau, Turma Recursal e magistrados aposentados e ex-convocados), cada uma com a sua chamada, e a escolha numa soma-se à das outras. O intervalo de datas do formulário vale para a data escolhida no campo “Procedimento”; no padrão, “Todos”, vale para o julgamento e a publicação ao mesmo tempo, e fica de fora o que foi julgado no intervalo e publicado depois (junho de 2025: 58 páginas de acórdãos, contra 73 com “Julgamento”, em 18/12/2026). O juscraper manda “Julgamento” ou “Publicação”, conforme a data pedida. O órgão julgador só filtra pelo código interno: com o nome que o formulário mostra (“Primeira Turma Cível”, e não <code class="docutils literal notranslate"><span class="pre">PRIMEIRA_TURMA_CIVEL</span></code>), a busca volta inteira, sem erro. Em 25/12/2026, “dano moral” trazia as mesmas 20 linhas com e sem o nome, de quatro órgãos diferentes (<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1452">#1452</a>). O juscraper aceita o nome ou o código e recusa o que não está no formulário.</p></li>
 <li><p><strong>eSAJ, nome no lugar do código:</strong> classe, assunto, órgão julgador e comarca só filtram pelo código interno. Com o nome, o servidor ignora o filtro e devolve a busca inteira, sem erro: em 26/12/2026, no TJAC, “dano moral” em junho de 2025 trazia as mesmas 417 decisões sem filtro e com o nome em cada um dos quatro. No relator e no juiz prolator, e na classe, no assunto e no magistrado das sentenças do TJMS, o nome dá zero. O juscraper recusa o que não tem a forma do código.</p></li>
 <li><p><strong>Código que não existe (eSAJ, TJBA, TJPB, TJRJ e TJRS):</strong> a busca volta com zero decisões, sem erro, e parece que o tribunal não julgou nada daquilo (26/12/2026, com o código 999999). Nem sempre dá para conferir antes, porque as listas de opções dos portais não trazem tudo. No TJPB, a soma dos 14 órgãos da lista dá 197.151 dos 198.325 acórdãos com “recurso”; os 1.174 restantes são de quatro órgãos que ela omite. No TJRS, a lista de classes não traz 24 das 97 que têm decisões com “recurso”, entre elas o Recurso Inominado (774.845 decisões). No TJRJ, a lista de órgãos muda com a competência escolhida, e a que abre com o formulário não traz as câmaras criminais nem as turmas recursais criminais e fazendárias. No TJBA, as listas cobrem todos os órgãos e classes das 3.152.524 decisões da busca sem termo. O juscraper recusa o código fora da lista no TJBA e avisa no TJPB e, quando a busca vem vazia, no TJRJ. Nos três e no TJRS, também aceita o nome do órgão e do relator, conferido na lista: o dos órgãos que ela omite não é achado, e eles só vão pelo código. No TJRJ, o nome é procurado também nas listas das outras competências.</p></li>
+<li><p><strong>TJRS, asterisco:</strong> o <code class="docutils literal notranslate"><span class="pre">*</span></code> sozinho, que em outros sistemas pede tudo, é procurado como caractere. Com datas, ele traz tudo (67.402 decisões julgadas em novembro de 2025); sem datas, zero, sem erro (27/12/2026). A busca sem termo traz a base inteira, e o juscraper envia o <code class="docutils literal notranslate"><span class="pre">*</span></code> sozinho assim.</p></li>
 <li><p><strong>TJRS, tipo de processo:</strong> o filtro compara o texto exato. “Apelação Cível” trazia 2.972 decisões de “dano moral” em junho de 2025; “apelacao civel” e “Apelação”, zero, sem erro (26/12/2026). O juscraper leva o nome à grafia da lista do portal e avisa quando ele não está nela.</p></li>
 </ul>
 <p><em>Fontes:</em> <code class="docutils literal notranslate"><span class="pre">src/juscraper/courts/tjrn/schemas.py</span></code>, <code class="docutils literal notranslate"><span class="pre">src/juscraper/courts/trf3/cjsg_download.py</span></code>, <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/475">#475</a>, <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1098">#1098</a>, <code class="docutils literal notranslate"><span class="pre">src/juscraper/courts/_esaj/pessoas.py</span></code>; <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1127">#1127</a> (TJPB, TJRN, TJBA, TJPA, TJES, TJRR, Falcão e DataJud); <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1129">#1129</a> (TJRR); <code class="docutils literal notranslate"><span class="pre">src/juscraper/courts/tjes/download.py</span></code> (bases antigas do TJES); <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1174">#1174</a> (TJES, nomes com espaço nas pontas e filtro que encolhe o termo) e <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1183">#1183</a> (TJES, nome sem o espaço na saída); <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1144">#1144</a> (TJRJ, tipo de documento); <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1181">#1181</a> (TJBA, nome do relator); <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1519">#1519</a> (filtros por código do eSAJ, do TJBA, do TJPB, do TJRJ e do TJRS).</p>
@@ -1730,6 +1731,37 @@
 </table>
 </div>
 <p>A cobertura também varia dentro do mesmo tribunal. Num sorteio de processos de 1º grau coletados nos portais em 2020, o DataJud tinha 15 dos 60 do TRF3, todos de 2017 e de varas em geral, e 4 dos 12 do TJRJ.</p>
+<p>O 2º grau também pode ter começado depois. Registros de 2º grau no DataJud, pelo ano de ajuizamento, em 27/12/2026:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tribunal</p></th>
+<th class="head text-right"><p>2014</p></th>
+<th class="head text-right"><p>2016</p></th>
+<th class="head text-right"><p>2018</p></th>
+<th class="head text-right"><p>2019</p></th>
+<th class="head text-right"><p>2022</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJAC</p></td>
+<td class="text-right"><p>58</p></td>
+<td class="text-right"><p>97</p></td>
+<td class="text-right"><p>374</p></td>
+<td class="text-right"><p>2.631</p></td>
+<td class="text-right"><p>5.129</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPE</p></td>
+<td class="text-right"><p>2.544</p></td>
+<td class="text-right"><p>8.025</p></td>
+<td class="text-right"><p>23.558</p></td>
+<td class="text-right"><p>49.969</p></td>
+<td class="text-right"><p>75.868</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Não comparamos esses números com os do próprio tribunal. Um crescimento desse tamanho em poucos anos indica cobertura, e não mais recursos.</p>
 <p><strong>Por que passa despercebido.</strong> A resposta vem com sucesso e com processos de verdade. Só quem compara o que pediu com o que recebeu nota a diferença, e na busca por período não há com o que comparar.</p>
 <p><strong>O efeito na pesquisa.</strong> Contar os processos de 2015 a 2019 nesses tribunais dá uma série que parece crescer, quando parte do crescimento pode ser só cobertura. Antes de montar uma série histórica, compare a contagem com outra fonte, como o Justiça em Números ou o portal do tribunal.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1573">#1573</a>. As amostras são pequenas, e não sabemos por que os processos faltam; o TRF5 não foi consultado. Na busca por número, o juscraper avisa quantos não vieram, e quais.</p>
@@ -2177,6 +2209,13 @@
 <p>Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 2026 sem que o tribunal tenha julgado menos. Até o começo de 2019, a busca no inteiro teor serve; depois, só a busca na ementa cobre os dois sistemas, e as decisões do eproc que trazem o termo só no corpo do voto não são achadas por nenhuma das duas.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1301">#1301</a> (medição de 23/12/2026) e <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/1325">#1325</a> (o texto das decisões do eproc, 24/12/2026). O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJRS procura na ementa, como o site, e no inteiro teor com <code class="docutils literal notranslate"><span class="pre">buscar_em=&quot;inteiro_teor&quot;</span></code>; essa busca avisa quando o período pedido chega às decisões do eproc. O texto de cada decisão, dos dois sistemas, sai decodificado na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>.</p>
 </section>
+<section id="processo-do-sistema-antigo-que-so-aparece-pelo-numero-antigo">
+<h3>Processo do sistema antigo que só aparece pelo número antigo<a class="headerlink" href="#processo-do-sistema-antigo-que-so-aparece-pelo-numero-antigo" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> A busca de jurisprudência do TJRS tem um campo para o número do processo e guarda um número só por decisão. Nas do eproc, é o número CNJ; nas do Themis, o sistema anterior, é o antigo, de 11 dígitos. O processo <code class="docutils literal notranslate"><span class="pre">0091615-08.2016.8.21.7000</span></code> tem duas decisões na busca, guardadas como <code class="docutils literal notranslate"><span class="pre">70068814219</span></code>. Em 30/12/2026, o campo do número dava zero com o CNJ e as duas com o número antigo.</p>
+<p><strong>Por que passa despercebido.</strong> O portal responde com sucesso e zero resultados, como faz com o processo que não está na base. O CNJ aparece no texto da decisão, e parece natural procurar por ele.</p>
+<p><strong>O efeito na pesquisa.</strong> Quem confere uma lista de números CNJ conclui que os processos antigos não foram julgados, ou que a base está incompleta. O CNJ entre aspas na busca pelo inteiro teor achou as duas decisões do exemplo. Nas decisões de 2010 e antes que vimos, o texto não traz o CNJ, e só o número antigo serve.</p>
+<p><em>Fonte:</em> sondagem de 30/12/2026. No juscraper, o filtro <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJRS aceita os dois números e avisa quando recebe um CNJ que não começa em 5, como os do eproc.</p>
+</section>
 <section id="busca-no-inteiro-teor-que-so-alcanca-os-acordaos-recentes">
 <h3>Busca no inteiro teor que só alcança os acórdãos recentes<a class="headerlink" href="#busca-no-inteiro-teor-que-so-alcanca-os-acordaos-recentes" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que o sistema faz.</strong> A busca de jurisprudência do STF tem a opção de pesquisar no inteiro teor. Ela só acha a palavra nos acórdãos cujo texto está na base do portal, e isso quase só acontece nos julgados de 2012 em diante. Em 24/12/2026, tinham o texto 119.630 dos 119.658 acórdãos julgados desde 2012, e 2.657 dos 254.810 anteriores (1%). Parte desses antigos vem de documento digitalizado, com palavras fora de ordem ou faltando. As 767.825 decisões monocráticas tinham todas o texto, que já entra na busca comum.</p>
@@ -2581,6 +2620,7 @@
 <li><a class="reference internal" href="#busca-que-para-numa-data-ou-com-um-intervalo-vazio-no-meio">Busca que para numa data, ou com um intervalo vazio no meio</a></li>
 <li><a class="reference internal" href="#o-primeiro-grau-que-entra-na-busca-de-um-mes-para-o-outro">O primeiro grau que entra na busca de um mês para o outro</a></li>
 <li><a class="reference internal" href="#busca-no-inteiro-teor-que-nao-le-as-decisoes-do-sistema-novo">Busca no inteiro teor que não lê as decisões do sistema novo</a></li>
+<li><a class="reference internal" href="#processo-do-sistema-antigo-que-so-aparece-pelo-numero-antigo">Processo do sistema antigo que só aparece pelo número antigo</a></li>
 <li><a class="reference internal" href="#busca-no-inteiro-teor-que-so-alcanca-os-acordaos-recentes">Busca no inteiro teor que só alcança os acórdãos recentes</a></li>
 <li><a class="reference internal" href="#estatistica-oficial-com-anos-que-faltam">Estatística oficial com anos que faltam</a></li>
 <li><a class="reference internal" href="#acordaos-antigos-que-faltam-na-busca-do-stf">Acórdãos antigos que faltam na busca do STF</a></li>

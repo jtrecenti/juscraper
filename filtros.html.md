@@ -400,6 +400,7 @@ Filtros de `InputCJSGTJPE`, passados por `**kwargs`.
 * `assunto` (`str | None`, padrão `None`). Código CNJ do assunto, como na lista do formulário.
 * `meio_tramitacao` (`Literal["FISICO", "ELETRONICO"] | None`, padrão `None`). Sem valor, busca os dois meios.
 * `tipo_decisao` (`Literal["acordaos", "monocraticas", "todos"]`, padrão `'acordaos'`).
+* `numero_processo` (`str | None`, padrão `None`). Número CNJ ou, nos processos físicos, o antigo, da coluna `numero_antigo` (`411707900`), com ou sem a máscara. Vale junto com os outros filtros; só por ele, passe `pesquisa=""`. As monocráticas do processo só vêm com `tipo_decisao="todos"`.
 
 <a id="inputcpopgtrf"></a>
 
@@ -529,6 +530,7 @@ Filtros de `InputCJSGTJRS`, passados por `**kwargs`.
 * `relator` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_relator`, ou nome, [pelo nome da opção](api-conventions.html.md#id1); casa com o relator ou com o redator do acórdão. O código não é conferido: com um que não existe, a busca volta vazia.
 * `tipo_processo` (`str | None`, padrão `None`). Nome, como na coluna `tipo_processo`, [pelo nome da opção](api-conventions.html.md#id1). O que não está na lista do portal vai como veio, com aviso, porque ela não traz todos.
 * `secao` (`str | None`, padrão `None`). Caixa e acento não importam (`Cível` vale); sem valor, as duas.
+* `numero_processo` (`str | None`, padrão `None`). Número como o portal o guarda, com ou sem a máscara: o CNJ nas decisões do eproc e, nas do sistema anterior, o Themis, o antigo, da coluna `numero_themis` (`70068814219`). O CNJ de um processo do Themis dá zero decisões, com aviso. Vale junto com os outros filtros; só por ele, passe `pesquisa=""`.
 
 <a id="inputcjsgtjsc"></a>
 

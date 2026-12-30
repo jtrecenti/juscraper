@@ -881,7 +881,7 @@ Com <code class="docutils literal notranslate"><span class="pre">auto_chunk=Fals
     <code class="docutils literal notranslate"><span class="pre">assunto</span></code> fora da lista do formulário ou ambíguo nela.</p></li>
 <li><p><strong>ValidationError</strong> – Filtro inválido, <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> com mais de 100
     caracteres, ou busca sem <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>,
-    <code class="docutils literal notranslate"><span class="pre">assunto</span></code> nem data de julgamento.</p></li>
+    <code class="docutils literal notranslate"><span class="pre">assunto</span></code>, <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> nem data de julgamento.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – Página sem <code class="docutils literal notranslate"><span class="pre">X-Total-Count</span></code> ou, dentro do
     total, vazia, incompleta ou repetida.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada, também na
@@ -922,6 +922,8 @@ do órgão, diz de quem é a decisão: <code class="docutils literal notranslate
 <span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpe</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="gp">... </span>               <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/03/2025"</span><span class="p">,</span>
 <span class="gp">... </span>               <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/03/2025"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjpe</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">numero_processo</span><span class="o">=</span><span class="s2">"0000051-51.2015.8.17.1290"</span><span class="p">,</span>
+<span class="gp">... </span>               <span class="n">tipo_decisao</span><span class="o">=</span><span class="s2">"todos"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -982,6 +984,12 @@ do órgão, diz de quem é a decisão: <code class="docutils literal notranslate
 <dt class="sig sig-object py" id="juscraper.courts.tjpe.schemas.InputCJSGTJPE.tipo_decisao">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">tipo_decisao</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">TipoDecisao</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'acordaos'</span></span><a class="headerlink" href="#juscraper.courts.tjpe.schemas.InputCJSGTJPE.tipo_decisao" title="Link para esta definição">¶</a></dt>
 <dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjpe.schemas.InputCJSGTJPE.numero_processo">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">numero_processo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjpe.schemas.InputCJSGTJPE.numero_processo" title="Link para esta definição">¶</a></dt>
+<dd><p>Número CNJ ou, nos processos físicos, o antigo, da coluna <code class="docutils literal notranslate"><span class="pre">numero_antigo</span></code> (<code class="docutils literal notranslate"><span class="pre">411707900</span></code>), com ou sem a máscara. Vale junto com os outros filtros; só por ele, passe <code class="docutils literal notranslate"><span class="pre">pesquisa=&quot;&quot;</span></code>. As monocráticas do processo só vêm com <code class="docutils literal notranslate"><span class="pre">tipo_decisao=&quot;todos&quot;</span></code>.</p>
+</dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjpe.schemas.InputCJSGTJPE.retomada">
@@ -1141,6 +1149,7 @@ do órgão, diz de quem é a decisão: <code class="docutils literal notranslate
 <li><a class="reference internal" href="#juscraper.courts.tjpe.schemas.InputCJSGTJPE.assunto"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPE.assunto</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.schemas.InputCJSGTJPE.meio_tramitacao"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPE.meio_tramitacao</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.schemas.InputCJSGTJPE.tipo_decisao"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPE.tipo_decisao</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjpe.schemas.InputCJSGTJPE.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPE.numero_processo</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.schemas.InputCJSGTJPE.retomada"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPE.retomada</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.schemas.InputCJSGTJPE.count_only"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPE.count_only</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjpe.schemas.InputCJSGTJPE.auto_chunk"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJPE.auto_chunk</span></code></a></li>

@@ -137,7 +137,11 @@ Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o 
         `.resultado` traz as anteriores, e a mensagem, as que faltam.
 * **Avisos:**
   * **\`\`UserWarning\`\`** – Intervalo de datas só com o início ou só com o fim;
-  * **e \`\`tipo_processo\`\` fora da lista do portal.**
+  * **\`\`tipo_processo\`\` fora da lista do portal; \`\`numero_processo\`\`**
+  * **com um CNJ que não começa em 5, que pode ser de um processo do**
+  * **Themis, guardado só com o número antigo; e filtro por data de**
+  * **publicação que alcança o período anterior a março de 2005, em que**
+  * **quase nenhuma decisão tem essa data.**
   * **\`\`SemInteiroTeorDoEprocWarning\`\`** – Busca com
   * **\`\`buscar_em=”inteiro_teor”\`\` cujo período chega a março de 2019 ou**
   * **não tem fim** – o portal não procura no texto das decisões do eproc.
@@ -186,6 +190,7 @@ Busca acórdãos e decisões monocráticas no TJRS, com as turmas recursais e o 
 ...     data_julgamento_inicio=date(2024, 1, 1),
 ...     data_julgamento_fim="31/03/2024",
 ... )
+>>> df = tjrs.cjsg("", numero_processo="5009294-05.2019.8.21.0021")
 >>> df = tjrs.cjsg(
 ...     '"voto vencido"',
 ...     paginas=1,
@@ -232,6 +237,10 @@ Nome, como na coluna `tipo_processo`, [pelo nome da opção](api-conventions.md#
 #### *field* secao *: Literal['civel', 'crime'] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
 Caixa e acento não importam (`Cível` vale); sem valor, as duas.
+
+#### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Número como o portal o guarda, com ou sem a máscara: o CNJ nas decisões do eproc e, nas do sistema anterior, o Themis, o antigo, da coluna `numero_themis` (`70068814219`). O CNJ de um processo do Themis dá zero decisões, com aviso. Vale junto com os outros filtros; só por ele, passe `pesquisa=""`.
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
