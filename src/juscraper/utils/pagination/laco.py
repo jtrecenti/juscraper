@@ -381,3 +381,18 @@ def paginas_restantes(
     restantes = (pagina for pagina in validas if pagina != inicial)
     with tqdm(restantes, desc=descricao, total=len(validas), initial=feitas, disable=descricao is None) as barra:
         yield from barra
+
+
+def contagem_com_releitura(
+    contagem: Callable[[_Pagina], Contagem], buscar: Callable[[int], _Pagina], paginas: Paginas | None
+) -> Callable[[_Pagina], Contagem]:
+    """A ``contagem`` do portal em que a página além da última vem como a da busca sem resultado, que conta 0.
+
+    Se a menor das ``paginas`` passa de 1 e conta 0, o total sai da página 1, pedida por ``buscar`` só para isso.
+    A pausa antes desse pedido é a de ``buscar``.
+    """
+    def ler(aberta: _Pagina) -> Contagem:
+        lida = contagem(aberta)
+        return contagem(buscar(1)) if lida.n_resultados == 0 and menor_pagina(paginas) > 1 else lida
+
+    return ler

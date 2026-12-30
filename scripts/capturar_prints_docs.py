@@ -250,6 +250,11 @@ ENTRADAS: list[Entrada] = [
         mesmo_que="stf-listar_decisoes",
     ),
     Entrada(
+        "stf", "baixar_acordaos", "https://jurisprudencia.stf.jus.br/pages/search", "formulário",
+        "Pesquisa de jurisprudência do STF, de onde sai o endereço do PDF que o método baixar_acordaos baixa.",
+        mesmo_que="stf-listar_decisoes",
+    ),
+    Entrada(
         "stf", "consultar_processos", "https://portal.stf.jus.br/processos/detalhe.asp?incidente=1480210", "resultado",
         "Página de acompanhamento processual do STF, com as abas que o método consultar_processos "
         "organiza em tabelas.",

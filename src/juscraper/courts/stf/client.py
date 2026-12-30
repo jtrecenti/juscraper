@@ -1,4 +1,4 @@
-"""Raspador da busca de jurisprudência, dos processos e das peças do Supremo Tribunal Federal (STF)."""
+"""Raspador da busca de jurisprudência, dos PDFs dos acórdãos, dos processos e das peças do STF."""
 from __future__ import annotations
 
 import logging
@@ -38,6 +38,7 @@ if TYPE_CHECKING:
     from juscraper.utils import params as _params
 
     from . import _coleta as _coleta_mod
+    from . import acordaos as _acordaos_mod
     from . import download as _download_mod
     from . import parse as _parse_mod
     from . import pecas as _pecas_mod
@@ -56,6 +57,7 @@ else:
     _pagination = modulo_sob_demanda("juscraper.utils.pagination")
     _params = modulo_sob_demanda("juscraper.utils.params")
     _coleta_mod = modulo_sob_demanda("juscraper.courts.stf._coleta")
+    _acordaos_mod = modulo_sob_demanda("juscraper.courts.stf.acordaos")
     _download_mod = modulo_sob_demanda("juscraper.courts.stf.download")
     _parse_mod = modulo_sob_demanda("juscraper.courts.stf.parse")
     _pecas_mod = modulo_sob_demanda("juscraper.courts.stf.pecas")
@@ -85,6 +87,8 @@ _LOTE_PECAS = DownloadEmLote(
     logger=logger,
     rotulo=lambda linha: rotulo_da_linha(linha, "url_peca", "titulo", "processo"),
 )
+
+_LOTE_ACORDAOS = DownloadEmLote(origem="listar_decisoes", colunas=("inteiro_teor_url",), logger=logger)
 
 _Input = TypeVar("_Input", bound="_InputFiltrosSTF")
 
@@ -138,7 +142,7 @@ def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
 
 
 class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin):
-    """Raspador do STF: a busca de jurisprudência, o acompanhamento processual e as peças dos autos eletrônicos."""
+    """Raspador do STF: a jurisprudência, os PDFs dos acórdãos, o acompanhamento processual e as peças dos autos."""
 
     BASE_URL = BASE_URL
 
@@ -161,12 +165,12 @@ class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin):
 
         Args:
             waf_token: Cookie ``aws-waf-token`` da busca de jurisprudência, já obtido (as
-                peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
+                peças e os PDFs dos acórdãos ficam noutro endereço e não o usam). Sem ele, as buscas vão
                 sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
                 (extra ``juscraper[navegador]``) e o renova a cada novo desafio.
             sleep_time: Intervalo mínimo, em segundos, entre o fim de um pedido
                 e o começo do seguinte.
-            download_path: Pasta das peças baixadas; ``None`` usa uma temporária.
+            download_path: Pasta dos acórdãos e das peças baixados; ``None`` usa uma temporária.
             **kwargs: Repassados a :class:`~juscraper.core.http.HTTPScraper`
                 (``politica``); nome desconhecido levanta ``TypeError``.
         """
@@ -276,8 +280,8 @@ class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin):
                 (ementa, relatório, votos e extrato de ata) sai em
                 ``inteiro_teor``, salvo com ``incluir_inteiro_teor=False``; é
                 ``None`` em quase todos os julgados até 2011, de que o índice do
-                STF não tem o texto. O restante do ``_source`` da API sai com o
-                nome dela.
+                STF não tem o texto; :meth:`baixar_acordaos` baixa o PDF deles.
+                O restante do ``_source`` da API sai com o nome dela.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -382,8 +386,78 @@ class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin):
         resposta = self._buscar(_download_mod.build_payload(inp, tamanho_pagina=0))
         return pd.DataFrame(_parse_mod.parse_facetas(resposta), columns=["faceta", "valor", "n"])
 
+    def baixar_acordaos(
+        self, decisoes: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o PDF do inteiro teor de cada linha do :meth:`listar_decisoes`.
+
+        Serve sobretudo aos julgados até 2011, em geral sem a coluna
+        ``inteiro_teor``. O PDF deles costuma ser a imagem das páginas, sem
+        texto que se copie: lê-lo por programa pede OCR, que o juscraper não
+        faz.
+
+        Baixa todas as linhas que recebe, um download por acórdão: filtre antes a
+        tabela (para um acórdão só, passe uma linha: ``df.head(1)``). A linha
+        cujo PDF já está em ``diretorio`` não faz pedido, e a falha de uma linha
+        não interrompe o lote.
+
+        Nos acórdãos antigos, o endereço só diz a classe e o número: dois
+        acórdãos de mesma classe no mesmo processo (dois ``ACO 312 AgR``)
+        recebem o mesmo PDF, que é de um deles. Um ``UserWarning`` diz quais
+        são, quando a tabela traz os dois e a coluna ``id``.
+
+        Args:
+            decisoes: Saída de :meth:`listar_decisoes`, inteira ou filtrada, ou
+                tabela com a coluna ``inteiro_teor_url``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                PDF vai para ``<diretorio>/acordaos/<classe>_<numero>.pdf`` ou,
+                nos endereços com o id do documento, ``<id>.pdf``.
+            retomada: Pasta da coleta retomável: repetir a chamada pede só as
+                linhas que faltam, que falharam por motivo passageiro ou cujo
+                PDF não está mais no caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``decisoes`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+            ColetaParcialError: Com ``retomada``, o bloqueio do WAF com linhas por pedir.
+            ExtraAusenteError: O Playwright não está instalado (extra ``juscraper[navegador]``).
+            NavegadorIndisponivelError: Falta o Chromium: rode ``playwright install chromium``.
+
+        Returns:
+            As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida`` (linha sem ``inteiro_teor_url`` ou de
+                monocrática), ``nao_pdf`` ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num ``UserWarning`` ao fim. O
+                primeiro ``bloqueio_anti_bot`` ou ``erro_de_gravacao`` encerra o lote, e as linhas
+                seguintes saem com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> stf = jus.scraper("stf")
+            >>> df = stf.listar_decisoes("aborto", data_julgamento_fim="31/12/2011", paginas=1)
+            >>> df = stf.baixar_acordaos(df[df["inteiro_teor"].isna()].head(5), diretorio="stf")
+        """
+        inp = _schemas.InputBaixarAcordaosSTF(decisoes=decisoes, diretorio=diretorio, retomada=retomada)
+        _acordaos_mod.avisar_enderecos_repetidos(inp.decisoes)
+        return baixar_em_lote(
+            inp.decisoes,
+            lambda linha: self._baixar_acordao(linha.inteiro_teor_url, inp.diretorio),
+            _LOTE_ACORDAOS,
+            Chamada("STF", "STFScraper.baixar_acordaos"),
+            inp=inp,
+        )
+
+    def _baixar_acordao(self, inteiro_teor_url: object, diretorio: str | Path | None) -> str:
+        """Baixa o PDF de um acórdão e devolve o caminho; o que já está no destino volta sem pedido."""
+        url, nome = _acordaos_mod.endereco_e_nome(inteiro_teor_url)
+        destino = Path(diretorio or self.download_path) / "acordaos" / nome
+        return _core_download.baixar_arquivo(
+            destino, lambda: _acordaos_mod.pdf_da_resposta(self._pedir_dos_autos(url, "documento"), url)
+        )
+
     def _pedir_dos_autos(self, url: str, perfil: str, **kwargs: Any) -> requests.Response:
-        """GET no visualizador ou no servidor dos PDFs, com o cookie do WAF renovado quando ele desafia."""
+        """GET no visualizador ou no servidor dos PDFs, direto ou pelo portal, e o cookie renovado se o WAF desafiar."""
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
             return _waf.requisitar_com_renovacao(
                 self._request_with_retry,
