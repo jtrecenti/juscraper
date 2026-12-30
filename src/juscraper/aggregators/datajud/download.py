@@ -13,6 +13,7 @@ from ...common.logging_cfg import redact_headers
 from ...core.corpo_json import exigir_json
 from ...core.failures import e_status
 from ...core.http import RaspadorHTTP, requisitar_pelo_raspador
+from .mappings import lista_de_numeros
 from .movimentos import TIPOS_MOVIMENTACAO
 
 if TYPE_CHECKING:
@@ -153,8 +154,7 @@ def _build_query_amigavel(
     """Monta ``query.bool.must`` a partir dos filtros amigáveis; ``numero_processo`` traz os CNJs do alias."""
     must_conditions: list[dict[str, Any]] = []
     if numero_processo:
-        nproc = [numero_processo] if isinstance(numero_processo, str) else list(numero_processo)
-        nproc = [clean_cnj(n) for n in nproc]
+        nproc = [clean_cnj(n) for n in lista_de_numeros(numero_processo)]
         must_conditions.append({"terms": {"numeroProcesso": nproc}})
     if condicao_data := _condicao_data_ajuizamento(inp):
         must_conditions.append(condicao_data)
