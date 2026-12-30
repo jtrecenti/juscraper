@@ -15,6 +15,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 from juscraper.common.avisos import avisar
+from juscraper.common.contagem_previa import anotar_total, contando
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
@@ -23,6 +24,7 @@ from juscraper.utils.pagination import (
     Paginas,
     baixar_paginas_pedidas,
     coleta_completa,
+    contagem_pelos_resultados,
     levantar_coleta_parcial,
     menor_pagina,
     pagina_pedida,
@@ -82,6 +84,8 @@ def baixar_com_teto(
     lê o índice antes da contagem e as ``paginas`` de cada lista saem em sequência; falha numa lista, com página de
     lista anterior já baixada, levanta ``ColetaParcialError`` com tudo o que veio.
 
+    Com ``count_only=True`` (:mod:`~juscraper.common.contagem_previa`), a página 1 só dá o total, também acima do teto.
+
     Args:
         busca: A busca e o portal que a corta.
         paginas: A seleção (1-based); ``None`` baixa todas.
@@ -93,6 +97,9 @@ def baixar_com_teto(
         As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
     """
     primeira, retomada = opcoes.primeira, opcoes.retomada
+    if contando():
+        _anotar_total(busca, inicio, fim, opcoes)
+        return []
     if retomada is not None:
         if retomada.tem_divisao:
             return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
@@ -111,11 +118,34 @@ def baixar_com_teto(
     total = busca.contar_resultados(primeira)
     if dividir and total is not None and _divide(busca, total, (inicio, fim), retomada):
         return _iniciar_divisao(busca, (inicio, fim), primeira, total, retomada)
-    listas = laco.ler_listas(primeira)  # a recusa do portal precede o erro de contagem ausente
-    if listas is None:
-        return laco.baixar_lista(buscar, primeira, retomada)
-    laco.total_do_indice = busca.exigir_total(total, "da busca")
-    return laco.baixar_listas(listas, retomada)
+    return laco.baixar_aberta(buscar, primeira, total, retomada)
+
+
+def _anotar_total(
+    busca: BuscaComTeto[_Pagina], inicio: str | None, fim: str | None, opcoes: OpcoesDaColeta[_Pagina]
+) -> None:
+    """Entrega ao ``count_only`` o total da página 1.
+
+    O da contagem que parou no teto é um mínimo. O que passa do teto é um máximo se a coleta não divide a busca.
+    """
+    primeira = busca.buscar(inicio, fim, 1) if opcoes.primeira is None else opcoes.primeira
+    # A conferência da coleta (linhas a mais que o total levantam), sem os links de última página: a página pedida
+    # na contagem pode ser menor que ``por_pagina``, e a conta deles seria outra (TJBA).
+    total = contagem_pelos_resultados(
+        busca.contar_resultados(primeira),
+        resultados_por_pagina=busca.por_pagina,
+        tribunal=busca.tribunal,
+        n_linhas=busca.n_itens(primeira),
+    ).n_resultados
+    if busca.contagem_parou(total):
+        ressalva = f"O {busca.tribunal} para de contar em {busca.teto_da_contagem}: a busca pode ter mais resultados."
+        anotar_total(total, "minimo", ressalva)
+    elif not opcoes.auto_chunk and busca.corta(total):
+        entrega = "não entrega nada" if busca.acima_do_teto == "nada" else f"só entrega os {busca.alcance} primeiros"
+        ressalva = f"Sem auto_chunk, o {busca.tribunal} {entrega} de uma busca deste tamanho."
+        anotar_total(total, "maximo", ressalva)
+    else:
+        anotar_total(total)
 
 
 def _divide(
@@ -239,6 +269,16 @@ class _LacoComum(Generic[_Pagina]):
                 repasse=Repasse(busca.repassadas, busca.itens, busca.aviso_do_repasse) if busca.repassadas else None,
             ),
         )
+
+    def baixar_aberta(
+        self, buscar: Callable[[int], _Pagina], primeira: _Pagina, total: int | None, retomada: Retomada | None
+    ) -> list[_Pagina]:
+        """As ``paginas`` da busca aberta na ``primeira``, que é a lista ou o índice das listas."""
+        listas = self.ler_listas(primeira)  # a recusa do portal precede o erro de contagem ausente
+        if listas is None:
+            return self.baixar_lista(buscar, primeira, retomada)
+        self.total_do_indice = self.busca.exigir_total(total, "da busca")
+        return self.baixar_listas(listas, retomada)
 
     def ler_listas(self, primeira: _Pagina) -> ListasDaJanela[_Pagina] | None:
         """As listas que ``busca.listas_da_janela`` lê na página 1 da busca; ``None`` sem gancho ou lista."""

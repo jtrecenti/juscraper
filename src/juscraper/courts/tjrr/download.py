@@ -12,6 +12,7 @@ from typing import NamedTuple
 from urllib.parse import urljoin
 
 from juscraper.common.cnj import clean_cnj, format_cnj
+from juscraper.common.contagem_previa import anotar_total, contando
 from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.download import (
     COLUNA_CAMINHO_INTEIRO_TEOR,
@@ -738,6 +739,49 @@ def _pasta_dos_pdfs(diretorio: str | Path, retomada: Retomada | None) -> Path:
     return pasta if retomada is None else pasta.absolute()
 
 
+def _tabelas_com_paginas(primeira: str, doc: HtmlElement) -> list[tuple[str, int]]:
+    """As tabelas de resultados da página 1, com o número de páginas de cada uma; levanta se não há nenhuma."""
+    if tables := _datatables_with_pages(primeira, doc):
+        return tables
+    raise PaginaInesperadaError(
+        "TJRR: a página de resultados não traz nenhuma tabela de resultados "
+        f"({_ACORDAOS} ou {_MONOCRATICAS}); o total de páginas não pode ser lido.",
+        tribunal="TJRR",
+        etapa="contagem",
+        pagina=1,
+        url=BASE_URL,
+    )
+
+
+def _contar(primeira: str, request_fn: RequestFn, pedido: Callable[[], AbstractContextManager[object]]) -> None:
+    """Entrega ao ``count_only`` o total de cada tabela, que o portal só dá em páginas.
+
+    As páginas antes da última vêm cheias; as linhas da última saem dela, num pedido a mais por tabela com mais de
+    uma página. A tabela de uma página só já veio na ``primeira``.
+    """
+    doc = parse_html(primeira)
+    tables = _tabelas_com_paginas(primeira, doc)
+    paginar = partial(_paginate, request_fn, _form_da_paginacao(doc, max(n for _, n in tables), None))
+    linhas_da_primeira = _resultados(primeira)[1]
+    for dtid, n_pags in tables:
+        if n_pags == 1:
+            nome = dtid.rsplit(":", 1)[-1]
+            anotar_total(sum(tabela == nome for tabela, _ in linhas_da_primeira))
+            continue
+        with pedido():
+            ultima, _ = paginar(n_pags, dtid)
+        n_linhas = _resultados(ultima)[0]
+        if not n_linhas:
+            raise PaginaInesperadaError(
+                f"TJRR: a página {n_pags}, a última da tabela {dtid}, veio sem resultados, e falta o total.",
+                tribunal="TJRR",
+                etapa="contagem",
+                pagina=n_pags,
+                url=BASE_URL,
+            )
+        anotar_total((n_pags - 1) * RESULTS_PER_PAGE + n_linhas)
+
+
 def _form_da_paginacao(doc: HtmlElement, n_pags: int, pdfs: _BaixarPdfs | None) -> dict:
     """O form da página 1 que a paginação ecoa: o dos PDFs, se já lido, e nenhum sem página 2."""
     if pdfs is not None:
@@ -775,6 +819,9 @@ def cjsg_download_manager(
     # O intervalo vale entre as requisições de tabela, em ``_download_page``, a partir da busca, que acabou de chegar.
     intervalo = IntervaloEntrePedidos.depois_de(first_html)
     exigir_pagina(first_html, _RESULTADOS, pagina=1, url=BASE_URL)
+    if contando():
+        _contar(first_html, request_fn, partial(intervalo.pedido, sleep_time))
+        return []
     # Só a página 1: nada a contar nem a paginar. Com retomada, ela segue para
     # o laço comum, que a grava na pasta.
     so_a_1 = paginas is not None and maior_pagina(paginas) == 1 and retomada is None
@@ -795,16 +842,7 @@ def cjsg_download_manager(
             pdfs.avisar_falhas()
             return [first_html]
 
-    tables = _datatables_with_pages(first_html, doc)
-    if not tables:
-        raise PaginaInesperadaError(
-            "TJRR: a página de resultados não traz nenhuma tabela de resultados "
-            f"({_ACORDAOS} ou {_MONOCRATICAS}); o total de páginas não pode ser lido.",
-            tribunal="TJRR",
-            etapa="contagem",
-            pagina=1,
-            url=BASE_URL,
-        )
+    tables = _tabelas_com_paginas(first_html, doc)
     n_pags = max([1, *(n for _, n in tables)])
     form = _form_da_paginacao(doc, n_pags, pdfs)
     paginar = partial(_paginate, request_fn, form)

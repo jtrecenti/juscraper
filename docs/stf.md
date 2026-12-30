@@ -26,7 +26,8 @@ monocraticas = stf.listar_decisoes("pejotização", base="decisoes")
 
 - **Os nomes.** `decisoes` é o nome que o STF dá às monocráticas. `acordaos` e
   `decisoes` são também os valores de `base`. As súmulas e os informativos só são
-  contados: `listar_decisoes` não os traz. As súmulas não têm classe no índice, e os
+  contados: `listar_decisoes` não os traz. A lista dos informativos vem do
+  `listar_informativos`, descrito mais abaixo. As súmulas não têm classe no índice, e os
   informativos não têm data de publicação: com esses filtros, a contagem deles sai `0`
   (conferido em 26/12/2026 com "aposentadoria": 15 súmulas sem filtro, e nenhuma com
   `classe="RE"`).
@@ -411,3 +412,101 @@ iniciais[["processo", "titulo", "caminho_peca", "motivo_falha"]]
   com "Documento de acesso restrito", `nao_pdf`.
 - **Coletas longas.** Os dois métodos aceitam `retomada`, com uma pasta para
   cada um. `sleep_time` (1 segundo) é o intervalo mínimo entre dois pedidos.
+
+## Informativos
+
+O Informativo STF é o resumo periódico dos julgamentos que o tribunal considera
+mais relevantes. `listar_informativos` traz a planilha oficial, com todos os
+julgados desde o nº 1, de agosto de 1995: em 27/12/2026, eram 11.674, até o
+nº 1.241.
+
+```python
+import juscraper as jus
+import pandas as pd
+
+stf = jus.scraper("stf")
+informativos = stf.listar_informativos()
+
+# Repercussão geral em Direito Tributário, julgada desde 2020
+recente = informativos["data_julgamento"] >= pd.Timestamp("2020-01-01").date()
+tributario = informativos["ramo_direito"].str.contains("Tributário", na=False)
+informativos[recente & tributario & (informativos["repercussao_geral"] == "Sim")]
+```
+
+- **É uma seleção.** O tribunal escolhe o que entra. A planilha serve para achar
+  julgados importantes por tema, e não para contar decisões.
+- **Um pedido.** O arquivo tem cerca de 9 MB. O raspador o guarda enquanto existe;
+  para ver um informativo novo, crie outro raspador.
+- **O texto.** `noticia_completa` traz a notícia com o resumo, a legislação e as
+  notas; `noticia`, só a notícia. O `resumo` separado só existe nos informativos
+  mais novos (3.212 das 11.674 linhas). O Excel não guarda mais de 32.767 letras por célula, e
+  os textos que chegam a esse tamanho vêm cortados pelo STF.
+- **O que falta na fonte.** Onze números não estão na planilha (124, 139, 154, 169,
+  184, 199, 420, 447, 653, 683 e 685), e um julgado está sem data (RE 1.417.155).
+  O mesmo processo pode aparecer em vários informativos.
+
+## Notícias
+
+`listar_noticias` traz as notícias do portal do STF, com o texto inteiro, da mais nova
+para a mais antiga. A primeira é de 22/01/2001; em 27/12/2026, eram 65.550.
+
+```python
+sobre_a_adi = stf.listar_noticias("ADI 3510")
+
+de_maio = stf.listar_noticias(data_publicacao_inicio="01/05/2008", data_publicacao_fim="31/05/2008")
+```
+
+- **Como o termo é procurado.** As palavras têm de aparecer inteiras e seguidas, no título,
+  no resumo ou no texto, sem diferença de acento, caixa nem pontuação: `"ADI 3510"` acha
+  `(ADI) 3510` e `ADI 3.510`. O portal só sabe procurar as palavras soltas; o raspador baixa
+  o que ele acha e tira o que sobra. Por isso, vêm mais notícias do que saem na tabela.
+- **Ordinal pede período.** Para o portal, "1ª Turma" e "1a Turma" são buscas diferentes, e
+  as notícias usam as duas grafias. O raspador pede só o número e confere aqui, sem perder
+  nenhuma, mas baixa muito mais: 9.215 notícias para `"1ª Turma"` no portal inteiro (93
+  pedidos, em 29/12/2026). Com o período, são poucos.
+- **Vários processos numa frase.** `"ADPF 931"` não acha `(ADPFs) 930 e 931`. Para não
+  perder esses casos, procure só o número (`"931"`) e confira o que veio.
+- **Sem termo, informe o período.** Vêm 100 notícias por pedido. Um trimestre de 2021 levou
+  10 segundos (573 notícias, 6 pedidos); o portal inteiro são mais de 650 pedidos, cerca de
+  20 minutos no intervalo padrão.
+- **A agenda do presidente vem junto.** O portal a publicava como notícia, desde 2001. Em
+  2021, cada compromisso é um item, muitos só com o título "Despachos." e sem texto: 147
+  das 573 do último trimestre. Tire essas linhas antes de contar notícias.
+
+## Estatísticas oficiais
+
+`listar_estatisticas` traz os números que o STF publica por ano, uma série por
+chamada, com uma linha para cada número:
+
+| `serie` | O que conta | Período | `indicador` |
+| --- | --- | --- | --- |
+| `movimento` (padrão) | O tribunal inteiro | 1940 a 2019 | `recebidos`, `distribuidos`, `acordaos_publicados`; até 2007, `julgamentos`; desde 2008, `julgados_monocraticos` e `julgados_colegiados` |
+| `classes` | Cada classe processual | 1990 a 2020 | `protocolados`, `registrados_presidencia`, `distribuidos`, `julgamentos` |
+| `controle_concentrado` | ADI, ADC, ADO e ADPF | 1988 a 2025 | `autuados`, `baixados`, `decisoes_finais`; desde 2000, `decisoes_finais_por_resultado` |
+
+```python
+movimento = stf.listar_estatisticas()
+movimento.pivot(index="ano", columns="indicador", values="n")
+
+controle = stf.listar_estatisticas("controle_concentrado")
+controle[controle["indicador"] == "decisoes_finais_por_resultado"]
+```
+
+- **O ano incompleto.** `ano_em_curso` é `True` no ano que ainda corria quando o STF
+  gerou o arquivo. Em 27/12/2026, eram 2024 no movimento (só os primeiros meses) e
+  2025 no controle concentrado (até 06/12/2025). Tire essas linhas de uma série anual.
+- **O buraco de 2020 a 2023.** O arquivo do movimento passa de 2019 para 2024. Para
+  2020, a série `classes` tem os números.
+- **As séries não batem entre si.** Em 2007, os distribuídos são 112.938 no movimento
+  e 112.812 na soma das classes. Em 2019, são 87.595 e 42.310: nesse ano, o movimento parece
+  somar os processos registrados à Presidência (45.306), que nos outros anos ficam de fora.
+  Use uma série só em cada comparação.
+- **O que cada tabela conta.** Em 2008, o movimento troca `julgamentos` por julgados
+  monocráticos e colegiados, e a soma dos dois não continua a série antiga.
+  `decisoes_finais_por_resultado` reparte as mesmas decisões de `decisoes_finais`: não some
+  os dois. Os resultados saem com o nome que o STF dá, que varia (`PROCEDENTE EM PARTE`,
+  `Provido em parte`).
+- **Célula em branco.** O número que o STF deixou em branco não tem linha.
+- **A conferência.** O raspador soma as linhas e compara com a linha de total de cada tabela das
+  séries `classes` e `controle_concentrado`; se não bater, levanta `PaginaInesperadaError`.
+  O arquivo do movimento não traz total.

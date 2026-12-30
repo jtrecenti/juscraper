@@ -10,6 +10,7 @@ from ...common.opcoes import SEM_CONFERENCIA
 from ...common.texto import sem_acento
 from ...schemas import (
     AutoChunkMixin,
+    CountOnlyMixin,
     DataPublicacaoMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -52,7 +53,7 @@ def _recusar_identificador(valor: str, nome: str) -> None:
         raise ValueError(f"{nome} não aceita identificadores numéricos.")
 
 
-class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
+class InputCJSGTJMT(SearchBase, DataPublicacaoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJMTScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"

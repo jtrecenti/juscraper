@@ -8,6 +8,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from juscraper.common.avisos import avisar
+from juscraper.common.contagem_previa import tamanho_da_pagina
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.common.sob_demanda import requests
 from juscraper.core.html import css_select, parse_html
@@ -180,7 +181,7 @@ def build_cjsg_params(
         params |= {"search_filter": buscar_em, "search_input": pesquisa, "q": pesquisa, "q_or": pesquisa}
     else:
         params |= {"search_filter": "busca_avancada", "q": consulta, "q_or": ""}
-    params |= {"start": str((pagina - 1) * RESULTS_PER_PAGE), "rows": str(RESULTS_PER_PAGE)}
+    params |= {"start": str((pagina - 1) * RESULTS_PER_PAGE), "rows": str(tamanho_da_pagina(RESULTS_PER_PAGE))}
     for nome, valor in filtros.items():
         if valor:
             params[FILTROS_DO_CJSG[nome]] = valor_do_filtro(valor)

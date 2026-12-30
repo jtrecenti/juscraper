@@ -31,6 +31,7 @@ import functools
 from datetime import date
 
 from juscraper.common.avisos import avisar
+from juscraper.common.contagem_previa import ressalvar, tamanho_da_pagina
 from juscraper.common.exceptions import MonocraticasDeForaWarning
 from juscraper.common.identidade import impressao_dos_itens
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
@@ -338,6 +339,11 @@ def cjsg_download(
     """
     _avisar_do_saj(inp)
     _avisar_das_monocraticas(inp)
+    ressalvar(
+        "maximo",
+        "O TJBA conta em dobro muitas decisões de 2015 a 2023, que saem em duas linhas na tabela, e conta algumas que "
+        "não lista.",
+    )
 
     # A lista é lida antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
     conferido = functools.cache(lambda: conferir_opcoes(inp, request_fn, catalogos or CatalogosLidos()))
@@ -348,7 +354,7 @@ def cjsg_download(
             "variables": {
                 "decisaoFilter": _build_filter(conferido(), inicio, fim),
                 "pageNumber": page_number,
-                "itemsPerPage": inp.tamanho_pagina,
+                "itemsPerPage": tamanho_da_pagina(inp.tamanho_pagina),
             },
             "query": FILTER_QUERY,
         }

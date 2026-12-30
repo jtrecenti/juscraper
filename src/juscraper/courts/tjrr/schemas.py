@@ -12,6 +12,7 @@ from ...common.datas import ler_data_br
 from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...common.texto import sem_acento
 from ...schemas import (
+    CountOnlyMixin,
     DiretorioMixin,
     NomeOuLista,
     OutputCJSGBase,
@@ -37,7 +38,8 @@ def _codigo_do_orgao(nome: str) -> str:
     return re.sub(r"[^A-Z0-9]+", "_", sem_acento(nome).upper()).strip("_")
 
 
-class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin, DiretorioMixin):
+# pylint: disable-next=too-many-ancestors  # filtros por mixins
+class InputCJSGTJRR(SearchBase, UmaDataSoMixin, CountOnlyMixin, RetomadaMixin, DiretorioMixin):
     """Filtros de :meth:`TJRRScraper.cjsg`; com ``diretorio``, a pasta dos PDFs das decisões monocráticas."""
 
     # A data mais antiga que o portal aceita, no início e no fim do intervalo; o

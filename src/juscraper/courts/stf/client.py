@@ -24,6 +24,7 @@ from juscraper.utils.pagination._chamada import Chamada
 from .acompanhamento import AcompanhamentoSTFMixin
 from .listar_audiencias import AudienciasSTFMixin
 from .portal import HEADERS_DE_PAGINA
+from .publicacoes import PublicacoesMixin
 
 if TYPE_CHECKING:
     from juscraper.common import celula as _celula
@@ -141,15 +142,16 @@ def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
     )
 
 
-class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin):
-    """Raspador do STF: a jurisprudência, os PDFs dos acórdãos, o acompanhamento processual e as peças dos autos."""
+class STFScraper(AudienciasSTFMixin, AcompanhamentoSTFMixin, PublicacoesMixin):
+    """Raspador do STF: jurisprudência, PDFs dos acórdãos, acompanhamento, peças, audiências e publicações."""
 
     BASE_URL = BASE_URL
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=60, expect_json=True),
         "pecas": RequestPolicy(timeout=60),
-        # O volume digitalizado passa de 6 MB.
+        "noticias": RequestPolicy(timeout=60, expect_json=True),
+        # O volume digitalizado passa de 6 MB, e a planilha dos informativos, de 9 MB.
         "documento": RequestPolicy(timeout=(30, 180)),
     }
 
