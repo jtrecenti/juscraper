@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
@@ -191,7 +191,7 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
 
         Args:
             sleep_time: Pausa, em segundos, entre páginas do ``cjsg`` e do
-                ``cjpg``, entre requisições do ``cposg`` e entre dois arquivos.
+                ``cjpg``, entre uma busca e a seguinte, entre requisições do ``cposg`` e entre dois arquivos.
             download_path: Pasta de :meth:`baixar_acordaos` e de :meth:`baixar_sentencas`. ``None`` usa um
                 diretório temporário.
             politica: Ajustes por campo dos perfis HTTP ``"cjsg"``, ``"cposg"`` e ``"acordao"``
@@ -207,13 +207,21 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
 
     def _baixar_cjsg(self, inp: InputCJSGTJMG, retomada: Retomada | None) -> list:
         if inp.numero_processo is not None:
-            return self._com_pedidos(_numero_mod.numero_download, inp, session=self.session)(retomada)
+            return self._baixar_a_busca(_numero_mod.numero_download, inp, retomada)
         if inp.base != "acordaos":
             return self._baixar_decisoes(_decisoes_mod.Consulta.do_cjsg(inp), retomada)
-        return self._com_pedidos(_download_mod.cjsg_download, inp, session=self.session)(retomada)
+        return self._baixar_a_busca(_download_mod.cjsg_download, inp, retomada)
 
     def _baixar_decisoes(self, consulta: Consulta, retomada: Retomada | None) -> list[str]:
-        return self._com_pedidos(_decisoes_mod.decisoes_download, consulta, session=self.session)(retomada)
+        return self._baixar_a_busca(_decisoes_mod.decisoes_download, consulta, retomada)
+
+    def _baixar_a_busca(self, baixar: Callable[..., list], busca: object, retomada: Retomada | None) -> list:
+        # A busca inteira conta como um pedido no intervalo do raspador, e a função HTTP vai sem a pausa: os pedidos
+        # do captcha saem em seguida, como no navegador.
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            return self._com_pedidos(
+                baixar, busca, session=self.session, request_fn=self._request_with_retry
+            )(retomada)
 
     def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.

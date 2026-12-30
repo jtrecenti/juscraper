@@ -150,8 +150,8 @@ def fetch_cjpg_first_page(scraper: RaspadorDaBusca, inp: InputCJPGEsaj) -> reque
     """
     session, u_base, tentativas_no_zero = scraper.session, scraper.BASE_URL, inp.tentativas_no_zero
     query = _query_da_busca(inp)
-    intervalo = IntervaloEntrePedidos()
-    with intervalo.pedido(0):
+    intervalo = scraper.intervalo_entre_pedidos
+    with intervalo.pedido(scraper.sleep_time):
         resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
     consultas = 1
     while (
@@ -316,8 +316,7 @@ def cjpg_download(
     download_path = str(diretorio or scraper.download_path)
     paginas = inp.paginas_normalizadas
     r0 = fetch_cjpg_first_page(scraper, inp)
-    # Um intervalo para os pedidos da busca depois da página 1: as demais páginas e as tentativas de cada uma.
-    intervalo = IntervaloEntrePedidos.depois_de(r0)
+    intervalo = scraper.intervalo_entre_pedidos  # também entre as tentativas de cada página
     sigla = scraper.tribunal_name
     # Uma leitura só da página 1, para a contagem e a conferência. As linhas e
     # as chaves saem antes da contagem, que pode tirar as linhas da árvore.

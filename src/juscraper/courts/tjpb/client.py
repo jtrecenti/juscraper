@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from datetime import date
 from functools import cached_property, partial
 from pathlib import Path
@@ -119,13 +119,6 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
     @cached_property
     def _catalogos(self) -> LidoDoPortal:
         return _download_mod.LidoDoPortal()
-
-    def _com_catalogos(
-        self, baixar: Callable[..., list], *args: Any, **kwargs: Any
-    ) -> Callable[[Retomada | None], list]:
-        """A pausa é a da instância, e não a da busca: com o token guardado, a busca de uma página é um pedido só."""
-        com_pausa = self.intervalo_entre_pedidos.em_cada(self.sleep_time, self._request_with_retry)
-        return super()._com_catalogos(baixar, *args, **{"request_fn": com_pausa, **kwargs})
 
     def _baixar_cjsg(self, inp: InputCJSGTJPB, retomada: Retomada | None) -> list:
         baixar = super()._baixar_cjsg

@@ -49,6 +49,7 @@ def test_cjpg_diz_que_a_data_e_a_da_disponibilizacao(tribunal):
 
 @pytest.mark.parametrize("tribunal", TRIBUNAIS)
 @responses.activate
+@pytest.mark.usefixtures("pausas")
 def test_nome_antigo_faz_a_mesma_busca_com_aviso(tribunal, tmp_path):
     _pesquisar(tribunal)
     raspador = jus.scraper(tribunal, download_path=str(tmp_path))

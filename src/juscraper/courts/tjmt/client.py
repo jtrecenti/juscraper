@@ -46,7 +46,8 @@ class TJMTScraper(ConstrutorMixin, CjsgDownloadScraper[InputCJSGTJMT]):
     }
 
     def _baixar_cjsg(self, inp: InputCJSGTJMT, retomada: Retomada | None) -> list:
-        busca = montar_busca(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
+        com_pausa = self.intervalo_entre_pedidos.em_cada(self.sleep_time, self._request_with_retry)
+        busca = montar_busca(inp, request_fn=com_pausa, sleep_time=self.sleep_time)
         return baixar_cjsg(inp, busca, retomada=retomada)
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada, tipo_consulta: str | None = None) -> pd.DataFrame:
