@@ -7,6 +7,8 @@ referência são os samples de um número só.
 """
 from __future__ import annotations
 
+import re
+
 import pytest
 import responses
 
@@ -255,6 +257,19 @@ def test_portal_fora_do_ar_para_o_lote_e_o_aviso_diz(metodo):
     assert _pedidos() == [numeros[:20]] * TENTATIVAS
     assert len(avisos) == 1
     assert df["motivo_falha"].tolist() == ["retry_esgotado_500"] * 22
+
+
+@pytest.mark.usefixtures("txtcaptcha_falso", "pausas")
+@responses.activate
+def test_portal_que_sai_do_ar_no_captcha_tambem_para_o_lote():
+    responses.get(RESULTADO_URL, status=401)
+    responses.get(re.compile(r".*/captcha\.svl"), body=FORA_DO_AR, status=500)
+
+    with pytest.warns(UserWarning, match="fora do ar"):
+        df = jus.scraper("tjmg", sleep_time=0).vinculos(LOTE)
+
+    assert _pedidos() == [LOTE]
+    assert df["motivo_falha"].tolist() == ["retry_esgotado_500"] * len(LOTE)
 
 
 @pytest.mark.usefixtures("pausas")

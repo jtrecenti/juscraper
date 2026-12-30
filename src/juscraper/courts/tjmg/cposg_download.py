@@ -107,16 +107,14 @@ Ela diz que os servidores "ficam indisponíveis diariamente dentro do período d
 """
 
 
-def _get(request_fn: RequestFn, url: str, numero: str, ver_resposta: Callable[[requests.Response], None]) -> str:
+def _get(request_fn: RequestFn, url: str, numero: str) -> str:
     """GET de uma pagina da consulta, com o retry do perfil e a revalidacao do captcha no 401.
 
     Raises:
         CaptchaEsgotadoError: O portal recusou o captcha em todas as tentativas.
     """
     resp = repetir_revalidando(
-        lambda: request_fn(
-            "GET", url, params={"listaProcessos": numero}, perfil=PERFIL_CPOSG, on_response=ver_resposta
-        ),
+        lambda: request_fn("GET", url, params={"listaProcessos": numero}, perfil=PERFIL_CPOSG),
         lambda: exigir_captcha(request_fn, CAPTCHA_CPOSG),
     )
     return resp.content.decode(ENCODING)
@@ -264,7 +262,8 @@ class _Lote:
             return None, self.motivo_fora_do_ar or MOTIVO_CAPTCHA_ESGOTADO
         with capturar_falha_do_item() as falha:
             with self.intervalo.pedido(self.sleep_time):
-                html = _get(self.request_fn, url, numero, self._ver_resposta)
+                # O portal pode sair do ar tambem na imagem ou na validacao do captcha.
+                html = _get(partial(self.request_fn, on_response=self._ver_resposta), url, numero)
             self.falhas_de_captcha_seguidas = 0
             return html, None
         logger.warning("TJMG %s: falha ao consultar %s: %s", self.consulta.nome, numero, falha.exc)
@@ -298,9 +297,8 @@ class _Lote:
             motivo = MOTIVO_CAPTCHA_ESGOTADO
         else:
             return ""
-        return f"{frase}: {self.sem_consulta} pagina(s) ficaram sem consulta, com {motivo}." if self.sem_consulta else (
-            f"{frase}."
-        )
+        resto = f": {self.sem_consulta} pagina(s) ficaram sem consulta, com {motivo}" if self.sem_consulta else ""
+        return f"{frase}{resto}."
 
 
 class _Consulta(NamedTuple):

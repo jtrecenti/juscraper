@@ -240,3 +240,17 @@ def test_busca_que_alcanca_a_entrada_do_primeiro_grau_avisa(filtros, avisa):
     mensagens = [str(a.message) for a in registro if a.category is PrimeiroGrauDesdeNovembroWarning]
     assert len(mensagens) == avisa
     assert all("tipo_documento" in mensagem for mensagem in mensagens)
+
+
+@responses.activate
+def test_cjsg_avisa_uma_vez_do_primeiro_grau_na_linha_de_quem_chama():
+    responses.post(
+        cjsg_url_for_page(1),
+        body=load_sample_bytes("tjsc", "cjsg/no_results.html"),
+        content_type="text/html; charset=iso-8859-1",
+    )
+
+    with pytest.warns(PrimeiroGrauDesdeNovembroWarning) as avisos:
+        jus.scraper("tjsc", sleep_time=0).cjsg("dano moral", paginas=1, buscar_em="inteiro_teor")
+
+    assert [aviso.filename for aviso in avisos if aviso.category is PrimeiroGrauDesdeNovembroWarning] == [__file__]
