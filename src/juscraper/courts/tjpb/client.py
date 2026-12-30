@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import functools
 import logging
 from collections.abc import Callable, Mapping
 from datetime import date
-from functools import partial
+from functools import cached_property, partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
@@ -117,7 +116,7 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
         _PERFIL_ACORDAO: RequestPolicy(timeout=60, expect_json=True),
     }
 
-    @functools.cached_property
+    @cached_property
     def _catalogos(self) -> LidoDoPortal:
         return _download_mod.LidoDoPortal()
 

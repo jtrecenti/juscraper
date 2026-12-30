@@ -14,7 +14,7 @@ from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.common.texto import chave_do_magistrado, e_codigo
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
-from juscraper.core.failures import descrever_erro, falha_vira_linha
+from juscraper.core.failures import descrever_erro, falha_vira_linha, status_http
 from juscraper.core.http import RequestFn
 from juscraper.utils.catalogo import ler_lista_avulsa
 from juscraper.utils.divisao import (
@@ -91,13 +91,13 @@ class LidoDoPortal(CatalogosLidos):
         super().__init__()
         self.token: str | None = None
         self.vence: float | None = None
-        #: Se o token é de uma busca anterior, e o portal ainda não o aceitou nesta.
+        #: Se o token guardado é de uma busca anterior, e o portal ainda não o aceitou nesta.
         self.token_de_antes = False
         self._classes: requests.Response | None = None
 
     def nova_busca(self) -> None:
         """Marca o token como de uma busca anterior e solta a resposta que o trouxe: a lista ilegível não se repete."""
-        self.token_de_antes = self.token is not None
+        self.token_de_antes = True  # o token novo desmarca
         self._classes = None
 
     def _anotar_validade(self, resposta: requests.Response) -> None:
@@ -134,11 +134,10 @@ class LidoDoPortal(CatalogosLidos):
         com o que acabou de sair do portal, ou que ele já aceitou nesta busca, o erro sobe. O token do 500 não fica
         guardado: com o portal fora do ar, a busca seguinte pede outro e não se repete.
         """
-        de_antes = self.token_de_antes
         try:
             return self._enviar(request_fn, payload)
         except (RetryExhaustedError, requests.HTTPError):
-            if self.token is not None or not de_antes:
+            if self.token is not None or not self.token_de_antes:
                 raise
         return self._enviar(request_fn, payload)
 
@@ -148,7 +147,7 @@ class LidoDoPortal(CatalogosLidos):
             resposta = request_fn("POST", SEARCH_URL, json=payload, headers=headers, perfil="cjsg")
         except (RetryExhaustedError, requests.HTTPError) as erro:
             # Com ``politica=`` que não repete o 500, o erro é o ``HTTPError``.
-            status = erro.status_code if isinstance(erro, RetryExhaustedError) else erro.response.status_code
+            status = erro.status_code if isinstance(erro, RetryExhaustedError) else status_http(erro)
             if status == HTTPStatus.INTERNAL_SERVER_ERROR:
                 self.token = None
             raise

@@ -31,6 +31,18 @@ def _busca(*, recusa: tuple[str, ...] = (), renova: str | None = None) -> None:
     responses.add_callback(responses.POST, SEARCH_URL, callback=responder, content_type="application/json")
 
 
+def _ja_buscou(*listas: str, recusa: tuple[str, ...], **politica: object):
+    """O raspador que já fez uma busca, com o primeiro token; daí em diante o portal recusa os de ``recusa``."""
+    for token in listas:
+        _lista(token)
+    _busca()
+    tjpb = jus.scraper("tjpb", politica={"cjsg": politica or {"max_retries": 1}})
+    tjpb.cjsg("dano moral", paginas=1)
+    responses.remove(responses.POST, SEARCH_URL)
+    _busca(recusa=recusa)
+    return tjpb
+
+
 def _pedidos() -> list[str]:
     """``lista`` ou o token enviado, na ordem dos pedidos."""
     return [
@@ -106,13 +118,7 @@ def test_cada_resposta_da_busca_estende_a_validade():
 @responses.activate
 def test_token_recusado_na_busca_seguinte_e_trocado_uma_vez():
     """A sessão que cai antes da validade: o portal responde 500, e a busca se repete com outro token."""
-    _lista("um")
-    _lista("dois")
-    _busca()
-    tjpb = jus.scraper("tjpb", politica={"cjsg": {"max_retries": 1}})
-    tjpb.cjsg("dano moral", paginas=1)
-    responses.remove(responses.POST, SEARCH_URL)
-    _busca(recusa=("um",))
+    tjpb = _ja_buscou("um", "dois", recusa=("um",))
 
     df = tjpb.cjsg("dano moral", paginas=1)
 
@@ -134,13 +140,7 @@ def test_erro_do_portal_com_token_novo_nao_pede_outra_lista():
 
 @responses.activate
 def test_erro_que_continua_com_o_token_novo_sobe():
-    _lista("um")
-    _lista("dois")
-    _busca()
-    tjpb = jus.scraper("tjpb", politica={"cjsg": {"max_retries": 1}})
-    tjpb.cjsg("dano moral", paginas=1)
-    responses.remove(responses.POST, SEARCH_URL)
-    _busca(recusa=("um", "dois"))
+    tjpb = _ja_buscou("um", "dois", recusa=("um", "dois"))
 
     with pytest.raises(RetryExhaustedError):
         tjpb.cjsg("dano moral", paginas=1)
@@ -167,13 +167,7 @@ def test_erro_no_meio_da_busca_nao_troca_o_token_que_o_portal_acabou_de_aceitar(
 @responses.activate
 def test_portal_fora_do_ar_so_repete_a_primeira_busca():
     """O token novo que também levou 500 não fica: as buscas seguintes pedem outro e param no primeiro erro."""
-    for token in ("um", "dois", "tres"):
-        _lista(token)
-    _busca()
-    tjpb = jus.scraper("tjpb", politica={"cjsg": {"max_retries": 1}})
-    tjpb.cjsg("dano moral", paginas=1)
-    responses.remove(responses.POST, SEARCH_URL)
-    _busca(recusa=("um", "dois", "tres"))
+    tjpb = _ja_buscou("um", "dois", "tres", recusa=("um", "dois", "tres"))
 
     for _ in range(2):
         with pytest.raises(RetryExhaustedError):
@@ -184,13 +178,7 @@ def test_portal_fora_do_ar_so_repete_a_primeira_busca():
 
 @responses.activate
 def test_token_recusado_e_trocado_com_a_politica_que_nao_repete_o_500():
-    _lista("um")
-    _lista("dois")
-    _busca()
-    tjpb = jus.scraper("tjpb", politica={"cjsg": {"retryable_statuses": {429, 503}}})
-    tjpb.cjsg("dano moral", paginas=1)
-    responses.remove(responses.POST, SEARCH_URL)
-    _busca(recusa=("um",))
+    tjpb = _ja_buscou("um", "dois", recusa=("um",), retryable_statuses={429, 503})
 
     tjpb.cjsg("dano moral", paginas=1)
 
