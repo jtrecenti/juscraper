@@ -1,6 +1,6 @@
 # STF: Supremo Tribunal Federal
 
-O que o juscraper coleta do STF: um documento de audiência pública, documentos de audiências públicas, PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, audiências públicas, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do STF: PDFs de acórdãos, um documento de audiência pública, documentos de audiências públicas, PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, audiências públicas, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -16,6 +16,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 | Método                                                                                                                                            | O que faz                                                                                                |
 |---------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`baixar_acordaos`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_acordaos)                           | Baixa o PDF do inteiro teor de cada linha do `listar_decisoes`.                                          |
 | [`baixar_documento_audiencia`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_documento_audiencia)     | Baixa um documento de audiência pública, o de uma linha do `listar_audiencias`.                          |
 | [`baixar_documentos_audiencias`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_documentos_audiencias) | Baixa o documento de cada linha do `listar_audiencias`; ver `baixar_documento_audiencia`.                |
 | [`baixar_peca`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_peca)                                   | Baixa o PDF de uma peça dos autos, a de uma linha do `listar_pecas`.                                     |
@@ -30,6 +31,13 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 ## O site que o juscraper consulta
 
 Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. A diferença é que o resultado já chega organizado numa tabela, pronto para analisar.
+
+### `baixar_acordaos`: PDFs de acórdãos
+
+![Pesquisa de jurisprudência do STF, de onde sai o endereço do PDF que o método baixar_acordaos baixa](_static/prints/stf-listar_decisoes.jpg)
+```rst
+Pesquisa de jurisprudência do STF, de onde sai o endereço do PDF que o método baixar_acordaos baixa. Captura de 2026-12-22. [Abrir o site](https://jurisprudencia.stf.jus.br/pages/search)
+```
 
 ### `baixar_peca`: PDF de uma peça
 

@@ -6,7 +6,24 @@ Referência completa do raspador do STF. Para uma visão geral, com exemplos e i
 
 Base: `AudienciasSTFMixin`, `AcompanhamentoSTFMixin`
 
-Raspador do STF: a busca de jurisprudência, o acompanhamento processual e as peças dos autos eletrônicos.
+Raspador do STF: a jurisprudência, os PDFs dos acórdãos, o acompanhamento processual e as peças dos autos.
+
+#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, download_path=None, \*\*kwargs)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` da busca de jurisprudência, já obtido (as
+    peças e os PDFs dos acórdãos ficam noutro endereço e não o usam). Sem ele, as buscas vão
+    sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
+    (extra `juscraper[navegador]`) e o renova a cada novo desafio.
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de um pedido
+    e o começo do seguinte.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos acórdãos e das peças baixados; `None` usa uma temporária.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Repassados a `HTTPScraper`
+    (`politica`); nome desconhecido levanta `TypeError`.
+* **Tipo de retorno:**
+  None
 
 #### baixar_documento_audiencia(url_documento, diretorio=None)
 
@@ -191,23 +208,6 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
-#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, download_path=None, \*\*kwargs)
-
-Cria o raspador.
-
-* **Parâmetros:**
-  * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` da busca de jurisprudência, já obtido (as
-    peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
-    sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
-    (extra `juscraper[navegador]`) e o renova a cada novo desafio.
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de um pedido
-    e o começo do seguinte.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta das peças baixadas; `None` usa uma temporária.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Repassados a `HTTPScraper`
-    (`politica`); nome desconhecido levanta `TypeError`.
-* **Tipo de retorno:**
-  None
-
 #### listar_decisoes(pesquisa=None, paginas=None, \*\*kwargs)
 
 Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`, as decisões monocráticas.
@@ -263,8 +263,8 @@ se a contagem mudou, recomeça na página 1 com `UserWarning`.
     (ementa, relatório, votos e extrato de ata) sai em
     `inteiro_teor`, salvo com `incluir_inteiro_teor=False`; é
     `None` em quase todos os julgados até 2011, de que o índice do
-    STF não tem o texto. O restante do `_source` da API sai com o
-    nome dela.
+    STF não tem o texto; [`baixar_acordaos()`](#juscraper.courts.stf.client.STFScraper.baixar_acordaos) baixa o PDF deles.
+    O restante do `_source` da API sai com o nome dela.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -366,6 +366,60 @@ São os números que o portal mostra ao lado dos filtros.
 >>> stf = jus.scraper("stf")
 >>> facetas = stf.listar_facetas("pejotização")
 >>> facetas[facetas["faceta"] == "ministro_facet"]
+```
+
+#### baixar_acordaos(decisoes, diretorio=None, `*`, retomada=None)
+
+Baixa o PDF do inteiro teor de cada linha do [`listar_decisoes()`](#juscraper.courts.stf.client.STFScraper.listar_decisoes).
+
+Serve sobretudo aos julgados até 2011, em geral sem a coluna
+`inteiro_teor`. O PDF deles costuma ser a imagem das páginas, sem
+texto que se copie: lê-lo por programa pede OCR, que o juscraper não
+faz.
+
+Baixa todas as linhas que recebe, um download por acórdão: filtre antes a
+tabela (para um acórdão só, passe uma linha: `df.head(1)`). A linha
+cujo PDF já está em `diretorio` não faz pedido, e a falha de uma linha
+não interrompe o lote.
+
+Nos acórdãos antigos, o endereço só diz a classe e o número: dois
+acórdãos de mesma classe no mesmo processo (dois `ACO 312 AgR`)
+recebem o mesmo PDF, que é de um deles. Um `UserWarning` diz quais
+são, quando a tabela traz os dois e a coluna `id`.
+
+* **Parâmetros:**
+  * **decisoes** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`listar_decisoes()`](#juscraper.courts.stf.client.STFScraper.listar_decisoes), inteira ou filtrada, ou
+    tabela com a coluna `inteiro_teor_url`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path). O
+    PDF vai para `<diretorio>/acordaos/<classe>_<numero>.pdf` ou,
+    nos endereços com o id do documento, `<id>.pdf`.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetir a chamada pede só as
+    linhas que faltam, que falharam por motivo passageiro ou cujo
+    PDF não está mais no caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `decisoes` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, o bloqueio do WAF com linhas por pedir.
+  * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O Playwright não está instalado (extra `juscraper[navegador]`).
+  * [**NavegadorIndisponivelError**](excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium: rode `playwright install chromium`.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida` (linha sem `inteiro_teor_url` ou de
+    monocrática), `nao_pdf` ou um motivo de rede de
+    `MOTIVOS_FALHA`, num `UserWarning` ao fim. O
+    primeiro `bloqueio_anti_bot` ou `erro_de_gravacao` encerra o lote, e as linhas
+    seguintes saem com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> df = stf.listar_decisoes("aborto", data_julgamento_fim="31/12/2011", paginas=1)
+>>> df = stf.baixar_acordaos(df[df["inteiro_teor"].isna()].head(5), diretorio="stf")
 ```
 
 #### listar_pecas(processos, `*`, retomada=None)
@@ -651,6 +705,20 @@ Base: `DiretorioMixin`, `RetomadaMixin`
 Filtros de `STFScraper.baixar_pecas()`.
 
 #### *field* pecas *: TabelaDeEntrada* *[Required]*
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+### *pydantic model* juscraper.courts.stf.schemas.InputBaixarAcordaosSTF
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `STFScraper.baixar_acordaos()`.
+
+#### *field* decisoes *: TabelaDeEntrada* *[Required]*
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

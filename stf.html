@@ -657,11 +657,43 @@ têm texto vem de documento digitalizado, com palavras trocadas de ordem ou
 faltando.</p></li>
 <li><p><strong>O texto é o do PDF.</strong> Cada página repete o cabeçalho, com o número da página,
 e o rodapé da assinatura digital, e as linhas quebram onde quebram no PDF.</p></li>
-<li><p><strong>O PDF.</strong> A coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor_url</span></code> leva ao arquivo. Nos acórdãos, o endereço
-passa pelo AWS WAF, e o juscraper não o baixa.</p></li>
+<li><p><strong>O PDF.</strong> A coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor_url</span></code> leva ao arquivo, que <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> baixa
+(veja <a class="reference internal" href="#o-pdf-dos-acordaos">O PDF dos acórdãos</a>).</p></li>
 <li><p><strong>Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>,</strong> a pasta de uma busca sem o texto, como as de acórdãos começadas
 até a versão 0.7.0, não serve à busca com ele: use uma pasta nova ou, para
 continuar aquela, passe <code class="docutils literal notranslate"><span class="pre">incluir_inteiro_teor=False</span></code>.</p></li>
+</ul>
+</section>
+<section id="o-pdf-dos-acordaos">
+<h2>O PDF dos acórdãos<a class="headerlink" href="#o-pdf-dos-acordaos" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> baixa o PDF de cada linha da tabela que recebe, um por vez. Serve
+sobretudo aos julgados até 2011, em que <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> quase sempre sai <code class="docutils literal notranslate"><span class="pre">None</span></code>.
+Filtre a tabela antes, porque cada linha é um download:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">antigos</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_decisoes</span><span class="p">(</span><span class="s2">"aborto"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/12/2011"</span><span class="p">)</span>
+<span class="c1"># acórdãos diferentes com o mesmo endereço, que recebem o mesmo PDF</span>
+<span class="n">url</span> <span class="o">=</span> <span class="n">antigos</span><span class="p">[</span><span class="s2">"inteiro_teor_url"</span><span class="p">]</span>
+<span class="n">antigos</span><span class="p">[</span><span class="s2">"pdf_repetido"</span><span class="p">]</span> <span class="o">=</span> <span class="n">url</span><span class="o">.</span><span class="n">notna</span><span class="p">()</span> <span class="o">&amp;</span> <span class="n">url</span><span class="o">.</span><span class="n">duplicated</span><span class="p">(</span><span class="n">keep</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">sem_texto</span> <span class="o">=</span> <span class="n">antigos</span><span class="p">[</span><span class="n">antigos</span><span class="p">[</span><span class="s2">"inteiro_teor"</span><span class="p">]</span><span class="o">.</span><span class="n">isna</span><span class="p">()]</span>
+<span class="n">pdfs</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">baixar_acordaos</span><span class="p">(</span><span class="n">sem_texto</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"stf"</span><span class="p">,</span> <span class="n">retomada</span><span class="o">=</span><span class="s2">"stf-pdfs"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>A tabela volta com <code class="docutils literal notranslate"><span class="pre">caminho_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. Para um acórdão só,
+passe uma linha: <code class="docutils literal notranslate"><span class="pre">stf.baixar_acordaos(df.head(1))</span></code>. O servidor dos PDFs fica atrás do AWS WAF, como o das
+peças: instale <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code> e o Chromium.</p>
+<ul class="simple">
+<li><p><strong>O PDF antigo é imagem.</strong> Em 27/12/2026, baixamos 11 acórdãos julgados entre 1947
+e 2009. As páginas eram legíveis, mas todas eram imagem: não há texto para copiar
+nem para buscar. Um acórdão de 2025, para comparar, tinha texto. Não testamos
+julgados de 2010 e 2011. Para analisar os antigos por programa, é preciso
+reconhecer o texto das imagens (OCR), que o juscraper não faz.</p></li>
+<li><p><strong>O tamanho.</strong> Os 11 tinham de 5 a 40 páginas e de 128 KB a 1,2 MB, e cada um levou
+de 2 a 3 segundos, fora o primeiro, que abre o navegador.</p></li>
+<li><p><strong>Dois acórdãos, um PDF.</strong> Nos antigos, o endereço só diz a classe e o número do
+processo. Quando o mesmo processo tem dois acórdãos da mesma classe, o STF responde
+o mesmo PDF para os dois. O ACO 312 AgR tem acórdãos de 1983, 2003 e 2007, e vem
+sempre o de 2003. Um aviso os aponta quando a tabela recebida traz os dois. Por
+isso, marque os repetidos antes de filtrar, como no exemplo. Se a busca trouxe só um
+deles, nada avisa: confira a data do julgamento na primeira página.</p></li>
 </ul>
 </section>
 <section id="buscas-acima-do-limite-da-api">
@@ -920,6 +952,7 @@ cada um. <code class="docutils literal notranslate"><span class="pre">sleep_time
 <li><a class="reference internal" href="#operadores-da-busca">Operadores da busca</a></li>
 <li><a class="reference internal" href="#coletar-e-retomar">Coletar e retomar</a></li>
 <li><a class="reference internal" href="#o-texto-inteiro-das-decisoes">O texto inteiro das decisões</a></li>
+<li><a class="reference internal" href="#o-pdf-dos-acordaos">O PDF dos acórdãos</a></li>
 <li><a class="reference internal" href="#buscas-acima-do-limite-da-api">Buscas acima do limite da API</a></li>
 <li><a class="reference internal" href="#o-que-as-conferencias-garantem">O que as conferências garantem</a></li>
 <li><a class="reference internal" href="#acompanhamento-processual">Acompanhamento processual</a></li>

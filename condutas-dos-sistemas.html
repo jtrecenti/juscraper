@@ -2186,6 +2186,13 @@
 <p><strong>O efeito na pesquisa.</strong> Uma série anual feita com o total da busca mede o acervo da busca, e não a produção do tribunal. Em 2006, ela mostraria pouco mais de um terço dos acórdãos.</p>
 <p><em>Fonte:</em> conferência de 27/12/2026, só do ano de 2006. O juscraper devolve o total da busca em <code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code>, e a página do STF traz o aviso.</p>
 </section>
+<section id="acordaos-do-stf-que-recebem-o-pdf-de-outro">
+<h3>Acórdãos do STF que recebem o PDF de outro<a class="headerlink" href="#acordaos-do-stf-que-recebem-o-pdf-de-outro" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> Nos acórdãos antigos, o endereço do PDF que a busca do STF informa leva só a classe e o número do processo. Quando o mesmo processo tem mais de um acórdão da mesma classe, o endereço é igual para todos, e o portal responde sempre o mesmo PDF. O ACO 312 AgR tem acórdãos de 1983, 2003 e 2007, e vem sempre o de 20/02/2003. A AP 252 tem um de 1978 e outro de 1979, e vem o de 31/10/1979.</p>
+<p><strong>Por que passa despercebido.</strong> O PDF vem inteiro, da classe e do número pedidos. Só a data do julgamento, na primeira página, mostra que é outro.</p>
+<p><strong>O efeito na pesquisa.</strong> O voto lido ou classificado pode ser de outro julgamento. Em 1.198 acórdãos de ACO, Inq e AP julgados até 2011, 11 dividiam o endereço com outro.</p>
+<p><em>Fonte:</em> sondagem de 27/12/2026. O <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> do juscraper avisa quando a tabela traz os acórdãos que dividem o endereço; quando ela traz só um deles, não há como saber.</p>
+</section>
 <section id="operadores-antigos-que-a-busca-do-stf-le-como-palavras">
 <h3>Operadores antigos que a busca do STF lê como palavras<a class="headerlink" href="#operadores-antigos-que-a-busca-do-stf-le-como-palavras" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que o sistema faz.</strong> Artigos e manuais trazem buscas com <code class="docutils literal notranslate"><span class="pre">adj3</span></code> e <code class="docutils literal notranslate"><span class="pre">prox1</span></code>, operadores que limitam a distância entre as palavras. A busca atual do STF não os conhece e procura “adj3” no texto da decisão. Hoje, a distância se escreve depois das aspas: <code class="docutils literal notranslate"><span class="pre">&quot;direito</span> <span class="pre">saúde&quot;~3</span></code>.</p>
@@ -2502,6 +2509,7 @@
 <li><a class="reference internal" href="#busca-no-inteiro-teor-que-nao-le-as-decisoes-do-sistema-novo">Busca no inteiro teor que não lê as decisões do sistema novo</a></li>
 <li><a class="reference internal" href="#busca-no-inteiro-teor-que-so-alcanca-os-acordaos-recentes">Busca no inteiro teor que só alcança os acórdãos recentes</a></li>
 <li><a class="reference internal" href="#acordaos-antigos-que-faltam-na-busca-do-stf">Acórdãos antigos que faltam na busca do STF</a></li>
+<li><a class="reference internal" href="#acordaos-do-stf-que-recebem-o-pdf-de-outro">Acórdãos do STF que recebem o PDF de outro</a></li>
 <li><a class="reference internal" href="#operadores-antigos-que-a-busca-do-stf-le-como-palavras">Operadores antigos que a busca do STF lê como palavras</a></li>
 <li><a class="reference internal" href="#decisoes-que-a-busca-na-ementa-nao-mostra">Decisões que a busca na ementa não mostra</a></li>
 <li><a class="reference internal" href="#resposta-que-pesa-mais-que-o-conteudo">Resposta que pesa mais que o conteúdo</a></li>

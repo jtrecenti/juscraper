@@ -567,11 +567,11 @@ uv add 'juscraper[tls]'     # ou: pip install 'juscraper[tls]'
 uv add 'juscraper[navegador,captcha]'
 ```
 
-| Extra       | O que instala   | Quem precisa                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-|-------------|-----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `navegador` | Playwright      | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](), [TJGO]() e [TJMS]()). |
-| `tls`       | curl_cffi       | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite.                                                                                                                                                                                                                                                                                                                                                 |
-| `captcha`   | txtcaptcha      | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico), `cpopg` e `vinculos` do TRF6, e `cpopg` e `vinculos` do TRF5 para os processos que só o PJe 1.x tem.                                                                                                                                                                                                                                                                                                                                                                  |
+| Extra       | O que instala   | Quem precisa                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+|-------------|-----------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `navegador` | Playwright      | STF (`baixar_acordaos`, `listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). O `cjsg` do TSE e do TJGO e o `cpopg` do TJMS não precisam do extra: usam o navegador já instalado no computador (ver [TSE](), [TJGO]() e [TJMS]()). |
+| `tls`       | curl_cffi       | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg`, o `baixar_acordao` e o `baixar_acordaos` do TRF3 usam o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite.                                                                                                                                                                                                                                                                                                                                                                    |
+| `captcha`   | txtcaptcha      | `cjsg`, `cjpg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico), `cpopg` e `vinculos` do TRF6, e `cpopg` e `vinculos` do TRF5 para os processos que só o PJe 1.x tem.                                                                                                                                                                                                                                                                                                                                                                                     |
 
 Quando um método precisa de um extra que não está instalado, ele levanta
 `ExtraAusenteError` (uma subclasse de `ImportError`) com o nome do extra que
@@ -1170,39 +1170,39 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 
 ### Tribunais Disponíveis
 
-| Tribunal   | Funcionalidades Disponíveis                                                                                                                                                                 |
-|------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| STF        | baixar_documento_audiencia, baixar_documentos_audiencias, baixar_peca, baixar_pecas, consultar_processos, contar_decisoes, listar_audiencias, listar_decisoes, listar_facetas, listar_pecas |
-| TSE        | cjsg, baixar_inteiro_teor, baixar_inteiros_teores                                                                                                                                           |
-| STM        | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas                                                                   |
-| TJAC       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                     |
-| TJAL       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                     |
-| TJAM       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                     |
-| TJBA       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                       |
-| TJCE       | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos                                                                                                                               |
-| TJDFT      | cjsg                                                                                                                                                                                        |
-| TJES       | cjsg, cjpg                                                                                                                                                                                  |
-| TJGO       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                       |
-| TJMG       | cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos                                                                                             |
-| TJMS       | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos                                                                                      |
-| TJMT       | cjsg                                                                                                                                                                                        |
-| TJPA       | cjsg                                                                                                                                                                                        |
-| TJPB       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                       |
-| TJPE       | cpopg, cjsg, vinculos                                                                                                                                                                       |
-| TJPI       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                       |
-| TJPR       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                       |
-| TJRJ       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                       |
-| TJRN       | cjsg                                                                                                                                                                                        |
-| TJRO       | cjsg                                                                                                                                                                                        |
-| TJRR       | cjsg                                                                                                                                                                                        |
-| TJRS       | cjsg                                                                                                                                                                                        |
-| TJSC       | cjsg, baixar_acordao, baixar_acordaos, listar_diario                                                                                                                                        |
-| TJSP       | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_eproc, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas, vinculos     |
-| TJTO       | cjsg, cjpg, baixar_acordao, baixar_acordaos, cjsg_ementa                                                                                                                                    |
-| TRF1       | cpopg, cposg, vinculos                                                                                                                                                                      |
-| TRF3       | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos                                                                                                                               |
-| TRF5       | cpopg, vinculos                                                                                                                                                                             |
-| TRF6       | cpopg, vinculos                                                                                                                                                                             |
+| Tribunal   | Funcionalidades Disponíveis                                                                                                                                                                                  |
+|------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| STF        | baixar_acordaos, baixar_documento_audiencia, baixar_documentos_audiencias, baixar_peca, baixar_pecas, consultar_processos, contar_decisoes, listar_audiencias, listar_decisoes, listar_facetas, listar_pecas |
+| TSE        | cjsg, baixar_inteiro_teor, baixar_inteiros_teores                                                                                                                                                            |
+| STM        | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas                                                                                    |
+| TJAC       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                                      |
+| TJAL       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                                      |
+| TJAM       | cpopg, cposg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo, vinculos                                                                                                                      |
+| TJBA       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                        |
+| TJCE       | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos                                                                                                                                                |
+| TJDFT      | cjsg                                                                                                                                                                                                         |
+| TJES       | cjsg, cjpg                                                                                                                                                                                                   |
+| TJGO       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                        |
+| TJMG       | cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos                                                                                                              |
+| TJMS       | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas, vinculos                                                                                                       |
+| TJMT       | cjsg                                                                                                                                                                                                         |
+| TJPA       | cjsg                                                                                                                                                                                                         |
+| TJPB       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                        |
+| TJPE       | cpopg, cjsg, vinculos                                                                                                                                                                                        |
+| TJPI       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                        |
+| TJPR       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                        |
+| TJRJ       | cjsg, baixar_acordao, baixar_acordaos                                                                                                                                                                        |
+| TJRN       | cjsg                                                                                                                                                                                                         |
+| TJRO       | cjsg                                                                                                                                                                                                         |
+| TJRR       | cjsg                                                                                                                                                                                                         |
+| TJRS       | cjsg                                                                                                                                                                                                         |
+| TJSC       | cjsg, baixar_acordao, baixar_acordaos, listar_diario                                                                                                                                                         |
+| TJSP       | cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_eproc, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas, vinculos                      |
+| TJTO       | cjsg, cjpg, baixar_acordao, baixar_acordaos, cjsg_ementa                                                                                                                                                     |
+| TRF1       | cpopg, cposg, vinculos                                                                                                                                                                                       |
+| TRF3       | cpopg, cposg, cjsg, baixar_acordao, baixar_acordaos, vinculos                                                                                                                                                |
+| TRF5       | cpopg, vinculos                                                                                                                                                                                              |
+| TRF6       | cpopg, vinculos                                                                                                                                                                                              |
 
 ### Agregadores Disponíveis
 
@@ -1225,7 +1225,7 @@ As colunas são as do `cjsg`, salvo quando a tabela diz outra consulta. Os raspa
 
 | Raspador            | Decisão                                                   | O que a busca traz                                          | Como ter o texto inteiro                                                                                        | Limites                                                                                                                                                                     |
 |---------------------|-----------------------------------------------------------|-------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| STF                 | Acórdão                                                   | Ementa e texto inteiro                                      | Coluna `inteiro_teor` do `listar_decisoes`, em texto                                                            | Vazia em quase todos os julgados até 2011. `incluir_inteiro_teor=False` a deixa de fora.                                                                                    |
+| STF                 | Acórdão                                                   | Ementa e texto inteiro                                      | Coluna `inteiro_teor` do `listar_decisoes`, em texto                                                            | Vazia em quase todos os julgados até 2011. `incluir_inteiro_teor=False` a deixa de fora. O `baixar_acordaos` baixa o PDF, que nos antigos é imagem, sem texto.              |
 | STF                 | Monocrática                                               | Texto inteiro                                               | Coluna `decisao_texto` do `listar_decisoes`, em texto                                                           | Pede `base="decisoes"`.                                                                                                                                                     |
 | TSE                 | Acórdão e resolução (TSE e TREs)                          | Ementa e resultado, em `decisao`                            | `baixar_inteiros_teores`, em PDF                                                                                | 10 s por decisão. `temInteiroTeorPDF` diz se há PDF.                                                                                                                        |
 | TSE                 | Monocrática e sentença                                    | Texto inteiro                                               | Coluna `inteiro_teor`, em texto                                                                                 | Só vêm com `tipo_decisao`.                                                                                                                                                  |
@@ -1305,7 +1305,7 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 # STF: Supremo Tribunal Federal
 
-O que o juscraper coleta do STF: um documento de audiência pública, documentos de audiências públicas, PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, audiências públicas, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do STF: PDFs de acórdãos, um documento de audiência pública, documentos de audiências públicas, PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, audiências públicas, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -1321,6 +1321,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 | Método                                                                                                                                            | O que faz                                                                                                |
 |---------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------|
+| [`baixar_acordaos`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_acordaos)                           | Baixa o PDF do inteiro teor de cada linha do `listar_decisoes`.                                          |
 | [`baixar_documento_audiencia`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_documento_audiencia)     | Baixa um documento de audiência pública, o de uma linha do `listar_audiencias`.                          |
 | [`baixar_documentos_audiencias`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_documentos_audiencias) | Baixa o documento de cada linha do `listar_audiencias`; ver `baixar_documento_audiencia`.                |
 | [`baixar_peca`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_peca)                                   | Baixa o PDF de uma peça dos autos, a de uma linha do `listar_pecas`.                                     |
@@ -1335,6 +1336,13 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 ## O site que o juscraper consulta
 
 Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. A diferença é que o resultado já chega organizado numa tabela, pronto para analisar.
+
+### `baixar_acordaos`: PDFs de acórdãos
+
+![Pesquisa de jurisprudência do STF, de onde sai o endereço do PDF que o método baixar_acordaos baixa](_static/prints/stf-listar_decisoes.jpg)
+```rst
+Pesquisa de jurisprudência do STF, de onde sai o endereço do PDF que o método baixar_acordaos baixa. Captura de 2026-12-22. [Abrir o site](https://jurisprudencia.stf.jus.br/pages/search)
+```
 
 ### `baixar_peca`: PDF de uma peça
 
@@ -1566,11 +1574,44 @@ df = stf.listar_decisoes("pejotização", retomada="stf-acordaos")
   faltando.
 - **O texto é o do PDF.** Cada página repete o cabeçalho, com o número da página,
   e o rodapé da assinatura digital, e as linhas quebram onde quebram no PDF.
-- **O PDF.** A coluna `inteiro_teor_url` leva ao arquivo. Nos acórdãos, o endereço
-  passa pelo AWS WAF, e o juscraper não o baixa.
+- **O PDF.** A coluna `inteiro_teor_url` leva ao arquivo, que `baixar_acordaos` baixa
+  (veja [O PDF dos acórdãos]()).
 - **Com `retomada`,** a pasta de uma busca sem o texto, como as de acórdãos começadas
   até a versão 0.7.0, não serve à busca com ele: use uma pasta nova ou, para
   continuar aquela, passe `incluir_inteiro_teor=False`.
+
+## O PDF dos acórdãos
+
+`baixar_acordaos` baixa o PDF de cada linha da tabela que recebe, um por vez. Serve
+sobretudo aos julgados até 2011, em que `inteiro_teor` quase sempre sai `None`.
+Filtre a tabela antes, porque cada linha é um download:
+
+```python
+antigos = stf.listar_decisoes("aborto", data_julgamento_fim="31/12/2011")
+# acórdãos diferentes com o mesmo endereço, que recebem o mesmo PDF
+url = antigos["inteiro_teor_url"]
+antigos["pdf_repetido"] = url.notna() & url.duplicated(keep=False)
+sem_texto = antigos[antigos["inteiro_teor"].isna()]
+pdfs = stf.baixar_acordaos(sem_texto, diretorio="stf", retomada="stf-pdfs")
+```
+
+A tabela volta com `caminho_acordao` e `motivo_falha`. Para um acórdão só,
+passe uma linha: `stf.baixar_acordaos(df.head(1))`. O servidor dos PDFs fica atrás do AWS WAF, como o das
+peças: instale `juscraper[navegador]` e o Chromium.
+
+- **O PDF antigo é imagem.** Em 27/12/2026, baixamos 11 acórdãos julgados entre 1947
+  e 2009. As páginas eram legíveis, mas todas eram imagem: não há texto para copiar
+  nem para buscar. Um acórdão de 2025, para comparar, tinha texto. Não testamos
+  julgados de 2010 e 2011. Para analisar os antigos por programa, é preciso
+  reconhecer o texto das imagens (OCR), que o juscraper não faz.
+- **O tamanho.** Os 11 tinham de 5 a 40 páginas e de 128 KB a 1,2 MB, e cada um levou
+  de 2 a 3 segundos, fora o primeiro, que abre o navegador.
+- **Dois acórdãos, um PDF.** Nos antigos, o endereço só diz a classe e o número do
+  processo. Quando o mesmo processo tem dois acórdãos da mesma classe, o STF responde
+  o mesmo PDF para os dois. O ACO 312 AgR tem acórdãos de 1983, 2003 e 2007, e vem
+  sempre o de 2003. Um aviso os aponta quando a tabela recebida traz os dois. Por
+  isso, marque os repetidos antes de filtrar, como no exemplo. Se a busca trouxe só um
+  deles, nada avisa: confira a data do julgamento na primeira página.
 
 ## Buscas acima do limite da API
 
@@ -12306,7 +12347,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `baixar_sentencas` (TJSP, TJMS);
   - `baixar_sentencas` do TJMG;
   - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
-    do TJRJ, do TJSC, do TJTO e do TRF3;
+    do TJRJ, do TJSC, do TJTO, do TRF3 e do STF;
   - `baixar_inteiros_teores` do TSE e do STM;
   - `consultar_processos`, `listar_pecas`, `baixar_pecas` e
     `baixar_documentos_audiencias` do STF;
@@ -12339,7 +12380,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
     e `baixar_sentencas` do eSAJ, `baixar_sentencas` do TJMG, `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI,
-    do TJPR, do TJRJ, do TJSC, do TJTO e do TRF3,
+    do TJPR, do TJRJ, do TJSC, do TJTO, do TRF3 e do STF,
     `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
@@ -14459,6 +14500,16 @@ Até 2010, a opção não acrescenta nada nessa busca; em 2014, quase triplica o
 
 *Fonte:* conferência de 27/12/2026, só do ano de 2006. O juscraper devolve o total da busca em `contar_decisoes`, e a página do STF traz o aviso.
 
+### Acórdãos do STF que recebem o PDF de outro
+
+**O que o sistema faz.** Nos acórdãos antigos, o endereço do PDF que a busca do STF informa leva só a classe e o número do processo. Quando o mesmo processo tem mais de um acórdão da mesma classe, o endereço é igual para todos, e o portal responde sempre o mesmo PDF. O ACO 312 AgR tem acórdãos de 1983, 2003 e 2007, e vem sempre o de 20/02/2003. A AP 252 tem um de 1978 e outro de 1979, e vem o de 31/10/1979.
+
+**Por que passa despercebido.** O PDF vem inteiro, da classe e do número pedidos. Só a data do julgamento, na primeira página, mostra que é outro.
+
+**O efeito na pesquisa.** O voto lido ou classificado pode ser de outro julgamento. Em 1.198 acórdãos de ACO, Inq e AP julgados até 2011, 11 dividiam o endereço com outro.
+
+*Fonte:* sondagem de 27/12/2026. O `baixar_acordaos` do juscraper avisa quando a tabela traz os acórdãos que dividem o endereço; quando ela traz só um deles, não há como saber.
+
 ### Operadores antigos que a busca do STF lê como palavras
 
 **O que o sistema faz.** Artigos e manuais trazem buscas com `adj3` e `prox1`, operadores que limitam a distância entre as palavras. A busca atual do STF não os conhece e procura “adj3” no texto da decisão. Hoje, a distância se escreve depois das aspas: `"direito saúde"~3`.
@@ -15352,7 +15403,24 @@ Referência completa do raspador do STF. Para uma visão geral, com exemplos e i
 
 Base: `AudienciasSTFMixin`, `AcompanhamentoSTFMixin`
 
-Raspador do STF: a busca de jurisprudência, o acompanhamento processual e as peças dos autos eletrônicos.
+Raspador do STF: a jurisprudência, os PDFs dos acórdãos, o acompanhamento processual e as peças dos autos.
+
+#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, download_path=None, \*\*kwargs)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` da busca de jurisprudência, já obtido (as
+    peças e os PDFs dos acórdãos ficam noutro endereço e não o usam). Sem ele, as buscas vão
+    sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
+    (extra `juscraper[navegador]`) e o renova a cada novo desafio.
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de um pedido
+    e o começo do seguinte.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos acórdãos e das peças baixados; `None` usa uma temporária.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Repassados a `HTTPScraper`
+    (`politica`); nome desconhecido levanta `TypeError`.
+* **Tipo de retorno:**
+  None
 
 #### baixar_documento_audiencia(url_documento, diretorio=None)
 
@@ -15537,23 +15605,6 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
-#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, download_path=None, \*\*kwargs)
-
-Cria o raspador.
-
-* **Parâmetros:**
-  * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` da busca de jurisprudência, já obtido (as
-    peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
-    sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
-    (extra `juscraper[navegador]`) e o renova a cada novo desafio.
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de um pedido
-    e o começo do seguinte.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta das peças baixadas; `None` usa uma temporária.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Repassados a `HTTPScraper`
-    (`politica`); nome desconhecido levanta `TypeError`.
-* **Tipo de retorno:**
-  None
-
 #### listar_decisoes(pesquisa=None, paginas=None, \*\*kwargs)
 
 Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`, as decisões monocráticas.
@@ -15609,8 +15660,8 @@ se a contagem mudou, recomeça na página 1 com `UserWarning`.
     (ementa, relatório, votos e extrato de ata) sai em
     `inteiro_teor`, salvo com `incluir_inteiro_teor=False`; é
     `None` em quase todos os julgados até 2011, de que o índice do
-    STF não tem o texto. O restante do `_source` da API sai com o
-    nome dela.
+    STF não tem o texto; [`baixar_acordaos()`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.baixar_acordaos) baixa o PDF deles.
+    O restante do `_source` da API sai com o nome dela.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -15712,6 +15763,60 @@ São os números que o portal mostra ao lado dos filtros.
 >>> stf = jus.scraper("stf")
 >>> facetas = stf.listar_facetas("pejotização")
 >>> facetas[facetas["faceta"] == "ministro_facet"]
+```
+
+#### baixar_acordaos(decisoes, diretorio=None, `*`, retomada=None)
+
+Baixa o PDF do inteiro teor de cada linha do [`listar_decisoes()`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes).
+
+Serve sobretudo aos julgados até 2011, em geral sem a coluna
+`inteiro_teor`. O PDF deles costuma ser a imagem das páginas, sem
+texto que se copie: lê-lo por programa pede OCR, que o juscraper não
+faz.
+
+Baixa todas as linhas que recebe, um download por acórdão: filtre antes a
+tabela (para um acórdão só, passe uma linha: `df.head(1)`). A linha
+cujo PDF já está em `diretorio` não faz pedido, e a falha de uma linha
+não interrompe o lote.
+
+Nos acórdãos antigos, o endereço só diz a classe e o número: dois
+acórdãos de mesma classe no mesmo processo (dois `ACO 312 AgR`)
+recebem o mesmo PDF, que é de um deles. Um `UserWarning` diz quais
+são, quando a tabela traz os dois e a coluna `id`.
+
+* **Parâmetros:**
+  * **decisoes** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`listar_decisoes()`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes), inteira ou filtrada, ou
+    tabela com a coluna `inteiro_teor_url`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](reference/stf.html.md#juscraper.courts.stf.client.STFScraper.download_path). O
+    PDF vai para `<diretorio>/acordaos/<classe>_<numero>.pdf` ou,
+    nos endereços com o id do documento, `<id>.pdf`.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetir a chamada pede só as
+    linhas que faltam, que falharam por motivo passageiro ou cujo
+    PDF não está mais no caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `decisoes` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](reference/excecoes.html.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+  * [**ColetaParcialError**](reference/excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, o bloqueio do WAF com linhas por pedir.
+  * [**ExtraAusenteError**](reference/excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – O Playwright não está instalado (extra `juscraper[navegador]`).
+  * [**NavegadorIndisponivelError**](reference/excecoes.html.md#juscraper.core.exceptions.NavegadorIndisponivelError) – Falta o Chromium: rode `playwright install chromium`.
+* **Retorna:**
+  As linhas da entrada com `caminho_acordao` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida` (linha sem `inteiro_teor_url` ou de
+    monocrática), `nao_pdf` ou um motivo de rede de
+    `MOTIVOS_FALHA`, num `UserWarning` ao fim. O
+    primeiro `bloqueio_anti_bot` ou `erro_de_gravacao` encerra o lote, e as linhas
+    seguintes saem com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> df = stf.listar_decisoes("aborto", data_julgamento_fim="31/12/2011", paginas=1)
+>>> df = stf.baixar_acordaos(df[df["inteiro_teor"].isna()].head(5), diretorio="stf")
 ```
 
 #### listar_pecas(processos, `*`, retomada=None)
@@ -15997,6 +16102,20 @@ Base: `DiretorioMixin`, `RetomadaMixin`
 Filtros de `STFScraper.baixar_pecas()`.
 
 #### *field* pecas *: TabelaDeEntrada* *[Required]*
+
+#### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+#### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+### *pydantic model* juscraper.courts.stf.schemas.InputBaixarAcordaosSTF
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `STFScraper.baixar_acordaos()`.
+
+#### *field* decisoes *: TabelaDeEntrada* *[Required]*
 
 #### *field* retomada *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
