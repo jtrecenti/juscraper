@@ -18,6 +18,7 @@ CPOSG_COLUNAS_ORDENADAS = [
     "id_original",
     "processo",
     "status",
+    "outro_sistema",
     "classe",
     "assunto",
     "secao",

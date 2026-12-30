@@ -25,8 +25,10 @@ Os campos da API, conferidos um a um em 18/12/2026 no bundle do app (``formFilte
 - ``sort=dataJulgamento,desc``, a ordem do navegador: a API não aceita um segundo critério
   (``sort=chave,asc`` junto dá HTTP 500). Os empates de data vieram na mesma ordem em duas coletas
   seguidas (231 acórdãos físicos de "dano moral" de 2005, em 19/12/2026).
-- ``orgaoJulgador.in``, ``competencia.in``, ``npuSemFormatacao.equals`` e ``numAntigo.equals`` existem e
-  não são expostos.
+- ``npuSemFormatacao.equals`` (o CNJ, só os dígitos) e ``numAntigo.equals`` (o número antigo dos físicos): os dois
+  acham as mesmas 3 decisões do ``0000051-51.2015.8.17.1290`` (``411707900``) e valem junto com a data
+  (30/12/2026). Uma das 3 não tem data de julgamento, e a busca com data não a traz.
+- ``orgaoJulgador.in`` e ``competencia.in`` existem e não são expostos.
 
 ``relator``, ``classe`` ou ``assunto`` fora da lista dão zero decisões sem erro (a classe pelo nome,
 "Eurico"); em 18/12/2026, nenhuma lista tinha nomes que casassem entre si (1.941 relatores, 800
@@ -58,7 +60,7 @@ from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_tet
 from juscraper.utils.pagination import RespostaJson
 
 from .parse import cjsg_parse, data_julgamento
-from .schemas import InputCJSGTJPE
+from .schemas import DIGITOS_DO_CNJ, InputCJSGTJPE
 
 if TYPE_CHECKING:
     from collections.abc import Hashable
@@ -137,6 +139,8 @@ def build_cjsg_params(inp: InputCJSGTJPE, *, pagina: int, tamanho: int = RESULTS
         "tipoSentenca.in": _TIPOS[inp.tipo_decisao],
         "sort": _ORDEM,
     }
+    numero = inp.numero_processo or ""
+    campo_do_numero = "npuSemFormatacao.equals" if len(numero) == DIGITOS_DO_CNJ else "numAntigo.equals"
     filtros = {
         "pesquisaLivre.contains": inp.pesquisa,
         "dataJulgamento.greaterThanOrEqual": data_usuario_iso(inp.data_julgamento_inicio),
@@ -144,6 +148,7 @@ def build_cjsg_params(inp: InputCJSGTJPE, *, pagina: int, tamanho: int = RESULTS
         "relator.equals": inp.relator,
         "classeCNJ.in": inp.classe,
         "assuntoCNJ.in": inp.assunto,
+        campo_do_numero: numero,
     }
     params.update({nome: valor for nome, valor in filtros.items() if valor})
     return params

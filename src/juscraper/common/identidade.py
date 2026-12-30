@@ -93,8 +93,9 @@ _SO_TURMAS_RECURSAIS = {"segundo_grau": False, "turmas_recursais": True}
 #: gravada antes da entrada não os traz: :func:`atualizar_busca_gravada` os completa antes da comparação.
 #: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
 CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
-    # O TJRS só procurava na ementa até a 0.7.0.
-    ("TJRS", "cjsg"): {"buscar_em": "ementa"},
+    # O TJRS só procurava na ementa até a 0.7.0, e nem ele nem o TJPE filtravam pelo número do processo.
+    ("TJRS", "cjsg"): {"buscar_em": "ementa", "numero_processo": None},
+    ("TJPE", "cjsg"): {"numero_processo": None},
     # O TJSC não tinha filtro de tipo até a #1332: vinham todos, em páginas de 10.
     ("TJSC", "cjsg"): {"tipo_documento": None, "tamanho_pagina": 10, **_AS_DUAS_INSTANCIAS},
     # O TRF3 buscava só no tribunal; as ``base`` das turmas recursais estão em :data:`CAMPOS_TROCADOS`.

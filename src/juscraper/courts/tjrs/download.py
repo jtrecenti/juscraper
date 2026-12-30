@@ -37,8 +37,15 @@ PERFIL_CJSG = "cjsg"
 #: Valor de ``conteudo_busca`` (as opções do formulário) para cada ``buscar_em``.
 _CONTEUDO_BUSCA = {"ementa": "ementa_completa", "inteiro_teor": "documento_text"}
 
+#: Dígitos do número CNJ; o do Themis tem 11.
+_DIGITOS_DO_CNJ = 20
+
 #: Mês da primeira decisão do eproc vista no portal (julgada em 27/03/2019).
 _INICIO_DO_EPROC = date(2019, 3, 1)
+
+#: O primeiro mês com volume normal de datas de publicação. Em 27/12/2026, a busca tinha 1.350.079 decisões julgadas
+#: até 2004 e 2.487 publicadas até 2004; em fevereiro de 2005, 5.108 publicadas, e em março, 17.717.
+_INICIO_DAS_PUBLICACOES = date(2005, 3, 1)
 
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
@@ -60,7 +67,9 @@ def build_cjsg_inner_payload(inp: InputCJSGTJRS, pagina_1based: int) -> dict:
         "realizando_pesquisa": "1",
         "pagina_atual": str(pagina_1based),
         "start": "0",
-        "q_palavra_chave": inp.pesquisa,
+        # O asterisco sozinho vai como a busca sem termo: o portal o procura como caractere, e sem datas ele dá zero,
+        # sem erro. Com novembro de 2025, os dois trazem as mesmas 67.402 decisões (27 e 30/12/2026).
+        "q_palavra_chave": "" if inp.pesquisa.strip() == "*" else inp.pesquisa,
         "conteudo_busca": _CONTEUDO_BUSCA[inp.buscar_em],
         "filtroComAExpressao": "",
         "filtroComQualquerPalavra": "",
@@ -73,7 +82,7 @@ def build_cjsg_inner_payload(inp: InputCJSGTJRS, pagina_1based: int) -> dict:
         "assuntoCnj": inp.assunto or "-1",
         "data_julgamento_de": inp.data_julgamento_inicio or "",
         "data_julgamento_ate": inp.data_julgamento_fim or "",
-        "filtroNumeroProcesso": "",
+        "filtroNumeroProcesso": inp.numero_processo or "",
         "data_publicacao_de": inp.data_publicacao_inicio or "",
         "data_publicacao_ate": inp.data_publicacao_fim or "",
         "facet": "on",
@@ -188,6 +197,36 @@ def _avisar_do_eproc(inp: InputCJSGTJRS) -> None:
     )
 
 
+def _avisar_do_numero_do_themis(inp: InputCJSGTJRS) -> None:
+    """Avisa que o CNJ não acha a decisão do Themis, que o portal guarda com o número antigo.
+
+    O CNJ do eproc do TJRS começa em 5. Em 30/12/2026, ``0091615-08.2016.8.21.7000`` dava zero, e o número antigo
+    dele, ``70068814219``, as duas decisões.
+    """
+    numero = inp.numero_processo
+    if numero is None or len(numero) != _DIGITOS_DO_CNJ or numero.startswith("5"):
+        return
+    avisar(
+        "TJRS cjsg: o número pedido não começa em 5, como os do eproc, e pode ser de um processo do Themis, o sistema "
+        "anterior, que o portal só acha pelo número antigo (como 70068814219). O resultado vazio não quer dizer que o "
+        "processo não está na busca: procure o CNJ entre aspas em pesquisa, com buscar_em=\"inteiro_teor\", ou passe o "
+        "número antigo em numero_processo."
+    )
+
+
+def _avisar_da_publicacao(inp: InputCJSGTJRS) -> None:
+    """Avisa que o filtro por data de publicação deixa de fora as decisões antigas, que não têm essa data."""
+    # A busca só com o fim chega aqui com o início preenchido (01/01/1990).
+    inicio = ler_data_usuario(inp.data_publicacao_inicio)
+    if inicio is None or inicio >= _INICIO_DAS_PUBLICACOES:
+        return
+    avisar(
+        "TJRS cjsg: quase nenhuma decisão anterior a março de 2005 tem data de publicação no portal, e o filtro por "
+        "ela as deixa de fora: até 2004, eram 1.350.079 julgadas e só 2.487 com publicação (27/12/2026). Para esse "
+        "período, use data_julgamento_inicio e data_julgamento_fim."
+    )
+
+
 def cjsg_download_manager(
     inp: InputCJSGTJRS,
     *,
@@ -218,6 +257,8 @@ def cjsg_download_manager(
             anteriores.
     """
     _avisar_do_eproc(inp)
+    _avisar_do_numero_do_themis(inp)
+    _avisar_da_publicacao(inp)
 
     # As listas são lidas antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
     conferido = functools.cache(lambda: conferir_opcoes(inp, request_fn, catalogos or CatalogosLidos()))

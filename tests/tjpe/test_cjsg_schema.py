@@ -14,6 +14,7 @@ from juscraper.courts.tjpe.schemas import InputCJSGTJPE
         {"classe": "198"},
         {"relator": "Fulano"},
         {"assunto": "10433"},
+        {"numero_processo": "0000051-51.2015.8.17.1290"},
         {"data_julgamento_inicio": "01/01/2025"},
         {"data_julgamento_fim": "31/01/2025"},
     ],

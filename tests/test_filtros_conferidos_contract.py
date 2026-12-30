@@ -599,7 +599,7 @@ def test_zero_do_falcao_com_nome_fora_da_lista_avisa_uma_vez(busca_inteira, tmp_
     with pytest.warns(UserWarning, match="a busca não trouxe nada, e prioridade 'Puérpera'") as avisos:
         _FALCAO.fazer(prioridade="Puérpera", **argumentos)
 
-    assert len(avisos) == 1
+    assert sum("a busca não trouxe nada" in str(aviso.message) for aviso in avisos) == 1
 
 
 @responses.activate

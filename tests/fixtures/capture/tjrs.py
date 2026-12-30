@@ -77,11 +77,9 @@ def _minificar(raw: bytes, *, cortar_texto: bool = True) -> dict:
 
 
 def _fetch(
-    session: requests.Session, pesquisa: str, pagina: int, numero_processo: str = "", **filtros: Any
+    session: requests.Session, pesquisa: str, pagina: int, **filtros: Any
 ) -> bytes:
     payload = build_cjsg_inner_payload(InputCJSGTJRS(pesquisa=pesquisa, **filtros), pagina)
-    # O formulário filtra pelo número do processo; o ``cjsg`` não expõe o filtro.
-    payload["filtroNumeroProcesso"] = numero_processo
     data = {
         "action": "consultas_solr_ajax",
         "metodo": "buscar_resultados",
