@@ -9,6 +9,7 @@ from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from juscraper.common.avisos import avisar
+from juscraper.common.contagem_previa import anotar_total, contando
 from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.common.texto import chave_do_magistrado, e_codigo
 from juscraper.core.corpo_json import corpo_json_objeto
@@ -675,7 +676,12 @@ class ColetaDoCjsg:
         paginas = self.inp.paginas_normalizadas
         if coleta_completa_ate_o_fim(retomada, paginas, TETO_PAGINAS):
             return []
-        return self._baixar_busca(self._abrir(competencia, self._anos(), retomada), retomada, paginas)
+        inicio, fim = self._anos()
+        busca = self._abrir(competencia, (inicio, fim), retomada)
+        if contando() and inicio != fim:  # sem a ressalva do teto: a coleta completa divide a busca por ano
+            anotar_total(busca.total)
+            return []
+        return self._baixar_busca(busca, retomada, paginas)
 
     def _baixar_inteira(self, competencia: str, retomada: Retomada | None) -> list[dict[str, Any]]:
         """Todas as páginas da competência, numa busca só ou, acima do teto, numa por ano."""

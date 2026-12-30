@@ -14,8 +14,10 @@ from functools import partial
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 from ...common.avisos import avisar
+from ...common.contagem_previa import anotar_total, contando
 from ...common.selecao import Paginas, maior_pagina, menor_pagina, paginas_no_intervalo
 from ...common.sob_demanda import tqdm
+from ...core.exceptions import PaginaInesperadaError
 from ...core.intervalo import IntervaloEntrePedidos
 from .chaves import PaginaGravada
 from .conferencia import ConferenciaDePaginas, ItensDaPagina
@@ -240,6 +242,9 @@ def baixar_paginas_pedidas(
 
     Sem ``repasse``, a busca inteira que traz o mesmo item em duas páginas emite um ``UserWarning``,
     na sessão que baixa a última página: a pasta já completa volta sem ele.
+
+    Com ``count_only=True`` (:mod:`~juscraper.common.contagem_previa`), a página que abre a busca só dá o total: as
+    ``paginas`` não são baixadas, e o retorno é vazio.
     """
     pagina_1, retomada, teto = opcoes.pagina_1, opcoes.retomada, opcoes.teto
     if isinstance(contagem, Contagem) and pagina_1 is None:
@@ -270,6 +275,21 @@ def _ler_contagem(contagem: Contagem | Callable[[_Pagina], Contagem], aberta: _P
     return contagem if isinstance(contagem, Contagem) else contagem(aberta)
 
 
+def _anotar(lida: Contagem, tribunal: str, teto: int | None) -> None:
+    """Entrega o total da busca ao ``count_only``, um máximo se ela passa do ``teto``; a página sem total levanta."""
+    if lida.n_resultados is None:
+        raise PaginaInesperadaError(
+            f"{tribunal}: a página de resultados não traz o total da busca, que count_only=True devolve.",
+            tribunal=tribunal,
+            etapa="contagem",
+        )
+    if teto is not None and lida.n_pags > teto:
+        ressalva = f"O {tribunal} só entrega {_as_primeiras_paginas(teto)} de uma busca, e esta tem {lida.n_pags}."
+        anotar_total(lida.n_resultados, "maximo", ressalva)
+    else:
+        anotar_total(lida.n_resultados)
+
+
 @dataclass
 class _Laco(Generic[_Pagina]):
     """Uma chamada de :func:`baixar_paginas_pedidas`: as páginas que faltam, na ordem do pedido, e as baixadas."""
@@ -293,6 +313,9 @@ class _Laco(Generic[_Pagina]):
             inicial = menor_pagina(self.paginas)
             aberta = self.pedir(inicial)
         lida = _ler_contagem(contagem, aberta)
+        if contando():
+            _anotar(lida, opcoes.tribunal, opcoes.teto)
+            return
         if opcoes.ha_mais is not None:
             self._recusar_as_garantidas_alem_do_teto(lida)
         n_pags = _limitar_ao_teto(self.paginas, lida.n_pags, opcoes.teto, tribunal=opcoes.tribunal)

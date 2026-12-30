@@ -7,6 +7,7 @@ from typing import Annotated, Literal, Self
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from ...schemas import (
+    CountOnlyMixin,
     DataPublicacaoMixin,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -41,7 +42,7 @@ ORGAOS_POR_INSTANCIA_E_AREA: dict[tuple[str, str], frozenset[str]] = {
 _CODIGO_DA_INSTANCIA: dict[Instancia, str] = {"segundo_grau": "15", "turma_recursal": "151"}
 
 
-class InputCJSGTJGO(SearchBase, InstanciasMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTJGO(SearchBase, InstanciasMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJGOScraper.cjsg`."""
 
     # O formulário filtra só pela data de publicação; ``data_julgamento_*`` cai no

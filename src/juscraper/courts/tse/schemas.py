@@ -28,7 +28,7 @@ from ...schemas import (
 )
 from ...schemas.cjsg import TipoDaDecisao, exigir_algum_criterio
 from ...schemas.lote import IdsDoLote, Recusa, nao_e_colecao
-from ...schemas.mixins import DiretorioMixin, RetomadaMixin
+from ...schemas.mixins import CountOnlyMixin, DiretorioMixin, RetomadaMixin
 
 TRIBUNAIS = (
     "tse",
@@ -73,7 +73,7 @@ _TIPOS_DECISAO = Opcoes(
 )
 
 
-class InputCJSGTSE(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
+class InputCJSGTSE(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TSEScraper.cjsg`; viram cláusulas da consulta Elasticsearch que o portal envia."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
