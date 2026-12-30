@@ -158,6 +158,7 @@ Tabelas geradas em 2026-12-29.
 | Datajud | `listar_processos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | Datajud | `contar_processos` | Funcionando | 2026-12-27 | 2027-01-26 |
 | Falcão | `listar_decisoes` | Funcionando | 2026-12-27 | 2027-01-26 |
+| Falcão | `contar_por_tribunal` | Não verificado | - | - |
 | JusBR | `cpopg` | Não verificado | - | - |
 | JusBR | `download_documents` | Não verificado | - | - |
 | PDPJ | `existe` | Não verificado | - | - |
