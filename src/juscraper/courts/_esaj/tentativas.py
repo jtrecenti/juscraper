@@ -46,6 +46,11 @@ TENTATIVAS = 5
 # logo, sem 60 s por tentativa.
 TIMEOUT = (10, 60)
 
+# Teto, em segundos, da pausa entre dois pedidos do mesmo processo, que dependem da sessão que o abriu e do cursor das
+# movimentações: em 29/12/2026, o cursor valia depois de 60 s parado, e mais que isso não foi medido. A pausa entre
+# processos não tem teto, porque a busca seguinte reabre a sessão.
+PAUSA_NO_PROCESSO = 60.0
+
 # Aviso que o e-SAJ devolve, no lugar do resultado, quando recebe buscas ao
 # mesmo tempo na mesma sessão, ou, em alguns tribunais, em sequência rápida
 # (ver docs/condutas-dos-sistemas.md). O bloqueio passa em alguns segundos.

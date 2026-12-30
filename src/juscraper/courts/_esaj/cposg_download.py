@@ -25,8 +25,8 @@ from .processo import (
     paginas_movimentacoes,
     partir_no_container,
 )
+from .tentativas import PAUSA_NO_PROCESSO, com_novas_tentativas, verificar_bloqueio
 from .tentativas import TIMEOUT as _TIMEOUT
-from .tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
     from ...core.intervalo import IntervaloEntrePedidos
@@ -70,9 +70,9 @@ def baixar_cposg(
     A sessão, a raiz da consulta e a pausa são as de ``raspador``. Com
     ``na_retomada``, cada processo vai para a pasta como
     ``na_retomada.tabela_do_processo`` (:func:`~juscraper.courts._esaj.falhas_processo.baixar_processos`).
-    Cada processo começa a ``sleep_time`` ou mais do fim do anterior pelo
-    ``intervalo_entre_pedidos`` do raspador, que separa também as chamadas
-    seguidas. Com ``baixar_movimentacoes=False``, a página fica como a busca a
+    Cada pedido, também dentro do mesmo processo, sai a ``sleep_time`` ou mais
+    do fim do anterior pelo ``intervalo_entre_pedidos`` do raspador, que separa
+    também as chamadas seguidas. Com ``baixar_movimentacoes=False``, a página fica como a busca a
     traz, sem os pedidos da lista de movimentações.
 
     Returns:
@@ -145,7 +145,9 @@ def _completar_documentos(
     de ``listados``, os das tentativas anteriores, é falha passageira
     (:func:`~juscraper.courts._esaj.processo.conferir_busca_refeita`).
     """
-    get = partial(_get, raspador.session)
+    # Um processo custa vários pedidos (uma página a cada cinco movimentações): a pausa separa pedidos, não processos.
+    pausa = min(raspador.sleep_time, PAUSA_NO_PROCESSO)
+    get = raspador.intervalo_entre_pedidos.em_cada(pausa, partial(_get, raspador.session))
     tribunal = raspador.TRIBUNAL_NAME
     processos = buscar_processos(
         get, raspador.url_cposg, format_cnj(id_clean), tribunal, verificar_bloqueio,
