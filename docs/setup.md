@@ -123,8 +123,8 @@ jusbr = jus.scraper("jusbr")
 jusbr.auth_govbr()
 ```
 
-Se nenhum navegador for encontrado, informe o caminho do programa em
-`auth_govbr(navegador=...)`. O token fica guardado em
+Se nenhum navegador for encontrado (`NavegadorIndisponivelError`), instale um
+deles ou informe o caminho do programa em `auth_govbr(navegador=...)`. O token fica guardado em
 `~/.config/juscraper/pdpj_token.json` (ou em `$XDG_CONFIG_HOME/juscraper/`),
 num arquivo que só o seu usuário pode ler. Depois disso, novas instâncias do
 JusBR e do PDPJ carregam o token sem pedir outro login. Quando o portal fornece
@@ -241,6 +241,11 @@ Antes de contar com ele, considere que:
 - **Precisa de janela.** Como o `auth_govbr()`, só funciona num computador
   com o Chrome (ou o Chromium, ou o Edge) instalado e uma tela. Não roda no
   Google Colab nem em CI.
+- **Sem navegador, o erro diz o que instalar.** Quando não há Chrome, Chromium
+  nem Edge no computador, ou o `navegador=` informado não existe, a coleta
+  levanta `NavegadorIndisponivelError`, e não um bloqueio: o portal não
+  bloqueou nada. Instalado o navegador, repita a chamada. Vale também para o
+  `auth_govbr()`.
 - **O CAPTCHA decide a cada vez.** O resultado depende do navegador, do
   endereço IP e do volume de pedidos, e pode mudar sem aviso. O teste foi feito
   numa conexão residencial no Brasil.

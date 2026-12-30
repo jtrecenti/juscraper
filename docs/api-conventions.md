@@ -2961,6 +2961,10 @@ erro, qualquer que seja o método:
     quebrada);
   - o Chromium do Playwright, ou uma biblioteca do sistema de que ele precisa,
     por instalar (`NavegadorIndisponivelError`, no STF e no TJPE);
+  - o Chrome, o Chromium ou o Edge que gera o token do CAPTCHA, ausente do
+    computador, ou o `navegador=` informado que não existe (o mesmo erro, no
+    `cjsg` do TSE e do TJGO, no `baixar_acordao` e no `baixar_acordaos` do
+    TJGO e no `cpopg` e no `vinculos` do TJMS);
   - uma pasta de `retomada=` recusada.
 
   O 401 e o login que falhou carregam as falhas dos itens anteriores numa
@@ -2972,7 +2976,11 @@ erro, qualquer que seja o método:
   `retomada=` e algo gravado, ele vem como `ColetaParcialError`, dizendo
   para repetir a chamada. O `NavegadorIndisponivelError` também: instalado o
   navegador, a mesma chamada baixa o que falta. Num lote sem `retomada=`, as
-  linhas já consultadas se perdem, como no `ImportError`.
+  linhas já consultadas se perdem, como no `ImportError`. No TSE e no TJMS, o
+  token é pedido já no primeiro item, e não há linha anterior a perder; no
+  `baixar_acordaos` do TJGO, que só pede token para o arquivo que a sessão não
+  listou, perde-se a tabela, mas os PDFs baixados ficam na pasta de destino e
+  não são pedidos de novo.
 - **HTTP 401 nos outros raspadores.** Nos outros raspadores, o HTTP 401 é a
   sessão que o próprio portal abre (o captcha do TJMG), e não uma
   credencial: é uma falha do item como qualquer outro status (`http_401`).

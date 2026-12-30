@@ -37,7 +37,8 @@ class TJMSScraper(  # pylint: disable=too-many-ancestors
     seguintes e fecha com ``close()``, na saída de ``with jus.scraper("tjms")
     as tjms:`` ou no fim do processo. Os processos vêm por pedidos HTTP
     comuns. Precisa de um desses navegadores instalado e de um computador com
-    tela. Ver :mod:`juscraper.courts._esaj.recaptcha`.
+    tela; sem navegador, ou com o ``navegador`` informado inexistente, os dois métodos levantam
+    :class:`~juscraper.core.exceptions.NavegadorIndisponivelError`. Ver :mod:`juscraper.courts._esaj.recaptcha`.
     O PDF da sentença sai de ``baixar_sentenca``.
 
     Args:

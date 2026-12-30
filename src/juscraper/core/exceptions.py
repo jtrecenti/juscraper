@@ -277,21 +277,23 @@ class TxtcaptchaAusenteError(ExtraAusenteError, RuntimeError):
 
 
 class NavegadorIndisponivelError(_RecriaSemInit, RuntimeError):
-    """Falta instalar o Chromium do Playwright, que obtém o cookie do AWS WAF, ou uma biblioteca de que ele precisa.
+    """Falta na máquina o navegador de que a coleta precisa, ou uma biblioteca dele; a mensagem diz o que instalar.
 
-    O extra ``juscraper[navegador]`` traz só o pacote. O portal não bloqueou
-    nada; como o :class:`ExtraAusenteError`, propaga, porque nenhuma consulta
-    seguinte passaria.
+    É o Chromium do Playwright, que obtém o cookie do AWS WAF (o extra
+    ``juscraper[navegador]`` traz só o pacote), ou o Chrome, Chromium ou Edge
+    da máquina, que gera os tokens de CAPTCHA e faz o login pelo gov.br. O
+    portal não bloqueou nada; como o :class:`ExtraAusenteError`, propaga,
+    porque nenhuma consulta seguinte passaria.
 
     Attributes:
-        tribunal: Sigla do tribunal que precisou do navegador.
+        tribunal: Sigla do tribunal que precisou do navegador, ou ``None``
+            quando o uso não é de um tribunal só (o login pelo gov.br).
     """
 
-    def __init__(self, tribunal: str, falta: str, comando: str, complemento: str = "") -> None:
-        """Monta a mensagem com o que ``falta`` e o ``comando`` que o instala; ``complemento`` vai no fim."""
+    def __init__(self, mensagem: str, *, tribunal: str | None = None) -> None:
+        """Guarda o ``tribunal``; a ``mensagem`` diz o que falta e como instalar."""
         self.tribunal = tribunal
-        mensagem = f"{tribunal}: a obtenção do cookie do AWS WAF precisa {falta}. Rode `{comando}`."
-        super().__init__(f"{mensagem} {complemento}" if complemento else mensagem)
+        super().__init__(mensagem)
 
 
 class BotChallengeBlockedError(_RecriaSemInit):

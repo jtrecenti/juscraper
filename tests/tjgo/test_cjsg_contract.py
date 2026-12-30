@@ -182,7 +182,7 @@ def test_a_pagina_1_incompleta_nao_e_reprovada():
 
 @responses.activate
 def test_falha_do_chrome_levanta_antes_de_pedir_a_busca(mocker):
-    """O Chrome que não dá o token (desafio, janela fechada, navegador ausente) para a coleta, sem POST."""
+    """O Chrome que não dá o token (desafio, janela fechada) para a coleta, sem POST."""
 
     def sem_token() -> str:
         raise TokenDoCaptchaError(TURNSTILE_DO_TJGO, "prazo esgotado")
