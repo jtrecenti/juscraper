@@ -94,7 +94,7 @@ def test_cada_hit_vira_uma_linha_com_o_numero_a_classe_e_o_orgao_nos_nomes_dos_t
     resposta = _single_page()
     sources = [hit["_source"] for hit in resposta["hits"]["hits"]]
 
-    df = parse_datajud_api_response(resposta)
+    df = parse_datajud_api_response(resposta, mostrar_movs=False)
 
     assert df.columns.tolist() == list(_linha(sources[0]))
     assert df.to_dict("records") == [_linha(source) for source in sources]

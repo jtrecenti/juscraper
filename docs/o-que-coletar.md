@@ -212,7 +212,7 @@ Os métodos que baixam arquivos:
 
 Algumas bases do Conselho Nacional de Justiça (CNJ) juntam dados de todos os tribunais do país:
 
-- **DataJud**: os dados básicos (classe, assunto, datas, movimentações) dos processos de todos os tribunais. O acesso usa a chave pública que o CNJ divulga, e o juscraper já vem com ela.
+- **DataJud**: os dados básicos (classe, assunto, datas, movimentações) dos processos de todos os tribunais. O acesso usa a chave pública que o CNJ divulga, e o juscraper já vem com ela. Com `mostrar_movs=True`, os movimentos vêm numa lista dentro de cada processo, e `tabela_movimentos` os abre numa tabela com uma linha por movimento, que diz se o ato é de magistrado ou de serventuário.
 - **PDPJ** e **Jus.br**: a consulta processual nacional, com documentos. Pedem login no gov.br ([como fazer](setup.md#login-no-jusbr-e-no-pdpj)).
 - **Comunica**: as intimações e outras comunicações publicadas pelos tribunais.
 - **Falcão**: a jurisprudência da Justiça do Trabalho.
