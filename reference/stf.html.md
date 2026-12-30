@@ -4,9 +4,9 @@ Referência completa do raspador do STF. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.stf.client.STFScraper
 
-Base: `AudienciasSTFMixin`, `AcompanhamentoSTFMixin`
+Base: `AudienciasSTFMixin`, `AcompanhamentoSTFMixin`, `PublicacoesMixin`
 
-Raspador do STF: a jurisprudência, os PDFs dos acórdãos, o acompanhamento processual e as peças dos autos.
+Raspador do STF: jurisprudência, PDFs dos acórdãos, acompanhamento, peças, audiências e publicações.
 
 #### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, download_path=None, \*\*kwargs)
 
@@ -184,6 +184,87 @@ em 27/12/2026, com 52 audiências.
 >>> stf = jus.scraper("stf")
 >>> audiencias = stf.listar_audiencias()
 >>> transcricoes = audiencias[audiencias["documento"].str.contains("Transcri", na=False)]
+```
+
+#### listar_estatisticas(serie='movimento')
+
+Lista as estatísticas oficiais do STF por ano, uma série por chamada, num pedido só.
+
+* **Parâmetros:**
+  **serie** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'movimento'* *,*  *'classes'* *,*  *'controle_concentrado'* *]*) – `movimento` traz os processos recebidos, distribuídos e julgados
+  e os acórdãos publicados desde 1940; `classes`, os processos de cada
+  classe, de 1990 a 2020; `controle_concentrado`, as ADI, ADC, ADO e
+  ADPF autuadas, baixadas e decididas desde 1988, e o resultado das
+  decisões finais desde 2000.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+Os números são os que o STF publicou, sem conta nem correção, e cada série
+tem limites próprios, descritos na [página do STF](../stf.html): o arquivo do
+movimento não traz 2020 a 2023, e as séries não batem entre si. O mesmo
+raspador não baixa de novo o arquivo que já baixou.
+
+* **Levanta:**
+  * **ValidationError** – `serie` que não existe.
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – O site respondeu outra coisa no lugar do arquivo,
+        o arquivo mudou de formato ou uma soma dele não confere.
+  * [**requests.HTTPError**](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError) – O arquivo não está mais no endereço.
+* **Retorna:**
+  *Uma linha por número* –
+
+  `ano`, `indicador` (`recebidos`,
+  : `distribuidos`…), `classe` (vazia em `movimento`),
+    `resultado` (só em `decisoes_finais_por_resultado`), `n` e
+    `ano_em_curso`, que é `True` no ano que ainda corria quando o STF
+    gerou o arquivo e por isso está incompleto. O número que o STF deixou
+    em branco não tem linha.
+* **Parâmetros:**
+  **serie** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'movimento'* *,*  *'classes'* *,*  *'controle_concentrado'* *]*)
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> movimento = stf.listar_estatisticas()
+>>> movimento.pivot(index="ano", columns="indicador", values="n")
+```
+
+#### listar_informativos()
+
+Lista os julgados de todos os Informativos do STF, desde o nº 1, de agosto de 1995.
+
+Vem da planilha que o STF publica, num pedido só (cerca de 9 MB). O mesmo
+raspador não a baixa de novo; para ver um informativo que saiu depois,
+crie outro. Os filtros ficam por conta do pandas, como no exemplo.
+
+* **Levanta:**
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – O site respondeu outra coisa no lugar da planilha,
+        ou ela mudou de formato.
+  * [**requests.HTTPError**](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError) – O arquivo não está mais no endereço.
+* **Retorna:**
+  *Uma linha por julgado, do informativo mais novo para o mais antigo* –     `informativo` (o número), `processo` (`"ADI 2945"`), `classe`,
+  `numero`, `incidente_julgamento` (`AgR`, `MC`), `uf`,
+  `data_julgamento`, `relator`, `relator_acordao`,
+  `orgao_julgador`, `tipo_julgamento` (`Presencial` ou
+  `Virtual`), `situacao_julgamento`, `titulo`, `tese`,
+  `resumo`, `noticia`, `noticia_completa`, `ramo_direito`,
+  `materia`, `repercussao_geral`, `tema_repercussao_geral`,
+  `legislacao`, `ods`, `covid_19` e `observacao`. O mesmo
+  processo aparece em mais de uma linha quando saiu em mais de um
+  informativo. `resumo` só há nos mais novos.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> informativos = stf.listar_informativos()
+>>> penais = informativos[informativos["ramo_direito"].str.contains("Direito Penal", na=False)]
 ```
 
 #### *property* session *: [Session](https://requests.readthedocs.io/en/latest/api/#requests.Session)*
@@ -725,6 +806,22 @@ Filtros de `STFScraper.baixar_acordaos()`.
 Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 
 #### *field* diretorio *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | Path | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+### *pydantic model* juscraper.courts.stf.schemas.InputListarEstatisticasSTF
+
+Base: `EntradaEstrita`
+
+Filtros de `STFScraper.listar_estatisticas()`.
+
+#### *field* serie *: Literal['movimento', 'classes', 'controle_concentrado']* *= 'movimento'*
+
+`movimento` é o total do tribunal por ano; `classes`, o de cada classe; `controle_concentrado`, o das ADI, ADC, ADO e ADPF.
+
+### *pydantic model* juscraper.courts.stf.schemas.InputListarInformativosSTF
+
+Base: `EntradaEstrita`
+
+Filtros de `STFScraper.listar_informativos()`: nenhum, porque a planilha vem inteira.
 
 ### *pydantic model* juscraper.courts.stf.audiencias_schemas.InputListarAudienciasSTF
 

@@ -494,7 +494,8 @@ documentos:</p>
 <ul class="simple">
 <li><p><strong>Os nomes.</strong> <code class="docutils literal notranslate"><span class="pre">decisoes</span></code> é o nome que o STF dá às monocráticas. <code class="docutils literal notranslate"><span class="pre">acordaos</span></code> e
 <code class="docutils literal notranslate"><span class="pre">decisoes</span></code> são também os valores de <code class="docutils literal notranslate"><span class="pre">base</span></code>. As súmulas e os informativos só são
-contados: <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> não os traz. As súmulas não têm classe no índice, e os
+contados: <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> não os traz. A lista dos informativos vem do
+<code class="docutils literal notranslate"><span class="pre">listar_informativos</span></code>, descrito mais abaixo. As súmulas não têm classe no índice, e os
 informativos não têm data de publicação: com esses filtros, a contagem deles sai <code class="docutils literal notranslate"><span class="pre">0</span></code>
 (conferido em 26/12/2026 com “aposentadoria”: 15 súmulas sem filtro, e nenhuma com
 <code class="docutils literal notranslate"><span class="pre">classe=&quot;RE&quot;</span></code>).</p></li>
@@ -887,6 +888,98 @@ com “Documento de acesso restrito”, <code class="docutils literal notranslat
 cada um. <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> (1 segundo) é o intervalo mínimo entre dois pedidos.</p></li>
 </ul>
 </section>
+<section id="informativos">
+<h2>Informativos<a class="headerlink" href="#informativos" title="Link para este cabeçalho">¶</a></h2>
+<p>O Informativo STF é o resumo periódico dos julgamentos que o tribunal considera
+mais relevantes. <code class="docutils literal notranslate"><span class="pre">listar_informativos</span></code> traz a planilha oficial, com todos os
+julgados desde o nº 1, de agosto de 1995: em 27/12/2026, eram 11.674, até o
+nº 1.241.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
+<span class="n">informativos</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_informativos</span><span class="p">()</span>
+
+<span class="c1"># Repercussão geral em Direito Tributário, julgada desde 2020</span>
+<span class="n">recente</span> <span class="o">=</span> <span class="n">informativos</span><span class="p">[</span><span class="s2">"data_julgamento"</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Timestamp</span><span class="p">(</span><span class="s2">"2020-01-01"</span><span class="p">)</span><span class="o">.</span><span class="n">date</span><span class="p">()</span>
+<span class="n">tributario</span> <span class="o">=</span> <span class="n">informativos</span><span class="p">[</span><span class="s2">"ramo_direito"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"Tributário"</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">informativos</span><span class="p">[</span><span class="n">recente</span> <span class="o">&amp;</span> <span class="n">tributario</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">informativos</span><span class="p">[</span><span class="s2">"repercussao_geral"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"Sim"</span><span class="p">)]</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>É uma seleção.</strong> O tribunal escolhe o que entra. A planilha serve para achar
+julgados importantes por tema, e não para contar decisões.</p></li>
+<li><p><strong>Um pedido.</strong> O arquivo tem cerca de 9 MB. O raspador o guarda enquanto existe;
+para ver um informativo novo, crie outro raspador.</p></li>
+<li><p><strong>O texto.</strong> <code class="docutils literal notranslate"><span class="pre">noticia_completa</span></code> traz a notícia com o resumo, a legislação e as
+notas; <code class="docutils literal notranslate"><span class="pre">noticia</span></code>, só a notícia. O <code class="docutils literal notranslate"><span class="pre">resumo</span></code> separado só existe nos informativos
+mais novos (3.212 das 11.674 linhas). O Excel não guarda mais de 32.767 letras por célula, e
+os textos que chegam a esse tamanho vêm cortados pelo STF.</p></li>
+<li><p><strong>O que falta na fonte.</strong> Onze números não estão na planilha (124, 139, 154, 169,
+184, 199, 420, 447, 653, 683 e 685), e um julgado está sem data (RE 1.417.155).
+O mesmo processo pode aparecer em vários informativos.</p></li>
+</ul>
+</section>
+<section id="estatisticas-oficiais">
+<h2>Estatísticas oficiais<a class="headerlink" href="#estatisticas-oficiais" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">listar_estatisticas</span></code> traz os números que o STF publica por ano, uma série por
+chamada, com uma linha para cada número:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">serie</span></code></p></th>
+<th class="head"><p>O que conta</p></th>
+<th class="head"><p>Período</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">indicador</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">movimento</span></code> (padrão)</p></td>
+<td><p>O tribunal inteiro</p></td>
+<td><p>1940 a 2019</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">recebidos</span></code>, <code class="docutils literal notranslate"><span class="pre">distribuidos</span></code>, <code class="docutils literal notranslate"><span class="pre">acordaos_publicados</span></code>; até 2007, <code class="docutils literal notranslate"><span class="pre">julgamentos</span></code>; desde 2008, <code class="docutils literal notranslate"><span class="pre">julgados_monocraticos</span></code> e <code class="docutils literal notranslate"><span class="pre">julgados_colegiados</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">classes</span></code></p></td>
+<td><p>Cada classe processual</p></td>
+<td><p>1990 a 2020</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">protocolados</span></code>, <code class="docutils literal notranslate"><span class="pre">registrados_presidencia</span></code>, <code class="docutils literal notranslate"><span class="pre">distribuidos</span></code>, <code class="docutils literal notranslate"><span class="pre">julgamentos</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">controle_concentrado</span></code></p></td>
+<td><p>ADI, ADC, ADO e ADPF</p></td>
+<td><p>1988 a 2025</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">autuados</span></code>, <code class="docutils literal notranslate"><span class="pre">baixados</span></code>, <code class="docutils literal notranslate"><span class="pre">decisoes_finais</span></code>; desde 2000, <code class="docutils literal notranslate"><span class="pre">decisoes_finais_por_resultado</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">movimento</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_estatisticas</span><span class="p">()</span>
+<span class="n">movimento</span><span class="o">.</span><span class="n">pivot</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s2">"ano"</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"indicador"</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="s2">"n"</span><span class="p">)</span>
+
+<span class="n">controle</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_estatisticas</span><span class="p">(</span><span class="s2">"controle_concentrado"</span><span class="p">)</span>
+<span class="n">controle</span><span class="p">[</span><span class="n">controle</span><span class="p">[</span><span class="s2">"indicador"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"decisoes_finais_por_resultado"</span><span class="p">]</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>O ano incompleto.</strong> <code class="docutils literal notranslate"><span class="pre">ano_em_curso</span></code> é <code class="docutils literal notranslate"><span class="pre">True</span></code> no ano que ainda corria quando o STF
+gerou o arquivo. Em 27/12/2026, eram 2024 no movimento (só os primeiros meses) e
+2025 no controle concentrado (até 06/12/2025). Tire essas linhas de uma série anual.</p></li>
+<li><p><strong>O buraco de 2020 a 2023.</strong> O arquivo do movimento passa de 2019 para 2024. Para
+2020, a série <code class="docutils literal notranslate"><span class="pre">classes</span></code> tem os números.</p></li>
+<li><p><strong>As séries não batem entre si.</strong> Em 2007, os distribuídos são 112.938 no movimento
+e 112.812 na soma das classes. Em 2019, são 87.595 e 42.310: nesse ano, o movimento parece
+somar os processos registrados à Presidência (45.306), que nos outros anos ficam de fora.
+Use uma série só em cada comparação.</p></li>
+<li><p><strong>O que cada tabela conta.</strong> Em 2008, o movimento troca <code class="docutils literal notranslate"><span class="pre">julgamentos</span></code> por julgados
+monocráticos e colegiados, e a soma dos dois não continua a série antiga.
+<code class="docutils literal notranslate"><span class="pre">decisoes_finais_por_resultado</span></code> reparte as mesmas decisões de <code class="docutils literal notranslate"><span class="pre">decisoes_finais</span></code>: não some
+os dois. Os resultados saem com o nome que o STF dá, que varia (<code class="docutils literal notranslate"><span class="pre">PROCEDENTE</span> <span class="pre">EM</span> <span class="pre">PARTE</span></code>,
+<code class="docutils literal notranslate"><span class="pre">Provido</span> <span class="pre">em</span> <span class="pre">parte</span></code>).</p></li>
+<li><p><strong>Célula em branco.</strong> O número que o STF deixou em branco não tem linha.</p></li>
+<li><p><strong>A conferência.</strong> O raspador soma as linhas e compara com a linha de total de cada tabela das
+séries <code class="docutils literal notranslate"><span class="pre">classes</span></code> e <code class="docutils literal notranslate"><span class="pre">controle_concentrado</span></code>; se não bater, levanta <code class="docutils literal notranslate"><span class="pre">PaginaInesperadaError</span></code>.
+O arquivo do movimento não traz total.</p></li>
+</ul>
+</section>
 </section>
 
         </article>
@@ -958,6 +1051,8 @@ cada um. <code class="docutils literal notranslate"><span class="pre">sleep_time
 <li><a class="reference internal" href="#acompanhamento-processual">Acompanhamento processual</a></li>
 <li><a class="reference internal" href="#audiencias-publicas">Audiências públicas</a></li>
 <li><a class="reference internal" href="#pecas-dos-autos-eletronicos">Peças dos autos eletrônicos</a></li>
+<li><a class="reference internal" href="#informativos">Informativos</a></li>
+<li><a class="reference internal" href="#estatisticas-oficiais">Estatísticas oficiais</a></li>
 </ul>
 </li>
 </ul>

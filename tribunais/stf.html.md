@@ -1,6 +1,6 @@
 # STF: Supremo Tribunal Federal
 
-O que o juscraper coleta do STF: PDFs de acórdãos, um documento de audiência pública, documentos de audiências públicas, PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, audiências públicas, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do STF: PDFs de acórdãos, um documento de audiência pública, documentos de audiências públicas, PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, audiências públicas, decisões, estatísticas oficiais, quantas por classe, ministro e UF, julgados dos Informativos e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -25,7 +25,9 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 | [`contar_decisoes`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.contar_decisoes)                           | Conta os resultados de uma busca, separados por tipo de documento, numa requisição só.                   |
 | [`listar_audiencias`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_audiencias)                       | Lista as audiências públicas do STF, desde a primeira, de 2007, com os arquivos de cada uma.             |
 | [`listar_decisoes`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_decisoes)                           | Lista os acórdãos da busca de jurisprudência do STF ou, com `base="decisoes"`, as decisões monocráticas. |
+| [`listar_estatisticas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_estatisticas)                   | Lista as estatísticas oficiais do STF por ano, uma série por chamada, num pedido só.                     |
 | [`listar_facetas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_facetas)                             | Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.  |
+| [`listar_informativos`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_informativos)                   | Lista os julgados de todos os Informativos do STF, desde o nº 1, de agosto de 1995.                      |
 | [`listar_pecas`](../reference/stf.html.md#juscraper.courts.stf.client.STFScraper.listar_pecas)                                 | Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.                 |
 
 ## O site que o juscraper consulta

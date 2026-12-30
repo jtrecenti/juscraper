@@ -474,8 +474,8 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stf.client.</span></span><span class="sig-name descname"><span class="pre">STFScraper</span></span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">AudienciasSTFMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">AcompanhamentoSTFMixin</span></code></p>
-<p>Raspador do STF: a jurisprudência, os PDFs dos acórdãos, o acompanhamento processual e as peças dos autos.</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">AudienciasSTFMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">AcompanhamentoSTFMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">PublicacoesMixin</span></code></p>
+<p>Raspador do STF: jurisprudência, PDFs dos acórdãos, acompanhamento, peças, audiências e publicações.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">waf_token</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.__init__" title="Link para esta definição">¶</a></dt>
@@ -698,6 +698,103 @@ desse texto; o que ele não diz fica vazio.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">audiencias</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_audiencias</span><span class="p">()</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">transcricoes</span> <span class="o">=</span> <span class="n">audiencias</span><span class="p">[</span><span class="n">audiencias</span><span class="p">[</span><span class="s2">"documento"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"Transcri"</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.listar_estatisticas">
+<span class="sig-name descname"><span class="pre">listar_estatisticas</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">serie</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'movimento'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.listar_estatisticas" title="Link para esta definição">¶</a></dt>
+<dd><p>Lista as estatísticas oficiais do STF por ano, uma série por chamada, num pedido só.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>serie</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(em Python v3.15)"><em>Literal</em></a><em>[</em><em>'movimento'</em><em>, </em><em>'classes'</em><em>, </em><em>'controle_concentrado'</em><em>]</em>) – <code class="docutils literal notranslate"><span class="pre">movimento</span></code> traz os processos recebidos, distribuídos e julgados
+e os acórdãos publicados desde 1940; <code class="docutils literal notranslate"><span class="pre">classes</span></code>, os processos de cada
+classe, de 1990 a 2020; <code class="docutils literal notranslate"><span class="pre">controle_concentrado</span></code>, as ADI, ADC, ADO e
+ADPF autuadas, baixadas e decididas desde 1988, e o resultado das
+decisões finais desde 2000.</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p>Os números são os que o STF publicou, sem conta nem correção, e cada série
+tem limites próprios, descritos na <a class="reference external" href="../stf.html">página do STF</a>: o arquivo do
+movimento não traz 2020 a 2023, e as séries não batem entre si. O mesmo
+raspador não baixa de novo o arquivo que já baixou.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ValidationError</strong> – <code class="docutils literal notranslate"><span class="pre">serie</span></code> que não existe.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – O site respondeu outra coisa no lugar do arquivo,
+    o arquivo mudou de formato ou uma soma dele não confere.</p></li>
+<li><p><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.HTTPError" title="(em Requests v2.34.2)"><strong>requests.HTTPError</strong></a> – O arquivo não está mais no endereço.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><p><em>Uma linha por número</em> –</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">ano</span></code>, <code class="docutils literal notranslate"><span class="pre">indicador</span></code> (<code class="docutils literal notranslate"><span class="pre">recebidos</span></code>,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">distribuidos</span></code>…), <code class="docutils literal notranslate"><span class="pre">classe</span></code> (vazia em <code class="docutils literal notranslate"><span class="pre">movimento</span></code>),
+<code class="docutils literal notranslate"><span class="pre">resultado</span></code> (só em <code class="docutils literal notranslate"><span class="pre">decisoes_finais_por_resultado</span></code>), <code class="docutils literal notranslate"><span class="pre">n</span></code> e
+<code class="docutils literal notranslate"><span class="pre">ano_em_curso</span></code>, que é <code class="docutils literal notranslate"><span class="pre">True</span></code> no ano que ainda corria quando o STF
+gerou o arquivo e por isso está incompleto. O número que o STF deixou
+em branco não tem linha.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>serie</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(em Python v3.15)"><em>Literal</em></a><em>[</em><em>'movimento'</em><em>, </em><em>'classes'</em><em>, </em><em>'controle_concentrado'</em><em>]</em>)</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">movimento</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_estatisticas</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">movimento</span><span class="o">.</span><span class="n">pivot</span><span class="p">(</span><span class="n">index</span><span class="o">=</span><span class="s2">"ano"</span><span class="p">,</span> <span class="n">columns</span><span class="o">=</span><span class="s2">"indicador"</span><span class="p">,</span> <span class="n">values</span><span class="o">=</span><span class="s2">"n"</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.courts.stf.client.STFScraper.listar_informativos">
+<span class="sig-name descname"><span class="pre">listar_informativos</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stf.client.STFScraper.listar_informativos" title="Link para esta definição">¶</a></dt>
+<dd><p>Lista os julgados de todos os Informativos do STF, desde o nº 1, de agosto de 1995.</p>
+<p>Vem da planilha que o STF publica, num pedido só (cerca de 9 MB). O mesmo
+raspador não a baixa de novo; para ver um informativo que saiu depois,
+crie outro. Os filtros ficam por conta do pandas, como no exemplo.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – O site respondeu outra coisa no lugar da planilha,
+    ou ela mudou de formato.</p></li>
+<li><p><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.HTTPError" title="(em Requests v2.34.2)"><strong>requests.HTTPError</strong></a> – O arquivo não está mais no endereço.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>Uma linha por julgado, do informativo mais novo para o mais antigo</em> –     <code class="docutils literal notranslate"><span class="pre">informativo</span></code> (o número), <code class="docutils literal notranslate"><span class="pre">processo</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;ADI</span> <span class="pre">2945&quot;</span></code>), <code class="docutils literal notranslate"><span class="pre">classe</span></code>,
+<code class="docutils literal notranslate"><span class="pre">numero</span></code>, <code class="docutils literal notranslate"><span class="pre">incidente_julgamento</span></code> (<code class="docutils literal notranslate"><span class="pre">AgR</span></code>, <code class="docutils literal notranslate"><span class="pre">MC</span></code>), <code class="docutils literal notranslate"><span class="pre">uf</span></code>,
+<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">relator_acordao</span></code>,
+<code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo_julgamento</span></code> (<code class="docutils literal notranslate"><span class="pre">Presencial</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">Virtual</span></code>), <code class="docutils literal notranslate"><span class="pre">situacao_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">titulo</span></code>, <code class="docutils literal notranslate"><span class="pre">tese</span></code>,
+<code class="docutils literal notranslate"><span class="pre">resumo</span></code>, <code class="docutils literal notranslate"><span class="pre">noticia</span></code>, <code class="docutils literal notranslate"><span class="pre">noticia_completa</span></code>, <code class="docutils literal notranslate"><span class="pre">ramo_direito</span></code>,
+<code class="docutils literal notranslate"><span class="pre">materia</span></code>, <code class="docutils literal notranslate"><span class="pre">repercussao_geral</span></code>, <code class="docutils literal notranslate"><span class="pre">tema_repercussao_geral</span></code>,
+<code class="docutils literal notranslate"><span class="pre">legislacao</span></code>, <code class="docutils literal notranslate"><span class="pre">ods</span></code>, <code class="docutils literal notranslate"><span class="pre">covid_19</span></code> e <code class="docutils literal notranslate"><span class="pre">observacao</span></code>. O mesmo
+processo aparece em mais de uma linha quando saiu em mais de um
+informativo. <code class="docutils literal notranslate"><span class="pre">resumo</span></code> só há nos mais novos.</p>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">informativos</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_informativos</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">penais</span> <span class="o">=</span> <span class="n">informativos</span><span class="p">[</span><span class="n">informativos</span><span class="p">[</span><span class="s2">"ramo_direito"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"Direito Penal"</span><span class="p">,</span> <span class="n">na</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -1421,6 +1518,26 @@ com ele, sem pedido.</p>
 </dd></dl>
 
 <dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputListarEstatisticasSTF">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stf.schemas.</span></span><span class="sig-name descname"><span class="pre">InputListarEstatisticasSTF</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputListarEstatisticasSTF" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">EntradaEstrita</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">STFScraper.listar_estatisticas()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputListarEstatisticasSTF.serie">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">serie</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'movimento'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'classes'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'controle_concentrado'</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'movimento'</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputListarEstatisticasSTF.serie" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">movimento</span></code> é o total do tribunal por ano; <code class="docutils literal notranslate"><span class="pre">classes</span></code>, o de cada classe; <code class="docutils literal notranslate"><span class="pre">controle_concentrado</span></code>, o das ADI, ADC, ADO e ADPF.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.courts.stf.schemas.InputListarInformativosSTF">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stf.schemas.</span></span><span class="sig-name descname"><span class="pre">InputListarInformativosSTF</span></span><a class="headerlink" href="#juscraper.courts.stf.schemas.InputListarInformativosSTF" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">EntradaEstrita</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">STFScraper.listar_informativos()</span></code>: nenhum, porque a planilha vem inteira.</p>
+</dd></dl>
+
+<dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.stf.audiencias_schemas.InputListarAudienciasSTF">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stf.audiencias_schemas.</span></span><span class="sig-name descname"><span class="pre">InputListarAudienciasSTF</span></span><a class="headerlink" href="#juscraper.courts.stf.audiencias_schemas.InputListarAudienciasSTF" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <a class="reference external" href="https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel" title="(em Pydantic v0.0.0)"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseModel</span></code></a></p>
@@ -1520,6 +1637,8 @@ com ele, sem pedido.</p>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.download_path"><code class="docutils literal notranslate"><span class="pre">STFScraper.download_path</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">STFScraper.intervalo_entre_pedidos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_audiencias"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_audiencias()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_estatisticas"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_estatisticas()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_informativos"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_informativos()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.session"><code class="docutils literal notranslate"><span class="pre">STFScraper.session</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">STFScraper.set_download_path()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.client.STFScraper.listar_decisoes"><code class="docutils literal notranslate"><span class="pre">STFScraper.listar_decisoes()</span></code></a></li>
@@ -1591,6 +1710,11 @@ com ele, sem pedido.</p>
 <li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputBaixarAcordaosSTF.diretorio"><code class="docutils literal notranslate"><span class="pre">InputBaixarAcordaosSTF.diretorio</span></code></a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarEstatisticasSTF"><code class="docutils literal notranslate"><span class="pre">InputListarEstatisticasSTF</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarEstatisticasSTF.serie"><code class="docutils literal notranslate"><span class="pre">InputListarEstatisticasSTF.serie</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.courts.stf.schemas.InputListarInformativosSTF"><code class="docutils literal notranslate"><span class="pre">InputListarInformativosSTF</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.audiencias_schemas.InputListarAudienciasSTF"><code class="docutils literal notranslate"><span class="pre">InputListarAudienciasSTF</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stf.audiencias_schemas.InputBaixarDocumentosAudienciasSTF"><code class="docutils literal notranslate"><span class="pre">InputBaixarDocumentosAudienciasSTF</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.stf.audiencias_schemas.InputBaixarDocumentosAudienciasSTF.audiencias"><code class="docutils literal notranslate"><span class="pre">InputBaixarDocumentosAudienciasSTF.audiencias</span></code></a></li>

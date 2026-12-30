@@ -470,7 +470,7 @@
         <article role="main" id="furo-main-content">
           <section id="stf-supremo-tribunal-federal">
 <h1>STF: Supremo Tribunal Federal<a class="headerlink" href="#stf-supremo-tribunal-federal" title="Link para este cabeçalho">¶</a></h1>
-<p>O que o juscraper coleta do STF: PDFs de acórdãos, um documento de audiência pública, documentos de audiências públicas, PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, audiências públicas, decisões, quantas por classe, ministro e UF e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
+<p>O que o juscraper coleta do STF: PDFs de acórdãos, um documento de audiência pública, documentos de audiências públicas, PDF de uma peça, PDFs das peças, partes, andamentos e decisões, quantas decisões, audiências públicas, decisões, estatísticas oficiais, quantas por classe, ministro e UF, julgados dos Informativos e lista de peças dos autos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
@@ -503,6 +503,13 @@
   end
   S --&gt; G_contagem
   G_contagem --&gt; O_contagem[/&quot;Contagens, sem a lista&quot;/]
+  subgraph G_dados[&quot;Baixar dados publicados&quot;]
+    direction LR
+    M_listar_estatisticas[&quot;&lt;b&gt;listar_estatisticas&lt;/b&gt;&lt;br/&gt;Estatísticas oficiais&quot;]
+    M_listar_informativos[&quot;&lt;b&gt;listar_informativos&lt;/b&gt;&lt;br/&gt;Julgados dos Informativos&quot;]
+  end
+  S --&gt; G_dados
+  G_dados --&gt; O_dados[/&quot;Tabela com os dados&quot;/]
   subgraph G_arquivo[&quot;Baixar arquivos&quot;]
     direction LR
     M_baixar_acordaos[&quot;&lt;b&gt;baixar_acordaos&lt;/b&gt;&lt;br/&gt;PDFs de acórdãos&quot;]
@@ -519,6 +526,8 @@
   click M_listar_pecas &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_pecas&quot; &quot;Abrir listar_pecas na referência&quot;
   click M_contar_decisoes &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.contar_decisoes&quot; &quot;Abrir contar_decisoes na referência&quot;
   click M_listar_facetas &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_facetas&quot; &quot;Abrir listar_facetas na referência&quot;
+  click M_listar_estatisticas &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_estatisticas&quot; &quot;Abrir listar_estatisticas na referência&quot;
+  click M_listar_informativos &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_informativos&quot; &quot;Abrir listar_informativos na referência&quot;
   click M_baixar_acordaos &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.baixar_acordaos&quot; &quot;Abrir baixar_acordaos na referência&quot;
   click M_baixar_documento_audiencia &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.baixar_documento_audiencia&quot; &quot;Abrir baixar_documento_audiencia na referência&quot;
   click M_baixar_documentos_audiencias &quot;../reference/stf.html#juscraper.courts.stf.client.STFScraper.baixar_documentos_audiencias&quot; &quot;Abrir baixar_documentos_audiencias na referência&quot;
@@ -559,8 +568,14 @@
 <tr class="row-even"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_decisoes" title="juscraper.courts.stf.client.STFScraper.listar_decisoes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_decisoes</span></code></a></p></td>
 <td><p>Lista os acórdãos da busca de jurisprudência do STF ou, com <code class="docutils literal notranslate"><span class="pre">base=&quot;decisoes&quot;</span></code>, as decisões monocráticas.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_facetas" title="juscraper.courts.stf.client.STFScraper.listar_facetas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_facetas</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_estatisticas" title="juscraper.courts.stf.client.STFScraper.listar_estatisticas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_estatisticas</span></code></a></p></td>
+<td><p>Lista as estatísticas oficiais do STF por ano, uma série por chamada, num pedido só.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_facetas" title="juscraper.courts.stf.client.STFScraper.listar_facetas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_facetas</span></code></a></p></td>
 <td><p>Conta os acórdãos ou as monocráticas de uma busca por classe, ministro, UF e órgão, numa requisição só.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_informativos" title="juscraper.courts.stf.client.STFScraper.listar_informativos"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_informativos</span></code></a></p></td>
+<td><p>Lista os julgados de todos os Informativos do STF, desde o nº 1, de agosto de 1995.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="../reference/stf.html#juscraper.courts.stf.client.STFScraper.listar_pecas" title="juscraper.courts.stf.client.STFScraper.listar_pecas"><code class="xref py py-meth docutils literal notranslate"><span class="pre">listar_pecas</span></code></a></p></td>
 <td><p>Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.</p></td>
