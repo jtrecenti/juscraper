@@ -644,7 +644,7 @@ def _constantes_de_pagina() -> tuple[tuple[Any, str, int, int], ...]:
         # troca, ele fica com o tamanho de verdade, em qualquer ordem dos testes.
         sigla = caminho.split(".")[2]
         if not sigla.startswith("_"):
-            getattr(juscraper.scraper(sigla), "_opcoes_da_pasta", None)
+            _ = juscraper.scraper(sigla)._opcoes_da_pasta  # noqa: SLF001 - o valor guardado não tem acesso público
     return tuple(itens)
 
 
