@@ -2,6 +2,7 @@
 import pytest
 
 import juscraper as jus
+from juscraper.courts.stf._tipos import ABAS
 from juscraper.courts.stf.schemas import CLASSES
 
 pytestmark = pytest.mark.integration
@@ -98,3 +99,15 @@ def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):
     assert baixadas["motivo_falha"].isna().all()
     # O PDF já gravado volta sem pedido.
     assert stf.baixar_peca(baixadas["url_peca"].iloc[0], tmp_path) == baixadas["caminho_peca"].iloc[0]
+
+
+def test_consultar_processos_ao_vivo(stf):
+    """A ADI 4, encerrada: as cinco abas batem com o sample, e o incidente que não existe sai numa linha."""
+    with pytest.warns(UserWarning, match="nao_encontrado"):
+        tabelas = stf.consultar_processos(["ADI 4", "999999999"], abas=list(ABAS))
+
+    assert {nome: len(tabela) for nome, tabela in tabelas.items()} == {
+        "processos": 2, "partes": 3, "andamentos": 34, "decisoes": 2, "deslocamentos": 13,
+    }
+    assert tabelas["processos"]["id_cnj"].iloc[0] == "0004038-46.1988.0.01.0000"
+    assert tabelas["andamentos"]["data"].notna().all()

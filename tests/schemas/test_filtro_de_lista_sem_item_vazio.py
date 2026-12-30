@@ -79,8 +79,13 @@ def test_item_vazio_na_lista_e_recusado(schema: type[BaseModel], campo: str):
 
 
 def _lista_vazia_e_sem_filtro(schema: type[BaseModel], campo: str) -> bool:
-    """Fora ``paginas`` e ``InputBaixarModaisSTM.tipos``, cujo contrato próprio recusa a lista vazia por desenho."""
-    return campo != "paginas" and (schema.__name__, campo) != ("InputBaixarModaisSTM", "tipos")
+    """Fora ``paginas``, ``InputBaixarModaisSTM.tipos`` e ``abas`` (STF), de contrato próprio.
+
+    Os dois primeiros recusam a lista vazia por desenho; ``abas`` não é filtro, e ``[]`` traz só o cabeçalho.
+    """
+    return campo != "paginas" and (schema.__name__, campo) not in {
+        ("InputBaixarModaisSTM", "tipos"), ("InputConsultarProcessosSTF", "abas"),
+    }
 
 
 def _aceita_texto_solto(schema: type[BaseModel], campo: str) -> bool:

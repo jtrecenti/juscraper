@@ -250,6 +250,11 @@ ENTRADAS: list[Entrada] = [
         mesmo_que="stf-listar_decisoes",
     ),
     Entrada(
+        "stf", "consultar_processos", "https://portal.stf.jus.br/processos/detalhe.asp?incidente=1480210", "resultado",
+        "Página de acompanhamento processual do STF, com as abas que o método consultar_processos "
+        "organiza em tabelas.",
+    ),
+    Entrada(
         "stf", "listar_pecas",
         "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/"
         "ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694",

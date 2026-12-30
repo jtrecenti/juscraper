@@ -119,6 +119,7 @@ METODOS: dict[str, tuple[str, str]] = {
     "movimentos": ("Movimentações", "processo"),
     "partes": ("Partes", "processo"),
     "documentos": ("Lista de documentos", "processo"),
+    "consultar_processos": ("Partes, andamentos e decisões", "processo"),
     "listar_pecas": ("Lista de peças dos autos", "processo"),
     "contar": ("Quantos processos", "contagem"),
     "contar_decisoes": ("Quantas decisões", "contagem"),

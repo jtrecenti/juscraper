@@ -187,7 +187,8 @@ def test_json(capsys):
     assert saida == tabela_cobertura.em_exibicao(tabela_cobertura.cobertura())
     # Na ordem e com os nomes das tabelas: STF primeiro, TRFs no fim, agregadores com o nome exibido.
     metodos_stf = [
-        "baixar_peca", "baixar_pecas", "contar_decisoes", "listar_decisoes", "listar_facetas", "listar_pecas",
+        "baixar_peca", "baixar_pecas", "consultar_processos", "contar_decisoes", "listar_decisoes", "listar_facetas",
+        "listar_pecas",
     ]
     assert saida["tribunais"][0] == {"sigla": "stf", "nome": "STF", "metodos": metodos_stf}
     # Os catálogos ``listar_*`` do TSE são auxiliares e ficam fora da linha.

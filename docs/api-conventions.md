@@ -2428,7 +2428,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - `baixar_acordaos` do TJBA, do TJGO, do TJMG, do TJPB, do TJPI, do TJPR,
     do TJRJ, do TJSC, do TJTO e do TRF3;
   - `baixar_inteiros_teores` do TSE e do STM;
-  - `listar_pecas` e `baixar_pecas` do STF;
+  - `consultar_processos`, `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
   - e o `download_documents` do JusBR e do PDPJ.
 

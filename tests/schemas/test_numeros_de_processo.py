@@ -41,6 +41,7 @@ _NOMES = frozenset({"id_cnj", "numero_processo", "numeros_processo", "processo",
 #: Campos com esses nomes que não recebem o número CNJ, com o motivo.
 _SEM_NUMERO_CNJ = {
     ("InputListarPecasSTF", "processos"): "o STF acha o processo pela classe e número ou pelo incidente",
+    ("InputConsultarProcessosSTF", "processos"): "o STF acha o processo pela classe e número ou pelo incidente",
 }
 
 _CNJ = "1000000-00.2024.8.26.0100"
