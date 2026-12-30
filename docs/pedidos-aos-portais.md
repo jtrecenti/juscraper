@@ -30,6 +30,7 @@ Quando o tribunal aceita mais de um tamanho de página, o padrão é o maior que
 | TJSC `cjsg` | 100 | 5,5 MB em 3,4 s, no inteiro teor (26/12/2026) | não |
 | TJTO `cjsg` e `cjpg` | 100 | 1,9 MB em 3,8 s | não |
 | TRF1 e TRF3 `cpopg` e `cposg` (partes, movimentações e documentos) | 100 | 18 kB em 0,2 s, com 55 movimentações (26/12/2026) | não |
+| TRF2 `cjsg` e TRF4 `cjsg` e `cjpg` | 500 | 6,7 a 10,6 MB em 2,6 a 6,7 s, no inteiro teor (26/12/2026) | não |
 | TRF3 `cjsg` | 50 | 2,7 MB em 1,1 s | `tamanho_pagina`: 10, 30 ou 50 (o máximo do formulário) |
 | TSE `cjsg` | 250 | 2,5 MB em 2,5 s | `tamanho_pagina`, até 250 (o máximo do formulário) |
 
@@ -39,9 +40,11 @@ Se um portal deixar de aceitar o tamanho da tabela, a busca para com um erro, e 
 
 ## Quando uma decisão troca de página
 
-No TJBA, no TSE e no TJSC, a ordem dos resultados muda entre um pedido e outro: uma página repete uma decisão de outra e deixa uma terceira de fora. A coleta completa compara as decisões distintas com o total do portal e, se faltam, pede as páginas de novo, só até completar o total.
+No TJBA, no TSE, no TJSC, no TRF2 e no TRF4, a ordem dos resultados muda entre um pedido e outro: uma página repete uma decisão de outra e deixa uma terceira de fora. A coleta completa compara as decisões distintas com o total do portal e, se faltam, pede as páginas de novo, só até completar o total.
 
-No TJBA, que entrega até 10.000 resultados por busca, e no TJSC, a busca grande é dividida por data, e só o período em que falta decisão é pedido de novo. O TJSC não tem esse limite de resultados, e a divisão existe só para poupar pedidos. Dividir também custa, porque cada período tem a sua última página incompleta e é preciso contar os períodos: por isso ela só começa acima de 500 decisões. Numa simulação com as 234 mil decisões de "dano moral" (26/12/2026), a coleta inteira sai com cerca de 4.700 pedidos; repetindo a busca toda a cada falta, seriam 11.700. Entre 500 e 1.000 decisões, sem data inicial, a divisão pode custar mais do que poupa: uns 4 pedidos a mais quando elas se espalham por décadas, e de 8 a 13 quando são todas dos últimos anos. Informar `data_julgamento_inicio` evita isso. As decisões sem data de julgamento não entram em período nenhum: elas vêm das últimas páginas da busca, que, se faltar uma decisão ali, são repetidas em bloco.
+No TJBA, que entrega até 10.000 resultados por busca, e no eproc do TJSC, do TRF2 e do TRF4, a busca grande é dividida por data, e só o período em que falta decisão é pedido de novo. O eproc não tem esse limite de resultados, e a divisão existe só para poupar pedidos. Dividir também custa, porque cada período tem a sua última página incompleta e é preciso contar os períodos: por isso ela só começa acima de 500 decisões. Numa simulação com as 234 mil decisões de "dano moral" (26/12/2026), a coleta inteira sai com cerca de 4.700 pedidos; repetindo a busca toda a cada falta, seriam 11.700. Entre 500 e 1.000 decisões, sem data inicial, a divisão pode custar mais do que poupa: uns 4 pedidos a mais quando elas se espalham por décadas, e de 8 a 13 quando são todas dos últimos anos. Informar `data_julgamento_inicio` evita isso. As decisões sem data de julgamento não entram em período nenhum: elas vêm das últimas páginas da busca, que, se faltar uma decisão ali, são repetidas em bloco.
+
+O formulário do TRF2 e do TRF4 oferece até 100 por página, mas o servidor atende a mais, e o juscraper pede 500. Como a divisão por data também começa acima de 500, o período dividido cabe numa página, em que não há troca. O pedido repetido fica para o dia com mais de 500 decisões: no TRF4, "direito" julgado em 06/03/2024 (1.566) trouxe 1.553 na primeira passada e as 1.566 com a segunda.
 
 ## Vários processos por pedido no TJMG
 
@@ -90,7 +93,7 @@ A primeira chamada custa dois pedidos ao CNJ: a página, que diz qual é o arqui
 
 ## O mesmo raspador em várias buscas no TJPB
 
-O código de segurança do formulário do TJPB é pedido uma vez por raspador, e não por busca. Para procurar vários processos, crie `jus.scraper("tjpb")` uma vez e use o mesmo em todas as buscas: a partir da segunda, cada uma custa um pedido, e não dois. A pausa (`sleep_time`) vale também entre uma busca e outra.
+O código de segurança do formulário do TJPB é pedido uma vez por raspador, e não por busca. Para procurar vários processos, crie `jus.scraper("tjpb")` uma vez e use o mesmo em todas as buscas: a partir da segunda, cada uma custa um pedido, e não dois. A pausa (`sleep_time`) vale também entre uma busca e outra, como nos outros tribunais (no TSE, a pausa da busca é sempre de 1 segundo).
 
 ## O que só vem se você pedir
 

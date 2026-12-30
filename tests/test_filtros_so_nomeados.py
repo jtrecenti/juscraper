@@ -41,6 +41,7 @@ def test_filtro_so_nomeado_por_posicao_levanta_typeerror(sigla, metodo, n_posici
 @pytest.mark.parametrize("sigla", [
     "tjba", "tjdft", "tjes", "tjmg", "tjmt", "tjpa", "tjpb", "tjpe", "tjpi",
     "tjpr", "tjrj", "tjrn", "tjro", "tjrr", "tjrs", "tjsc", "tjto",
+    "trf2", "trf4",
 ])
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @responses.activate

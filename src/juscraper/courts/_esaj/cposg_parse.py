@@ -20,6 +20,7 @@ from ...core.failures import (
 )
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from .cpopg_parse import arquivos_candidatos, nenhum_arquivo_lido, pasta_do_grau, split_incident_header
+from .escolha_da_decisao import SINAL_NAO_ENCONTRADO
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
@@ -71,7 +72,7 @@ _DETAIL_TABLE_STYLE = 'margin-left:15px; margin-top:1px;'
 
 
 def cposg_parse_manager(
-    path: str, metodo: str = "cposg_parse", pedidos: list | None = None,
+    path: str, metodo: str = "cposg_parse", pedidos: list | None = None, *, sinal: str = SINAL_NAO_ENCONTRADO,
 ) -> pd.DataFrame:
     """Interpreta o arquivo HTML do CPOSG em ``path``, ou os da pasta, em um DataFrame.
 
@@ -81,7 +82,8 @@ def cposg_parse_manager(
     ``None``. O processo que ``cposg_download`` não baixou nessa pasta vira
     uma linha com ``processo`` e o motivo do download. As falhas também saem
     num ``UserWarning``, aberto por ``metodo``. Com ``pedidos``, só os
-    arquivos e as falhas desses CNJs da pasta entram, como em ``cpopg_parse_manager``.
+    arquivos e as falhas desses CNJs da pasta entram, como em ``cpopg_parse_manager``. ``sinal``
+    é o de :func:`~juscraper.courts._esaj.falhas_processo.avisar_falhas_de_processo`.
 
     Raises:
         FileNotFoundError: Quando ``path`` não existe.
@@ -90,25 +92,26 @@ def cposg_parse_manager(
             vazia passaria por um download sem processo.
     """
     return ler_arquivo_ou_pasta(
-        path, lambda arquivo: _tabela([arquivo], {}, metodo), lambda pasta: _tabela_da_pasta(pasta, metodo, pedidos),
+        path, lambda arquivo: _tabela([arquivo], {}, metodo, sinal),
+        lambda pasta: _tabela_da_pasta(pasta, metodo, pedidos, sinal),
     )
 
 
-def _tabela(arquivos: list[Path], sem_arquivo: dict[str, str], metodo: str) -> pd.DataFrame:
+def _tabela(arquivos: list[Path], sem_arquivo: dict[str, str], metodo: str, sinal: str) -> pd.DataFrame:
     """As linhas dos ``arquivos`` e das falhas de download (``{CNJ: motivo}``), com o aviso das falhas."""
     with tqdm(arquivos, desc="Processando arquivos") as barra:
         dados, falhas = _linhas(barra, sem_arquivo)
-    avisar_falhas_de_processo(sem_arquivo, falhas, metodo, "Eles saem no DataFrame")
+    avisar_falhas_de_processo(sem_arquivo, falhas, metodo, "Eles saem no DataFrame", sinal=sinal)
     return pd.DataFrame(dados, columns=_OUTPUT_COLUMNS)
 
 
-def _tabela_da_pasta(raiz: Path, metodo: str, pedidos: list | None) -> pd.DataFrame:
+def _tabela_da_pasta(raiz: Path, metodo: str, pedidos: list | None, sinal: str) -> pd.DataFrame:
     """A :func:`_tabela` dos arquivos e das falhas registradas na pasta do ``cposg``."""
     raiz = pasta_do_grau(raiz, 'cposg')
     arquivos, sem_arquivo = arquivos_e_falhas(raiz, arquivos_candidatos(raiz), pedidos)
     if not arquivos and not sem_arquivo:
         raise nenhum_arquivo_lido(raiz, 0, [], "CPOSG")
-    return _tabela(arquivos, sem_arquivo, metodo)
+    return _tabela(arquivos, sem_arquivo, metodo, sinal)
 
 
 def tabela_vazia() -> pd.DataFrame:

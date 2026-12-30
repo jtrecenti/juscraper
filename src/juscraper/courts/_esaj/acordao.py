@@ -39,7 +39,7 @@ import logging
 import re
 from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from functools import partial
 from pathlib import Path
@@ -60,7 +60,6 @@ from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...utils.lote import DownloadEmLote, codigo_da_celula
 from .base import EsajSearchScraper
 from .escolha_da_decisao import (
-    SINAL_NAO_ENCONTRADO,
     TIPOS_DECISAO,
     DecisaoDaLinha,
     TipoDecisao,
@@ -305,7 +304,6 @@ _LOTE_ACORDAO = DownloadEmLote(
     coluna_caminho=COLUNA_CAMINHO_ACORDAO,
     logger=logger,
     descricao="download(s) de acórdão",
-    sinal_nao_encontrado=SINAL_NAO_ENCONTRADO,
 )
 
 
@@ -618,7 +616,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 ),
                 na_consulta=self.TURMAS_RECURSAIS_NO_CPOSG,
             ),
-            _LOTE_ACORDAO,
+            replace(_LOTE_ACORDAO, sinal_nao_encontrado=self._sinal_nao_encontrado()),
             "baixar_acordaos_por_processo",
             inp,
         )
@@ -635,9 +633,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
         if paginas is None:
             raise ProcessoNaoEncontradoError(
                 cnj,
-                "a consulta de 2º grau não o encontra. O número pode não existir no "
-                "tribunal, ou o processo está em segredo de justiça, que o eSAJ não "
-                "mostra na consulta pública.",
+                f"a consulta de 2º grau não o encontra: {self._sinal_nao_encontrado()}.",
             )
         return paginas
 

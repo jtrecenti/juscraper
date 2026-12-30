@@ -10,7 +10,8 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.common.exceptions import TermoSoNaEmentaWarning
-from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
+from juscraper.courts._eproc.enderecos import endereco_da_pagina
+from juscraper.courts.tjsc.download import CONTROLADOR_URL, build_cjsg_form_body
 from juscraper.courts.tjsc.exceptions import PrimeiroGrauDesdeNovembroWarning
 from juscraper.courts.tjsc.parse import cjsg_parse_manager
 from juscraper.courts.tjsc.schemas import TIPOS_DOCUMENTO, InputCJSGTJSC
@@ -23,7 +24,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
-        cjsg_url_for_page(1),
+        endereco_da_pagina(CONTROLADOR_URL, 1),
         body=load_sample_bytes("tjsc", "cjsg/no_results.html"),
         status=200,
         content_type="text/html; charset=iso-8859-1",
@@ -76,7 +77,7 @@ def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
-        cjsg_url_for_page(1),
+        endereco_da_pagina(CONTROLADOR_URL, 1),
         body=load_sample_bytes("tjsc", "cjsg/no_results.html"),
         status=200,
         content_type="text/html; charset=iso-8859-1",
@@ -115,7 +116,7 @@ def test_cjsg_buscar_em_chega_ao_rdo_campo(mocker, metodo, buscar_em, rdo_campo)
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
-        cjsg_url_for_page(1),
+        endereco_da_pagina(CONTROLADOR_URL, 1),
         body=load_sample_bytes("tjsc", "cjsg/no_results.html"),
         status=200,
         content_type="text/html; charset=iso-8859-1",
@@ -162,7 +163,9 @@ def test_buscar_em_none_usa_o_padrao():
 @responses.activate
 def test_cjsg_tipo_documento_vai_como_o_codigo_do_formulario(tipo_documento, enviados):
     """O nome do tipo, sem diferença de acento e caixa, vira o valor de ``selTipoDocumento[]``, um por tipo."""
-    responses.add(responses.POST, cjsg_url_for_page(1), body=load_sample_bytes("tjsc", "cjsg/no_results.html"))
+    responses.add(
+        responses.POST, endereco_da_pagina(CONTROLADOR_URL, 1), body=load_sample_bytes("tjsc", "cjsg/no_results.html")
+    )
 
     jus.scraper("tjsc").cjsg("dano moral", paginas=1, tipo_documento=tipo_documento)
 
@@ -245,7 +248,7 @@ def test_busca_que_alcanca_a_entrada_do_primeiro_grau_avisa(filtros, avisa):
 @responses.activate
 def test_cjsg_avisa_uma_vez_do_primeiro_grau_na_linha_de_quem_chama():
     responses.post(
-        cjsg_url_for_page(1),
+        endereco_da_pagina(CONTROLADOR_URL, 1),
         body=load_sample_bytes("tjsc", "cjsg/no_results.html"),
         content_type="text/html; charset=iso-8859-1",
     )

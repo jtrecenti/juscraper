@@ -1,4 +1,4 @@
-"""Propriedades de número CNJ, sufixo do TJSC e componente de caminho."""
+"""Propriedades de número CNJ, sufixo do eproc e componente de caminho."""
 from __future__ import annotations
 
 import os
@@ -12,7 +12,7 @@ from hypothesis import strategies as st
 from juscraper.common.caminhos import safe_path_component
 from juscraper.common.cnj import CNJ_FORMATADO, clean_cnj, format_cnj
 from juscraper.core.html import css_first, parse_html
-from juscraper.courts.tjsc.parse import _raw_process_number
+from juscraper.courts._eproc.parse import _numero
 
 _DIGITOS_CNJ = st.text(alphabet="0123456789", min_size=20, max_size=20)
 _SEPARADORES = st.text(alphabet=" .-/\n\t", max_size=3)
@@ -56,28 +56,26 @@ def test_format_cnj_nao_estrito_nunca_levanta(numero: str | None) -> None:
         assert clean_cnj(resultado) == clean_cnj(numero)
 
 
-_NUMERO_TJSC = st.one_of(
-    st.from_regex(CNJ_FORMATADO, fullmatch=True),
+_NUMERO_DO_EPROC = st.one_of(
+    st.from_regex(CNJ_FORMATADO.replace(r"\d", "[0-9]"), fullmatch=True),
     # Número antigo, fora do padrão CNJ, que ``format_cnj(strict=False)`` devolve cru.
-    st.from_regex(r"\d{4}\.\d{2}\.\d{2}\.\d{6}-\d", fullmatch=True),
+    st.from_regex(r"[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[0-9]{6}-[0-9]", fullmatch=True),
 )
 
 
-@given(_NUMERO_TJSC, st.sampled_from(["/TJSC", "/SC"]), st.sampled_from(["link", "texto"]))
-def test_tjsc_numero_do_processo_sai_sem_sufixo(numero: str, sufixo: str, forma: str) -> None:
-    """O número do TJSC sai sem ``/TJSC`` ou ``/SC``, com ou sem link e no formato antigo também.
+@given(_NUMERO_DO_EPROC, st.sampled_from(["/TJSC", "/SC", "/TRF4", "/RS"]), st.sampled_from(["link", "texto"]))
+def test_eproc_numero_do_processo_sai_sem_sufixo(numero: str, sufixo: str, forma: str) -> None:
+    """O número do eproc sai sem a sigla do tribunal ou da UF, com ou sem link e no formato antigo também.
 
     Corrigido em 9a90bd5a: o sufixo saía só do número no padrão CNJ, e o
     número antigo ficava com ``/TJSC`` na coluna ``processo``.
     """
     com_link = forma == "link"
-    if not com_link and sufixo == "/SC":  # ``/SC`` sem link não foi observado no portal.
-        sufixo = "/TJSC"
     texto = f"{numero}{sufixo}"
     html = f'<div><a class="numero-processo">{texto}</a></div>' if com_link else f"<div><span>{texto}</span></div>"
     tag = css_first(parse_html(html), "div")
     assert tag is not None
-    assert _raw_process_number(tag) == numero
+    assert _numero(tag) == numero
 
 
 @given(_COMPONENTE_SEGURO)

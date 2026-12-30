@@ -1,0 +1,1531 @@
+
+<div class="" style="height: calc(100vh - 158px)">
+    <div class="" id="headerResultados">
+        
+
+    <div>
+                    <div class="alert alert-warning" id="divErro" role="alert" style="display: block">Foram encontrados mais de 1000 documentos para o(s) termo(s) de pesquisa informado(s). Utilize mais parâmetros para refinar sua pesquisa.</div>
+
+                <div class="row">
+            <div class="col-auto">
+                <div class="d-flex align-items-center">
+                    <a id="btn-sidebar-filtros" class="btnExibirMenu mr-2"
+                       title="Visualizar ou ocultar critérios de pesquisa">
+                        <i class="material-icons icon-aligned iconeComTexto" style="font-size: 2rem;">manage_search</i>
+                    </a>
+                    <a id="btn-modal-filtros" class="btn-modal-filtros mr-2"
+                       title="Visualizar ou ocultar critérios de pesquisa">
+                        <i class="material-icons icon-aligned iconeComTexto" style="font-size: 2rem;">manage_search</i>
+                    </a>
+                    <h2 class="mb-0 mr-3">200021 documentos encontrados</h2>
+                                            <div id="filtroSelecionados" class="mr-2" style="display: none;">
+                            <a href="#/" class="btnFiltrarSelecionados"
+                               title="Filtrar pelos resultados selecionados">
+                                <i class="material-icons iconeComTexto">filter_alt</i>
+                                <span class="d-none d-lg-inline-flex">Filtrar selecionados</span>
+                            </a>
+                        </div>
+                                            <div id="visualizarSelecionados" style="display: none;">
+                            <a href="#/" class="btnVisualizarSelecionados" onclick="visualizarSelecionados(); return false;"
+                               title="Visualizar resultados selecionados">
+                                <i class="material-icons iconeComTexto">picture_as_pdf</i>
+                                <span class="d-none d-lg-inline-flex">Visualizar selecionados</span>
+                            </a>
+                        </div>
+                </div>
+            </div>
+                            <div class="col d-flex justify-content-start justify-content-md-end align-items-center text-nowrap">
+                    <div class="mr-3">
+                                                                        
+                        <i class="material-icons iconeComTexto paginaPrimeira iconeNavegacao "
+                           title="Ir para primeira página">first_page</i>
+                        <i class="material-icons iconeComTexto paginaAnterior iconeNavegacao "
+                           title="Ir para página anterior">navigate_before</i>
+                        <i class="material-icons iconeComTexto paginaProxima iconeNavegacao "
+                           title="Ir para próxima página">navigate_next</i>
+                        <i class="material-icons iconeComTexto paginaUltima iconeNavegacao "
+                           title="Ir para última página">last_page</i>
+                    </div>
+                    <div class="d-flex align-items-center">
+                                                <div class="d-inline-flex selTamanhoPagina form-group"><label class="d-flex" for="selTamanhoPagina"></label>
+<span class="uic-input-wrapper"><select id="selTamanhoPagina" name="selTamanhoPagina"><option selected="selected" value="10">10</option>
+<option value="25">25</option>
+<option value="50">50</option>
+<option value="100">100</option>
+</select>
+</span>
+</div>
+<script>UI.PHPHelper.select.init('selTamanhoPagina', "");</script>
+                        <span for="selTamanhoPagina" class="ml-1">resultados por página</span>
+                    </div>
+                </div>
+                <input id="hdnTotalPaginas" name="hdnTotalPaginas" type="hidden" value="20003" />
+
+                <input id="hdnPaginaAtual" name="hdnPaginaAtual" type="hidden" value="2" />
+
+                <input id="hdnTotalResultado" name="hdnTotalResultado" type="hidden" value="200021" />
+
+                                        <input id="hdnDocsSelecionados" name="hdnDocsSelecionados" type="hidden" />
+
+                    </div>
+    </div>
+    </div>
+
+    <div class="mt-1" id="bodyResultados" style="overflow-y: auto;height: 100%">
+        
+    <input id="hdnLinkGerarPDF" name="hdnLinkGerarPDF" type="hidden" value="externo_controlador.php?acao=jurisprudencia@jurisprudencia/ajax_gerar_pdf_documento" />
+
+                        <div class="card mb-3 resultadoItem" id="resultado711797615925022858385158966736">
+            <div class="bg-header-resultado align-content-center">
+                <h4 class="mb-0 d-flex justify-content-between">
+                    <div>
+                        <div class="custom-control custom-checkbox d-inline form-group"><input class="custom-control-input chkDocumento" id="chkDocumento_711797615925022858385158966736" name="chkDocumento" type="checkbox" value="711797615925022858385158966736" />
+<label class="custom-control-label" for="chkDocumento_711797615925022858385158966736"></label>
+</div>
+
+
+                        Documento 11 de 200021
+
+                        <span class="mx-4">
+                                                                            <i class="material-icons iconeComTexto resultadoProximo iconeNavegacao "
+                           title="Ir para próximo documento">expand_more</i>
+                        <i class="material-icons iconeComTexto resultadoAnterior iconeNavegacao iconeDesativado"
+                           title="Ir para documento anterior">expand_less</i>
+                    </span>
+                    </div>
+                    <div>
+                        <span class="menu-actions-responsive" menu-count="xs-0 md-6">
+                                                    <a href="javascript:void(0)"
+                               class="text-dark inteiroTeor"
+                               title="Exibir inteiro teor do documento"
+                               data-link="externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=711797615925022858385158966736&termosPesquisados=ZGFub3xtb3JhbA==">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">article</i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark consultaProcessual"
+                               title="Abrir a consulta processual"
+                               data-link="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50021756920264047129">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                    find_in_page
+                                </i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark copiarCitacao"
+                               title="Visualizar/copiar citação"
+                               data-toggle="modal"
+                               data-target="#modalCitacao"
+                               data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5002175-69.2026.4.04.7129, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                   content_copy
+                                </i>
+                            </a>
+                                                <a href="javascript:void(0)"
+                           class="text-dark gerarPDFDocumento"
+                           title="Gerar PDF para impressão"
+                           data-id="711797615925022858385158966736">
+                           <i class="material-icons icon-aligned iconeComTexto mr-1">
+                           picture_as_pdf
+                           </i>
+                        </a>
+                                                                        </span>
+                    </div>
+                </h4>
+            </div>
+
+            
+    <div id="711797615925022858385158966736">
+        <div class="card-body py-2 px-3">
+            <div class="text-center">
+                <div class="resValueTipoJurisprudencia">Acórdão</div>
+            </div>
+                            <div class="row">
+                    <div class="col-12 col-md-9 mt-lg-auto mt-3">
+                        <div class="resLabel">PROCESSO</div>
+                        <div class="resValue">
+                            <div class="row">
+                                <div class="col-12 col-md-auto">
+                                                                            <a href="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50021756920264047129" target="_blank" class="numero-processo">
+                                            5002175-69.2026.4.04.7129/RS
+                                        </a>
+                                                                    </div>
+                                <div class="col-12 col-md-auto">
+                                    <span>RCIJEF -   RECURSO CÍVEL  </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-3 mt-lg-auto mt-3">
+                        <div class="resLabel">UF</div>
+                        <div class="resValue">RS</div>
+                    </div>
+                </div>
+                        <div class="row mt-3">
+                                    <div class="col-12 col-md-4">
+                        <div class="resLabel">ÓRGÃO JULGADOR</div>
+                        <div class="resValue">  5ª Turma Recursal do Rio Grande do Sul  </div>
+                    </div>
+                                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DO JULGAMENTO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DA PUBLICAÇÃO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+            </div>
+
+                        
+                        
+                                    
+                                                                                                                <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    RELATOR
+                                                                    </div>
+
+                                                                    <div class="resValue completo" id="campo-completo-711797615925022858385158966736-RELATOR">  GIOVANI BIGOLIN  </div>
+                                                            </div>
+                        </div>
+                                                                                                                                                    <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    DECISÃO
+                                                                            <a href="javascript:void(0)" class="text-dark copiarCampoResultado"
+                                           data-target="campo-completo-711797615925022858385158966736-DECISÃO"
+                                           data-label="DECISÃO"
+                                           data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5002175-69.2026.4.04.7129, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)"
+                                           title="Copiar DECISÃO">
+                                            <i class="material-icons iconeComTexto mr-1" style="font-size: 1rem; color: #000;">content_copy</i>
+                                        </a>
+                                                                    </div>
+
+                                                                                                                                            
+                                    <div class="resValue limitado quebraLinha"
+                                         id="campo-711797615925022858385158966736-DECISÃO"
+                                         data-resultado-id="711797615925022858385158966736"
+                                         data-campo="DECISÃO"
+                                         data-limite="5000">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).  
+                                                                                                                    </div>
+                                    <div class="resValue completo quebraLinha" id="campo-completo-711797615925022858385158966736-DECISÃO" style="display:none;">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).  
+                                    </div>
+
+                                                            </div>
+                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
+    </div>
+
+        </div>
+                    <div class="card mb-3 resultadoItem" id="resultado711797615925022858385157903478">
+            <div class="bg-header-resultado align-content-center">
+                <h4 class="mb-0 d-flex justify-content-between">
+                    <div>
+                        <div class="custom-control custom-checkbox d-inline form-group"><input class="custom-control-input chkDocumento" id="chkDocumento_711797615925022858385157903478" name="chkDocumento" type="checkbox" value="711797615925022858385157903478" />
+<label class="custom-control-label" for="chkDocumento_711797615925022858385157903478"></label>
+</div>
+
+
+                        Documento 12 de 200021
+
+                        <span class="mx-4">
+                                                                            <i class="material-icons iconeComTexto resultadoProximo iconeNavegacao "
+                           title="Ir para próximo documento">expand_more</i>
+                        <i class="material-icons iconeComTexto resultadoAnterior iconeNavegacao "
+                           title="Ir para documento anterior">expand_less</i>
+                    </span>
+                    </div>
+                    <div>
+                        <span class="menu-actions-responsive" menu-count="xs-0 md-6">
+                                                    <a href="javascript:void(0)"
+                               class="text-dark inteiroTeor"
+                               title="Exibir inteiro teor do documento"
+                               data-link="externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=711797615925022858385157903478&termosPesquisados=ZGFub3xtb3JhbA==">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">article</i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark consultaProcessual"
+                               title="Abrir a consulta processual"
+                               data-link="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50012563220244047103">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                    find_in_page
+                                </i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark copiarCitacao"
+                               title="Visualizar/copiar citação"
+                               data-toggle="modal"
+                               data-target="#modalCitacao"
+                               data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5001256-32.2024.4.04.7103, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                   content_copy
+                                </i>
+                            </a>
+                                                <a href="javascript:void(0)"
+                           class="text-dark gerarPDFDocumento"
+                           title="Gerar PDF para impressão"
+                           data-id="711797615925022858385157903478">
+                           <i class="material-icons icon-aligned iconeComTexto mr-1">
+                           picture_as_pdf
+                           </i>
+                        </a>
+                                                                        </span>
+                    </div>
+                </h4>
+            </div>
+
+            
+    <div id="711797615925022858385157903478">
+        <div class="card-body py-2 px-3">
+            <div class="text-center">
+                <div class="resValueTipoJurisprudencia">Acórdão</div>
+            </div>
+                            <div class="row">
+                    <div class="col-12 col-md-9 mt-lg-auto mt-3">
+                        <div class="resLabel">PROCESSO</div>
+                        <div class="resValue">
+                            <div class="row">
+                                <div class="col-12 col-md-auto">
+                                                                            <a href="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50012563220244047103" target="_blank" class="numero-processo">
+                                            5001256-32.2024.4.04.7103/RS
+                                        </a>
+                                                                    </div>
+                                <div class="col-12 col-md-auto">
+                                    <span>RCIJEF -   RECURSO CÍVEL  </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-3 mt-lg-auto mt-3">
+                        <div class="resLabel">UF</div>
+                        <div class="resValue">RS</div>
+                    </div>
+                </div>
+                        <div class="row mt-3">
+                                    <div class="col-12 col-md-4">
+                        <div class="resLabel">ÓRGÃO JULGADOR</div>
+                        <div class="resValue">  5ª Turma Recursal do Rio Grande do Sul  </div>
+                    </div>
+                                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DO JULGAMENTO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DA PUBLICAÇÃO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+            </div>
+
+                        
+                        
+                                    
+                                                                                                                <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    RELATOR
+                                                                    </div>
+
+                                                                    <div class="resValue completo" id="campo-completo-711797615925022858385157903478-RELATOR">  GIOVANI BIGOLIN  </div>
+                                                            </div>
+                        </div>
+                                                                                                                                                    <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    DECISÃO
+                                                                            <a href="javascript:void(0)" class="text-dark copiarCampoResultado"
+                                           data-target="campo-completo-711797615925022858385157903478-DECISÃO"
+                                           data-label="DECISÃO"
+                                           data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5001256-32.2024.4.04.7103, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)"
+                                           title="Copiar DECISÃO">
+                                            <i class="material-icons iconeComTexto mr-1" style="font-size: 1rem; color: #000;">content_copy</i>
+                                        </a>
+                                                                    </div>
+
+                                                                                                                                            
+                                    <div class="resValue limitado quebraLinha"
+                                         id="campo-711797615925022858385157903478-DECISÃO"
+                                         data-resultado-id="711797615925022858385157903478"
+                                         data-campo="DECISÃO"
+                                         data-limite="5000">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).  
+                                                                                                                    </div>
+                                    <div class="resValue completo quebraLinha" id="campo-completo-711797615925022858385157903478-DECISÃO" style="display:none;">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).  
+                                    </div>
+
+                                                            </div>
+                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
+    </div>
+
+        </div>
+                    <div class="card mb-3 resultadoItem" id="resultado711797615925022858385158724732">
+            <div class="bg-header-resultado align-content-center">
+                <h4 class="mb-0 d-flex justify-content-between">
+                    <div>
+                        <div class="custom-control custom-checkbox d-inline form-group"><input class="custom-control-input chkDocumento" id="chkDocumento_711797615925022858385158724732" name="chkDocumento" type="checkbox" value="711797615925022858385158724732" />
+<label class="custom-control-label" for="chkDocumento_711797615925022858385158724732"></label>
+</div>
+
+
+                        Documento 13 de 200021
+
+                        <span class="mx-4">
+                                                                            <i class="material-icons iconeComTexto resultadoProximo iconeNavegacao "
+                           title="Ir para próximo documento">expand_more</i>
+                        <i class="material-icons iconeComTexto resultadoAnterior iconeNavegacao "
+                           title="Ir para documento anterior">expand_less</i>
+                    </span>
+                    </div>
+                    <div>
+                        <span class="menu-actions-responsive" menu-count="xs-0 md-6">
+                                                    <a href="javascript:void(0)"
+                               class="text-dark inteiroTeor"
+                               title="Exibir inteiro teor do documento"
+                               data-link="externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=711797615925022858385158724732&termosPesquisados=ZGFub3xtb3JhbA==">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">article</i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark consultaProcessual"
+                               title="Abrir a consulta processual"
+                               data-link="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50430844620264047100">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                    find_in_page
+                                </i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark copiarCitacao"
+                               title="Visualizar/copiar citação"
+                               data-toggle="modal"
+                               data-target="#modalCitacao"
+                               data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5043084-46.2026.4.04.7100, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                   content_copy
+                                </i>
+                            </a>
+                                                <a href="javascript:void(0)"
+                           class="text-dark gerarPDFDocumento"
+                           title="Gerar PDF para impressão"
+                           data-id="711797615925022858385158724732">
+                           <i class="material-icons icon-aligned iconeComTexto mr-1">
+                           picture_as_pdf
+                           </i>
+                        </a>
+                                                                        </span>
+                    </div>
+                </h4>
+            </div>
+
+            
+    <div id="711797615925022858385158724732">
+        <div class="card-body py-2 px-3">
+            <div class="text-center">
+                <div class="resValueTipoJurisprudencia">Acórdão</div>
+            </div>
+                            <div class="row">
+                    <div class="col-12 col-md-9 mt-lg-auto mt-3">
+                        <div class="resLabel">PROCESSO</div>
+                        <div class="resValue">
+                            <div class="row">
+                                <div class="col-12 col-md-auto">
+                                                                            <a href="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50430844620264047100" target="_blank" class="numero-processo">
+                                            5043084-46.2026.4.04.7100/RS
+                                        </a>
+                                                                    </div>
+                                <div class="col-12 col-md-auto">
+                                    <span>RCIJEF -   RECURSO CÍVEL  </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-3 mt-lg-auto mt-3">
+                        <div class="resLabel">UF</div>
+                        <div class="resValue">RS</div>
+                    </div>
+                </div>
+                        <div class="row mt-3">
+                                    <div class="col-12 col-md-4">
+                        <div class="resLabel">ÓRGÃO JULGADOR</div>
+                        <div class="resValue">  5ª Turma Recursal do Rio Grande do Sul  </div>
+                    </div>
+                                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DO JULGAMENTO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DA PUBLICAÇÃO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+            </div>
+
+                        
+                        
+                                    
+                                                                                                                <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    RELATOR
+                                                                    </div>
+
+                                                                    <div class="resValue completo" id="campo-completo-711797615925022858385158724732-RELATOR">  GIOVANI BIGOLIN  </div>
+                                                            </div>
+                        </div>
+                                                                                                                                                    <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    DECISÃO
+                                                                            <a href="javascript:void(0)" class="text-dark copiarCampoResultado"
+                                           data-target="campo-completo-711797615925022858385158724732-DECISÃO"
+                                           data-label="DECISÃO"
+                                           data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5043084-46.2026.4.04.7100, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)"
+                                           title="Copiar DECISÃO">
+                                            <i class="material-icons iconeComTexto mr-1" style="font-size: 1rem; color: #000;">content_copy</i>
+                                        </a>
+                                                                    </div>
+
+                                                                                                                                            
+                                    <div class="resValue limitado quebraLinha"
+                                         id="campo-711797615925022858385158724732-DECISÃO"
+                                         data-resultado-id="711797615925022858385158724732"
+                                         data-campo="DECISÃO"
+                                         data-limite="5000">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).  
+                                                                                                                    </div>
+                                    <div class="resValue completo quebraLinha" id="campo-completo-711797615925022858385158724732-DECISÃO" style="display:none;">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).  
+                                    </div>
+
+                                                            </div>
+                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
+    </div>
+
+        </div>
+                    <div class="card mb-3 resultadoItem" id="resultado711797615925022858385164098570">
+            <div class="bg-header-resultado align-content-center">
+                <h4 class="mb-0 d-flex justify-content-between">
+                    <div>
+                        <div class="custom-control custom-checkbox d-inline form-group"><input class="custom-control-input chkDocumento" id="chkDocumento_711797615925022858385164098570" name="chkDocumento" type="checkbox" value="711797615925022858385164098570" />
+<label class="custom-control-label" for="chkDocumento_711797615925022858385164098570"></label>
+</div>
+
+
+                        Documento 14 de 200021
+
+                        <span class="mx-4">
+                                                                            <i class="material-icons iconeComTexto resultadoProximo iconeNavegacao "
+                           title="Ir para próximo documento">expand_more</i>
+                        <i class="material-icons iconeComTexto resultadoAnterior iconeNavegacao "
+                           title="Ir para documento anterior">expand_less</i>
+                    </span>
+                    </div>
+                    <div>
+                        <span class="menu-actions-responsive" menu-count="xs-0 md-6">
+                                                    <a href="javascript:void(0)"
+                               class="text-dark inteiroTeor"
+                               title="Exibir inteiro teor do documento"
+                               data-link="externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=711797615925022858385164098570&termosPesquisados=ZGFub3xtb3JhbA==">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">article</i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark consultaProcessual"
+                               title="Abrir a consulta processual"
+                               data-link="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50014039020264047102">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                    find_in_page
+                                </i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark copiarCitacao"
+                               title="Visualizar/copiar citação"
+                               data-toggle="modal"
+                               data-target="#modalCitacao"
+                               data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5001403-90.2026.4.04.7102, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                   content_copy
+                                </i>
+                            </a>
+                                                <a href="javascript:void(0)"
+                           class="text-dark gerarPDFDocumento"
+                           title="Gerar PDF para impressão"
+                           data-id="711797615925022858385164098570">
+                           <i class="material-icons icon-aligned iconeComTexto mr-1">
+                           picture_as_pdf
+                           </i>
+                        </a>
+                                                                        </span>
+                    </div>
+                </h4>
+            </div>
+
+            
+    <div id="711797615925022858385164098570">
+        <div class="card-body py-2 px-3">
+            <div class="text-center">
+                <div class="resValueTipoJurisprudencia">Acórdão</div>
+            </div>
+                            <div class="row">
+                    <div class="col-12 col-md-9 mt-lg-auto mt-3">
+                        <div class="resLabel">PROCESSO</div>
+                        <div class="resValue">
+                            <div class="row">
+                                <div class="col-12 col-md-auto">
+                                                                            <a href="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50014039020264047102" target="_blank" class="numero-processo">
+                                            5001403-90.2026.4.04.7102/RS
+                                        </a>
+                                                                    </div>
+                                <div class="col-12 col-md-auto">
+                                    <span>RCIJEF -   RECURSO CÍVEL  </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-3 mt-lg-auto mt-3">
+                        <div class="resLabel">UF</div>
+                        <div class="resValue">RS</div>
+                    </div>
+                </div>
+                        <div class="row mt-3">
+                                    <div class="col-12 col-md-4">
+                        <div class="resLabel">ÓRGÃO JULGADOR</div>
+                        <div class="resValue">  5ª Turma Recursal do Rio Grande do Sul  </div>
+                    </div>
+                                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DO JULGAMENTO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DA PUBLICAÇÃO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+            </div>
+
+                        
+                        
+                                    
+                                                                                                                <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    RELATOR
+                                                                    </div>
+
+                                                                    <div class="resValue completo" id="campo-completo-711797615925022858385164098570-RELATOR">  GIOVANI BIGOLIN  </div>
+                                                            </div>
+                        </div>
+                                                                                                                                                    <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    DECISÃO
+                                                                            <a href="javascript:void(0)" class="text-dark copiarCampoResultado"
+                                           data-target="campo-completo-711797615925022858385164098570-DECISÃO"
+                                           data-label="DECISÃO"
+                                           data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5001403-90.2026.4.04.7102, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)"
+                                           title="Copiar DECISÃO">
+                                            <i class="material-icons iconeComTexto mr-1" style="font-size: 1rem; color: #000;">content_copy</i>
+                                        </a>
+                                                                    </div>
+
+                                                                                                                                            
+                                    <div class="resValue limitado quebraLinha"
+                                         id="campo-711797615925022858385164098570-DECISÃO"
+                                         data-resultado-id="711797615925022858385164098570"
+                                         data-campo="DECISÃO"
+                                         data-limite="5000">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso, nos termos do voto do(a) Relator(a).  
+                                                                                                                    </div>
+                                    <div class="resValue completo quebraLinha" id="campo-completo-711797615925022858385164098570-DECISÃO" style="display:none;">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso, nos termos do voto do(a) Relator(a).  
+                                    </div>
+
+                                                            </div>
+                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
+    </div>
+
+        </div>
+                    <div class="card mb-3 resultadoItem" id="resultado711797615925022858385161446028">
+            <div class="bg-header-resultado align-content-center">
+                <h4 class="mb-0 d-flex justify-content-between">
+                    <div>
+                        <div class="custom-control custom-checkbox d-inline form-group"><input class="custom-control-input chkDocumento" id="chkDocumento_711797615925022858385161446028" name="chkDocumento" type="checkbox" value="711797615925022858385161446028" />
+<label class="custom-control-label" for="chkDocumento_711797615925022858385161446028"></label>
+</div>
+
+
+                        Documento 15 de 200021
+
+                        <span class="mx-4">
+                                                                            <i class="material-icons iconeComTexto resultadoProximo iconeNavegacao "
+                           title="Ir para próximo documento">expand_more</i>
+                        <i class="material-icons iconeComTexto resultadoAnterior iconeNavegacao "
+                           title="Ir para documento anterior">expand_less</i>
+                    </span>
+                    </div>
+                    <div>
+                        <span class="menu-actions-responsive" menu-count="xs-0 md-6">
+                                                    <a href="javascript:void(0)"
+                               class="text-dark inteiroTeor"
+                               title="Exibir inteiro teor do documento"
+                               data-link="externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=711797615925022858385161446028&termosPesquisados=ZGFub3xtb3JhbA==">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">article</i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark consultaProcessual"
+                               title="Abrir a consulta processual"
+                               data-link="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50041703620244047114">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                    find_in_page
+                                </i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark copiarCitacao"
+                               title="Visualizar/copiar citação"
+                               data-toggle="modal"
+                               data-target="#modalCitacao"
+                               data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, DAR PARCIAL PROVIMENTO ao recurso do réu, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5004170-36.2024.4.04.7114, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                   content_copy
+                                </i>
+                            </a>
+                                                <a href="javascript:void(0)"
+                           class="text-dark gerarPDFDocumento"
+                           title="Gerar PDF para impressão"
+                           data-id="711797615925022858385161446028">
+                           <i class="material-icons icon-aligned iconeComTexto mr-1">
+                           picture_as_pdf
+                           </i>
+                        </a>
+                                                                        </span>
+                    </div>
+                </h4>
+            </div>
+
+            
+    <div id="711797615925022858385161446028">
+        <div class="card-body py-2 px-3">
+            <div class="text-center">
+                <div class="resValueTipoJurisprudencia">Acórdão</div>
+            </div>
+                            <div class="row">
+                    <div class="col-12 col-md-9 mt-lg-auto mt-3">
+                        <div class="resLabel">PROCESSO</div>
+                        <div class="resValue">
+                            <div class="row">
+                                <div class="col-12 col-md-auto">
+                                                                            <a href="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50041703620244047114" target="_blank" class="numero-processo">
+                                            5004170-36.2024.4.04.7114/RS
+                                        </a>
+                                                                    </div>
+                                <div class="col-12 col-md-auto">
+                                    <span>RCIJEF -   RECURSO CÍVEL  </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-3 mt-lg-auto mt-3">
+                        <div class="resLabel">UF</div>
+                        <div class="resValue">RS</div>
+                    </div>
+                </div>
+                        <div class="row mt-3">
+                                    <div class="col-12 col-md-4">
+                        <div class="resLabel">ÓRGÃO JULGADOR</div>
+                        <div class="resValue">  5ª Turma Recursal do Rio Grande do Sul  </div>
+                    </div>
+                                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DO JULGAMENTO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DA PUBLICAÇÃO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+            </div>
+
+                        
+                        
+                                    
+                                                                                                                <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    RELATOR
+                                                                    </div>
+
+                                                                    <div class="resValue completo" id="campo-completo-711797615925022858385161446028-RELATOR">  GIOVANI BIGOLIN  </div>
+                                                            </div>
+                        </div>
+                                                                                                                                                    <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    DECISÃO
+                                                                            <a href="javascript:void(0)" class="text-dark copiarCampoResultado"
+                                           data-target="campo-completo-711797615925022858385161446028-DECISÃO"
+                                           data-label="DECISÃO"
+                                           data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, DAR PARCIAL PROVIMENTO ao recurso do réu, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5004170-36.2024.4.04.7114, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)"
+                                           title="Copiar DECISÃO">
+                                            <i class="material-icons iconeComTexto mr-1" style="font-size: 1rem; color: #000;">content_copy</i>
+                                        </a>
+                                                                    </div>
+
+                                                                                                                                            
+                                    <div class="resValue limitado quebraLinha"
+                                         id="campo-711797615925022858385161446028-DECISÃO"
+                                         data-resultado-id="711797615925022858385161446028"
+                                         data-campo="DECISÃO"
+                                         data-limite="5000">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, DAR PARCIAL PROVIMENTO ao recurso do réu, nos termos do voto do(a) Relator(a).  
+                                                                                                                    </div>
+                                    <div class="resValue completo quebraLinha" id="campo-completo-711797615925022858385161446028-DECISÃO" style="display:none;">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, DAR PARCIAL PROVIMENTO ao recurso do réu, nos termos do voto do(a) Relator(a).  
+                                    </div>
+
+                                                            </div>
+                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
+    </div>
+
+        </div>
+                    <div class="card mb-3 resultadoItem" id="resultado711797602341872440754876648468">
+            <div class="bg-header-resultado align-content-center">
+                <h4 class="mb-0 d-flex justify-content-between">
+                    <div>
+                        <div class="custom-control custom-checkbox d-inline form-group"><input class="custom-control-input chkDocumento" id="chkDocumento_711797602341872440754876648468" name="chkDocumento" type="checkbox" value="711797602341872440754876648468" />
+<label class="custom-control-label" for="chkDocumento_711797602341872440754876648468"></label>
+</div>
+
+
+                        Documento 16 de 200021
+
+                        <span class="mx-4">
+                                                                            <i class="material-icons iconeComTexto resultadoProximo iconeNavegacao "
+                           title="Ir para próximo documento">expand_more</i>
+                        <i class="material-icons iconeComTexto resultadoAnterior iconeNavegacao "
+                           title="Ir para documento anterior">expand_less</i>
+                    </span>
+                    </div>
+                    <div>
+                        <span class="menu-actions-responsive" menu-count="xs-0 md-6">
+                                                    <a href="javascript:void(0)"
+                               class="text-dark inteiroTeor"
+                               title="Exibir inteiro teor do documento"
+                               data-link="externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=711797602341872440754876648468&termosPesquisados=ZGFub3xtb3JhbA==">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">article</i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark consultaProcessual"
+                               title="Abrir a consulta processual"
+                               data-link="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50025163120264047118">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                    find_in_page
+                                </i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark copiarCitacao"
+                               title="Visualizar/copiar citação"
+                               data-toggle="modal"
+                               data-target="#modalCitacao"
+                               data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, CONHECER PARCIALMENTE do recurso e, nesta extensão, NEGAR-LHE PROVIMENTO ao recurso, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5002516-31.2026.4.04.7118, 5ª Turma Recursal do Rio Grande do Sul, Relatora JOANE UNFER CALDERARO, julgado em 18/12/2026)">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                   content_copy
+                                </i>
+                            </a>
+                                                <a href="javascript:void(0)"
+                           class="text-dark gerarPDFDocumento"
+                           title="Gerar PDF para impressão"
+                           data-id="711797602341872440754876648468">
+                           <i class="material-icons icon-aligned iconeComTexto mr-1">
+                           picture_as_pdf
+                           </i>
+                        </a>
+                                                                        </span>
+                    </div>
+                </h4>
+            </div>
+
+            
+    <div id="711797602341872440754876648468">
+        <div class="card-body py-2 px-3">
+            <div class="text-center">
+                <div class="resValueTipoJurisprudencia">Acórdão</div>
+            </div>
+                            <div class="row">
+                    <div class="col-12 col-md-9 mt-lg-auto mt-3">
+                        <div class="resLabel">PROCESSO</div>
+                        <div class="resValue">
+                            <div class="row">
+                                <div class="col-12 col-md-auto">
+                                                                            <a href="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50025163120264047118" target="_blank" class="numero-processo">
+                                            5002516-31.2026.4.04.7118/RS
+                                        </a>
+                                                                    </div>
+                                <div class="col-12 col-md-auto">
+                                    <span>RCIJEF -   RECURSO CÍVEL  </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-3 mt-lg-auto mt-3">
+                        <div class="resLabel">UF</div>
+                        <div class="resValue">RS</div>
+                    </div>
+                </div>
+                        <div class="row mt-3">
+                                    <div class="col-12 col-md-4">
+                        <div class="resLabel">ÓRGÃO JULGADOR</div>
+                        <div class="resValue">  5ª Turma Recursal do Rio Grande do Sul  </div>
+                    </div>
+                                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DO JULGAMENTO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DA PUBLICAÇÃO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+            </div>
+
+                        
+                        
+                                    
+                                                                                                                <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    RELATORA
+                                                                    </div>
+
+                                                                    <div class="resValue completo" id="campo-completo-711797602341872440754876648468-RELATORA">  JOANE UNFER CALDERARO  </div>
+                                                            </div>
+                        </div>
+                                                                                                                                                    <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    DECISÃO
+                                                                            <a href="javascript:void(0)" class="text-dark copiarCampoResultado"
+                                           data-target="campo-completo-711797602341872440754876648468-DECISÃO"
+                                           data-label="DECISÃO"
+                                           data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, CONHECER PARCIALMENTE do recurso e, nesta extensão, NEGAR-LHE PROVIMENTO ao recurso, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5002516-31.2026.4.04.7118, 5ª Turma Recursal do Rio Grande do Sul, Relatora JOANE UNFER CALDERARO, julgado em 18/12/2026)"
+                                           title="Copiar DECISÃO">
+                                            <i class="material-icons iconeComTexto mr-1" style="font-size: 1rem; color: #000;">content_copy</i>
+                                        </a>
+                                                                    </div>
+
+                                                                                                                                            
+                                    <div class="resValue limitado quebraLinha"
+                                         id="campo-711797602341872440754876648468-DECISÃO"
+                                         data-resultado-id="711797602341872440754876648468"
+                                         data-campo="DECISÃO"
+                                         data-limite="5000">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, CONHECER PARCIALMENTE do recurso e, nesta extensão, NEGAR-LHE PROVIMENTO ao recurso, nos termos do voto do(a) Relator(a).  
+                                                                                                                    </div>
+                                    <div class="resValue completo quebraLinha" id="campo-completo-711797602341872440754876648468-DECISÃO" style="display:none;">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, CONHECER PARCIALMENTE do recurso e, nesta extensão, NEGAR-LHE PROVIMENTO ao recurso, nos termos do voto do(a) Relator(a).  
+                                    </div>
+
+                                                            </div>
+                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
+    </div>
+
+        </div>
+                    <div class="card mb-3 resultadoItem" id="resultado711797602341872440754876734914">
+            <div class="bg-header-resultado align-content-center">
+                <h4 class="mb-0 d-flex justify-content-between">
+                    <div>
+                        <div class="custom-control custom-checkbox d-inline form-group"><input class="custom-control-input chkDocumento" id="chkDocumento_711797602341872440754876734914" name="chkDocumento" type="checkbox" value="711797602341872440754876734914" />
+<label class="custom-control-label" for="chkDocumento_711797602341872440754876734914"></label>
+</div>
+
+
+                        Documento 17 de 200021
+
+                        <span class="mx-4">
+                                                                            <i class="material-icons iconeComTexto resultadoProximo iconeNavegacao "
+                           title="Ir para próximo documento">expand_more</i>
+                        <i class="material-icons iconeComTexto resultadoAnterior iconeNavegacao "
+                           title="Ir para documento anterior">expand_less</i>
+                    </span>
+                    </div>
+                    <div>
+                        <span class="menu-actions-responsive" menu-count="xs-0 md-6">
+                                                    <a href="javascript:void(0)"
+                               class="text-dark inteiroTeor"
+                               title="Exibir inteiro teor do documento"
+                               data-link="externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=711797602341872440754876734914&termosPesquisados=ZGFub3xtb3JhbA==">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">article</i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark consultaProcessual"
+                               title="Abrir a consulta processual"
+                               data-link="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50031889420254047111">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                    find_in_page
+                                </i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark copiarCitacao"
+                               title="Visualizar/copiar citação"
+                               data-toggle="modal"
+                               data-target="#modalCitacao"
+                               data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, CONHECER PARCIALMENTE do recurso, e na extensão conhecida, NEGAR-LHE PROVIMENTO, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5003188-94.2025.4.04.7111, 5ª Turma Recursal do Rio Grande do Sul, Relatora JOANE UNFER CALDERARO, julgado em 18/12/2026)">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                   content_copy
+                                </i>
+                            </a>
+                                                <a href="javascript:void(0)"
+                           class="text-dark gerarPDFDocumento"
+                           title="Gerar PDF para impressão"
+                           data-id="711797602341872440754876734914">
+                           <i class="material-icons icon-aligned iconeComTexto mr-1">
+                           picture_as_pdf
+                           </i>
+                        </a>
+                                                                        </span>
+                    </div>
+                </h4>
+            </div>
+
+            
+    <div id="711797602341872440754876734914">
+        <div class="card-body py-2 px-3">
+            <div class="text-center">
+                <div class="resValueTipoJurisprudencia">Acórdão</div>
+            </div>
+                            <div class="row">
+                    <div class="col-12 col-md-9 mt-lg-auto mt-3">
+                        <div class="resLabel">PROCESSO</div>
+                        <div class="resValue">
+                            <div class="row">
+                                <div class="col-12 col-md-auto">
+                                                                            <a href="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50031889420254047111" target="_blank" class="numero-processo">
+                                            5003188-94.2025.4.04.7111/RS
+                                        </a>
+                                                                    </div>
+                                <div class="col-12 col-md-auto">
+                                    <span>RCIJEF -   RECURSO CÍVEL  </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-3 mt-lg-auto mt-3">
+                        <div class="resLabel">UF</div>
+                        <div class="resValue">RS</div>
+                    </div>
+                </div>
+                        <div class="row mt-3">
+                                    <div class="col-12 col-md-4">
+                        <div class="resLabel">ÓRGÃO JULGADOR</div>
+                        <div class="resValue">  5ª Turma Recursal do Rio Grande do Sul  </div>
+                    </div>
+                                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DO JULGAMENTO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DA PUBLICAÇÃO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+            </div>
+
+                        
+                        
+                                    
+                                                                                                                <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    RELATORA
+                                                                    </div>
+
+                                                                    <div class="resValue completo" id="campo-completo-711797602341872440754876734914-RELATORA">  JOANE UNFER CALDERARO  </div>
+                                                            </div>
+                        </div>
+                                                                                                                                                    <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    DECISÃO
+                                                                            <a href="javascript:void(0)" class="text-dark copiarCampoResultado"
+                                           data-target="campo-completo-711797602341872440754876734914-DECISÃO"
+                                           data-label="DECISÃO"
+                                           data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, CONHECER PARCIALMENTE do recurso, e na extensão conhecida, NEGAR-LHE PROVIMENTO, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5003188-94.2025.4.04.7111, 5ª Turma Recursal do Rio Grande do Sul, Relatora JOANE UNFER CALDERARO, julgado em 18/12/2026)"
+                                           title="Copiar DECISÃO">
+                                            <i class="material-icons iconeComTexto mr-1" style="font-size: 1rem; color: #000;">content_copy</i>
+                                        </a>
+                                                                    </div>
+
+                                                                                                                                            
+                                    <div class="resValue limitado quebraLinha"
+                                         id="campo-711797602341872440754876734914-DECISÃO"
+                                         data-resultado-id="711797602341872440754876734914"
+                                         data-campo="DECISÃO"
+                                         data-limite="5000">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, CONHECER PARCIALMENTE do recurso, e na extensão conhecida, NEGAR-LHE PROVIMENTO, nos termos do voto do(a) Relator(a).  
+                                                                                                                    </div>
+                                    <div class="resValue completo quebraLinha" id="campo-completo-711797602341872440754876734914-DECISÃO" style="display:none;">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, CONHECER PARCIALMENTE do recurso, e na extensão conhecida, NEGAR-LHE PROVIMENTO, nos termos do voto do(a) Relator(a).  
+                                    </div>
+
+                                                            </div>
+                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
+    </div>
+
+        </div>
+                    <div class="card mb-3 resultadoItem" id="resultado711797602341872440754876386172">
+            <div class="bg-header-resultado align-content-center">
+                <h4 class="mb-0 d-flex justify-content-between">
+                    <div>
+                        <div class="custom-control custom-checkbox d-inline form-group"><input class="custom-control-input chkDocumento" id="chkDocumento_711797602341872440754876386172" name="chkDocumento" type="checkbox" value="711797602341872440754876386172" />
+<label class="custom-control-label" for="chkDocumento_711797602341872440754876386172"></label>
+</div>
+
+
+                        Documento 18 de 200021
+
+                        <span class="mx-4">
+                                                                            <i class="material-icons iconeComTexto resultadoProximo iconeNavegacao "
+                           title="Ir para próximo documento">expand_more</i>
+                        <i class="material-icons iconeComTexto resultadoAnterior iconeNavegacao "
+                           title="Ir para documento anterior">expand_less</i>
+                    </span>
+                    </div>
+                    <div>
+                        <span class="menu-actions-responsive" menu-count="xs-0 md-6">
+                                                    <a href="javascript:void(0)"
+                               class="text-dark inteiroTeor"
+                               title="Exibir inteiro teor do documento"
+                               data-link="externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=711797602341872440754876386172&termosPesquisados=ZGFub3xtb3JhbA==">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">article</i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark consultaProcessual"
+                               title="Abrir a consulta processual"
+                               data-link="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50043274420264047112">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                    find_in_page
+                                </i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark copiarCitacao"
+                               title="Visualizar/copiar citação"
+                               data-toggle="modal"
+                               data-target="#modalCitacao"
+                               data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, conhecer parcialmente do recurso da parte autora e, nesta extensão, negar-lhe provimento, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5004327-44.2026.4.04.7112, 5ª Turma Recursal do Rio Grande do Sul, Relatora JOANE UNFER CALDERARO, julgado em 18/12/2026)">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                   content_copy
+                                </i>
+                            </a>
+                                                <a href="javascript:void(0)"
+                           class="text-dark gerarPDFDocumento"
+                           title="Gerar PDF para impressão"
+                           data-id="711797602341872440754876386172">
+                           <i class="material-icons icon-aligned iconeComTexto mr-1">
+                           picture_as_pdf
+                           </i>
+                        </a>
+                                                                        </span>
+                    </div>
+                </h4>
+            </div>
+
+            
+    <div id="711797602341872440754876386172">
+        <div class="card-body py-2 px-3">
+            <div class="text-center">
+                <div class="resValueTipoJurisprudencia">Acórdão</div>
+            </div>
+                            <div class="row">
+                    <div class="col-12 col-md-9 mt-lg-auto mt-3">
+                        <div class="resLabel">PROCESSO</div>
+                        <div class="resValue">
+                            <div class="row">
+                                <div class="col-12 col-md-auto">
+                                                                            <a href="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50043274420264047112" target="_blank" class="numero-processo">
+                                            5004327-44.2026.4.04.7112/RS
+                                        </a>
+                                                                    </div>
+                                <div class="col-12 col-md-auto">
+                                    <span>RCIJEF -   RECURSO CÍVEL  </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-3 mt-lg-auto mt-3">
+                        <div class="resLabel">UF</div>
+                        <div class="resValue">RS</div>
+                    </div>
+                </div>
+                        <div class="row mt-3">
+                                    <div class="col-12 col-md-4">
+                        <div class="resLabel">ÓRGÃO JULGADOR</div>
+                        <div class="resValue">  5ª Turma Recursal do Rio Grande do Sul  </div>
+                    </div>
+                                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DO JULGAMENTO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DA PUBLICAÇÃO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+            </div>
+
+                        
+                        
+                                    
+                                                                                                                <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    RELATORA
+                                                                    </div>
+
+                                                                    <div class="resValue completo" id="campo-completo-711797602341872440754876386172-RELATORA">  JOANE UNFER CALDERARO  </div>
+                                                            </div>
+                        </div>
+                                                                                                                                                    <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    DECISÃO
+                                                                            <a href="javascript:void(0)" class="text-dark copiarCampoResultado"
+                                           data-target="campo-completo-711797602341872440754876386172-DECISÃO"
+                                           data-label="DECISÃO"
+                                           data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, conhecer parcialmente do recurso da parte autora e, nesta extensão, negar-lhe provimento, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5004327-44.2026.4.04.7112, 5ª Turma Recursal do Rio Grande do Sul, Relatora JOANE UNFER CALDERARO, julgado em 18/12/2026)"
+                                           title="Copiar DECISÃO">
+                                            <i class="material-icons iconeComTexto mr-1" style="font-size: 1rem; color: #000;">content_copy</i>
+                                        </a>
+                                                                    </div>
+
+                                                                                                                                            
+                                    <div class="resValue limitado quebraLinha"
+                                         id="campo-711797602341872440754876386172-DECISÃO"
+                                         data-resultado-id="711797602341872440754876386172"
+                                         data-campo="DECISÃO"
+                                         data-limite="5000">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, conhecer parcialmente do recurso da parte autora e, nesta extensão, negar-lhe provimento, nos termos do voto do(a) Relator(a).  
+                                                                                                                    </div>
+                                    <div class="resValue completo quebraLinha" id="campo-completo-711797602341872440754876386172-DECISÃO" style="display:none;">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, conhecer parcialmente do recurso da parte autora e, nesta extensão, negar-lhe provimento, nos termos do voto do(a) Relator(a).  
+                                    </div>
+
+                                                            </div>
+                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
+    </div>
+
+        </div>
+                    <div class="card mb-3 resultadoItem" id="resultado711797615925022858385164772300">
+            <div class="bg-header-resultado align-content-center">
+                <h4 class="mb-0 d-flex justify-content-between">
+                    <div>
+                        <div class="custom-control custom-checkbox d-inline form-group"><input class="custom-control-input chkDocumento" id="chkDocumento_711797615925022858385164772300" name="chkDocumento" type="checkbox" value="711797615925022858385164772300" />
+<label class="custom-control-label" for="chkDocumento_711797615925022858385164772300"></label>
+</div>
+
+
+                        Documento 19 de 200021
+
+                        <span class="mx-4">
+                                                                            <i class="material-icons iconeComTexto resultadoProximo iconeNavegacao "
+                           title="Ir para próximo documento">expand_more</i>
+                        <i class="material-icons iconeComTexto resultadoAnterior iconeNavegacao "
+                           title="Ir para documento anterior">expand_less</i>
+                    </span>
+                    </div>
+                    <div>
+                        <span class="menu-actions-responsive" menu-count="xs-0 md-6">
+                                                    <a href="javascript:void(0)"
+                               class="text-dark inteiroTeor"
+                               title="Exibir inteiro teor do documento"
+                               data-link="externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=711797615925022858385164772300&termosPesquisados=ZGFub3xtb3JhbA==">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">article</i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark consultaProcessual"
+                               title="Abrir a consulta processual"
+                               data-link="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50031925920244047114">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                    find_in_page
+                                </i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark copiarCitacao"
+                               title="Visualizar/copiar citação"
+                               data-toggle="modal"
+                               data-target="#modalCitacao"
+                               data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5003192-59.2024.4.04.7114, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                   content_copy
+                                </i>
+                            </a>
+                                                <a href="javascript:void(0)"
+                           class="text-dark gerarPDFDocumento"
+                           title="Gerar PDF para impressão"
+                           data-id="711797615925022858385164772300">
+                           <i class="material-icons icon-aligned iconeComTexto mr-1">
+                           picture_as_pdf
+                           </i>
+                        </a>
+                                                                        </span>
+                    </div>
+                </h4>
+            </div>
+
+            
+    <div id="711797615925022858385164772300">
+        <div class="card-body py-2 px-3">
+            <div class="text-center">
+                <div class="resValueTipoJurisprudencia">Acórdão</div>
+            </div>
+                            <div class="row">
+                    <div class="col-12 col-md-9 mt-lg-auto mt-3">
+                        <div class="resLabel">PROCESSO</div>
+                        <div class="resValue">
+                            <div class="row">
+                                <div class="col-12 col-md-auto">
+                                                                            <a href="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50031925920244047114" target="_blank" class="numero-processo">
+                                            5003192-59.2024.4.04.7114/RS
+                                        </a>
+                                                                    </div>
+                                <div class="col-12 col-md-auto">
+                                    <span>RCIJEF -   RECURSO CÍVEL  </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-3 mt-lg-auto mt-3">
+                        <div class="resLabel">UF</div>
+                        <div class="resValue">RS</div>
+                    </div>
+                </div>
+                        <div class="row mt-3">
+                                    <div class="col-12 col-md-4">
+                        <div class="resLabel">ÓRGÃO JULGADOR</div>
+                        <div class="resValue">  5ª Turma Recursal do Rio Grande do Sul  </div>
+                    </div>
+                                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DO JULGAMENTO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DA PUBLICAÇÃO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+            </div>
+
+                        
+                        
+                                    
+                                                                                                                <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    RELATOR
+                                                                    </div>
+
+                                                                    <div class="resValue completo" id="campo-completo-711797615925022858385164772300-RELATOR">  GIOVANI BIGOLIN  </div>
+                                                            </div>
+                        </div>
+                                                                                                                                                    <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    DECISÃO
+                                                                            <a href="javascript:void(0)" class="text-dark copiarCampoResultado"
+                                           data-target="campo-completo-711797615925022858385164772300-DECISÃO"
+                                           data-label="DECISÃO"
+                                           data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5003192-59.2024.4.04.7114, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)"
+                                           title="Copiar DECISÃO">
+                                            <i class="material-icons iconeComTexto mr-1" style="font-size: 1rem; color: #000;">content_copy</i>
+                                        </a>
+                                                                    </div>
+
+                                                                                                                                            
+                                    <div class="resValue limitado quebraLinha"
+                                         id="campo-711797615925022858385164772300-DECISÃO"
+                                         data-resultado-id="711797615925022858385164772300"
+                                         data-campo="DECISÃO"
+                                         data-limite="5000">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso, nos termos do voto do(a) Relator(a).  
+                                                                                                                    </div>
+                                    <div class="resValue completo quebraLinha" id="campo-completo-711797615925022858385164772300-DECISÃO" style="display:none;">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, negar provimento ao recurso, nos termos do voto do(a) Relator(a).  
+                                    </div>
+
+                                                            </div>
+                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
+    </div>
+
+        </div>
+                    <div class="card mb-3 resultadoItem" id="resultado711797615925022858385163649312">
+            <div class="bg-header-resultado align-content-center">
+                <h4 class="mb-0 d-flex justify-content-between">
+                    <div>
+                        <div class="custom-control custom-checkbox d-inline form-group"><input class="custom-control-input chkDocumento" id="chkDocumento_711797615925022858385163649312" name="chkDocumento" type="checkbox" value="711797615925022858385163649312" />
+<label class="custom-control-label" for="chkDocumento_711797615925022858385163649312"></label>
+</div>
+
+
+                        Documento 20 de 200021
+
+                        <span class="mx-4">
+                                                                            <i class="material-icons iconeComTexto resultadoProximo iconeNavegacao iconeDesativado"
+                           title="Ir para próximo documento">expand_more</i>
+                        <i class="material-icons iconeComTexto resultadoAnterior iconeNavegacao "
+                           title="Ir para documento anterior">expand_less</i>
+                    </span>
+                    </div>
+                    <div>
+                        <span class="menu-actions-responsive" menu-count="xs-0 md-6">
+                                                    <a href="javascript:void(0)"
+                               class="text-dark inteiroTeor"
+                               title="Exibir inteiro teor do documento"
+                               data-link="externo_controlador.php?acao=jurisprudencia@jurisprudencia/download_inteiro_teor&id_jurisprudencia=711797615925022858385163649312&termosPesquisados=ZGFub3xtb3JhbA==">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">article</i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark consultaProcessual"
+                               title="Abrir a consulta processual"
+                               data-link="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50016399420264047117">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                    find_in_page
+                                </i>
+                            </a>
+                                                                            <a href="javascript:void(0)"
+                               class="text-dark copiarCitacao"
+                               title="Visualizar/copiar citação"
+                               data-toggle="modal"
+                               data-target="#modalCitacao"
+                               data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, de ofício, não conhecer do recurso da CEF e dar parcial provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5001639-94.2026.4.04.7117, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)">
+                                <i class="material-icons icon-aligned iconeComTexto mr-1">
+                                   content_copy
+                                </i>
+                            </a>
+                                                <a href="javascript:void(0)"
+                           class="text-dark gerarPDFDocumento"
+                           title="Gerar PDF para impressão"
+                           data-id="711797615925022858385163649312">
+                           <i class="material-icons icon-aligned iconeComTexto mr-1">
+                           picture_as_pdf
+                           </i>
+                        </a>
+                                                                        </span>
+                    </div>
+                </h4>
+            </div>
+
+            
+    <div id="711797615925022858385163649312">
+        <div class="card-body py-2 px-3">
+            <div class="text-center">
+                <div class="resValueTipoJurisprudencia">Acórdão</div>
+            </div>
+                            <div class="row">
+                    <div class="col-12 col-md-9 mt-lg-auto mt-3">
+                        <div class="resLabel">PROCESSO</div>
+                        <div class="resValue">
+                            <div class="row">
+                                <div class="col-12 col-md-auto">
+                                                                            <a href="http://www.trf4.jus.br/trf4/processos/acompanhamento/resultado_pesquisa.php?selForma=NU&selOrigem=RS&txtValor=50016399420264047117" target="_blank" class="numero-processo">
+                                            5001639-94.2026.4.04.7117/RS
+                                        </a>
+                                                                    </div>
+                                <div class="col-12 col-md-auto">
+                                    <span>RCIJEF -   RECURSO CÍVEL  </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-3 mt-lg-auto mt-3">
+                        <div class="resLabel">UF</div>
+                        <div class="resValue">RS</div>
+                    </div>
+                </div>
+                        <div class="row mt-3">
+                                    <div class="col-12 col-md-4">
+                        <div class="resLabel">ÓRGÃO JULGADOR</div>
+                        <div class="resValue">  5ª Turma Recursal do Rio Grande do Sul  </div>
+                    </div>
+                                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DO JULGAMENTO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="resLabel">DATA DA PUBLICAÇÃO</div>
+                    <div class="resValue">18/12/2026</div>
+                </div>
+            </div>
+
+                        
+                        
+                                    
+                                                                                                                <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    RELATOR
+                                                                    </div>
+
+                                                                    <div class="resValue completo" id="campo-completo-711797615925022858385163649312-RELATOR">  GIOVANI BIGOLIN  </div>
+                                                            </div>
+                        </div>
+                                                                                                                                                    <div class="row mt-3">
+                            <div class="col">
+                                <div class="resLabel">
+                                    DECISÃO
+                                                                            <a href="javascript:void(0)" class="text-dark copiarCampoResultado"
+                                           data-target="campo-completo-711797615925022858385163649312-DECISÃO"
+                                           data-label="DECISÃO"
+                                           data-citacao="DECISÃO:   A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, de ofício, não conhecer do recurso da CEF e dar parcial provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).   (Turmas Recursais, RCIJEF 5001639-94.2026.4.04.7117, 5ª Turma Recursal do Rio Grande do Sul, Relator GIOVANI BIGOLIN, julgado em 18/12/2026)"
+                                           title="Copiar DECISÃO">
+                                            <i class="material-icons iconeComTexto mr-1" style="font-size: 1rem; color: #000;">content_copy</i>
+                                        </a>
+                                                                    </div>
+
+                                                                                                                                            
+                                    <div class="resValue limitado quebraLinha"
+                                         id="campo-711797615925022858385163649312-DECISÃO"
+                                         data-resultado-id="711797615925022858385163649312"
+                                         data-campo="DECISÃO"
+                                         data-limite="5000">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, de ofício, não conhecer do recurso da CEF e dar parcial provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).  
+                                                                                                                    </div>
+                                    <div class="resValue completo quebraLinha" id="campo-completo-711797615925022858385163649312-DECISÃO" style="display:none;">
+                                          A 5ª Turma Recursal do Rio Grande do Sul decidiu, por unanimidade, de ofício, não conhecer do recurso da CEF e dar parcial provimento ao recurso da parte autora, nos termos do voto do(a) Relator(a).  
+                                    </div>
+
+                                                            </div>
+                        </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        </div>
+    </div>
+
+        </div>
+    
+    
+    <div class="modal mt-3" id="modalCitacao" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title">
+                        Citação
+                    </h2>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="citacao" id="divConteudoCitacao">
+                    </div>
+                </div>
+
+                <div class="modal-footer">
+                    <a id="iconCopiarCitacao" href="#/" class="eproc-button text-success m-1" title="">
+                        <i class="material-icons icon-aligned-sm iconeComTexto" style="font-size: 1.2rem">content_paste</i>
+                        Copiar
+                    </a>
+                    <button class="btn btn-sm btn-secondary" data-dismiss="modal">Fechar</button>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    </div>
+</div>

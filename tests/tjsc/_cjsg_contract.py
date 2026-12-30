@@ -3,9 +3,13 @@
 import responses
 from responses.matchers import urlencoded_params_matcher
 
-from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL, build_cjsg_form_body
+from juscraper.courts._eproc.enderecos import endereco_da_pagina
+from juscraper.courts.tjsc.download import CONTROLADOR_URL, build_cjsg_form_body
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from tests._helpers import load_sample_bytes
+
+SEARCH_URL = endereco_da_pagina(CONTROLADOR_URL, 1)
+AJAX_URL = endereco_da_pagina(CONTROLADOR_URL, 2)
 
 
 def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:

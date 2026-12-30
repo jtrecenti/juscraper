@@ -10,8 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 from juscraper.common.avisos import avisar
 from juscraper.common.contagem_previa import tamanho_da_pagina
-from juscraper.common.exceptions import BuscaIncompletaWarning
-from juscraper.common.lacunas import LacunaDaBusca
+from juscraper.common.lacunas import LacunaDaBusca, avisar_lacunas
 from juscraper.common.opcoes import CatalogosLidos, Opcoes
 from juscraper.common.sob_demanda import requests
 from juscraper.core.html import css_select, parse_html
@@ -124,14 +123,15 @@ def avisar_expressao_exata(pesquisa: str, buscar_em: str) -> None:
 
 def avisar_meses_recentes(entrada: InputCJSGSTM) -> None:
     """Avisa quando a busca alcança os últimos 60 dias, em que parte dos acórdãos ainda não entrou na busca."""
-    recente = LacunaDaBusca(hoje() - timedelta(days=60), None, date(2026, 12, 28), "")
-    if recente.alcancada(entrada):
-        avisar(
-            "STM: a busca alcança os últimos 60 dias, e o acórdão só entra no portal depois de publicado. Em "
-            "28/12/2026, faltavam 2 de 8 processos julgados em outubro e novembro, e novembro tinha 50 documentos, "
-            "contra 106 em 2025. Para uma série completa, termine o período antes disso ou repita a coleta depois.",
-            BuscaIncompletaWarning,
-        )
+    recente = LacunaDaBusca(
+        inicio=hoje() - timedelta(days=60),
+        fim=None,
+        medida_em=date(2026, 12, 28),
+        texto="faltavam 2 de 8 processos julgados em outubro e novembro, porque o acórdão só entra na busca depois de "
+        "publicado; novembro tinha 50 documentos, contra 106 em 2025",
+        conferir="termine o período 60 dias antes de hoje ou repita a coleta depois",
+    )
+    avisar_lacunas("STM", (recente,), entrada)
 
 
 def montar_consulta_avancada(pesquisa: str, buscar_em: str, datas: Mapping[str, str | None]) -> str | None:

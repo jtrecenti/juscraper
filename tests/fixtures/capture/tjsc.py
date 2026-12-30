@@ -19,8 +19,9 @@ from typing import Any
 
 import requests
 
+from juscraper.courts._eproc.enderecos import endereco_da_pagina
 from juscraper.courts.tjsc.acordao import url_do_documento
-from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
+from juscraper.courts.tjsc.download import CONTROLADOR_URL, build_cjsg_form_body
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 
 from ._util import dump, samples_dir_for, sessao_de_captura
@@ -36,7 +37,7 @@ def _capture(
 ) -> None:
     body = build_cjsg_form_body(InputCJSGTJSC(pesquisa=pesquisa, **filtros), page=pagina_1based)
     body["selTamanhoPagina"] = TAMANHO_DA_PAGINA
-    url = cjsg_url_for_page(pagina_1based)
+    url = endereco_da_pagina(CONTROLADOR_URL, pagina_1based)
     response = session.post(url, data=body, timeout=60, allow_redirects=False)
     response.raise_for_status()
     if 300 <= response.status_code < 400:
