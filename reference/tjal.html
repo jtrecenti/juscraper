@@ -894,7 +894,11 @@ fora das tabelas, num <code class="docutils literal notranslate"><span class="pr
 consulta. O processo que o tribunal levou para outro sistema
 sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
 <code class="xref py py-class docutils literal notranslate"><span class="pre">ProcessoEmOutroSistemaWarning</span></code>
-(só com as movimentações, que trazem o registro da mudança). Em <code class="docutils literal notranslate"><span class="pre">basicos</span></code>,
+(só com as movimentações, que trazem o registro da mudança).
+Nessas linhas de <code class="docutils literal notranslate"><span class="pre">basicos</span></code>, <code class="docutils literal notranslate"><span class="pre">outro_sistema</span></code> traz o nome do
+sistema novo (“Projudi”, “PJe”, “eproc”); vazia, ela diz que
+esse registro não foi visto, e não que o processo segue no
+eSAJ. Em <code class="docutils literal notranslate"><span class="pre">basicos</span></code>,
 <code class="docutils literal notranslate"><span class="pre">situacao</span></code> é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
 <code class="docutils literal notranslate"><span class="pre">tipo_distribuicao</span></code>, o texto depois de “ - “ em “dd/mm/aaaa
 às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (&lt;CNJ&gt;)”
@@ -1066,7 +1070,9 @@ lido; no que falhou, os motivos do <a class="reference internal" href="#juscrape
 <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> quer dizer que a consulta de 2º grau não
 mostra o número. As falhas saem num único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. O
 processo levado para outro sistema vem na cópia que ficou no
-eSAJ, com o aviso do <a class="reference internal" href="#juscraper.courts.tjal.client.TJALScraper.cpopg" title="juscraper.courts.tjal.client.TJALScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>. Com
+eSAJ, com o aviso do <a class="reference internal" href="#juscraper.courts.tjal.client.TJALScraper.cpopg" title="juscraper.courts.tjal.client.TJALScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a> e o nome do sistema novo em
+<code class="docutils literal notranslate"><span class="pre">outro_sistema</span></code>; vazia, ela não diz que o processo segue no
+eSAJ, como no <a class="reference internal" href="#juscraper.courts.tjal.client.TJALScraper.cpopg" title="juscraper.courts.tjal.client.TJALScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>, e no TJAC é sempre vazia. Com
 <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a tabela da pasta, na ordem de <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>.</p>
 </dd>
 </dl>

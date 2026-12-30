@@ -29,7 +29,7 @@ O número da Justiça Federal de Minas Gerais anterior ao TRF6 (`4.01.38xx`) diz
 
 O JusBR e o PDPJ consultam processos de qualquer tribunal, mas pedem login; `jus.cpopg` não os usa. Para eles, veja `jus.scraper("jusbr")` e `jus.scraper("pdpj")`.
 
-No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc. O mesmo acontece no TJAC (eproc), no TJAM (Projudi) e no TJCE (PJe), e o aviso das falhas diz isso. O processo que saiu do eSAJ depois de começar nele pode vir com a história cortada no dia da mudança: um `ProcessoEmOutroSistemaWarning` diz quais, menos no TJAC.
+No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJSP leva as competências em ciclos desde 2025, não aparece no eSAJ e sai com `nao_encontrado`. Pelo número não dá para saber se o processo está no eproc. O mesmo acontece no TJAC (eproc), no TJAM (Projudi) e no TJCE (PJe), e o aviso das falhas diz isso. O processo que saiu do eSAJ depois de começar nele pode vir com a história cortada no dia da mudança: um `ProcessoEmOutroSistemaWarning` diz quais, e a coluna `outro_sistema` de `processos` os marca com o nome do sistema novo, menos no TJAC.
 
 No TRF5, a consulta é a do PJe 2.x e, para o que ela não acha, a do PJe 1.x da seção judiciária do número, onde continuam os processos que não foram migrados em 2025, como os baixados. O PJe 1.x pede um captcha por busca, lido pelo extra `captcha` ([Instalação](setup.html.md)); sem ele, esses processos saem com `nao_encontrado`, e o aviso diz que faltou consultar o 1.x.
 
@@ -57,7 +57,7 @@ Os números pedidos, e só eles, uma linha por página, na ordem da lista (sem r
 | `orgao_julgador`    | Vara, câmara ou turma                                                                                                                     |
 | `data_distribuicao` | Data da distribuição (`datetime.date`)                                                                                                    |
 
-Seguem as demais colunas de cada tribunal, vazias nas linhas dos outros: `foro`, `juiz`, `valor_acao`, `situacao` e `cd_processo` (o código do processo no portal, que distingue as páginas do mesmo número) no eSAJ; `jurisdicao` e `endereco_orgao` no PJe; `relator` e `data_autuacao` no TRF6, e assim por diante. Nada do que o raspador devolve se perde.
+Seguem as demais colunas de cada tribunal, vazias nas linhas dos outros: `foro`, `juiz`, `valor_acao`, `situacao`, `outro_sistema` (o sistema para onde o processo foi levado, quando a página é a cópia parada) e `cd_processo` (o código do processo no portal, que distingue as páginas do mesmo número) no eSAJ; `jurisdicao` e `endereco_orgao` no PJe; `relator` e `data_autuacao` no TRF6, e assim por diante. Nada do que o raspador devolve se perde.
 
 No `cposg`, o número pedido pode trazer mais de um recurso: uma página por recurso, com o número pedido em `id_cnj` e o do recurso em `processo`. O TJMG traz todos os recursos do número; o eSAJ, os que a busca dele lista (a apelação e os embargos, por exemplo).
 

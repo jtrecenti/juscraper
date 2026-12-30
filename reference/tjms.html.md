@@ -553,7 +553,11 @@ nem apagado.
     consulta. O processo que o tribunal levou para outro sistema
     sai com a cópia que ficou no eSAJ, parada no dia da mudança, e um
     `ProcessoEmOutroSistemaWarning`
-    (só com as movimentações, que trazem o registro da mudança). Em `basicos`,
+    (só com as movimentações, que trazem o registro da mudança).
+    Nessas linhas de `basicos`, `outro_sistema` traz o nome do
+    sistema novo (“Projudi”, “PJe”, “eproc”); vazia, ela diz que
+    esse registro não foi visto, e não que o processo segue no
+    eSAJ. Em `basicos`,
     `situacao` é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
     `tipo_distribuicao`, o texto depois de “ - “ em “dd/mm/aaaa
     às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (<CNJ>)”
@@ -690,7 +694,9 @@ nem apagado.
     `nao_encontrado` quer dizer que a consulta de 2º grau não
     mostra o número. As falhas saem num único `UserWarning`. O
     processo levado para outro sistema vem na cópia que ficou no
-    eSAJ, com o aviso do [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg). Com
+    eSAJ, com o aviso do [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg) e o nome do sistema novo em
+    `outro_sistema`; vazia, ela não diz que o processo segue no
+    eSAJ, como no [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg), e no TJAC é sempre vazia. Com
     `retomada`, a tabela da pasta, na ordem de `id_cnj`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)

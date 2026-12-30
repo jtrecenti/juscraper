@@ -308,6 +308,7 @@ A função devolve um `pandas.DataFrame` em que cada linha é um processo consul
 
 - `id_original`: identificador original do processo
 - `status`: situação atual do processo (ex.: “Encerrado”, “Em andamento”)
+- `outro_sistema`: `eproc` quando o processo foi levado para lá e o que veio é a cópia parada no eSAJ, cujo `status` não diz como o processo terminou; vazia nos demais
 - `classe`: classe processual
 - `assunto`: assunto do processo
 - `secao`: seção do tribunal

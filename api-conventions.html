@@ -3511,7 +3511,8 @@ pasta devolve todas elas. <code class="docutils literal notranslate"><span class
 <li><p>A pasta gravada antes das colunas <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> e <code class="docutils literal notranslate"><span class="pre">cd_processo</span></code> do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> as
 ganha na leitura. A do <code class="docutils literal notranslate"><span class="pre">cposg</span></code> não guarda de onde tirar o código, e
 <code class="docutils literal notranslate"><span class="pre">cd_processo</span></code> sai vazio nos processos já gravados: para tê-lo, colete
-numa pasta nova. O <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> da <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code> traz as linhas
+numa pasta nova. A coluna <code class="docutils literal notranslate"><span class="pre">outro_sistema</span></code> é preenchida na leitura das
+duas. O <code class="docutils literal notranslate"><span class="pre">.resultado</span></code> da <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code> traz as linhas
 como foram gravadas, sem completar as colunas.</p></li>
 <li><p>O <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> do <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> e do <code class="docutils literal notranslate"><span class="pre">cposg_download</span></code> é a pasta dos
 HTMLs, que a <code class="docutils literal notranslate"><span class="pre">retomada</span></code> substitui: com ela, ele levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
@@ -4039,7 +4040,8 @@ avisa quantas linhas da tabela do <code class="docutils literal notranslate"><sp
 processo que a consulta pública não mostra (em segredo de justiça, ou que
 pede a senha) e, no TJAC, no TJAM, no TJCE e no TJSP, o que corre no outro
 sistema do tribunal, como diz o aviso. O que foi levado do eSAJ e deixou lá
-uma cópia parada sai com os dados dela e um <code class="docutils literal notranslate"><span class="pre">ProcessoEmOutroSistemaWarning</span></code>
+uma cópia parada sai com os dados dela, o nome do sistema novo na coluna
+<code class="docutils literal notranslate"><span class="pre">outro_sistema</span></code> e um <code class="docutils literal notranslate"><span class="pre">ProcessoEmOutroSistemaWarning</span></code>
 (<a class="reference internal" href="condutas-dos-sistemas.html#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado"><span class="std std-ref">Condutas dos sistemas</span></a>).
 <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg_download</span></code> devolvem as falhas como <code class="docutils literal notranslate"><span class="pre">{cnj:</span> <span class="pre">motivo_falha}</span></code> e as gravam em
 <code class="docutils literal notranslate"><span class="pre">falhas_download.json</span></code>, na pasta <code class="docutils literal notranslate"><span class="pre">cpopg/</span></code> ou <code class="docutils literal notranslate"><span class="pre">cposg/</span></code>; assim,
