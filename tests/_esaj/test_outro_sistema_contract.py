@@ -6,21 +6,24 @@ levados: a movimentação mais nova é "Processo transferido para o PROJUDI". O 
 from __future__ import annotations
 
 import re
+import shutil
 import warnings
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
 import pytest
 import responses
+from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.courts._esaj.exceptions import ProcessoEmOutroSistemaWarning
 from juscraper.courts._esaj.outro_sistema import avisar_copias_paradas, marcar_copias, movimentacoes_do_cposg
 from juscraper.utils.pagination import tabela_da_retomada
 from tests._esaj._cpopg_familia_contract import CNJS, registrar_busca
-from tests._esaj._cposg_familia_contract import registrar_cposg, registrar_sem_cposg
-from tests._helpers import classe_da_sigla
+from tests._esaj._cposg_familia_contract import registrar_cposg, registrar_sem_cposg, url_cposg
+from tests._helpers import caminho_do_sample, classe_da_sigla, registrar_rota_acordao
 from tests.fixtures.capture._esaj_cpopg import cnj_ficticio
 
 pytestmark = pytest.mark.usefixtures("pausas")
@@ -292,3 +295,90 @@ def test_nao_encontrado_do_acordao_por_processo_diz_o_outro_sistema(tmp_path):
 
     with pytest.warns(UserWarning, match="correr no Projudi"):
         jus.scraper("tjam").baixar_acordaos_por_processo(tabela, diretorio=tmp_path)
+
+
+def _acordaos_por_processo(raspador, *linhas: tuple[str, str], pasta: Path) -> tuple[list[str], pd.DataFrame]:
+    """Os avisos de outro sistema e a saída do lote com o número e a data de julgamento de cada linha."""
+    tabela = pd.DataFrame(linhas, columns=["processo", "data_julgamento"])
+    saidas: list[pd.DataFrame] = []
+    avisos = _avisos(lambda: saidas.append(raspador.baixar_acordaos_por_processo(tabela, diretorio=pasta)))
+    return avisos, saidas[0]
+
+
+@responses.activate
+def test_sem_acordao_do_processo_levado_avisa_uma_vez_por_lote(tmp_path):
+    """Duas linhas do mesmo processo, julgadas depois da mudança: o acórdão saiu no Projudi."""
+    cnj = registrar_cposg("tjam")
+
+    avisos, saida = _acordaos_por_processo(
+        jus.scraper("tjam"), (cnj, "01/12/2025"), (cnj, "01/01/2026"), pasta=tmp_path,
+    )
+
+    assert saida["motivo_falha"].tolist() == ["sem_acordao", "sem_acordao"]
+    [aviso] = avisos
+    assert aviso.startswith("TJAM baixar_acordaos_por_processo: 1 processo(s) com linha sem_acordao")
+    # O número tem três autos, todos levados, em dias diferentes.
+    autos = re.findall(r"cd_processo (\w+) em (\d\d/\d\d/2025)", aviso)
+    assert [codigo for codigo, _ in autos] == ["P00008GJO0000", "P00009K2Y0000", "P0000A5F40000"]
+    assert len({dia for _, dia in autos}) > 1
+    assert f"(Projudi): {cnj} (cd_processo " in aviso
+
+
+@responses.activate
+def test_acordao_achado_no_processo_levado_nao_avisa(tmp_path):
+    raspador = jus.scraper("tjam")
+    registrar_rota_acordao("tjam", "modal_incidentes", raspador.BASE_URL, raspador.CPOSG_PATH)
+
+    avisos, saida = _acordaos_por_processo(raspador, ("0627605-27.2013.8.04.0001", "26/05/2025"), pasta=tmp_path)
+
+    assert saida["motivo_falha"].tolist() == [None]
+    assert avisos == []
+
+
+@pytest.mark.parametrize("levado", [False, True])
+@responses.activate
+def test_sem_acordao_do_tjsp_so_avisa_com_a_frase_da_mudanca(levado, tmp_path):
+    """As movimentações do TJSP vêm à parte, e a leitura para na primeira página, toda anterior ao julgamento.
+
+    A linha da mudança é a do 1º grau, sem documento, posta na página do 2º: a do 2º não foi vista.
+    """
+    raspador = jus.scraper("tjsp")
+    cnj = "1502870-48.2020.8.26.0161"
+    pasta = tmp_path / "tjsp/samples/acordao/modal_incidentes"
+    shutil.copytree(caminho_do_sample("tjsp", "acordao/modal_incidentes"), pasta)
+    pagina = pasta / "movimentacoes_RI009HVDD0000_0.html"
+    linha = (
+        '<tr class="movimentacaoProcesso"><td class="dataMovimentacaoProcesso">07/04/2027</td><td></td>'
+        '<td class="descricaoMovimentacaoProcesso"> Remetidos os autos em razão de migração para outro sistema <br/>'
+        "<span> Ficam as partes cientificadas </span></td></tr>"
+    )
+    if levado:
+        html = pagina.read_text("utf-8")
+        pagina.write_text(re.sub(r"(?=<tr\b[^>]*movimentacaoProcesso)", linha, html, count=1), "utf-8")
+    registrar_rota_acordao("tjsp", "modal_incidentes", raspador.BASE_URL, raspador.CPOSG_PATH, samples=tmp_path)
+
+    avisos, saida = _acordaos_por_processo(raspador, (cnj, "01/05/2027"), pasta=tmp_path / "pdfs")
+
+    assert saida["motivo_falha"].tolist() == ["sem_acordao"]
+    assert len(avisos) == int(levado)
+    if levado:
+        assert f"(eproc): {cnj} (cd_processo RI009HVDD0000 em 07/04/2027)." in avisos[0]
+
+
+@responses.activate
+def test_lote_interrompido_avisa_o_que_ja_consultou(tmp_path):
+    """A retomada não consulta de novo a linha ``sem_acordao``: sem o aviso agora, ele não sairia nunca."""
+    cnj = registrar_cposg("tjam")
+    responses.add_callback(
+        responses.GET, f"{url_cposg('tjam')}search.do", callback=_interromper,
+        match=[query_param_matcher({"dePesquisaNuUnificado": CNJS["tjam"]}, strict_match=False)],
+    )
+    tabela = pd.DataFrame({"processo": [cnj, CNJS["tjam"]], "data_julgamento": ["01/01/2026"] * 2})
+    baixar = jus.scraper("tjam").baixar_acordaos_por_processo
+
+    with pytest.warns(ProcessoEmOutroSistemaWarning, match=re.escape(cnj)), pytest.raises(KeyboardInterrupt):
+        baixar(tabela, diretorio=tmp_path, retomada=tmp_path / "pasta")
+
+
+def _interromper(_pedido):
+    raise KeyboardInterrupt
