@@ -527,6 +527,9 @@ partes, num pedido por recurso.
   * **diz quantas ficaram sem consulta. O HTTP 401 que persiste depois do**
   * **captcha aceito conta como falha de captcha; a falha de rede na imagem**
   * **ou na validação do captcha conta como falha de rede e não para o lote.**
+  * **Com a consulta fora do ar, o que o portal diz acontecer todo dia das**
+  * **23h às 3h, o lote para na primeira página que esgota as tentativas, e**
+  * **o aviso diz isso.**
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -584,7 +587,9 @@ com o número do agravo.
     `id_vinculado`, o número TJMG (`1.0000.26.149284-7/001`).
     `relacao` é o campo da página, com o tipo do
     documento de origem, e `data`, a do cadastramento. As falhas
-    saem também num `UserWarning`.
+    saem também num `UserWarning`. Com a consulta fora do ar (o
+    portal diz que todo dia, das 23h às 3h), o lote para, e o aviso
+    diz isso.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 

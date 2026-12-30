@@ -715,8 +715,12 @@ páginas de 50). A coleta completa para neles, com <code class="docutils literal
 divida a busca por <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code> para trazer os demais.</p>
 <p>Há meses quase sem decisões no portal: em 26/12/2026, “recurso”
 publicado em 2024 contava 3.645 em abril, 70 em março e nenhuma em
-junho. A tabela sai pequena ou vazia, sem aviso: numa série por mês,
-compare com um termo muito comum antes de ler uma queda.</p>
+junho. As decisões existem: em 28/12/2026, nenhuma das 13 de junho de
+2024 e de novembro de 2026 procuradas pelo número do processo estava na
+busca. Por isso toda busca emite um
+<code class="xref py py-class docutils literal notranslate"><span class="pre">AcervoIncompletoWarning</span></code>: a
+tabela vazia não prova que não há decisão. Numa série por mês, compare
+com um termo muito comum antes de ler uma queda.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

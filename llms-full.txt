@@ -14388,7 +14388,7 @@ As decisões que faltam existem. Em 28/12/2026, procuramos pelo número processo
 
 **O efeito na pesquisa.** Uma série mensal cai a quase zero e volta, sem que se possa dizer que o tribunal julgou menos. A soma do ano também sai menor, e a comparação entre 2023 e 2024 mistura a atividade do tribunal com o que está na base. Antes de ler uma queda, compare com o total de um termo muito comum, como “recurso”, no mesmo mês.
 
-*Fonte:* medições de 26/12/2026, no [#1514](https://github.com/jtrecenti/juscraper/pull/1514), e de 27 e 28/12/2026, no [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O `cjsg` do juscraper devolve o que o portal traz, sem aviso: a tabela vazia desses meses não se distingue da busca sem resultado.
+*Fonte:* medições de 26/12/2026, no [#1514](https://github.com/jtrecenti/juscraper/pull/1514), e de 27 e 28/12/2026, no [#1588](https://github.com/jtrecenti/juscraper/pull/1588). O `cjsg` do juscraper devolve o que o portal traz: a tabela vazia desses meses não se distingue da busca sem resultado, e por isso toda busca avisa que o portal só tem uma parte das decisões.
 
 ### Diário que perdeu quase todo o conteúdo e continua no ar
 
@@ -14726,7 +14726,7 @@ Separamos o primeiro grau pelo nome do órgão, e alguns órgãos podem ter fica
 
 **O efeito na pesquisa.** O número de decisões mais que dobra de um mês para o outro, e o salto não é do tribunal. Para comparar períodos, filtre o tipo: os acórdãos do Tribunal e das turmas foram 14.393 em novembro de 2025 e 19.013 em novembro de 2026.
 
-*Fonte:* contagens de 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). No juscraper, o filtro é `tipo_documento`.
+*Fonte:* contagens de 28/12/2026 ([#1588](https://github.com/jtrecenti/juscraper/pull/1588)). No juscraper, o filtro é `tipo_documento`, e a busca de todos os tipos que alcança novembro de 2026, no inteiro teor ou sem termo, avisa do salto.
 
 ### Busca no inteiro teor que não lê as decisões do sistema novo
 
@@ -22904,8 +22904,12 @@ divida a busca por `data_publicacao_*` para trazer os demais.
 
 Há meses quase sem decisões no portal: em 26/12/2026, “recurso”
 publicado em 2024 contava 3.645 em abril, 70 em março e nenhuma em
-junho. A tabela sai pequena ou vazia, sem aviso: numa série por mês,
-compare com um termo muito comum antes de ler uma queda.
+junho. As decisões existem: em 28/12/2026, nenhuma das 13 de junho de
+2024 e de novembro de 2026 procuradas pelo número do processo estava na
+busca. Por isso toda busca emite um
+`AcervoIncompletoWarning`: a
+tabela vazia não prova que não há decisão. Numa série por mês, compare
+com um termo muito comum antes de ler uma queda.
 
 * **Parâmetros:**
   * **pesquisa** – Termo de busca livre. Palavras soltas trazem as decisões
@@ -23657,6 +23661,9 @@ partes, num pedido por recurso.
   * **diz quantas ficaram sem consulta. O HTTP 401 que persiste depois do**
   * **captcha aceito conta como falha de captcha; a falha de rede na imagem**
   * **ou na validação do captcha conta como falha de rede e não para o lote.**
+  * **Com a consulta fora do ar, o que o portal diz acontecer todo dia das**
+  * **23h às 3h, o lote para na primeira página que esgota as tentativas, e**
+  * **o aviso diz isso.**
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -23714,7 +23721,9 @@ com o número do agravo.
     `id_vinculado`, o número TJMG (`1.0000.26.149284-7/001`).
     `relacao` é o campo da página, com o tipo do
     documento de origem, e `data`, a do cadastramento. As falhas
-    saem também num `UserWarning`.
+    saem também num `UserWarning`. Com a consulta fora do ar (o
+    portal diz que todo dia, das 23h às 3h), o lote para, e o aviso
+    diz isso.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -28666,6 +28675,10 @@ repetidas, compare `id_jurisprudencia`.
   * **\`\`TermoSoNaEmentaWarning\`\`** – Busca com termo na ementa que alcança
   * **tipos quase sempre sem ementa. Subclasse de \`\`UserWarning\`\`, em**
   * **\`\`juscraper.common.exceptions\`\`.**
+  * **\`\`PrimeiroGrauDesdeNovembroWarning\`\`** – Busca de todos os tipos, no
+  * **inteiro teor ou sem termo, que alcança novembro de 2026 em diante,**
+  * **quando o portal passou a trazer as decisões de varas e juizados.**
+  * **Subclasse de \`\`UserWarning\`\`, em \`\`juscraper.courts.tjsc.exceptions\`\`.**
   * **\`\`UserWarning\`\`** – Registro sem número de processo (nem link nem texto
   * **\`\`<numero>/TJSC\`\`), que sai com \`\`processo\`\` vazio; ou a busca**
   * **inteira que, depois de repassar as páginas, ainda não soma o total; ou**

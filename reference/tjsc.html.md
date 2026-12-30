@@ -93,6 +93,10 @@ repetidas, compare `id_jurisprudencia`.
   * **\`\`TermoSoNaEmentaWarning\`\`** – Busca com termo na ementa que alcança
   * **tipos quase sempre sem ementa. Subclasse de \`\`UserWarning\`\`, em**
   * **\`\`juscraper.common.exceptions\`\`.**
+  * **\`\`PrimeiroGrauDesdeNovembroWarning\`\`** – Busca de todos os tipos, no
+  * **inteiro teor ou sem termo, que alcança novembro de 2026 em diante,**
+  * **quando o portal passou a trazer as decisões de varas e juizados.**
+  * **Subclasse de \`\`UserWarning\`\`, em \`\`juscraper.courts.tjsc.exceptions\`\`.**
   * **\`\`UserWarning\`\`** – Registro sem número de processo (nem link nem texto
   * **\`\`<numero>/TJSC\`\`), que sai com \`\`processo\`\` vazio; ou a busca**
   * **inteira que, depois de repassar as páginas, ainda não soma o total; ou**
