@@ -32,6 +32,7 @@ import requests
 from requests.adapters import BaseAdapter
 from urllib3.response import HTTPResponse
 
+import juscraper
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
 from juscraper.core.token_no_navegador import ChromeDoCaptcha
 from tests._ctrl_c import esperar_que_terminem
@@ -639,6 +640,11 @@ def _constantes_de_pagina() -> tuple[tuple[Any, str, int, int], ...]:
         caminho, nome = constante.rsplit(".", 1)
         modulo = importlib.import_module(caminho)
         itens.append((modulo, nome, getattr(modulo, nome), tamanho))
+        # A classe guarda para o resto do processo o ``_opcoes_da_pasta`` da primeira leitura. Lido aqui, antes da
+        # troca, ele fica com o tamanho de verdade, em qualquer ordem dos testes.
+        sigla = caminho.split(".")[2]
+        if not sigla.startswith("_"):
+            getattr(juscraper.scraper(sigla), "_opcoes_da_pasta", None)
     return tuple(itens)
 
 
