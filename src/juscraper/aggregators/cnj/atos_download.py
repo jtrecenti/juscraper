@@ -15,10 +15,9 @@ from ...utils.pagination import (
     Retomada,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
-    menor_pagina,
     parse_page_number,
 )
-from ...utils.pagination.laco import OpcoesDoLaco
+from ...utils.pagination.laco import OpcoesDoLaco, contagem_com_releitura
 from .atos_parse import ATOS_URL, ler_linhas, tabela_de_atos
 
 if TYPE_CHECKING:
@@ -133,17 +132,10 @@ def baixar_atos(
     def buscar(pagina: int) -> str:
         return request_fn("GET", ATOS_URL, params=params_da_busca(inp, codigos(), pagina), perfil="listagem").text
 
-    primeira = menor_pagina(inp.paginas_normalizadas)
-
-    def contagem_da_busca(pagina: str) -> Contagem:
-        lida = contagem(pagina)
-        # A página além da última vem como a da busca sem resultado; o total sai da página 1.
-        return contagem(buscar(1)) if primeira > 1 and lida.n_resultados == 0 else lida
-
     return baixar_paginas_pedidas(
         inp.paginas_normalizadas,
         buscar,
-        contagem_da_busca,
+        contagem_com_releitura(contagem, buscar, inp.paginas_normalizadas),
         OpcoesDoLaco(
             tribunal="CNJ",
             ler_parcial=tabela_de_atos,

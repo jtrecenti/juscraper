@@ -15,7 +15,7 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
-from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.courts.stf import estatisticas
 from juscraper.courts.stf.estatisticas import SERIES, parse_estatisticas
 from juscraper.courts.stf.informativos import INFORMATIVOS_URL, parse_informativos
@@ -240,6 +240,16 @@ def test_arquivo_que_saiu_do_ar_levanta_o_404(stf):
 
     with pytest.raises(requests.HTTPError, match="404"):
         stf.listar_informativos()
+
+
+@responses.activate
+def test_403_para_na_primeira_recusa(stf):
+    responses.add(responses.GET, INFORMATIVOS_URL, status=403)
+
+    with pytest.raises(BotChallengeBlockedError):
+        stf.listar_informativos()
+
+    assert len(responses.calls) == 1
 
 
 def _trocar_no_html(serie: str, *trocas: tuple[str, str]) -> bytes:

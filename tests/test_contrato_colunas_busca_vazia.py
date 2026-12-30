@@ -74,6 +74,13 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
         "arquivo inteiro que o STF publica, não busca; o que vem sem linhas levanta "
         "(tests/stf/test_publicacoes_contract.py)"
     )),
+    ("stf", "consultar_processos"): (
+        "pedido por processo, não busca: o que falha sai numa linha com motivo_falha "
+        "(tests/stf/test_processos_contract.py)"
+    ),
+    **dict.fromkeys([("stf", "listar_audiencias"), ("stf", "baixar_documentos_audiencias")], (
+        "a lista inteira, sem filtro: a página sem audiência levanta (tests/stf/test_audiencias_contract.py)"
+    )),
     ("stf", "listar_facetas"): "contagem por faceta: a busca vazia traz a linha do total, com zero",
     ("pdpj", "pesquisa"): (
         "a captura do PDPJ pede login do Jus.br, sem sample de busca vazia; a pesquisa sem "
@@ -153,7 +160,7 @@ def test_lista_sem_paginas_traz_as_colunas_da_pagina_vazia(tribunal, endpoint):
 def _sem_linhas(resultado: object) -> bool:
     """Tabela vazia, lista de registros vazia ou, no dict de tabelas (``cpopg`` do eSAJ), a tabela pivô vazia."""
     if isinstance(resultado, dict):
-        resultado = resultado.get("basicos", pd.DataFrame())
+        resultado = resultado.get("basicos", resultado.get("processos", pd.DataFrame()))
     if isinstance(resultado, pd.DataFrame):
         return resultado.empty
     return isinstance(resultado, list) and not resultado

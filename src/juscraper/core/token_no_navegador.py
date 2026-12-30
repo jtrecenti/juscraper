@@ -110,7 +110,7 @@ _FOLGA_DO_PRAZO = 5.0
 class TokenDoCaptchaError(BotChallengeBlockedError, RuntimeError):
     """O Chrome da máquina não deu o token do CAPTCHA: desafio, janela fechada, navegador ausente.
 
-    Como o navegador ausente no WAF (:class:`~juscraper.core.exceptions.WafChallengeError`),
+    Como o cookie do WAF não emitido (:class:`~juscraper.core.exceptions.WafChallengeError`),
     vale para a coleta inteira: é bloqueio anti-bot e encerra o lote
     (``bloqueio_anti_bot``), em vez de virar a linha de cada item e reabrir o
     navegador a cada um. É também ``RuntimeError``, a base do erro antes de ser bloqueio.
