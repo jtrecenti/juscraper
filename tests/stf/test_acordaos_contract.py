@@ -56,9 +56,10 @@ def test_o_nome_do_pdf_sai_do_endereco(consulta, nome):
     assert endereco_e_nome(f"{BASE}?{consulta}") == (f"{BASE}?{consulta}", nome)
 
 
-@pytest.mark.parametrize(("um", "outro"), [("AP.x", "AP-x"), ("AP-quest%E3o", "AP-quest%F5o")])
+@pytest.mark.parametrize(("um", "outro"), [("AP.x", "AP-x"), ("AP-quest%E3o", "AP-quest%F5o"), ("RE", "re")])
 def test_enderecos_diferentes_nao_dividem_o_arquivo(um, outro):
-    assert endereco_e_nome(f"{BASE}?numero=1&classe={um}")[1] != endereco_e_nome(f"{BASE}?numero=1&classe={outro}")[1]
+    nomes = {endereco_e_nome(f"{BASE}?numero=1&classe={classe}")[1].casefold() for classe in (um, outro)}
+    assert len(nomes) == 2
 
 
 @pytest.mark.parametrize("url", [

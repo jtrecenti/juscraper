@@ -191,7 +191,8 @@ Filtre a tabela antes, porque cada linha é um download:
 ```python
 antigos = stf.listar_decisoes("aborto", data_julgamento_fim="31/12/2011")
 # acórdãos diferentes com o mesmo endereço, que recebem o mesmo PDF
-antigos["pdf_repetido"] = antigos["inteiro_teor_url"].duplicated(keep=False)
+url = antigos["inteiro_teor_url"]
+antigos["pdf_repetido"] = url.notna() & url.duplicated(keep=False)
 sem_texto = antigos[antigos["inteiro_teor"].isna()]
 pdfs = stf.baixar_acordaos(sem_texto, diretorio="stf", retomada="stf-pdfs")
 ```

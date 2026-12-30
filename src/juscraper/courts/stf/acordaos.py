@@ -65,8 +65,10 @@ def endereco_e_nome(inteiro_teor_url: object) -> tuple[str, str]:
         if nome and len(pares) == len(parametros):
             original = nome.format(**parametros)
             limpo = _FORA_DO_NOME.sub("-", original)
-            # Dois endereços que só diferem no que o nome não guarda não podem dividir o arquivo.
-            sufixo = "" if limpo == original else f"-{crc32(consulta.encode()):08x}"
+            # Dois endereços que só diferem no que o nome não guarda não podem dividir o arquivo, nem o "RE" e o "re"
+            # do índice, em disco que não separa maiúsculas.
+            unico = limpo == original and not parametros.get("classe", "").islower()
+            sufixo = "" if unico else f"-{crc32(consulta.encode()):08x}"
             return url, f"{limpo}{sufixo}.pdf"
     raise EntradaInvalidaError(
         "STF: inteiro_teor_url deve ser um endereço de acórdão da coluna 'inteiro_teor_url' do listar_decisoes "

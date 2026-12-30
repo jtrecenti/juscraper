@@ -144,7 +144,7 @@ def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
 
 
 class STFScraper(PastaDeDownloadMixin, HTTPScraper):
-    """Raspador do STF: a busca de jurisprudência (acórdãos e monocráticas) e as peças dos autos eletrônicos."""
+    """Raspador do STF: a busca de jurisprudência, os PDFs dos acórdãos e as peças dos autos eletrônicos."""
 
     BASE_URL = BASE_URL
 
