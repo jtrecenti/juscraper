@@ -13,10 +13,11 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from functools import cached_property, partial
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, NamedTuple, Protocol
+from typing import TYPE_CHECKING, Any, ClassVar, NamedTuple, Protocol
 from urllib.parse import urljoin
 
 from juscraper.common.sob_demanda import requests
@@ -53,8 +54,8 @@ from .processo import (
     partir_no_container,
     problema_da_busca,
 )
+from .tentativas import PAUSA_NO_PROCESSO, com_novas_tentativas, verificar_bloqueio
 from .tentativas import TIMEOUT as _TIMEOUT
-from .tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
     from .recaptcha import RecaptchaDoCpopg
@@ -109,15 +110,26 @@ _BOTAO_EXIBIR = re.compile(r"""<div\b[^>]*\sid=["']containerExibirMovimentacoes[
 class _Portal:
     """O eSAJ de um tribunal no download: a sessão, a raiz e as conferências das páginas.
 
+    ``pausa`` é o intervalo do raspador, e :meth:`get`, o GET que a cumpre: um
+    processo custa vários pedidos (a busca, cada ``show.do`` e uma página a
+    cada cinco movimentações), e ``sleep_time`` separa pedidos, não processos, até o teto de
+    :data:`~.tentativas.PAUSA_NO_PROCESSO`.
+
     O ``PaginaInesperadaError`` das conferências é falha passageira
     (:func:`~.tentativas.falha_passageira`): :func:`baixar_um_cpopg`
     refaz a busca, como na falha de rede.
     """
 
     sessao: requests.Session
+    pausa: Callable[[], AbstractContextManager[None]]
     url_base: str
     tribunal: str
     rota: str
+
+    def get(self, url: str, **kwargs: Any) -> requests.Response:
+        """GET com o timeout do eSAJ, a ``sleep_time`` ou mais do pedido anterior."""
+        with self.pausa():
+            return self.sessao.get(url, timeout=_TIMEOUT, **kwargs)
 
     @property
     def rota_das_movimentacoes(self) -> str:
@@ -171,7 +183,8 @@ class DownloadDoCpopg:
     @cached_property
     def portal(self) -> _Portal:
         raspador = self.raspador
-        return _Portal(raspador.session, raspador.BASE_URL, raspador.TRIBUNAL_NAME, raspador.CPOPG_PATH)
+        pausa = partial(raspador.intervalo_entre_pedidos.pedido, min(raspador.sleep_time, PAUSA_NO_PROCESSO))
+        return _Portal(raspador.session, pausa, raspador.BASE_URL, raspador.TRIBUNAL_NAME, raspador.CPOPG_PATH)
 
 
 class _BuscaLida(NamedTuple):
@@ -233,7 +246,6 @@ class _PecasPublicas:
         """Grava em ``pasta_processo`` (ou na de :attr:`pasta`) o PDF de cada documento público de ``html``."""
         if self.pasta is not None:
             pasta_processo = Path(self.pasta, "cpopg", id_limpo)
-        self.intervalo.marcar_pedido()  # as movimentações em ``html``, que acabaram de chegar
 
         def get(url: str) -> requests.Response:
             with self.intervalo.pedido(self.sleep_time):
@@ -276,8 +288,8 @@ def baixar_cpopg(  # noqa: PLR0913 - as opções do lote só por nome, com o CAP
     Args:
         raspador: O raspador do tribunal: dele saem a sessão, a raiz do eSAJ,
             a sigla (nas mensagens de erro e no aviso) e a pausa, em segundos,
-            entre tentativas e o intervalo mínimo entre o fim de um processo e
-            o começo do seguinte e entre os pedidos de documento
+            entre tentativas e o intervalo mínimo entre o fim de um pedido e o
+            começo do seguinte, também dentro do mesmo processo
             (``intervalo_entre_pedidos``, que separa também as chamadas seguidas).
         inp: A entrada validada: ``id_cnj`` (os números CNJ dos processos),
             ``baixar_movimentacoes`` (com ``False``, não pede as movimentações)
@@ -359,8 +371,8 @@ def baixar_um_cpopg(id_cnj: str, lote: DownloadDoCpopg) -> str:
     Args:
         id_cnj: Número CNJ do processo.
         lote: O raspador, a pasta, as opções e o que o lote acumula
-            (:class:`DownloadDoCpopg`). A pausa entre tentativas, e o
-            intervalo mínimo do fim do processo anterior ao começo deste, são
+            (:class:`DownloadDoCpopg`). A pausa entre tentativas e o
+            intervalo mínimo entre os pedidos, também os deste processo, são
             os do raspador.
 
     Returns:
@@ -443,7 +455,10 @@ def _buscar(portal: _Portal, id_limpo: str, captcha: RecaptchaDoCpopg | None) ->
     if captcha is None:
         return _pedir_busca(portal, parametros)
     for tentativa in range(TOKENS_POR_RECUSA):
-        resposta, doc = _pedir_busca(portal, {**parametros, **captcha.campos(portal.sessao, renovar=tentativa > 0)})
+        # A espera vem antes do token, que vale poucos minutos e vai direto do Chrome para a busca.
+        with portal.pausa():
+            campos = captcha.campos(portal.sessao, renovar=tentativa > 0)
+            resposta, doc = _pedir_busca(portal, {**parametros, **campos})
         if not _recusada(portal, doc, resposta.text, captcha):
             return resposta, doc
         logger.warning("Processo %s: o %s recusou o token do CAPTCHA (tentativa %d).", id_limpo, portal.tribunal,
@@ -455,7 +470,7 @@ def _buscar(portal: _Portal, id_limpo: str, captcha: RecaptchaDoCpopg | None) ->
 
 
 def _pedir_busca(portal: _Portal, parametros: dict[str, str]) -> tuple[requests.Response, HtmlElement]:
-    resposta = portal.sessao.get(f"{portal.url_base}{portal.rota}search.do", params=parametros, timeout=_TIMEOUT)
+    resposta = portal.get(f"{portal.url_base}{portal.rota}search.do", params=parametros)
     resposta.raise_for_status()
     verificar_bloqueio(resposta.text)
     return resposta, parse_html(resposta.text)
@@ -576,7 +591,7 @@ def _pede_senha(html: str) -> bool:
 def _show_do(portal: _Portal, url: str, id_limpo: str, codigo: str) -> str:
     """A página de um processo da listagem, conferida; status diferente de 200 levanta ``HTTPError``."""
     # urljoin junta base e href com barra simples; "//cpopg/show.do" dá 404.
-    resposta = portal.sessao.get(url, timeout=_TIMEOUT)
+    resposta = portal.get(url)
     if resposta.status_code != 200:
         raise requests.HTTPError(
             f"A consulta ao site falhou. Processo: {id_limpo}; código: {codigo}; "
@@ -715,7 +730,7 @@ def _pagina_movimentacoes(portal: _Portal, codigo_processo: str, cursor: str | N
     if cursor:
         parametros['cursor'] = cursor
     rota = portal.rota_das_movimentacoes
-    resposta = portal.sessao.get(f"{portal.url_base}{rota}", params=parametros, timeout=_TIMEOUT)
+    resposta = portal.get(f"{portal.url_base}{rota}", params=parametros)
     if resposta.status_code != 200:
         raise requests.HTTPError(
             f"Movimentações do processo {codigo_processo}: status code {resposta.status_code}.",
