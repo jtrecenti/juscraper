@@ -102,3 +102,11 @@ def test_buscar_em_inteiro_teor_inclui_a_busca_na_ementa():
     assert set(na_ementa["id_documento"]) < set(no_teor["id_documento"])
     assert "Decisão monocrática" in set(no_teor["tipo_decisao"])
     assert len(pedidos) == 3  # a home, a busca e as ementas
+
+
+@pytest.mark.integration
+def test_cjsg_numero_processo():
+    """O campo do número só traz o processo, que o número no termo não acha (27/12/2026)."""
+    df = TJPRScraper().cjsg("", numero_processo="0002216-78.2021.8.16.0000")
+
+    assert set(df["processo"]) == {"0002216-78.2021.8.16.0000"}

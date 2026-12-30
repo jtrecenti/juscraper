@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from . import decisoes_parse as _decisoes_parse_mod
     from . import documento as _documento_mod
     from . import download as _download_mod
+    from . import numero as _numero_mod
     from . import padrao as _padrao_mod
     from . import parse as _parse_mod
     from . import schemas as _schemas_mod
@@ -67,6 +68,7 @@ else:
     _decisoes_parse_mod = modulo_sob_demanda("juscraper.courts.tjmg.decisoes_parse")
     _documento_mod = modulo_sob_demanda("juscraper.courts.tjmg.documento")
     _download_mod = modulo_sob_demanda("juscraper.courts.tjmg.download")
+    _numero_mod = modulo_sob_demanda("juscraper.courts.tjmg.numero")
     _padrao_mod = modulo_sob_demanda("juscraper.courts.tjmg.padrao")
     _parse_mod = modulo_sob_demanda("juscraper.courts.tjmg.parse")
     _schemas_mod = modulo_sob_demanda("juscraper.courts.tjmg.schemas")
@@ -204,6 +206,8 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         session.headers.update({"User-Agent": self.USER_AGENT})
 
     def _baixar_cjsg(self, inp: InputCJSGTJMG, retomada: Retomada | None) -> list:
+        if inp.numero_processo is not None:
+            return self._com_pedidos(_numero_mod.numero_download, inp, session=self.session)(retomada)
         if inp.base != "acordaos":
             return self._baixar_decisoes(_decisoes_mod.Consulta.do_cjsg(inp), retomada)
         return self._com_pedidos(_download_mod.cjsg_download, inp, session=self.session)(retomada)
@@ -278,6 +282,11 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         ``auto_chunk=False`` é recusado. A busca das turmas no PJe diferencia o
         acento do termo, ao contrário das outras.
 
+        O número do processo vai em ``numero_processo``, com ``pesquisa=""``, e não
+        no termo, que não o acha. Vêm todos os acórdãos do processo, num pedido. As
+        decisões das outras bases ficam de fora: a tabela vazia não quer dizer que o
+        processo não foi decidido, por exemplo, por monocrática.
+
         ``orgao_julgador``, ``relator``, ``classe`` e ``assunto`` seguem a regra
         dos [filtros pelo nome da opção](../api-conventions.md#filtros-pelo-nome-da-opcao),
         conferida antes do captcha; o último nível de assunto que se repete na
@@ -295,7 +304,7 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
         Raises:
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido, ou ``pesquisa`` vazia sem
-                ``orgao_julgador`` nem ``relator``.
+                ``orgao_julgador``, ``relator`` nem ``numero_processo``.
             BuscaRecusadaError: O formulário volta com a recusa do portal
                 ("Informe o(a) ...").
             ValueError: "Muitos resultados" com ``paginas`` explícito ou
@@ -338,6 +347,7 @@ class TJMGScraper(PastaDeDownloadMixin, _BaseTJMG):
             ...                data_julgamento_inicio="2024-01-01")
             >>> mono = tjmg.cjsg("dano moral", paginas=1, base="monocraticas",
             ...                  data_publicacao_inicio="2024-06-01", data_publicacao_fim="2024-06-30")
+            >>> processo = tjmg.cjsg("", numero_processo="0002215-93.2017.8.13.0331")
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 

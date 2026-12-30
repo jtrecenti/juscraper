@@ -208,3 +208,17 @@ def test_cjsg_termo_com_acento_acha_o_mesmo_que_sem_acento(tmp_path):
     )
 
     assert com == sem > 100
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize(
+    ("numero", "minimo"),
+    [("0214365-85.2013.8.13.0518", 1), ("0002215-93.2017.8.13.0331", 3)],
+)
+def test_cjsg_numero_processo(numero, minimo):
+    """A página do acórdão, quando ele é um só, e a lista, quando são vários; o processo pode ganhar outros."""
+    df = jus.scraper("tjmg").cjsg("", numero_processo=numero)
+
+    assert len(df) >= minimo
+    assert set(df["processo"]) == {numero}
+    assert df["id_acordao"].is_unique

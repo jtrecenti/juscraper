@@ -1,8 +1,11 @@
 """Schemas do ``cjsg`` e do ``baixar_acordaos`` do TJPR."""
 from __future__ import annotations
 
-from pydantic import Field, StrictBool, field_validator
+import re
 
+from pydantic import Field, StrictBool, field_validator, model_validator
+
+from ...common.cnj import clean_cnj, format_cnj
 from ...schemas import (
     BuscarEm,
     CountOnlyMixin,
@@ -14,7 +17,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import Instancia, TipoDaDecisao
+from ...schemas.cjsg import Instancia, TipoDaDecisao, avisar_numero_no_termo
 from ...schemas.lote import InputBaixarDoCjsgBase, OutputBaixarAcordaosBase
 
 
@@ -30,6 +33,11 @@ def exigir_bool_incluir_corte_idh(valor: object) -> None:
         raise TypeError(f"incluir_corte_idh deve ser bool, recebeu {type(valor).__name__}.")
 
 
+# O número de antes de 2010, como na coluna ``processo``: "138114-2", "1196654-2" e, com o recurso, "138114-2/01".
+# O hífen é exigido: sem ele, o começo de um número CNJ passaria por número antigo.
+_NUMERO_ANTIGO_RE = re.compile(r"\d{4,8}-\d(/\d{2})?", re.ASCII)
+
+
 class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountOnlyMixin, RetomadaMixin):
     """Filtros de :meth:`TJPRScraper.cjsg`."""
 
@@ -37,6 +45,11 @@ class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountO
         default="ementa",
         description="``inteiro_teor`` procura no texto da decisão e na ementa, e é o que acha as monocráticas sem "
         "ementa; ``None`` usa o padrão.",
+    )
+    numero_processo: str | None = Field(
+        default=None,
+        description="Número CNJ, com ou sem a máscara, ou o antigo, como na coluna ``processo`` (``138114-2``). "
+        "Vale junto com os outros filtros; só por ele, passe ``pesquisa=\"\"``.",
     )
     # Não vai na requisição: está no schema para entrar na identidade da pasta de ``retomada``.
     incluir_corte_idh: StrictBool = Field(
@@ -49,6 +62,33 @@ class InputCJSGTJPR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, CountO
         description="Traz o texto inteiro de cada decisão na coluna ``inteiro_teor``, que vem no mesmo pedido das "
         "ementas completas.",
     )
+
+    @field_validator("numero_processo")
+    @classmethod
+    def _numero_de_processo(cls, valor: str | None) -> str | None:
+        # O portal responde zero, sem erro, ao número incompleto, e tudo ao campo vazio.
+        if valor is None:
+            return None
+        numero = valor.strip()
+        if _NUMERO_ANTIGO_RE.fullmatch(numero):
+            return numero
+        if re.fullmatch(r"[\d.\-\s]+", numero, re.ASCII) and len(clean_cnj(numero)) == 20:
+            return format_cnj(numero)
+        raise ValueError(
+            f"numero_processo inválido: {valor!r}. Passe o número CNJ, com 20 dígitos, ou o antigo, "
+            "com o hífen, como 138114-2."
+        )
+
+    @model_validator(mode="after")
+    def _numero_no_termo(self) -> InputCJSGTJPR:
+        if self.numero_processo is None:
+            avisar_numero_no_termo(
+                "TJPR cjsg",
+                self.pesquisa,
+                "O portal o procura no texto, e parte das decisões não cita o próprio número: o resultado vazio não "
+                "quer dizer que o processo não está na busca.",
+            )
+        return self
 
     @field_validator("incluir_corte_idh", mode="before")
     @classmethod
