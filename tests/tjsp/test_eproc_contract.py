@@ -28,6 +28,7 @@ from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cjpg import EsajCjpgScraper
+from juscraper.courts._esaj.escolha_da_decisao import DecisaoDaLinha
 from juscraper.courts.tjsp.client import TJSPScraper
 from juscraper.courts.tjsp.eproc.busca import (
     ORIGEM_COLEGIO_RECURSAL,
@@ -696,7 +697,7 @@ def test_acordaos_por_processo_de_ambos_baixa_so_a_linha_do_esaj(tjsp, mocker):
     assert lote["caminho_acordao"].tolist() == ["acordao.pdf", None]
     assert lote["motivo_falha"].tolist() == [None, "entrada_invalida"]
     baixar.assert_called_once_with(
-        "1000000-00.2024.8.26.0100", "10/12/2026", None, data_publicacao=None, tipo_decisao=None
+        DecisaoDaLinha("1000000-00.2024.8.26.0100", date(2026, 12, 10)), None, {}
     )
     assert len(responses.calls) == 0
 
