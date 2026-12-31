@@ -30,7 +30,7 @@ LIMITE_DA_JANELA = RESULTS_PER_PAGE
 PISO_DATA_JULGAMENTO = date(1990, 1, 1)
 # Passadas extras de cada janela. A única ordem é a da data, "mais recentes" ou "mais antigos", e as decisões do mesmo
 # dia empatam: em 25/12/2026, "dano moral" julgado em 11/03/2025 (171 documentos, 10 por página) trouxe 51 distintos nas
-# 60 primeiras linhas. Com 500 por página, só se repassam o dia com mais de 500 documentos e as últimas páginas da busca,
+# 60 primeiras linhas. Com 500 por página, só se repassam o dia com mais de 500 documentos e as últimas páginas,
 # com as decisões fora das janelas. Como no TJBA e no TSE, duas passadas seguidas sem documento novo encerram o repasse
 # antes do máximo.
 REPASSADAS = 4
