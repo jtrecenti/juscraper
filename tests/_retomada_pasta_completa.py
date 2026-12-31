@@ -154,6 +154,15 @@ DOWNLOADS_EM_LOTE: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("tjac", "baixar_acordaos_por_processo"): _acordao_por_processo(
         "tjac", "dois_acordaos", TJAC_PROCESSO, "13/04/2026"
     ),
+    ("tjal", "baixar_acordaos_por_processo"): _acordao_por_processo(
+        "tjal", "monocratica_e_acordao", "0812322-80.2026.8.02.0000", "09/12/2026"
+    ),
+    ("tjam", "baixar_acordaos_por_processo"): _acordao_por_processo(
+        "tjam", "modal_incidentes", "0627605-27.2013.8.04.0001", "26/05/2025"
+    ),
+    ("tjsp", "baixar_acordaos_por_processo"): _acordao_por_processo(
+        "tjsp", "modal_incidentes", "1502870-48.2020.8.26.0161", "28/10/2026"
+    ),
     ("tjsp", "baixar_acordaos"): _tjsp_baixar_acordaos,
     ("stf", "baixar_acordaos"): _stf_baixar_acordaos,
     ("tse", "baixar_inteiros_teores"): _tse_inteiros_teores,

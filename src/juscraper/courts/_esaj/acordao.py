@@ -65,6 +65,7 @@ from .escolha_da_decisao import (
     TipoDecisao,
     por_que_nao_e_o_acordao,
 )
+from .outro_sistema import avisar_decisoes_fora_do_esaj, mudancas
 
 if TYPE_CHECKING:
     from ...common import caminhos as _caminhos
@@ -192,9 +193,10 @@ def _data_da_linha(linha: HtmlElement, tribunal: str, etapa: str) -> date:
 
 def parse_movimentacoes(
     html: str, cd_processo: str, tribunal: str, *, inicio: int = 0
-) -> tuple[list[Movimentacao], list[date]]:
-    """Movimentações com documento e as datas de todas as linhas, com ou sem documento, na ordem da página.
+) -> tuple[list[Movimentacao], list[tuple[date, str]]]:
+    """Movimentações com documento e a data e o texto de todas as linhas, com ou sem documento, na ordem da página.
 
+    O texto começa pelo título da movimentação, e a descrição vem depois dele.
     ``inicio`` desloca ``ordem`` nas páginas seguintes.
 
     Raises:
@@ -205,12 +207,13 @@ def parse_movimentacoes(
     """
     etapa = f"movimentações do cdProcesso {cd_processo}"
     movimentacoes: list[Movimentacao] = []
-    datas: list[date] = []
+    linhas: list[tuple[date, str]] = []
     for ordem, linha in enumerate(_processo.linhas_movimentacao(html), start=inicio):
         data = _data_da_linha(linha, tribunal, etapa)
-        datas.append(data)
+        celula = _core_html.css_first(linha, "td.descricaoMovimentacaoProcesso")
+        linhas.append((data, "" if celula is None else _core_html.element_text(celula, " ", strip=True)))
         # O TJSP põe o mesmo link no ícone e na descrição; a descrição basta.
-        link = _core_html.css_first(linha, "td.descricaoMovimentacaoProcesso a.linkMovVincProc")
+        link = None if celula is None else _core_html.css_first(celula, "a.linkMovVincProc")
         if link is None:
             continue
         cd_documento = link.get("cddocumento")
@@ -225,7 +228,7 @@ def parse_movimentacoes(
                 ordem=ordem,
             )
         )
-    return movimentacoes, datas
+    return movimentacoes, linhas
 
 
 @contextmanager
@@ -278,6 +281,23 @@ def _como_cnj(valor: object) -> str:
     if _celula.celula_vazia(valor) or len(_cnj.clean_cnj(str(valor))) != 20:
         raise EntradaInvalidaError(f"processo inválido: {valor!r}. Use o número CNJ de 20 dígitos.")
     return _cnj.format_cnj(str(valor))
+
+
+def _decisao_da_linha(linha: object) -> DecisaoDaLinha:
+    """A decisão que a ``linha`` da tabela (de ``itertuples``) pede.
+
+    Raises:
+        EntradaInvalidaError: Número, data ou tipo que não servem para a consulta.
+    """
+    julgamento = _como_data(getattr(linha, "data_julgamento", None), "data_julgamento")
+    # Só a saída do cjsg traz as duas; a tabela feita à mão pode não ter.
+    publicacao = getattr(linha, "data_publicacao", None)
+    return DecisaoDaLinha(
+        _como_cnj(getattr(linha, "processo", None)),
+        julgamento,
+        None if _celula.celula_vazia(publicacao) else _como_data(publicacao, "data_publicacao"),
+        _como_tipo(getattr(linha, "tipo_decisao", None)),
+    )
 
 
 def _sem_turma_recursal(baixar: Callable[[Any], str], *, na_consulta: bool) -> Callable[[Any], str]:
@@ -422,37 +442,35 @@ class EsajAcordaoScraper(EsajSearchScraper):
     TIPOS_DOCUMENTO_ACORDAO: ClassVar[frozenset[str]] = frozenset({"Acórdão"})
 
     def _baixar_acordao_por_processo(
-        self,
-        processo: str,
-        data_julgamento: str | date,
-        diretorio: str | Path | None = None,
-        *,
-        data_publicacao: str | date | None = None,
-        tipo_decisao: TipoDecisao | None = None,
+        self, linha: DecisaoDaLinha, diretorio: str | Path | None, levados: dict[str, dict[str, date]]
     ) -> str:
         """Baixa o PDF da decisão de uma linha e devolve o caminho.
+
+        Em ``levados`` entra o processo sem a decisão da linha cuja página
+        registra a mudança para outro sistema, com os autos que mudaram e a data.
 
         O PDF escolhido que já está no destino volta sem pedir a pasta nem o
         PDF de novo; o processo ainda é consultado, para achar o documento.
 
         Raises:
-            EntradaInvalidaError: Número, data ou tipo que não servem para a consulta.
             AcordaoIndisponivelError: A subclasse diz por que nenhum documento foi entregue.
         """
-        julgamento = _como_data(data_julgamento, "data_julgamento")
-        publicacao = None if _celula.celula_vazia(data_publicacao) else _como_data(data_publicacao, "data_publicacao")
-        linha = DecisaoDaLinha(_como_cnj(processo), julgamento, publicacao, _como_tipo(tipo_decisao))
-        candidatas, julgados = self._documentos_do_processo(linha)
+        candidatas, julgados, mudaram = self._documentos_do_processo(linha)
         documentos = _Documentos(
             linha,
             Path(diretorio or self.download_path),
             self.TIPOS_DOCUMENTO_ACORDAO,
             partial(self._parametros_da_pasta, linha.cnj),
         )
-        escolhido = (
-            documentos.monocratica(candidatas) if linha.monocratica else documentos.acordao(candidatas, julgados)
-        )
-        _avisar_com_senha_antes(linha.cnj, documentos.restritos, escolhido, julgamento)
+        try:
+            escolhido = (
+                documentos.monocratica(candidatas) if linha.monocratica else documentos.acordao(candidatas, julgados)
+            )
+        except AcordaoNaoEncontradoError:
+            if mudaram:
+                levados[linha.cnj] = mudaram
+            raise
+        _avisar_com_senha_antes(linha.cnj, documentos.restritos, escolhido, linha.julgamento)
         destino = documentos.destino(escolhido)
         if pdf_ja_baixado(destino):
             return str(destino)
@@ -461,24 +479,36 @@ class EsajAcordaoScraper(EsajSearchScraper):
             self._conferir_empate_depois_de_gravar(linha.cnj, escolhido, candidatas[candidatas.index(escolhido) + 1 :])
         return caminho
 
-    def _documentos_do_processo(self, linha: DecisaoDaLinha) -> tuple[list[Movimentacao], list[date]]:
-        """As movimentações em que o documento da linha pode estar, em ordem, e as datas dos julgamentos do processo."""
+    def _documentos_do_processo(
+        self, linha: DecisaoDaLinha
+    ) -> tuple[list[Movimentacao], list[date], dict[str, date]]:
+        """As movimentações em que o documento da linha pode estar, em ordem, e duas informações do processo.
+
+        São as datas dos julgamentos e, de cada ``cd_processo`` levado para outro sistema, a data da mudança.
+        """
         desde = min(linha.dias_da_monocratica()) if linha.monocratica else linha.julgamento
         # As páginas do cposg são conferidas ao ser lidas; a fora do formato vira RespostaInesperadaError.
         with _resposta_inesperada(linha.cnj):
             paginas = self._abrir_processo(linha.cnj)
-            movimentacoes = [
-                m for cd, html in paginas for m in self._carregar_movimentacoes(cd, html, desde)
-            ]
+            carregadas = [self._carregar_movimentacoes(cd, html, desde) for cd, html in paginas]
         # Incidente na ordem da busca entre data e ``ordem``: ``ordem`` só se
         # compara dentro do mesmo processo, e o empate de data entre incidentes
         # precisa de regra fixa.
         incidente = {cd: i for i, (cd, _) in enumerate(paginas)}
         candidatas = sorted(
-            (m for m in movimentacoes if m.data >= desde),
+            (m for movimentacoes, _ in carregadas for m in movimentacoes if m.data >= desde),
             key=lambda m: (m.data, incidente[m.cd_processo], -m.ordem),
         )
-        return candidatas, [data for _, html in paginas for data in _processo.datas_dos_julgamentos(html)]
+        julgados = [data for _, html in paginas for data in _processo.datas_dos_julgamentos(html)]
+        linhas = (
+            (cd, texto, data)
+            for (cd, _), (_, lidas) in zip(paginas, carregadas, strict=True)
+            for data, texto in lidas
+        )
+        mudaram: dict[str, date] = {}
+        for cd, data in mudancas(linhas, self.OUTRO_SISTEMA):
+            mudaram.setdefault(cd, data)
+        return candidatas, julgados, mudaram
 
     def _conferir_empate_depois_de_gravar(
         self, cnj: str, escolhido: Movimentacao, seguintes: list[Movimentacao]
@@ -569,7 +599,15 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 do eproc vai ao eSAJ. A do Colégio Recursal
                 (``instancia="turma_recursal"``) também sai com
                 ``entrada_invalida``, sem pedido: baixe-a por
-                ``baixar_acordaos``.
+                ``baixar_acordaos``. No TJSP e no TJAM, os processos
+                ``sem_acordao`` que o tribunal levou para outro sistema (eproc,
+                Projudi) saem num ``ProcessoEmOutroSistemaWarning`` por
+                chamada, com a data da mudança: a decisão dada depois dela
+                pode estar lá, e o eSAJ só tem a cópia parada naquele dia. Sem
+                o aviso, a decisão ainda pode estar lá: no TJSP, as
+                movimentações vêm em páginas, e o registro da mudança pode
+                estar numa que não é lida. Na coleta retomada, o aviso traz
+                só os processos consultados nesta chamada.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -578,23 +616,25 @@ class EsajAcordaoScraper(EsajSearchScraper):
             >>> cjsg = tjac.baixar_acordaos_por_processo(cjsg, diretorio="acordaos")
         """
         inp = _schemas.InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
-        return self._baixar_lote(
-            inp.cjsg,
-            _sem_turma_recursal(
-                lambda linha: self._baixar_acordao_por_processo(
-                    linha.processo,
-                    linha.data_julgamento,
-                    inp.diretorio,
-                    # Só a saída do cjsg traz as duas; a tabela feita à mão pode não ter.
-                    data_publicacao=getattr(linha, "data_publicacao", None),
-                    tipo_decisao=getattr(linha, "tipo_decisao", None),
+        levados: dict[str, dict[str, date]] = {}
+        try:
+            return self._baixar_lote(
+                inp.cjsg,
+                _sem_turma_recursal(
+                    lambda linha: self._baixar_acordao_por_processo(
+                        _decisao_da_linha(linha), inp.diretorio, levados
+                    ),
+                    na_consulta=self.TURMAS_RECURSAIS_NO_CPOSG,
                 ),
-                na_consulta=self.TURMAS_RECURSAIS_NO_CPOSG,
-            ),
-            replace(_LOTE_ACORDAO, sinal_nao_encontrado=self._sinal_nao_encontrado()),
-            "baixar_acordaos_por_processo",
-            inp,
-        )
+                replace(_LOTE_ACORDAO, sinal_nao_encontrado=self._sinal_nao_encontrado()),
+                "baixar_acordaos_por_processo",
+                inp,
+            )
+        finally:
+            # Também quando o lote para no meio: a retomada não consulta de novo a linha sem_acordao.
+            avisar_decisoes_fora_do_esaj(
+                levados, self.OUTRO_SISTEMA, f"{self.tribunal_name} baixar_acordaos_por_processo"
+            )
 
     def _abrir_processo(self, cnj: str) -> list[tuple[str, str]]:
         """``(cdProcesso, html da página)`` de cada processo que a busca devolve, conferidos.
@@ -612,8 +652,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
             )
         return paginas
 
-    def _carregar_movimentacoes(self, cd_processo: str, html_processo: str, desde: date) -> list[Movimentacao]:
-        """Movimentações com documento, da página do processo ou do ``carregarMovimentacoesAjax.do``.
+    def _carregar_movimentacoes(
+        self, cd_processo: str, html_processo: str, desde: date
+    ) -> tuple[list[Movimentacao], list[tuple[date, str]]]:
+        """O que :func:`parse_movimentacoes` lê na página do processo ou no ``carregarMovimentacoesAjax.do``.
 
         A página com ``#tabelaTodasMovimentacoes`` traz a lista inteira. A que
         só tem ``#containerMovimentacoesAjax`` a carrega à parte, paginada da
@@ -634,17 +676,17 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 "que as carrega à parte (#containerMovimentacoesAjax)",
             )
         if rota == "pagina":
-            return parse_movimentacoes(html_processo, cd_processo, tribunal)[0]
+            return parse_movimentacoes(html_processo, cd_processo, tribunal)
         movimentacoes: list[Movimentacao] = []
-        linhas = 0
+        linhas: list[tuple[date, str]] = []
         url = f"{self.url_cposg}carregarMovimentacoesAjax.do"
         for html in _processo.paginas_movimentacoes(self._get_espacado, url, cd_processo, tribunal):
-            pagina, datas = parse_movimentacoes(html, cd_processo, tribunal, inicio=linhas)
+            pagina, lidas = parse_movimentacoes(html, cd_processo, tribunal, inicio=len(linhas))
             movimentacoes += pagina
-            linhas += len(datas)
-            if datas and min(datas) < desde:
+            linhas += lidas
+            if any(data < desde for data, _ in lidas):
                 break
-        return movimentacoes
+        return movimentacoes, linhas
 
     def _parametros_da_pasta(self, cnj: str, mov: Movimentacao) -> str | None:
         """``parametros`` da pasta digital do documento; ``None`` se ele pede senha."""

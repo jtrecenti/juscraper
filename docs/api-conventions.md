@@ -2866,7 +2866,13 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
     para um processo em segredo de justiça.
   - `sem_acordao` quando nenhum documento acessível corresponde à decisão da
     linha; a mensagem no log diz por quê e conta os
-    documentos que pediram a senha do processo.
+    documentos que pediram a senha do processo. No TJSP e no TJAM, a decisão
+    pode ter saído em outro sistema, para onde o tribunal levou o processo: um
+    `ProcessoEmOutroSistemaWarning` por chamada diz quais processos e quando
+    ([Condutas dos sistemas](condutas-dos-sistemas.md#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado)).
+    A falta do aviso não prova que o processo ficou no eSAJ: no TJSP, as
+    movimentações vêm em páginas, e o registro da mudança pode estar numa que
+    não é lida. Com `retomada`, ele traz só os processos consultados na chamada.
   - `nao_pdf` quando o endereço do PDF responde com outra coisa
     (nada é gravado).
   - `resposta_inesperada` quando uma página não está no formato
