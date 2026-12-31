@@ -131,7 +131,7 @@ class TestCJSGTJBA(CJSGComum):
         """Sem os acórdãos, só as decisões rotuladas de monocráticas."""
         com = scraper.cjsg_download(TERMO, paginas=1, tipo_acordaos=False)
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
-        assert set(scraper.cjsg_parse(com)["tipo_decisao"]) == {"DECISAO_MONOCRATICA"}
+        assert set(scraper.cjsg_parse(com)["tipo_decisao_portal"]) == {"DECISAO_MONOCRATICA"}
 
     def test_filtro_tipo_decisoes_monocraticas(self, scraper: TJBAScraper) -> None:
         """Sem as monocráticas, só acórdãos, e o total é o do padrão menos o das monocráticas.
@@ -143,14 +143,14 @@ class TestCJSGTJBA(CJSGComum):
         so_monocraticas = scraper.cjsg_download("", paginas=1, tipo_acordaos=False, **mes)
         com = scraper.cjsg_download("", paginas=1, tipo_decisoes_monocraticas=False, **mes)
         assert 0 < total_da_pagina_1(_RESPOSTA, com) == todas - total_da_pagina_1(_RESPOSTA, so_monocraticas) < todas
-        assert set(scraper.cjsg_parse(com)["tipo_decisao"]) == {"ACORDAO"}
+        assert set(scraper.cjsg_parse(com)["tipo_decisao_portal"]) == {"ACORDAO"}
 
     def test_sem_as_monocraticas_saem_os_acordaos_do_saj(self, scraper: TJBAScraper) -> None:
         """Em junho de 2016, o 2º grau inteiro é do SAJ: sem as monocráticas, não sobra nada."""
         camaras: dict[str, Any] = {
             "turmas_recursais": False, "data_publicacao_inicio": "2016-06-01", "data_publicacao_fim": "2016-06-30",
         }
-        assert set(scraper.cjsg("", paginas=1, **camaras)["tipo_decisao"]) == {"DECISAO_MONOCRATICA"}
+        assert set(scraper.cjsg("", paginas=1, **camaras)["tipo_decisao_portal"]) == {"DECISAO_MONOCRATICA"}
         with pytest.warns(AcordaosDoSajForaWarning):
             assert scraper.cjsg("", paginas=1, tipo_decisoes_monocraticas=False, **camaras).empty
 
