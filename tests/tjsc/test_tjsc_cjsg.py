@@ -12,7 +12,7 @@ import pytest
 
 from juscraper.courts._eproc.busca import Pagina, total_da_busca
 from juscraper.courts.tjsc.client import TJSCScraper
-from juscraper.courts.tjsc.download import LIMITE_DA_JANELA
+from juscraper.courts.tjsc.download import LIMITE_DA_JANELA, RESULTS_PER_PAGE
 from tests._baixar_um import baixar_um
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
@@ -34,8 +34,8 @@ class TestCJSGTJSC(CJSGComum):
 
         A página não diz onde o termo foi achado, e a conferência é só pelo total, que sobe.
         """
-        com = scraper.cjsg_download(TERMO, paginas=1, buscar_em="inteiro_teor")
-        assert total_da_pagina_1(_contagem, com) > total_da_pagina_1(_contagem, brutos)
+        com = scraper.cjsg(TERMO, buscar_em="inteiro_teor", count_only=True)
+        assert com > total_da_pagina_1(_contagem, brutos)
 
     def test_filtro_processo(self, scraper: TJSCScraper, brutos: list) -> None:
         """O número com máscara traz só o processo: 1 documento em 18/12/2026."""
@@ -51,12 +51,12 @@ class TestCJSGTJSC(CJSGComum):
         tipo = "Decisões Monocráticas do Tribunal de Justiça"
         df = scraper.cjsg(TERMO, paginas=1, buscar_em="inteiro_teor", tipo_documento=tipo)
         assert set(df["tipo_documento"]) == {tipo}
-        assert len(df) == 100
+        assert len(df) == RESULTS_PER_PAGE
 
     def test_periodo_dividido_sai_inteiro_e_sem_repetidas(self, scraper: TJSCScraper) -> None:
         """A busca acima do limite se divide por data, e as janelas somam o total: 719 documentos em 26/12/2026."""
         periodo: dict[str, Any] = {"data_julgamento_inicio": "2025-03-10", "data_julgamento_fim": "2025-03-21"}
-        total = total_da_pagina_1(_contagem, scraper.cjsg_download("dano moral", paginas=1, **periodo))
+        total = scraper.cjsg("dano moral", count_only=True, **periodo)
         ids = scraper.cjsg("dano moral", **periodo)["id_jurisprudencia"]
         assert ids.is_unique
         assert len(ids) == total > LIMITE_DA_JANELA
@@ -71,9 +71,9 @@ class TestCJSGTJSC(CJSGComum):
         assert min(totais) > 0
         assert sum(totais) <= total_da_pagina_1(_contagem, brutos)
 
-    def test_baixar_acordaos(self, scraper: TJSCScraper, tmp_path: Path) -> None:
+    def test_baixar_acordaos(self, scraper: TJSCScraper, pagina_1: pd.DataFrame, tmp_path: Path) -> None:
         """O inteiro teor sai pelas duas rotas: o id do eproc, da busca, e o de uma monocrática de 2010."""
-        df = scraper.cjsg(TERMO, paginas=1).head(1)[["processo", "id_jurisprudencia"]]
+        df = pagina_1.head(1)[["processo", "id_jurisprudencia"]]
         df = pd.concat([df, pd.DataFrame({"id_jurisprudencia": ["3594930"]})], ignore_index=True)
         caminho = baixar_um(scraper.baixar_acordaos, tmp_path, id_jurisprudencia=df["id_jurisprudencia"].iloc[0])
         baixados = scraper.baixar_acordaos(df, diretorio=tmp_path)

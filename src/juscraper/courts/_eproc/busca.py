@@ -75,7 +75,7 @@ def total_da_busca(pagina: Pagina) -> int | None:
 
     Toda página a traz no ``h2`` acima dos resultados, inclusive as da
     paginação AJAX. A regex roda no HTML bruto, sem parsear a página, que
-    passa de 5 MB.
+    chega a 25 MB.
     """
     return extract_count_with_cascade(pagina.topo, regex_patterns=(_CONTAGEM_RE,), fallback_html=True)
 

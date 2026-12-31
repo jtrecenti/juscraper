@@ -40,7 +40,7 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
     ESCOPO_CJSG = EscopoDoCjsg(
         traz="Todos os tipos, inclusive das turmas recursais (`segundo_grau`, `turmas_recursais`); na ementa, na "
         "prática, acórdãos (`buscar_em`)",
-        por_pagina="100",
+        por_pagina="500",
         le_o_termo="Na ementa; todas as palavras; aspas buscam a frase exata",
         monocraticas=False,
         monocraticas_sem_termo=True,
@@ -55,9 +55,11 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
 
     #: O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o ``HTTPScraper`` não
     #: repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
-    #: 2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s.
+    #: 2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s. A página de 500
+    #: documentos do inteiro teor leva até 26 s (30/12/2026), quase todos de silêncio, que é o que o prazo limita; o
+    #: resto é folga.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        PERFIL_BUSCA: RequestPolicy(timeout=60, retry_on_timeout=True, retry_on_connection_error=True),
+        PERFIL_BUSCA: RequestPolicy(timeout=120, retry_on_timeout=True, retry_on_connection_error=True),
         PERFIL_ACORDAO: RequestPolicy(timeout=60),
         PERFIL_DIARIO: RequestPolicy(
             timeout=60, expect_json=True, retry_on_timeout=True, retry_on_connection_error=True
@@ -115,7 +117,7 @@ class TJSCScraper(ConstrutorComPastaMixin, CjsgScraper[InputCJSGTJSC]):
             pesquisa: Termo de busca livre, procurado no campo de
                 ``buscar_em``. Palavras soltas trazem as decisões com todas
                 elas; aspas buscam a frase exata.
-            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas.
+            paginas: Páginas 1-based, de 500 decisões; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJSC) de :class:`InputCJSGTJSC`.
 
         Raises:

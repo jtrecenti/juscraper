@@ -28,7 +28,7 @@ from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
 
-#: O tamanho das páginas dos samples; o raspador pede 100, e a página pesa até 5 MB.
+#: O tamanho das páginas dos samples, menor que o do raspador para o arquivo ficar leve.
 TAMANHO_DA_PAGINA = "10"
 
 
