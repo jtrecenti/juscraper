@@ -22,11 +22,13 @@ df.head(3)
 ```
 
 ```myst-ansi
-(200, 12)
+(1000, 13)
 ```
 
 ```myst-ansi
-Baixando páginas TJSC: 100%|██████████| 2/2 [00:02<00:00,  1.25s/it]
+/tmp/ipykernel_123015/577885342.py:1: TermoSoNaEmentaWarning: TJSC: o termo é procurado na ementa: monocráticas, sentenças e despachos quase nunca têm uma, e a busca traz na prática só acórdãos. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  df = tjsc.cjsg('dano moral', paginas=range(1, 3))
+Baixando páginas TJSC: 100%|██████████| 2/2 [00:08<00:00,  4.21s/it]
 ```
 
 ## Colunas disponíveis
@@ -40,7 +42,12 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(100, 12)
+(500, 13)
+```
+
+```myst-ansi
+/tmp/ipykernel_123015/2380171617.py:1: TermoSoNaEmentaWarning: TJSC: o termo é procurado na ementa: monocráticas, sentenças e despachos quase nunca têm uma, e a busca traz na prática só acórdãos. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  brutos = tjsc.cjsg_download('dano moral', paginas=1)
 ```
 
 ## Ver uma ementa
@@ -51,7 +58,7 @@ if 'ementa' in df.columns and len(df) > 0:
 ```
 
 ```myst-ansi
-DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APELAÇÃO CÍVEL. AÇÃO DECLARATÓRIA DE INEXISTÊNCIA DE RELAÇÃO JURÍDICA CUMULADA COM REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. SEGURO NÃO CONTRATADO. DESCONTOS INDEVIDOS EM CONTA BANCÁRIA. RESPONSABILIDADE SOLIDÁRIA DA INSTITUIÇÃO FINANCEIRA. AUSÊN
+DIREITO CIVIL E PROCESSUAL CIVIL. APELAÇÕES CÍVEIS. AÇÃO DECLARATÓRIA DE INEXISTÊNCIA DE RELAÇÃO JURÍDICA CUMULADA COM REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. EMPRÉSTIMO CONSIGNADO. CONTRATAÇÃO ELETRÔNICA MEDIANTE UTILIZAÇÃO DE SENHA PESSOAL. INSUFICIÊNCIA DOS ELEMENTOS PROBATÓRIOS PAR
 ```
 
 ## Filtros
@@ -70,7 +77,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(100, 12)
+(500, 13)
 ```
 
 ### Filtro por data de julgamento
@@ -91,8 +98,13 @@ df_datas[['processo', 'orgao_julgador', 'data_julgamento']].head(3)
 ```
 
 ```myst-ansi
-(100, 12)
+(500, 13)
 2025-03-13 2025-03-13
+```
+
+```myst-ansi
+/tmp/ipykernel_123015/834682297.py:1: TermoSoNaEmentaWarning: TJSC: o termo é procurado na ementa: monocráticas, sentenças e despachos quase nunca têm uma, e a busca traz na prática só acórdãos. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  df_datas = tjsc.cjsg(
 ```
 
 ## Diário da Justiça eletrônico

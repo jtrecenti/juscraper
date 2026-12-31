@@ -5665,11 +5665,13 @@ df.head(3)
 ```
 
 ```myst-ansi
-(200, 12)
+(1000, 13)
 ```
 
 ```myst-ansi
-Baixando páginas TJSC: 100%|██████████| 2/2 [00:02<00:00,  1.25s/it]
+/tmp/ipykernel_123015/577885342.py:1: TermoSoNaEmentaWarning: TJSC: o termo é procurado na ementa: monocráticas, sentenças e despachos quase nunca têm uma, e a busca traz na prática só acórdãos. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  df = tjsc.cjsg('dano moral', paginas=range(1, 3))
+Baixando páginas TJSC: 100%|██████████| 2/2 [00:08<00:00,  4.21s/it]
 ```
 
 ## Colunas disponíveis
@@ -5683,7 +5685,12 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(100, 12)
+(500, 13)
+```
+
+```myst-ansi
+/tmp/ipykernel_123015/2380171617.py:1: TermoSoNaEmentaWarning: TJSC: o termo é procurado na ementa: monocráticas, sentenças e despachos quase nunca têm uma, e a busca traz na prática só acórdãos. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  brutos = tjsc.cjsg_download('dano moral', paginas=1)
 ```
 
 ## Ver uma ementa
@@ -5694,7 +5701,7 @@ if 'ementa' in df.columns and len(df) > 0:
 ```
 
 ```myst-ansi
-DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APELAÇÃO CÍVEL. AÇÃO DECLARATÓRIA DE INEXISTÊNCIA DE RELAÇÃO JURÍDICA CUMULADA COM REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. SEGURO NÃO CONTRATADO. DESCONTOS INDEVIDOS EM CONTA BANCÁRIA. RESPONSABILIDADE SOLIDÁRIA DA INSTITUIÇÃO FINANCEIRA. AUSÊN
+DIREITO CIVIL E PROCESSUAL CIVIL. APELAÇÕES CÍVEIS. AÇÃO DECLARATÓRIA DE INEXISTÊNCIA DE RELAÇÃO JURÍDICA CUMULADA COM REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. EMPRÉSTIMO CONSIGNADO. CONTRATAÇÃO ELETRÔNICA MEDIANTE UTILIZAÇÃO DE SENHA PESSOAL. INSUFICIÊNCIA DOS ELEMENTOS PROBATÓRIOS PAR
 ```
 
 ## Filtros
@@ -5713,7 +5720,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(100, 12)
+(500, 13)
 ```
 
 ### Filtro por data de julgamento
@@ -5734,8 +5741,13 @@ df_datas[['processo', 'orgao_julgador', 'data_julgamento']].head(3)
 ```
 
 ```myst-ansi
-(100, 12)
+(500, 13)
 2025-03-13 2025-03-13
+```
+
+```myst-ansi
+/tmp/ipykernel_123015/834682297.py:1: TermoSoNaEmentaWarning: TJSC: o termo é procurado na ementa: monocráticas, sentenças e despachos quase nunca têm uma, e a busca traz na prática só acórdãos. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  df_datas = tjsc.cjsg(
 ```
 
 ## Diário da Justiça eletrônico
@@ -9116,7 +9128,7 @@ A tabela resume o escopo que cada raspador declara:
 | TJRO             | Ementas e acórdãos de 2º grau e das turmas recursais (`tipo`), cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia                                                                                                                                                     | 100                   | Qualquer uma das palavras; `AND` exige todas, e aspas (ou `termo_exato`) buscam a frase exata. `E` não liga as palavras        |
 | TJRR             | Acórdãos e monocráticas, também da Turma Recursal                                                                                                                                                                                                                                                  | até 20                | Na ementa; todas as palavras; aspas buscam a frase exata                                                                       |
 | TJRS             | Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em `instancia` e em `nome_tribunal`                                                                                                                                  | 10                    | Na ementa; todas as palavras; aspas buscam a frase exata, e aspas sem fechar dão erro do portal                                |
-| TJSC             | Todos os tipos, inclusive das turmas recursais (`segundo_grau`, `turmas_recursais`); na ementa, na prática, acórdãos (`buscar_em`)                                                                                                                                                                 | 100                   | Na ementa; todas as palavras; aspas buscam a frase exata                                                                       |
+| TJSC             | Todos os tipos, inclusive das turmas recursais (`segundo_grau`, `turmas_recursais`); na ementa, na prática, acórdãos (`buscar_em`)                                                                                                                                                                 | 500                   | Na ementa; todas as palavras; aspas buscam a frase exata                                                                       |
 | TJSP             | Só acórdãos, do 2º grau e do Colégio Recursal, só do eSAJ (`tipo_decisao`, `segundo_grau`, `turmas_recursais`, `fonte`)                                                                                                                                                                            | 20                    | No acórdão e na ementa, até 120 caracteres; todas as palavras; aspas buscam a frase exata                                      |
 | TJTO             | Só acórdãos, do 2º grau e das turmas recursais (`tipo_documento`, `segundo_grau`, `turmas_recursais`)                                                                                                                                                                                              | 100                   | No documento, e só na ementa com `soementa`; qualquer uma das palavras; `E` ou `AND` exige todas, e aspas buscam a frase exata |
 | TRF2             | Todos os tipos, do 2º grau e das turmas recursais (`segundo_grau`, `turmas_recursais`), desde maio de 2018                                                                                                                                                                                         | 500                   | No inteiro teor, e só na ementa ou no caput com `buscar_em`; todas as palavras; aspas buscam a frase exata                     |
@@ -14060,7 +14072,7 @@ Há ainda um terceiro formato, mais raro: um número que conta os milissegundos 
 
 **O que os sistemas fazem.**
 
-- **Tamanho da página.** No mesmo sistema eSAJ, o TJAM mostra 10 acórdãos por página e o TJMS 100. O TJPR mostra sempre 50, qualquer que seja o número pedido, mas calcula o link “última página” com o número pedido: com 10, aponta para 480 páginas, das quais 384 vêm vazias. O TJSC aceita 10, 25, 50 ou 100, mas só no campo que a própria tela usa (`selTamanhoPagina`): o número mandado em outro campo é ignorado, sem erro, e vêm 10 (medido em 26/12/2026). No TRF2 e no TRF4, que usam o mesmo eproc, o formulário também para em 100, mas o servidor atende a pedidos de 500 e de 1.000 (26/12/2026). A base de processos do CNJ (PDPJ) entrega 100 quando se pedem 5. O STM entrega até 200: quem pede 500 recebe 200, sem aviso, e quem segue pedindo de 500 em 500 perde as decisões 201 a 500 de cada bloco (medido em 25/12/2026).
+- **Tamanho da página.** No mesmo sistema eSAJ, o TJAM mostra 10 acórdãos por página e o TJMS 100. O TJPR mostra sempre 50, qualquer que seja o número pedido, mas calcula o link “última página” com o número pedido: com 10, aponta para 480 páginas, das quais 384 vêm vazias. O formulário do TJSC oferece 10, 25, 50 ou 100, mas o servidor atende a pedidos de 500 (30/12/2026), e só no campo que a própria tela usa (`selTamanhoPagina`): o número mandado em outro campo é ignorado, sem erro, e vêm 10 (26/12/2026). No TRF2 e no TRF4, que usam o mesmo eproc, o formulário também para em 100, e o servidor atende a pedidos de 500 e de 1.000 (26/12/2026). A base de processos do CNJ (PDPJ) entrega 100 quando se pedem 5. O STM entrega até 200: quem pede 500 recebe 200, sem aviso, e quem segue pedindo de 500 em 500 perde as decisões 201 a 500 de cada bloco (medido em 25/12/2026).
 - **Texto da contagem.** O resumo muda com o número. A consulta antiga do TJPE escrevia “1 documento encontrado”, o detalhe de processo do PJe (família TRF) escreve “1 resultados encontrados” e o STM, “de 1 documentos”. Um programa que só reconhece o plural dá a busca de um resultado como vazia (TJPE, 01/12/2026).
 - **Numeração.** A API do TJDFT conta as páginas a partir de zero. Quem pede “a página 1” recebe os resultados 11 a 20 e nunca vê os 10 primeiros, justamente os que o próprio portal considera mais relevantes.
 
@@ -14525,7 +14537,7 @@ No TJBA, acontece também na ordem por data de publicação, que é a padrão. A
 
 No TSE, a ordem por data da decisão, a do portal, também desempata a cada pedido as decisões do mesmo dia. Em 23/12/2026, a busca por “propaganda antecipada” julgada em 2024 (68 decisões, 10 por página) trouxe 68 linhas com 67 decisões distintas: uma repetida e outra de fora. Numa coleta, a segunda passada trouxe a que faltava; noutra, nem três passadas a trouxeram. Com 100 por página, a busca cabe numa página e vem inteira.
 
-No TJSC, que também usa o eproc, a lista só se ordena pela data (“mais recentes” ou “mais antigos”), e as decisões do mesmo dia trocam de lugar entre um pedido e outro. Em 25/12/2026, com 10 por página, as 60 primeiras linhas de “dano moral” julgado em 11/03/2025 (171 documentos) tinham 51 decisões distintas. Páginas maiores ajudam, mas não resolvem: em 26/12/2026, com 100 por página, essa busca veio inteira, e a de “direito” no mesmo dia (798 documentos, 8 páginas) trouxe, em três coletas, 756, 732 e 730 decisões distintas na primeira passada. As duas primeiras juntas tinham 780; na terceira, uma segunda passada completou as 798. Numa busca que passa de um dia, a troca aparece só onde a virada de página cai no meio de um dia: “dano moral” julgado de 10 a 21/03/2025 (719 documentos, 8 páginas) trouxe 706 distintos, com 12 repetições na última virada e uma na segunda (26/12/2026).
+No TJSC, que também usa o eproc, a lista só se ordena pela data (“mais recentes” ou “mais antigos”), e as decisões do mesmo dia trocam de lugar entre um pedido e outro. Em 25/12/2026, com 10 por página, as 60 primeiras linhas de “dano moral” julgado em 11/03/2025 (171 documentos) tinham 51 decisões distintas. Páginas maiores ajudam, mas não resolvem: em 26/12/2026, com 100 por página, essa busca veio inteira, e a de “direito” no mesmo dia (798 documentos, 8 páginas) trouxe, em três coletas, 756, 732 e 730 decisões distintas na primeira passada. As duas primeiras juntas tinham 780; na terceira, uma segunda passada completou as 798. Numa busca que passa de um dia, a troca aparece só onde a virada de página cai no meio de um dia: “dano moral” julgado de 10 a 21/03/2025 (719 documentos, 8 páginas) trouxe 706 distintos, com 12 repetições na última virada e uma na segunda (26/12/2026). Com 500 por página, a mesma busca, em 2 páginas, trouxe 717 (30/12/2026).
 
 O mesmo acontece no eproc do TRF2 e do TRF4. Em 26/12/2026, “direito” julgado em 06/03/2024 no TRF4 (1.566 documentos), com 500 por página, trouxe 1.553 distintos na primeira passada, e a segunda completou os 1.566. No TRF2, a mesma busca (336 documentos), com 100 por página, trouxe 314; num pedido só, veio inteira.
 
@@ -15263,7 +15275,7 @@ No TRF2 e no TRF4, o formulário já começa no inteiro teor, e quem muda para �
 
 ### Resposta que pesa mais que o conteúdo
 
-**O que os sistemas fazem.** O TJRS manda o inteiro teor de cada decisão duas vezes na mesma resposta, em dois campos, além de 1,7 MB de contagens auxiliares por página. Uma página de 10 decisões chega a 13,9 MB. No TJSC, uma página de 100 decisões, na busca pelo inteiro teor, tem 5,5 MB (26/12/2026).
+**O que os sistemas fazem.** O TJRS manda o inteiro teor de cada decisão duas vezes na mesma resposta, em dois campos, além de 1,7 MB de contagens auxiliares por página. Uma página de 10 decisões chega a 13,9 MB. No TJSC, uma página de 500 decisões, na busca pelo inteiro teor, chega a 25,5 MB (30/12/2026).
 
 **O efeito na pesquisa.** Baixar a base inteira do TJRS, cerca de 11,6 milhões de documentos, significaria trafegar algo como 16 TB, a maior parte repetida. O custo de coletar recai sobre quem pesquisa, e também sobre o próprio tribunal, que serve esse volume.
 
@@ -15571,7 +15583,7 @@ Quando o tribunal aceita mais de um tamanho de página, o padrão é o maior que
 | TJMG `cjsg`                                                        |                      50 | 221 KB em 9,5 s (10 acórdãos levam 9,2 s); nas monocráticas, até 1,1 MB em 4 s | `tamanho_pagina`: 10, 20 ou 50 (o máximo do portal)     |
 | TJMG `cjpg`                                                        |                      50 | 90 KB em 20 s                                                                  | `tamanho_pagina`: 10, 20 ou 50 (o máximo do portal)     |
 | TJRO `cjsg`                                                        |                     100 | 4,5 MB em 11,6 s                                                               | não                                                     |
-| TJSC `cjsg`                                                        |                     100 | 5,5 MB em 3,4 s, no inteiro teor (26/12/2026)                                  | não                                                     |
+| TJSC `cjsg`                                                        |                     500 | 17 a 25,5 MB em 14 a 26 s, no inteiro teor (30/12/2026)                        | não                                                     |
 | TJTO `cjsg` e `cjpg`                                               |                     100 | 1,9 MB em 3,8 s                                                                | não                                                     |
 | TRF1 e TRF3 `cpopg` e `cposg` (partes, movimentações e documentos) |                     100 | 18 kB em 0,2 s, com 55 movimentações (26/12/2026)                              | não                                                     |
 | TRF2 `cjsg` e TRF4 `cjsg` e `cjpg`                                 |                     500 | 6,7 a 10,6 MB em 2,6 a 6,7 s, no inteiro teor (26/12/2026)                     | não                                                     |
@@ -15586,9 +15598,9 @@ Se um portal deixar de aceitar o tamanho da tabela, a busca para com um erro, e 
 
 No TJBA, no TSE, no TJSC, no TRF2 e no TRF4, a ordem dos resultados muda entre um pedido e outro: uma página repete uma decisão de outra e deixa uma terceira de fora. A coleta completa compara as decisões distintas com o total do portal e, se faltam, pede as páginas de novo, só até completar o total.
 
-No TJBA, que entrega até 10.000 resultados por busca, e no eproc do TJSC, do TRF2 e do TRF4, a busca grande é dividida por data, e só o período em que falta decisão é pedido de novo. O eproc não tem esse limite de resultados, e a divisão existe só para poupar pedidos. Dividir também custa, porque cada período tem a sua última página incompleta e é preciso contar os períodos: por isso ela só começa acima de 500 decisões. Numa simulação com as 234 mil decisões de “dano moral” (26/12/2026), a coleta inteira sai com cerca de 4.700 pedidos; repetindo a busca toda a cada falta, seriam 11.700. Entre 500 e 1.000 decisões, sem data inicial, a divisão pode custar mais do que poupa: uns 4 pedidos a mais quando elas se espalham por décadas, e de 8 a 13 quando são todas dos últimos anos. Informar `data_julgamento_inicio` evita isso. As decisões sem data de julgamento não entram em período nenhum: elas vêm das últimas páginas da busca, que, se faltar uma decisão ali, são repetidas em bloco.
+No TJBA, que entrega até 10.000 resultados por busca, e no eproc do TJSC, do TRF2 e do TRF4, a busca grande é dividida por data, e só o período em que falta decisão é pedido de novo. O eproc não tem esse limite de resultados, e a divisão existe só para poupar pedidos. Dividir também custa, porque cada período tem a sua última página incompleta e é preciso contar os períodos: por isso ela só começa acima de 500 decisões. Numa simulação com as 234 mil decisões de “dano moral” no TJSC (30/12/2026), a coleta inteira sai com cerca de 1.000 pedidos; repetindo a busca toda a cada falta, seriam 2.300. Entre 500 e 1.000 decisões, a divisão pode custar mais do que poupa: 1 ou 2 pedidos a mais, ou uns 7 quando elas são todas dos últimos anos e a busca não tem data inicial. Informar `data_julgamento_inicio` evita esses 7. As decisões sem data de julgamento não entram em período nenhum: elas vêm das últimas páginas da busca, que, se faltar uma decisão ali, são repetidas em bloco.
 
-O formulário do TRF2 e do TRF4 oferece até 100 por página, mas o servidor atende a mais, e o juscraper pede 500. Como a divisão por data também começa acima de 500, o período dividido cabe numa página, em que não há troca. O pedido repetido fica para o dia com mais de 500 decisões: no TRF4, “direito” julgado em 06/03/2024 (1.566) trouxe 1.553 na primeira passada e as 1.566 com a segunda.
+O formulário do TJSC, do TRF2 e do TRF4 oferece até 100 por página, mas o servidor atende a mais, e o juscraper pede 500. Como a divisão por data também começa acima de 500, o período dividido cabe numa página, em que não há troca. O pedido repetido fica para as últimas páginas da busca, com as decisões sem data de julgamento, e para o dia com mais de 500 decisões: no TRF4, “direito” julgado em 06/03/2024 (1.566) trouxe 1.553 na primeira passada e as 1.566 com a segunda.
 
 ## Vários processos por pedido no TJMG
 
@@ -28670,11 +28682,13 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJSC`](reference/tjsc.html.md#juscraper.courts.tjsc.schemas.InputCJSGTJSC)
 
-#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False), 'diario': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=True)}*
+#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=120, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False), 'diario': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=True)}*
 
 O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o `HTTPScraper` não
 repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
-2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s.
+2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s. A página de 500
+documentos do inteiro teor leva até 26 s (30/12/2026), quase todos de silêncio, que é o que o prazo limita; o
+resto é folga.
 
 #### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
 
@@ -28706,7 +28720,7 @@ repetidas, compare `id_jurisprudencia`.
   * **pesquisa** – Termo de busca livre, procurado no campo de
     `buscar_em`. Palavras soltas trazem as decisões com todas
     elas; aspas buscam a frase exata.
-  * **paginas** – Páginas 1-based, de 100 decisões; `None` baixa todas.
+  * **paginas** – Páginas 1-based, de 500 decisões; `None` baixa todas.
   * **\*\*kwargs** – [Filtros](filtros.html.md#inputcjsgtjsc) de `InputCJSGTJSC`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.

@@ -519,10 +519,12 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(200, 12)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(1000, 13)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJSC: 100%|██████████| 2/2 [00:02&lt;00:00,  1.25s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/tmp/ipykernel_123015/577885342.py:1: TermoSoNaEmentaWarning: TJSC: o termo é procurado na ementa: monocráticas, sentenças e despachos quase nunca têm uma, e a busca traz na prática só acórdãos. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  df = tjsc.cjsg('dano moral', paginas=range(1, 3))
+Baixando páginas TJSC: 100%|██████████| 2/2 [00:08&lt;00:00,  4.21s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -555,11 +557,28 @@
       <th>id_jurisprudencia</th>
       <th>tipo_documento</th>
       <th>instancia</th>
+      <th>tipo_decisao</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>0</th>
+      <td>5001593-08.2026.8.24.0039</td>
+      <td>Apelação</td>
+      <td>4ª Câmara de Direito Civil</td>
+      <td>GUSTAVO HENRIQUE ARACHESKI</td>
+      <td>2026-12-18</td>
+      <td>2026-12-18</td>
+      <td>DIREITO CIVIL E PROCESSUAL CIVIL. APELAÇÕES CÍ...</td>
+      <td>SC</td>
+      <td>Vistos e relatados estes autos em que são part...</td>
+      <td>321797611979333978977833268215</td>
+      <td>Acórdãos do Tribunal de Justiça</td>
+      <td>segundo_grau</td>
+      <td>acordao</td>
+    </tr>
+    <tr>
+      <th>1</th>
       <td>5000107-63.2026.8.24.0014</td>
       <td>Apelação</td>
       <td>4ª Câmara de Direito Civil</td>
@@ -572,9 +591,10 @@
       <td>321797611979333978977809506162</td>
       <td>Acórdãos do Tribunal de Justiça</td>
       <td>segundo_grau</td>
+      <td>acordao</td>
     </tr>
     <tr>
-      <th>1</th>
+      <th>2</th>
       <td>5026953-35.2024.8.24.0064</td>
       <td>Apelação</td>
       <td>4ª Câmara de Direito Civil</td>
@@ -587,21 +607,7 @@
       <td>321797611979333978977821697831</td>
       <td>Acórdãos do Tribunal de Justiça</td>
       <td>segundo_grau</td>
-    </tr>
-    <tr>
-      <th>2</th>
-      <td>5028198-77.2024.8.24.0033</td>
-      <td>Apelação</td>
-      <td>4ª Câmara de Direito Civil</td>
-      <td>GUSTAVO HENRIQUE ARACHESKI</td>
-      <td>2026-12-18</td>
-      <td>2026-12-18</td>
-      <td>EMBARGOS DE DECLARAÇÃO EM APELAÇÃO CÍVEL. AÇÃO...</td>
-      <td>SC</td>
-      <td>Vistos e relatados estes autos em que são part...</td>
-      <td>321797611979333978977805047550</td>
-      <td>Acórdãos do Tribunal de Justiça</td>
-      <td>segundo_grau</td>
+      <td>acordao</td>
     </tr>
   </tbody>
 </table>
@@ -621,7 +627,11 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 12)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(500, 13)
+</pre></div>
+</div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/tmp/ipykernel_123015/2380171617.py:1: TermoSoNaEmentaWarning: TJSC: o termo é procurado na ementa: monocráticas, sentenças e despachos quase nunca têm uma, e a busca traz na prática só acórdãos. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  brutos = tjsc.cjsg_download('dano moral', paginas=1)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -654,6 +664,7 @@
       <th>id_jurisprudencia</th>
       <th>tipo_documento</th>
       <th>instancia</th>
+      <th>tipo_decisao</th>
     </tr>
   </thead>
   <tbody>
@@ -671,6 +682,7 @@
       <td>321797611979333978977833268215</td>
       <td>Acórdãos do Tribunal de Justiça</td>
       <td>segundo_grau</td>
+      <td>acordao</td>
     </tr>
     <tr>
       <th>1</th>
@@ -686,6 +698,7 @@
       <td>321797611979333978977809506162</td>
       <td>Acórdãos do Tribunal de Justiça</td>
       <td>segundo_grau</td>
+      <td>acordao</td>
     </tr>
     <tr>
       <th>2</th>
@@ -701,6 +714,7 @@
       <td>321797611979333978977821697831</td>
       <td>Acórdãos do Tribunal de Justiça</td>
       <td>segundo_grau</td>
+      <td>acordao</td>
     </tr>
   </tbody>
 </table>
@@ -717,7 +731,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APELAÇÃO CÍVEL. AÇÃO DECLARATÓRIA DE INEXISTÊNCIA DE RELAÇÃO JURÍDICA CUMULADA COM REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. SEGURO NÃO CONTRATADO. DESCONTOS INDEVIDOS EM CONTA BANCÁRIA. RESPONSABILIDADE SOLIDÁRIA DA INSTITUIÇÃO FINANCEIRA. AUSÊN
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>DIREITO CIVIL E PROCESSUAL CIVIL. APELAÇÕES CÍVEIS. AÇÃO DECLARATÓRIA DE INEXISTÊNCIA DE RELAÇÃO JURÍDICA CUMULADA COM REPETIÇÃO DE INDÉBITO E INDENIZAÇÃO POR DANOS MORAIS. EMPRÉSTIMO CONSIGNADO. CONTRATAÇÃO ELETRÔNICA MEDIANTE UTILIZAÇÃO DE SENHA PESSOAL. INSUFICIÊNCIA DOS ELEMENTOS PROBATÓRIOS PAR
 </pre></div>
 </div>
 </div>
@@ -740,7 +754,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 12)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(500, 13)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -773,6 +787,7 @@
       <th>id_jurisprudencia</th>
       <th>tipo_documento</th>
       <th>instancia</th>
+      <th>tipo_decisao</th>
     </tr>
   </thead>
   <tbody>
@@ -790,6 +805,7 @@
       <td>321797611979333978977801035642</td>
       <td>Acórdãos do Tribunal de Justiça</td>
       <td>segundo_grau</td>
+      <td>acordao</td>
     </tr>
     <tr>
       <th>1</th>
@@ -805,6 +821,7 @@
       <td>321797611979333978977833268215</td>
       <td>Acórdãos do Tribunal de Justiça</td>
       <td>segundo_grau</td>
+      <td>acordao</td>
     </tr>
     <tr>
       <th>2</th>
@@ -820,6 +837,7 @@
       <td>321797611979333978977816034515</td>
       <td>Acórdãos do Tribunal de Justiça</td>
       <td>segundo_grau</td>
+      <td>acordao</td>
     </tr>
   </tbody>
 </table>
@@ -844,8 +862,12 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 12)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(500, 13)
 2025-03-13 2025-03-13
+</pre></div>
+</div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/tmp/ipykernel_123015/834682297.py:1: TermoSoNaEmentaWarning: TJSC: o termo é procurado na ementa: monocráticas, sentenças e despachos quase nunca têm uma, e a busca traz na prática só acórdãos. Para buscar no texto da decisão, use buscar_em="inteiro_teor".
+  df_datas = tjsc.cjsg(
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -874,20 +896,20 @@
   <tbody>
     <tr>
       <th>0</th>
-      <td>5004479-20.2023.8.24.0189</td>
-      <td>1ª Câmara Criminal</td>
+      <td>0300934-73.2016.8.24.0067</td>
+      <td>5ª Câmara de Direito Comercial</td>
       <td>2025-03-13</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>8001337-42.2024.8.24.0020</td>
-      <td>1ª Câmara Criminal</td>
+      <td>0003145-02.2006.8.24.0005</td>
+      <td>1ª Câmara de Direito Civil</td>
       <td>2025-03-13</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0013614-68.2010.8.24.0005</td>
-      <td>1ª Câmara de Direito Civil</td>
+      <td>0309196-94.2019.8.24.0038</td>
+      <td>7ª Câmara de Direito Civil</td>
       <td>2025-03-13</td>
     </tr>
   </tbody>

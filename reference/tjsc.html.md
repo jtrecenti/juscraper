@@ -40,11 +40,13 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJSC`](#juscraper.courts.tjsc.schemas.InputCJSGTJSC)
 
-#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False), 'diario': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=True)}*
+#### perfis_http *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), RequestPolicy]]* *= {'acordao': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=False, retry_on_connection_error=False, expect_json=False), 'cjsg': RequestPolicy(timeout=120, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=False), 'diario': RequestPolicy(timeout=60, max_retries=3, base_backoff=2.0, max_backoff=300.0, max_retry_after=300.0, retryable_statuses=frozenset({403, 500, 502, 503, 504, 429}), retry_on_timeout=True, retry_on_connection_error=True, expect_json=True)}*
 
 O portal derruba às vezes a conexão keep-alive reaproveitada. A busca é POST, que o `HTTPScraper` não
 repete sozinho nessa queda (#440); o perfil liga a nova tentativa. Também às vezes não responde: em 26/12/2026,
-2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s.
+2 de cerca de 50 buscas ficaram 60 segundos em silêncio, e uma delas, repetida, veio em 0,7 s. A página de 500
+documentos do inteiro teor leva até 26 s (30/12/2026), quase todos de silêncio, que é o que o prazo limita; o
+resto é folga.
 
 #### cjsg(pesquisa: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, paginas: [int](https://docs.python.org/3/builtins/functions.html#int) | np.integer | [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [range](https://docs.python.org/3/builtins/stdtypes.html#range) | [None](https://docs.python.org/3/builtins/constants.html#None) = None, `*`, count_only: Literal[True], \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → TotalDeResultados
 
@@ -76,7 +78,7 @@ repetidas, compare `id_jurisprudencia`.
   * **pesquisa** – Termo de busca livre, procurado no campo de
     `buscar_em`. Palavras soltas trazem as decisões com todas
     elas; aspas buscam a frase exata.
-  * **paginas** – Páginas 1-based, de 100 decisões; `None` baixa todas.
+  * **paginas** – Páginas 1-based, de 500 decisões; `None` baixa todas.
   * **\*\*kwargs** – [Filtros](../filtros.html.md#inputcjsgtjsc) de `InputCJSGTJSC`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
