@@ -8,7 +8,7 @@ O que cada busca alcança, o que falta nela e com que perfil, segundo medições
 As bases mudam toda semana: o que faltava pode ter entrado, e outra parte pode ter parado. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior.
 :::
 
-O `cjsg` do TJAC, do TJAL, do TJAM, do TJBA, do TJCE, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o `cjpg` do TJTO, emitem um `BuscaIncompletaWarning` quando a busca alcança o período com falta, inclusive a busca sem data final. O `listar_decisoes` do Falcão faz o mesmo no TRT10, no TRT14 e no TRT16, conforme os tribunais e a coleção da busca. No STM, o `cjsg` avisa quando a busca alcança os últimos 60 dias. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: `warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)`, com a classe importada de `juscraper.common.exceptions`.
+O `cjsg` do TJAC, do TJAL, do TJAM, do TJBA, do TJCE, do TJPB, do TJPI, do TJRO, do TJRS e do TJTO, e o `cjpg` do TJTO, emitem um `BuscaIncompletaWarning` quando a busca alcança o período com falta, inclusive a busca sem data final. O `listar_decisoes` do Falcão faz o mesmo no TRT10, no TRT14 e no TRT16, conforme os tribunais e a coleção da busca. No STM, o `cjsg` avisa quando a busca alcança os últimos 60 dias. No TJBA, o aviso das turmas recursais não sai com `turmas_recursais=False` nem com `tipo_acordaos=False`. Se o filtro é pela outra data (a de julgamento, quando a falta foi medida pela de publicação, ou o contrário), o aviso conta com até 30 dias entre as duas. Para silenciar só ele: `warnings.filterwarnings("ignore", category=BuscaIncompletaWarning)`, com a classe importada de `juscraper.common.exceptions`.
 
 ## Como medimos
 
@@ -25,15 +25,15 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 | Busca | O que alcança | O que falta, e com que perfil | No passado |
 | --- | --- | --- | --- |
 | TJAC | Só o eSAJ | As decisões do eproc: 94 de 97 acórdãos da 1ª Turma Recursal de novembro de 2026 (91% a 99%). A troca começa em abril de 2026 pelas turmas recursais e chega às câmaras cíveis em junho; em outubro, 491 de 935 publicações de acórdão no ComunicaCNJ eram do eproc (29/12/2026) | Não medido |
-| TJAL | Até setembro de 2026 | Tudo desde outubro de 2026: 11 de 11 (74% a 100%) | Março de 2022: 0 de 11 faltam |
+| TJAL | Até setembro de 2026 | Tudo desde outubro de 2026: 11 de 11 (74% a 100%). A consulta de 2º grau tem acórdãos que a busca não tem: veja [como baixá-los](#baixar-acordaos-do-tjal-que-a-busca-nao-tem) | Março de 2022: 0 de 11 faltam |
 | TJAM | Só o eSAJ, até agosto de 2024 | As decisões do Projudi, que são quase todas desde 2025: 12 de 12 em novembro de 2026 (76% a 100%). A queda começa em setembro de 2024: 4.927 acórdãos, contra 11.131 em agosto (29/12/2026) | Março de 2022: 0 de 8 faltam |
-| TJBA | Até o começo de outubro de 2026 | Quase tudo depois de 08/10/2026: 12 de 12 (76% a 100%). Setembro de 2026 já pode estar incompleto | Março de 2021: 4 de 12 faltam (14% a 61%), sem explicação. No 2º grau, nada com "apelação" publicado de 2008 a 2010 |
+| TJBA | Câmaras, até 06/10/2026; turmas recursais 1 a 5, até 18/05/2026 | Os acórdãos das turmas recursais 1 a 5 desde 19/05/2026 e quase todo o resto desde 07/10: 12 de 12 em novembro (76% a 100%). Setembro de 2026 já pode estar incompleto. As turmas já tinham minguado em 2025, e o total do mês não mostra: veja [a composição da base](condutas-dos-sistemas.md#base-que-troca-de-composicao-sem-que-o-total-mostre) | Março de 2021: 4 de 12 faltam (14% a 61%), sem explicação. No 2º grau, nada com "apelação" publicado de 2008 a 2010 |
 | TJCE | Só o eSAJ, hoje quase só o criminal | As decisões do PJe, sobretudo cíveis e de direito público: 9 de 9 em agosto de 2026 (70% a 100%). No DataJud, o PJe já recebia 20% dos processos novos do 2º grau em janeiro de 2024, o primeiro mês medido, e mais da metade em outubro (29/12/2026) | Março de 2022: 0 de 12 faltam |
 | TJGO | Uma fração das decisões | A maioria, em todos os anos medidos: 7 de 7 em junho de 2024 (65% a 100%) e 6 de 6 em novembro de 2026 (61% a 100%) | Não achamos nada antes de junho de 2019 |
-| TJPB | Até agosto de 2026, e de novo em dezembro | Quase tudo de setembro a novembro de 2026: 436 acórdãos e 716 monocráticas, contra 13.416 e 13.835 nos mesmos meses de 2025 (29/12/2026). Dos 5 processos sorteados em novembro, faltam os 5 (57% a 100%) | Março de 2021: 0 de 3 faltam no 2º grau e 2 de 2 nas turmas recursais |
+| TJPB | Até 25/08/2026, e de novo desde 15/12 | Quase tudo de 26/08 a 14/12/2026: de setembro a novembro, 436 acórdãos e 716 monocráticas, contra 13.416 e 13.835 nos mesmos meses de 2025; de 1º a 14/12, nenhum acórdão (30/12/2026). Dos 5 processos sorteados em novembro, faltam os 5 (57% a 100%) | Março de 2021: 0 de 3 faltam no 2º grau e 2 de 2 nas turmas recursais |
 | TJPI | Até junho de 2026 | Quase tudo desde julho de 2026: 8 de 8 em novembro (68% a 100%). A queda começa em 2025 | Não medido |
 | TJPR | O sistema antigo | Os processos do sistema novo, com número iniciado em 6: 12 de 12 (76% a 100%). Ainda são poucos | Março de 2021: 7 de 12 achados pelo número no texto, que não é prova de falta |
-| TJRO | Tudo o que conferimos, menos 12 dias | De 24/10 a 04/11/2026: 3 decisões, contra 2.393 nos mesmos dias de 2025. Dos 12 processos sorteados, faltam 4 (14% a 61%), todos julgados nesses dias | Março de 2021: 0 de 12 faltam |
+| TJRO | Tudo o que conferimos, menos 12 dias | De 24/10 a 04/11/2026: 3 decisões, contra 2.393 nos mesmos dias de 2025. Dos 12 processos sorteados, faltam 4 (14% a 61%), todos julgados nesses dias. Continuava assim em 30/12, quase dois meses depois de a carga voltar | Março de 2021: 0 de 12 faltam |
 | TJRS | Até setembro de 2026 | A maior parte desde 02/10/2026: 15 de 18 (61% a 94%). Em agosto, 0 de 9 | Acórdãos de 2023 e 2024: 1 de 18 falta (1% a 26%) |
 | TJTO | Até 15/10/2026 | Tudo depois disso: 11 de 11 em novembro (74% a 100%). E quase tudo em outubro de 2025: 10 de 11 (62% a 98%) | Março de 2021: 0 de 7 faltam no 2º grau. Nas turmas recursais, 5 casos não bastam para dizer |
 | Falcão, TRT10 | Até meados de novembro de 2026 | Nenhum acórdão, sentença ou monocrática juntado em dezembro de 2026, até o dia 29. Só contagem, sem sorteio de processos | Não medido |
@@ -41,6 +41,25 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 | Falcão, TRT16 | Acórdãos até março de 2026 | Quase todos os acórdãos desde abril de 2026. Dos de outubro e novembro, faltam 5 de 5 (57% a 100%) | Não medido |
 | STF | Uma linha pode reunir várias decisões iguais | No 1º semestre de 2025, a busca tem 46% das decisões colegiadas e 63% das monocráticas da estatística do tribunal. Só uma parte da diferença vem das decisões reunidas | De 40 *habeas corpus* de 2009 a 2012, 11 não aparecem (não sabemos quantos têm decisão) |
 | STM | Até cerca de dois meses atrás | O acórdão entra depois da publicação: 2 de 8 julgados de outubro e novembro de 2026 faltavam (7% a 59%) | Março e abril de 2021: 0 de 5 faltam |
+
+### Baixar acórdãos do TJAL que a busca não tem
+
+O `baixar_acordaos_por_processo` não depende da busca de jurisprudência: ele abre o processo na consulta de 2º grau e baixa o PDF, sem login. É preciso já ter o número do processo e a data do julgamento, que o DataJud dá:
+
+```python
+import juscraper as jus
+import pandas as pd
+
+tjal = jus.scraper("tjal")
+faltantes = pd.DataFrame({
+    "processo": ["0809656-09.2026.8.02.0000"],
+    "data_julgamento": ["04/11/2026"],
+    "tipo_decisao": ["acordao"],
+})
+baixados = tjal.baixar_acordaos_por_processo(faltantes, "tjal")
+```
+
+Em 30/12/2026, esse acórdão, que a busca não trazia, veio inteiro, com 8 pedidos ao portal. Testamos um processo só: não sabemos em quantos dá certo. Para muitos processos, use `retomada=`.
 
 ## Buscas de jurisprudência em que não achamos falta recente
 
@@ -54,7 +73,7 @@ Sorteamos processos que o DataJud ou o ComunicaCNJ registram como julgados num p
 | TJRJ | Outubro de 2026: 1 de 10 falta (2% a 40%) | Março de 2021: 2 de 10 faltam (6% a 51%) | Cada linha é um processo, com a data da primeira decisão. As outras estão na coluna `decisoes` |
 | TJRN | 10 de novembro de 2026: 0 de 6 faltam | Não medido | |
 | TJRR | Novembro de 2026: 0 de 8 faltam | Março de 2021: 1 de 6 falta (3% a 56%), de turma recursal | |
-| TJSC | Novembro de 2026: 0 de 8 faltam no 2º grau | Março de 2021: 0 de 8 | As decisões de varas e juizados só entraram em novembro de 2026. Filtre `tipo_documento` para comparar períodos |
+| TJSC | Novembro de 2026: 0 de 8 faltam no 2º grau | Março de 2021: 0 de 8 | As decisões de varas e juizados só entraram em novembro de 2026: pelo comunicado do tribunal, as emitidas desde o dia 25. Filtre `tipo_documento` para comparar períodos |
 | TSE | 20/10 a 20/11/2026: 0 de 24 faltam | Março e abril de 2021 e de 2025: 0 de 48 | Os TREs não foram medidos |
 | Falcão, TRT10 | Usado como controle: 0 de 6 faltam. A falta desde meados de novembro está na tabela acima | Não medido | Os demais TRTs não foram conferidos pelo número |
 

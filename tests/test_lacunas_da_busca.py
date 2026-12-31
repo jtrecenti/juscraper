@@ -114,6 +114,47 @@ def test_cjsg_nao_avisa_no_periodo_anterior_as_lacunas(sigla, mocker):
     assert _avisos(lambda: raspador.cjsg("dano moral", paginas=1, **filtros)) == []
 
 
+@pytest.mark.parametrize(
+    ("filtros", "turmas", "camaras"),
+    [
+        ({"data_publicacao_inicio": "2026-01-01", "data_publicacao_fim": "2026-05-18"}, False, False),
+        ({"data_publicacao_inicio": "2026-01-01", "data_publicacao_fim": "2026-05-19"}, True, False),
+        ({"data_publicacao_inicio": "2026-06-01", "data_publicacao_fim": "2026-10-06"}, True, False),
+        ({"data_publicacao_inicio": "2026-06-01", "data_publicacao_fim": "2026-10-07"}, True, True),
+        ({"data_publicacao_inicio": "2026-06-01", "data_publicacao_fim": "2026-10-06", "turmas_recursais": False},
+         False, False),
+        ({"data_publicacao_inicio": "2026-06-01", "data_publicacao_fim": "2026-10-06", "tipo_acordaos": False},
+         False, False),
+        ({"turmas_recursais": False}, False, True),
+        ({}, True, True),
+    ],
+)
+def test_tjba_avisa_das_turmas_recursais_e_das_camaras_em_separado(filtros, turmas, camaras, mocker):
+    raspador = _raspador("tjba", mocker)
+
+    mensagens = _avisos(lambda: raspador.cjsg("dano moral", paginas=1, **filtros))
+
+    assert len(mensagens) == (turmas or camaras)
+    assert ("turmas recursais 1 a 5" in "".join(mensagens)) is turmas
+    assert ("câmaras" in "".join(mensagens)) is camaras
+
+
+@pytest.mark.parametrize(
+    ("inicio", "fim", "avisa"),
+    [
+        ("2026-08-01", "2026-08-25", False),
+        ("2026-08-01", "2026-08-26", True),
+        ("2026-12-14", "2026-12-31", True),
+        ("2026-12-15", "2026-12-31", False),
+    ],
+)
+def test_tjpb_avisa_do_dia_em_que_a_carga_parou_ao_em_que_voltou(inicio, fim, avisa, mocker):
+    raspador = _raspador("tjpb", mocker)
+    filtros = {"data_julgamento_inicio": inicio, "data_julgamento_fim": fim}
+
+    assert len(_avisos(lambda: raspador.cjsg("dano moral", paginas=1, **filtros))) == avisa
+
+
 def test_a_contagem_do_esaj_avisa(mocker):
     raspador = _raspador("tjal", mocker)
 

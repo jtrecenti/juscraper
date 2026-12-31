@@ -110,11 +110,11 @@ class TJPBScraper(ConstrutorComPastaMixin, _CatalogosTJPB):
     _cjsg_download = staticmethod(_cjsg_download_tjpb)
     LACUNAS_CJSG = (
         LacunaDaBusca(
-            inicio=date(2026, 9, 1),
-            fim=date(2026, 11, 30),
-            medida_em=date(2026, 12, 29),
+            inicio=date(2026, 8, 26),
+            fim=date(2026, 12, 14),
+            medida_em=date(2026, 12, 30),
             texto="havia 436 acórdãos e 716 monocráticas de setembro a novembro de 2026, contra 13.416 e "
-            "13.835 nos mesmos meses de 2025",
+            "13.835 nos mesmos meses de 2025, e nenhum acórdão de 1º a 14/12/2026",
         ),
     )
 

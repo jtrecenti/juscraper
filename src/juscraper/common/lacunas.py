@@ -34,6 +34,8 @@ class LacunaDaBusca:
         data: A data em que o período foi medido, a de julgamento ou a de publicação.
         conferir: O que fazer antes de usar o resultado. O tribunal que troca de sistema tem outro conselho, porque o
             que sobra na busca antiga pode esconder a falta na conta por mês.
+        exige: Os filtros booleanos sem os quais a busca não alcança a lacuna, como ``turmas_recursais`` na que é só
+            das turmas: com um deles em ``False``, não há aviso.
     """
 
     inicio: date
@@ -42,12 +44,15 @@ class LacunaDaBusca:
     texto: str
     data: Literal["julgamento", "publicacao"] = "julgamento"
     conferir: str = "conte as decisões mês a mês"
+    exige: tuple[str, ...] = ()
 
     def alcancada(self, entrada: object) -> bool:
         """Se a busca toca a lacuna: o período pedido em cada data, a de julgamento e a de publicação, tem de tocá-la.
 
         O período na data que não é a da medição ganha ``_DO_JULGAMENTO_A_PUBLICACAO``.
         """
+        if not all(getattr(entrada, filtro, True) for filtro in self.exige):
+            return False
         return self._toca(entrada, "julgamento") and self._toca(entrada, "publicacao")
 
     def _toca(self, entrada: object, data: str) -> bool:
