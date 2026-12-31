@@ -1097,7 +1097,7 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 | --- | --- | --- |
 | TJAL | Tudo desde outubro de 2026; a última publicação é de 29/09 | Julgados em novembro: 9.031 em 2025, 0 em 2026 |
 | TJBA | Acórdãos das turmas recursais 1 a 5 desde 19/05/2026; quase todo o resto desde 07/10 | Publicadas em outubro: 23.992 em 2025, 2.987 em 2026; em novembro: 21.618 e 0 |
-| TJPB | Quase tudo de 26/08 a 14/12/2026 | De setembro a novembro, 13.416 acórdãos e 13.835 monocráticas em 2025; 436 e 716 em 2026. Acórdãos de 1º a 14/12: 0; no dia 15: 371 |
+| TJPB | Quase tudo de 26/08 a 14/12/2026 | De setembro a novembro, 13.416 acórdãos e 13.835 monocráticas em 2025; 436 e 716 em 2026. Acórdãos de 1º a 14/12: 0; de 15 a 29/12: 2.623 |
 | TJPI | Quase tudo desde julho de 2026 | "Recurso", publicadas em novembro: 3.684 em 2024, 1.715 em 2025, 91 em 2026 |
 | TJRO | De 24/10 a 04/11/2026 | Julgadas nesses 12 dias: 2.393 em 2025, 3 em 2026 |
 | TJRS | A maior parte desde 02/10/2026 | Publicadas em outubro: 70.471 em 2025, 27.456 em 2026; em novembro: 62.369 e 8.986 |
@@ -1114,7 +1114,7 @@ Contamos só os processos que correm no sistema novo. São poucos, e a tabela mo
 | TJRO | 23/10/2026, às 21h27 | 03/11/2026, às 11h09 | Continua com 3 decisões |
 | TJPB | 25/08/2026, às 20h03 | 15/12/2026, às 12h09 | Continua quase vazio |
 
-Nos dois, a carga voltou só com as decisões novas e não repôs as do período parado. O intervalo do TJTO em outubro de 2025 também continuava quase vazio mais de um ano depois. O TJRS é o contraexemplo: um acórdão de setembro de 2025 entrou em março de 2026, e um lote grande, com decisões desde junho, no fim de agosto. No TJAL, no TJBA, no TJPI, no TJRS e no TJTO, a carga parada é a explicação mais provável para a falta de 2026, mas não sabemos por que parou nem se o período será reposto.
+Nos dois, a carga voltou só com as decisões novas e não repôs as do período parado. O intervalo do TJTO em outubro de 2025 também continuava quase vazio mais de um ano depois. O TJRS é o contraexemplo: um acórdão de setembro de 2025 entrou em março de 2026, e um lote grande, com decisões desde junho, no fim de agosto. No TJAL, no TJBA, no TJPI, no TJRS e no TJTO, a carga que parou, ou que passou a trazer só uma parte, é a explicação mais provável para a falta de 2026, mas não sabemos por que parou nem se o período será reposto.
 
 No TJBA, cada sistema de origem parou num dia: o Projudi (turmas recursais 1 a 5) em 18/05/2026, os acórdãos das câmaras em 06/10, os da 6ª Turma Recursal em 08/10 e as monocráticas do 2º grau em 30/10. O tribunal já registrou problema parecido: a [ata de uma reunião de 02/10/2025](https://www.tjba.jus.br/portal/wp-content/uploads/2025/10/ATA-DA-REUNIAO-2025.pdf) diz que a consulta não era atualizada desde fevereiro daquele ano, por uma limitação do sistema depois da entrada das decisões do Projudi. A ata não explica a parada de 2026.
 
@@ -1122,7 +1122,7 @@ No TJRS, nove dos 15 processos ausentes eram da mesma câmara, mas a contagem ca
 
 **Por que passa despercebido.** A busca responde "nenhum resultado", ou traz só o que tem, sem aviso. O intervalo curto se dilui no mês: no TJRO, outubro de 2026 parece só 30% menor que o do ano anterior. E o total do ano pode parecer normal: o do TJPI em 2026 é o dobro do de 2025, quase todo do primeiro semestre.
 
-**O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado. O que continuar faltando dificilmente entrará, e é preciso buscá-lo em outra fonte, como o `listar_comunicacoes` do ComunicaCNJ ou, no TJAL, a [consulta de 2º grau](cobertura-por-tribunal.md#baixar-acordaos-do-tjal-que-a-busca-nao-tem).
+**O efeito na pesquisa.** A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado. O que continuar faltando pode não entrar mais: busque em outra fonte, como o `listar_comunicacoes` do ComunicaCNJ ou, no TJAL, a [consulta de 2º grau](cobertura-por-tribunal.md#baixar-acordaos-do-tjal-que-a-busca-nao-tem).
 
 *Fonte:* [#1588](https://github.com/jtrecenti/juscraper/pull/1588), [#1603](https://github.com/jtrecenti/juscraper/pull/1603) (TJPB e a repetição das contagens em 29/12), [#1613](https://github.com/jtrecenti/juscraper/pull/1613) (Falcão, em 30/12) e [#1620](https://github.com/jtrecenti/juscraper/pull/1620) (as datas de carga, em 30/12). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS, no TJTO e no Falcão, a busca que alcança o período emite um `BuscaIncompletaWarning`, com a data e os números da medição. No Falcão, o `contar_por_tribunal` conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero ([exemplo](cobertura-por-tribunal.md#conferir-os-tribunais-do-trabalho-antes-de-coletar)).
 

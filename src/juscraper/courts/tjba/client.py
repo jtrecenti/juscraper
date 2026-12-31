@@ -93,9 +93,8 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
             inicio=date(2026, 5, 19),
             fim=None,
             medida_em=date(2026, 12, 30),
-            texto="o último acórdão das turmas recursais 1 a 5 era de 18/05/2026",
+            texto="o último acórdão das turmas recursais 1 a 5 era de 18/05/2026, e o total do mês escondia a falta",
             data="publicacao",
-            conferir="conte as decisões mês a mês, em separado no 2º grau e nas turmas recursais",
             exige=("turmas_recursais", "tipo_acordaos"),
         ),
         LacunaDaBusca(
@@ -105,7 +104,6 @@ class TJBAScraper(  # pylint: disable=too-many-ancestors  # o construtor, as lis
             texto="quase não havia acórdãos das câmaras publicados depois de 06/10/2026, e nenhuma decisão em novembro "
             "e dezembro; só em novembro de 2025, eram 21.618",
             data="publicacao",
-            conferir="conte as decisões mês a mês, em separado no 2º grau e nas turmas recursais",
         ),
     )
     _cjsg_parse = staticmethod(_ler_cjsg_tjba)
