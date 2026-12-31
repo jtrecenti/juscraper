@@ -16,7 +16,7 @@ o `cposg` (`juscraper.courts._esaj.cposg`) e o PDF do acórdão pela movimentaç
 consulta, e a rota direta do `cd_acordao` do cjsg pede reCAPTCHA (sonda
 de 2026-12-11); ver `juscraper.courts._esaj.acordao`.
 
-#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2026, 9, 30), fim=None, medida_em=datetime.date(2026, 12, 27), texto='a última publicação era de 29/09/2026, e não havia acórdão julgado em novembro; no mesmo mês de 2025, eram 9.031', data='publicacao', conferir='conte as decisões mês a mês'),)*
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2026, 9, 30), fim=None, medida_em=datetime.date(2026, 12, 27), texto='a última publicação era de 29/09/2026, e não havia acórdão julgado em novembro; no mesmo mês de 2025, eram 9.031', data='publicacao', conferir='conte as decisões mês a mês', exige=()),)*
 
 a busca que alcança um deles avisa.
 

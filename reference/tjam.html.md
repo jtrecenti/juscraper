@@ -22,7 +22,7 @@ nasceu no Projudi sai `nao_encontrado`, e o que foi levado para lá vem
 numa cópia parada no dia da mudança, com
 `ProcessoEmOutroSistemaWarning`.
 
-#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2024, 9, 1), fim=None, medida_em=datetime.date(2026, 12, 29), texto='a busca só tinha as decisões do eSAJ, e o tribunal passou ao Projudi: os acórdãos caíam de 11.131 em agosto de 2024 para 4.927 em setembro e 2.669 em outubro; eram 241 em todo o ano de 2025 e nenhum em 2026', data='julgamento', conferir='compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal'),)*
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2024, 9, 1), fim=None, medida_em=datetime.date(2026, 12, 29), texto='a busca só tinha as decisões do eSAJ, e o tribunal passou ao Projudi: os acórdãos caíam de 11.131 em agosto de 2024 para 4.927 em setembro e 2.669 em outubro; eram 241 em todo o ano de 2025 e nenhum em 2026', data='julgamento', conferir='compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal', exige=()),)*
 
 a busca que alcança um deles avisa.
 

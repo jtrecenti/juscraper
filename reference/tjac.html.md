@@ -18,7 +18,7 @@ pede reCAPTCHA no TJAC (sonda de 2026-11-28); ver
 O tribunal está passando ao eproc, e só o eSAJ é consultado aqui: o
 processo do eproc sai `nao_encontrado`.
 
-#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2026, 4, 1), fim=None, medida_em=datetime.date(2026, 12, 29), texto='a busca só tinha as decisões do eSAJ, e o tribunal passava ao eproc: faltavam 94 de 97 acórdãos da 1ª Turma Recursal de novembro de 2026. O eproc aparece nas turmas recursais em abril de 2026 e nas câmaras cíveis em junho; em outubro, era metade das publicações de acórdão. O total da busca quase não mostrava a falta', data='publicacao', conferir='compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal'),)*
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2026, 4, 1), fim=None, medida_em=datetime.date(2026, 12, 29), texto='a busca só tinha as decisões do eSAJ, e o tribunal passava ao eproc: faltavam 94 de 97 acórdãos da 1ª Turma Recursal de novembro de 2026. O eproc aparece nas turmas recursais em abril de 2026 e nas câmaras cíveis em junho; em outubro, era metade das publicações de acórdão. O total da busca quase não mostrava a falta', data='publicacao', conferir='compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal', exige=()),)*
 
 a busca que alcança um deles avisa.
 

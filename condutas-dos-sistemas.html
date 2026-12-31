@@ -2056,12 +2056,12 @@
 <td><p>Julgados em novembro: 9.031 em 2025, 0 em 2026</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJBA</p></td>
-<td><p>Quase tudo depois de 08/10/2026</p></td>
+<td><p>Acórdãos das turmas recursais 1 a 5 desde 19/05/2026; quase todo o resto desde 07/10</p></td>
 <td><p>Publicadas em outubro: 23.992 em 2025, 2.987 em 2026; em novembro: 21.618 e 0</p></td>
 </tr>
 <tr class="row-even"><td><p>TJPB</p></td>
-<td><p>Quase tudo de setembro a novembro de 2026; dezembro voltou a ter decisões</p></td>
-<td><p>De setembro a novembro, 13.416 acórdãos e 13.835 monocráticas em 2025; 436 e 716 em 2026. Em dezembro, até o dia 29, 2.623 acórdãos</p></td>
+<td><p>Quase tudo de 26/08 a 14/12/2026</p></td>
+<td><p>De setembro a novembro, 13.416 acórdãos e 13.835 monocráticas em 2025; 436 e 716 em 2026. Acórdãos de 1º a 14/12: 0; de 15 a 29/12: 2.623</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJPI</p></td>
 <td><p>Quase tudo desde julho de 2026</p></td>
@@ -2098,10 +2098,71 @@
 </tbody>
 </table>
 </div>
-<p>Não sabemos se é atraso ou perda. O intervalo do TJTO em outubro de 2025 continuava vazio mais de um ano depois. No TJRS, nove dos 15 processos ausentes eram da mesma câmara, mas a contagem cai no tribunal inteiro.</p>
+<p><strong>A causa: a carga para, e a busca não.</strong> A busca lê uma cópia das decisões, que uma rotina abastece. Quando a rotina para, a busca responde com o que já tinha. Em dois tribunais, a data em que cada registro entrou na base mostra isso:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Busca</p></th>
+<th class="head"><p>Última carga vista antes da parada</p></th>
+<th class="head"><p>Primeira carga vista depois</p></th>
+<th class="head"><p>O período parado, em 30/12/2026</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJRO</p></td>
+<td><p>23/10/2026, às 21h27</p></td>
+<td><p>03/11/2026, às 11h09</p></td>
+<td><p>Continua com 3 decisões</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPB</p></td>
+<td><p>25/08/2026, às 20h03</p></td>
+<td><p>15/12/2026, às 12h09</p></td>
+<td><p>Continua quase vazio</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Nos dois, a carga voltou só com as decisões novas e não repôs as do período parado. O intervalo do TJTO em outubro de 2025 também continuava quase vazio mais de um ano depois. O TJRS é o contraexemplo: um acórdão de setembro de 2025 entrou em março de 2026, e um lote grande, com decisões desde junho, no fim de agosto. No TJAL, no TJBA, no TJPI, no TJRS e no TJTO, a carga que parou, ou que passou a trazer só uma parte, é a explicação mais provável para a falta de 2026, mas não sabemos por que parou nem se o período será reposto.</p>
+<p>No TJBA, cada sistema de origem parou num dia: o Projudi (turmas recursais 1 a 5) em 18/05/2026, os acórdãos das câmaras em 06/10, os da 6ª Turma Recursal em 08/10 e as monocráticas do 2º grau em 30/10. O tribunal já registrou problema parecido: a <a class="reference external" href="https://www.tjba.jus.br/portal/wp-content/uploads/2025/10/ATA-DA-REUNIAO-2025.pdf">ata de uma reunião de 02/10/2025</a> diz que a consulta não era atualizada desde fevereiro daquele ano, por uma limitação do sistema depois da entrada das decisões do Projudi. A ata não explica a parada de 2026.</p>
+<p>No TJRS, nove dos 15 processos ausentes eram da mesma câmara, mas a contagem cai no tribunal inteiro.</p>
 <p><strong>Por que passa despercebido.</strong> A busca responde “nenhum resultado”, ou traz só o que tem, sem aviso. O intervalo curto se dilui no mês: no TJRO, outubro de 2026 parece só 30% menor que o do ano anterior. E o total do ano pode parecer normal: o do TJPI em 2026 é o dobro do de 2025, quase todo do primeiro semestre.</p>
-<p><strong>O efeito na pesquisa.</strong> A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado.</p>
-<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1588">#1588</a>, <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1603">#1603</a> (TJPB e a repetição das contagens em 29/12) e <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1613">#1613</a> (Falcão, em 30/12). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS, no TJTO e no Falcão, a busca que alcança o período emite um <code class="docutils literal notranslate"><span class="pre">BuscaIncompletaWarning</span></code>, com a data e os números da medição. No Falcão, o <code class="docutils literal notranslate"><span class="pre">contar_por_tribunal</span></code> conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero (<a class="reference internal" href="cobertura-por-tribunal.html#conferir-os-tribunais-do-trabalho-antes-de-coletar"><span class="std std-ref">exemplo</span></a>).</p>
+<p><strong>O efeito na pesquisa.</strong> A série cai a zero sem que o tribunal tenha julgado menos, e uma amostra do ano inteiro fica só com os primeiros meses. Antes de coletar, conte as decisões mês a mês e compare com os mesmos meses do ano anterior. Meses depois, repita a contagem: o que era atraso terá entrado. O que continuar faltando pode não entrar mais: busque em outra fonte, como o <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code> do ComunicaCNJ ou, no TJAL, a <a class="reference internal" href="cobertura-por-tribunal.html#baixar-acordaos-do-tjal-que-a-busca-nao-tem"><span class="std std-ref">consulta de 2º grau</span></a>.</p>
+<p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1588">#1588</a>, <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1603">#1603</a> (TJPB e a repetição das contagens em 29/12), <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1613">#1613</a> (Falcão, em 30/12) e <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1620">#1620</a> (as datas de carga, em 30/12). O juscraper devolve o que o portal traz. No TJAL, no TJBA, no TJPB, no TJPI, no TJRO, no TJRS, no TJTO e no Falcão, a busca que alcança o período emite um <code class="docutils literal notranslate"><span class="pre">BuscaIncompletaWarning</span></code>, com a data e os números da medição. No Falcão, o <code class="docutils literal notranslate"><span class="pre">contar_por_tribunal</span></code> conta os documentos de todos os tribunais num pedido, e o que parou aparece com zero (<a class="reference internal" href="cobertura-por-tribunal.html#conferir-os-tribunais-do-trabalho-antes-de-coletar"><span class="std std-ref">exemplo</span></a>).</p>
+</section>
+<section id="base-que-troca-de-composicao-sem-que-o-total-mostre">
+<h3>Base que troca de composição sem que o total mostre<a class="headerlink" href="#base-que-troca-de-composicao-sem-que-o-total-mostre" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> Na busca do TJBA, as turmas recursais 1 a 5 eram a maior parte das decisões até 2024 e viraram uma fração pequena em 2025, enquanto o 2º grau cresceu. Decisões por mês de publicação, em 30/12/2026:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Mês</p></th>
+<th class="head text-right"><p>Total da busca</p></th>
+<th class="head text-right"><p>Turmas recursais 1 a 5</p></th>
+<th class="head text-right"><p>2º grau</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Novembro de 2023</p></td>
+<td class="text-right"><p>17.881</p></td>
+<td class="text-right"><p>15.184</p></td>
+<td class="text-right"><p>2.262</p></td>
+</tr>
+<tr class="row-odd"><td><p>Novembro de 2024</p></td>
+<td class="text-right"><p>17.503</p></td>
+<td class="text-right"><p>13.916</p></td>
+<td class="text-right"><p>3.034</p></td>
+</tr>
+<tr class="row-even"><td><p>Novembro de 2025</p></td>
+<td class="text-right"><p>21.618</p></td>
+<td class="text-right"><p>2.572</p></td>
+<td class="text-right"><p>17.609</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Por que passa despercebido.</strong> O total do mês sobe um pouco de 2024 para 2025 e parece normal. A falta de um lado é coberta pelo que entrou do outro.</p>
+<p><strong>O efeito na pesquisa.</strong> Uma série de todas as decisões compara juizados, até 2024, com câmaras, em 2025. Mudam os temas, os valores e as taxas de provimento, sem que os julgadores tenham mudado. Conte e analise o 2º grau e as turmas recursais em separado.</p>
+<p><em>Fonte:</em> contagens de 30/12/2026 (<a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1620">#1620</a>). No juscraper, os filtros são <code class="docutils literal notranslate"><span class="pre">segundo_grau</span></code>, <code class="docutils literal notranslate"><span class="pre">turmas_recursais</span></code> e <code class="docutils literal notranslate"><span class="pre">orgaos</span></code>.</p>
 </section>
 <section id="o-primeiro-grau-que-entra-na-busca-de-um-mes-para-o-outro">
 <h3>O primeiro grau que entra na busca de um mês para o outro<a class="headerlink" href="#o-primeiro-grau-que-entra-na-busca-de-um-mes-para-o-outro" title="Link para este cabeçalho">¶</a></h3>
@@ -2135,6 +2196,7 @@
 </table>
 </div>
 <p>Separamos o primeiro grau pelo nome do órgão, e alguns órgãos podem ter ficado de fora dessa conta. As sentenças eram 9 em outubro e 19.076 em novembro.</p>
+<p>A mudança foi do tribunal. Segundo o <a class="reference external" href="https://www.tjsc.jus.br/web/processo-eletronico-eproc/comunicados-eproc/-/asset_publisher/IVOd1XEqYaAc/content/id/30708506">comunicado do TJSC</a>, as sentenças, decisões, despachos e termos de audiência do primeiro grau, sem sigilo, passaram a ser consultáveis em 25/11/2026, e só os emitidos dessa data em diante. O primeiro grau anterior a essa data continua quase todo fora da busca.</p>
 <p><strong>Por que passa despercebido.</strong> A busca é a mesma, com o mesmo nome e o mesmo formulário, e nada avisa que ela passou a cobrir outra instância.</p>
 <p><strong>O efeito na pesquisa.</strong> O número de decisões mais que dobra de um mês para o outro, e o salto não é do tribunal. Para comparar períodos, filtre o tipo: os acórdãos do Tribunal e das turmas foram 14.393 em novembro de 2025 e 19.013 em novembro de 2026.</p>
 <p><em>Fonte:</em> contagens de 28/12/2026 (<a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1588">#1588</a>). No juscraper, o filtro é <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, e a busca de todos os tipos que alcança novembro de 2026, no inteiro teor ou sem termo, avisa do salto.</p>
@@ -2618,6 +2680,7 @@
 <li><a class="reference internal" href="#processo-que-mudou-de-sistema-com-a-copia-parada-como-arquivado">Processo que mudou de sistema, com a cópia parada como “arquivado”</a></li>
 <li><a class="reference internal" href="#decisoes-monocraticas-que-param-numa-data">Decisões monocráticas que param numa data</a></li>
 <li><a class="reference internal" href="#busca-que-para-numa-data-ou-com-um-intervalo-vazio-no-meio">Busca que para numa data, ou com um intervalo vazio no meio</a></li>
+<li><a class="reference internal" href="#base-que-troca-de-composicao-sem-que-o-total-mostre">Base que troca de composição sem que o total mostre</a></li>
 <li><a class="reference internal" href="#o-primeiro-grau-que-entra-na-busca-de-um-mes-para-o-outro">O primeiro grau que entra na busca de um mês para o outro</a></li>
 <li><a class="reference internal" href="#busca-no-inteiro-teor-que-nao-le-as-decisoes-do-sistema-novo">Busca no inteiro teor que não lê as decisões do sistema novo</a></li>
 <li><a class="reference internal" href="#processo-do-sistema-antigo-que-so-aparece-pelo-numero-antigo">Processo do sistema antigo que só aparece pelo número antigo</a></li>

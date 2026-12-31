@@ -22,7 +22,7 @@ que nasceu no PJe sai `nao_encontrado`, e o que foi levado para lá vem
 numa cópia parada no dia da mudança, com
 `ProcessoEmOutroSistemaWarning`.
 
-#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2024, 1, 1), fim=None, medida_em=datetime.date(2026, 12, 27), texto='a busca só tinha as decisões do eSAJ, e o tribunal passou ao PJe: os acórdãos de novembro eram 5.073 em 2024, 1.762 em 2025 e 227 em 2026, estes quase todos criminais. No DataJud, consultado em 29/12/2026, o PJe recebia 20% dos processos novos do 2º grau em janeiro de 2024, o primeiro mês medido, e mais da metade em outubro', data='julgamento', conferir='compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal'),)*
+#### LACUNAS_CJSG *: ClassVar[[tuple](https://docs.python.org/3/builtins/stdtypes.html#tuple)[LacunaDaBusca, ...]]* *= (LacunaDaBusca(inicio=datetime.date(2024, 1, 1), fim=None, medida_em=datetime.date(2026, 12, 27), texto='a busca só tinha as decisões do eSAJ, e o tribunal passou ao PJe: os acórdãos de novembro eram 5.073 em 2024, 1.762 em 2025 e 227 em 2026, estes quase todos criminais. No DataJud, consultado em 29/12/2026, o PJe recebia 20% dos processos novos do 2º grau em janeiro de 2024, o primeiro mês medido, e mais da metade em outubro', data='julgamento', conferir='compare com o ComunicaCNJ ou o DataJud, porque o que sobra no eSAJ pode não representar o tribunal', exige=()),)*
 
 a busca que alcança um deles avisa.
 
